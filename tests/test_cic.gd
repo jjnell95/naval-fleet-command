@@ -237,6 +237,9 @@ func test_support_aircraft_have_their_own_basing_requirements() -> void:
 	assert_true(not landing_ship.can_operate(transport), "the C-2A needs a compatible fixed-wing deck")
 	assert_true(landing_ship.can_operate(helicopter) and hospital.can_operate(helicopter), "both surface support ships can receive helicopters")
 	assert_true(hospital.weapon_loadout.is_empty(), "the hospital ship has no fitted weapons")
+	var scenario := ScenarioLoader.load_file("res://data/scenarios/northern_passage.json")
+	for faction in ["BLUE", "RED"]:
+		assert_eq(scenario.recognition_affiliations[faction].get(hospital.id), "NEUTRAL", "both sides recognize the hospital ship as a relief vessel")
 
 func test_every_carrier_aircraft_declares_the_deck_it_needs() -> void:
 	# A carrier aircraft that forgets to declare itself quietly becomes a land-based one and

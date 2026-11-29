@@ -30,7 +30,10 @@ def apply_recognition_brief(scenario):
         if not ident or not nation:
             continue
         key, country = ident[1], nation[1]
-        if country in opponents:
+        if re.search(r'^category = "hospital ship"$', text, re.M):
+            # Both sides recognize the marked medical ship as a relief vessel.
+            blue[key], red[key] = "NEUTRAL", "NEUTRAL"
+        elif country in opponents:
             blue[key], red[key] = "HOSTILE", "FRIENDLY"
         elif country in ALLIED:
             blue[key], red[key] = "FRIENDLY", "HOSTILE"
