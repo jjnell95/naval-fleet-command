@@ -13,7 +13,8 @@ extends RefCounted
 ## length, and it never loads as a different battle.
 
 const EXTENSION := "nfcsave"
-const PREVIOUS := ".previous"
+const StagedFile := preload("res://scripts/core/staged_file.gd")
+const PREVIOUS := StagedFile.PREVIOUS
 const MAGIC := "NFC-ENGAGEMENT"
 ## The file layout's own version (the engagement inside has SimSnapshot.VERSION).
 const FILE_FORMAT := 2
@@ -43,16 +44,7 @@ static func root() -> String:
 
 
 static func slot_path(slot: String) -> String:
-	return _readable_path(root().path_join(slot + "." + EXTENSION))
-
-
-## A Windows process may have stopped after moving the old file aside and before publishing
-## the new one. The previous file remains the readable engagement in that slot.
-static func _readable_path(path: String) -> String:
-	path = path.trim_suffix(PREVIOUS)
-	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + PREVIOUS):
-		return path + PREVIOUS
-	return path
+	return StagedFile.readable_path(root().path_join(slot + "." + EXTENSION))
 
 
 ## Stages the complete file beside its destination before replacing the slot. Returns "" or
@@ -75,41 +67,11 @@ static func _pack(header: Dictionary, raw: PackedByteArray) -> PackedByteArray:
 
 
 static func _store(path: String, body: PackedByteArray) -> String:
-	path = path.trim_suffix(PREVIOUS)
-	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var temporary := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
-	var file := FileAccess.open(temporary, FileAccess.WRITE)
-	if file == null:
-		return "Cannot write the save (%s)" % error_string(FileAccess.get_open_error())
 	var prefix := MAGIC.to_utf8_buffer()
 	prefix.append(FILE_FORMAT)
 	prefix.append_array(_digest(body))
-	var written := file.store_buffer(prefix) and file.store_buffer(body)
-	file.close()
-	if not written or FileAccess.get_size(temporary) != prefix.size() + body.size():
-		DirAccess.remove_absolute(temporary)
-		return "Cannot write the complete save"
-	var err := _publish(temporary, path, OS.has_feature("windows"))
-	if err != OK:
-		DirAccess.remove_absolute(temporary)
+	var err := StagedFile.write(path, body, prefix)
 	return "" if err == OK else "Cannot finish the save (%s)" % error_string(err)
-
-
-static func _publish(temporary: String, path: String, protect_existing: bool) -> Error:
-	var previous := path + PREVIOUS
-	# On Windows Godot deletes an existing destination before its rename. Give the old save
-	# its own name first. On POSIX and web, rename directly replaces the slot atomically.
-	if protect_existing and FileAccess.file_exists(path):
-		var moved := DirAccess.rename_absolute(path, previous)
-		if moved != OK:
-			return moved
-	var err := DirAccess.rename_absolute(temporary, path)
-	if FileAccess.file_exists(previous):
-		if err == OK:
-			DirAccess.remove_absolute(previous)
-		elif not FileAccess.file_exists(path):
-			DirAccess.rename_absolute(previous, path)
-	return err
 
 
 # --- Autosaves written a stage at a time -----------------------------------------------------
@@ -260,7 +222,7 @@ static func finish_writing() -> String:
 
 ## The header alone, for a list of saves. Empty when the file is not a readable save.
 static func read_header(path: String) -> Dictionary:
-	var parts := _open(_readable_path(path))
+	var parts := _open(StagedFile.readable_path(path))
 	return parts["header"] if str(parts["error"]) == "" else {}
 
 
@@ -268,7 +230,7 @@ static func read_header(path: String) -> Dictionary:
 ## reaching the simulation; objects are never decoded from a file (bytes_to_var, not
 ## bytes_to_var_with_objects).
 static func read(path: String) -> Dictionary:
-	path = _readable_path(path)
+	path = StagedFile.readable_path(path)
 	if not FileAccess.file_exists(path):
 		return {"error": "No saved engagement there"}
 	var parts := _open(path)

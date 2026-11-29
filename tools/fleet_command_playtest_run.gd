@@ -28,6 +28,10 @@ func run(scene_tree: SceneTree) -> void:
 	main = load("res://scenes/main/Main.tscn").instantiate()
 	tree.root.add_child(main)
 	await _frames()
+	if OS.get_cmdline_user_args().has("--large-workshop-only"):
+		await _large_workshop()
+		_finish()
+		return
 	await _click_control(main._menu._intro)
 	main._briefing._start.pressed.connect(func() -> void: SimClock.set_paused(true), CONNECT_ONE_SHOT)
 	await _click_control(main._briefing._start)
@@ -72,6 +76,123 @@ func run(scene_tree: SceneTree) -> void:
 		await _contact_and_investigation(unknown)
 	await _aircraft_and_engagement()
 	_finish()
+
+
+## From the operations desk through the authoring controls, a disk reload and a playable briefing.
+func _large_workshop() -> void:
+	checks["test uses an isolated mission library"] = ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT
+	if not checks["test uses an isolated mission library"]: return
+	await _click_control(_button_named(main._menu, "BUILD A FLEET / EDIT MISSION"))
+	var editor := main._editor
+	if not await _generate_large_fleet(editor): return
+	if not await _edit_large_roster(editor): return
+	await _play_saved_workshop(editor)
+
+
+func _generate_large_fleet(editor: ScenarioEditor) -> bool:
+	await _click_control(_button_named(editor, "FLEET BUILDER"))
+	var popup := editor._recipe_popup
+	checks["fleet builder opens from operations desk"] = editor.visible and popup.visible
+	if not popup.visible: return false
+	var blue := popup.find_child("BlueShips", true, false) as SpinBox
+	var red := popup.find_child("RedShips", true, false) as SpinBox
+	var total := popup.find_child("RecipeUnitCount", true, false) as Label
+	var generate := popup.find_child("GenerateFleets", true, false) as Button
+	for side: String in ["Blue", "Red"]:
+		for category: String in ["Subs", "Carriers"]:
+			(popup.find_child(side + category, true, false) as SpinBox).value = 0
+	blue.value = 151
+	red.value = 150
+	checks["over-capacity recipe disables Generate and explains how far over"] = generate.disabled and total.text.contains("301 / 300") and total.text.contains("by 1")
+	blue.value = 150
+	checks["exactly 300 authored hulls fit"] = not generate.disabled and total.text.contains("300 / 300")
+	blue.value = 147
+	red.value = 115
+	var empty := popup.find_child("EmptyStartingMagazines", true, false) as CheckBox
+	await _window_click(popup, empty.get_global_rect().get_center())
+	checks["large unarmed recipe is available to generate"] = empty.button_pressed and not generate.disabled and total.text.contains("262 / 300")
+	await _shot("large-fleet-builder")
+	var start := Time.get_ticks_msec()
+	await _window_click(popup, generate.get_global_rect().get_center())
+	facts["generate_and_display_ms"] = Time.get_ticks_msec() - start
+	var generated: bool = not popup.visible and editor.scenario.units.size() == 262
+	checks["Generate opens all 262 hulls in the editor"] = generated
+	return generated
+
+
+func _edit_large_roster(editor: ScenarioEditor) -> bool:
+	await _click_control(_button_named(editor, "UNIT ROSTER"))
+	await _type_in(editor._roster_search, "RED")
+	checks["roster filters the large fleet by faction"] = editor._roster_units.item_count == 115 and editor._roster_count.text == "115 of 262 units"
+	await _shot("large-fleet-roster")
+	await _type_in(editor._roster_search, "RED 109")
+	checks["one named hull can be found in the large roster"] = editor._roster_units.item_count == 1 and not editor._roster_inspect.disabled
+	if editor._roster_inspect.disabled: return false
+	await _window_click(editor._roster_popup, editor._roster_inspect.get_global_rect().get_center())
+	var inspected := editor.selected_index >= 0 and not editor._roster_popup.visible
+	if inspected:
+		var unit: Dictionary = editor.scenario.units[editor.selected_index]
+		inspected = unit.callsign == "RED 109" and editor._chart.center == editor.unit_position(unit)
+	checks["Inspect selects and centers the chosen hull"] = inspected
+	if not inspected: return false
+	var original := JSON.stringify(editor.scenario.units)
+	editor._place_count.value = 2
+	var clone := _button_named(editor, "CLONE")
+	var scroll := editor._unit_box.get_parent().get_parent() as ScrollContainer
+	checks["the chosen unit's Clone button is visible without scrolling"] = scroll.get_global_rect().encloses(clone.get_global_rect())
+	await _shot("large-fleet-inspector")
+	await _click_control(clone)
+	checks["Clone adds two individually named hulls in one batch"] = editor.scenario.units.size() == 264 and editor.scenario.units[-1].callsign != editor.scenario.units[-2].callsign
+	await _click_control(_button_named(editor, "UNDO"))
+	var restored := JSON.stringify(editor.scenario.units) == original
+	checks["one Undo restores every original hull and its settings"] = restored
+	return restored
+
+
+func _play_saved_workshop(editor: ScenarioEditor) -> void:
+	await _click_control(_button_named(editor, "SAVE"))
+	var path := editor.opened_path()
+	checks["Save writes the large mission to the test library"] = path.get_base_dir() == ScenarioIndex.user_root() and FileAccess.file_exists(path)
+	if not checks["Save writes the large mission to the test library"]: return
+	var stored := ScenarioLoader.load_file(path)
+	facts["first_save_bytes"] = FileAccess.get_file_as_bytes(path).size()
+	await _click_control(_button_named(editor, "REDO"))
+	checks["Redo reapplies the two clones before disk reload"] = editor.scenario.units.size() == 264
+	var index := -1
+	for i in editor._load_menu.item_count:
+		if editor._load_menu.get_item_metadata(i) == path:
+			index = i
+	checks["saved mission is listed in the editor"] = index >= 0
+	if index < 0: return
+	await _click_control(editor._load_menu)
+	await _popup_click(editor._load_menu.get_popup(), index)
+	checks["reopening replaces the edited force with all 262 saved hulls"] = editor.opened_path() == path and editor.scenario.units.size() == 262 and stored.units.size() == 262
+	var start := Time.get_ticks_msec()
+	await _click_control(_button_named(editor, "SAVE AND PLAY"))
+	facts["save_and_open_briefing_ms"] = Time.get_ticks_msec() - start
+	checks["Save and Play opens the custom mission briefing paused"] = main._briefing.visible and SimClock.paused and main.simulation.scenario_path == path
+	if not main._briefing.visible: return
+	main._briefing._start.pressed.connect(func() -> void: SimClock.set_paused(true), CONNECT_ONE_SHOT)
+	await _click_control(main._briefing._start)
+	var blue_hulls := 0
+	var red_hulls := 0
+	for u: Unit in main.simulation.unit_manager.units:
+		if not u.is_aircraft():
+			blue_hulls += int(u.faction == "BLUE")
+			red_hulls += int(u.faction == "RED")
+	facts["blue_hulls"] = blue_hulls
+	facts["red_hulls"] = red_hulls
+	facts["loaded_actors"] = main.simulation.unit_manager.units.size()
+	facts["played_mission_bytes"] = FileAccess.get_file_as_bytes(path).size()
+	checks["Take Command puts the complete authored fleet on the live chart"] = main._command_taken and main.map.is_visible_in_tree() and blue_hulls == 147 and red_hulls == 115
+	await _shot("large-fleet-command")
+
+
+func _button_named(root: Node, label: String) -> Button:
+	for child: Button in root.find_children("*", "Button", true, false):
+		if child.text == label:
+			return child
+	return null
 
 
 func _find_intro_units() -> void:
@@ -133,7 +254,7 @@ func _chart_marks() -> void:
 	var dialog := main._mark_dialog
 	checks["chart mark editor opens at the picked point"] = dialog.visible and main._mark_label.has_focus()
 	if not dialog.visible: return
-	await _type_label(LABEL)
+	await _type_in(main._mark_label, LABEL)
 	await _key_in(dialog, KEY_ENTER)
 	checks["Enter stores the labeled mark and closes the editor"] = not dialog.visible and map.chart_marks.size() == 1
 	if dialog.visible or map.chart_marks.size() != 1: return
@@ -153,12 +274,12 @@ func _chart_marks() -> void:
 	await _chart_click(location)
 	checks["transformed mark opens its saved label"] = dialog.visible and main._mark_label.text == LABEL
 	if not dialog.visible: return
-	await _type_label("Rendezvous revised")
+	await _type_in(main._mark_label, "Rendezvous revised")
 	await _key_in(dialog, KEY_ENTER)
 	checks["editing updates a single anchored mark"] = map.chart_marks.size() == 1 and map.chart_marks.get(location) == "Rendezvous revised"
 	await _key_in(main.get_viewport(), KEY_INSERT)
 	await _chart_click(location)
-	await _type_label("Discard this edit")
+	await _type_in(main._mark_label, "Discard this edit")
 	await _key_in(dialog, KEY_ESCAPE)
 	checks["Escape discards an unfinished label edit"] = not dialog.visible and map.chart_marks.get(location) == "Rendezvous revised"
 	await _key_in(main.get_viewport(), KEY_INSERT)
@@ -175,13 +296,15 @@ func _chart_marks() -> void:
 	map.ppn = zoom
 
 
-func _type_label(value: String) -> void:
-	await _key_in(main._mark_dialog, KEY_A, true)
+func _type_in(field: LineEdit, value: String) -> void:
+	field.grab_focus()
+	var window := field.get_window()
+	await _key_in(window, KEY_A, true)
 	for index in value.length():
 		var event := InputEventKey.new()
 		event.unicode = value.unicode_at(index)
 		event.pressed = true
-		main._mark_dialog.push_input(event, true)
+		window.push_input(event, true)
 	await _frames()
 
 
@@ -671,6 +794,8 @@ func _finish() -> void:
 	var suffix := "-aircraft" if OS.get_cmdline_user_args().has("--aircraft-capture-only") else ""
 	if OS.get_cmdline_user_args().has("--chart-marks-only"):
 		suffix = "-chart-marks"
+	if OS.get_cmdline_user_args().has("--large-workshop-only"):
+		suffix = "-large-workshop"
 	var file := FileAccess.open(output_dir.path_join("fleet-command%s-%d.json" % [suffix, tree.root.size.x]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()

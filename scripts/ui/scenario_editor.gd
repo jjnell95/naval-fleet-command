@@ -40,6 +40,7 @@ var _minutes: SpinBox
 var _objective_kind: OptionButton
 var _objective_text: LineEdit
 var _unit_box: VBoxContainer
+var _properties_scroll: ScrollContainer
 var _unit_title: Label
 var _callsign: LineEdit
 var _faction: OptionButton
@@ -53,6 +54,7 @@ var _home: OptionButton
 var _mode_buttons: Array[Button] = []
 var _json_popup: PopupPanel
 var _json_text: TextEdit
+var _json_error: Label
 var _load_menu: OptionButton
 var _syncing := false
 var _coast_name: LineEdit
@@ -61,6 +63,11 @@ var _coast_title: Label
 var _palette_search: LineEdit
 var _palette_era: OptionButton
 var _place_count: SpinBox
+var _roster_popup: PopupPanel
+var _roster_search: LineEdit
+var _roster_units: ItemList
+var _roster_count: Label
+var _roster_inspect: Button
 var _tasks: ItemList
 var _task_index := 0
 var _sequence: CheckBox
@@ -74,6 +81,8 @@ var _unit_policy: OptionButton
 var _loadout_box: VBoxContainer
 var _wing_box: VBoxContainer
 var _recipe_popup: PopupPanel
+var _recipe_total: Label
+var _recipe_generate: Button
 var _recipe := {"seed": 29, "year": 2027, "region": 0, "blue_ships": 6, "red_ships": 6, "blue_carriers": 1, "red_carriers": 0, "blue_subs": 1, "red_subs": 1, "aircraft_per_carrier": 24, "formation": "screen", "sea_state": 2, "coastlines": false}
 var _history: Array[Dictionary] = []
 var _redo: Array[Dictionary] = []
@@ -119,6 +128,7 @@ func _ready() -> void:
 	tools.add_theme_constant_override("separation", 6)
 	v.add_child(tools)
 	_button(tools, "FLEET BUILDER", _open_recipe)
+	_button(tools, "UNIT ROSTER", _open_roster)
 	_button(tools, "NEW", _ask_new)
 	_button(tools, "UNDO", undo)
 	_button(tools, "REDO", redo)
@@ -151,7 +161,7 @@ func _ready() -> void:
 		_palette_era.add_item(text)
 	_palette_era.item_selected.connect(func(_i: int) -> void: _fill_palette())
 	left.add_child(_palette_era)
-	_place_count = _spin(left, "Place together", 1, 24, 1, func(_v: float) -> void: pass)
+	_place_count = _spin(left, "Place / clone quantity", 1, ScenarioWorkshop.MAX_AUTHORED_UNITS, 1, func(_v: float) -> void: pass)
 	_palette = ItemList.new()
 	_palette.theme_type_variation = "MenuList"
 	_palette.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -196,6 +206,7 @@ func _ready() -> void:
 
 	# Right: properties.
 	var right := ScrollContainer.new()
+	_properties_scroll = right
 	right.custom_minimum_size.x = 330
 	right.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(right)
@@ -208,7 +219,8 @@ func _ready() -> void:
 		if _syncing:
 			return
 		scenario["name"] = t
-		scenario["id"] = _slug(t))
+		if _opened_path.is_empty():
+			scenario["id"] = _slug(t))
 	_description = TextEdit.new()
 	_description.custom_minimum_size.y = 110
 	_description.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
@@ -278,7 +290,20 @@ func _ready() -> void:
 	_unit_title.theme_type_variation = "DimLabel"
 	_unit_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_unit_box.add_child(_unit_title)
-	_callsign = _line(_unit_box, "Callsign", func(t: String) -> void: _unit_set("callsign", t))
+	var unit_actions := HBoxContainer.new()
+	_unit_box.add_child(unit_actions)
+	_button(unit_actions, "CLONE", duplicate_selected).tooltip_text = "Clone the selected unit using the place / clone quantity."
+	_button(unit_actions, "CLEAR PATROL", func() -> void:
+		if selected_index >= 0:
+			_checkpoint()
+			scenario["units"][selected_index].erase("patrol_nm")
+			_chart.queue_redraw())
+	_button(unit_actions, "DELETE UNIT", delete_selected)
+	_callsign = LineEdit.new()
+	_callsign.placeholder_text = "Callsign"
+	_callsign.text_submitted.connect(_commit_callsign)
+	_callsign.focus_exited.connect(func() -> void: _commit_callsign(_callsign.text))
+	_unit_box.add_child(_callsign)
 	_faction = OptionButton.new()
 	_faction.focus_mode = Control.FOCUS_ALL
 	for f in FACTIONS:
@@ -320,15 +345,6 @@ func _ready() -> void:
 	_unit_box.add_child(_loadout_box)
 	_wing_box = VBoxContainer.new()
 	_unit_box.add_child(_wing_box)
-	var patrol_row := HBoxContainer.new()
-	_unit_box.add_child(patrol_row)
-	_button(patrol_row, "CLEAR PATROL", func() -> void:
-		if selected_index >= 0:
-			_checkpoint()
-			scenario["units"][selected_index].erase("patrol_nm")
-			_chart.queue_redraw())
-	_button(patrol_row, "DELETE UNIT", delete_selected)
-	_button(patrol_row, "CLONE", duplicate_selected)
 
 	_section(props, "COASTLINE")
 	_coast_title = Label.new()
@@ -358,18 +374,18 @@ func _ready() -> void:
 	_json_text = TextEdit.new()
 	_json_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pv.add_child(_json_text)
+	_json_error = Label.new()
+	_json_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_json_error.add_theme_color_override("font_color", UITheme.INK_RED)
+	_json_error.hide()
+	pv.add_child(_json_error)
 	var pb := HBoxContainer.new()
 	pv.add_child(pb)
 	_button(pb, "LOAD FROM TEXT", func() -> void:
-		var parsed = JSON.parse_string(_json_text.text)
-		if typeof(parsed) != TYPE_DICTIONARY:
-			_say("That is not a scenario JSON object", true)
+		if not _load_json_document(_json_text.text):
+			_json_error.text = _status.text
+			_json_error.show()
 			return
-		var problem := ScenarioWorkshop.structural_problem(parsed)
-		if problem != "":
-			_say(problem, true)
-			return
-		load_dict(parsed)
 		_json_popup.hide()
 		_say("Scenario imported: %s" % scenario.get("name", "?"), false))
 	_button(pb, "COPY TO CLIPBOARD", func() -> void:
@@ -378,6 +394,7 @@ func _ready() -> void:
 	_button(pb, "CLOSE", func() -> void: _json_popup.hide())
 	add_child(_json_popup)
 	_build_recipe_popup()
+	_build_roster_popup()
 
 	_fill_palette()
 	new_scenario()
@@ -534,14 +551,21 @@ func new_scenario() -> void:
 	_chart.fit()
 
 
-func load_dict(d: Dictionary) -> void:
+## Opening or importing starts a distinct document. Generating a fleet is an undoable replacement.
+func load_dict(d: Dictionary, keep_undo := false) -> bool:
 	var problem := ScenarioWorkshop.structural_problem(d)
 	if problem != "":
 		_say(problem, true)
-		return
+		return false
+	if keep_undo and not scenario.is_empty():
+		_push_history(scenario.duplicate(true), _opened_path)
+	else:
+		_history.clear()
+		_history_paths.clear()
+		_redo.clear()
+		_redo_paths.clear()
 	scenario = d.duplicate(true)
 	_opened_path = ""
-	_task_index = 0
 	if not scenario.has("map"):
 		scenario["map"] = {"center_nm": [0, 0], "extent_nm": 160}
 	if not scenario.has("environment"):
@@ -581,6 +605,12 @@ func load_dict(d: Dictionary) -> void:
 		scenario["terrain"] = {"land": []}
 	if typeof(scenario["terrain"].get("land")) != TYPE_ARRAY:
 		scenario["terrain"]["land"] = []
+	_show_document()
+	return true
+
+
+func _show_document() -> void:
+	_task_index = 0
 	selected_index = -1
 	coast_index = -1
 	_rebuild_land()
@@ -603,6 +633,7 @@ func _sync_from_model() -> void:
 	_sync_tasks()
 	_sync_task()
 	_sync_unit()
+	_refresh_roster()
 	_chart.queue_redraw()
 
 
@@ -675,77 +706,129 @@ func set_area(world: Vector2) -> void:
 
 
 func place(world: Vector2) -> void:
-	_checkpoint()
-	var count := int(_place_count.value) if _place_count != null else 1
-	for i in count:
-		_place_one(world + Vector2((i % 4) * 2.0, floori(i / 4.0) * 2.0))
-	_sync_tasks()
-
-
-func _place_one(world: Vector2) -> void:
 	var spec := DataDB.platform(palette_platform)
 	if spec == null:
+		_say("Choose a platform class before placing units.", true)
 		return
 	var faction := "BLUE"
 	if spec.nation in ["Russia", "China", "Iran"]:
 		faction = "RED"
 	elif spec.category.contains("merchant"):
 		faction = "NEUTRAL"
-	var ud := {"platform": spec.id, "callsign": _unique_callsign(spec), "faction": faction}
-	if spec.domain == "air":
-		var home := _nearest_deck(world, faction, spec)
-		if home == "":
-			_say("An aircraft needs a ship or air station of its own side to fly from. Place one first.", true)
-			return
-		ud["home"] = home
-	else:
-		if spec.domain != "land" and on_land(world):
-			_say("%s cannot start on land. Place it in the water, or use COAST to reshape the coastline." % spec.short_name, true)
-			return
-		ud["position_nm"] = [snappedf(world.x, 0.5), snappedf(world.y, 0.5)]
-		ud["heading_deg"] = 0
-		ud["speed_kn"] = spec.cruise_speed_kn
+	var prototype := {"platform": spec.id, "faction": faction}
+	if spec.domain != "air":
+		prototype["heading_deg"] = 0
+		prototype["speed_kn"] = spec.cruise_speed_kn
 		if spec.domain == "subsurface":
-			ud["depth_m"] = spec.patrol_depth_m
-			ud["radar_on"] = false
-	scenario["units"].append(ud)
-	selected_index = scenario["units"].size() - 1
-	_sync_unit()
-	_say("Placed %s" % ud["callsign"], false)
-	_chart.queue_redraw()
+			prototype["depth_m"] = spec.patrol_depth_m
+			prototype["radar_on"] = false
+	_add_batch(spec, prototype, world, false)
 
 
-func _unique_callsign(spec: PlatformSpec) -> String:
-	var base := spec.short_name
-	var n := 1
-	var names: Dictionary = {}
-	for u in scenario["units"]:
-		names[u.get("callsign", "")] = true
-	while names.has("%s %d" % [base, n]):
-		n += 1
-	return "%s %d" % [base, n]
+## Plan a complete edit before touching the document, undo history or inspector. Reinforcement
+## rows participate in the mission's name and capacity limits even when authored directly as events.
+func _add_batch(spec: PlatformSpec, prototype: Dictionary, origin: Vector2, cloning: bool) -> void:
+	var count := int(_place_count.value)
+	var all_units: Array = scenario["units"].duplicate()
+	for event: Dictionary in scenario.get("events", []):
+		for arrival: Dictionary in event.get("reinforcements", []):
+			var row := arrival.duplicate()
+			row["editor_arrival_s"] = event.get("at_s", 0)
+			all_units.append(row)
+	var roster := ScenarioWorkshop.authored_roster(scenario)
+	var room := maxi(0, ScenarioWorkshop.MAX_AUTHORED_UNITS - int(roster.count))
+	if count > room:
+		_say("Added 0 of %d. %d authored slots remain (limit %d including arrivals)." % [count, room, ScenarioWorkshop.MAX_AUTHORED_UNITS], true)
+		return
+	var names: Dictionary = roster.names
+	var needs_deck := spec.domain == "air" and (not cloning or str(prototype.get("home", "")) != "")
+	var decks: Array[Dictionary] = []
+	if needs_deck:
+		decks = _available_decks(spec, prototype, all_units)
+	var pending: Array[Dictionary] = []
+	var next_number := 1
+	var columns := 4 if count <= 24 else ceili(sqrt(float(count)))
+	for i in count:
+		var point := origin + 2.0 * Vector2(i % columns, floori(float(i) / columns))
+		if not cloning:
+			point = point.snapped(Vector2(0.5, 0.5))
+		while names.has("%s %d" % [spec.short_name, next_number]):
+			next_number += 1
+		var row := prototype.duplicate(true)
+		row["callsign"] = "%s %d" % [spec.short_name, next_number]
+		next_number += 1
+		if needs_deck:
+			var home := _reserve_deck(decks, point)
+			if home == "":
+				_say("Added 0 of %d. There is room for %d aboard eligible decks at this arrival time." % [count, i], true)
+				return
+			row["home"] = home
+		if spec.domain != "air" or prototype.has("position_nm"):
+			if spec.domain in ["surface", "subsurface"] and on_land(point):
+				_say("Added 0 of %d. Position %d is on land. Choose open water or reduce the quantity." % [count, i + 1], true)
+				return
+			row["position_nm"] = [point.x, point.y]
+		if cloning:
+			_name_cloned_wing(row)
+		pending.append(row)
+	_checkpoint()
+	scenario["units"].append_array(pending)
+	select_unit(scenario["units"].size() - 1)
+	_sync_task()
+	_refresh_roster()
+	_say("%s %d × %s. %d of %d authored slots used." % ["Cloned" if cloning else "Placed", count, spec.short_name, int(roster.count) + count, ScenarioWorkshop.MAX_AUTHORED_UNITS], false)
 
 
-func _nearest_deck(world: Vector2, faction: String, aircraft: PlatformSpec) -> String:
-	var best := ""
-	var best_d := INF
-	for u in scenario["units"]:
-		if u.get("faction", "") != faction or not u.has("position_nm"):
+## Explicit wing entries and individually authored aircraft reserve deck slots. Automatic
+## default detachments use the remaining slots when the mission loads.
+func _available_decks(aircraft: PlatformSpec, prototype: Dictionary, all_units: Array) -> Array[Dictionary]:
+	var booked := {}
+	for unit: Dictionary in all_units:
+		var home := str(unit.get("home", ""))
+		if home != "":
+			booked[home] = int(booked.get(home, 0)) + 1
+	var decks: Array[Dictionary] = []
+	for host: Dictionary in all_units:
+		var name := str(host.get("callsign", ""))
+		if host.get("faction", "BLUE") != prototype.get("faction", "BLUE") or not host.has("position_nm"):
 			continue
-		var spec := DataDB.platform(u.get("platform", ""))
+		if prototype.get("home", name) != name or float(host.get("editor_arrival_s", 0)) > float(prototype.get("editor_arrival_s", 0)):
+			continue
+		var spec := DataDB.platform(host.get("platform", ""))
 		if spec == null or not spec.can_operate(aircraft):
 			continue
-		var embarked := 0
-		for a in scenario["units"]:
-			if a.get("home", "") == u.get("callsign", ""):
-				embarked += 1
-		if embarked >= spec.aircraft_capacity:
+		var available := spec.aircraft_capacity - int(booked.get(name, 0))
+		for wing: Dictionary in host.get("air_wing", []):
+			available -= int(wing.get("count", 1))
+		if available > 0:
+			decks.append({"name": name, "position": unit_position(host), "free": available})
+	return decks
+
+
+func _reserve_deck(decks: Array[Dictionary], point: Vector2) -> String:
+	var closest := {}
+	var distance := INF
+	for deck: Dictionary in decks:
+		var d := point.distance_squared_to(deck.position)
+		if deck.free > 0 and d < distance:
+			closest = deck
+			distance = d
+	if closest.is_empty():
+		return ""
+	closest.free -= 1
+	return closest.name
+
+
+func _name_cloned_wing(row: Dictionary) -> void:
+	var stems := {}
+	for wing: Dictionary in row.get("air_wing", []):
+		var aircraft := DataDB.platform(str(wing.get("platform", "")))
+		if aircraft == null:
 			continue
-		var d := world.distance_to(unit_position(u))
-		if d < best_d:
-			best_d = d
-			best = u["callsign"]
-	return best
+		var base := "%s %s" % [row.callsign, aircraft.short_name]
+		var serial := int(stems.get(base, 0)) + 1
+		stems[base] = serial
+		wing["callsign"] = base if serial == 1 else "%s %d" % [base, serial]
 
 
 ## Where a unit sits on the chart: its own position, or its home's for an aircraft.
@@ -928,29 +1011,42 @@ func delete_selected() -> void:
 	_strip_protected(gone)
 	selected_index = -1
 	_sync_unit()
+	_sync_task()
+	_refresh_roster()
 	_chart.queue_redraw()
 
 
 func _unit_set(key: String, value) -> void:
 	if selected_index < 0 or _syncing:
 		return
-	_checkpoint()
-	var u: Dictionary = scenario["units"][selected_index]
 	if key == "callsign":
-		var old: String = u.get("callsign", "")
-		for a in scenario["units"]:
-			if a.get("home", "") == old:
-				a["home"] = value
-		_rename_protected(old, value)
-		for member in scenario["units"]:
-			if member.get("formation_leader", "") == old:
-				member["formation_leader"] = value
-		for objective in scenario["objectives"]["victory"]:
-			var scope: Array = objective.get("callsigns", [])
-			for i in scope.size():
-				if scope[i] == old:
-					scope[i] = value
-	u[key] = value
+		_commit_callsign(value)
+		return
+	_checkpoint()
+	scenario["units"][selected_index][key] = value
+	_chart.queue_redraw()
+
+
+func _commit_callsign(text: String) -> void:
+	if _syncing or selected_index < 0 or selected_index >= scenario["units"].size():
+		return
+	var unit: Dictionary = scenario["units"][selected_index]
+	var old: String = unit.get("callsign", "")
+	if text == old:
+		return
+	var new_name := text.strip_edges()
+	_callsign.text = old
+	if new_name == old:
+		return
+	var before := scenario.duplicate(true)
+	var problem := ScenarioWorkshop.rename_unit(scenario, unit, new_name)
+	if problem != "":
+		_say(problem, true)
+		return
+	_push_history(before, null)
+	_callsign.text = new_name
+	_sync_task()
+	_refresh_roster()
 	_chart.queue_redraw()
 
 
@@ -987,15 +1083,6 @@ func _strip_protected(cs: String) -> void:
 	for o in scenario["objectives"]["loss"]:
 		if o.get("type", "") == "unit_lost":
 			o["callsigns"].erase(cs)
-
-
-func _rename_protected(old: String, new_name: String) -> void:
-	for o in scenario["objectives"]["loss"]:
-		if o.get("type", "") == "unit_lost":
-			var names: Array = o["callsigns"]
-			var i := names.find(old)
-			if i >= 0:
-				names[i] = new_name
 
 
 func _sync_unit() -> void:
@@ -1051,9 +1138,7 @@ func undo() -> void:
 	var kept: Variant = _history_paths.pop_back() if not _history_paths.is_empty() else null
 	_redo.append(scenario.duplicate(true))
 	_redo_paths.append(null if kept == null else _opened_path)
-	var path: String = _opened_path if kept == null else str(kept)
-	load_dict(_history.pop_back())
-	_opened_path = path
+	_restore_edit(_history.pop_back(), kept)
 	_say("Undid the last edit", false)
 
 
@@ -1063,33 +1148,30 @@ func redo() -> void:
 	var kept: Variant = _redo_paths.pop_back() if not _redo_paths.is_empty() else null
 	_history.append(scenario.duplicate(true))
 	_history_paths.append(null if kept == null else _opened_path)
-	var path: String = _opened_path if kept == null else str(kept)
-	load_dict(_redo.pop_back())
-	_opened_path = path
+	_restore_edit(_redo.pop_back(), kept)
 	_say("Redid the last edit", false)
 
 
+func _restore_edit(state: Dictionary, path: Variant) -> void:
+	if path != null:
+		_opened_path = str(path)
+	elif not _opened_path.is_empty():
+		# A first save may have assigned a free ID after this ordinary edit was recorded.
+		state["id"] = scenario["id"]
+	scenario = state
+	_show_document()
+
+
 func duplicate_selected() -> void:
-	if selected_index < 0:
+	if selected_index < 0 or selected_index >= scenario["units"].size():
+		_say("Select a unit to clone.", true)
 		return
-	_checkpoint()
-	var copy: Dictionary = scenario["units"][selected_index].duplicate(true)
-	var spec := DataDB.platform(str(copy["platform"]))
-	copy["callsign"] = _unique_callsign(spec)
-	# A cloned carrier needs its own flight identities, not a second set bearing the old
-	# carrier's callsigns. Keep its aircraft types, counts, loadouts and readiness settings.
-	for entry: Dictionary in copy.get("air_wing", []):
-		var aircraft := DataDB.platform(str(entry.get("platform", "")))
-		if aircraft != null:
-			entry["callsign"] = "%s %s" % [copy["callsign"], aircraft.short_name]
-	if copy.has("position_nm"):
-		var p: Array = copy["position_nm"]
-		copy["position_nm"] = [float(p[0]) + 2.0, float(p[1]) + 2.0]
-	scenario["units"].append(copy)
-	selected_index = scenario["units"].size() - 1
-	_sync_unit()
-	_sync_tasks()
-	_chart.queue_redraw()
+	var source: Dictionary = scenario["units"][selected_index]
+	var spec := DataDB.platform(str(source.get("platform", "")))
+	if spec == null:
+		_say("Cannot clone an unknown platform class.", true)
+		return
+	_add_batch(spec, source, unit_position(source) + Vector2(2, 2), true)
 
 
 func _sync_tasks() -> void:
@@ -1127,9 +1209,10 @@ func _sync_task() -> void:
 	_scope.add_item("Any player platform")
 	var names: Array = o.get("callsigns", [])
 	for u: Dictionary in scenario.get("units", []):
-		if u.get("faction", "BLUE") == scenario.get("player_faction", "BLUE"):
-			_scope.add_item(str(u["callsign"]))
-			if names.has(u["callsign"]):
+		var callsign := str(u.get("callsign", ""))
+		if callsign != "" and u.get("faction", "BLUE") == scenario.get("player_faction", "BLUE"):
+			_scope.add_item(callsign)
+			if names.has(callsign):
 				_scope.select(_scope.item_count - 1)
 	_scope.visible = kind in [2, 3, 4]
 	_sequence.disabled = _task_index == 0
@@ -1186,6 +1269,21 @@ func _rebuild_fit_controls() -> void:
 		return
 	if not spec.weapon_loadout.is_empty():
 		_section(_loadout_box, "WEAPON FIT / ROUNDS")
+		var fit_status := Label.new()
+		_loadout_box.add_child(fit_status)
+		var presets := HBoxContainer.new()
+		_loadout_box.add_child(presets)
+		var empty := _button(presets, "Empty magazines", func() -> void: _set_magazine_preset(true))
+		var standard := _button(presets, "Standard fit", func() -> void: _set_magazine_preset(false))
+		var show_fit := func() -> void:
+			var fit: Dictionary = u.get("loadout", spec.weapon_loadout)
+			var rounds := 0
+			for quantity in fit.values():
+				rounds += int(quantity)
+			fit_status.text = "%d rounds aboard" % rounds
+			empty.disabled = rounds == 0
+			standard.disabled = not u.has("loadout")
+		show_fit.call()
 		for wid: String in spec.weapon_loadout:
 			var weapon := DataDB.weapon(wid)
 			if weapon == null:
@@ -1198,7 +1296,8 @@ func _rebuild_fit_controls() -> void:
 				var unit: Dictionary = scenario["units"][selected_index]
 				if not unit.has("loadout"):
 					unit["loadout"] = spec.weapon_loadout.duplicate()
-				unit["loadout"][wid] = int(value))
+				unit["loadout"][wid] = int(value)
+				show_fit.call())
 			spin.set_value_no_signal(int(u.get("loadout", spec.weapon_loadout).get(wid, 0)))
 	if spec.aircraft_capacity > 0:
 		_section(_wing_box, "AIR WING / CAPACITY %d" % spec.aircraft_capacity)
@@ -1214,8 +1313,20 @@ func _rebuild_fit_controls() -> void:
 			var count := 0
 			for entry in u.get("air_wing", ScenarioLoader._default_wing(spec)):
 				if entry.get("platform", "") == pid:
-					count += int(entry.get("count", 0))
+					count += int(entry.get("count", 1))
 			spin.set_value_no_signal(count)
+
+
+func _set_magazine_preset(empty: bool) -> void:
+	if selected_index < 0 or selected_index >= scenario["units"].size():
+		return
+	_checkpoint()
+	var unit: Dictionary = scenario["units"][selected_index]
+	if empty:
+		unit["loadout"] = {}
+	else:
+		unit.erase("loadout")
+	_rebuild_fit_controls()
 
 
 func _set_wing_count(pid: String, count: int) -> void:
@@ -1225,16 +1336,29 @@ func _set_wing_count(pid: String, count: int) -> void:
 	var u: Dictionary = scenario["units"][selected_index]
 	var spec := DataDB.platform(str(u["platform"]))
 	var entries: Array = u.get("air_wing", ScenarioLoader._default_wing(spec)).duplicate(true)
-	var found := false
+	var current := 0
+	var matching: Array[Dictionary] = []
 	for entry: Dictionary in entries:
 		if entry.get("platform", "") == pid:
-			entry["count"] = count
-			found = true
-	if not found and count > 0:
+			current += int(entry.get("count", 1))
+			matching.append(entry)
+	if matching.is_empty() and count > 0:
 		entries.append({"platform": pid, "count": count, "callsign": "%s %s" % [u["callsign"], DataDB.platform(pid).short_name]})
+	elif count > current:
+		var last: Dictionary = matching.back()
+		last["count"] = int(last.get("count", 1)) + count - current
+	elif count < current:
+		matching.reverse()
+		for flight in matching:
+			if current == count:
+				break
+			var assigned := int(flight.get("count", 1))
+			var removed := mini(assigned, current - count)
+			flight["count"] = assigned - removed
+			current -= removed
 	var kept: Array = []
 	for entry: Dictionary in entries:
-		if int(entry.get("count", 0)) > 0:
+		if int(entry.get("count", 1)) > 0:
 			kept.append(entry)
 	u["air_wing"] = kept
 
@@ -1251,7 +1375,7 @@ func _build_recipe_popup() -> void:
 	margin.add_child(box)
 	_section(box, "FLEET BUILDER")
 	var hint := Label.new()
-	hint.text = "Build a reproducible starting force, then edit every hull, air wing, task and arrival time. A seed changes the fleet mix."
+	hint.text = "The seed sets the fleet mix. Carriers count as surface ships. Embarked aircraft use their host’s hangar capacity."
 	hint.custom_minimum_size.x = 700
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
@@ -1296,32 +1420,158 @@ func _build_recipe_popup() -> void:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sides.add_child(column)
 		_section(column, side.to_upper() + " FORCE")
-		for entry in [["ships", "Surface ships", 1, 48], ["carriers", "Carriers (included above)", 0, 2], ["subs", "Submarines", 0, 12]]:
+		for entry in [["ships", "Surface ships", 1, ScenarioWorkshop.MAX_AUTHORED_UNITS - 1], ["carriers", "Carriers (included above)", 0, 2], ["subs", "Submarines", 0, 12]]:
 			var key := side + "_" + str(entry[0])
-			var spin := _spin(column, entry[1], entry[2], entry[3], 1, func(value: float) -> void: _recipe[key] = int(value))
+			var spin := _spin(column, entry[1], entry[2], entry[3], 1, func(value: float) -> void:
+				_recipe[key] = int(value)
+				_refresh_recipe_total())
+			spin.name = side.capitalize() + str(entry[0]).capitalize()
 			spin.set_value_no_signal(_recipe[key])
 	var seed_spin := _spin(box, "Seed", 0, 999999, 1, func(value: float) -> void: _recipe["seed"] = int(value))
 	seed_spin.set_value_no_signal(29)
 	var aircraft_spin := _spin(box, "Aircraft per carrier", 0, 72, 2, func(value: float) -> void: _recipe["aircraft_per_carrier"] = int(value))
 	aircraft_spin.set_value_no_signal(24)
 	var coast := CheckBox.new()
-	coast.text = "Use charted coastlines (unchecked = open-water exercise)"
+	coast.text = "Use charted coastlines"
+	coast.tooltip_text = "Leave unchecked for an open-water exercise."
 	coast.toggled.connect(func(on: bool) -> void: _recipe["coastlines"] = on)
-	box.add_child(coast)
+	var exercise_options := HBoxContainer.new()
+	box.add_child(exercise_options)
+	exercise_options.add_child(coast)
+	var empty_fit := CheckBox.new()
+	empty_fit.name = "EmptyStartingMagazines"
+	empty_fit.text = "Start with empty magazines"
+	empty_fit.tooltip_text = "Run a 30-minute watch with zero weapon rounds aboard hulls and aircraft. Countermeasures use their usual inventory."
+	empty_fit.toggled.connect(func(on: bool) -> void:
+		if on:
+			_recipe["empty_magazines"] = true
+		else:
+			_recipe.erase("empty_magazines"))
+	exercise_options.add_child(empty_fit)
+	_recipe_total = Label.new()
+	_recipe_total.name = "RecipeUnitCount"
+	box.add_child(_recipe_total)
 	var actions := HBoxContainer.new()
 	box.add_child(actions)
-	_button(actions, "GENERATE FLEETS", func() -> void:
-		_checkpoint()
-		load_dict(ScenarioWorkshop.generate(_recipe))
+	_recipe_generate = _button(actions, "GENERATE FLEETS", func() -> void:
+		if not load_dict(ScenarioWorkshop.generate(_recipe), true):
+			return
 		_recipe_popup.hide()
 		_palette_era.select(2 if int(_recipe["year"]) == 1990 else 1)
 		_fill_palette()
 		_say("Generated %d authored units. Select a ship to edit weapons, air wing or arrival time." % scenario["units"].size(), false))
 	_button(actions, "CANCEL", func() -> void: _recipe_popup.hide())
+	_recipe_generate.name = "GenerateFleets"
+	_refresh_recipe_total()
 	add_child(_recipe_popup)
 
 
+func _build_roster_popup() -> void:
+	_roster_popup = PopupPanel.new()
+	_roster_popup.name = "AuthoredUnitRoster"
+	var margin := MarginContainer.new()
+	for side: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 12)
+	_roster_popup.add_child(margin)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	margin.add_child(box)
+	_section(box, "UNIT ROSTER")
+	_roster_search = LineEdit.new()
+	_roster_search.placeholder_text = "Find callsign, class, side or arrival"
+	_roster_search.clear_button_enabled = true
+	_roster_search.text_changed.connect(func(_text: String) -> void: _refresh_roster())
+	_roster_search.text_submitted.connect(func(_text: String) -> void:
+		if _roster_units.item_count == 1:
+			_inspect_roster_unit(0)
+		else:
+			_roster_units.grab_focus())
+	box.add_child(_roster_search)
+	_roster_units = ItemList.new()
+	_roster_units.theme_type_variation = "MenuList"
+	_roster_units.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_roster_units.item_selected.connect(func(_i: int) -> void: _roster_inspect.disabled = false)
+	_roster_units.item_activated.connect(_inspect_roster_unit)
+	box.add_child(_roster_units)
+	var actions := HBoxContainer.new()
+	box.add_child(actions)
+	_roster_count = Label.new()
+	_roster_count.theme_type_variation = "DimLabel"
+	_roster_count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(_roster_count)
+	_roster_inspect = _button(actions, "INSPECT UNIT", func() -> void:
+		var rows := _roster_units.get_selected_items()
+		if not rows.is_empty():
+			_inspect_roster_unit(rows[0]))
+	_button(actions, "CLOSE", _roster_popup.hide)
+	add_child(_roster_popup)
+
+
+func _open_roster() -> void:
+	_roster_popup.popup_centered_clamped(Vector2i(600, 430))
+	_refresh_roster()
+	_roster_search.grab_focus()
+
+
+func _refresh_roster() -> void:
+	if _roster_popup == null or not _roster_popup.visible:
+		return
+	_roster_units.clear()
+	var terms := Array(_roster_search.text.to_lower().split(" ", false))
+	var rows: Array = scenario["units"]
+	for i in rows.size():
+		var u: Dictionary = rows[i]
+		var arrival := float(u.get("editor_arrival_s", 0))
+		var phase := "Opening" if arrival <= 0 else "Arrival +%s" % Track._fmt_age(arrival)
+		var platform := str(u.get("platform", ""))
+		var spec := DataDB.platform(platform)
+		var title := spec.short_name if spec != null else platform
+		var line := "%s  ·  %s  ·  %s  ·  %s" % [u.get("callsign", ""), u.get("faction", "BLUE"), title, phase]
+		var search := (line + " " + platform + " " + (spec.display_name if spec != null else "")).to_lower()
+		if not terms.all(func(term: String) -> bool: return search.contains(term)):
+			continue
+		var row := _roster_units.add_item(line)
+		_roster_units.set_item_metadata(row, i)
+		_roster_units.set_item_tooltip(row, line)
+		if selected_index == i:
+			_roster_units.select(row)
+	if _roster_units.item_count == 1:
+		_roster_units.select(0)
+	_roster_units.ensure_current_is_visible()
+	_roster_inspect.disabled = _roster_units.get_selected_items().is_empty()
+	_roster_count.text = "%d of %d units" % [_roster_units.item_count, rows.size()]
+
+
+func _inspect_roster_unit(row: int) -> void:
+	if row < 0 or row >= _roster_units.item_count:
+		return
+	var index := int(_roster_units.get_item_metadata(row))
+	_roster_popup.hide()
+	select_unit(index)
+	_chart._auto_fit = false
+	_chart.center = unit_position(scenario["units"][index])
+	_chart.queue_redraw()
+	_set_mode(Mode.MOVE)
+	await get_tree().process_frame
+	if _unit_box.visible:
+		_scroll_to_unit.call_deferred()
+
+
+func _scroll_to_unit() -> void:
+	_properties_scroll.scroll_vertical = roundi(_unit_box.position.y)
+
+
+func _refresh_recipe_total() -> void:
+	var count := ScenarioWorkshop.recipe_unit_count(_recipe)
+	var limit := ScenarioWorkshop.MAX_AUTHORED_UNITS
+	_recipe_total.text = "%d / %d authored units" % [count, limit]
+	_recipe_generate.disabled = count > limit
+	if _recipe_generate.disabled:
+		_recipe_total.text += "   ·   Reduce the fleet by %d to generate." % (count - limit)
+
+
 func _open_recipe() -> void:
+	_refresh_recipe_total()
 	_recipe_popup.popup_centered(Vector2i(760, 420))
 
 
@@ -1341,15 +1591,18 @@ func _refresh_home_options() -> void:
 			chosen = _home.item_count - 1
 	if chosen >= 0:
 		_home.select(chosen)
-	elif _home.item_count > 0:
-		_home.select(0)
-		u["home"] = _home.get_item_text(0)
+	else:
+		# Inspecting an imported aircraft must not silently assign it to the first ship.
+		var existing := str(u.get("home", ""))
+		_home.add_item("Choose a home base" if existing == "" else "Unavailable home: " + existing)
+		_home.set_item_disabled(_home.item_count - 1, true)
+		_home.select(_home.item_count - 1)
 
 
 # --- Persistence -------------------------------------------------------------------------
 
-func validate() -> String:
-	var problem := ScenarioWorkshop.validate(ScenarioWorkshop.export_scenario(scenario))
+func validate(exported: Dictionary = {}) -> String:
+	var problem := ScenarioWorkshop.validate(ScenarioWorkshop.export_scenario(scenario) if exported.is_empty() else exported)
 	return problem if problem != "" else _validate_terrain()
 
 
@@ -1382,8 +1635,13 @@ func _pair(a: Array) -> Vector2:
 
 
 func to_json() -> String:
-	scenario["forces"] = _forces_summary()
-	return JSON.stringify(ScenarioWorkshop.export_scenario(scenario), "  ")
+	return JSON.stringify(_export_document(), "  ")
+
+
+func _export_document() -> Dictionary:
+	var document := ScenarioWorkshop.export_scenario(scenario)
+	document["forces"] = _forces_summary()
+	return document
 
 
 func _forces_summary() -> String:
@@ -1412,26 +1670,31 @@ func opened_path() -> String:
 
 
 func save() -> bool:
-	var problem := validate()
+	var document := _export_document()
+	var problem := validate(document)
 	if problem != "":
 		_say(problem, true)
 		return false
-	ScenarioIndex.ensure_user_dir()
-	var path := ScenarioIndex.custom_path(str(scenario.get("id", "custom_mission")))
-	# A new recipe or import must not replace an unrelated mission with the same seed or slug.
-	if path != _opened_path and FileAccess.file_exists(path):
-		var base_id := str(scenario["id"])
+	var id := str(document.get("id", "")).strip_edges()
+	if id.is_empty():
+		id = _slug(str(document["name"]))
+	var path := _opened_path
+	if path.is_empty():
+		var base_id := id
+		path = ScenarioIndex.custom_path(id)
 		var suffix := 2
-		while FileAccess.file_exists(ScenarioIndex.custom_path("%s_%d" % [base_id, suffix])):
+		while FileAccess.file_exists(ScenarioIndex.StagedFile.readable_path(path)) or path.get_file().ends_with(CommanderLog.FILE_NAME):
+			id = "%s_%d" % [base_id, suffix]
+			path = ScenarioIndex.custom_path(id)
 			suffix += 1
-		scenario["id"] = "%s_%d" % [base_id, suffix]
-		path = ScenarioIndex.custom_path(scenario["id"])
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		_say("Could not write %s" % path, true)
+	document["id"] = id
+	var bytes := JSON.stringify(document, "  ").to_utf8_buffer()
+	var err := ScenarioIndex.StagedFile.write(path, bytes)
+	if err != OK:
+		_say("Could not save %s (%s)" % [path, error_string(err)], true)
 		return false
-	f.store_string(to_json())
-	f.close()
+	scenario["id"] = id
+	scenario["forces"] = document["forces"]
 	ScenarioIndex.forget(path)
 	_opened_path = path
 	_say("Saved %s" % path, false)
@@ -1441,15 +1704,17 @@ func save() -> bool:
 
 func _play() -> void:
 	if save():
-		play_requested.emit(ScenarioIndex.custom_path(str(scenario.get("id", "custom_mission"))))
+		play_requested.emit(_opened_path)
 
 
 func _export_json() -> void:
+	_json_error.hide()
 	_json_text.text = to_json()
 	_json_popup.popup_centered()
 
 
 func _import_json() -> void:
+	_json_error.hide()
 	_json_text.text = ""
 	_json_popup.popup_centered()
 
@@ -1463,22 +1728,33 @@ func _refresh_load_menu() -> void:
 	_load_menu.select(0)
 
 
+func _load_json_document(text: String) -> bool:
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		_say("Line %d: %s" % [json.get_error_line() + 1, json.get_error_message()], true)
+		return false
+	if not json.data is Dictionary or (json.data as Dictionary).is_empty():
+		_say("The file needs a scenario JSON object", true)
+		return false
+	return load_dict(json.data)
+
+
 func _on_load_selected(i: int) -> void:
 	if i <= 0:
 		return
 	var path: String = _load_menu.get_item_metadata(i)
-	var d := ScenarioLoader.load_file(path)
-	if d.is_empty():
-		_say("Could not read %s" % path, true)
-	else:
-		load_dict(d)
-		if path.begins_with(ScenarioIndex.user_root()):
+	var file := FileAccess.open(ScenarioIndex.StagedFile.readable_path(path), FileAccess.READ)
+	if file == null:
+		_say("Could not open %s (%s)" % [path, error_string(FileAccess.get_open_error())], true)
+	elif _load_json_document(file.get_as_text()):
+		if path.get_base_dir() == ScenarioIndex.user_root().trim_suffix("/"):
 			_opened_path = path
+			_say("Opened %s" % scenario.get("name", ""), false)
 		else:
 			scenario["id"] = "custom_" + str(scenario.get("id", "mission"))
 			scenario["name"] = str(scenario.get("name", "")) + " (copy)"
 			_sync_from_model()
-		_say("Opened %s. Saving writes a custom copy." % scenario.get("name", ""), false)
+			_say("Opened %s. Saving writes a custom copy." % scenario.get("name", ""), false)
 	_load_menu.select(0)
 
 
@@ -1604,6 +1880,8 @@ class Chart extends Control:
 		queue_redraw()
 
 	func _left_down(p: Vector2) -> void:
+		if editor._callsign.has_focus():
+			editor._callsign.release_focus()
 		var hit := _unit_at(p)
 		match editor.mode:
 			ScenarioEditor.Mode.PLACE:

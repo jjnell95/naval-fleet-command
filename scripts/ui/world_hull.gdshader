@@ -130,10 +130,10 @@ void fragment() {
 		float wet = 1.0 - smoothstep(0.0, 1.0 + spray_h, h);
 		base *= mix(1.0, 0.6, wet);
 		rough = mix(rough, 0.2, wet * 0.85);
-		float lap = world_noise(vec2(v_local.x * 0.7 - TIME * (0.8 + 2.0 * speed), TIME * 0.35 + v_local.z * 0.7));
+		float lap = world_noise(vec2(v_local.x * 0.7 - world_swell_time * (0.8 + 2.0 * speed), world_swell_time * 0.35 + v_local.z * 0.7));
 		float top = 0.18 + 0.4 * lap + spray_h * 0.55;
 		float foam = smoothstep(-0.3, 0.0, h) * (1.0 - smoothstep(top * 0.55, top, h));
-		foam *= 0.5 + 0.5 * world_noise(vec2(v_local.x * 2.3 + TIME * 1.5, v_local.y * 5.0 - TIME * 2.0));
+		foam *= 0.5 + 0.5 * world_noise(vec2(v_local.x * 2.3 + world_swell_time * 1.5, v_local.y * 5.0 - world_swell_time * 2.0));
 		base = mix(base, vec3(0.8, 0.84, 0.88), clamp(foam, 0.0, 1.0) * 0.9);
 		rough = mix(rough, 0.95, foam);
 	}

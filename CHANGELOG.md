@@ -2,6 +2,14 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Fleet workshop and ship view, November 2026
+
+- Fleet Builder accepts up to 300 authored units across both sides and displays the total as you edit. Unit Roster finds individual hulls and arrivals. Batch placement and cloning use one undo step and report when the whole batch cannot fit.
+- A generated fleet can start a timed watch with empty magazines. Individual hulls have empty and standard-fit presets. Editing an aircraft type’s total preserves the settings of its separate squadrons.
+- Opening or importing a mission starts its own undo history. Renaming a ship updates references to it. Scenario saves use staged writes so a failed overwrite can recover the previous file.
+- The debrief counts offensive and defensive rounds, decoys expended, detected incoming rounds and rounds stopped by the force.
+- The 3D sea, clouds, rain, hull motion and foam follow the mission clock through pause, time compression and restore. Clouds and surface patterns drift downwind.
+
 ## Overhaul, November 2026
 
 A review of the whole game after M43, fixed area by area and then in rounds of repairs. Each line is one change a player or developer would notice.

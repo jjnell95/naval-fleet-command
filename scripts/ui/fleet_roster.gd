@@ -89,9 +89,16 @@ func _matches(u: Unit) -> bool:
 	if _terms.is_empty():
 		return true
 	var text := ("%s %s %s" % [u.callsign, u.spec.display_name, u.spec.short_name]).to_lower()
+	if _terms.size() == 1:
+		return text.contains(_terms[0])
+	# Each query word matches a separate word. "BLUE 48" names the ship, while its
+	# detached helicopter has the single callsign prefix "BLUE-48".
+	var words := Array(text.split(" ", false))
 	for term: String in _terms:
-		if not text.contains(term):
+		var i := words.find_custom(func(word: String) -> bool: return word.contains(term))
+		if i < 0:
 			return false
+		words.remove_at(i)
 	return true
 
 

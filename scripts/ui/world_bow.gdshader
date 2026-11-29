@@ -46,8 +46,8 @@ void fragment() {
 	float fast = clamp(hull_speed / 15.0, 0.0, 1.0);
 	float fore = smoothstep(-0.4, 0.8, t);
 	vec2 p = v_world.xz + world_origin_offset;
-	float n = world_noise(p * 0.45 + vec2(TIME * 0.6, 0.0));
-	float n2 = world_noise(p * 1.7 - vec2(0.0, TIME * 0.9));
+	float n = world_noise(p * 0.45 + vec2(world_swell_time * 0.6, 0.0));
+	float n2 = world_noise(p * 1.7 - vec2(0.0, world_swell_time * 0.9));
 
 	// Foam pushed out along the sides, thicker forward.
 	float skirt = exp(-max(outside, 0.0) / (0.7 + 2.2 * fast)) * (0.35 + 0.65 * fore);

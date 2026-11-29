@@ -76,11 +76,7 @@ func test_hits_on_a_neutral_are_civilian_incidents_not_hits_scored() -> void:
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, hostile, true)
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, own, true)
 	main._on_mission_ended("DEFEAT", "Test")
-	var sword := ""
-	for line: String in main._report._timeline.text.split("\n"):
-		if line.contains("hits scored"):
-			sword = line
-	assert_true(sword.ends_with("· 1 hits scored") or sword.ends_with("· 1 hit scored"), "only the hit on the enemy is a hit scored: %s" % sword)
+	assert_true(main._report._timeline.get_parsed_text().contains("Hits taken  1 · Hits scored  1"), "only the hit on the enemy is a hit scored")
 	assert_eq(((main._report._tiles["hits_scored"] as Dictionary)["value"] as Label).text, "1", "the results tile counts the enemy hit alone")
 	assert_true(main._report._body.text.contains("2 hits on a neutral"), "the hits on the merchant are civilian incidents")
 	SaveGame.finish_writing()

@@ -1049,6 +1049,7 @@ func test_weather_follows_explicit_rain_and_wind_changes_without_a_sea_state_cha
 	assert_eq(float(scene._sky_material.get_shader_parameter("cloud_cover")), 0.65, "the sky receives the scenario's cloud cover")
 	assert_eq(float(scene._ocean_material.get_shader_parameter("cloud_cover")), 0.65, "the water reflects the same overcast sky")
 	scene.paused = false
+	scene.sim_now = 240.25
 	scene.update(0.25, [], "")
 	var clock := scene.weather_time
 	scene.paused = true
@@ -1058,6 +1059,51 @@ func test_weather_follows_explicit_rain_and_wind_changes_without_a_sea_state_cha
 	assert_eq(scene.weather_time, 0.0, "new operations reset the weather animation")
 	root.remove_child(scene)
 	scene.free()
+
+
+func test_water_hull_and_sky_use_the_same_mission_time_after_pause_and_restore() -> void:
+	var environment := Detection.environment
+	var sea := Detection.sea_state
+	var light := Detection.light
+	var time := SimClock.sim_time
+	var remainder := SimClock._accum
+	var paused := SimClock.paused
+	var f := _live_view([_unit("cw90_perry", "BLUE", Vector2.ZERO)])
+	var view: WorldView = f.view
+	Detection.set_environment({"sea_state": 4, "wind_from_deg": 270.0, "wind_kn": 18.0, "rain_intensity": 0.5})
+	SimClock.paused = false
+	SimClock.sim_time = 512.0
+	SimClock._accum = 0.125
+	view._process(0.016)
+	var scene := view._scene
+	assert_eq(scene.weather_time, 512.125, "the rendered sea includes the fractional time between ticks")
+	assert_eq(scene._ocean_material.get_shader_parameter("swell_time"), scene.weather_time)
+	assert_eq(scene._sky_material.get_shader_parameter("weather_time"), scene.weather_time)
+	assert_eq(view._rain_material.get_shader_parameter("weather_time"), scene.weather_time)
+	assert_true((scene._sky_material.get_shader_parameter("cloud_wind") as Vector2).x > 0.0, "wind from the west travels east in the sky")
+	SimClock.sim_time += 8.0
+	SimClock._accum = 0.0
+	SimClock.paused = true
+	view._process(1.0)
+	var position := Vector3(13.0, 0.0, 27.0)
+	var frozen := scene.swell_at(position)
+	var expected := WorldPresentation.swell_height(Vector2(position.x, position.z), 520.0, scene._swell, scene._wind, scene._wind2)
+	assert_near(frozen, expected, 0.00001, "the hull rides the water at elapsed mission time")
+	view._process(3.0)
+	assert_near(scene.swell_at(position), frozen, 0.00001, "paused render time cannot move the hull")
+	view.reset_presentation()
+	view._process(0.016)
+	assert_eq(scene.weather_time, 520.0, "reopening the scene at the restored time rebuilds the same weather")
+	assert_eq(scene._sky_material.get_shader_parameter("weather_time"), 520.0)
+	assert_eq(scene._ocean_material.get_shader_parameter("swell_time"), 520.0)
+	assert_near(scene.swell_at(position), frozen, 0.00001)
+	_free_view(f)
+	Detection.environment = environment
+	Detection.sea_state = sea
+	Detection.light = light
+	SimClock.sim_time = time
+	SimClock._accum = remainder
+	SimClock.paused = paused
 
 
 func test_paused_sun_cache_relights_when_cloud_cover_changes() -> void:

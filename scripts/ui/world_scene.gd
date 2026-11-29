@@ -60,7 +60,7 @@ var land: WorldLand
 var daylight := 1.0
 var sea_state := -1
 var anim := 0.0
-## Weather animation pauses with the simulation, while camera orbit remains interactive.
+## Mission seconds at the displayed frame, shared by the sky, water and floating hulls.
 var weather_time := 0.0
 var cloud_cover := 0.28
 var rain_intensity := 0.0
@@ -390,7 +390,7 @@ func swell_at(p: Vector3) -> float:
 	if sea_state <= 0:
 		return 0.0
 	var off := _origin_offset()
-	return WorldPresentation.swell_height(Vector2(p.x + off.x, p.z + off.y), anim, _swell, _wind, _wind2)
+	return WorldPresentation.swell_height(Vector2(p.x + off.x, p.z + off.y), weather_time, _swell, _wind, _wind2)
 
 
 ## Height of the ground under a point in origin-relative metres, 0 at sea. Errs high, for the
@@ -409,8 +409,7 @@ func ground_at(p: Vector3) -> float:
 ## and for a round means leaving its smoke behind.
 func update(delta: float, entries: Array, focus_key: String) -> void:
 	anim += delta
-	if not paused:
-		weather_time += delta
+	weather_time = sim_now + lead_s
 	_sky_material.set_shader_parameter("weather_time", weather_time)
 	_focus_key = focus_key
 	effects.origin_nm = origin_nm
@@ -444,10 +443,10 @@ func camera_moved() -> void:
 	var eye := camera.global_position
 	_ocean.position = Vector3(eye.x, 0.0, eye.z)
 	_ocean_material.set_shader_parameter("origin_offset", _origin_offset())
-	_ocean_material.set_shader_parameter("swell_time", anim)
+	_ocean_material.set_shader_parameter("swell_time", weather_time)
 	_ocean_material.set_shader_parameter("coast_window", land.coast_window())
 	RenderingServer.global_shader_parameter_set("world_origin_offset", _origin_offset())
-	RenderingServer.global_shader_parameter_set("world_swell_time", anim)
+	RenderingServer.global_shader_parameter_set("world_swell_time", weather_time)
 	if _sun.shadow_enabled:
 		_fit_shadows(eye)
 	effects.eye = eye
