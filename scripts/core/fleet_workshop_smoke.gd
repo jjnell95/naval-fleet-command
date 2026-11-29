@@ -14,7 +14,7 @@ static func run(main: Main) -> void:
 	checks["training shelf holds both exercises and both command drills"] = training_ids == ["carrier_qualification", "northern_passage", "training_asw", "training_missile_defence"]
 	# The campaign checks write a scratch log, never the player's: this smoke can run without
 	# --scenario-storage, and then CommanderLog.path() is the player's own record.
-	CommanderLog.path_override = "res://work/workshop-smoke-campaign-log.json"
+	CommanderLog.path_override = "res://work/workshop-smoke-campaign-log-%d.json" % OS.get_process_id()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CommanderLog.path()))
 	main._menu._set_era("campaigns")
 	var campaign := main._menu._entries
@@ -77,7 +77,10 @@ static func run(main: Main) -> void:
 	checks["weapon fit has editable controls"] = editor._loadout_box.get_child_count() > 1
 	editor.duplicate_selected()
 	var cloned_force := UnitManager.new()
-	ScenarioLoader.populate(cloned_force, ScenarioWorkshop.export_scenario(editor.scenario))
+	var cloned_scenario := ScenarioWorkshop.export_scenario(editor.scenario)
+	Terrain.load_from(cloned_scenario)
+	ScenarioLoader.populate(cloned_force, cloned_scenario)
+	Terrain.load_from(main.simulation.scenario)
 	var aircraft_names: Dictionary = {}
 	var aircraft_count := 0
 	for u: Unit in cloned_force.units:
@@ -207,7 +210,7 @@ static func run(main: Main) -> void:
 	main._show_editor()
 	editor.load_dict(exported)
 	checks["imported mission with duplicate seed saves a distinct copy"] = editor.save() and editor._opened_path != first_path and FileAccess.file_exists(first_path)
-	var out := FileAccess.open("res://work/validation-workshop-ui-%d.json" % int(main.get_viewport_rect().size.x), FileAccess.WRITE)
+	var out := FileAccess.open("res://work/validation-workshop-ui-%d.json" % main.get_window().size.x, FileAccess.WRITE)
 	if out != null:
 		out.store_string(JSON.stringify(checks, "  "))
 	var failed := 0
@@ -225,5 +228,5 @@ static func _shot(main: Main, label: String) -> void:
 	await main.get_tree().create_timer(0.25).timeout
 	await main.get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	var path := "res://work/%s-%d.png" % [label, int(main.get_viewport_rect().size.x)]
+	var path := "res://work/%s-%d.png" % [label, main.get_window().size.x]
 	main.get_viewport().get_texture().get_image().save_png(path)

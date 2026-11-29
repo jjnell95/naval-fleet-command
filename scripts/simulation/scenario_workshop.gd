@@ -3,6 +3,7 @@ class_name ScenarioWorkshop
 ## scripted battle. Geography can be reused without inheriting a template's story or enemies.
 
 const REGIONS := ["north_atlantic", "west_pacific", "arabian_sea", "mediterranean"]
+const MAX_AUTHORED_UNITS := 300
 const STANDARD_FLEET_OFFSET := Vector2(38, 6)
 const CLOSE_SEPARATION_NM := 12
 const WIDE_SEPARATION_NM := 140
@@ -11,7 +12,17 @@ const WIDE_SEPARATION_NM := 140
 const CHARTS := ["cold_war_03_carrier", "pacific_02_taiwan_strait", "gulf_01_hormuz", "med_01_tartus"]
 
 
+static func recipe_unit_count(recipe: Dictionary) -> int:
+	var count := 0
+	for side: String in ["blue", "red"]:
+		count += maxi(1, int(recipe.get(side + "_ships", 6)))
+		count += clampi(int(recipe.get(side + "_subs", 1)), 0, 12)
+	return count
+
+
 static func generate(recipe: Dictionary) -> Dictionary:
+	if recipe_unit_count(recipe) > MAX_AUTHORED_UNITS:
+		return {}
 	var seed_value := int(recipe.get("seed", 29))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
@@ -53,7 +64,7 @@ static func generate(recipe: Dictionary) -> Dictionary:
 		opening_offset = opening_offset.normalized() * distance_nm * 0.5
 	for faction: String in ["BLUE", "RED"]:
 		var prefix := faction.to_lower()
-		var count := clampi(int(recipe.get(prefix + "_ships", 6)), 1, 48)
+		var count := maxi(1, int(recipe.get(prefix + "_ships", 6)))
 		var carriers := clampi(int(recipe.get(prefix + "_carriers", 1 if faction == "BLUE" else 0)), 0, mini(count, 2))
 		var choices: Array = ["cw90_ticonderoga", "cw90_spruance", "cw90_perry"] if cold else ["usn_ddg_arleigh_burke_iia", "usn_cg_ticonderoga", "usn_ffg_constellation"]
 		if faction == "RED":
@@ -97,6 +108,19 @@ static func generate(recipe: Dictionary) -> Dictionary:
 			occupied.append(world)
 			sc["units"].append({"platform": pid, "callsign": "%s SUB %02d" % [faction, i + 1], "faction": faction,
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": 8, "depth_m": spec.patrol_depth_m, "radar_on": false})
+	if recipe.get("empty_magazines", false):
+		sc["commander_intent"] = "Keep the flagship afloat through a 30-minute exercise."
+		sc["first_orders"] = ["Review the fleet and its magazines.", "Plot a route for the flagship.", "Use the time controls to advance the watch."]
+		sc["objectives"]["text"] = "Keep the flagship afloat for 30 minutes."
+		sc["objectives"]["victory"] = [{"id": "complete_watch", "type": "time_elapsed", "seconds": 1800, "text": "Complete the 30-minute watch"}]
+		for unit: Dictionary in sc["units"]:
+			unit["loadout"] = {}
+			var spec := DataDB.platform(unit["platform"])
+			if spec.aircraft_capacity > 0:
+				var wing: Array = unit.get("air_wing", ScenarioLoader._default_wing(spec))
+				for flight: Dictionary in wing:
+					flight["loadout"] = {}
+				unit["air_wing"] = wing
 	return sc
 
 
@@ -228,9 +252,9 @@ static func structural_problem(sc: Dictionary) -> String:
 		if unit.has("air_wing") and typeof(unit["air_wing"]) != TYPE_ARRAY:
 			return "air_wing must be an array"
 		for wing in unit.get("air_wing", []):
-			if typeof(wing) != TYPE_DICTIONARY or not _valid_number(wing.get("count", 0)):
+			if typeof(wing) != TYPE_DICTIONARY or not _valid_number(wing.get("count", 1)):
 				return "An air-wing entry needs a platform and numeric count"
-			if typeof(wing.get("platform", "")) != TYPE_STRING or float(wing.get("count", 0)) < 0 or float(wing.get("count", 0)) != floor(float(wing.get("count", 0))):
+			if typeof(wing.get("platform", "")) != TYPE_STRING or float(wing.get("count", 1)) < 0 or float(wing.get("count", 1)) != floor(float(wing.get("count", 1))):
 				return "An air-wing entry needs a platform and whole non-negative count"
 			var problem := structural_problem({"units": [{"callsign": "Air wing", "loadout": wing.get("loadout", {}), "patrol_nm": wing.get("patrol_nm", []), "ai_plan": wing.get("ai_plan", ""), "ai_role": wing.get("ai_role", "")}]})
 			if problem != "":
@@ -252,6 +276,19 @@ static func structural_problem(sc: Dictionary) -> String:
 		var problem := structural_problem({"units": event.get("reinforcements", [])})
 		if problem != "":
 			return problem
+		if event.has("variants"):
+			if not event.variants is Array or (event.variants as Array).is_empty():
+				return "Event variants must be a non-empty array"
+			for variant in event.variants:
+				if not variant is Dictionary:
+					return "Each event variant must be an object"
+				if not _valid_number(variant.get("weight", 1)):
+					return "An event variant weight must be a finite number"
+				if not variant.get("reinforcements", []) is Array:
+					return "Event variant reinforcements must be an array"
+				problem = structural_problem({"units": variant.get("reinforcements", [])})
+				if problem != "":
+					return "Event variant: " + problem
 	# Opposing-force mission plans (AIPlan). The loader skips a malformed one with a warning; the
 	# editor refuses it, so an author finds out before the plan silently does nothing.
 	if typeof(sc.get("ai_plans", [])) != TYPE_ARRAY:
@@ -288,6 +325,124 @@ static func _valid_number(value) -> bool:
 	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(value))
 
 
+## A callsign is a key shared by several parts of an authored mission. Only update fields
+## that resolve a unit by name. Briefings, event IDs and squadron names are authored separately.
+static func rename_unit(sc: Dictionary, unit: Dictionary, new_name: String) -> String:
+	if new_name.strip_edges() == "":
+		return "Enter a callsign for this unit"
+	var old: String = unit.get("callsign", "")
+	var events := _records(sc.get("events"))
+	for event: Dictionary in events.duplicate():
+		events.append_array(_records(event.get("variants")))
+	var units := _records(sc.get("units"))
+	for event: Dictionary in events:
+		units.append_array(_records(event.get("reinforcements")))
+	var unique_old := old.strip_edges() != ""
+	for other: Dictionary in units:
+		if is_same(other, unit):
+			continue
+		var name := str(other.get("callsign", ""))
+		if name.strip_edges() == new_name:
+			return "Callsign %s is already in use" % new_name
+		if name == old:
+			unique_old = false
+	unit["callsign"] = new_name
+	# An imported unnamed or duplicate unit can be repaired without taking another unit's links.
+	if not unique_old:
+		return ""
+	for member: Dictionary in units:
+		for key: String in ["home", "formation_leader"]:
+			if member.get(key) == old:
+				member[key] = new_name
+	var objectives: Dictionary = sc.get("objectives", {})
+	for key: String in ["victory", "loss"]:
+		for objective: Dictionary in _records(objectives.get(key)):
+			_rename_objective_units(objective, old, new_name)
+	for plan: Dictionary in _records(sc.get("ai_plans")):
+		for key: String in ["units", "protect", "recon"]:
+			_replace_names(plan.get(key), old, new_name)
+		for entry: Dictionary in _records(plan.get("recon")):
+			if entry.get("base") == old:
+				entry["base"] = new_name
+	for event: Dictionary in events:
+		for key: String in ["when", "unless"]:
+			_rename_objective_units(event.get(key), old, new_name)
+		for item: Dictionary in _records(event.get("intel")):
+			if item.get("target") == old:
+				item["target"] = new_name
+		for item: Dictionary in _records(event.get("ready")):
+			if item.get("host") == old:
+				item["host"] = new_name
+		for item: Dictionary in _records(event.get("ai")):
+			_replace_names(item.get("units"), old, new_name)
+		var changes: Variant = event.get("objectives")
+		if changes is Dictionary:
+			for key: String in ["add", "add_loss"]:
+				for objective: Dictionary in _records(changes.get(key)):
+					_rename_objective_units(objective, old, new_name)
+			var updates: Variant = changes.get("update")
+			if updates is Dictionary:
+				for patch: Variant in updates.values():
+					_rename_objective_units(patch, old, new_name)
+	return ""
+
+
+static func _records(value: Variant) -> Array:
+	if value is Array:
+		return value.filter(func(item: Variant) -> bool: return item is Dictionary)
+	return []
+
+
+static func _replace_names(names: Variant, old: String, new_name: String) -> void:
+	if names is Array:
+		for i in names.size():
+			if names[i] is String and names[i] == old:
+				names[i] = new_name
+
+
+static func _rename_objective_units(objective: Variant, old: String, new_name: String) -> void:
+	if objective is Dictionary:
+		_replace_names(objective.get("callsigns"), old, new_name)
+		for child: Dictionary in _records(objective.get("of")):
+			_rename_objective_units(child, old, new_name)
+
+
+## After structural validation, count the opening fleet plus the largest possible wave per
+## event. A variant replaces the base wave when it supplies one and otherwise inherits it.
+## Names are reserved across events, while two alternatives in one event may reuse a name.
+static func authored_roster(sc: Dictionary) -> Dictionary:
+	var opening: Array = sc.get("units", [])
+	var count := opening.size()
+	var names := {}
+	var problem := ""
+	for unit: Dictionary in opening:
+		names[str(unit.get("callsign", "")).strip_edges()] = true
+	for event: Dictionary in sc.get("events", []):
+		var base: Array = event.get("reinforcements", [])
+		var options: Array = event.get("variants", [{}])
+		var event_names := {}
+		var maximum := 0
+		var last_size := 0
+		var weighted := false
+		for option: Dictionary in options:
+			var rows: Array = option.get("reinforcements", base)
+			last_size = rows.size()
+			if float(option.get("weight", 1.0)) > 0.0:
+				weighted = true
+				maximum = maxi(maximum, rows.size())
+			var branch_names := {}
+			for unit: Dictionary in rows:
+				var name := str(unit.get("callsign", "")).strip_edges()
+				if problem.is_empty() and (name.is_empty() or names.has(name) or branch_names.has(name)):
+					problem = "Every unit needs a unique callsign: %s" % name
+				branch_names[name] = true
+			event_names.merge(branch_names)
+		# The event director falls back to its last variant if none has positive weight.
+		count += maximum if weighted else last_size
+		names.merge(event_names)
+	return {"count": count, "names": names, "problem": problem}
+
+
 static func validate(sc: Dictionary) -> String:
 	var problem := structural_problem(sc)
 	if problem != "":
@@ -305,8 +460,11 @@ static func validate(sc: Dictionary) -> String:
 		units.append_array(event.get("reinforcements", []))
 		for u: Dictionary in event.get("reinforcements", []):
 			arrivals[str(u.get("callsign", ""))] = float(event.get("at_s", 0))
-	if units.size() > 300:
-		return "Keep the authored fleet below 300 units"
+	var roster := authored_roster(sc)
+	if roster.count > MAX_AUTHORED_UNITS:
+		return "A mission can contain up to %d authored units, including reinforcements" % MAX_AUTHORED_UNITS
+	if roster.problem != "":
+		return roster.problem
 	var names: Dictionary = {}
 	var land: Array[Landmass] = []
 	for entry in sc.get("terrain", {}).get("land", []):
@@ -372,12 +530,12 @@ static func validate(sc: Dictionary) -> String:
 			if typeof(entry) != TYPE_DICTIONARY:
 				return "Every air-wing entry needs a platform and count"
 			var aircraft := DataDB.platform(str(entry.get("platform", "")))
-			if not spec.can_operate(aircraft) or int(entry.get("count", 0)) < 0:
+			if not spec.can_operate(aircraft) or int(entry.get("count", 1)) < 0:
 				return "%s cannot operate that air-wing entry" % u["callsign"]
 			for wid: String in entry.get("loadout", {}):
 				if not aircraft.weapon_loadout.has(wid) or int(entry["loadout"][wid]) > int(aircraft.weapon_loadout[wid]):
 					return "%s air wing has an incompatible weapon fit" % u["callsign"]
-			embarked += int(entry.get("count", 0))
+			embarked += int(entry.get("count", 1))
 		for a: Dictionary in units:
 			if a.get("home", "") == u["callsign"]:
 				embarked += 1

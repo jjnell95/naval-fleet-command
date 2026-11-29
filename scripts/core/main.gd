@@ -6,6 +6,12 @@ extends Control
 const GAME_TITLE := "NAVAL FLEET COMMAND"
 const VERSION := "1.0"
 const DEFAULT_SCENARIO := "res://data/scenarios/northern_passage.json"
+const EMPTY_STATS := {
+	"own_rounds": 0, "launched": 0, "decoys_used": 0,
+	"hostile_rounds": 0, "intercepted": 0, "decoyed": 0,
+	"hits": 0, "hits_taken": 0, "hits_scored": 0, "leaked": 0,
+	"contacts": 0, "classified": 0, "sorties": 0,
+}
 ## Flags that mean the session is being driven programmatically, so the menu and briefing are
 ## skipped and the simulation is left ready to be advanced.
 const SCRIPTED_FLAGS := ["--weapon-control-smoke", "--fleet-workshop-smoke", "--cold-war-smoke", "--aviation-smoke", "--open-air-ops", "--combat", "--defence", "--defence-once", "--engage-once", "--smoke", "--dump", "--autoplay", "--reload-check", "--ping", "--autopilot", "--select", "--move-mode", "--open-palette"]
@@ -76,7 +82,7 @@ var _fresh_draws := false
 var _world_view: WorldView
 var command_bar: CommandBar
 var _dev: DevHarness
-var _stats := {}
+var _stats := EMPTY_STATS.duplicate()
 var _losses: PackedStringArray = []
 var _kills: PackedStringArray = []
 var _civilian_incidents: PackedStringArray = []
@@ -572,7 +578,7 @@ func _reset_command_screen() -> void:
 	if flag != null:
 		map.select_units([flag])
 	contact_panel.refresh()
-	_stats = {"launched": 0, "intercepted": 0, "decoyed": 0, "hits": 0, "leaked": 0, "hostile_rounds": 0, "hits_taken": 0, "own_rounds": 0, "hits_scored": 0, "decoys_used": 0, "contacts": 0, "classified": 0, "sorties": 0}
+	_stats = EMPTY_STATS.duplicate()
 	_losses = PackedStringArray()
 	_kills = PackedStringArray()
 	_civilian_incidents = PackedStringArray()
@@ -796,7 +802,7 @@ func _restore_presentation(d: Dictionary) -> void:
 	radio.journal_omitted = int(d.get("journal_omitted", 0))
 	radio.history.assign(d.get("history", []))
 	status_boards.restore_messages(d.get("board_messages", []))
-	_stats = d.get("stats", _stats).duplicate()
+	_stats = EMPTY_STATS.merged(d.get("stats", {}), true)
 	_losses = PackedStringArray(d.get("losses", []))
 	_kills = PackedStringArray(d.get("kills", []))
 	_civilian_incidents = PackedStringArray(d.get("civilian_incidents", []))

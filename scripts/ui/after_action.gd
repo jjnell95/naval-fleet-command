@@ -235,11 +235,14 @@ func show_report(result: String, summary: String, stats: Dictionary, objectives:
 	else:
 		(grade["value"] as Label).text = "—"
 		(grade["note"] as Label).text = "not graded"
-	var inbound := int(stats.get("hostile_rounds", 0))
-	var stopped := int(stats.get("intercepted", 0)) + int(stats.get("decoyed", 0))
-	_set_tile("defended", stopped, "of %d inbound detected" % inbound if inbound > 0 else "none inbound", true)
+	var reported_inbound := int(stats.get("hostile_rounds", 0))
+	var intercepted := int(stats.get("intercepted", 0))
+	var decoyed := int(stats.get("decoyed", 0))
+	var offensive := int(stats.get("own_rounds", 0))
+	var defensive := int(stats.get("launched", 0))
+	_set_tile("defended", intercepted + decoyed, "by your force", true)
 	_set_tile("hits_taken", int(stats.get("hits_taken", 0)), "on your force", false)
-	_set_tile("hits_scored", int(stats.get("hits_scored", 0)), "from %d rounds fired" % int(stats.get("own_rounds", 0)), true)
+	_set_tile("hits_scored", int(stats.get("hits_scored", 0)), "offensive rounds fired  %d" % offensive, true)
 	_set_tile("losses", losses.size(), "%d enemy destroyed" % kills.size(), false)
 
 	var lines := PackedStringArray()
@@ -267,11 +270,13 @@ func show_report(result: String, summary: String, stats: Dictionary, objectives:
 	# The exchange and the log share the second column: the exchange heads it, and the log under
 	# it is the part that may run long and scroll.
 	var record := PackedStringArray()
-	record.append(UITheme.section_bb("The shield", true))
-	record.append("%d hostile rounds detected inbound · %d intercepted · %d decoyed · %d hits taken" % [inbound, stats.get("intercepted", 0), stats.get("decoyed", 0), stats.get("hits_taken", 0)])
-	record.append("[color=%s]%d interceptors expended · %d decoys[/color]" % [UITheme.HEX_INK_DIM, stats.get("launched", 0), stats.get("decoys_used", 0)])
-	record.append(GAP + UITheme.section_bb("The sword", true))
-	record.append("%d rounds fired by your force · %d hits scored" % [stats.get("own_rounds", 0), stats.get("hits_scored", 0)])
+	record.append(UITheme.section_bb("Ammunition expenditure", true))
+	record.append("Rounds fired  %d total · %d offensive · %d defensive" % [offensive + defensive, offensive, defensive])
+	record.append("Decoys expended  %d" % int(stats.get("decoys_used", 0)))
+	record.append(GAP + UITheme.section_bb("Combat results", true))
+	record.append("Inbound rounds reported to command  %d" % reported_inbound)
+	record.append("Intercepted  %d · Decoyed  %d" % [intercepted, decoyed])
+	record.append("Hits taken  %d · Hits scored  %d" % [stats.get("hits_taken", 0), stats.get("hits_scored", 0)])
 	record.append("[color=%s]%s[/color]" % [UITheme.HEX_INK_DIM, "No enemy units destroyed" if kills.is_empty() else "Destroyed: " + _safe(", ".join(kills))])
 	record.append("[color=%s]Contacts held %d  ·  classified hostile %d  ·  aircraft sorties %d[/color]" % [UITheme.HEX_INK_FAINT, stats.get("contacts", 0), stats.get("classified", 0), stats.get("sorties", 0)])
 	record.append(GAP + UITheme.section_bb("Observed event timeline", true))

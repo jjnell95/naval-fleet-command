@@ -11,8 +11,11 @@ class_name ScenarioLoader
 ## against the same capacity, so hand-placed airframes and detachments do not double up.
 
 
+const StagedFile := preload("res://scripts/core/staged_file.gd")
+
+
 static func load_file(path: String) -> Dictionary:
-	var f := FileAccess.open(path, FileAccess.READ)
+	var f := FileAccess.open(StagedFile.readable_path(path), FileAccess.READ)
 	if f == null:
 		push_error("ScenarioLoader: cannot open %s" % path)
 		return {}
@@ -236,7 +239,9 @@ static func _det_callsign(host: Unit) -> String:
 	var words := name.split(" ", false)
 	if words.is_empty():
 		return host.spec.short_name
-	return words[words.size() - 1]
+	var last := words[words.size() - 1]
+	# Numbered workshop hulls share their final token across factions and platform types.
+	return "-".join(words) if last.is_valid_int() else last
 
 
 static func _spawn_aircraft(spec: PlatformSpec, host: Unit, callsign: String, squadron: String) -> Unit:

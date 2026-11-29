@@ -79,7 +79,7 @@ void sky() {
 	if (y > 0.0 && cloud_cover > 0.0) {
 		// A curved distant layer avoids a hard projection clamp near the horizon, which repeats
 		// the same sample vertically and makes curtains. Haze merges the far banks into the sky.
-		vec2 p = d.xz / (y + 0.25) * 1.5 + cloud_wind * weather_time;
+		vec2 p = d.xz / (y + 0.25) * 1.5 - cloud_wind * weather_time;
 		float field = cloud_field(p);
 		float threshold = mix(0.8, 0.22, cloud_cover);
 		float density = smoothstep(threshold - 0.05, threshold + 0.17, field);

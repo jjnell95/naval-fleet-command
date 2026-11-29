@@ -136,6 +136,14 @@ The **Campaigns** shelf takes the seven operations in order as two campaigns, **
 
 Every mission ends with a **mission effectiveness** from 0 to 100%: the task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. The commander's log keeps each mission's best result.
 
+### Build a custom fleet
+
+Open the **Scenario Editor** with **Ctrl+E**, then choose **Fleet Builder**. Both sides share a budget of **300 authored units**, including reinforcements. Carriers count toward their side’s surface total. Aircraft embarked through a ship’s air wing use its hangar capacity and can take the live fleet above 300.
+
+Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
+
+Choose **Start with empty magazines** for a 30-minute watch with empty hull and aircraft magazines. Select an individual unit to edit its opening ammunition or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
+
 ## What is modelled
 
 The catalogues hold 140 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.

@@ -311,6 +311,71 @@ func test_recipe_is_reproducible_and_different_seeds_change_the_mix() -> void:
 	assert_true(JSON.stringify(a["units"]) != JSON.stringify(c["units"]))
 
 
+func test_generator_uses_the_whole_shared_budget_and_rejects_overflow() -> void:
+	for year in [1990, 2027]:
+		var recipe := {"year": year, "blue_ships": 285, "red_ships": 2, "blue_subs": 12, "red_subs": 1}
+		assert_eq(ScenarioWorkshop.recipe_unit_count(recipe), 300)
+		var scenario := ScenarioWorkshop.generate(recipe)
+		assert_eq(scenario.units.size(), 300)
+		assert_eq(ScenarioWorkshop.validate(scenario), "")
+		recipe.red_ships += 1
+		assert_true(ScenarioWorkshop.generate(recipe).is_empty())
+
+
+func test_empty_magazine_exercise_keeps_airframes_and_their_authored_fits() -> void:
+	Terrain.clear()
+	var recipe := {"blue_ships": 4, "red_ships": 4, "aircraft_per_carrier": 6}
+	var standard := ScenarioWorkshop.generate(recipe)
+	recipe.empty_magazines = true
+	var exercise := ScenarioWorkshop.generate(recipe)
+	assert_eq(ScenarioWorkshop.validate(exercise), "")
+	assert_eq(exercise.objectives.victory[0].type, "time_elapsed")
+	assert_eq(exercise.objectives.victory[0].seconds, 1800)
+	var regular := UnitManager.new()
+	var empty := UnitManager.new()
+	ScenarioLoader.populate(regular, standard)
+	ScenarioLoader.populate(empty, JSON.parse_string(JSON.stringify(exercise)))
+	assert_eq(empty.units.size(), regular.units.size())
+	assert_true(empty.units.size() > exercise.units.size(), "carriers and escorts retain their aircraft")
+	var names := {}
+	for i in empty.units.size():
+		var unit: Unit = empty.units[i]
+		assert_eq(unit.callsign, regular.units[i].callsign)
+		assert_true(not names.has(unit.callsign), "numbered fleets have distinct detachment names")
+		names[unit.callsign] = true
+		assert_true(unit.magazines.is_empty())
+		assert_true(unit.sortie_loadout.is_empty())
+		assert_eq(unit.decoys, regular.units[i].decoys)
+	empty.free()
+	regular.free()
+
+
+func test_magazine_presets_and_multi_squadron_counts_round_trip() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	var sc := ScenarioWorkshop.generate({"aircraft_per_carrier": 6})
+	var hull: Dictionary = sc.units[0]
+	var pid: String = hull.air_wing[0].platform
+	hull.air_wing = [{"platform": pid, "callsign": "First"}, {"platform": pid, "callsign": "Second", "count": 2, "loadout": {}}]
+	editor.load_dict(sc)
+	editor.select_unit(0)
+	editor._set_wing_count(pid, 4)
+	var wing: Array = editor.scenario.units[0].air_wing
+	assert_eq(wing[0], hull.air_wing[0])
+	assert_eq(wing[1], {"platform": pid, "callsign": "Second", "count": 3, "loadout": {}})
+	editor._set_wing_count(pid, 1)
+	assert_eq(editor.scenario.units[0].air_wing, [hull.air_wing[0]])
+	editor._set_magazine_preset(true)
+	var saved: Dictionary = JSON.parse_string(editor.to_json())
+	assert_eq(saved.units[0].loadout, {})
+	editor._set_magazine_preset(false)
+	assert_true(not editor.scenario.units[0].has("loadout"))
+	editor.undo()
+	assert_eq(editor.scenario.units[0].loadout, {})
+	assert_eq(editor.validate(), "")
+	editor.free()
+
+
 func test_builder_opening_distance_preserves_the_standard_start_and_seeded_fleets() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
@@ -804,3 +869,121 @@ func test_chart_cached_geometry_updates_observer_and_new_detections_while_paused
 	assert_eq(chart._threats.size(), 0, "a resolved round vanishes immediately")
 	chart.free()
 	_clean(h)
+
+
+func test_bulk_placement_counts_waves_reserves_names_and_has_one_undo() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	editor.palette_platform = "usn_ssn_virginia"
+	var name := DataDB.platform(editor.palette_platform).short_name + " 1"
+	editor.scenario["events"] = [{"at_s": 600, "reinforcements": [{"platform": editor.palette_platform, "callsign": name, "faction": "BLUE", "position_nm": [0, 0]}]}]
+	var before := editor.scenario.duplicate(true)
+	editor._place_count.value = ScenarioWorkshop.MAX_AUTHORED_UNITS - 1
+	editor.place(Vector2(10, 10))
+	assert_eq(editor.scenario.units.size(), ScenarioWorkshop.MAX_AUTHORED_UNITS - 1)
+	var names := {name: true}
+	for unit: Dictionary in editor.scenario.units:
+		assert_true(not names.has(unit.callsign), "the batch reserves names across units and authored waves")
+		names[unit.callsign] = true
+	var complete := editor.scenario.duplicate(true)
+	assert_eq(editor.validate(), "", "the inclusive 300-row limit permits this mission")
+	editor._place_count.value = 1
+	editor.duplicate_selected()
+	assert_eq(editor.scenario, complete)
+	assert_true(editor._status.text.contains("0 of 1"))
+	assert_eq(editor._history.size(), 1, "a rejected batch does not add an undo step")
+	editor.undo()
+	assert_eq(editor.scenario, before)
+	editor.redo()
+	assert_eq(editor.scenario, complete)
+	editor.free()
+
+
+func test_mutually_exclusive_reinforcements_share_slots_and_reserve_all_callsigns() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	editor.palette_platform = "usn_ssn_virginia"
+	var short := DataDB.platform(editor.palette_platform).short_name
+	var ships := []
+	for i in 4:
+		ships.append({"platform": editor.palette_platform, "callsign": "%s %d" % [short, i + 1], "faction": "BLUE", "position_nm": [0, i]})
+	var event := {"id": "choice", "at_s": 600, "reinforcements": [ships[0]], "variants": [
+		{"id": "inherited"}, {"id": "pair", "reinforcements": [ships[1], ships[2]]},
+		{"id": "other_pair", "reinforcements": [ships[1], ships[3]]}]}
+	editor.scenario.events = [event]
+	var slots := ScenarioWorkshop.MAX_AUTHORED_UNITS - 2
+	editor._place_count.value = slots
+	editor.place(Vector2.ZERO)
+	assert_eq(editor.scenario.units.size(), slots)
+	assert_eq(editor.scenario.units[0].callsign, "%s 5" % short)
+	assert_eq(editor.validate(), "", "the inherited single and the two alternative pairs take two slots together")
+	editor._place_count.value = 1
+	editor.place(Vector2.ZERO)
+	assert_eq(editor.scenario.units.size(), slots)
+	assert_true(editor._status.text.contains("0 of 1"))
+	editor.scenario.units.append({"platform": editor.palette_platform, "callsign": "Extra", "faction": "BLUE", "position_nm": [1, 1]})
+	assert_true(editor.validate().contains("up to %d" % ScenarioWorkshop.MAX_AUTHORED_UNITS))
+	editor.scenario.units.pop_back()
+	editor.scenario.units[0].callsign = ships[3].callsign
+	assert_true(editor.validate().contains("unique callsign"), "an opening unit cannot collide with a variant-only arrival")
+	var overridden := {"reinforcements": ships, "variants": [{"id": "empty", "reinforcements": []}]}
+	assert_eq(ScenarioWorkshop.authored_roster({"events": [overridden]}).count, 0, "a replaced base wave never arrives")
+	for malformed in [{}, [], [null], [{"reinforcements": {}}], [{"reinforcements": [false]}]]:
+		assert_true(not ScenarioWorkshop.structural_problem({"events": [{"variants": malformed}]}).is_empty())
+	editor.free()
+
+
+func test_bulk_placement_reports_partial_land_or_deck_capacity_without_adding_any_units() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	editor.palette_platform = "usn_ssn_virginia"
+	editor._land.append(Landmass.from_dict({"id": "island", "points_nm": [[1,-1],[3,-1],[3,1],[1,1]]}))
+	editor._place_count.value = 2
+	editor.place(Vector2.ZERO)
+	assert_eq(editor.scenario.units.size(), 0, "the second position falls on land")
+	assert_true(editor._status.text.contains("Position 2 is on land"))
+	assert_true(editor._history.is_empty())
+	editor._land.clear()
+	var carrier := DataDB.platform("usn_cvn_nimitz")
+	editor.scenario.units.append({"callsign": "Home", "faction": "BLUE", "platform": carrier.id, "position_nm": [0, 0],
+		"air_wing": [{"platform": "usn_fighter_fa18e", "count": carrier.aircraft_capacity - 2}, {"platform": "usn_helo_mh60r"}]})
+	editor.palette_platform = "usn_fighter_fa18e"
+	editor.place(Vector2.ZERO)
+	assert_eq(editor.scenario.units.size(), 1, "authored wing reservations leave just one usable slot")
+	assert_true(editor._status.text.contains("room for 1"))
+	editor._place_count.value = 1
+	editor.place(Vector2.ZERO)
+	assert_eq(editor.scenario.units.size(), 2)
+	assert_eq(editor.scenario.units.back().home, "Home")
+	editor.duplicate_selected()
+	assert_eq(editor.scenario.units.size(), 2, "clone respects the same capacity")
+	editor.free()
+
+
+func test_roster_finds_an_editable_arrival_and_clones_preserve_its_settings() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	var source := editor.scenario.duplicate(true)
+	source.units = [{"platform": "usn_ssn_virginia", "callsign": "First", "faction": "BLUE", "position_nm": [0, 0]}]
+	source.events = [{"at_s": 600, "editor_wave": true, "reinforcements": [{"platform": "usn_ssn_virginia", "callsign": "Late boat",
+		"faction": "RED", "position_nm": [60, 40], "patrol_nm": [[55, 40]], "depth_m": 90}]}]
+	editor.load_dict(source)
+	editor._open_roster()
+	editor._roster_search.text = "late red arrival"
+	editor._refresh_roster()
+	assert_eq(editor._roster_units.item_count, 1)
+	assert_true(not editor._roster_inspect.disabled)
+	editor._inspect_roster_unit(0)
+	assert_eq(editor.selected_index, 1)
+	assert_eq(editor._chart.center, Vector2(60, 40))
+	editor._place_count.value = 3
+	editor.duplicate_selected()
+	assert_eq(editor.scenario.units.size(), 5)
+	assert_eq(editor.scenario.units[2].editor_arrival_s, 600.0)
+	assert_eq(editor.scenario.units[2].patrol_nm, [[55, 40]])
+	assert_eq(editor.scenario.units[2].depth_m, 90)
+	assert_near(editor.scenario.units[2].position_nm[0], 62)
+	assert_eq(editor._history.size(), 1)
+	editor.undo()
+	assert_eq(editor.scenario.units.size(), 2)
+	editor.free()

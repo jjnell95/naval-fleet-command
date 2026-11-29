@@ -477,7 +477,7 @@ func test_failed_replacement_and_interrupted_publish_preserve_the_previous_save(
 	var strategies := [true] if OS.has_feature("windows") else [false, true]
 	for protect_existing: bool in strategies:
 		# The staged file disappeared before the final rename.
-		assert_true(SaveGame._publish(path + ".missing", path, protect_existing) != OK)
+		assert_true(SaveGame.StagedFile.publish(path + ".missing", path, protect_existing) != OK)
 		assert_eq(SaveGame.read(path).get("payload"), first)
 	# Recreate the on-disk state of a process interrupted between the two Windows renames.
 	assert_eq(DirAccess.rename_absolute(path, path + SaveGame.PREVIOUS), OK)

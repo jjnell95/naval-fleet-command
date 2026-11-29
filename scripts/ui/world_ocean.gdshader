@@ -32,7 +32,6 @@ uniform float sea_state : hint_range(0.0, 6.0) = 2.0;    // Detection.sea_state
 uniform vec4 swell_a = vec4(0.4, 90.0, 0.2, 55.0);       // amplitude, wavelength of two swell trains (m)
 uniform vec4 swell_dir = vec4(1.0, 0.0, 0.8, 0.6);       // unit xz directions of the two trains
 uniform vec2 origin_offset = vec2(0.0);                  // metres; keeps the field continuous as the focus moves
-uniform float time_scale = 1.0;
 uniform float swell_time = 0.0;                          // WorldScene's clock, so hulls ride this water
 uniform sampler2D coast_mask : filter_linear, repeat_disable;
 uniform vec3 coast_window = vec3(0.0, 0.0, -1.0);        // x, z of the mask's centre, half size (m); < 0: none
@@ -118,7 +117,7 @@ void vertex() {
 }
 
 void fragment() {
-	float t = TIME * time_scale;
+	float t = swell_time;
 	vec2 p = v_world.xz + origin_offset;
 	vec3 to_eye = CAMERA_POSITION_WORLD - v_world;
 	float dist = length(to_eye);
@@ -131,7 +130,7 @@ void fragment() {
 	vec2 side = vec2(-wind.y, wind.x);
 	// Let the short trains bend through the same two wind patches that colour the water.
 	// This breaks up parallel stripes without adding noise samples or moving the hull swell.
-	float broad_patch = vnoise(p * 0.0024 + wind * t * 0.004);
+	float broad_patch = vnoise(p * 0.0024 - wind * t * 0.004);
 	float local_patch = vnoise(p * 0.009 - side * t * 0.01);
 	float slick = broad_patch * 0.65 + local_patch * 0.35;
 	vec2 chop_pos = p + wind * (broad_patch - 0.5) * 70.0 + side * (local_patch - 0.5) * 36.0;
@@ -145,8 +144,8 @@ void fragment() {
 	g += wave(chop_pos, t * 0.93, normalize(wind - side * 1.6), 4.3, amp * 0.16, footprint, crest);
 	// Three octaves of drifting noise break up the regularity: cat's paws and chop.
 	float chop_fade = 1.0 - smoothstep(0.6, 4.0, footprint);
-	g += vnoise_d(p * 0.045 + wind * t * 0.12).yz * 0.045 * (0.9 + 0.35 * s) * (1.0 - smoothstep(3.0, 18.0, footprint));
-	g += vnoise_d(p * 0.21 + wind * t * 0.35).yz * 0.21 * (0.3 + 0.12 * s) * chop_fade;
+	g += vnoise_d(p * 0.045 - wind * t * 0.12).yz * 0.045 * (0.9 + 0.35 * s) * (1.0 - smoothstep(3.0, 18.0, footprint));
+	g += vnoise_d(p * 0.21 - wind * t * 0.35).yz * 0.21 * (0.3 + 0.12 * s) * chop_fade;
 	g += vnoise_d(p * 0.9 - wind * t * 0.8 + 11.0).yz * 0.9 * (0.05 + 0.03 * s) * (1.0 - smoothstep(0.08, 0.7, footprint));
 	// A grazing pixel averages many facets. Keep the broad colour of the wind patches as the
 	// individual wave faces merge, especially in the small observer pane.
@@ -188,7 +187,7 @@ void fragment() {
 	float cap = smoothstep(0.95 - 0.06 * s, 1.2 - 0.06 * s, steep * 2.2 + vnoise(p * 0.3 + t * 0.3) * 0.25);
 	vec2 along = vec2(dot(p, wind), dot(p, side));
 	float streaks = vnoise(along * vec2(0.06, 0.5) - vec2(t * 0.4, 0.0)) * 0.6 + vnoise(along * vec2(0.2, 1.4) + 5.0) * 0.4;
-	cap *= smoothstep(1.5, 3.0, s) * (1.0 - far) * (0.5 + 0.5 * vnoise(p * 0.05 + wind * t * 0.1));
+	cap *= smoothstep(1.5, 3.0, s) * (1.0 - far) * (0.5 + 0.5 * vnoise(p * 0.05 - wind * t * 0.1));
 	cap *= mix(1.0, smoothstep(0.35, 0.75, streaks), 1.0 - smoothstep(0.4, 3.0, footprint));
 	col = mix(col, foam_color * (0.3 + 0.7 * daylight), cap * 0.5);
 	// Surf where the sea meets the chart's coast.

@@ -116,6 +116,9 @@ jobs:
       - name: Fleet workshop checks (1280 x 720)
         run: timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --path . --resolution 1280x720 -- --fleet-workshop-smoke --scenario-storage=res://work/ci-workshop-1280
 
+      - name: Large fleet authoring, roster editing and launch
+        run: timeout 240 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --large-workshop-only --seed=31 --scenario-storage=res://work/ci-large-missions --output-dir=res://work/ci-large-workshop
+
       - name: Weapon control checks (1600 x 900)
         run: timeout 600 xvfb-run -a -s "-screen 0 1600x900x24" ~/godot/godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storage=res://work/ci-weapons-1600
 
@@ -134,3 +137,4 @@ jobs:
             work/ci-command-training/
             work/ci-fidelity/
             work/ci-operational-fittings/
+            work/ci-large-workshop/

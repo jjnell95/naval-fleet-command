@@ -41,9 +41,9 @@ void fragment() {
 	float lane_w = mix(0.8, 0.28, clamp(UV.y / 600.0, 0.0, 1.0));
 	float arm = smoothstep(0.7, 0.9, across) * (1.0 - smoothstep(0.93, 1.0, across));
 	float lane = 1.0 - smoothstep(lane_w * 0.4, lane_w, across);
-	float n = vnoise(vec2(UV.x * 7.0, UV.y * 0.05) + vec2(0.0, TIME * 0.15));
-	float n2 = vnoise(vec2(UV.x * 19.0, UV.y * 0.18) - vec2(TIME * 0.05, 0.0));
-	float n3 = vnoise(vec2(UV.x * 41.0, UV.y * 0.55) + vec2(TIME * 0.11, 3.0));
+	float n = vnoise(vec2(UV.x * 7.0, UV.y * 0.05) + vec2(0.0, world_swell_time * 0.15));
+	float n2 = vnoise(vec2(UV.x * 19.0, UV.y * 0.18) - vec2(world_swell_time * 0.05, 0.0));
+	float n3 = vnoise(vec2(UV.x * 41.0, UV.y * 0.55) + vec2(world_swell_time * 0.11, 3.0));
 	float churn = 1.0 + 1.4 * exp(-UV.y / 140.0);
 	float foam = arm * (0.35 + 0.65 * n) * (0.6 + 0.4 * n3) * 0.8 + lane * (0.35 + 0.65 * n * n2) * churn * 0.8;
 	float glow = lane * (0.6 + 0.4 * n2) * exp(-UV.y / 520.0);

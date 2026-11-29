@@ -223,7 +223,33 @@ func test_the_debrief_is_sized_from_the_screen_its_results_read_whole_and_its_no
 			assert_true(words_fit, "%s: every word of '%s' fits the tile's %d px" % [screen, note.text, int(note.size.x)])
 			assert_true(note.get_visible_line_count() >= note.get_line_count(), "and every line of it is shown")
 		assert_true(report._timeline.text.contains("OBSERVED EVENT TIMELINE"), "the observed events have their own column")
+		assert_true(report._timeline.get_parsed_text().contains("Rounds fired  23 total · 14 offensive · 9 defensive"), "the force total includes both kinds of rounds")
 		port.free()
+
+
+func test_defensive_expenditure_survives_a_partial_save_and_is_independent_of_inbound_reports() -> void:
+	var main := _open_main()
+	var saved := main._capture_presentation()
+	saved["stats"] = {"launched": 2}
+	main._restore_presentation(saved)
+	var sim := main.simulation
+	var own := sim.unit_manager.get_faction_units(sim.player_faction)
+	var incoming := Weapon.new()
+	incoming.spec = DataDB.weapon("rgm_84_harpoon")
+	var gun := DataDB.weapon("phalanx_ciws")
+	sim.weapon_manager.interceptor_launched.emit(own[0], gun, incoming, 3)
+	sim.weapon_manager.decoys_spent.emit(own[1], 2)
+	sim.weapon_manager.weapon_defeated.emit(incoming, "DECOYED", own[1])
+	main._on_mission_ended("VICTORY", "End of watch")
+	var report := main._report
+	var record := report._timeline.get_parsed_text()
+	assert_true(record.contains("Rounds fired  5 total · 0 offensive · 5 defensive"), record)
+	assert_true(record.contains("Decoys expended  2"), record)
+	assert_true(record.contains("Inbound rounds reported to command  0"), record)
+	assert_true(record.contains("Intercepted  0 · Decoyed  1"), record)
+	assert_eq((report._tiles["defended"]["value"] as Label).text, "1")
+	assert_eq((report._tiles["defended"]["note"] as Label).text, "by your force")
+	_close_main(main)
 
 
 func test_no_button_of_the_debrief_has_the_focus_so_space_cannot_close_it() -> void:
@@ -335,6 +361,121 @@ func test_deleting_a_saved_engagement_asks_first() -> void:
 	_close_main(main)
 
 
+func _editor_mission(id: String) -> Dictionary:
+	var units := []
+	for i in 96:
+		units.append({"platform": "civ_merchant_bulk", "callsign": "Merchant %03d" % i,
+			"faction": "BLUE", "position_nm": [i % 16, i / 16]})
+	return {"id": id, "name": id, "units": units,
+		"objectives": {"victory": [{"id": "time", "type": "time_elapsed", "seconds": 600}]}}
+
+
+func _open_editor_file(editor: ScenarioEditor, path: String) -> void:
+	var menu := editor._load_menu
+	menu.add_item(path)
+	var index := menu.item_count - 1
+	menu.set_item_metadata(index, path)
+	editor._on_load_selected(index)
+
+
+func test_custom_missions_keep_file_identity_through_open_import_and_undo() -> void:
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	var prefix := "editor_check_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var a := _editor_mission(prefix + "_a")
+	var b := _editor_mission(prefix + "_b")
+	assert_true(editor.load_dict(a) and editor.save())
+	var path_a := editor.opened_path()
+	var original := FileAccess.get_file_as_bytes(path_a)
+	editor.select_unit(0)
+	editor._unit_set("heading_deg", 27)
+	editor.undo()
+	var path_b := ScenarioIndex.custom_path(b.id)
+	assert_eq(ScenarioIndex.StagedFile.write(path_b, JSON.stringify(b).to_utf8_buffer()), OK)
+	_open_editor_file(editor, path_b)
+	editor.redo()
+	editor.undo()
+	assert_eq(editor.opened_path(), path_b)
+	assert_eq(editor.scenario.id, b.id)
+	assert_eq(editor.scenario.units.size(), 96)
+	assert_true(not editor.scenario.units[0].has("heading_deg"), "the previous document has no undo or redo step here")
+	editor.select_unit(0)
+	editor._unit_set("heading_deg", 77)
+	var bad := ScenarioIndex.custom_path(prefix + "_invalid")
+	assert_eq(ScenarioIndex.StagedFile.write(bad, '{"units":"broken"}'.to_utf8_buffer()), OK)
+	_open_editor_file(editor, bad)
+	assert_true(editor._status.text.contains("units") and not editor._status.text.begins_with("Opened"))
+	assert_eq(editor.opened_path(), path_b)
+	editor.undo()
+	assert_true(not editor.scenario.units[0].has("heading_deg"), "a refused open preserves the current undo history")
+	editor.redo()
+	editor._name.text_changed.emit("Renamed fleet")
+	assert_true(editor.save())
+	assert_eq(editor.opened_path(), path_b)
+	assert_eq(ScenarioLoader.load_file(path_b).name, "Renamed fleet")
+	assert_eq(ScenarioLoader.load_file(path_b).id, b.id)
+	assert_eq(FileAccess.get_file_as_bytes(path_a), original)
+	editor._import_json()
+	var import_button: Button
+	for button: Button in editor._json_popup.find_children("*", "Button", true, false):
+		if button.text == "LOAD FROM TEXT":
+			import_button = button
+			break
+	editor._json_text.text = '{"units":'
+	import_button.pressed.emit()
+	assert_true(editor._json_popup.visible and editor._json_error.visible)
+	assert_eq(editor.opened_path(), path_b, "a malformed import keeps the open file")
+	editor._json_text.text = JSON.stringify(b)
+	import_button.pressed.emit()
+	assert_true(not editor._json_popup.visible and editor.opened_path().is_empty())
+	editor.select_unit(0)
+	editor._unit_set("heading_deg", 88)
+	assert_true(editor.save())
+	var imported_path := editor.opened_path()
+	var imported_id := str(editor.scenario.id)
+	assert_true(imported_path != path_b and imported_id != b.id)
+	editor.undo()
+	assert_eq(editor.opened_path(), imported_path)
+	assert_eq(editor.scenario.id, imported_id, "pre-save edits retain the new document's assigned identity")
+	assert_true(editor.load_dict(a, true), "the Fleet Builder's generated replacement can be undone")
+	editor.undo()
+	assert_eq(editor.opened_path(), imported_path)
+	assert_eq(editor.scenario.id, imported_id)
+	editor.redo()
+	assert_eq(editor.opened_path(), "")
+	assert_eq(editor.scenario.id, a.id)
+	for path: String in [path_a, path_b, imported_path, bad]:
+		DirAccess.remove_absolute(path)
+		ScenarioIndex.forget(path)
+	editor.free()
+
+
+func test_interrupted_mission_save_stays_listed_and_save_and_play_uses_its_file() -> void:
+	var document := _editor_mission("editor_check_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()])
+	# A custom JSON file can be renamed by the player while retaining the mission's stable ID.
+	var path := ScenarioIndex.custom_path(document.id + "_renamed")
+	var bytes := JSON.stringify(document).to_utf8_buffer()
+	assert_eq(ScenarioIndex.StagedFile.write(path, bytes), OK)
+	assert_true(ScenarioIndex.StagedFile.publish(path + ".missing", path, true) != OK)
+	assert_eq(FileAccess.get_file_as_bytes(path), bytes, "a failed final rename retains the original")
+	assert_eq(DirAccess.rename_absolute(path, path + ScenarioIndex.StagedFile.PREVIOUS), OK)
+	assert_true(ScenarioIndex.list_all().any(func(entry: Dictionary) -> bool: return entry.path == path))
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	_open_editor_file(editor, path)
+	assert_eq(editor.opened_path(), path)
+	assert_eq(editor.scenario.units.size(), 96)
+	var played := []
+	editor.play_requested.connect(func(chosen: String) -> void: played.append(chosen))
+	editor._play()
+	assert_eq(played, [path])
+	assert_true(FileAccess.file_exists(path) and not FileAccess.file_exists(path + ScenarioIndex.StagedFile.PREVIOUS))
+	assert_eq(ScenarioLoader.load_file(path).id, document.id)
+	DirAccess.remove_absolute(path)
+	ScenarioIndex.forget(path)
+	editor.free()
+
+
 func test_the_editors_new_asks_and_can_be_undone() -> void:
 	var editor := ScenarioEditor.new()
 	_root().add_child(editor)
@@ -355,6 +496,97 @@ func test_the_editors_new_asks_and_can_be_undone() -> void:
 	editor._ask_new()
 	_answer(editor, false)
 	assert_eq(editor.scenario["units"].size(), units, "keeping it keeps it")
+	editor.free()
+
+
+## "Deck" also occurs as prose, an ID, and a wing name; only callsign references follow a rename.
+static func _callsign_mission(host: String) -> Dictionary:
+	return {
+		"name": "Deck", "description": "Deck",
+		"units": [
+			{"callsign": host, "platform": "usn_cvn_nimitz", "position_nm": [0, 0],
+				"air_wing": [{"platform": "usn_helo_mh60r", "callsign": "Deck", "count": 1}]},
+			{"callsign": "Escort", "platform": "usn_ddg_burke_iii", "position_nm": [4, 0], "formation_leader": host},
+			{"callsign": "Helo", "platform": "usn_helo_mh60r", "home": host},
+		],
+		"objectives": {"victory": [{"id": "Deck", "type": "reach_area", "center_nm": [0, 0], "callsigns": [host]}],
+			"loss": [{"id": "lost", "type": "all", "text": "Deck", "of": [{"type": "unit_lost", "callsigns": [host]}]}]},
+		"ai_plans": [{"id": "Deck", "kind": "protect_breakout", "faction": "BLUE", "units": [host], "protect": [host],
+			"recon": [host, {"base": host, "platform": "usn_helo_mh60r"}], "objective_nm": [0, 0]}],
+		"events": [{"id": "arrival", "message": "Deck", "after": ["Deck"],
+			"reinforcements": [{"callsign": "Arrival", "platform": "usn_ddg_burke_iii", "position_nm": [0, 3], "formation_leader": host}],
+			"when": {"type": "any", "of": [{"type": "emitting", "callsigns": [host]}]},
+			"unless": {"type": "unit_lost", "callsigns": [host]},
+			"intel": [{"target": host, "source": "Deck"}], "ai": [{"units": [host]}], "ready": [{"host": host}],
+			"objectives": {"add": [{"id": "later", "type": "unit_lost", "callsigns": [host]}],
+				"add_loss": [{"id": "other", "type": "unit_lost", "callsigns": [host]}], "update": {"Deck": {"callsigns": [host]}}},
+			"variants": [{"id": "alternate", "ready": [{"host": host}],
+				"reinforcements": [{"callsign": "Late", "platform": "usn_helo_mh60r", "home": host}]}]}],
+	}
+
+
+func test_callsign_edit_is_one_undo_step_and_preserves_linked_names_through_export() -> void:
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	editor.load_dict(_callsign_mission("Deck"))
+	editor.select_unit(0)
+	var field := editor._callsign
+	field.grab_focus()
+	var before := editor.scenario.duplicate(true)
+	for draft: String in ["", "D", "  New deck  "]:
+		field.text = draft
+		field.text_changed.emit(draft)
+	assert_eq(editor.scenario, before, "typing over a selection must not change the fleet")
+	field.text_submitted.emit(field.text)
+	field.release_focus()
+	assert_eq(field.text, "New deck")
+	assert_eq(editor._scope.get_item_text(editor._scope.selected), "New deck")
+	var exported: Dictionary = JSON.parse_string(editor.to_json())
+	var expected := _callsign_mission("New deck")
+	var expected_json: Dictionary = JSON.parse_string(JSON.stringify(expected))
+	for key: String in ["name", "description", "units", "objectives", "ai_plans", "events"]:
+		assert_eq(exported[key], expected_json[key], "%s keeps every reference and unrelated string through export" % key)
+	assert_eq(ScenarioWorkshop.validate(exported), "")
+	editor.undo()
+	assert_eq(editor.scenario, before, "one undo restores the original name throughout the document")
+	editor.redo()
+	assert_eq(editor.scenario["events"], expected["events"])
+	editor.free()
+
+
+func test_callsign_focus_change_rejects_collisions_and_allows_legacy_name_repairs() -> void:
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	editor.load_dict(_callsign_mission("Deck"))
+	editor.select_unit(0)
+	var field := editor._callsign
+	var before := editor.scenario.duplicate(true)
+	for invalid: String in ["   ", "Escort", "Arrival", "Late"]:
+		field.grab_focus()
+		field.text = invalid
+		field.release_focus()
+		assert_eq(field.text, "Deck")
+		assert_eq(editor.scenario, before)
+	assert_true(editor._history.is_empty(), "rejected edits must not consume undo steps")
+	field.grab_focus()
+	field.text = "Voyager"
+	editor._chart._left_down(editor._chart.w2s(Vector2(4, 0)))
+	assert_eq(editor.selected_index, 1, "the chart selects the next ship")
+	assert_eq(editor.scenario["units"][0]["callsign"], "Voyager", "clicking the chart commits to the previous ship")
+	assert_eq(field.text, "Escort")
+	for broken: Variant in [null, "", "Deck"]:
+		var raw := _callsign_mission("Deck")
+		if broken == null:
+			raw["units"][1].erase("callsign")
+		else:
+			raw["units"][1]["callsign"] = broken
+		editor.load_dict(raw)
+		editor.select_unit(1)
+		field.text = "Repaired"
+		field.text_submitted.emit(field.text)
+		raw["units"][1]["callsign"] = "Repaired"
+		assert_eq(editor.scenario["units"], raw["units"], "repairing a bad name must not retarget unrelated units")
+		assert_eq(editor.scenario["events"], raw["events"])
 	editor.free()
 
 

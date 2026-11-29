@@ -4,6 +4,7 @@ class_name ScenarioIndex
 
 const ROOT := "res://data/scenarios"
 const USER_ROOT := "user://scenarios"
+const StagedFile := preload("res://scripts/core/staged_file.gd")
 
 
 ## Test/dev sessions can isolate storage from a player's missions. Release sessions retain the
@@ -47,6 +48,10 @@ static func _scan(root: String, custom: bool, out: Array) -> void:
 	dir.list_dir_begin()
 	var name := dir.get_next()
 	while name != "":
+		if custom and name.ends_with(".json" + StagedFile.PREVIOUS):
+			var canonical := name.trim_suffix(StagedFile.PREVIOUS)
+			if not FileAccess.file_exists(root.path_join(canonical)):
+				name = canonical
 		if not dir.current_is_dir() and name.ends_with(".json") and not name.ends_with(CommanderLog.FILE_NAME):
 			var entry := _entry(root.path_join(name), name, custom)
 			if not entry.is_empty():
@@ -64,6 +69,7 @@ static func _entry(path: String, name: String, custom: bool) -> Dictionary:
 	var d := ScenarioLoader.load_file(path)
 	var entry := {}
 	if not d.is_empty():
+		var chart: Variant = d.get("map")
 		entry = {
 			"path": path,
 			"id": d.get("id", name),
@@ -79,7 +85,7 @@ static func _entry(path: String, name: String, custom: bool) -> Dictionary:
 			"duration_minutes": int(d.get("duration_minutes", 0)),
 			"role": d.get("role", "Task force command"),
 			"theatre": d.get("theatre", ""),
-			"region": str(d.get("map", {}).get("chart_region", "north_atlantic")),
+			"region": str(chart.get("chart_region", "north_atlantic")) if chart is Dictionary else "north_atlantic",
 		}
 	# An unreadable file is remembered too, so a broken import is not re-parsed on every refresh.
 	_cache[path] = {"stamp": stamp, "entry": entry}
@@ -87,6 +93,7 @@ static func _entry(path: String, name: String, custom: bool) -> Dictionary:
 
 
 static func _stamp(path: String) -> String:
+	path = StagedFile.readable_path(path)
 	var f := FileAccess.open(path, FileAccess.READ)
 	var length := f.get_length() if f != null else -1
 	return "%d:%d" % [FileAccess.get_modified_time(path), length]
