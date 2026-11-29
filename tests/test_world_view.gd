@@ -1249,6 +1249,38 @@ func test_clearing_a_paused_hook_reculls_around_the_force_centre() -> void:
 	_free_view(f)
 
 
+func test_inspected_3d_contact_uses_the_same_picture_as_the_chart() -> void:
+	var escort := _unit("cw90_ticonderoga", "BLUE", Vector2.ZERO)
+	var patrol := _unit("cw90_perry", "BLUE", Vector2.ZERO)
+	patrol.spec = patrol.spec.duplicate() as PlatformSpec
+	patrol.spec.has_datalink = false
+	var near_plot := _unit("cw90_slava", "RED", Vector2(26, 0))
+	var far_plot := _unit("cw90_udaloy", "RED", Vector2(34, 0))
+	var f := _live_view([escort, patrol, near_plot, far_plot])
+	var tm: TrackManager = f["tm"]
+	var map: TacticalMap = f["map"]
+	map.track_manager = tm
+	var view: WorldView = f["view"]
+	var shared := _hold(tm, "T8000", far_plot, Vector2(32, 0), Track.Classification.SURFACE)
+	var report := SensorContact.make(near_plot, Vector2(25, 1), 1.0, 0.8, 0.1, 26.0, "radar", patrol)
+	tm.observe_contact("BLUE", report, SimClock.sim_time, 1.0)
+	var local: Track = tm.tracks_for(patrol)[0]
+	map.select_units([patrol])
+	map.select_track(local)
+	view._process(0.016)
+	assert_eq(view._origin_nm, local.position)
+	assert_true(view._scene.has_record("t:" + local.id), "the inspected local report is rendered")
+	assert_true(not view._scene.has_record("t:" + shared.id), "fleet-only estimates are absent from the local picture")
+	local.status = Track.Status.LOST
+	map._prune_selection()
+	view._process(0.016)
+	assert_eq(view._focus_key, "u:%d" % patrol.id, "dropping the inspected contact returns the camera to the retained platform")
+	map.select_units([escort])
+	view._process(0.016)
+	assert_true(view._scene.has_record("t:" + shared.id), "switching platforms updates the picture on the same simulation tick")
+	_free_view(f)
+
+
 func test_a_new_hook_takes_the_camera_off_a_ship_that_is_going_down() -> void:
 	var first := _unit("cw90_ticonderoga", "BLUE", Vector2.ZERO)
 	var second := _unit("cw90_perry", "BLUE", Vector2(3, 0))
@@ -1272,6 +1304,29 @@ func test_a_new_hook_takes_the_camera_off_a_ship_that_is_going_down() -> void:
 	for i in 3:
 		view._process(0.016)
 	assert_eq(view._focus_key, "u:%d" % second.id, "and it stays there")
+	_free_view(f)
+
+
+func test_picking_in_3d_hooks_the_last_reported_platform_and_ignores_a_wreck() -> void:
+	var boat := _unit("cw90_los_angeles", "BLUE", Vector2(15, 0))
+	boat.depth_m = 100.0
+	var f := _live_view([boat])
+	var map: TacticalMap = f["map"]
+	var view: WorldView = f["view"]
+	map.unit_manager.configure_submarine_comms("BLUE", true)
+	boat.position = Vector2(22, 0)
+	map.size = Vector2(800, 600)
+	map.ppn = 50.0
+	view._process(0.016)
+	var record: Dictionary = view._scene._records["u:%d" % boat.id]
+	var screen := view._scene.camera.unproject_position((record["root"] as Node3D).position)
+	view._select_at(screen)
+	assert_eq(map.selected, [boat], "the model at the last report can be hooked while the boat is silent")
+	assert_eq(map.center_nm, Vector2(15, 0), "the chart pans to that same report")
+	boat.alive = false
+	map.clear_selection()
+	view._select_at(screen)
+	assert_true(map.selected.is_empty(), "a rendered model cannot bring a lost platform back into the hook")
 	_free_view(f)
 
 

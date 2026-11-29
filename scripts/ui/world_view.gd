@@ -430,7 +430,7 @@ func _process(delta: float) -> void:
 		_entries_threat_revision = threat_revision
 		_entries_datalink = datalink
 		_entries_action_serial = action_serial
-		var entries: Array = WorldPresentation.unit_entries(um, simulation.track_manager, player, env, simulation.track_manager.neutral_factions)
+		var entries: Array = WorldPresentation.unit_entries(um, simulation.track_manager, player, env, simulation.track_manager.neutral_factions, reference)
 		var rounds := WorldPresentation.weapon_entries(simulation.weapon_manager, simulation.threat_manager, player, reference)
 		_offer_inbound(rounds)
 		entries.append_array(rounds)
@@ -629,9 +629,11 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _select_at(screen: Vector2) -> void:
-	var u := _scene.pick_own_unit(screen)
-	if u != null and map != null:
-		map.select_units([u])
+	if map == null:
+		return
+	var u := _scene.pick_own_unit(screen, map._own_units())
+	if u != null:
+		map.reveal_platform(u)
 
 
 # --- HUD -----------------------------------------------------------------------------------

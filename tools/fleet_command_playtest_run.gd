@@ -51,6 +51,10 @@ func run(scene_tree: SceneTree) -> void:
 	await _chart_click(frigate.position)
 	checks["own ship selected through chart input"] = main.map.selected == [frigate]
 	await _shot("command")
+	await _chart_marks()
+	if OS.get_cmdline_user_args().has("--chart-marks-only"):
+		_finish()
+		return
 	await _chart_and_clock()
 	await _camera_controls()
 	main.simulation.unit_manager.issue_order(frigate, Order.set_roe(Unit.Roe.TIGHT))
@@ -69,6 +73,82 @@ func run(scene_tree: SceneTree) -> void:
 		await _contact_and_investigation(unknown)
 	await _aircraft_and_engagement()
 	_finish()
+
+
+func _chart_marks() -> void:
+	var map := main.map
+	var center := map.center_nm
+	var zoom := map.ppn
+	var paused_time := SimClock.sim_time
+	var selected := map.selected.duplicate()
+	var proposed := Vector2(7, 8)
+	const LABEL := "Convoy rendezvous"
+	await _click_control(main.command_bar.buttons["chart_menu"])
+	await _choose_action({"kind": "palette", "id": "chart_mark"})
+	await _chart_click(proposed)
+	var dialog := main._mark_dialog
+	checks["chart mark editor opens at the picked point"] = dialog.visible and main._mark_label.has_focus()
+	if not dialog.visible: return
+	await _type_label(LABEL)
+	await _key_in(dialog, KEY_ENTER)
+	checks["Enter stores the labeled mark and closes the editor"] = not dialog.visible and map.chart_marks.size() == 1
+	if dialog.visible or map.chart_marks.size() != 1: return
+	var location: Vector2 = map.chart_marks.keys()[0]
+	checks["chart mark uses the picked world location"] = map.world_to_screen(location).distance_to(map.world_to_screen(proposed)) < 2.0 and map.chart_marks[location] == LABEL
+	await _move(map.get_global_transform_with_canvas() * (map.size * Vector2(0.78, 0.35)))
+	await _shot("chart-mark")
+	# Change the transform using the same gestures the player uses, then pick the mark again.
+	var point := map.get_global_rect().get_center()
+	var pan := InputEventPanGesture.new()
+	pan.position = point
+	pan.delta = Vector2(2.0, -1.0)
+	main.get_viewport().push_input(pan, true)
+	await _click(point, MOUSE_BUTTON_WHEEL_UP)
+	checks["pan and zoom move the viewport around the same mark"] = map.center_nm != center and map.ppn > zoom and map.chart_marks.has(location)
+	await _key_in(main.get_viewport(), KEY_INSERT)
+	await _chart_click(location)
+	checks["transformed mark opens its saved label"] = dialog.visible and main._mark_label.text == LABEL
+	if not dialog.visible: return
+	await _type_label("Rendezvous revised")
+	await _key_in(dialog, KEY_ENTER)
+	checks["editing updates a single anchored mark"] = map.chart_marks.size() == 1 and map.chart_marks.get(location) == "Rendezvous revised"
+	await _key_in(main.get_viewport(), KEY_INSERT)
+	await _chart_click(location)
+	await _type_label("Discard this edit")
+	await _key_in(dialog, KEY_ESCAPE)
+	checks["Escape discards an unfinished label edit"] = not dialog.visible and map.chart_marks.get(location) == "Rendezvous revised"
+	await _key_in(main.get_viewport(), KEY_INSERT)
+	await _key_in(main.get_viewport(), KEY_ESCAPE)
+	checks["Escape leaves mark placement without opening the editor"] = map.interaction_mode == TacticalMap.InteractionMode.SELECT and not dialog.visible
+	await _key_in(main.get_viewport(), KEY_INSERT)
+	await _chart_click(location)
+	checks["existing chart mark has a remove button"] = dialog.visible and main._mark_remove.is_visible_in_tree()
+	if checks["existing chart mark has a remove button"]:
+		await _window_click(dialog, main._mark_remove.get_global_rect().get_center())
+	checks["removing a mark clears it from the chart"] = map.chart_marks.is_empty() and not dialog.visible
+	checks["annotation retains the hooked platform and paused clock"] = map.selected == selected and SimClock.paused and SimClock.sim_time == paused_time
+	map.center_nm = center
+	map.ppn = zoom
+
+
+func _type_label(value: String) -> void:
+	await _key_in(main._mark_dialog, KEY_A, true)
+	for index in value.length():
+		var event := InputEventKey.new()
+		event.unicode = value.unicode_at(index)
+		event.pressed = true
+		main._mark_dialog.push_input(event, true)
+	await _frames()
+
+
+func _key_in(viewport: Viewport, keycode: Key, ctrl := false) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.pressed = pressed
+		event.ctrl_pressed = ctrl
+		viewport.push_input(event, true)
+	await _frames()
 
 
 func _chart_and_clock() -> void:
@@ -383,7 +463,11 @@ func _popup_click(menu: PopupMenu, index: int) -> void:
 	# selection still happens through a normal mouse press/release routed to the window.
 	await tree.create_timer(0.2).timeout
 	var point := Vector2(-1, -1)
-	for y in range(6, menu.size.y, 5):
+	# Start near the requested row. Separators and UI scaling can shift it, so still verify the actual hover.
+	var estimated_y := (float(index) + 0.5) * menu.size.y / menu.item_count
+	var samples := range(6, menu.size.y, 5)
+	samples.sort_custom(func(a: int, b: int) -> bool: return absf(a - estimated_y) < absf(b - estimated_y))
+	for y: int in samples:
 		var candidate := Vector2(menu.size.x * 0.5, y)
 		menu.warp_mouse(candidate)
 		await _frames()
@@ -395,7 +479,13 @@ func _popup_click(menu: PopupMenu, index: int) -> void:
 		menu.hide()
 		await _frames()
 		return
-	var window_id := menu.get_window_id()
+	await _window_click(menu, point)
+
+
+func _window_click(window: Window, local_point: Vector2) -> void:
+	window.warp_mouse(local_point)
+	await _frames()
+	var window_id := window.get_window_id()
 	var input_point := Vector2(DisplayServer.mouse_get_position() - DisplayServer.window_get_position(window_id))
 	for pressed: bool in [true, false]:
 		var event := InputEventMouseButton.new()
@@ -460,6 +550,8 @@ func _finish() -> void:
 			failures += 1
 	var result := {"window": [tree.root.size.x, tree.root.size.y], "checks": checks, "facts": facts, "errors": logged, "screenshots": shots}
 	var suffix := "-aircraft" if OS.get_cmdline_user_args().has("--aircraft-capture-only") else ""
+	if OS.get_cmdline_user_args().has("--chart-marks-only"):
+		suffix = "-chart-marks"
 	var file := FileAccess.open(output_dir.path_join("fleet-command%s-%d.json" % [suffix, tree.root.size.x]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()

@@ -1360,16 +1360,16 @@ func focus_frame(key: String) -> Dictionary:
 	return frame
 
 
-## The nearest own unit to a point on the view, within `radius_px`, for double-click selection.
-func pick_own_unit(screen: Vector2, radius_px := 30.0) -> Unit:
+## Pick among the chart's live platforms at their rendered positions. A silent boat's render
+## record carries only its last report; its stable key still identifies it for selection.
+func pick_own_unit(screen: Vector2, platforms: Array[Unit], radius_px := 30.0) -> Unit:
 	if camera == null:
 		return null
 	var best: Unit = null
 	var best_d := radius_px
-	for key in _records:
-		var rec: Dictionary = _records[key]
-		var e: Dictionary = rec["entry"]
-		if e["kind"] != "own" or rec.get("root") == null:
+	for u: Unit in platforms:
+		var rec: Dictionary = _records.get("u:%d" % u.id, {})
+		if rec.get("root") == null:
 			continue
 		var root: Node3D = rec["root"]
 		if camera.is_position_behind(root.position):
@@ -1377,7 +1377,7 @@ func pick_own_unit(screen: Vector2, radius_px := 30.0) -> Unit:
 		var d := camera.unproject_position(root.position).distance_to(screen)
 		if d < best_d:
 			best_d = d
-			best = e["unit"]
+			best = u
 	return best
 
 

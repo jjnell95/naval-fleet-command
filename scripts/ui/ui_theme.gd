@@ -568,13 +568,16 @@ static func _panels(t: Theme, on_navy: bool) -> void:
 		var p := bevel(JFC_GREY, false, 0, JFC_GREY_BORDER)
 		p.set_content_margin_all(6 if type == "TooltipPanel" else 4)
 		t.set_stylebox("panel", type, p)
-	var window := dialog_style(0)
-	window.content_margin_top = 26
+	# Godot draws the embedded title above the client rect. Extend the frame into that area
+	# so dialog titles stay readable against both the sea and the land beneath them.
+	var window := _box(INK, JFC_GREY_BORDER, 1, 0)
+	window.expand_margin_top = 26
+	t.set_constant("title_height", "Window", 26)
 	t.set_stylebox("embedded_border", "Window", window)
 	t.set_stylebox("embedded_unfocused_border", "Window", window)
-	t.set_color("title_color", "Window", INK)
+	t.set_color("title_color", "Window", JFC_GREY_HI)
 	t.set_font("title_font", "Window", ui_font())
-	t.set_stylebox("panel", "AcceptDialog", _box(JFC_GREY, Color.TRANSPARENT, 0, 0))
+	t.set_stylebox("panel", "AcceptDialog", _pad(_box(JFC_GREY, Color.TRANSPARENT, 0, 0), 10, 8))
 
 
 ## Sets every state of a bevelled button on `type` with its padding.

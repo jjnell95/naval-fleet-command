@@ -86,7 +86,7 @@ static func in_visual_range(observers: Array, target: Unit, env: Dictionary) -> 
 ##   label, sublabel, color
 ##   unit        the Unit for own and visual presentations, else null
 ##   track       the Track for plotted (and labelled visual) presentations, else null
-static func unit_entries(unit_manager: UnitManager, track_manager: TrackManager, player_faction: String, env: Dictionary, neutral_factions := PackedStringArray()) -> Array[Dictionary]:
+static func unit_entries(unit_manager: UnitManager, track_manager: TrackManager, player_faction: String, env: Dictionary, neutral_factions := PackedStringArray(), reference: Unit = null) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if unit_manager == null:
 		return out
@@ -94,7 +94,7 @@ static func unit_entries(unit_manager: UnitManager, track_manager: TrackManager,
 	for u: Unit in unit_manager.units:
 		if u.faction == player_faction and u.is_engageable():
 			own.append(u)
-	var tracks: Array = track_manager.get_tracks(player_faction) if track_manager != null else []
+	var tracks := TacticalMap.picture_for_reference(track_manager, player_faction, reference)
 	for u in own:
 		out.append(own_entry(u))
 	var sighted: Dictionary = {}

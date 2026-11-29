@@ -421,6 +421,39 @@ func test_damaged_foreign_and_newer_saves_are_refused_and_the_battle_is_untouche
 	_free()
 
 
+func test_failed_replacement_and_interrupted_publish_preserve_the_previous_save() -> void:
+	SaveGame.root_override = _scratch.path_join("replacement")
+	var path := SaveGame.slot_path(SaveGame.QUICKSAVE)
+	var first := {"simulation": {"step": 1}}
+	var second := {"simulation": {"step": 2}}
+	assert_eq(SaveGame.write(path, {"label": "first"}, first), "")
+	var strategies := [true] if OS.has_feature("windows") else [false, true]
+	for protect_existing: bool in strategies:
+		# The staged file disappeared before the final rename.
+		assert_true(SaveGame._publish(path + ".missing", path, protect_existing) != OK)
+		assert_eq(SaveGame.read(path).get("payload"), first)
+	# Recreate the on-disk state of a process interrupted between the two Windows renames.
+	assert_eq(DirAccess.rename_absolute(path, path + SaveGame.PREVIOUS), OK)
+	var surviving := SaveGame.slot_path(SaveGame.QUICKSAVE)
+	assert_true(FileAccess.file_exists(surviving), "the quickload shortcut can still find the slot")
+	assert_eq(SaveGame.read(path).get("payload"), first)
+	var listed := SaveGame.list_saves()
+	assert_eq(listed.size(), 1)
+	if not listed.is_empty():
+		assert_eq(listed[0]["slot"], SaveGame.QUICKSAVE)
+		assert_eq(SaveGame.read(listed[0]["path"]).get("payload"), first)
+	assert_eq(SaveGame.write(surviving, {"label": "second"}, second), "")
+	assert_eq(SaveGame.read(path).get("payload"), second)
+	assert_true(not FileAccess.file_exists(path + SaveGame.PREVIOUS))
+	assert_eq(SaveGame.write(path, {"label": "first"}, first), "")
+	assert_eq(SaveGame.read(path).get("payload"), first)
+	assert_eq(DirAccess.rename_absolute(path, path + SaveGame.PREVIOUS), OK)
+	SaveGame.remove(SaveGame.slot_path(SaveGame.QUICKSAVE))
+	assert_true(SaveGame.list_saves().is_empty())
+	DirAccess.remove_absolute(SaveGame.root())
+	SaveGame.root_override = ""
+
+
 func test_save_files_reject_garbage_and_stay_in_their_own_storage() -> void:
 	SaveGame.root_override = _scratch
 	DirAccess.make_dir_recursive_absolute(_scratch)

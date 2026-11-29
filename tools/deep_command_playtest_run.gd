@@ -90,12 +90,47 @@ func run(scene_tree: SceneTree) -> void:
 	checks["guide advances by a real investigation or an explicit skip"] = guide.step() == 4 and ((helo.investigation_track == unknown and guide.done.has("investigate")) if can_investigate else (guide.skipped.has("investigate") and not guide.done.has("investigate")))
 	checks["escort stays with the convoy"] = frigate.in_formation() and host.in_formation()
 	await _shot("guided-investigation")
+	var saved_track_id := unknown.id
+	main.map.select_units([helo])
+	main.map.select_track(unknown)
 	var progress := guide.to_dict()
+	main.map.center_on(unknown.position + Vector2(7.0, -3.0))
+	main.map.zoom_at_center(TacticalMap.ZOOM_STEP)
+	var saved_center := main.map.center_nm
+	var saved_zoom := main.map.ppn
+	await _key_input(KEY_G)
+	main._world_view.set_camera_mode(WorldCamera.FLYBY)
+	main._world_view.set_orbit(94.0, 18.0, 2.0)
+	SimClock.set_speed_index(2)
+	var chart_mark := Vector2(6.25, -11.5)
+	main.map.chart_marks[chart_mark] = "Pilot station"
 	checks["active guide can be saved"] = main.save_engagement("guide", "manual", "Guided investigation") == ""
+	main.map.chart_marks.erase(chart_mark)
+	await _key_input(KEY_G)
+	main._world_view.set_camera_mode(WorldCamera.TETHER)
+	main._world_view.set_orbit(180.0, 30.0, 1.0)
+	await _settle_guide()
 	await _click_control(guide._close)
 	checks["close hides guidance without stopping the watch"] = not guide.enabled and not guide.visible and SimClock.paused
-	checks["load restores the guide with the battle"] = main.load_engagement(SaveGame.slot_path("guide")) == "" and guide.to_dict() == progress
+	main._toggle_saved_engagements()
+	checks["saved engagements takes keyboard input and pauses the watch"] = main._saves.visible and not main.map.keyboard_navigation_enabled and SimClock.paused
+	main._saves.load_requested.emit(SaveGame.slot_path("guide"))
+	await _frames()
+	checks["load restores the guide with the battle"] = guide.to_dict() == progress and guide.enabled
+	checks["loading closes the saves desk and returns chart input"] = not main._saves.visible and main.map.keyboard_navigation_enabled and main.get_viewport().gui_get_focus_owner() == main.map
+	checks["player chart mark survives loading"] = main.map.chart_marks.get(chart_mark) == "Pilot station"
+	checks["chart framing survives load and the next layout pass"] = main.map.center_nm.is_equal_approx(saved_center) and is_equal_approx(main.map.ppn, saved_zoom)
+	checks["load restores the swapped panes and camera controls"] = main._views_swapped and main.map.get_parent() == main._view_frame and main._world_view.camera_mode() == WorldCamera.FLYBY and is_equal_approx(main._world_view.rig.orbit_az, 94.0) and is_equal_approx(main._world_view.rig.orbit_pitch, 18.0) and is_equal_approx(main._world_view.rig.zoom, 2.0)
+	checks["saved time scale is ready while paused"] = SimClock.paused and SimClock.speed_index == 2
 	helo = guide.aircraft(main.simulation.unit_manager)
+	var inspected := main.map.inspection_track()
+	checks["restored aircraft retains its inspected contact"] = main.map.selected == [helo] and inspected != null and inspected.id == saved_track_id and main.map._visible_tracks().has(inspected)
+	await _key_input(KEY_G)
+	main.map.select_units([helo])
+	checks["save and reload the own-platform hook"] = main.save_engagement("hook", "manual", "Platform hook") == "" and main.load_engagement(SaveGame.slot_path("hook")) == ""
+	await _frames()
+	helo = guide.aircraft(main.simulation.unit_manager)
+	checks["retained contact does not steal the own-platform view on reload"] = main.map.selected == [helo] and main.map.inspection_track() == null and main.map.selected_track != null and main.map.selected_track.id == saved_track_id
 	if not can_investigate:
 		await _settle_guide()
 		await _click_control(guide._action)

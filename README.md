@@ -1,5 +1,7 @@
 # Naval Fleet Command
 
+**Classic chart controls.** Click a ship or positioned contact on the regional map to bring its report to the center of the tactical chart. Your selected ship keeps its orders. To label a location, press **Insert** or choose **Chart → Place or edit chart mark**, click the chart, type a label and press **Enter**. Use the same tool on a flag or its label to rename or remove it. Marks, chart framing and your inspected contact come back when you load the engagement. [Controls and playtest results](docs/2026-11-29-chart-navigation.md)
+
 **Credible command update:** move and resize existing air stations on the chart, assign CAP to protect a group, and use capability-based AAW/ASW screens. Expanded readouts, evidence-based contact solutions, forward-looking missile seekers, submarine check-ins, deliberate ship-array handling and aircraft patrol/transit/dash profiles make the command decisions more legible. Two short command exercises teach missile defence and sonar deployment. See [controls, behavior and limitations](docs/2026-10-03-credible-command.md).
 
 **Deeper command review:** Classic now uses the original four actual time rates (1×, 2×, 4×, 8×), manual SAM defence and attacks on orders. Northern Passage has an optional guide that follows real commands and explains unresolved reports. The 3D view distinguishes sighted vessels from sensor estimates, uses reported class data and respects terrain masking. Existing saves keep their exact gameplay rules. See [the findings and validation](docs/2026-10-02-deep-command-review.md).
@@ -28,7 +30,7 @@ Locally, open **Launch Preview.command** for the included browser build, or open
 
 The operations desk puts the task, first orders, theatre, difficulty and estimated play time beside the chart. The briefing separates **Orders & Objectives**, **Situation**, and **Command Reference**. All of the conflicts are fiction on real charts.
 
-![Fleet Command: the relief chart, mouse command controls, regional map, live Nansen frigate and platform data](docs/2026-09-30-fleet-command-command.png)
+![The North Cape chart with a named Watch Point, regional map, live destroyer view and platform data](docs/2026-11-29-chart-mark.png)
 
 ## Operations
 

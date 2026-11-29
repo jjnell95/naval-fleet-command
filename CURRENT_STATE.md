@@ -1,4 +1,8 @@
-# Current State: M39 Air combat regressions fixed
+# M40 · Chart navigation and saved engagements
+
+The regional display centers the tactical chart on a clicked position report. Insert places or edits a labeled chart mark. The opening briefing returns to the desk on Escape, and saves retain the chart, inspected contact, camera and chosen time rate. The Northern Passage graphical playtest passed at 1280×720 and 1920×1080. [Controls and verification](docs/2026-11-29-chart-navigation.md)
+
+# Previous: M39 Air combat regressions fixed
 
 The four air-combat results M38 left worse than before are fixed. A shot at an aircraft is held to its no-escape range, worked out from the reported type's turn rate, acceleration and top speed. That brings SM-2's first shot at a bomber flying straight in back out to 42 nm. A fighter closes at dash until it has a shot, then cranks 50° off the bearing instead of turning tail. A round at an aircraft that finds nothing at its aim point keeps searching until its fuel runs out. The 2027 AMRAAM and R-77 families reach 60 nm, so the PL-15 outranges them by a third rather than three-quarters. F/A-18E against J-15 from 80 nm went from 18 losses against 4 to 17 against 15. See [the M39 note](docs/2026-10-04-air-combat-regressions.md).
 
