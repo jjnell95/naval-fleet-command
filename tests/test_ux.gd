@@ -277,6 +277,34 @@ func test_selection_mutations_normalize_move_and_follow_state() -> void:
 	map.set_follow_selection(true)
 	map.select_units([a, b])
 	assert_true(not map.follow_selection, "a group without a target cannot retain single-platform follow")
+	var contact := _track("T1", "UNKNOWN", Vector2(12, 0))
+	map.select_track(contact)
+	map.set_follow_selection(true)
+	assert_true(map.follow_selection, "inspecting a contact gives the group a single follow subject")
+	map.select_units([a, b])
+	assert_eq(map.selected_track, contact)
+	assert_true(not map.follow_selection, "reselecting the group stops following the contact")
+	map.set_follow_selection(true)
+	assert_true(not map.follow_selection, "a retained target is not the group's active follow subject")
+	map.free()
+
+
+func test_revealing_a_platform_keeps_the_scale_and_only_pans_when_needed() -> void:
+	var map := TacticalMap.new()
+	map.size = Vector2(800, 600)
+	map.ppn = 10.0
+	var nearby := _unit()
+	var far_away := _unit("usn_ddg_burke_iii", "BLUE", Vector2(100, 0))
+	var previous_center := map.center_nm
+	map.reveal_platform(nearby)
+	assert_eq(map.center_nm, previous_center, "a visible platform leaves the chart where it is")
+	var contact := _track("T1", "UNKNOWN", Vector2(-80, 0))
+	map.select_track(contact)
+	map.reveal_platform(far_away)
+	assert_eq(map.selected, [far_away])
+	assert_eq(map.selected_track, contact, "the retained target survives a new platform hook")
+	assert_eq(map.ppn, 10.0, "a distant retained target cannot pull the chart out to another scale")
+	assert_eq(map.world_to_screen(far_away.position), map.unobstructed_chart_rect().get_center())
 	map.free()
 
 

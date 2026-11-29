@@ -13,6 +13,7 @@ extends RefCounted
 ## length, and it never loads as a different battle.
 
 const EXTENSION := "nfcsave"
+const PREVIOUS := ".previous"
 const MAGIC := "NFC-ENGAGEMENT"
 ## The file layout's own version (the engagement inside has SimSnapshot.VERSION).
 const FILE_FORMAT := 2
@@ -42,11 +43,20 @@ static func root() -> String:
 
 
 static func slot_path(slot: String) -> String:
-	return root().path_join(slot + "." + EXTENSION)
+	return _readable_path(root().path_join(slot + "." + EXTENSION))
 
 
-## Writes atomically: a temporary file first, renamed over the old one only once it is complete,
-## so a save interrupted part-way never destroys the previous one. Returns "" or the reason.
+## A Windows process may have stopped after moving the old file aside and before publishing
+## the new one. The previous file remains the readable engagement in that slot.
+static func _readable_path(path: String) -> String:
+	path = path.trim_suffix(PREVIOUS)
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + PREVIOUS):
+		return path + PREVIOUS
+	return path
+
+
+## Stages the complete file beside its destination before replacing the slot. Returns "" or
+## the reason the save failed.
 static func write(path: String, header: Dictionary, payload: Dictionary) -> String:
 	return _store(path, _pack(header, var_to_bytes(payload)))
 
@@ -65,20 +75,41 @@ static func _pack(header: Dictionary, raw: PackedByteArray) -> PackedByteArray:
 
 
 static func _store(path: String, body: PackedByteArray) -> String:
+	path = path.trim_suffix(PREVIOUS)
 	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-	var temporary := path + ".tmp"
+	var temporary := "%s.%d.%d.tmp" % [path, OS.get_process_id(), Time.get_ticks_usec()]
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		return "Cannot write the save (%s)" % error_string(FileAccess.get_open_error())
-	file.store_buffer(MAGIC.to_utf8_buffer())
-	file.store_8(FILE_FORMAT)
-	file.store_buffer(_digest(body))
-	file.store_buffer(body)
-	file.close()  # on the web this is what commits the file to persistent storage
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
-	var err := DirAccess.rename_absolute(temporary, path)
+	var prefix := MAGIC.to_utf8_buffer()
+	prefix.append(FILE_FORMAT)
+	prefix.append_array(_digest(body))
+	var written := file.store_buffer(prefix) and file.store_buffer(body)
+	file.close()
+	if not written or FileAccess.get_size(temporary) != prefix.size() + body.size():
+		DirAccess.remove_absolute(temporary)
+		return "Cannot write the complete save"
+	var err := _publish(temporary, path, OS.has_feature("windows"))
+	if err != OK:
+		DirAccess.remove_absolute(temporary)
 	return "" if err == OK else "Cannot finish the save (%s)" % error_string(err)
+
+
+static func _publish(temporary: String, path: String, protect_existing: bool) -> Error:
+	var previous := path + PREVIOUS
+	# On Windows Godot deletes an existing destination before its rename. Give the old save
+	# its own name first. On POSIX and web, rename directly replaces the slot atomically.
+	if protect_existing and FileAccess.file_exists(path):
+		var moved := DirAccess.rename_absolute(path, previous)
+		if moved != OK:
+			return moved
+	var err := DirAccess.rename_absolute(temporary, path)
+	if FileAccess.file_exists(previous):
+		if err == OK:
+			DirAccess.remove_absolute(previous)
+		elif not FileAccess.file_exists(path):
+			DirAccess.rename_absolute(previous, path)
+	return err
 
 
 # --- Autosaves written a stage at a time -----------------------------------------------------
@@ -229,7 +260,7 @@ static func finish_writing() -> String:
 
 ## The header alone, for a list of saves. Empty when the file is not a readable save.
 static func read_header(path: String) -> Dictionary:
-	var parts := _open(path)
+	var parts := _open(_readable_path(path))
 	return parts["header"] if str(parts["error"]) == "" else {}
 
 
@@ -237,6 +268,7 @@ static func read_header(path: String) -> Dictionary:
 ## reaching the simulation; objects are never decoded from a file (bytes_to_var, not
 ## bytes_to_var_with_objects).
 static func read(path: String) -> Dictionary:
+	path = _readable_path(path)
 	if not FileAccess.file_exists(path):
 		return {"error": "No saved engagement there"}
 	var parts := _open(path)
@@ -309,6 +341,9 @@ static func _digest(bytes: PackedByteArray) -> PackedByteArray:
 ## Deletes a save. On the web a deletion alone never reaches the browser's storage: the engine
 ## writes its file system back only after a file opened for writing closes, so one is written.
 static func remove(path: String) -> void:
+	path = path.trim_suffix(PREVIOUS)
+	if FileAccess.file_exists(path + PREVIOUS):
+		DirAccess.remove_absolute(path + PREVIOUS)
 	DirAccess.remove_absolute(path)
 	if OS.has_feature("web"):
 		var marker := FileAccess.open(root().path_join(".sync"), FileAccess.WRITE)
@@ -324,6 +359,10 @@ static func list_saves() -> Array[Dictionary]:
 	if dir == null:
 		return out
 	for name in dir.get_files():
+		if name.ends_with(PREVIOUS):
+			name = name.trim_suffix(PREVIOUS)
+			if FileAccess.file_exists(root().path_join(name)):
+				continue
 		if not name.ends_with("." + EXTENSION):
 			continue
 		var path := root().path_join(name)

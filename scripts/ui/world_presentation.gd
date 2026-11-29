@@ -111,7 +111,7 @@ static func unit_entries(unit_manager: UnitManager, track_manager: TrackManager,
 	for u: Unit in unit_manager.units:
 		if u.faction == player_faction and u.is_engageable():
 			own.append(u)
-	var tracks: Array = track_manager.get_tracks(player_faction) if track_manager != null else []
+	var tracks := CommanderPicture.tracks(track_manager, unit_manager, player_faction)
 	# A held contact a lookout can also see is drawn as the sighted unit, so keeping the contact
 	# keeps the unit it holds. Association is all `truth` is read for.
 	for t: Track in tracks:

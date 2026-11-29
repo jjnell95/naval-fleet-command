@@ -99,7 +99,9 @@ func refresh() -> void:
 	buttons["options_menu"].tooltip_text = "Gameplay options: choose Normal, Classic or single options.\n" + options_tooltip
 	buttons["open_defence"].disabled = map.selected.is_empty()
 	buttons["toggle_pause"].text = "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
-	if map.interaction_mode == TacticalMap.InteractionMode.PATROL:
+	if map.interaction_mode == TacticalMap.InteractionMode.PICK:
+		_hint.text = map._pick_prompt + " • right-click or Esc cancels"
+	elif map.interaction_mode == TacticalMap.InteractionMode.PATROL:
 		_hint.text = "PATROL: two corners • allow turning room • right-click cancels"
 	elif map.interaction_mode == TacticalMap.InteractionMode.MOVE:
 		_hint.text = "ROUTE: click destination • Shift adds a leg • right-click cancels"
@@ -137,6 +139,7 @@ static func chart_items(chart: TacticalMap) -> Array:
 		CdsMenus.item("Frame selected platforms & target", {"kind": "palette", "id": "focus_selection"}),
 		CdsMenus.item("Find my fleet", {"kind": "palette", "id": "fit_fleet"}),
 		CdsMenus.item("Whole theatre", {"kind": "palette", "id": "fit_theatre"}),
+		CdsMenus.item("Place or edit chart mark  [Insert]", {"kind": "palette", "id": "chart_mark"}),
 		CdsMenus.sep(),
 		CdsMenus.item("Next priority contact  [N]", {"kind": "palette", "id": "next_contact"}),
 	]

@@ -27,6 +27,25 @@ func _world(lat: float, lon: float, lat0: float, lon0: float) -> Vector2:
 	return Vector2((lon - lon0) * 60.0 * cos(deg_to_rad(lat0)), (lat - lat0) * 60.0)
 
 
+func test_explicit_chart_framing_supersedes_the_opening_layout_fit() -> void:
+	var map := TacticalMap.new()
+	map.size = Vector2(900, 400)
+	map.fit_initial_view(Vector2.ZERO, 100.0)
+	map.center_on(Vector2(10, 5))
+	map._apply_pending_fit()
+	assert_eq(map.center_nm, Vector2(10, 5))
+	map.fit_initial_view(Vector2.ZERO, 100.0)
+	map.zoom_at_center(2.0)
+	map._apply_pending_fit()
+	assert_eq(map.ppn, 8.0)
+	map.fit_initial_view(Vector2.ZERO, 100.0)
+	map.restore_chart_view({"center": Vector2(-6, 9), "ppn": 40.0})
+	map._apply_pending_fit()
+	assert_eq(map.center_nm, Vector2(-6, 9))
+	assert_eq(map.ppn, 40.0)
+	map.free()
+
+
 # --- Readout ----------------------------------------------------------------------------
 
 func test_position_reads_degrees_and_zero_padded_minutes() -> void:
@@ -57,6 +76,21 @@ func test_scale_bar_is_a_round_length_between_60_and_160_pixels_at_every_zoom() 
 	assert_eq(ChartReadout.format_nmi(10.0), "10 nmi")
 	assert_eq(ChartReadout.format_nmi(0.5), "0.5 nmi")
 	assert_eq(ChartReadout.format_nmi(0.02), "0.02 nmi")
+
+
+func test_edge_chart_marks_can_be_picked_by_label_and_clear_with_the_engagement() -> void:
+	var map := TacticalMap.new()
+	map.size = Vector2(420, 160)
+	var pos := map.screen_to_world(Vector2(415, 3))
+	var label := "Convoy rendezvous"
+	map.restore_chart_marks({pos: label, Vector2.INF: "bad position", Vector2.ZERO: "  "})
+	assert_eq(map.chart_marks.size(), 1)
+	var box := map._mark_label_rect(map.world_to_screen(pos), label)
+	assert_true(Rect2(Vector2.ZERO, map.size).encloses(box), "the label fits at the upper right corner")
+	assert_eq(map.chart_mark_at(box.get_center()), pos, "the flipped label still opens its flag")
+	map.reset_presentation()
+	assert_true(map.chart_marks.is_empty(), "a fresh operation has a fresh chart")
+	map.free()
 
 
 # --- Radio line -------------------------------------------------------------------------
@@ -350,11 +384,17 @@ func test_regional_click_recentres_drag_pans_and_wheel_zooms_the_chart() -> void
 	assert_true(not regional.view_rect().has_point(click.position))
 	var expected := regional.regional_to_world(click.position)
 	regional._gui_input(click)
+	click.pressed = false
+	regional._gui_input(click)
 	assert_near(map.center_nm.x, expected.x, 0.01, "a click outside the rectangle recentres the chart there")
 	assert_near(map.center_nm.y, expected.y, 0.01)
 	var scale := regional.size.x / regional.wanted_extent_nm()  # pane px per nm, now the chart has moved
+	click.position = regional.view_rect().get_center()
+	click.pressed = true
+	regional._gui_input(click)
 	var drag := InputEventMouseMotion.new()
 	drag.relative = Vector2(14.4, 0.0)
+	drag.position = click.position + drag.relative
 	regional._gui_input(drag)
 	assert_near(map.center_nm.x, expected.x + 14.4 / scale, 0.01, "dragging pans the chart by the pane's scale")
 	click.pressed = false
@@ -366,6 +406,80 @@ func test_regional_click_recentres_drag_pans_and_wheel_zooms_the_chart() -> void
 	wheel.pressed = true
 	regional._gui_input(wheel)
 	assert_near(map.ppn, 8.0 * TacticalMap.ZOOM_STEP, 0.001, "the wheel zooms the chart")
+	_free(f)
+
+
+func test_regional_dot_click_centres_report_without_changing_hook_and_drag_does_not_snap() -> void:
+	var f := _regional_fixture()
+	var map: TacticalMap = f["map"]
+	var regional: RegionalMap = f["regional"]
+	var held := TrackManager.new()
+	map.track_manager = held
+	var own := _unit()
+	map.unit_manager.add_unit(own)
+	map.select_units([own])
+	var track := Track.new()
+	track.position = Vector2(21, -10)
+	track.truth = _unit("RED", Vector2(120, 70))
+	held._tracks["BLUE"] = [track]
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	press.position = regional.world_to_regional(track.position) + Vector2(2, 0)
+	assert_true(regional.view_rect().has_point(press.position))
+	regional._gui_input(press)
+	var move := InputEventMouseMotion.new()
+	move.relative = Vector2(1, 0)
+	move.position = press.position + move.relative
+	regional._gui_input(move)
+	assert_eq(map.center_nm, Vector2.ZERO, "a small pointer wobble does not pan")
+	var release := press.duplicate() as InputEventMouseButton
+	release.pressed = false
+	release.position = move.position
+	regional._gui_input(release)
+	assert_eq(map.center_nm, track.position, "even inside the viewport, the dot snaps to the report")
+	assert_eq(map.selected, [own])
+	assert_eq(map.selected_track, null)
+	assert_true(own.waypoints.is_empty(), "regional navigation does not move a ship")
+
+	map.center_nm = Vector2.ZERO
+	regional._gui_input(press)
+	move.relative = Vector2(8, 0)
+	move.position = press.position + move.relative
+	regional._gui_input(move)
+	release.position = move.position
+	regional._gui_input(release)
+	assert_eq(map.center_nm, Vector2(10, 0), "a drag starting on the same dot pans by its displacement")
+	held.free()
+	_free(f)
+
+
+func test_regional_dots_match_reported_own_positions_and_filtered_position_fixes() -> void:
+	var f := _regional_fixture()
+	var map: TacticalMap = f["map"]
+	var regional: RegionalMap = f["regional"]
+	var boat := _unit("BLUE", Vector2(12, 10))
+	boat.spec = DataDB.platform("usn_ssn_virginia")
+	boat.depth_m = 120.0
+	map.unit_manager.add_unit(boat)
+	map.unit_manager.configure_submarine_comms("BLUE", true)
+	var reported := boat.position
+	boat.position = Vector2(-35, 20)
+	assert_eq(regional._nearest_dot(regional.world_to_regional(reported)), reported)
+	assert_eq(regional._nearest_dot(regional.world_to_regional(boat.position)), Vector2.INF)
+	var held := TrackManager.new()
+	map.track_manager = held
+	var track := Track.new()
+	track.position = Vector2(25, -25)
+	track.bearing_only = true
+	held._tracks["BLUE"] = [track]
+	var at := regional.world_to_regional(track.position)
+	assert_eq(regional._nearest_dot(at), Vector2.INF, "a bearing alone gives no regional dot")
+	track.tma_quality = 0.8
+	assert_eq(regional._nearest_dot(at), track.position, "an estimated position fix is available")
+	map.toggle_layer("unknowns")
+	assert_eq(regional._nearest_dot(at), Vector2.INF, "filtered dots cannot be picked")
+	held.free()
 	_free(f)
 
 
@@ -419,7 +533,7 @@ func test_regional_pane_refreshes_on_reveal_and_paused_display_changes() -> void
 	assert_true(regional.is_processing())
 	assert_eq(regional._points, PackedVector2Array([regional.world_to_regional(ship.position)]), "the first visible frame uses the current plot")
 	assert_eq(regional._floor.coverage, regional.radar_coverage(), "coverage also catches up on reveal")
-	assert_eq(regional._view_box.position, regional.view_rect().position.round() + Vector2(0.5, 0.5), "the rectangle catches up to chart navigation")
+	assert_eq(regional._view_box.position, regional.view_rect().position.round(), "the rectangle catches up to chart navigation on whole pixels")
 	_free(f)
 	strip.free()
 

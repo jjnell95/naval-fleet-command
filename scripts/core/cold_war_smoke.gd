@@ -64,10 +64,22 @@ static func run(main: Main) -> void:
 	main._show_briefing()
 	main._unhandled_key_input(_key(KEY_G))
 	checks["briefing blocks chart shortcuts"] = not main._views_swapped and SimClock.paused
+	for close_key: Key in [KEY_ESCAPE, KEY_F1]:
+		_press_key(main, close_key)
+		checks["%s returns from initial briefing to paused desk" % OS.get_keycode_string(close_key)] = menu.visible and not main._briefing.visible and SimClock.paused and not main.map.keyboard_navigation_enabled and not main._command_taken
+		menu._play.pressed.emit()
+		await main.get_tree().process_frame
 	main._briefing._select_section("orders")
 	main._briefing._start.pressed.emit()
 	checks["take command begins the mission at real time"] = not main._briefing.visible and not SimClock.paused and SimClock.speed_index == 0
+	_press_key(main, KEY_F1)
+	checks["briefing after taking command immediately shows mission status"] = main._briefing.visible and main._briefing._start.text == "RESUME OPERATION"
+	_press_key(main, KEY_ESCAPE)
+	checks["Escape from mission status returns to the running chart"] = not main._has_visible_modal() and not SimClock.paused and main.map.keyboard_navigation_enabled
 	SimClock.set_paused(true)
+	_press_key(main, KEY_F1)
+	_press_key(main, KEY_F1)
+	checks["F1 from mission status returns to the paused chart"] = not main._has_visible_modal() and SimClock.paused and main.map.keyboard_navigation_enabled
 	SimClock.advance(120.0)
 	main.contact_panel.refresh()
 	var search_seconds := 0.0
@@ -232,6 +244,13 @@ static func _key(code: Key) -> InputEventKey:
 	k.keycode = code
 	k.pressed = true
 	return k
+
+
+static func _press_key(main: Main, code: Key) -> void:
+	var key := _key(code)
+	main.get_viewport().push_input(key)
+	key.pressed = false
+	main.get_viewport().push_input(key)
 
 
 ## Draws the board for the hull with the most weapon systems in the catalogue on the real pane, as

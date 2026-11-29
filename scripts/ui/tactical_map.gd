@@ -170,6 +170,10 @@ var center_nm := Vector2.ZERO
 var ppn := 4.0  # pixels per nautical mile
 var selected: Array[Unit] = []
 var selected_track: Track = null
+## Player-written labels keyed by a fixed chart coordinate, in nautical miles.
+var chart_marks: Dictionary[Vector2, String] = {}
+const MARK_LABEL_LIMIT := 48
+const MARK_COLOR := Color("eee3c4")
 ## The last object inspected is separate from the platforms receiving commands. A contact can
 ## drive the data display and camera while the selected shooter remains ready to engage it.
 var _inspecting_track := false
@@ -499,7 +503,11 @@ func chart_mark_action(action: Dictionary) -> String:
 
 
 func set_follow_selection(enabled: bool) -> void:
-	follow_selection = enabled and (selected.size() == 1 or selected_track != null)
+	follow_selection = enabled and can_follow_selection()
+
+
+func can_follow_selection() -> bool:
+	return selected.size() == 1 or inspection_track() != null
 
 
 func set_move_mode(enabled: bool) -> void:
@@ -573,7 +581,7 @@ func _normalize_interaction_state() -> void:
 		_patrol_started = false
 		mouse_default_cursor_shape = Control.CURSOR_ARROW
 		interaction_mode_changed.emit(false)
-	if follow_selection and selected_track == null and selected.size() != 1:
+	if follow_selection and not can_follow_selection():
 		follow_selection = false
 
 
@@ -767,6 +775,7 @@ func reset_presentation() -> void:
 	_earlier_views.clear()
 	_later_views.clear()
 	set_follow_selection(false)
+	chart_marks.clear()
 	_threats.clear()
 	_threat_candidates.clear()
 	_threat_cache_time = -1.0
@@ -1669,8 +1678,16 @@ func select_units(units: Array) -> void:
 	selection_changed.emit(selected)
 
 
-func select_track(t: Track) -> void:
-	var inspecting := t != null
+## Hooking from the camera or by keyboard also brings an off-screen platform into view.
+func reveal_platform(u: Unit) -> void:
+	select_units([u])
+	var reported := SubmarineComms.reported_position(u)
+	if not unobstructed_chart_rect().has_point(world_to_screen(reported)):
+		center_on(reported)
+
+
+func select_track(t: Track, inspect := true) -> void:
+	var inspecting := t != null and inspect
 	if t == selected_track and _inspecting_track == inspecting:
 		return
 	selected_track = t
@@ -1796,6 +1813,7 @@ func _draw() -> void:
 	var t2 := Time.get_ticks_usec()
 	_draw_annotations()
 	_draw_objectives()
+	_draw_chart_marks()
 	_draw_air_missions()
 	_draw_move_preview()
 	var t3 := Time.get_ticks_usec()
@@ -2307,6 +2325,57 @@ func _draw_air_missions() -> void:
 		if m.kind == AirMission.Kind.CAP and (preview or selected.any(func(u: Unit) -> bool: return m.aircraft.has(u))):
 			var boundary := (radius_nm + m.pursuit_nm) * ppn
 			draw_arc(sp, boundary, 0, TAU, _arc_segments(boundary), Color(ink, 0.3), 1.0, true)
+
+
+## Drawing and hit testing share this box, including when the label flips at the chart edge.
+func _mark_label_rect(anchor: Vector2, label: String) -> Rect2:
+	var text_size := Vector2(_text_width(label, 14), _readout_font().get_height(14))
+	var box := Rect2(anchor + Vector2(9, -22), text_size.ceil() + Vector2(10, 4))
+	box.size.x = minf(box.size.x, size.x)
+	if box.end.x > size.x:
+		box.position.x = maxf(0.0, anchor.x - box.size.x - 6)
+	box.position.y = clampf(box.position.y, 0.0, maxf(0.0, size.y - box.size.y))
+	return box
+
+
+func chart_mark_at(screen: Vector2) -> Vector2:
+	var nearest := Vector2.INF
+	var nearest_distance := INF
+	for world: Vector2 in chart_marks:
+		var anchor := world_to_screen(world)
+		if not _chart_accepts_point(anchor):
+			continue
+		var distance := anchor.distance_squared_to(screen)
+		if distance < nearest_distance and (distance <= 14.0 * 14.0 or _mark_label_rect(anchor, chart_marks[world]).has_point(screen)):
+			nearest = world
+			nearest_distance = distance
+	return nearest
+
+
+func restore_chart_marks(saved: Variant) -> void:
+	chart_marks.clear()
+	if saved is Dictionary:
+		for key: Variant in saved:
+			if key is Vector2 and key.is_finite() and saved[key] is String:
+				var label: String = saved[key].strip_edges().left(MARK_LABEL_LIMIT)
+				if not label.is_empty():
+					chart_marks[key] = label
+
+
+func _draw_chart_marks() -> void:
+	var font := _readout_font()
+	for world: Vector2 in chart_marks:
+		var anchor := world_to_screen(world).round()
+		if not _chart_accepts_point(anchor):
+			continue
+		var box := _mark_label_rect(anchor, chart_marks[world])
+		var top := anchor - Vector2(0, 13)
+		draw_line(anchor, top, MARK_COLOR, 1.5)
+		draw_colored_polygon(PackedVector2Array([top, top + Vector2(8, 2), top + Vector2(0, 6)]), MARK_COLOR)
+		draw_rect(box, Color("0c1427ee"))
+		draw_rect(box, Color(MARK_COLOR, 0.55), false, 1.0)
+		var baseline := box.position + Vector2(5, 2 + font.get_ascent(14))
+		draw_string(font, baseline, chart_marks[world], HORIZONTAL_ALIGNMENT_LEFT, maxf(1.0, box.size.x - 10), 14, MARK_COLOR)
 
 
 func _draw_objectives() -> void:

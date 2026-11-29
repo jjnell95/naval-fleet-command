@@ -687,9 +687,9 @@ func _menu_at(screen: Vector2) -> void:
 		contact_menu_requested.emit(held, get_global_transform_with_canvas() * screen)
 		return
 	if entry.get("kind") == "own":
-		var unit: Unit = entry.get("unit")
-		if unit != null and unit.is_engageable() and not map.selected.has(unit):
-			map.select_units([unit])
+		var unit := _picked_platform(entry)
+		if unit != null and not map.selected.has(unit):
+			map.reveal_platform(unit)
 	if map.selected.is_empty() and map.inspection_track() == null:
 		return
 	platform_menu_requested.emit(get_global_transform_with_canvas() * screen)
@@ -700,13 +700,22 @@ func _select_at(screen: Vector2) -> void:
 		return
 	var entry := _scene.pick_entry(screen)
 	if entry.get("kind") == "own":
-		var unit: Unit = entry.get("unit")
-		if unit != null and unit.is_engageable():
-			map.select_units([unit])
+		var unit := _picked_platform(entry)
+		if unit != null:
+			map.reveal_platform(unit)
 	elif entry.get("kind") in ["visual", "plotted"]:
 		var track: Track = entry.get("track")
 		if WorldPresentation.plottable(track) and not track.confirmed_destroyed and map._plotted_tracks().has(track):
 			map.select_track(track)
+
+
+## A silent boat's render entry holds only the last report. Match its stable key to a live
+## chart platform so the player can hook the displayed model without reading its true position.
+func _picked_platform(entry: Dictionary) -> Unit:
+	for platform: Unit in map._own_units():
+		if entry["key"] == "u:%d" % platform.id:
+			return platform
+	return null
 
 
 # --- HUD -----------------------------------------------------------------------------------

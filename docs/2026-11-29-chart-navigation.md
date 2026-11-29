@@ -1,0 +1,39 @@
+# Chart navigation and saved engagements
+
+The 1999 *Fleet Command* manual describes clicking a contact on the regional display to center the main chart, dragging the violet viewport to pan, and placing a named location marker. This release brings those interactions to the existing four-pane Godot command screen. [Original manual, Map Control Keys and Regional Map](https://archive.org/stream/Janes_Fleet_Command/Janes_Fleet_Command_djvu.txt)
+
+## At the chart
+
+- **Click a regional dot** to center its latest plotted position at the current zoom. Drag from that same spot to pan. Click open water outside the violet frame to jump there. The hooked platform stays selected.
+- **Press Insert** or choose **Chart → Place or edit chart mark**. Click a location, enter a label, and press Enter. Use the same tool on the flag or label to edit it or choose **Remove**. Escape cancels placement or discards an edit. Editing pauses the clock and closing the editor restores its previous state.
+- **Double-click an own platform in 3D** or press **.** to hook the next own platform. If its symbol was off-screen, the chart brings it into view at the current zoom. The chart and 3D pane use the selected platform's contact reports. A report without a position fix has no precise dot on the regional map.
+
+![A player-written Watch Point on the North Cape chart, with the selected destroyer visible below](2026-11-29-chart-mark.png)
+
+## Starting and returning to an operation
+
+Before taking command, Escape or F1 in the briefing returns to the operations desk. During an operation, dismissing the briefing returns to the chart at the previous clock state.
+
+Quicksave with **Ctrl+Shift+S** and quickload with **Ctrl+Shift+L**. A reload opens paused, with the saved time rate ready to resume. The engagement retains chart marks, chart center and zoom, selected platforms, inspected contact, follow setting, pane layout and camera controls. Old saves continue to load with the presentation fields they recorded. Saving over a slot now checks the completed write before replacing the previous copy.
+
+Both local browser launchers use port 8879 so reopening the game finds the same browser storage. Saves made by the older random-port Python launcher belong to the browser origin that created them. Run `python3 tools/preview.py` on Linux or macOS, or `py -3 tools/preview.py` on Windows. On macOS, opening `Launch Preview.command` brings up the overview. The launcher requires Python 3.
+
+## Verification
+
+The checks below run from the project directory with Godot 4.7.2 on the path.
+
+```sh
+godot --headless --path . --script tests/run_tests.gd
+godot --headless --path . -- --cold-war-smoke
+godot --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture --output-dir=res://work/chart-review-1280
+godot --path . --resolution 1920x1080 --script tools/fleet_command_playtest.gd -- --seed=31 --capture --output-dir=res://work/chart-review-1920
+godot --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31
+python3 tools/verify_save_continuation.py "$(command -v godot)" work/save-continuation --quick
+tools/web/build_web.sh
+```
+
+The Godot regression suite passed all 1,047 tests. The Northern Passage graphical test passed all 91 checks at each resolution, including chart-mark editing with a retained selection and a paused clock. The guided operation passed all 33 checks at 1280×720, including restoration through the saved-engagements dialog. The opening briefing passed all 55 command-screen smoke checks. Saved and uninterrupted play produced byte-identical simulation state in Northern Passage and Cold War Carrier Watch across separate processes. [Captured action camera during the same Northern Passage playtest](2026-11-29-command-camera.png)
+
+Chromium loaded the packaged game, saved a written mark, and restored it at the same chart coordinate after a full page reload. Deleting the engagement persisted through a second reload. The browser reported zero errors and warnings. The release data pack has SHA-256 `bcd38c44213b47c6cfb6ccf86a629d7c14a0bac970978aeac424c1016acc4d98`.
+
+The Windows interrupted-replacement branch was exercised on Linux. The native graphical runs used Xvfb and software rendering.

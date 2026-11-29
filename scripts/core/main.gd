@@ -44,6 +44,11 @@ var _quick_air: Dictionary = {}
 ## The Classic E key's engage cursor is up: the next contact clicked is attacked by the hook.
 var _engage_picking := false
 var _saves: SavedEngagements
+var _mark_picking := false
+var _mark_dialog: ConfirmationDialog
+var _mark_label: LineEdit
+var _mark_remove: Button
+var _mark_position := Vector2.ZERO
 ## Simulated time of the last autosave in this engagement.
 var _autosaved_at := 0.0
 ## Autosave in play only. Any run with command-line arguments (the test suites, the validation
@@ -506,6 +511,8 @@ func start_scenario(path: String) -> void:
 
 func _close_engagement_dialogs() -> void:
 	_control_groups.clear()
+	if _mark_dialog != null:
+		_mark_dialog.hide()
 	if data_display != null:
 		data_display.close_details()
 	if _weapon_control != null:
@@ -535,6 +542,7 @@ func _reset_command_screen() -> void:
 	_modal_was_paused = true
 	_set_background_input_enabled(false)
 	map.cancel_drag()
+	map.cancel_interaction_mode()
 	map.clear_selection()
 	map.weapon_ring = null
 	map.reset_presentation()
@@ -706,17 +714,18 @@ func _install_engagement(payload: Dictionary) -> String:
 	# The engagement goes on under the gameplay options it was saved with, put in place before the
 	# screen is reset: the doctrine the simulation restored already agrees with them, so the reset
 	# issues no order, and the clock, chip and menus show the saved ladder from the first frame.
-	var presentation: Variant = payload.get("presentation", {})
-	var saved_options: Variant = presentation.get("options", {}) if typeof(presentation) == TYPE_DICTIONARY else {}
+	var presentation: Dictionary = payload["presentation"] if payload.get("presentation") is Dictionary else {}
+	var saved_options: Variant = presentation.get("options", {})
 	apply_engagement_options(saved_options if typeof(saved_options) == TYPE_DICTIONARY else {}, false)
 	_reset_command_screen()
 	_briefing.configure(simulation.scenario_name, simulation.scenario.get("forces", ""), simulation.scenario.get("description", ""), simulation.scenario.get("environment", {}), simulation.scenario)
 	_briefing.set_mode(false)
-	_restore_presentation(payload.get("presentation", {}))
+	_restore_presentation(presentation)
 	_command_taken = true
 	_modal_pause_captured = false
 	_set_background_input_enabled(true)
 	SimClock.set_paused(true)
+	_focus_map_if_clear.call_deferred()
 	return ""
 
 
@@ -752,6 +761,7 @@ func _capture_presentation() -> Dictionary:
 	return {
 		"journal": radio.journal.duplicate(),
 		"journal_omitted": radio.journal_omitted,
+		"chart_labels": map.chart_marks.duplicate(),
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),
 		"stats": _stats.duplicate(),
@@ -769,6 +779,7 @@ func _capture_presentation() -> Dictionary:
 		"selected_track": map.selected_track.id if map.selected_track != null else "",
 		"inspecting_track": map.inspection_track() != null,
 		"follow_selection": map.follow_selection,
+		"time_rate": SimClock.multiplier(),
 		"autosaved_at": _autosaved_at,
 		# The rules the engagement is fought under; a load continues under them (_install_engagement).
 		"options": engagement_options(),
@@ -800,28 +811,43 @@ func _restore_presentation(d: Dictionary) -> void:
 			map._own_numbers[by_id[int(pair[0])]] = int(pair[1])
 	var selected: Array = []
 	for id in d.get("selected", []):
-		if by_id.has(int(id)) and (by_id[int(id)] as Unit).alive:
-			selected.append(by_id[int(id)])
+		var u: Unit = by_id.get(int(id))
+		if u != null and u.alive and u.faction == simulation.player_faction:
+			selected.append(u)
 	map.select_units(selected)
 	var track_id := str(d.get("selected_track", ""))
-	var inspecting: bool = d.get("inspecting_track", true)
+	var view: Dictionary = d.get("view", {})
+	var inspecting := bool(d.get("inspecting_track", d.get("inspect_track", true)))
 	if track_id != "":
 		for t: Track in map._visible_tracks():
 			if t.id == track_id and t.status != Track.Status.LOST and not t.confirmed_destroyed:
-				map.select_track(t)
-				if not inspecting:
-					map.select_units(selected)
+				map.select_track(t, inspecting)
 				break
 	var camera: Variant = d.get("camera")
+	# The earlier chart-navigation build kept its camera controls inside the chart view.
+	if not camera is Dictionary and view.has("camera_mode"):
+		camera = {"mode": view.get("camera_mode"), "azimuth": view.get("orbit_az"), "pitch": view.get("orbit_pitch"), "zoom": view.get("zoom")}
 	if camera is Dictionary:
-		_views_swapped = d.get("views_swapped", false) == true
-		_world_full = d.get("world_full", false) == true
+		_views_swapped = bool(d.get("views_swapped", view.get("swapped", false)))
+		_world_full = bool(d.get("world_full", view.get("full", false)))
 		_arrange_views()
 		_world_view.restore_camera_view(camera)
-	map.restore_chart_view(d.get("view", {}))
-	map.annotations.restore(d.get("chart_marks", {}))
-	if d.get("follow_selection", false) and (not inspecting or map.inspection_track() != null):
+	map.restore_chart_view(view)
+	var marks: Variant = d.get("chart_marks", {})
+	map.annotations.restore(marks)
+	# Old label-only saves used Vector2 keys inside chart_marks. The label reader ignores
+	# the string fields in a structured navigation-aid record.
+	map.restore_chart_marks(d.get("chart_labels", marks))
+	if d.get("follow_selection", view.get("follow", false)) and (not inspecting or map.inspection_track() != null):
 		map.set_follow_selection(true)
+	var index := int(d.get("speed_index", 0))
+	if d.has("time_rate"):
+		index = 0
+		var ladder := SimClock.speeds()
+		for i in ladder.size():
+			if ladder[i] <= float(d["time_rate"]):
+				index = i
+	SimClock.set_speed_index(index)
 	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
@@ -1018,6 +1044,10 @@ func _build_screens() -> void:
 	_air_operations.order_requested.connect(_issue_air_order)
 	_air_operations.chart_pick_requested.connect(_begin_air_pick)
 	map.point_picked.connect(func(pos: Vector2) -> void:
+		if _mark_picking:
+			_mark_picking = false
+			_edit_chart_mark(pos)
+			return
 		if not _quick_air.is_empty():
 			_finish_quick_air_pick(pos)
 			return
@@ -1036,6 +1066,9 @@ func _build_screens() -> void:
 		if _engage_picking:
 			_engage_picking = false
 			radio.advise("Engage cancelled")
+			return
+		if _mark_picking:
+			_mark_picking = false
 			return
 		if not _quick_air.is_empty():
 			_quick_air = {}
@@ -1095,6 +1128,56 @@ func _build_screens() -> void:
 			_saves.hide())
 	add_child(_saves)
 	_saves.hide()
+	_build_mark_dialog()
+
+
+func _build_mark_dialog() -> void:
+	_mark_dialog = ConfirmationDialog.new()
+	_mark_dialog.title = "Chart mark"
+	_mark_dialog.ok_button_text = "Save mark"
+	_mark_dialog.exclusive = true
+	_mark_dialog.theme = theme
+	_mark_label = LineEdit.new()
+	_mark_label.placeholder_text = "Mark label"
+	_mark_label.accessibility_name = "Chart mark label"
+	_mark_label.max_length = TacticalMap.MARK_LABEL_LIMIT
+	_mark_label.custom_minimum_size.x = 280
+	_mark_dialog.add_child(_mark_label)
+	_mark_dialog.register_text_enter(_mark_label)
+	_mark_remove = _mark_dialog.add_button("Remove", true, "remove")
+	_mark_label.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventKey and event.is_action_pressed("ui_cancel"):
+			_mark_label.accept_event()
+			_mark_dialog.hide())
+	_mark_label.text_changed.connect(func(label: String) -> void:
+		_mark_dialog.get_ok_button().disabled = label.strip_edges().is_empty())
+	_mark_dialog.confirmed.connect(func() -> void:
+		var label := _mark_label.text.strip_edges()
+		if not label.is_empty():
+			map.chart_marks[_mark_position] = label
+			map.queue_redraw())
+	_mark_dialog.custom_action.connect(func(action: StringName) -> void:
+		if action == &"remove":
+			map.chart_marks.erase(_mark_position)
+			map.queue_redraw()
+			_mark_dialog.hide())
+	_mark_dialog.visibility_changed.connect(func() -> void:
+		if not _mark_dialog.visible:
+			_restore_modal_pause_if_clear()
+			call_deferred("_focus_map_if_clear"))
+	add_child(_mark_dialog)
+
+
+func _edit_chart_mark(world: Vector2) -> void:
+	var existing := map.chart_mark_at(map.world_to_screen(world))
+	_mark_position = existing if existing.is_finite() else world
+	_mark_label.text = map.chart_marks.get(_mark_position, "")
+	_mark_remove.visible = existing.is_finite()
+	_mark_dialog.get_ok_button().disabled = _mark_label.text.is_empty()
+	_begin_modal_pause(true)
+	_mark_dialog.popup_centered()
+	_mark_label.grab_focus()
+	_mark_label.select_all()
 
 
 func _show_editor() -> void:
@@ -1124,7 +1207,7 @@ func _show_briefing() -> void:
 	_menu.hide()
 	_report.hide()
 	_editor.hide()
-	_briefing.set_mode(SimClock.sim_time <= 0.0)
+	_briefing.set_mode(not _command_taken)
 	_briefing._select_section("orders")
 	_briefing.refresh()
 	_briefing._guide.set_pressed_no_signal(_command_guide.enabled)
@@ -1153,19 +1236,19 @@ func _on_briefing_start() -> void:
 	call_deferred("_focus_map_if_clear")
 
 
-func _begin_modal_pause() -> void:
+func _begin_modal_pause(keep_world_visible := false) -> void:
 	if not _modal_pause_captured:
 		_modal_was_paused = SimClock.paused
 		_modal_pause_captured = true
 	SimClock.set_paused(true)
-	_set_background_input_enabled(false)
+	_set_background_input_enabled(false, keep_world_visible)
 
 
-func _set_background_input_enabled(enabled: bool) -> void:
+func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -> void:
 	map.keyboard_navigation_enabled = enabled
 	# The 3D pane stops rendering behind a full-screen surface; nobody can see it there.
 	if _world_view != null:
-		_world_view.set_suspended(not enabled)
+		_world_view.set_suspended(not enabled and not keep_world_visible)
 	var layout := $Layout as Control
 	if enabled:
 		for node in _background_focus_modes:
@@ -1189,6 +1272,7 @@ func _set_background_input_enabled(enabled: bool) -> void:
 
 func _has_visible_modal() -> bool:
 	return _air_picking \
+		or (_mark_dialog != null and _mark_dialog.visible) \
 		or (_menu != null and _menu.visible) \
 		or (_briefing != null and _briefing.visible) \
 		or (_editor != null and _editor.visible) \
@@ -1528,6 +1612,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "deploy_radar_decoys", "label": "Deploy chaff / radar countermeasures", "description": "Use one RF pack on each capable selected platform. Timing, stores and seeker type matter.", "shortcut": "D", "enabled": controllable},
 		{"id": "evade", "label": "Evade detected inbound weapons", "description": "Temporary emergency maneuver, then resume the route or formation station.", "shortcut": "V", "enabled": movable},
 		{"id": "resume_plan", "label": "Resume route / station", "description": "End the emergency maneuver without erasing the standing plan.", "shortcut": "", "enabled": movable},
+		{"id": "chart_mark", "label": "Place or edit chart mark", "description": "Click the chart to label a location, or click an existing flag to edit it.", "shortcut": "Insert", "enabled": true},
 		{"id": "swap_views", "label": "Swap chart and 3D view", "description": "Put the 3D view in the top area and the chart in the bottom-centre pane, or back.", "shortcut": "G", "enabled": true, "state": "3D on top" if _views_swapped else "chart on top"},
 		{"id": "world_full", "label": "3D view full screen", "description": "Give the 3D view the whole window; press again or Escape to return.", "shortcut": "F10", "enabled": true, "state": "on" if _world_full else "off"},
 		{"id": "camera_cycle", "label": "Cycle 3D camera", "description": "Tether, fly-by, action and detached cameras in turn.", "shortcut": "T", "enabled": true, "state": _world_view.camera_mode_name()},
@@ -1548,7 +1633,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "previous_contact", "label": "Previous priority contact", "description": "Cycle backward through plotted contacts in the Track File’s domain filter.", "shortcut": "Shift+N", "enabled": contacts > 0, "state": "%d plotted" % contacts, "reason": "No plotted contacts match the current filters."},
 		{"id": "next_platform", "label": "Next own platform", "description": "Hook the next platform of the task group.", "shortcut": ".", "enabled": true},
 		{"id": "focus_selection", "label": "Centre on selection and target", "description": "Center one item or fit the complete shooter-target problem.", "shortcut": "C", "enabled": not map.selected.is_empty() or has_target, "reason": "Hook a platform or contact first."},
-		{"id": "follow_selection", "label": "Follow selection or target", "description": "Keep the hooked contact or single hooked platform centered.", "shortcut": "F", "enabled": map.selected.size() == 1 or has_target, "state": "on" if map.follow_selection else "off", "reason": "Hook one platform or a contact first."},
+		{"id": "follow_selection", "label": "Follow selection or target", "description": "Keep the hooked contact or single hooked platform centered.", "shortcut": "F", "enabled": map.can_follow_selection(), "state": "on" if map.follow_selection else "off", "reason": "Hook one platform or a contact first."},
 		{"id": "fit_fleet", "label": "Fit friendly force", "description": "Frame the force's ships and boats with sea room round them.", "shortcut": "Home", "enabled": true},
 		{"id": "previous_chart_view", "label": "Previous chart view", "description": "Return to the position and scale before a chart jump.", "shortcut": "[", "enabled": map.can_revisit_chart_view()},
 		{"id": "next_chart_view", "label": "Next chart view", "description": "Go forward through the chart views you revisited.", "shortcut": "]", "enabled": map.can_revisit_chart_view(true)},
@@ -1665,6 +1750,15 @@ func _run_palette_action(id: String) -> void:
 			_apply_order_to_selection(Order.intercept())
 		"chart_zoom_in", "chart_zoom_out":
 			map.zoom_at(map.size * 0.5, TacticalMap.ZOOM_STEP if id == "chart_zoom_in" else 1.0 / TacticalMap.ZOOM_STEP)
+		"chart_mark":
+			if _has_visible_modal():
+				return
+			if _world_full:
+				_toggle_world_full()
+			status_boards.close_boards()
+			map.set_pick_mode(false, "Place or edit chart mark")
+			_mark_picking = true
+			map.grab_focus()
 		"fleet_operations":
 			_toggle_fleet_operations()
 		"deploy_radar_decoys":
@@ -1865,6 +1959,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# time hotkeys cannot leak through and change a mission behind a modal.
 	if _command_palette.visible:
 		return
+	if _mark_dialog.visible:
+		return
 	if _key_help.visible:
 		_key_help.close()
 		get_viewport().set_input_as_handled()
@@ -2038,6 +2134,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			map.toggle_range_circle()
 		KEY_PERIOD:
 			_hook_next_platform()
+		KEY_INSERT:
+			_run_palette_action("chart_mark")
 		KEY_F3:
 			_toggle_air_operations()
 		KEY_F7:
@@ -2345,9 +2443,7 @@ func _hook_next_platform() -> void:
 		return
 	var at := own.find(map.selected[0]) if map.selected.size() == 1 else -1
 	var next: Unit = own[(at + 1) % own.size()]
-	map.select_units([next])
-	if not Rect2(Vector2.ZERO, map.size).has_point(map.world_to_screen(next.position)):
-		map.center_on_selection()
+	map.reveal_platform(next)
 
 
 func _show_key_commands() -> void:

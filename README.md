@@ -6,11 +6,13 @@ It is in the tradition of the late-1990s fleet-command games. The art and code a
 
 ![The command screen off the North Cape: the relief chart with depth contours along the Norwegian coast and the fleet's tracks, with the regional map, the 3D view of the hooked destroyer and the data display below](docs/command-view.jpg)
 
+Click a ship or positioned contact on the regional map to center its report on the chart. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
+
 ## Play
 
 **In the browser:** [jjnell95.github.io/naval-fleet-command](https://jjnell95.github.io/naval-fleet-command/). Nothing to install. It needs a desktop or laptop with a keyboard and a mouse or trackpad, and a browser with WebGL 2 and WebAssembly (current Chrome, Edge, Firefox and Safari). The first visit downloads the game once and the browser keeps it. A phone is told before the download that the chart is too small to read and that many orders need keys.
 
-**Locally:** on a Mac, open **Launch Preview.command**, which serves the bundled browser build at `http://127.0.0.1:8879/`. With Godot 4.7.2 installed, run the project directly:
+**Locally:** on a Mac, open **Launch Preview.command**, which serves the bundled browser build at `http://127.0.0.1:8879/`. The Python 3 launcher opens the bundled game directly with `python3 tools/preview.py` on macOS or Linux, or `py -3 tools/preview.py` on Windows. With Godot 4.7.2 installed, run the project directly:
 
 ```sh
 godot --headless --path . --import --quit    # once after cloning
