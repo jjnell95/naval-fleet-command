@@ -1330,6 +1330,11 @@
     "triangles": 2192
   },
   {
+    "id": "uscg_hc130j",
+    "kind": "platform",
+    "triangles": 12052
+  },
+  {
     "id": "usmc_fighter_av8b",
     "kind": "platform",
     "triangles": 5208
@@ -1405,6 +1410,11 @@
     "triangles": 12498
   },
   {
+    "id": "usn_lpd_san_antonio",
+    "kind": "platform",
+    "triangles": 5832
+  },
+  {
     "id": "usn_mpa_p8a",
     "kind": "platform",
     "triangles": 3384
@@ -1413,6 +1423,11 @@
     "id": "usn_ssn_virginia",
     "kind": "platform",
     "triangles": 2872
+  },
+  {
+    "id": "usn_transport_c2a",
+    "kind": "platform",
+    "triangles": 7512
   },
   {
     "id": "usn_uas_scaneagle",
@@ -1433,6 +1448,11 @@
     "id": "usn_uav_mq8c",
     "kind": "platform",
     "triangles": 3972
+  },
+  {
+    "id": "usns_ah_mercy",
+    "kind": "platform",
+    "triangles": 9484
   },
   {
     "id": "zircon_3m22",

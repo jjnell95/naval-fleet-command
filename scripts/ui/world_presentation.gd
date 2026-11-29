@@ -571,9 +571,10 @@ static func heading_to_yaw(heading_deg: float) -> float:
 	return deg_to_rad(90.0 - heading_deg)
 
 
-## Uniform scale for a normalised model standing in for something `length_m` long.
-static func model_scale(length_m: float) -> float:
-	return maxf(length_m, 0.5) / MODEL_UNITS
+## GLBs span ten units on their longest axis. A broad-winged aircraft's nose-to-tail
+## length is shorter, so the live view supplies the measured forward-axis extent.
+static func model_scale(length_m: float, longitudinal_units := MODEL_UNITS) -> float:
+	return maxf(length_m, 0.5) / (longitudinal_units if longitudinal_units > 0.0 else MODEL_UNITS)
 
 
 ## How far a hull model, centred on its bounding box, has to be lifted so that the bottom

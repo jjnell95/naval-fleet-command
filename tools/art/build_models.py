@@ -31,6 +31,8 @@ from artkit import Model, split_hull_materials, SMOOTH  # noqa: E402
 import build_air_weapons as aw  # noqa: E402
 import build_flattops as flattops  # noqa: E402
 import build_air_subs as air_subs  # noqa: E402
+import build_support_ships as support_ships  # noqa: E402
+import build_transport_planes as transport_planes  # noqa: E402
 
 ROOT = HERE.parent.parent
 DATA = ROOT / "data"
@@ -1262,6 +1264,8 @@ BUILDERS = {
 BUILDERS.update(aw.BUILDERS)
 BUILDERS.update(flattops.BUILDERS)
 BUILDERS.update(air_subs.BUILDERS)
+BUILDERS.update(support_ships.BUILDERS)
+BUILDERS.update(transport_planes.BUILDERS)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1301,7 +1305,9 @@ def build_one(sid, spec, is_weapon):
     entry = {"kind": "weapon" if is_weapon else "platform"}
     if not is_weapon:
         entry["domain"] = spec["domain"]
-        if sid in ("rfn_mpa_tu142", "usn_helo_mh60r", "civ_fishing_trawler", "rnon_aux_maud"):
+        if sid in support_ships.BUILDERS or sid in transport_planes.BUILDERS:
+            entry["recognition_revision"] = "2026-11-29"
+        elif sid in ("rfn_mpa_tu142", "usn_helo_mh60r", "civ_fishing_trawler", "rnon_aux_maud"):
             entry["recognition_revision"] = "2026-11-17"
         elif sid in air_subs.BUILDERS:
             entry["recognition_revision"] = "2026-10-02"

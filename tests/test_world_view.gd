@@ -468,6 +468,22 @@ func test_scale_and_waterline() -> void:
 
 # --- Scene -------------------------------------------------------------------------------
 
+func test_broad_wing_aircraft_keeps_its_length_and_fits_the_camera() -> void:
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	var aircraft := _unit("usn_uav_mq4c", "BLUE", Vector2.ZERO)
+	var entry := WorldPresentation.own_entry(aircraft)
+	scene.update(0.016, [entry], entry.key)
+	var record: Dictionary = scene._records[entry.key]
+	var bounds: AABB = record.bounds
+	var model: Node3D = record.root
+	assert_true(bounds.size.z > bounds.size.x * 2.0)
+	assert_near(model.scale.x * bounds.size.x, aircraft.spec.length_m, 0.001)
+	assert_near(scene.focus_frame(entry.key).length, model.scale.x * bounds.size.z, 0.001)
+	scene.free()
+
+
 func test_scene_pools_models_and_keeps_a_lost_hull_while_it_sinks() -> void:
 	var scene := WorldScene.new()
 	var root := (Engine.get_main_loop() as SceneTree).root
@@ -1846,6 +1862,54 @@ func test_dressing_swaps_finishes_by_navy_and_a_tint_lifts_back_to_them() -> voi
 	assert_eq(mi.get_surface_override_material(0), dressed, "lifting a tint restores the finish, not the flat import")
 	burke.free()
 	slava.free()
+
+
+func test_transport_propellers_follow_mission_time_only_on_sighted_or_friendly_airframes() -> void:
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	var counts := {"usn_transport_c2a": 2, "uscg_hc130j": 4}
+	for id: String in counts:
+		var aircraft := _unit(id, "BLUE", Vector2.ZERO)
+		aircraft.flight_state = Unit.FlightState.AIRBORNE
+		aircraft.altitude_m = 1000.0
+		var entry := WorldPresentation.own_entry(aircraft)
+		scene.sim_now = 0.0
+		scene.lead_s = 0.125
+		scene.update(0.016, [entry], entry.key)
+		var model: Node3D = scene._records[entry.key].root
+		var pivots: Array = model.get_meta("propellers", [])
+		assert_eq(pivots.size(), counts[id], id + " has one shaft per engine")
+		for pivot: Node3D in pivots:
+			assert_near(pivot.rotation.x, 0.125 * WorldScene.PROPELLER_RAD_S, 1e-5)
+			assert_true(pivot.basis.x.is_equal_approx(Vector3.RIGHT), "the shaft stays on its axis")
+		scene.paused = true
+		scene.update(3.0, [entry], entry.key)
+		for pivot: Node3D in pivots:
+			assert_near(pivot.rotation.x, 0.125 * WorldScene.PROPELLER_RAD_S, 1e-5, "paused wall time has no effect")
+		scene.update(0.016, [], "")
+		assert_true(not model.visible, "releasing a model hides the propellers with the airframe")
+		scene.paused = false
+		var track := Track.new()
+		track.id = "T1000"
+		track.domain = "air"
+		track.classification = Track.Classification.CLASS_KNOWN
+		track.known_class = aircraft.spec.short_name
+		var estimate := WorldPresentation.plotted_entry(track)
+		scene.update(0.016, [estimate], estimate.key)
+		assert_eq(scene._records[estimate.key].root, model, "the class estimate reused the aircraft instance")
+		for pivot: Node3D in pivots:
+			assert_eq(pivot.rotation, Vector3.ZERO, "a class estimate shows parked blades")
+			var blade := pivot.get_child(0) as MeshInstance3D
+			assert_true(blade.get_active_material(0) != blade.get_meta("finish")[0], "the class-estimate tint reaches its blades")
+		scene.reset()
+		scene.update(0.016, [entry], entry.key)
+		for pivot: Node3D in pivots:
+			assert_near(pivot.rotation.x, 0.125 * WorldScene.PROPELLER_RAD_S, 1e-5, "reopening at the same mission time restores the phase")
+			var blade := pivot.get_child(0) as MeshInstance3D
+			assert_eq(blade.get_active_material(0), blade.get_meta("finish")[0], "reacquiring a sighted aircraft restores its blade paint")
+		scene.update(0.016, [], "")
+	scene.free()
 
 
 func test_the_rotor_disc_sits_at_the_blades() -> void:

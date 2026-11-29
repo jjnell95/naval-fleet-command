@@ -1,6 +1,13 @@
 extends "res://tools/fleet_command_playtest_run.gd"
 ## Contextual Reference via chart clicks and F7, then library selection and model framing.
 
+const SUPPORT_PLATFORMS := {
+	"usn_lpd_san_antonio": "San Antonio",
+	"usns_ah_mercy": "Mercy",
+	"usn_transport_c2a": "C-2A",
+	"uscg_hc130j": "HC-130J",
+}
+
 func run(scene_tree: SceneTree) -> void:
 	tree = scene_tree
 	capture = OS.get_cmdline_user_args().has("--capture")
@@ -16,6 +23,12 @@ func run(scene_tree: SceneTree) -> void:
 	await _frames()
 	await _library_key(KEY_F7)
 	checks["F7 on the operations desk opens a rotating Reference model"] = main._library.visible and not main._menu.visible and main._library._stage._spin and main._library._spin_button.button_pressed
+	if OS.get_cmdline_user_args().has("--support-platforms-only"):
+		await _support_reference()
+		await _library_key(KEY_F7)
+		await _support_workshop()
+		_finish()
+		return
 	await _library_key(KEY_F7)
 	var focus := main.get_viewport().gui_get_focus_owner()
 	checks["closing Reference returns keyboard control to the desk"] = main._menu.visible and not main._library.visible and focus != null and main._menu.is_ancestor_of(focus)
@@ -43,11 +56,7 @@ func run(scene_tree: SceneTree) -> void:
 		for preset: String in ["default", "profile", "plan", "front"]:
 			stage.set_view(preset)
 			await _frames()
-			var fits := Rect2(Vector2.ZERO, stage._viewport.size).grow(1.0)
-			var contained := stage._model_bounds.has_volume()
-			for i in 8:
-				contained = contained and fits.has_point(stage._camera.unproject_position(stage._model_bounds.get_endpoint(i)))
-			checks[id + " fits " + preset] = contained
+			checks[id + " fits " + preset] = _model_fits(stage)
 			if revised.has(id) and preset != "default":
 				await _shot(id + "-" + preset)
 			if id == ids[0] and preset != "default":
@@ -62,6 +71,98 @@ func run(scene_tree: SceneTree) -> void:
 	checks["hidden reference stops its renderer"] = main._library._stage._viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED
 	facts["models"] = ids
 	_finish()
+
+
+func _support_reference() -> void:
+	var library := main._library
+	for id: String in SUPPORT_PLATFORMS:
+		await _type_in(library._search, SUPPORT_PLATFORMS[id])
+		var spec := DataDB.platform(id)
+		var found := spec != null and library._specs == [spec] and library._stage._id == id
+		checks[id + " is found by its name in Reference"] = found
+		if not found: continue
+		checks[id + " shows its dossier and imported model"] = (
+			library._subtitle.text == spec.display_name and not library._detail.get_parsed_text().is_empty()
+			and library._stage._model != null and library._stage._container.visible)
+		var second := "PROFILE" if spec.domain == "surface" else "PLAN"
+		for angle: String in ["3D", second]:
+			await _click_control(_button_named(library, angle))
+			checks[id + " fits the " + angle + " view"] = _model_fits(library._stage)
+			await _move(Vector2(3, 3))
+			await _shot("reference-" + id + "-" + angle.to_lower())
+		if capture and id == "uscg_hc130j":
+			await _click_control(_button_named(library, "3D"))
+			for step in 4:
+				await _click(library._stage.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_UP)
+			await _move(Vector2(3, 3))
+			await _shot("hc130j-reference-hero")
+
+
+func _model_fits(stage: ModelStage) -> bool:
+	if not stage._model_bounds.has_volume(): return false
+	var viewport := Rect2(Vector2.ZERO, stage._viewport.size).grow(1.0)
+	for index in 8:
+		var corner := stage._model_bounds.get_endpoint(index)
+		if not viewport.has_point(stage._camera.unproject_position(corner)): return false
+	return true
+
+
+func _support_workshop() -> void:
+	checks["support exercise uses isolated storage"] = ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT
+	if ScenarioIndex.user_root() == ScenarioIndex.USER_ROOT: return
+	await _click_control(_button_named(main._menu, "BUILD A FLEET / EDIT MISSION"))
+	var editor := main._editor
+	await _type_in(editor._name, "Harbor Support Exercise")
+	var placements := {
+		"usn_lpd_san_antonio": Vector2(-16, 8), "usns_ah_mercy": Vector2(-8, -10),
+		"usn_cvn_nimitz": Vector2(12, 8), "shore_air_station": Vector2(38, -15),
+		"usn_transport_c2a": Vector2(18, 14), "uscg_hc130j": Vector2(45, -22),
+	}
+	var names := {}
+	for id: String in placements:
+		await _type_in(editor._palette_search, id)
+		var found := editor._palette_specs.size() == 1 and editor.palette_platform == id
+		checks[id + " can be chosen from the editor palette"] = found
+		if not found: return
+		var chart := editor._chart
+		await _click(chart.get_global_transform_with_canvas() * chart.w2s(placements[id]))
+		var rows: Array = editor.scenario.units
+		var added: bool = not rows.is_empty() and rows.back().platform == id
+		checks[id + " can be placed through the editor chart"] = added
+		if not added: return
+		names[id] = rows.back().callsign
+	var rows: Array = editor.scenario.units
+	checks["placement assigns the transport to the carrier and the patrol aircraft to shore"] = (
+		rows[-2].get("home") == names["usn_cvn_nimitz"] and rows[-1].get("home") == names["shore_air_station"])
+	await _click_control(_button_named(editor, "SAVE AND PLAY"))
+	var path := editor.opened_path()
+	checks["the support exercise is saved and reloaded into its briefing"] = (
+		main._briefing.visible and path.get_base_dir() == ScenarioIndex.user_root()
+		and FileAccess.file_exists(path) and main.simulation.scenario_path == path)
+	if not main._briefing.visible: return
+	main._briefing._start.pressed.connect(func() -> void: SimClock.set_paused(true), CONNECT_ONE_SHOT)
+	await _click_control(main._briefing._start)
+	var units := {}
+	for unit: Unit in main.simulation.unit_manager.units:
+		if unit.callsign == names.get(unit.spec.id):
+			units[unit.spec.id] = unit
+	checks["taking command restores every authored support platform and host"] = main._command_taken and units.size() == placements.size()
+	if units.size() != placements.size(): return
+	checks["both support aircraft retain their assigned homes after load"] = (
+		units.usn_transport_c2a.home == units.usn_cvn_nimitz and units.uscg_hc130j.home == units.shore_air_station)
+	for id: String in ["usn_lpd_san_antonio", "usns_ah_mercy"]:
+		var ship: Unit = units[id]
+		await _chart_click(ship.position)
+		checks[id + " is selectable on the live chart and camera"] = main.map.selected == [ship] and main._world_view._focus.get("unit") == ship
+		await _move(main.map.get_global_transform_with_canvas() * (main.map.size * Vector2(0.78, 0.35)))
+		await _shot("command-" + id)
+		await _click_control(main._world_view._full_button)
+		checks[id + " opens in the full 3D view"] = main._world_full and main._world_view._focus.get("unit") == ship
+		# Frame the sunlit side so the ship's hull markings are visible in the capture.
+		main._world_view.set_orbit(55.0, 12.0, 0.68)
+		await _move(main.get_viewport_rect().size * Vector2(0.78, 0.35))
+		await _shot("live-" + id)
+		await _click_control(main._world_view._full_button)
 
 
 ## A paused fixture isolates the library's response to a held report. The plot first

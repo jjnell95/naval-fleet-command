@@ -8,8 +8,8 @@ centres the model on its bounding box and scales its longest dimension to exactl
 Parts carry a material name from PALETTE and a smoothing angle; faces sharing a vertex are
 shaded smoothly when their normals differ by less than that angle, so hulls and fuselages are
 round while deckhouses stay crisp. Each closed primitive is checked for outward winding, which
-is what Blender's "recalculate normals" did for the old pipeline. One glTF mesh is written per
-material, so the Godot importer produces a handful of surfaces per model.
+is what Blender's "recalculate normals" did for the old pipeline. Static parts share one glTF
+mesh per material. Moving parts share meshes within each pivot so they can turn independently.
 """
 import math
 from collections import defaultdict
@@ -35,6 +35,8 @@ PALETTE = {
     "marking_white": ((.79, .82, .79), .7, .0),
     "marking_yellow": ((.69, .43, .055), .70, .0),
     "hazard_red": ((.47, .06, .045), .62, .0),
+    "rescue_orange": ((.81, .082, .021), .60, .0),
+    "insignia_blue": ((.009, .060, .153), .64, .0),
     "airframe": ((.30, .36, .40), .58, .0),
     "airframe_light": ((.49, .56, .59), .62, .0),
     "airframe_blue": ((.23, .33, .39), .70, .0),
@@ -71,6 +73,7 @@ class Part:
         self.material = material
         self.smooth = smooth
         self.face_materials = None  # optional list parallel to faces
+        self.pivot = None
 
     def translate(self, v):
         self.verts = self.verts + np.asarray(v, float)
@@ -113,6 +116,7 @@ class Model:
 
     def __init__(self, default_material="naval_paint"):
         self.parts = []
+        self.pivots = {}
         self.default = default_material
         self.waterline_z = 0.0
 
@@ -127,6 +131,13 @@ class Model:
 
     def since(self, mark):
         return self.parts[mark:]
+
+    def add_pivot(self, prefix, origin, parts):
+        """Keep these parts on a named, movable node about their build-space origin."""
+        name = f"{prefix}{len(self.pivots) + 1}"
+        self.pivots[name] = np.asarray(origin, float)
+        for part in parts:
+            part.pivot = name
 
     def named(self, name):
         return [p for p in self.parts if p.name == name]
@@ -527,15 +538,21 @@ class Model:
         buckets = defaultdict(lambda: ([], []))
         for part in self.parts:
             for material, pos, nrm in _finished_triangles(part):
-                buckets[material][0].append(pos)
-                buckets[material][1].append(nrm)
+                positions, normals = buckets[(part.pivot, material)]
+                positions.append(pos)
+                normals.append(nrm)
         all_pos = np.concatenate([np.concatenate(b[0]) for b in buckets.values()])
         lo, hi = all_pos.min(axis=0), all_pos.max(axis=0)
         center = (lo + hi) * .5
         scale = 10.0 / max(hi - lo) if normalise else 1.0
-        geometry = {}
+        scene = trimesh.Scene()
+        offsets = {}
+        for name, origin in self.pivots.items():
+            x, y, z = (origin - center) * scale
+            offsets[name] = np.array([x, z, -y])
+            scene.graph.update(frame_to=name, matrix=trimesh.transformations.translation_matrix(offsets[name]))
         triangles = 0
-        for material, (pos_list, nrm_list) in buckets.items():
+        for (pivot, material), (pos_list, nrm_list) in buckets.items():
             pos = (np.concatenate(pos_list) - center) * scale
             nrm = np.concatenate(nrm_list)
             # Blender frame to glTF: X forward, Z up -> Y up, port -> -Z.
@@ -549,7 +566,8 @@ class Model:
             if len(faces) == 0:
                 continue
             colour, roughness, metallic = PALETTE[material]
-            mesh = trimesh.Trimesh(vertices=uniq[:, :3], faces=faces, process=False)
+            vertices = uniq[:, :3] if pivot is None else uniq[:, :3] - offsets[pivot]
+            mesh = trimesh.Trimesh(vertices=vertices, faces=faces, process=False)
             normals = uniq[:, 3:]
             normals = normals / np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-9)
             mesh.vertex_normals = normals
@@ -557,9 +575,9 @@ class Model:
                 name=material, baseColorFactor=[*colour, 1.0], metallicFactor=metallic, roughnessFactor=roughness,
                 doubleSided=False))
             mesh.metadata = {}
-            geometry[material] = mesh
+            name = material if pivot is None else f"{material}_{pivot}"
+            scene.add_geometry(mesh, geom_name=name, parent_node_name=pivot)
             triangles += len(faces)
-        scene = trimesh.Scene(geometry=geometry)
         with open(path, "wb") as f:
             f.write(scene.export(file_type="glb", include_normals=True))
         # The game frame's Y of the build-space waterline (z = self.waterline_z).
@@ -568,7 +586,7 @@ class Model:
             "scale": float(scale),
             "waterline_y": float((self.waterline_z - center[2]) * scale),
             "extent_m": [float(v) for v in (hi - lo)],
-            "surfaces": len(geometry),
+            "surfaces": len(scene.geometry),
         }
 
 

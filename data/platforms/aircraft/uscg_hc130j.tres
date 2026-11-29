@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "uscg_hc130j"
+display_name = "U.S. Coast Guard HC-130J Super Hercules"
+short_name = "HC-130J"
+nation = "USA"
+category = "search and transport aircraft"
+domain = "air"
+role = "Maritime search and rescue, cargo and personnel transport"
+recognition_note = "Four propellers line a high, straight wing. A tall single fin rises over the rear cargo ramp. Orange bands mark the white Coast Guard airframe."
+service_note = "Launch from a shore air station for a search flight. The game's civil navigation radar represents the search crew's equipment."
+source_status = "PUBLIC identity, markings and Coast Guard role. GAMEPLAY_ESTIMATE for the sensor fit, flight and endurance."
+length_m = 29.8
+max_speed_kn = 335.0
+cruise_speed_kn = 260.0
+turn_rate_deg_s = 3.0
+accel_kn_s = 3.0
+health = 35.0
+signature_factor = 1.0
+acoustic_signature = 0.0
+sensor_ids = PackedStringArray("civil_nav_radar")
+cruise_altitude_m = 3000.0
+max_altitude_m = 9000.0
+altitude_rate_m_s = 12.0
+endurance_s = 28800.0
+launch_time_s = 140.0
+recovery_time_s = 180.0
+launch_requirement = "runway"
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

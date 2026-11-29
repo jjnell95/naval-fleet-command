@@ -303,6 +303,11 @@
   "domain": "air",
   "recognition_revision": "2026-10-02"
  },
+ "uscg_hc130j": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-11-29"
+ },
  "usn_aew_e2d": {
   "kind": "platform",
   "domain": "air",
@@ -353,6 +358,12 @@
   "domain": "surface",
   "waterline_y": -0.6792
  },
+ "usn_lpd_san_antonio": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-11-29",
+  "waterline_y": -0.9356
+ },
  "usn_mpa_p8a": {
   "kind": "platform",
   "domain": "air",
@@ -363,5 +374,16 @@
   "domain": "subsurface",
   "waterline_y": 0.2476,
   "recognition_revision": "2026-10-02"
+ },
+ "usn_transport_c2a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-11-29"
+ },
+ "usns_ah_mercy": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-11-29",
+  "waterline_y": -0.5824
  }
 }

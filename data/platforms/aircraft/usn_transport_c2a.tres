@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usn_transport_c2a"
+display_name = "C-2A Greyhound carrier transport"
+short_name = "C-2A Greyhound"
+nation = "USA"
+category = "transport aircraft"
+domain = "air"
+role = "Carrier onboard delivery of mail, passengers and cargo"
+recognition_note = "A high wing carries two turboprops above a deep cargo fuselage. Four vertical fins span the tail above the rear loading ramp."
+service_note = "Available for fictional modern missions. Fly it between a shore runway and a carrier with catapults."
+source_status = "PUBLIC identity, silhouette and carrier delivery role. GAMEPLAY_ESTIMATE for flight, endurance and deck timings."
+length_m = 17.3
+max_speed_kn = 300.0
+cruise_speed_kn = 230.0
+turn_rate_deg_s = 5.0
+accel_kn_s = 4.0
+health = 28.0
+signature_factor = 0.7
+acoustic_signature = 0.0
+cruise_altitude_m = 4500.0
+max_altitude_m = 8000.0
+altitude_rate_m_s = 12.0
+endurance_s = 14400.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+launch_requirement = "catobar"
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

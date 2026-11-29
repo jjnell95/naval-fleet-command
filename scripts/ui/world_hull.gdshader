@@ -114,7 +114,12 @@ void fragment() {
 		base = mix(base, base * 1.8 + vec3(0.01), tiles * 0.5);
 		base *= 0.85 + 0.3 * world_noise(v_local.xy * vec2(0.4, 1.2));
 	} else if (finish == MARKING) {
-		base *= 0.8 + 0.2 * world_noise(v_local.xz * 3.0);
+		// Sample along the painted face. A deck projection on a vertical hospital hull
+		// stretched each fleck into a full-height stripe, especially on white paint.
+		vec2 paint_uv = vec2(side, mix(v_local.z, v_local.y, vertical)) * 1.5;
+		float footprint = max(fwidth(paint_uv.x), fwidth(paint_uv.y));
+		float grain = (world_noise(paint_uv) - 0.5) * (1.0 - smoothstep(0.25, 0.85, footprint));
+		base *= 0.98 + 0.06 * grain;
 	} else if (finish == GROUND) {
 		base *= 0.8 + 0.4 * world_noise(v_local.xz * 0.05) * world_noise(v_local.xz * 0.6 + 5.0);
 	} else if (finish == GLASS) {
