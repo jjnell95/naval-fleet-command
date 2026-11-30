@@ -65,11 +65,14 @@ const SCREEN_TOLERANCE_NM := 1.5
 const BONUS_WEIGHT := 10.0
 ## What a platform is worth to the balance sheet, by catalogue category; a scenario may give a
 ## unit its own "points". The figures are the classic order of magnitude: a carrier a thousand,
-## an escort a few hundred, an aircraft a few dozen.
+## an escort a few hundred, an aircraft a few dozen. Every category in the catalogue has a row
+## (the catalogue checker fails on one that does not, tools/catalogue); DOMAIN_POINTS is only for
+## a category a custom platform brings.
 const CATEGORY_POINTS := {
-	"carrier": 1000, "aircraft carrier": 1000, "amphibious assault ship": 700,
+	"carrier": 1000, "aircraft carrier": 1000, "amphibious assault ship": 700, "amphibious transport dock": 500,
 	"cruiser": 450, "destroyer": 400, "frigate": 250, "corvette": 150, "fast attack craft": 80,
 	"replenishment ship": 300, "auxiliary": 200, "merchant": 300, "tanker": 300, "fishing vessel": 60,
+	"hospital ship": 400, "aviation support tender": 200, "expedition ferry": 300,
 	"nuclear attack submarine": 450, "diesel-electric attack submarine": 300, "diesel-electric submarine": 300, "midget submarine": 80,
 	"coastal missile battery": 200, "ballistic missile battery": 300, "surface-to-air missile site": 200, "shore base": 400, "drone launch site": 120,
 	"fighter": 60, "strike fighter": 60, "STOVL fighter": 60, "strike aircraft": 60, "maritime strike bomber": 90,
@@ -77,6 +80,7 @@ const CATEGORY_POINTS := {
 	"electronic attack": 90, "unmanned aerial refuelling": 60, "unmanned maritime patrol": 50, "unmanned aircraft": 40,
 	"ASW helicopter": 50, "surface warfare helicopter": 50, "helicopter": 40, "shipboard rotary-wing drone": 25, "small shipboard drone": 15,
 	"armed unmanned aerial vehicle": 30, "small unmanned aerial vehicle": 10,
+	"transport aircraft": 60, "search and transport aircraft": 60, "utility seaplane": 40, "deck trainer": 40,
 }
 const DOMAIN_POINTS := {"surface": 250, "subsurface": 300, "air": 50, "land": 200}
 

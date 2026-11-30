@@ -10,6 +10,33 @@ const WIDE_SEPARATION_NM := 140
 ## Geography only: each region borrows a shipped mission's coastline, never its forces or story.
 ## The Norwegian Sea comes from the 1990 carrier watch, whose open-water origin sits at 68°N 4°E.
 const CHARTS := ["cold_war_03_carrier", "pacific_02_taiwan_strait", "gulf_01_hormuz", "med_01_tartus"]
+## The classes a generated fleet draws on, one row per navy; the first row that matches the
+## recipe's year, side and region is used. `capital` leads the force when the recipe asks for
+## carriers, `escorts` are drawn from at random and `submarine` fills the boats. Every id is of
+## the row's year and of one of its `nations`, which the catalogue checker holds it to
+## (tools/catalogue), so a side is never handed the other side's ships. `borrowed` names the
+## exceptions: a class of another navy that stands in until the catalogue has this navy's own.
+## The Soviet fleet of 1990 has no deck in the catalogue, so its cruiser leads.
+const FLEETS := [
+	{"year": 1990, "side": "BLUE", "nations": ["USA"], "capital": "cw90_nimitz",
+		"escorts": ["cw90_ticonderoga", "cw90_spruance", "cw90_perry"], "submarine": "cw90_los_angeles"},
+	{"year": 1990, "side": "RED", "nations": ["USSR"], "capital": "cw90_slava",
+		"escorts": ["cw90_slava", "cw90_sovremenny", "cw90_udaloy"], "submarine": "cw90_victor3"},
+	{"year": 2027, "side": "BLUE", "nations": ["USA"], "capital": "usn_cvn_nimitz",
+		"escorts": ["usn_ddg_arleigh_burke_iia", "usn_cg_ticonderoga", "usn_ffg_constellation"], "submarine": "usn_ssn_virginia"},
+	{"year": 2027, "side": "RED", "regions": [1], "nations": ["China"], "capital": "pla_cv_shandong",
+		"escorts": ["pla_ddg_type055", "pla_ddg_type052d"], "submarine": "pla_ssn_type093b"},
+	{"year": 2027, "side": "RED", "nations": ["Russia"], "capital": "pla_cv_shandong", "borrowed": ["pla_cv_shandong"],
+		"escorts": ["rfn_ffg_admiral_gorshkov", "rfn_cg_slava", "rfn_ddg_udaloy"], "submarine": "rfn_ssk_kilo"},
+]
+
+
+## The row of FLEETS a recipe's side draws on.
+static func fleet_for(year: int, side: String, region: int) -> Dictionary:
+	for row: Dictionary in FLEETS:
+		if int(row["year"]) == year and row["side"] == side and (not row.has("regions") or region in row["regions"]):
+			return row
+	return {}
 
 
 static func recipe_unit_count(recipe: Dictionary) -> int:
@@ -127,14 +154,9 @@ static func generate(recipe: Dictionary) -> Dictionary:
 		var prefix := faction.to_lower()
 		var count := maxi(1, int(recipe.get(prefix + "_ships", 6)))
 		var carriers := clampi(int(recipe.get(prefix + "_carriers", 1 if faction == "BLUE" else 0)), 0, mini(count, 2))
-		var choices: Array = ["cw90_ticonderoga", "cw90_spruance", "cw90_perry"] if cold else ["usn_ddg_arleigh_burke_iia", "usn_cg_ticonderoga", "usn_ffg_constellation"]
-		if faction == "RED":
-			choices = ["cw90_slava", "cw90_sovremenny", "cw90_udaloy"] if cold else (["pla_ddg_type055", "pla_ddg_type052d"] if region == 1 else ["rfn_ffg_admiral_gorshkov", "rfn_cg_slava", "rfn_ddg_udaloy"])
-		var carrier_id := "cw90_nimitz" if cold else "usn_cvn_nimitz"
-		if faction == "RED":
-			# The 1990 recipe keeps the period boundary; a second Nimitz is a fictional opposing
-			# force, rather than silently borrowing a modern STOBAR air wing.
-			carrier_id = "cw90_nimitz" if cold else "pla_cv_shandong"
+		var fleet := fleet_for(1990 if cold else 2027, faction, region)
+		var choices: Array = fleet["escorts"]
+		var carrier_id: String = fleet["capital"]
 		var origin := -opening_offset if faction == "BLUE" else opening_offset
 		origin = _water_point(origin, land)
 		var heading := 90.0 if faction == "BLUE" else 270.0
@@ -161,9 +183,7 @@ static func generate(recipe: Dictionary) -> Dictionary:
 			sc["objectives"]["loss"].append({"id": "flagship_lost", "type": "unit_lost", "callsigns": [leader_name], "text": "Keep the flagship afloat"})
 		var boats := clampi(int(recipe.get(prefix + "_subs", 1)), 0, 12)
 		for i in boats:
-			var pid := "cw90_los_angeles" if cold else "usn_ssn_virginia"
-			if faction == "RED":
-				pid = "cw90_victor3" if cold else ("pla_ssn_type093b" if region == 1 else "rfn_ssk_kilo")
+			var pid: String = fleet["submarine"]
 			var spec := DataDB.platform(pid)
 			var world := _water_point(origin + Vector2(rng.randf_range(-12, 12), 22 + i * 7), land, occupied)
 			occupied.append(world)

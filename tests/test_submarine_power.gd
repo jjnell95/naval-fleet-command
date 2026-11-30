@@ -3,6 +3,8 @@ extends TestCase
 ## the cube, an air-independent plant covers a crawl and nothing more, a flat battery stops the
 ## boat, charging means diesels, and diesels are loud and visible.
 
+const Expect := preload("res://tests/catalogue_expectations.gd")
+
 const DT := 0.25
 
 
@@ -156,15 +158,19 @@ func test_evasion_and_a_deep_order_both_bring_the_mast_down() -> void:
 
 
 func test_the_catalogue_gives_every_conventional_boat_a_battery_and_no_nuclear_boat_one() -> void:
-	var conventional := 0
+	var conventional: Array[String] = []
 	for spec: PlatformSpec in DataDB.all_platforms():
 		if spec.domain != "subsurface":
 			continue
 		var diesel := spec.category.contains("diesel") or spec.category.contains("midget")
 		assert_eq(spec.battery_sprint_h > 0.0, diesel, "%s: battery fitted exactly when conventional" % spec.id)
 		if diesel:
-			conventional += 1
+			conventional.append(spec.id)
 			assert_true(spec.battery_hotel_h > 0.0 and spec.battery_charge_h > 0.0, "%s: complete figures" % spec.id)
 			var at_cruise := 1.0 / SubmarinePower.drain_per_hour(spec, spec.cruise_speed_kn)
 			assert_true(at_cruise > 8.0 and 1.0 / SubmarinePower.drain_per_hour(spec, spec.max_speed_kn) < 3.0, "%s: hours at cruise %.0f, far more than at full speed" % [spec.id, at_cruise])
-	assert_eq(conventional, 7, "seven conventional boats in the catalogue")
+	var expected: Array[String] = []
+	expected.assign(Expect.CONVENTIONAL_BOATS)
+	conventional.sort()
+	expected.sort()
+	assert_eq(conventional, expected, "the conventional boats are exactly Expect.CONVENTIONAL_BOATS (tests/catalogue_expectations.gd)")
