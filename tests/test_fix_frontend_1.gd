@@ -370,6 +370,83 @@ func _editor_mission(id: String) -> Dictionary:
 		"objectives": {"victory": [{"id": "time", "type": "time_elapsed", "seconds": 600}]}}
 
 
+func test_one_chart_drag_records_one_undo_and_rejected_moves_do_not_use_history() -> void:
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	editor.load_dict(ScenarioWorkshop.harbor_relief())
+	var chart := editor._chart
+	chart.size = Vector2(700, 550)
+	chart.ppn = 15
+	editor._set_mode(ScenarioEditor.Mode.MOVE)
+	var start := editor.unit_position(editor.scenario.units[0])
+	chart._left_down(chart.w2s(start))
+	var motion := InputEventMouseMotion.new()
+	for point: Vector2 in [start, Vector2(12, 4), start + Vector2(1, 0), start + Vector2(2, 1)]:
+		motion.position = chart.w2s(point)
+		chart._gui_input(motion)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	chart._gui_input(release)
+	assert_eq(editor._history.size(), 1, "one edit for a continuous drag, including rejected samples")
+	assert_eq(editor.unit_position(editor.scenario.units[0]), start + Vector2(2, 1))
+	editor.undo()
+	assert_eq(editor.unit_position(editor.scenario.units[0]), start)
+	editor.redo()
+	assert_eq(editor.unit_position(editor.scenario.units[0]), start + Vector2(2, 1))
+	editor.free()
+
+
+func test_editing_a_relief_task_preserves_its_scope_facility_and_authored_instructions() -> void:
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	var mission := ScenarioWorkshop.harbor_relief()
+	var fleet: Array = ["Greyhound 21", "Coast Guard 14"]
+	var watch := {"id": "watch", "type": "time_elapsed", "seconds": 120}
+	var task := {"id": "recover", "type": "aircraft_recovered", "facility": "airfield", "optional": true,
+		"after": ["watch"], "callsigns": fleet, "text": "Return the relief flights to the runway", "count": 1}
+	mission.objectives.victory = [watch, task]
+	editor.load_dict(mission)
+	editor._task_index = 1
+	editor._sync_task()
+	assert_eq(editor._scope.get_item_text(editor._scope.selected), "2 named platforms")
+	editor._objective_count.value = 2
+	var expected := task.duplicate(true)
+	expected.count = 2
+	assert_eq(editor.scenario.objectives.victory[1], expected, "editing sortie count changes only that field")
+	editor.undo()
+	assert_eq(editor.scenario.objectives.victory[1], task)
+	editor.free()
+
+
+func test_repositioning_a_hold_area_keeps_its_instructions_and_land_click_is_inert() -> void:
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	var mission := ScenarioWorkshop.harbor_relief()
+	var task := {"id": "station", "type": "hold_area", "center_nm": [1, 0], "radius_nm": 2, "chart_label": "Inner harbor",
+		"seconds": 90, "callsigns": ["USNS Mercy"], "text": "Keep the medical anchorage open"}
+	mission.objectives.victory = [task]
+	editor.load_dict(mission)
+	editor.set_area(Vector2(12, 4))
+	assert_eq(editor._history.size(), 0, "a click ashore does not rewrite the task")
+	assert_eq(editor.scenario.objectives.victory[0], task)
+	editor.set_area(Vector2(3.1, -1.2))
+	var moved := task.duplicate(true)
+	moved.center_nm = [3.0, -1.0]
+	assert_eq(editor.scenario.objectives.victory[0], moved)
+	editor.undo()
+	assert_eq(editor.scenario.objectives.victory[0], task)
+	editor._area_label.grab_focus()
+	editor._area_label.text = "North Pier"
+	editor._area_label.text_submitted.emit("North Pier")
+	var exported: Dictionary = JSON.parse_string(editor.to_json())
+	var objective := MissionObjective.from_dict(exported.objectives.victory[0])
+	var marks := TacticalMap.objective_marks([objective], [])
+	assert_eq(marks[0].text, "HOLD STATION · North Pier", "the command chart keeps the edited name and the kind of station")
+	editor.undo()
+	assert_eq(editor._area_label.text, "Inner harbor")
+	editor.free()
+
+
 func _open_editor_file(editor: ScenarioEditor, path: String) -> void:
 	var menu := editor._load_menu
 	menu.add_item(path)
@@ -587,6 +664,69 @@ func test_callsign_focus_change_rejects_collisions_and_allows_legacy_name_repair
 		raw["units"][1]["callsign"] = "Repaired"
 		assert_eq(editor.scenario["units"], raw["units"], "repairing a bad name must not retarget unrelated units")
 		assert_eq(editor.scenario["events"], raw["events"])
+	editor.free()
+
+
+func test_aircraft_home_picker_counts_berths_and_checks_arrival_times() -> void:
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	var sc := editor.scenario.duplicate(true)
+	sc.units = [
+		{"callsign": "Assigned", "platform": "usns_ah_mercy", "position_nm": [0, 0]},
+		{"callsign": "Relief", "platform": "usn_lpd_san_antonio", "position_nm": [1, 0],
+			"air_wing": [{"platform": "usn_helo_mh60r"}]},
+		{"callsign": "Booked", "platform": "usns_ah_mercy", "position_nm": [2, 0]},
+		{"callsign": "Flight", "platform": "usn_helo_mh60r", "home": "Assigned"},
+	]
+	sc.events = [{"id": "support", "at_s": 600, "reinforcements": [
+		{"callsign": "Later", "platform": "usns_ah_mercy", "position_nm": [3, 0]},
+		{"callsign": "Incoming 1", "platform": "usn_helo_mh60r", "home": "Booked"},
+		{"callsign": "Incoming 2", "platform": "usn_helo_mh60r", "home": "Relief"},
+	]}]
+	editor.load_dict(sc)
+	editor.select_unit(3)
+	var home := editor._home
+	assert_eq(home.item_count, 2, "full and late ships cannot take an opening aircraft")
+	assert_eq(home.get_item_metadata(home.selected), "Assigned", "the aircraft keeps its existing berth on a full ship")
+	assert_true(home.get_item_text(home.selected).contains("0 free"))
+	assert_eq(home.get_item_metadata(1), "Relief")
+	assert_true(home.get_item_text(1).contains("2 free"), "one explicit wing entry and one later arrival reserve two of four places")
+	home.select(1)
+	home.item_selected.emit(1)
+	assert_eq(editor.scenario.units[3].home, "Relief", "store the bare callsign")
+	assert_true(home.get_item_text(home.selected).contains("1 free"))
+	assert_eq(editor.validate(), "")
+	editor._arrival.value = 10
+	assert_eq(home.item_count, 3, "the scripted base is available at the same arrival time")
+	assert_eq(home.get_item_metadata(2), "Later")
+	home.select(2)
+	home.item_selected.emit(2)
+	assert_eq(editor.scenario.units[3].home, "Later")
+	assert_eq(editor.validate(), "")
+	editor._arrival.value = 0
+	assert_true(home.is_item_disabled(home.selected))
+	assert_eq(home.get_item_text(home.selected), "Unavailable home: Later")
+	assert_eq(editor.scenario.units[3].home, "Later", "changing arrival retains the unavailable assignment for repair")
+	editor.undo()
+	editor.select_unit(3)
+	assert_eq(home.get_item_metadata(home.selected), "Later")
+	assert_eq(editor.validate(), "")
+	editor.free()
+
+
+func test_inspecting_a_legacy_aircraft_without_an_eligible_home_preserves_it() -> void:
+	var editor := ScenarioEditor.new()
+	_root().add_child(editor)
+	var sc := editor.scenario.duplicate(true)
+	sc.units = [{"callsign": "Relief ship", "platform": "usns_ah_mercy", "position_nm": [0, 0]},
+		{"callsign": "Transport", "platform": "uscg_hc130j", "position_nm": [2, 1]}]
+	editor.load_dict(sc)
+	var before := editor.scenario.duplicate(true)
+	editor.select_unit(1)
+	assert_true(editor._home.disabled and editor._home.is_item_disabled(editor._home.selected))
+	assert_true(editor._home.get_item_text(editor._home.selected).contains("No compatible base"))
+	assert_eq(editor.scenario, before)
+	assert_true(editor._history.is_empty())
 	editor.free()
 
 

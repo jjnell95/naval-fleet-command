@@ -144,7 +144,9 @@ Set **Place / clone quantity** to place or clone several units with one click. T
 
 Choose **Start with empty magazines** for a 30-minute watch with empty hull and aircraft magazines. Select an individual unit to edit its opening ammunition or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
 
-For a support operation, search the modern platform palette for **San Antonio**, **Mercy**, **Greyhound** or **HC-130J**. Place the C-2A near a friendly catapult carrier or shore air station, and the HC-130J near a friendly shore station. Both ships can host a helicopter. Open **Reference (F7)** to inspect their silhouettes and markings.
+Choose **Open Harbor Relief Starter** in Fleet Builder for a six-unit mission at dawn. Send Mercy and San Antonio to their marked anchorages, launch the Greyhound and Coast Guard HC-130J from Gull Harbor Field with **F3**, and bring them home. A helicopter can visit either ship for a bonus. Choose **Save and Play** to fly the mission as written, or move ships, change tasks and add units first. **Undo** restores the draft you had open before the starter.
+
+To build your own support fleet, search the modern palette for **San Antonio**, **Mercy**, **Greyhound** or **HC-130J**. The aircraft’s home selector shows free berths on compatible ships and airfields available by its arrival time. Click an aircraft beside its host on the editor chart to inspect it. Dragging a ship in **Move** mode takes one undo step. For a reach or hold task, enter an **Area name on chart** and use **Area** to place it. The name follows the objective onto the command chart.
 
 ## What is modelled
 

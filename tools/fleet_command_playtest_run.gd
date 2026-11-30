@@ -28,6 +28,10 @@ func run(scene_tree: SceneTree) -> void:
 	main = load("res://scenes/main/Main.tscn").instantiate()
 	tree.root.add_child(main)
 	await _frames()
+	if OS.get_cmdline_user_args().has("--harbor-relief-only"):
+		await _harbor_relief()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--large-workshop-only"):
 		await _large_workshop()
 		_finish()
@@ -195,6 +199,126 @@ func _button_named(root: Node, label: String) -> Button:
 	return null
 
 
+func _harbor_relief() -> void:
+	checks["Harbor Relief uses an isolated mission library"] = ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT
+	if ScenarioIndex.user_root() == ScenarioIndex.USER_ROOT: return
+	await _click_control(_button_named(main._menu, "BUILD A FLEET / EDIT MISSION"))
+	var editor := main._editor
+	await _type_in(editor._name, "Harbor Pilot Draft")
+	await _type_in(editor._palette_search, "usns_ah_mercy")
+	await _click(editor._chart.get_global_transform_with_canvas() * editor._chart.w2s(Vector2.ZERO))
+	await _click_control(_button_named(editor, "SAVE"))
+	var old_path := editor.opened_path()
+	var old_draft := editor.scenario.duplicate(true)
+	checks["the earlier draft is saved before opening the starter"] = old_draft.units.size() == 1 and FileAccess.file_exists(old_path)
+	if not FileAccess.file_exists(old_path): return
+	var old_bytes := FileAccess.get_file_as_bytes(old_path)
+	await _click_control(_button_named(editor, "FLEET BUILDER"))
+	var popup := editor._recipe_popup
+	var starter := popup.find_child("OpenHarborRelief", true, false) as Button
+	checks["Fleet Builder shows the Harbor Relief starter"] = popup.visible and starter != null and starter.is_visible_in_tree()
+	if starter == null: return
+	await _window_click(popup, starter.get_global_rect().get_center())
+	var relief := editor.scenario.duplicate(true)
+	var opened: bool = relief.name == "Harbor Relief" and editor.opened_path().is_empty() and not popup.visible
+	checks["the starter opens as a new editable document"] = opened and editor.mode == ScenarioEditor.Mode.MOVE
+	if not opened: return
+	checks["the first task exposes its editable chart name"] = editor._area_label.text == "Medical Anchorage"
+	await _click_control(_button_named(editor, "UNDO"))
+	checks["Undo restores the previous draft and its save path"] = editor.scenario == old_draft and editor.opened_path() == old_path
+	await _click_control(_button_named(editor, "REDO"))
+	checks["Redo restores the full unsaved starter"] = editor.scenario == relief and editor.opened_path().is_empty()
+	if editor.scenario != relief or not editor.opened_path().is_empty(): return
+	const MISSION_NAME := "Harbor Relief - Day Watch"
+	await _type_in(editor._name, MISSION_NAME)
+	await _click_control(_button_named(editor, "SAVE"))
+	var path := editor.opened_path()
+	var saved := path != old_path and path.get_base_dir() == ScenarioIndex.user_root() and FileAccess.file_exists(path)
+	checks["the edited relief mission saves separately and preserves the prior file"] = saved and FileAccess.get_file_as_bytes(old_path) == old_bytes
+	if not saved: return
+	var document := ScenarioLoader.load_file(path)
+	checks["the saved relief copy has the edited name and the starter's objectives"] = document.name == MISSION_NAME and document.objectives.victory.size() == relief.objectives.victory.size()
+	await _click_control(_button_named(editor, "CLOSE"))
+	var desk := main._menu
+	var selected := desk._list.get_selected_items()
+	var on_shelf: bool = desk.visible and desk._era == "custom" and selected.size() == 1 and desk._entries[selected[0]].path == path
+	checks["closing the editor selects the edited copy in My Missions"] = on_shelf
+	if not on_shelf: return
+	await _click_control(desk._play)
+	var briefing := main._briefing.visible and SimClock.paused and main.simulation.scenario_path == path
+	checks["Accept opens the saved relief mission briefing"] = briefing and main.simulation.scenario_name == MISSION_NAME
+	if not briefing: return
+	main._briefing._start.pressed.connect(func() -> void: SimClock.set_paused(true), CONNECT_ONE_SHOT)
+	await _click_control(main._briefing._start)
+	await _play_harbor_watch()
+
+
+func _play_harbor_watch() -> void:
+	var units := {}
+	for unit: Unit in main.simulation.unit_manager.get_faction_units("BLUE"):
+		units[unit.spec.id] = unit
+	var field := units.get("shore_air_station") as Unit
+	var mercy := units.get("usns_ah_mercy") as Unit
+	var relief_ship := units.get("usn_lpd_san_antonio") as Unit
+	var survey := units.get("uscg_hc130j") as Unit
+	var flight := units.get("usn_transport_c2a") as Unit
+	checks["Take Command restores the ships, relief airfield and transport aircraft"] = main._command_taken and field != null and mercy != null and relief_ship != null and survey != null and flight != null
+	if field == null or mercy == null or relief_ship == null or survey == null or flight == null: return
+	checks["the two fixed-wing aircraft are ready at their relief field"] = survey.home == field and flight.home == field and survey.ready_to_launch() and flight.ready_to_launch()
+	var mission := main.simulation.mission_manager
+	var areas := TacticalMap.objective_marks(mission.victory_objectives, mission.loss_objectives)
+	var area_names: Array[String] = []
+	for area: Dictionary in areas:
+		area_names.append(area.text)
+	area_names.sort()
+	checks["the live chart names both anchorages and the approach buoy"] = area_names == ["Approach Buoy", "Medical Anchorage", "Supply Anchorage"]
+	facts["chart_destinations"] = area_names
+	await _chart_click(field.position)
+	await _key_in(main.get_viewport(), KEY_F3)
+	var hangar := main._air_operations
+	var type_index := hangar._type_ids.find(survey.spec.id)
+	checks["F3 opens the relief airfield with the survey aircraft available"] = hangar.visible and hangar._base == field and type_index >= 0
+	if not hangar.visible or type_index < 0: return
+	if hangar._type_picker.selected != type_index:
+		await _click_control(hangar._type_picker)
+		await _popup_click(hangar._type_picker.get_popup(), type_index)
+	hangar._count.value = 1
+	await _click_control(hangar._launch)
+	checks["Air Operations launches the HC-130J while the transport stays ready"] = survey.flight_state == Unit.FlightState.LAUNCHING and flight.ready_to_launch()
+	await _click_control(hangar._back)
+	await _chart_click(mercy.position)
+	checks["Mercy can be inspected while directing the relief flight"] = main.map.selected == [mercy]
+	var medical := mission.objective("mercy_station")
+	if medical != null:
+		await _chart_click(medical.center, MOUSE_BUTTON_RIGHT)
+	checks["a chart order sends Mercy to Medical Anchorage"] = medical != null and mercy.has_route() and mercy.waypoints[-1].distance_to(medical.center) < 0.1
+	var launch_start := SimClock.sim_time
+	for second in ceili(survey.spec.launch_time_s) + 5:
+		if survey.flight_state != Unit.FlightState.LAUNCHING: break
+		SimClock.advance(1.0)
+	facts["survey_launch_seconds"] = SimClock.sim_time - launch_start
+	checks["the field launches its survey flight into the running relief mission"] = survey.flight_state == Unit.FlightState.AIRBORNE and mission.result == MissionManager.Result.RUNNING
+	# Let the aircraft clear its runway symbol before picking it on the live chart.
+	SimClock.advance(45.0)
+	var buoy := mission.objective("coast_survey")
+	if survey.flight_state == Unit.FlightState.AIRBORNE and buoy != null:
+		await _chart_click(survey.position)
+		await _chart_click(buoy.center, MOUSE_BUTTON_RIGHT)
+	checks["the survey flight can be sent to the Approach Buoy by chart"] = buoy != null and survey.has_route() and survey.waypoints[-1].distance_to(buoy.center) < 0.1
+	await _chart_click(mercy.position)
+	if not main.map.show_tags: await _key_in(main.get_viewport(), KEY_I, false, true)
+	if main.map.show_track_numbers: await _key_in(main.get_viewport(), KEY_K, false, true)
+	main.map.set_symbol_mode(TacticalMap.SymbolMode.LARGE)
+	if not main.map.has_layer("graticule"): main.map.toggle_layer("graticule")
+	for step in 2:
+		await _chart_click(Vector2(3, 0), MOUSE_BUTTON_WHEEL_UP)
+	main._world_view.set_orbit(55.0, 12.0, 0.7)
+	await _click_control(main.command_bar.buttons["toggle_pause"])
+	checks["Resume runs the relief watch with Mercy under way and Coast Guard 14 airborne"] = not SimClock.paused and mercy.speed_kn > 0.0 and survey.flight_state == Unit.FlightState.AIRBORNE
+	await _move(Vector2(3, 3))
+	await _shot("harbor-relief-chart")
+
+
 func _find_intro_units() -> void:
 	for unit: Unit in main.simulation.unit_manager.get_faction_units("BLUE"):
 		if unit.spec.id == "usn_ddg_arleigh_burke_iia": host = unit
@@ -308,12 +432,13 @@ func _type_in(field: LineEdit, value: String) -> void:
 	await _frames()
 
 
-func _key_in(viewport: Viewport, keycode: Key, ctrl := false) -> void:
+func _key_in(viewport: Viewport, keycode: Key, ctrl := false, shift := false) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventKey.new()
 		event.keycode = keycode
 		event.pressed = pressed
 		event.ctrl_pressed = ctrl
+		event.shift_pressed = shift
 		viewport.push_input(event, true)
 	await _frames()
 
@@ -796,6 +921,8 @@ func _finish() -> void:
 		suffix = "-chart-marks"
 	if OS.get_cmdline_user_args().has("--large-workshop-only"):
 		suffix = "-large-workshop"
+	if OS.get_cmdline_user_args().has("--harbor-relief-only"):
+		suffix = "-harbor-relief"
 	var file := FileAccess.open(output_dir.path_join("fleet-command%s-%d.json" % [suffix, tree.root.size.x]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()

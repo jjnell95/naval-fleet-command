@@ -20,6 +20,67 @@ static func recipe_unit_count(recipe: Dictionary) -> int:
 	return count
 
 
+## A fresh workshop document each time. Named aircraft can be hooked individually in the
+## editor and in the air operations panel, including the visiting helicopter.
+static func harbor_relief() -> Dictionary:
+	return {
+		"id": "custom_harbor_relief", "name": "Harbor Relief", "seed": 419,
+		"year": 2027, "era": "Modern", "theatre": "Gull Harbor",
+		"start_time_utc": "2027-03-21T06:10:00", "player_faction": "BLUE",
+		"description": "At first light the weather has cleared over Gull Harbor, a fictional island port. Mercy is taking up a patient receiving station while San Antonio opens the northern supply anchorage. The airfield has a Greyhound, a Coast Guard Hercules and a visiting helicopter ready to fly.",
+		"commander_intent": "Bring both ships to their marked stations, check the seaward approach and recover both transports at Gull Harbor Field.",
+		"first_orders": [
+			"Select USNS Mercy and right-click Medical Anchorage. Send USS San Antonio to Supply Anchorage, northwest of the field.",
+			"In Air Operations (F3), launch Greyhound 21 and Coast Guard 14 from Gull Harbor Field. Once airborne, send Coast Guard 14 to Approach Buoy.",
+			"Use RETURN & LAND for each transport at Gull Harbor Field after its flight. For an optional deck visit, launch Lifeguard 6 and select Mercy or San Antonio as its landing destination.",
+		],
+		"environment": {"sea_state": 1, "wind_kn": 4, "visibility_nm": 25, "cloud_cover": 0.18},
+		"map": {"center_nm": [2, 0], "extent_nm": 40, "focus_center_nm": [2, 0], "focus_extent_nm": 24},
+		"terrain": {"land": [
+			{"id": "gull_island", "name": "Gull Island", "elevation_m": 55,
+				"points_nm": [[6, 8], [9, 11], [15, 9], [17, 4], [16, -3], [12, -7], [7, -6], [5, -4], [8, -2], [8, 1], [5, 3]]},
+			{"id": "north_rock", "name": "North Rock", "elevation_m": 12,
+				"points_nm": [[-3, 7], [-2, 8], [0, 7.5], [-1, 6.5]]},
+		]},
+		"units": [
+			{"platform": "usns_ah_mercy", "callsign": "USNS Mercy", "faction": "BLUE",
+				"position_nm": [-3, -1], "heading_deg": 90, "air_wing": []},
+			{"platform": "usn_lpd_san_antonio", "callsign": "USS San Antonio", "faction": "BLUE",
+				"position_nm": [-4, 4], "heading_deg": 90, "air_wing": []},
+			{"platform": "shore_air_station", "callsign": "Gull Harbor Field", "faction": "BLUE",
+				"position_nm": [10, 0], "heading_deg": 250, "air_wing": []},
+			{"platform": "usn_transport_c2a", "callsign": "Greyhound 21", "faction": "BLUE",
+				"home": "Gull Harbor Field", "loadout": {}},
+			{"platform": "uscg_hc130j", "callsign": "Coast Guard 14", "faction": "BLUE",
+				"home": "Gull Harbor Field", "loadout": {}},
+			{"platform": "usn_helo_mh60s", "callsign": "Lifeguard 6", "faction": "BLUE",
+				"home": "Gull Harbor Field", "loadout": {}},
+		],
+		"victory_mode": "all",
+		"objectives": {
+			"text": "Station both ships, fly Coast Guard 14 over Approach Buoy, and land both transports back at Gull Harbor Field.",
+			"victory": [
+				{"id": "mercy_station", "type": "reach_area", "callsigns": ["USNS Mercy"],
+					"center_nm": [3, -1], "radius_nm": 0.65, "chart_label": "Medical Anchorage", "text": "Bring Mercy to Medical Anchorage"},
+				{"id": "san_antonio_station", "type": "reach_area", "callsigns": ["USS San Antonio"],
+					"center_nm": [0, 4], "radius_nm": 0.65, "chart_label": "Supply Anchorage", "text": "Bring San Antonio to Supply Anchorage"},
+				{"id": "coast_survey", "type": "reach_area", "callsigns": ["Coast Guard 14"],
+					"center_nm": [-3, -4], "radius_nm": 1.5, "chart_label": "Approach Buoy", "text": "Fly Coast Guard 14 over Approach Buoy"},
+				{"id": "coast_landing", "type": "aircraft_recovered", "callsigns": ["Coast Guard 14"],
+					"facility": "airfield", "after": ["coast_survey"], "text": "Recover Coast Guard 14 at Gull Harbor Field"},
+				{"id": "greyhound_landing", "type": "aircraft_recovered", "callsigns": ["Greyhound 21"],
+					"facility": "airfield", "text": "Fly Greyhound 21 and recover it at Gull Harbor Field"},
+				{"id": "deck_visit", "type": "aircraft_recovered", "callsigns": ["Lifeguard 6"],
+					"facility": "deck", "optional": true, "text": "Land Lifeguard 6 aboard either ship"},
+			],
+			"loss": [
+				{"id": "relief_unit_lost", "type": "unit_lost", "callsigns": ["USNS Mercy", "USS San Antonio", "Coast Guard 14", "Greyhound 21"],
+					"text": "Keep both ships and both transports safe"},
+			],
+		},
+	}
+
+
 static func generate(recipe: Dictionary) -> Dictionary:
 	if recipe_unit_count(recipe) > MAX_AUTHORED_UNITS:
 		return {}

@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Harbor Relief and scenario editing, November 2026
+
+- Fleet Builder opens an editable six-unit harbor relief mission. Bring the ships to station, survey the approach, recover both transports and make an optional helicopter deck visit.
+- Aircraft can be selected directly on the editor chart. Home assignments show available berths and respect arrival times. An empty search clears the placement tool.
+- A ship drag or objective-area move takes one undo step. Reach and hold areas can carry names on the editor and command charts. Changing one task setting preserves its named units, recovery facility and optional status.
+
 ## Support fleet and recognition graphics, November 2026
 
 - Four modern platforms join the editor and F7 Reference. The San Antonio-class transport dock and Mercy-class hospital ship can host helicopters. The C-2A Greyhound can use a catapult carrier or runway, and the Coast Guard HC-130J flies from shore.

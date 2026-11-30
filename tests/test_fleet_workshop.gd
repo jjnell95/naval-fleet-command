@@ -871,6 +871,37 @@ func test_chart_cached_geometry_updates_observer_and_new_detections_while_paused
 	_clean(h)
 
 
+func test_empty_palette_search_cannot_place_a_batch_and_clearing_search_restores_placement() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	editor._place_count.value = 12
+	editor._palette_search.text = "no-such-platform"
+	editor._palette_search.text_changed.emit(editor._palette_search.text)
+	assert_eq(editor._palette.item_count, 0)
+	assert_eq(editor.palette_platform, "")
+	assert_true(not editor._preview.visible)
+	assert_eq(editor._preview.shown_spec(), null)
+	assert_true(editor._status.text.contains("No platforms match"))
+	var point := editor._chart.w2s(Vector2(20, 20))
+	editor._chart._left_down(point)
+	assert_eq(editor.scenario.units.size(), 0)
+	assert_true(editor._history.is_empty())
+	assert_true(editor._status.text.contains("No platforms match"))
+
+	editor._palette_search.clear()
+	editor._palette_search.text_changed.emit("")
+	assert_true(editor._palette.item_count > 0)
+	assert_true(editor._preview.visible)
+	assert_eq(editor._preview.shown_spec().id, editor.palette_platform)
+	assert_true(editor._status.text.contains(editor._preview.shown_spec().short_name))
+	editor._chart._left_down(point)
+	assert_eq(editor.scenario.units.size(), 12)
+	assert_eq(editor._history.size(), 1)
+	for unit: Dictionary in editor.scenario.units:
+		assert_eq(unit.platform, editor.palette_platform)
+	editor.free()
+
+
 func test_bulk_placement_counts_waves_reserves_names_and_has_one_undo() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)

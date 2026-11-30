@@ -10,7 +10,9 @@ signal closed()
 enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
 
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
+const EMPTY_PALETTE_HINT := "No platforms match. Change the search or equipment era to place a unit."
 const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft"]
+const OBJECTIVE_TYPES := ["time_elapsed", "force_destroyed", "reach_area", "hold_area", "aircraft_recovered"]
 ## Coastline vertices are snapped much finer than units: half a mile either way is nothing to a
 ## ship's start position and everything to the shape of a headland.
 const COAST_SNAP_NM := 0.1
@@ -73,6 +75,7 @@ var _task_index := 0
 var _sequence: CheckBox
 var _scope: OptionButton
 var _objective_radius: SpinBox
+var _area_label: LineEdit
 var _objective_count: SpinBox
 var _max_opponents: SpinBox
 var _victory_mode: OptionButton
@@ -262,21 +265,33 @@ func _ready() -> void:
 		_objective_kind.add_item(k)
 	_objective_kind.item_selected.connect(func(_i: int) -> void: _apply_objective())
 	props.add_child(_objective_kind)
-	_minutes = _spin(props, "Minutes to hold", 5, 240, 5, func(_v: float) -> void: _apply_objective())
+	_minutes = _spin(props, "Minutes to hold", 5, 240, 5, func(v: float) -> void: _edit_task_field("seconds", int(v) * 60))
 	_scope = OptionButton.new()
-	_scope.item_selected.connect(func(_i: int) -> void: _apply_objective())
+	_scope.item_selected.connect(func(i: int) -> void: _edit_task_field("callsigns", [_scope.get_item_text(i)] if i > 0 else []))
 	props.add_child(_scope)
-	_objective_radius = _spin(props, "Area radius (nm)", 1, 100, 1, func(_v: float) -> void: _apply_objective())
-	_objective_count = _spin(props, "Platforms / sorties required", 1, 96, 1, func(_v: float) -> void: _apply_objective())
-	_max_opponents = _spin(props, "Opponents allowed to remain", 0, 300, 1, func(_v: float) -> void: _apply_objective())
+	_objective_radius = _spin(props, "Area radius (nm)", 1, 100, 1, func(v: float) -> void: _edit_task_field("radius_nm", v))
+	_area_label = LineEdit.new()
+	_area_label.placeholder_text = "Area name on chart"
+	_area_label.tooltip_text = "Name this area on the editor and command charts."
+	_area_label.max_length = 48
+	_area_label.text_submitted.connect(func(_text: String) -> void: _area_label.release_focus())
+	_area_label.focus_exited.connect(func() -> void:
+		if _area_label.visible:
+			_edit_task_field("chart_label", _area_label.text.strip_edges()))
+	props.add_child(_area_label)
+	_objective_count = _spin(props, "Platforms / sorties required", 1, 96, 1, func(v: float) -> void: _edit_task_field("count", int(v)))
+	_max_opponents = _spin(props, "Opponents allowed to remain", 0, 300, 1, func(v: float) -> void: _edit_task_field("max_alive", int(v)))
 	_max_opponents.allow_greater = true
 	_sequence = CheckBox.new()
 	_sequence.text = "After the preceding task"
-	_sequence.toggled.connect(func(_on: bool) -> void: _apply_objective(true))
+	_sequence.toggled.connect(func(on: bool) -> void:
+		if not _syncing and _task_index > 0:
+			var previous: Dictionary = scenario["objectives"]["victory"][_task_index - 1]
+			_edit_task_field("after", [previous["id"]] if on else []))
 	props.add_child(_sequence)
 	_objective_text = _line(props, "Mission statement", func(t: String) -> void: scenario["objectives"]["text"] = t)
 	var area_hint := Label.new()
-	area_hint.text = "For a reach-area objective choose AREA and click the chart. Tick PROTECT on a unit to make its loss end the mission."
+	area_hint.text = "Choose AREA and click the chart to position a reach or hold task. Tick PROTECT on a unit to make its loss end the mission."
 	area_hint.theme_type_variation = "DimLabel"
 	area_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	area_hint.add_theme_font_size_override("font_size", 10)
@@ -308,9 +323,7 @@ func _ready() -> void:
 	_faction.focus_mode = Control.FOCUS_ALL
 	for f in FACTIONS:
 		_faction.add_item(f)
-	_faction.item_selected.connect(func(i: int) -> void:
-		_unit_set("faction", FACTIONS[i])
-		_refresh_home_options())
+	_faction.item_selected.connect(func(i: int) -> void: _unit_set("faction", FACTIONS[i]))
 	_unit_box.add_child(_faction)
 	_heading = _spin(_unit_box, "Heading (°)", 0, 359, 1, func(v: float) -> void: _unit_set("heading_deg", v))
 	_speed = _spin(_unit_box, "Speed (kn)", 0, 1500, 1, func(v: float) -> void: _unit_set("speed_kn", v))
@@ -333,7 +346,12 @@ func _ready() -> void:
 	_unit_box.add_child(_posture)
 	_home = OptionButton.new()
 	_home.focus_mode = Control.FOCUS_ALL
-	_home.item_selected.connect(func(i: int) -> void: _unit_set("home", _home.get_item_text(i)))
+	_home.fit_to_longest_item = false
+	_home.clip_text = true
+	_home.tooltip_text = "Friendly bases with a compatible deck and room when this aircraft arrives."
+	_home.item_selected.connect(func(i: int) -> void:
+		if not _home.is_item_disabled(i):
+			_unit_set("home", _home.get_item_metadata(i)))
 	_unit_box.add_child(_home)
 	_arrival = _spin(_unit_box, "Arrival (min, 0 = opening force)", 0, 480, 1, func(v: float) -> void: _unit_set("editor_arrival_s", v * 60))
 	_unit_policy = OptionButton.new()
@@ -470,7 +488,11 @@ func _fill_palette() -> void:
 	for spec: PlatformSpec in _palette_specs:
 		var glyph := MapSymbols.category_glyph(spec.category, spec.domain)
 		_palette.add_item("%-3s %s · %s" % [glyph, spec.nation if spec.nation != "" else "—", spec.display_name])
-	if not _palette_specs.is_empty():
+	_preview.visible = not _palette_specs.is_empty()
+	if _palette_specs.is_empty():
+		palette_platform = ""
+		_preview.spec_override = null
+	else:
 		# Start on a surface ship: an aircraft cannot be placed until a deck exists, so opening
 		# on one makes the first click on the chart fail.
 		var first := 0
@@ -482,6 +504,8 @@ func _fill_palette() -> void:
 		_palette.ensure_current_is_visible()
 		palette_platform = _palette_specs[first].id
 		_preview.spec_override = _palette_specs[first]
+	if mode == Mode.PLACE:
+		_set_mode(Mode.PLACE)
 
 
 func _set_mode(m: Mode) -> void:
@@ -490,7 +514,10 @@ func _set_mode(m: Mode) -> void:
 		_mode_buttons[i].button_pressed = i == int(m)
 	match m:
 		Mode.PLACE:
-			_say("PLACE: click the chart to add a %s" % _spec_name(palette_platform), false)
+			if palette_platform.is_empty():
+				_say(EMPTY_PALETTE_HINT, false)
+			else:
+				_say("PLACE: click the chart to add a %s" % _spec_name(palette_platform), false)
 		Mode.MOVE:
 			_say("MOVE: click a unit to select it, drag to move it", false)
 		Mode.PATROL:
@@ -610,6 +637,7 @@ func load_dict(d: Dictionary, keep_undo := false) -> bool:
 
 
 func _show_document() -> void:
+	_chart._dragging = false
 	_task_index = 0
 	selected_index = -1
 	coast_index = -1
@@ -637,7 +665,30 @@ func _sync_from_model() -> void:
 	_chart.queue_redraw()
 
 
-func _apply_objective(change_sequence := false) -> void:
+## Edit only the chosen field. Imported tasks can name several units and carry recovery
+## facilities, prerequisites and other conditions beyond the controls in this inspector.
+func _edit_task_field(field: String, value: Variant) -> void:
+	if _syncing or scenario.get("objectives", {}).get("victory", []).is_empty():
+		return
+	var task: Dictionary = scenario["objectives"]["victory"][_task_index]
+	if task.get(field, "" if field == "chart_label" else null) == value:
+		return
+	_checkpoint()
+	if field == "count" and task.get("type") == "aircraft_recovered":
+		if task.get("text") == "Complete %d aircraft recoveries" % int(task.get("count", 1)):
+			task["text"] = "Complete %d aircraft recoveries" % int(value)
+	elif field == "seconds" and task.get("type") == "time_elapsed":
+		if task.get("text") == "Survive for %d minutes" % int(float(task.get("seconds", 0)) / 60):
+			task["text"] = "Survive for %d minutes" % int(float(value) / 60)
+	if field in ["after", "chart_label"] and value.is_empty():
+		task.erase(field)
+	else:
+		task[field] = value
+	_sync_tasks()
+	_chart.queue_redraw()
+
+
+func _apply_objective(record_undo := true) -> void:
 	if _syncing or scenario.is_empty():
 		return
 	var kind := _objective_kind.selected
@@ -646,6 +697,10 @@ func _apply_objective(change_sequence := false) -> void:
 		victory.append({"id": "task_1", "type": "time_elapsed", "seconds": 1800})
 	_task_index = clampi(_task_index, 0, victory.size() - 1)
 	var original: Dictionary = victory[_task_index]
+	if original.get("type") == OBJECTIVE_TYPES[kind]:
+		return
+	if record_undo:
+		_checkpoint()
 	var existing_area: Dictionary = {}
 	if original.get("type", "") in ["reach_area", "hold_area"]:
 		existing_area = original.duplicate(true)
@@ -654,11 +709,8 @@ func _apply_objective(change_sequence := false) -> void:
 		0:
 			objective = {"type": "time_elapsed", "seconds": int(_minutes.value) * 60, "text": "Survive for %d minutes" % int(_minutes.value)}
 		1:
-			if original.get("type", "") == "force_destroyed":
-				objective = original.duplicate(true)
-			else:
-				var opponent := "BLUE" if scenario.get("player_faction", "BLUE") == "RED" else "RED"
-				objective = {"type": "force_destroyed", "faction": opponent, "text": "Defeat the opposing force"}
+			var opponent := "BLUE" if scenario.get("player_faction", "BLUE") == "RED" else "RED"
+			objective = {"type": "force_destroyed", "faction": opponent, "text": "Defeat the opposing force"}
 			objective["max_alive"] = int(_max_opponents.value)
 		2, 3:
 			if existing_area.is_empty():
@@ -675,16 +727,10 @@ func _apply_objective(change_sequence := false) -> void:
 	objective["id"] = original.get("id", "task_%d" % (_task_index + 1))
 	if original.get("phase_only", false):
 		objective["phase_only"] = true
-	if _scope != null and _scope.selected > 0 and kind in [2, 3, 4]:
-		objective["callsigns"] = [_scope.get_item_text(_scope.selected)]
-	else:
-		objective["callsigns"] = []
-	if change_sequence:
-		if _sequence.button_pressed and _task_index > 0:
-			objective["after"] = [victory[_task_index - 1]["id"]]
-		else:
-			objective.erase("after")
-	elif original.has("after"):
+	objective["callsigns"] = original.get("callsigns", []).duplicate() if kind in [2, 3, 4] else []
+	if original.has("optional"):
+		objective["optional"] = original["optional"]
+	if original.has("after"):
 		objective["after"] = original["after"].duplicate()
 	victory[_task_index] = objective
 	_sync_tasks()
@@ -693,22 +739,29 @@ func _apply_objective(change_sequence := false) -> void:
 
 
 func set_area(world: Vector2) -> void:
-	if _objective_kind.selected not in [2, 3]:
-		_objective_kind.select(2)
-	_apply_objective()
-	if on_land(world):
+	var point := world.snapped(Vector2(0.5, 0.5))
+	if on_land(point):
 		_say("An objective area on land cannot be reached by a ship", true)
 		return
+	var center_nm := [point.x, point.y]
+	var tasks: Array = scenario["objectives"]["victory"]
+	var has_area: bool = _task_index < tasks.size() and tasks[_task_index].get("type", "") in ["reach_area", "hold_area"]
+	if has_area and tasks[_task_index].get("center_nm", []) == center_nm:
+		return
+	_checkpoint()
+	if not has_area:
+		_objective_kind.select(2)
+		_apply_objective(false)
 	var o: Dictionary = scenario["objectives"]["victory"][_task_index]
-	o["center_nm"] = [snappedf(world.x, 0.5), snappedf(world.y, 0.5)]
-	_say("Objective area set at %s %s" % [Geo.format_axis(world.x, "E", "W"), Geo.format_axis(world.y, "N", "S")], false)
+	o["center_nm"] = center_nm
+	_say("Objective area set at %s %s" % [Geo.format_axis(point.x, "E", "W"), Geo.format_axis(point.y, "N", "S")], false)
 	_chart.queue_redraw()
 
 
 func place(world: Vector2) -> void:
 	var spec := DataDB.platform(palette_platform)
 	if spec == null:
-		_say("Choose a platform class before placing units.", true)
+		_say(EMPTY_PALETTE_HINT if palette_platform.is_empty() else "Choose a platform class before placing units.", true)
 		return
 	var faction := "BLUE"
 	if spec.nation in ["Russia", "China", "Iran"]:
@@ -729,12 +782,6 @@ func place(world: Vector2) -> void:
 ## rows participate in the mission's name and capacity limits even when authored directly as events.
 func _add_batch(spec: PlatformSpec, prototype: Dictionary, origin: Vector2, cloning: bool) -> void:
 	var count := int(_place_count.value)
-	var all_units: Array = scenario["units"].duplicate()
-	for event: Dictionary in scenario.get("events", []):
-		for arrival: Dictionary in event.get("reinforcements", []):
-			var row := arrival.duplicate()
-			row["editor_arrival_s"] = event.get("at_s", 0)
-			all_units.append(row)
 	var roster := ScenarioWorkshop.authored_roster(scenario)
 	var room := maxi(0, ScenarioWorkshop.MAX_AUTHORED_UNITS - int(roster.count))
 	if count > room:
@@ -744,7 +791,7 @@ func _add_batch(spec: PlatformSpec, prototype: Dictionary, origin: Vector2, clon
 	var needs_deck := spec.domain == "air" and (not cloning or str(prototype.get("home", "")) != "")
 	var decks: Array[Dictionary] = []
 	if needs_deck:
-		decks = _available_decks(spec, prototype, all_units)
+		decks = _available_decks(spec, prototype)
 	var pending: Array[Dictionary] = []
 	var next_number := 1
 	var columns := 4 if count <= 24 else ceili(sqrt(float(count)))
@@ -781,9 +828,17 @@ func _add_batch(spec: PlatformSpec, prototype: Dictionary, origin: Vector2, clon
 
 ## Explicit wing entries and individually authored aircraft reserve deck slots. Automatic
 ## default detachments use the remaining slots when the mission loads.
-func _available_decks(aircraft: PlatformSpec, prototype: Dictionary, all_units: Array) -> Array[Dictionary]:
+func _available_decks(aircraft: PlatformSpec, prototype: Dictionary, changing_home := false) -> Array[Dictionary]:
+	var all_units: Array = scenario["units"].duplicate()
+	for event: Dictionary in scenario.get("events", []):
+		for arrival: Dictionary in event.get("reinforcements", []):
+			var row := arrival.duplicate()
+			row["editor_arrival_s"] = event.get("at_s", 0)
+			all_units.append(row)
 	var booked := {}
 	for unit: Dictionary in all_units:
+		if changing_home and is_same(unit, prototype):
+			continue  # An assigned airframe already owns one berth on its present base.
 		var home := str(unit.get("home", ""))
 		if home != "":
 			booked[home] = int(booked.get(home, 0)) + 1
@@ -792,7 +847,9 @@ func _available_decks(aircraft: PlatformSpec, prototype: Dictionary, all_units: 
 		var name := str(host.get("callsign", ""))
 		if host.get("faction", "BLUE") != prototype.get("faction", "BLUE") or not host.has("position_nm"):
 			continue
-		if prototype.get("home", name) != name or float(host.get("editor_arrival_s", 0)) > float(prototype.get("editor_arrival_s", 0)):
+		if name.is_empty() or float(host.get("editor_arrival_s", 0)) > float(prototype.get("editor_arrival_s", 0)):
+			continue
+		if not changing_home and prototype.get("home", name) != name:
 			continue
 		var spec := DataDB.platform(host.get("platform", ""))
 		if spec == null or not spec.can_operate(aircraft):
@@ -849,18 +906,23 @@ func select_unit(i: int) -> void:
 	_chart.queue_redraw()
 
 
-func move_selected(world: Vector2) -> void:
-	_checkpoint()
+func move_selected(world: Vector2, record_undo := true) -> bool:
 	if selected_index < 0:
-		return
+		return false
 	var u: Dictionary = scenario["units"][selected_index]
 	if not u.has("position_nm"):
-		return
+		return false
+	var point := world.snapped(Vector2(0.5, 0.5))
+	if unit_position(u) == point:
+		return false
 	var spec := DataDB.platform(u.get("platform", ""))
-	if spec != null and spec.domain != "land" and spec.domain != "air" and on_land(world):
-		return  # a hull is simply not draggable onto the beach
-	u["position_nm"] = [snappedf(world.x, 0.5), snappedf(world.y, 0.5)]
+	if spec != null and spec.domain in ["surface", "subsurface"] and on_land(point):
+		return false
+	if record_undo:
+		_checkpoint()
+	u["position_nm"] = [point.x, point.y]
 	_chart.queue_redraw()
+	return true
 
 
 func add_patrol_leg(world: Vector2) -> void:
@@ -1024,6 +1086,8 @@ func _unit_set(key: String, value) -> void:
 		return
 	_checkpoint()
 	scenario["units"][selected_index][key] = value
+	if _home.visible and key in ["faction", "editor_arrival_s", "home"]:
+		_refresh_home_options()
 	_chart.queue_redraw()
 
 
@@ -1194,13 +1258,14 @@ func _sync_task() -> void:
 	_syncing = true
 	_task_index = clampi(_task_index, 0, victory.size() - 1)
 	var o: Dictionary = victory[_task_index]
-	var kinds := ["time_elapsed", "force_destroyed", "reach_area", "hold_area", "aircraft_recovered"]
-	var kind := maxi(kinds.find(o.get("type", "time_elapsed")), 0)
+	var kind := maxi(OBJECTIVE_TYPES.find(o.get("type", "time_elapsed")), 0)
 	_objective_kind.select(kind)
 	_minutes.value = float(o.get("seconds", 1800)) / 60
 	_minutes.get_parent().visible = kind in [0, 3]
 	_objective_radius.value = float(o.get("radius_nm", 8))
 	_objective_radius.get_parent().visible = kind in [2, 3]
+	_area_label.text = str(o.get("chart_label", ""))
+	_area_label.visible = kind in [2, 3]
 	_objective_count.value = int(o.get("count", 1))
 	_objective_count.get_parent().visible = kind in [2, 3, 4]
 	_max_opponents.value = int(o.get("max_alive", 0))
@@ -1214,6 +1279,12 @@ func _sync_task() -> void:
 			_scope.add_item(callsign)
 			if names.has(callsign):
 				_scope.select(_scope.item_count - 1)
+	if names.size() > 1:
+		_scope.add_item("%d named platforms" % names.size())
+		var group_index := _scope.item_count - 1
+		_scope.set_item_tooltip(group_index, ", ".join(names))
+		_scope.set_item_disabled(group_index, true)
+		_scope.select(group_index)
 	_scope.visible = kind in [2, 3, 4]
 	_sequence.disabled = _task_index == 0
 	_sequence.set_pressed_no_signal(not o.get("after", []).is_empty())
@@ -1373,7 +1444,13 @@ func _build_recipe_popup() -> void:
 	box.custom_minimum_size.x = 700
 	box.add_theme_constant_override("separation", 10)
 	margin.add_child(box)
-	_section(box, "FLEET BUILDER")
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	_section(header, "FLEET BUILDER")
+	header.add_spacer(false)
+	var starter := _button(header, "OPEN HARBOR RELIEF STARTER", _open_harbor_relief)
+	starter.name = "OpenHarborRelief"
+	starter.tooltip_text = "Open an editable relief mission. Undo brings back your current mission."
 	var hint := Label.new()
 	hint.text = "The seed sets the fleet mix. Carriers count as surface ships. Embarked aircraft use their host’s hangar capacity."
 	hint.custom_minimum_size.x = 700
@@ -1575,26 +1652,39 @@ func _open_recipe() -> void:
 	_recipe_popup.popup_centered(Vector2i(760, 420))
 
 
+func _open_harbor_relief() -> void:
+	if not load_dict(ScenarioWorkshop.harbor_relief(), true):
+		return
+	_recipe_popup.hide()
+	_palette_era.select(1)
+	_fill_palette()
+	_set_mode(Mode.MOVE)
+	_say("Harbor Relief is ready to edit. Click a unit to inspect it. UNDO returns to your previous mission.", false)
+
+
 func _refresh_home_options() -> void:
 	_home.clear()
 	if selected_index < 0:
 		return
 	var u: Dictionary = scenario["units"][selected_index]
-	var faction: String = u.get("faction", "BLUE")
+	var existing := str(u.get("home", ""))
+	var decks := _available_decks(DataDB.platform(u.get("platform", "")), u, true)
 	var chosen := -1
-	for h in scenario["units"]:
-		var spec := DataDB.platform(h.get("platform", ""))
-		if spec == null or not spec.can_operate(DataDB.platform(u.get("platform", ""))) or h.get("faction", "") != faction:
-			continue
-		_home.add_item(h.get("callsign", ""))
-		if h.get("callsign", "") == u.get("home", ""):
-			chosen = _home.item_count - 1
+	for deck in decks:
+		var current: bool = deck.name == existing
+		var index := _home.item_count
+		var free := int(deck.free) - int(current)
+		_home.add_item("%s · %d free" % [deck.name, free])
+		_home.set_item_metadata(index, deck.name)
+		if current:
+			chosen = index
+	_home.disabled = decks.is_empty()
 	if chosen >= 0:
 		_home.select(chosen)
 	else:
 		# Inspecting an imported aircraft must not silently assign it to the first ship.
-		var existing := str(u.get("home", ""))
-		_home.add_item("Choose a home base" if existing == "" else "Unavailable home: " + existing)
+		var prompt := "No compatible base with space at arrival" if decks.is_empty() else "Choose a home base"
+		_home.add_item(prompt if existing == "" else "Unavailable home: " + existing)
 		_home.set_item_disabled(_home.item_count - 1, true)
 		_home.select(_home.item_count - 1)
 
@@ -1800,19 +1890,31 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## The chart: a scrollable, zoomable plan view of the scenario being built.
 class Chart extends Control:
+	const FAN_STEP := 18.0
+	const FAN_OFFSET := Vector2(22.0, 18.0)
+	const FAN_MARGIN := Vector2(12.0, 24.0)
+
 	var editor: ScenarioEditor
 	var center := Vector2.ZERO
 	var ppn := 3.0
 	var _font: Font
 	var _dragging := false
+	var _drag_moved := false
 	var _panning := false
 	var _hover := -1
+	var _hover_point := Vector2.INF
+	var _drawn_markers := PackedVector2Array()
 	var _auto_fit := true  # until the user zooms or pans, the chart frames the scenario itself
 
 	func _ready() -> void:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		clip_contents = true
 		_font = UITheme.body_font()
+		mouse_exited.connect(func() -> void:
+			_hover_point = Vector2.INF
+			if _hover >= 0:
+				_hover = -1
+				queue_redraw())
 		resized.connect(func() -> void:
 			if _auto_fit:
 				fit())
@@ -1833,11 +1935,73 @@ class Chart extends Control:
 	func s2w(s: Vector2) -> Vector2:
 		return Vector2(center.x + (s.x - size.x * 0.5) / ppn, center.y - (s.y - size.y * 0.5) / ppn)
 
+	## Explicit positions take precedence over a home. Only deck rows without an authored
+	## coordinate are arranged around a host. Index the whole roster once so the host may
+	## also come after its aircraft in an imported scenario.
+	func _marker_positions(host_for: Dictionary = {}) -> PackedVector2Array:
+		var units: Array = editor.scenario["units"]
+		var markers := PackedVector2Array()
+		markers.resize(units.size())
+		var hosts := {}
+		var wings := {}
+		for i in units.size():
+			var row: Dictionary = units[i]
+			if row.has("position_nm"):
+				markers[i] = w2s(editor.unit_position(row))
+				hosts[row.get("callsign", "")] = i
+				continue
+			markers[i] = w2s(Vector2.ZERO)
+			var home := str(row.get("home", ""))
+			if home.is_empty():
+				continue
+			var spec := DataDB.platform(row.get("platform", ""))
+			if spec != null and spec.domain == "air":
+				if not wings.has(home):
+					wings[home] = []
+				wings[home].append(i)
+		for home: String in wings:
+			if not hosts.has(home):
+				continue
+			var wing: Array = wings[home]
+			var host: int = hosts[home]
+			_layout_wing(markers, wing, markers[host])
+			for i: int in wing:
+				host_for[i] = host
+		return markers
+
+	func _layout_wing(markers: PackedVector2Array, wing: Array, anchor: Vector2) -> void:
+		var columns := ceili(sqrt(float(wing.size())))
+		var left := anchor.x - FAN_MARGIN.x
+		var right := size.x - FAN_MARGIN.x - anchor.x
+		var width := FAN_OFFSET.x + (columns - 1) * FAN_STEP
+		var dx := -1.0 if right < width and left > right else 1.0
+		var available := left if dx < 0.0 else right
+		columns = clampi(floori((available - FAN_OFFSET.x) / FAN_STEP) + 1, 1, columns)
+		var rows := ceili(float(wing.size()) / columns)
+		var above := anchor.y - FAN_MARGIN.y
+		var below := size.y - FAN_MARGIN.y - anchor.y
+		var height := FAN_OFFSET.y + (rows - 1) * FAN_STEP
+		var dy := 1.0 if above < height and below > above else -1.0
+		var row_step := FAN_STEP
+		var first_y := anchor.y + dy * FAN_OFFSET.y
+		if Rect2(Vector2.ZERO, size).has_point(anchor) and size.y > 2.0 * FAN_MARGIN.y:
+			row_step = minf(row_step, (size.y - 2.0 * FAN_MARGIN.y) / maxi(rows - 1, 1))
+			var span := (rows - 1) * row_step
+			first_y = clampf(first_y, FAN_MARGIN.y + (span if dy < 0.0 else 0.0),
+					size.y - FAN_MARGIN.y - (span if dy > 0.0 else 0.0))
+		for slot in wing.size():
+			var x := anchor.x + dx * (FAN_OFFSET.x + (slot % columns) * FAN_STEP)
+			var y := first_y + dy * floorf(float(slot) / columns) * row_step
+			markers[wing[slot]] = Vector2(x, y)
+
 	func _unit_at(p: Vector2) -> int:
+		return _nearest_marker(_marker_positions(), p)
+
+	func _nearest_marker(markers: PackedVector2Array, p: Vector2) -> int:
 		var best := -1
-		var best_d := 14.0
-		for i in editor.scenario["units"].size():
-			var d := w2s(editor.unit_position(editor.scenario["units"][i])).distance_to(p)
+		var best_d := 14.0 * 14.0
+		for i in markers.size():
+			var d := markers[i].distance_squared_to(p)
 			if d < best_d:
 				best_d = d
 				best = i
@@ -1860,14 +2024,16 @@ class Chart extends Control:
 			accept_event()
 		elif event is InputEventMouseMotion:
 			var m := event as InputEventMouseMotion
+			_hover_point = m.position
 			if _panning:
 				_auto_fit = false
 				center -= Vector2(m.relative.x, -m.relative.y) / ppn
 				queue_redraw()
 			elif _dragging:
-				editor.move_selected(s2w(m.position))
+				if editor.move_selected(s2w(m.position), not _drag_moved):
+					_drag_moved = true
 			else:
-				var h := _unit_at(m.position)
+				var h := _nearest_marker(_drawn_markers, m.position)
 				if h != _hover:
 					_hover = h
 					queue_redraw()
@@ -1880,6 +2046,8 @@ class Chart extends Control:
 		queue_redraw()
 
 	func _left_down(p: Vector2) -> void:
+		_dragging = false
+		_drag_moved = false
 		if editor._callsign.has_focus():
 			editor._callsign.release_focus()
 		var hit := _unit_at(p)
@@ -1943,21 +2111,28 @@ class Chart extends Control:
 		var brp := w2s(mc + Vector2(half, -half))
 		draw_rect(Rect2(tlp, brp - tlp), Color(UITheme.COL_ACCENT, 0.35), false, 1.0)
 		for o in editor.scenario["objectives"]["victory"]:
-			if o.get("type", "") == "reach_area":
+			if o.get("type", "") in ["reach_area", "hold_area"]:
 				var oc: Array = o["center_nm"]
 				var op := w2s(Vector2(float(oc[0]), float(oc[1])))
 				draw_circle(op, float(o.get("radius_nm", 8.0)) * ppn, Color(TacticalMap.COL_WAYPOINT, 0.08))
 				draw_arc(op, float(o.get("radius_nm", 8.0)) * ppn, 0.0, TAU, 48, TacticalMap.COL_WAYPOINT, 1.5, true)
-				draw_string(_font, op + Vector2(8, -8), "OBJECTIVE AREA", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TacticalMap.COL_WAYPOINT)
+				var label := "HOLD AREA" if o["type"] == "hold_area" else "REACH AREA"
+				if not str(o.get("chart_label", "")).is_empty():
+					label = str(o["chart_label"])
+				draw_string(_font, op + Vector2(8, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TacticalMap.COL_WAYPOINT)
 		var protected := editor._protected_names()
 		var units: Array = editor.scenario["units"]
+		var host_for := {}
+		_drawn_markers = _marker_positions(host_for)
+		_hover = _nearest_marker(_drawn_markers, _hover_point) if _hover_point.is_finite() else -1
 		var label_jobs: Array[Dictionary] = []
 		var label_blockers: Array[Rect2] = []
+		var linked_hosts := {}
 		for i in units.size():
 			var u: Dictionary = units[i]
 			var spec := DataDB.platform(u.get("platform", ""))
-			var pos := editor.unit_position(u)
-			var sp := w2s(pos)
+			var draw_at := _drawn_markers[i]
+			var sp := _drawn_markers[int(host_for.get(i, i))]
 			var col := TacticalMap.COL_FRIENDLY
 			var frame := MapSymbols.Frame.FRIENDLY
 			match u.get("faction", "BLUE"):
@@ -1976,15 +2151,13 @@ class Chart extends Control:
 					prev = lp
 			var domain := spec.domain if spec != null else "surface"
 			var is_air := domain == "air"
-			var draw_at := sp
-			if is_air:
-				# Fan embarked aircraft out beside their deck so they stay readable.
-				var n := 0
-				for j in i:
-					if units[j].get("home", "") == u.get("home", "") and units[j].has("home"):
-						n += 1
-				draw_at = sp + Vector2(22 + n * 16, -18)
-				draw_line(sp, draw_at, Color(col, 0.3), 1.0)
+			if host_for.has(i):
+				# Connect the grid to its host once. Highlight an individual aircraft's
+				# connection when inspecting it without drawing dozens of crossing lines.
+				var host: int = host_for[i]
+				if not linked_hosts.has(host) or i == editor.selected_index or i == _hover:
+					draw_line(sp, draw_at, Color(col, 0.35), 1.0)
+					linked_hosts[host] = true
 			var glyph := MapSymbols.category_glyph(spec.category, spec.domain) if spec != null else ""
 			MapSymbols.draw_symbol(self, draw_at, col, frame, domain, float(u.get("heading_deg", 0.0)), not is_air, glyph, _font, 0.9)
 			if i == editor.selected_index:
@@ -1994,7 +2167,7 @@ class Chart extends Control:
 			var label: String = u.get("callsign", "")
 			if protected.has(label):
 				label += "  (P)"
-			if i == editor.selected_index or not is_air:
+			if i == editor.selected_index or i == _hover or not is_air:
 				label_jobs.append({"label": label, "at": draw_at, "color": col, "priority": 2 if i == editor.selected_index else (1 if i == _hover else 0)})
 			label_blockers.append(Rect2(draw_at - Vector2(8, 8), Vector2(16, 16)))
 		label_jobs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["priority"] > b["priority"])
