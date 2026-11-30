@@ -87,13 +87,48 @@ WIRE_GUIDED = {"mk48", "test71"}
 GUN_TARGETS = ["surface", "land", "air"]
 
 
+# How each missile flies, on the 2027 catalogue's scale; every missile has to be entered, so none
+# takes a shared default (they once all had a Harpoon's radar size and one turn rate per kind).
+#   signature: radar size as a search radar sees the round in flight (WeaponSpec.signature_factor;
+#     a Harpoon 0.15, an AMRAAM-sized round 0.10 to 0.15, a short-range infrared missile 0.03, a
+#     Vulkan or a Kh-32 0.55 to 0.60). The big Soviet rounds are aircraft-sized and seen far out.
+#   turn: degrees a second (subsonic sea-skimmers 15, supersonic anti-ship rounds 8 to 12, area
+#     missiles 45 to 60, the heavy long-range Phoenix well under a dogfight missile).
+#   hard: how hard the round is to shoot down (WeaponSpec.defensive_difficulty; 1.0 is a Harpoon).
+#   ceiling: the highest target an area missile reaches, in metres (intercept_max_altitude_m).
+#     The point-defence missiles are left open: a Kh-22 holds its 12,000 m to the end in this
+#     model (no terminal dive), and a real ceiling would take Sea Sparrow out of a fight it is in.
+#   height: where an area missile flies on the way, for who can see it coming (altitude_m).
+FLIGHT = {
+    "harpoon": dict(signature=.15, turn=15.0), "agm84": dict(signature=.15, turn=15.0),
+    "p120": dict(signature=.20, turn=14.0), "moskit": dict(signature=.25, turn=12.0, hard=1.65),
+    "p500": dict(signature=.60, turn=10.0, hard=1.55), "kh22": dict(signature=.55, turn=8.0, hard=1.6),
+    "aim54a": dict(signature=.10, turn=40.0), "aim9m": dict(signature=.03, turn=55.0),
+    "sm1mr": dict(signature=.15, turn=55.0, ceiling=20000.0, height=6000.0),
+    "sm2mr": dict(signature=.15, turn=60.0, ceiling=24000.0, height=8000.0),
+    "shtil": dict(signature=.15, turn=55.0, ceiling=15000.0, height=6000.0),
+    "fort": dict(signature=.20, turn=45.0, ceiling=25000.0, height=8000.0),
+    "sea_sparrow": dict(signature=.12, turn=60.0), "kinzhal": dict(signature=.12, turn=60.0),
+    "osa_m": dict(signature=.12, turn=50.0),
+}
+
+
 def weapon(key, name, kind, targets, reach, speed, damage, **kw):
     d = dict(display_name=name, short_name=SHORT_NAMES[key], family=name, type=kind, target_types=targets,
              guidance="fire_control_directed" if kind in ["sam", "ciws"] else "active_radar_homing",
              profile="high" if kind in ["sam", "aam"] else "sea_skimming",
              max_range_nm=float(reach), min_range_nm=1.0, speed_kn=float(speed),
              damage=float(damage), base_pk=.58, salvo_default=2, launch_interval_s=3.0,
-             seeker_range_nm=5.0, turn_rate_deg_s=60.0 if kind in ["sam", "aam", "ciws"] else 16.0)
+             seeker_range_nm=5.0, turn_rate_deg_s=60.0 if kind == "ciws" else 16.0)
+    if kind in ["asm", "sam", "aam"]:
+        flight = FLIGHT[key]
+        d.update(turn_rate_deg_s=flight["turn"], signature_factor=flight["signature"])
+        if "hard" in flight:
+            d["defensive_difficulty"] = flight["hard"]
+        if "height" in flight:
+            d["altitude_m"] = flight["height"]
+        if "ceiling" in flight:
+            d["intercept_max_altitude_m"] = flight["ceiling"]
     if kind == "torpedo":
         d.update(guidance="acoustic_homing", profile="subsurface", min_range_nm=.4,
                  seeker_range_nm=2.0, turn_rate_deg_s=12.0, launch_interval_s=20.0,
@@ -130,6 +165,36 @@ def weapon(key, name, kind, targets, reach, speed, damage, **kw):
 SURFACE_NOISE = {
     "nanuchka": .20, "spruance": .22, "perry": .25, "ticonderoga": .25, "merchant": .30, "udaloy": .32,
     "slava": .40, "sovremenny": .42, "nimitz": .50,
+}
+
+
+def airframe(health, signature, turn, accel, cruise_m, ceiling_m, climb, decoys):
+    return dict(health=float(health), signature_factor=signature, turn_rate_deg_s=float(turn),
+                accel_kn_s=float(accel), cruise_altitude_m=float(cruise_m), max_altitude_m=float(ceiling_m),
+                altitude_rate_m_s=float(climb), decoy_count=decoys)
+
+
+# What each aircraft is as a target and in the air, on the 2027 catalogue's scale; every aircraft
+# has to be entered, so none takes a shared default (they once all had 25 health, a 0.6 signature,
+# a 6 degree turn and a 12,000 m ceiling, a Sea King and a Backfire alike).
+#   health: a Western fighter 30, a helicopter about 20, a four-engined patrol aircraft 35, a bomber 40.
+#   signature: radar size against a ship's 1.0 (a Super Hornet 0.7, a Seahawk 0.25, an Atlantique
+#     1.1, a Backfire 1.4). The Tomcat is a big fighter with big square intakes.
+#   turn in degrees a second and acceleration in knots a second: a fighter 6 to 7 and 6, an
+#     attack aircraft a little under, a turboprop 3 to 4 and 2, a bomber 3.
+#   cruise height and ceiling in metres (published service ceilings, rounded), climb in metres a
+#     second on the game's scale (a Super Hornet 35, a Hawkeye 15, a helicopter 8).
+#   decoys: chaff and flare programmes, eight for a tactical jet, fewer for the rest.
+AIRFRAMES = {
+    "f14a": airframe(30, .85, 6.5, 6, 9000, 16000, 35, 8),
+    "a6e": airframe(30, .75, 5.5, 4, 6000, 12500, 25, 8),
+    "e2c": airframe(35, .90, 4, 2, 7500, 11000, 15, 6),
+    "s3a": airframe(28, .70, 5, 3, 2500, 10500, 18, 6),
+    "p3c": airframe(35, 1.10, 3, 2, 3000, 8600, 10, 6),
+    "sh60b": airframe(20, .25, 6, 2, 400, 3600, 8, 4),
+    "sh3h": airframe(22, .30, 5, 2, 400, 4400, 7, 4),
+    "ka27": airframe(20, .25, 6, 2, 400, 5000, 8, 4),
+    "tu22m3": airframe(40, 1.40, 3, 5, 10000, 13000, 25, 8),
 }
 
 
@@ -241,9 +306,9 @@ def catalogue():
     weapon("phalanx", "Phalanx Block 0/1 CIWS", "ciws", ["missile", "air"], 1.2, 2200, 15,
            base_pk=.40)
     weapon("moskit", "P-270 Moskit / SS-N-22 Sunburn", "asm", ["surface"], 60, 1350, 62,
-           base_pk=.72, defensive_difficulty=1.65, salvo_default=4, altitude_m=15.0)
+           base_pk=.72, salvo_default=4, altitude_m=15.0)
     weapon("p500", "P-500 Bazalt / SS-N-12 Sandbox", "asm", ["surface"], 220, 1350, 80,
-           base_pk=.65, defensive_difficulty=1.55, profile="high", altitude_m=4000.0, salvo_default=4)
+           base_pk=.65, profile="high", altitude_m=4000.0, salvo_default=4)
     weapon("shtil", "M-22 Uragan / SA-N-7 Gadfly", "sam", ["missile", "air"], 19, 1900, 38,
            base_pk=.49)
     # The S-300F's 5V55RM engages nothing below 25 m (published envelope; see DATA_SOURCES.md), so
@@ -263,7 +328,7 @@ def catalogue():
     weapon("53_65", "53-65K wake-homing torpedo", "torpedo", ["surface"], 10, 45, 90,
            guidance="wake_homing_abstracted", base_pk=.64)
     weapon("kh22", "Kh-22 / AS-4 Kitchen", "asm", ["surface"], 180, 1900, 90,
-           profile="high", altitude_m=12000.0, base_pk=.59, defensive_difficulty=1.6, salvo_default=1)
+           profile="high", altitude_m=12000.0, base_pk=.59, salvo_default=1)
     weapon("p120", "P-120 Malakhit / SS-N-9 Siren", "asm", ["surface"], 60, 560, 65,
            base_pk=.69, altitude_m=40.0, salvo_default=3)
     weapon("at1", "AT-1M helicopter ASW torpedo", "torpedo", ["subsurface"], 4, 35, 60,
@@ -345,10 +410,8 @@ def catalogue():
 
     def aircraft(key, name, short, nation, category, sensors, weapons, speed, **kw):
         values = dict(domain="air", max_speed_kn=float(speed), cruise_speed_kn=float(speed*.65),
-                      turn_rate_deg_s=6.0, accel_kn_s=4.0, health=25.0, signature_factor=.6,
-                      cruise_altitude_m=6000.0, max_altitude_m=12000.0, altitude_rate_m_s=20.0,
-                      endurance_s=14400.0, launch_time_s=90.0, recovery_time_s=120.0,
-                      fire_control_channels=0, decoy_count=6, acoustic_signature=0.0)
+                      **AIRFRAMES[key], endurance_s=14400.0, launch_time_s=90.0, recovery_time_s=120.0,
+                      fire_control_channels=0, acoustic_signature=0.0)
         values.update(kw)
         platform(key,name,short,nation,category,sensors,weapons,**values)
     aircraft("f14a","F-14A+ Tomcat","F-14A+","USA","fighter",["awg9","alr45"],
@@ -359,19 +422,19 @@ def catalogue():
              recognition_note="From above, broad triangular wing roots meet the swept wings. From behind, the twin exhausts sit far apart beneath the two tail fins.",
              service_note="F-14A+ was renamed F-14B after 1990. AWG-9, four AIM-54A and two AIM-9M. The normal Sparrow stations are deliberately empty because continuous semi-active AAM illumination is not modelled. No AMRAAM or active-homing Sparrow substitute.")
     aircraft("e2c","E-2C Hawkeye","E-2C","USA","airborne early warning",["aps125","alr45"],{},
-             320,launch_requirement="catobar",length_m=17.6,cruise_altitude_m=7500.0,
+             320,launch_requirement="catobar",length_m=17.6,
              endurance_s=18000.0,role="Airborne radar picture / early warning",
              recognition_note="A round radar dome sits above the fuselage and four fins span the tail. From the front, each propeller on this model has four blades.",
              service_note="Group 0 era radar baseline; exact squadron radar subtype is not asserted. No APY-9, Cooperative Engagement Capability or aerial refuelling.")
     aircraft("s3a","S-3A Viking","S-3A","USA","ASW aircraft",["aps116","alr45"],{"mk46":4},
              430,launch_requirement="catobar",length_m=16.3,sonobuoy_count=30,
-             sonobuoy_sensitivity_nm=17.0,sonobuoy_life_s=2700.0,cruise_altitude_m=2500.0,
+             sonobuoy_sensitivity_nm=17.0,sonobuoy_life_s=2700.0,
              role="Carrier-based sonobuoy search / torpedo delivery",
              recognition_note="Two engine pods hang beneath the high wing. The tailplane sits on top of a single fin, forming a T when viewed from behind.",
              service_note="S-3A ASW fit, not S-3B Harpoon upgrade. Acoustic processing is represented by expendable sonobuoys.")
     aircraft("p3c","P-3C Orion","P-3C","USA","maritime patrol aircraft",["aps115","alr45"],{"mk46":6},
              405,launch_requirement="runway",length_m=35.6,sonobuoy_count=60,
-             sonobuoy_sensitivity_nm=18.0,sonobuoy_life_s=3600.0,cruise_altitude_m=3000.0,
+             sonobuoy_sensitivity_nm=18.0,sonobuoy_life_s=3600.0,
              endurance_s=28800.0,role="Long-endurance ASW search",
              service_note="Period Orion acoustic patrol fit. Sonobuoys replace the detailed onboard acoustic workstation; no APY-10, Mk 54 or LRASM.")
     for key,name,short,nation,sensors,weapons in [
@@ -379,8 +442,7 @@ def catalogue():
         ("sh3h","SH-3H Sea King","SH-3H","USA",["aqs13"],{"mk46":2}),
         ("ka27","Ka-27PL Helix","Ka-27PL","USSR",["osminog","vgs3"],{"at1":2})]:
         aircraft(key,name,short,nation,"ASW helicopter",sensors,weapons,145,
-                 can_hover=True,launch_requirement="helicopter",length_m=20.0,cruise_altitude_m=400.0,
-                 max_altitude_m=3500.0,altitude_rate_m_s=8.0,endurance_s=10800.0,
+                 can_hover=True,launch_requirement="helicopter",length_m=20.0,endurance_s=10800.0,
                  sonobuoy_count=16 if key=="sh60b" else 8,sonobuoy_sensitivity_nm=15.0,
                  role="Shipboard ASW / localization",
                  service_note=("LAMPS III radar, sonobuoys and Mk 46; SH-60B has no dipping sonar. "
@@ -390,12 +452,12 @@ def catalogue():
     # 1981; see docs/COLD_WAR_1990.md. Speed, endurance and the two-round load are GAMEPLAY_ESTIMATE,
     # sized for one stand-off attack at Norwegian Sea radius rather than a maximum load.
     aircraft("a6e","A-6E TRAM Intruder","A-6E","USA","strike aircraft",["apq156","alr45"],{"agm84":2},
-             560,launch_requirement="catobar",length_m=16.7,cruise_altitude_m=6000.0,
+             560,launch_requirement="catobar",length_m=16.7,
              endurance_s=10800.0,role="Carrier all-weather attack / anti-ship Harpoon",
              service_note="A-6E TRAM with AN/APQ-156 and two AGM-84 Harpoon. No KA-6D tanking, bombs, HARM or SLAM are represented; the TRAM turret's laser designation is outside the game.")
     aircraft("tu22m3","Tu-22M3 Backfire-C","Tu-22M3","USSR","maritime strike bomber",["pn_a","avtomat3"],{"kh22":1},
-             1050,cruise_speed_kn=490.0,signature_factor=1.4,health=40.0,length_m=42.5,
-             cruise_altitude_m=10000.0,launch_requirement="runway",role="Long-range anti-carrier strike",
+             1050,cruise_speed_kn=490.0,length_m=42.5,
+             launch_requirement="runway",role="Long-range anti-carrier strike",
              service_note="One conventional Kh-22 represents an anti-ship sortie. No Kh-32, Kinzhal or inflight refuelling. Raid strength and search geometry are fictional.")
 
 class Mission:
