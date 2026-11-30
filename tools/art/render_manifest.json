@@ -72,6 +72,14 @@
  "cw90_53_65": {
   "kind": "weapon"
  },
+ "cw90_65_76": {
+  "kind": "weapon"
+ },
+ "cw90_a50": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-10-02"
+ },
  "cw90_a6e": {
   "kind": "platform",
   "domain": "air"
@@ -79,7 +87,13 @@
  "cw90_agm84": {
   "kind": "weapon"
  },
+ "cw90_agm88": {
+  "kind": "weapon"
+ },
  "cw90_aim54a": {
+  "kind": "weapon"
+ },
+ "cw90_aim7m": {
   "kind": "weapon"
  },
  "cw90_aim9m": {
@@ -101,20 +115,43 @@
  "cw90_ak630": {
   "kind": "weapon"
  },
+ "cw90_ak726": {
+  "kind": "weapon"
+ },
+ "cw90_asroc": {
+  "kind": "weapon"
+ },
  "cw90_at1": {
   "kind": "weapon"
+ },
+ "cw90_chilikin": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.6591
  },
  "cw90_e2c": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
  },
+ "cw90_ea6b": {
+  "kind": "platform",
+  "domain": "air"
+ },
  "cw90_f14a": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
  },
+ "cw90_fa18c": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-10-02"
+ },
  "cw90_fort": {
+  "kind": "weapon"
+ },
+ "cw90_granit": {
   "kind": "weapon"
  },
  "cw90_harpoon": {
@@ -127,7 +164,39 @@
  "cw90_kh22": {
   "kind": "weapon"
  },
+ "cw90_kh23": {
+  "kind": "weapon"
+ },
+ "cw90_kiev": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.6502
+ },
+ "cw90_kilo": {
+  "kind": "platform",
+  "domain": "subsurface",
+  "recognition_revision": "2026-10-02",
+  "waterline_y": 0.3265
+ },
  "cw90_kinzhal": {
+  "kind": "weapon"
+ },
+ "cw90_kirov": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.7697
+ },
+ "cw90_knox": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.8012
+ },
+ "cw90_krivak": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.7893
+ },
+ "cw90_ksr5": {
   "kind": "weapon"
  },
  "cw90_los_angeles": {
@@ -140,6 +209,9 @@
   "kind": "platform",
   "domain": "surface",
   "waterline_y": -0.6602
+ },
+ "cw90_mk42": {
+  "kind": "weapon"
  },
  "cw90_mk45": {
   "kind": "weapon"
@@ -169,6 +241,12 @@
  "cw90_osa_m": {
   "kind": "weapon"
  },
+ "cw90_oscar2": {
+  "kind": "platform",
+  "domain": "subsurface",
+  "recognition_revision": "2026-10-02",
+  "waterline_y": 0.1145
+ },
  "cw90_p120": {
   "kind": "weapon"
  },
@@ -188,6 +266,15 @@
  "cw90_phalanx": {
   "kind": "weapon"
  },
+ "cw90_r27": {
+  "kind": "weapon"
+ },
+ "cw90_r27er": {
+  "kind": "weapon"
+ },
+ "cw90_r60": {
+  "kind": "weapon"
+ },
  "cw90_r73": {
   "kind": "weapon"
  },
@@ -205,6 +292,10 @@
  "cw90_set65": {
   "kind": "weapon"
  },
+ "cw90_sh2f": {
+  "kind": "platform",
+  "domain": "air"
+ },
  "cw90_sh3h": {
   "kind": "platform",
   "domain": "air"
@@ -214,6 +305,9 @@
   "domain": "air"
  },
  "cw90_shtil": {
+  "kind": "weapon"
+ },
+ "cw90_shtorm": {
   "kind": "weapon"
  },
  "cw90_slava": {
@@ -250,9 +344,18 @@
   "domain": "surface",
   "waterline_y": -0.8349
  },
+ "cw90_tu16k": {
+  "kind": "platform",
+  "domain": "air"
+ },
  "cw90_tu22m3": {
   "kind": "platform",
   "domain": "air"
+ },
+ "cw90_tu95rts": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-10-02"
  },
  "cw90_udaloy": {
   "kind": "platform",
@@ -264,6 +367,11 @@
   "domain": "subsurface",
   "recognition_revision": "2026-10-02",
   "waterline_y": 0.2394
+ },
+ "cw90_yak38": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-10-02"
  },
  "deu_ffg_sachsen": {
   "kind": "platform",

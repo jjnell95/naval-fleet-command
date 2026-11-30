@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_r60"
+display_name = "R-60M / AA-8 Aphid"
+short_name = "R-60M"
+family = "R-60M / AA-8 Aphid"
+type = "aam"
+target_types = PackedStringArray("air")
+guidance = "infrared_homing"
+profile = "high"
+max_range_nm = 4.0
+min_range_nm = 0.2
+speed_kn = 1500.0
+damage = 22.0
+base_pk = 0.55
+salvo_default = 2
+launch_interval_s = 3.0
+seeker_range_nm = 5.0
+turn_rate_deg_s = 60.0
+signature_factor = 0.03
+altitude_m = 5000.0
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

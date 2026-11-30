@@ -70,10 +70,11 @@ const BONUS_WEIGHT := 10.0
 ## a category a custom platform brings.
 const CATEGORY_POINTS := {
 	"carrier": 1000, "aircraft carrier": 1000, "amphibious assault ship": 700, "amphibious transport dock": 500,
+	"VTOL carrier": 800, "battlecruiser": 650,
 	"cruiser": 450, "destroyer": 400, "frigate": 250, "corvette": 150, "fast attack craft": 80,
 	"replenishment ship": 300, "auxiliary": 200, "merchant": 300, "tanker": 300, "fishing vessel": 60,
 	"hospital ship": 400, "aviation support tender": 200, "expedition ferry": 300,
-	"nuclear attack submarine": 450, "diesel-electric attack submarine": 300, "diesel-electric submarine": 300, "midget submarine": 80,
+	"nuclear cruise missile submarine": 600, "nuclear attack submarine": 450, "diesel-electric attack submarine": 300, "diesel-electric submarine": 300, "midget submarine": 80,
 	"coastal missile battery": 200, "ballistic missile battery": 300, "surface-to-air missile site": 200, "shore base": 400, "drone launch site": 120,
 	"fighter": 60, "strike fighter": 60, "STOVL fighter": 60, "strike aircraft": 60, "maritime strike bomber": 90,
 	"airborne early warning": 120, "airborne early warning helicopter": 80, "maritime patrol aircraft": 90, "maritime patrol": 90, "ASW aircraft": 80,

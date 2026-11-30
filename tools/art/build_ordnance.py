@@ -52,6 +52,10 @@ def weapon_model(m, spec):
         ogive(m, L, R)
         fin_set(m, -L * .37, L * .09, -L * .43, R * 2.6)
         fin_set(m, L * .13, L * .24, -L * .04, R * 4.2, phase=math.pi / 4, name="mid_wing")
+    elif speed >= 1000.0 and rng <= 15.0:
+        # A short-range supersonic tactical round: small, with cruciform wings and no ducts.
+        L, R = 3.6, .14
+        slender_body(m, L, R, tail=2.6, wings=True)
     elif speed >= 1000.0:
         L, R = 7.0, .30
         slender_body(m, L, R, tail=2.6, ducts=4)

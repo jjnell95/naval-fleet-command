@@ -16,12 +16,12 @@ const CHARTS := ["cold_war_03_carrier", "pacific_02_taiwan_strait", "gulf_01_hor
 ## the row's year and of one of its `nations`, which the catalogue checker holds it to
 ## (tools/catalogue), so a side is never handed the other side's ships. `borrowed` names the
 ## exceptions: a class of another navy that stands in until the catalogue has this navy's own.
-## The Soviet fleet of 1990 has no deck in the catalogue, so its cruiser leads.
+## The Soviet fleet of 1990 is led by its aviation cruiser, the nearest thing it had to a carrier.
 const FLEETS := [
 	{"year": 1990, "side": "BLUE", "nations": ["USA"], "capital": "cw90_nimitz",
-		"escorts": ["cw90_ticonderoga", "cw90_spruance", "cw90_perry"], "submarine": "cw90_los_angeles"},
-	{"year": 1990, "side": "RED", "nations": ["USSR"], "capital": "cw90_slava",
-		"escorts": ["cw90_slava", "cw90_sovremenny", "cw90_udaloy"], "submarine": "cw90_victor3"},
+		"escorts": ["cw90_ticonderoga", "cw90_spruance", "cw90_perry", "cw90_knox"], "submarine": "cw90_los_angeles"},
+	{"year": 1990, "side": "RED", "nations": ["USSR"], "capital": "cw90_kiev",
+		"escorts": ["cw90_slava", "cw90_sovremenny", "cw90_udaloy", "cw90_krivak"], "submarine": "cw90_victor3"},
 	{"year": 2027, "side": "BLUE", "nations": ["USA"], "capital": "usn_cvn_nimitz",
 		"escorts": ["usn_ddg_arleigh_burke_iia", "usn_cg_ticonderoga", "usn_ffg_constellation"], "submarine": "usn_ssn_virginia"},
 	{"year": 2027, "side": "RED", "regions": [1], "nations": ["China"], "capital": "pla_cv_shandong",

@@ -140,6 +140,67 @@ def build_a6e(m, spec):
     aircraft_finish(m, L, radome_from=.40, start=start)
 
 
+def build_ea6b(m, spec):
+    """EA-6B Prowler: the Intruder stretched for a second pair of seats, so two canopies in a row;
+    the receiver pod on top of the fin and jamming pods, each with its little windmill, underwing."""
+    start = m.mark()
+    L = spec["length_m"]
+    half = 8.08
+    r = L * .049
+    m.fuselage(L, r, nose=.33, tail=.40, taper=.32, segs=18)
+    for s in (-1, 1):
+        x_le, x_te = L * .06, -L * .16
+        tip_le = x_le - half * .47
+        m.plate([(x_le, s * r), (x_te, s * r), (tip_le - 1.5, s * half), (tip_le, s * half)], -.16, .16, "wing")
+        m.plate([(-L * .37, s * .5), (-L * .47, s * .5), (-L * .47, s * L * .175), (-L * .41, s * L * .175)], -.10, .10, "stab")
+        m.engine_pod(-L * .25, L * .14, s * (r + .25), -r * .55, r * .42)
+        for frac in (.30, .58):
+            yy = s * half * frac
+            xc = x_le - half * frac * .47 - .9
+            m.cbox(xc, yy, -.55, 1.4, .25, .6, "pylon")
+            m.ellipsoid(xc + .2, yy, -1.18, 2.3, .34, .40, 12, 6, "jammer_pod", "airframe_light")
+            m.propeller(xc + 2.5, yy, -1.18, .34, 4)
+    m.fin(-L * .30, L * .20, L * .08, L * .235, L * .12)
+    m.ellipsoid(-L * .46, 0, L * .235 + .12, 1.5, .34, .42, 12, 6, "fin_pod", "array_face")
+    m.canopy(L * .285, 0, r * .85, L * .125, r * 1.75, r * .74)
+    m.canopy(L * .165, 0, r * .88, L * .115, r * 1.70, r * .66)
+    m.cylinder(0, r * 1.2, L * .345, L * .47, .07, 8, "refuel_probe", "x", m="titanium")
+    aircraft_finish(m, L, radome_from=.41, start=start)
+
+
+def build_tu16k(m, spec):
+    """Tu-16K-26 Badger-G: engines buried in the wing roots, the undercarriage pods trailing behind
+    the wing, a glazed nose over a chin radome and one large missile under each wing."""
+    start = m.mark()
+    L = spec["length_m"]
+    span = 33.0
+    r = L * .043
+    m.fuselage(L, r, nose=.20, tail=.32, taper=.30, segs=20)
+    for s in (-1, 1):
+        x_le, x_te = L * .10, -L * .22
+        tip_le = x_le - span * .30
+        m.plate([(x_le, s * r), (x_te, s * r), (tip_le - 3.4, s * span / 2), (tip_le, s * span / 2)], -.28, .28, "wing")
+        m.engine_pod(-L * .27, L * .17, s * (r + 1.35), -.25, 1.25)
+        m.plate([(-L * .36, s * .6), (-L * .47, s * .6), (-L * .49, s * L * .18), (-L * .43, s * L * .18)], -.12, .12, "stab")
+        # Main wheels retract into a pod on the trailing edge.
+        gear_y = s * span / 2 * .33
+        gear_x = x_le - span / 2 * .33 * .60 - 5.6
+        m.ellipsoid(gear_x, gear_y, -.35, 4.2, .70, .78, 14, 6, "gear_pod")
+        yy = s * span / 2 * .46
+        xc = x_le - span / 2 * .46 * .60 - 3.3
+        m.cbox(xc, yy, -1.0, 2.6, .34, 1.1, "pylon")
+        m.cylinder(yy, -2.05, xc - 5.0, xc + 3.6, .46, 12, "missile", "x", m="missile_body")
+        m.ellipsoid(xc + 4.6, yy, -2.05, 1.2, .46, .46, 12, 6, "missile_nose", "missile_body")
+        m.plate([(xc - 1.0, yy - s * .4), (xc - 4.6, yy - s * .4), (xc - 4.8, yy + s * 1.2), (xc - 3.4, yy + s * 1.2)],
+                -2.12, -1.98, "missile_wing", "missile_body")
+    m.fin(-L * .30, L * .18, L * .07, L * .16, L * .11)
+    m.ellipsoid(L * .33, 0, -r * .85, L * .045, r * .55, r * .45, 12, 5, "chin_radome", "array_face")
+    m.canopy(L * .365, 0, r * .85, L * .075, r * 1.2, r * .55, "glazing")
+    m.ellipsoid(L * .478, 0, -r * .05, L * .022, r * .36, r * .34, 12, 6, "nose_glazing", "glazing")
+    m.ellipsoid(-L * .485, 0, r * .25, L * .02, r * .30, r * .34, 10, 5, "tail_turret", "glazing")
+    aircraft_finish(m, L, radome_from=.60, start=start)
+
+
 def turboprop_transport(m, L, span, rotodome=False, mad=False, chin=False):
     """The Y-8/Y-9 family: fat fuselage, high straight wing, four turboprops, big fin."""
     start = m.mark()
@@ -264,6 +325,40 @@ def seahawk(m, L, blades=4, radar=True, torpedoes=True):
     m.canopy(L * .29, 0, L * .03, L * .13, L * .11, L * .06, "glazing")
 
 
+def build_sh2f(m, spec):
+    """SH-2F Seasprite: a compact cabin with the radome under the nose, an engine pod each side of
+    the rotor pylon, main wheels forward under the cabin and the tail rotor on the port side."""
+    start = m.mark()
+    # The catalogue length is over the turning rotor; the fuselage is about three quarters of it.
+    L = spec["length_m"] * .76
+    prof = [(L * .42, 0.0), (L * .39, L * .050), (L * .30, L * .080), (L * .10, L * .088),
+            (-L * .06, L * .082), (-L * .14, L * .056), (-L * .18, L * .040), (-L * .43, L * .030),
+            (-L * .455, L * .020), (-L * .47, 0.0)]
+    cab = m.revolve(prof, segs=16, name="cabin")
+    cab.scale((1.0, 1.0, .88))
+    m.prism(-L * .06, L * .15, -L * .040, L * .040, L * .060, L * .130, L * .012, "rotor_pylon")
+    for s in (-1, 1):
+        m.engine_pod(-L * .07, L * .13, s * L * .088, L * .078, L * .034)
+        m.cylinder(s * L * .088, L * .078, L * .130, L * .134, L * .027, 12, "intake", "x", m="rubber")
+        m.cylinder(s * L * .088, L * .078, -L * .074, -L * .070, L * .024, 12, "exhaust", "x", m="rubber")
+        m.rod((L * .19, s * L * .06, -L * .05), (L * .20, s * L * .115, -L * .105), L * .008, "gear_leg", "titanium", 6)
+        m.cylinder(L * .20, -L * .112, s * L * .115 - L * .012, s * L * .115 + L * .012, L * .026, 12, "wheel", "y", m="rubber")
+        m.cbox(L * .05, s * L * .10, -L * .028, L * .05, L * .04, L * .012, "store_pylon")
+        m.cylinder(s * L * .115, -L * .052, -L * .05, L * .16, L * .014, 10, "torpedo", "x", m="missile_body")
+    m.plate([(-L * .36, -L * .10), (-L * .31, -L * .10), (-L * .31, L * .10), (-L * .36, L * .10)], L * .012, L * .020, "stabilizer")
+    m.vplate([(-L * .44, 0.0), (-L * .37, .03), (-L * .41, L * .15), (-L * .47, L * .16)], -.09, .09, "fin")
+    m.tail_rotor(-L * .45, L * .035, L * .125, L * .115, 4)
+    m.cylinder(-L * .40, 0, -L * .075, -L * .028, L * .006, 6, "tail_gear", m="titanium")
+    m.cylinder(-L * .40, -L * .078, -L * .010, L * .010, L * .016, 10, "tail_wheel", "y", m="rubber")
+    m.ellipsoid(L * .31, 0, -L * .072, L * .050, L * .045, L * .028, 16, 6, "nose_radome", "radome")
+    m.cylinder(L * .04, 0.0, L * .130, L * .165, L * .010, 8, "rotor_mast", m="titanium")
+    m.rotor(L * .04, 0, L * .165, L * .55, 4, .52, .4)
+    m.canopy(L * .30, 0, L * .030, L * .16, L * .13, L * .062, "glazing")
+    for part in m.since(start):
+        if part.material == m.default:
+            part.material = "airframe"
+
+
 def build_z20f(m, spec):
     seahawk(m, spec["length_m"], blades=5, radar=True)
 
@@ -342,6 +437,9 @@ def build_z18f(m, spec):
 
 BUILDERS = {
     "cw90_a6e": build_a6e,
+    "cw90_ea6b": build_ea6b,
+    "cw90_tu16k": build_tu16k,
+    "cw90_sh2f": build_sh2f,
     "pla_bomber_h6j": build_h6j,
     "pla_fighter_j15": build_j15,
     "pla_fighter_j16": build_j16,

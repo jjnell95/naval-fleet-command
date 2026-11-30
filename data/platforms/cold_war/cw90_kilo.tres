@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_kilo"
+display_name = "Kilo-class diesel-electric submarine (Project 877) (1990)"
+short_name = "SSK Kilo"
+nation = "USSR"
+category = "diesel-electric attack submarine"
+domain = "subsurface"
+max_speed_kn = 17.0
+cruise_speed_kn = 6.0
+turn_rate_deg_s = 2.5
+accel_kn_s = 0.22
+health = 45.0
+signature_factor = 0.25
+mast_height_m = 8.0
+sensor_ids = PackedStringArray("cw90_mgk400")
+weapon_loadout = {"cw90_test71": 10, "cw90_53_65": 8}
+decoy_count = 0
+fire_control_channels = 0
+role = "Barrier patrol / coastal ambush"
+service_note = "Project 877 as built for the Soviet fleets in the 1980s: six tubes and eighteen torpedoes, no missiles. Very quiet on her battery and slow to move far; she must snorkel to recharge."
+length_m = 72.6
+displacement_t = 3076.0
+acoustic_signature = 0.06
+max_depth_m = 240.0
+patrol_depth_m = 90.0
+depth_rate_m_s = 1.6
+battery_hotel_h = 180.0
+battery_sprint_h = 0.9
+battery_charge_h = 3.2
+has_datalink = false
+torpedo_decoy = "Acoustic countermeasures"
+torpedo_decoy_count = 6
+torpedo_decoy_effectiveness = 0.3
+recognition_note = "A short, fat teardrop hull with a long, square-topped sail set well forward. The bow planes are on the hull below the sail, not on it."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

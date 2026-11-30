@@ -201,10 +201,12 @@ def helipad(m, x, y, z, r, marks="H"):
     m.stripe((x - r * .9, y, z + .027), (x + r * .9, y, z + .027), .09, "marking_yellow")
 
 
-def bulbous_bow(m, ship, r=None):
+def bulbous_bow(m, ship, r=None, back=2.7):
+    """`back` is how far abaft the stem the bulb's centre sits, in its own radii; 4 keeps the
+    whole bulb under the forefoot of a raked bow."""
     L = ship.L
     r = r or ship.B * .08
-    m.ellipsoid(L * .5 - r * 2.7, 0, -ship.draft * .62, r * 3.2, r, r * .9, 12, 6, "bulb", "antifouling")
+    m.ellipsoid(L * .5 - r * back, 0, -ship.draft * .62, r * 3.2, r, r * .9, 12, 6, "bulb", "antifouling")
 
 
 def liferafts(m, ship, ts, y, z):
@@ -1229,6 +1231,288 @@ def build_steregushchiy_refined(m, spec):
 
 
 # --------------------------------------------------------------------------------------------
+# 1990: the Soviet capital ships, the frigates of both sides and a fleet oiler. Original
+# recognition geometry at game scale: funnels, masts, launchers and guns where the class has them.
+# --------------------------------------------------------------------------------------------
+
+
+def gun_aft(m, x, y, z, big=False, twin=False):
+    """A gun mount trained aft, for the classes that carry their guns on the quarterdeck."""
+    mark = m.mark()
+    m.gun(0, 0, 0, big=big, twin=twin)
+    for p in m.since(mark):
+        p.rotate((0, 0, 1), math.pi)
+        p.translate((x, y, z))
+
+
+def round_turret(m, x, y, z, scale=1.0, heading=0.0):
+    """The rounded gunhouse of the older automatic mounts, with one barrel."""
+    mark = m.mark()
+    m.cylinder(0, 0, 0, .9 * scale, 2.2 * scale, 12, "barbette", m="naval_paint")
+    m.ellipsoid(0, 0, .9 * scale, 2.9 * scale, 2.2 * scale, 2.0 * scale, 12, 5, "turret", "naval_paint")
+    m.cylinder(0, 1.7 * scale, 1.8 * scale, 8.4 * scale, .26 * scale, 8, "barrel", "x", m="titanium")
+    for p in m.since(mark):
+        if heading:
+            p.rotate((0, 0, 1), heading)
+        p.translate((x, y, z))
+
+
+def director(m, x, y, z, r=1.3):
+    """A fire-control radar on its pedestal: a dish or a radome, read as a ball on a post."""
+    m.cylinder(x, y, z, z + r * .9, r * .45, 8, "pedestal", m="naval_paint")
+    m.sphere(x, y, z + r * 1.5, r)
+
+
+def hatch_field(m, x0, x1, half_width, z, rows, across, round_hatches=False):
+    """Flush missile hatches set in a deck: `rows` fore and aft by `across` athwartships."""
+    dx, dy = (x1 - x0) / rows, 2 * half_width / across
+    for i in range(rows):
+        for j in range(across):
+            cx, cy = x0 + (i + .5) * dx, -half_width + (j + .5) * dy
+            if round_hatches:
+                m.cylinder(cx, cy, z, z + .16, min(dx, dy) * .40, 16, "missile_hatch", m="array_face")
+            else:
+                m.box(cx - dx * .42, cx + dx * .42, cy - dy * .42, cy + dy * .42, z, z + .16, "missile_hatch", "array_face")
+
+
+def kingposts(m, s, t, height, spread=.34):
+    """A pair of replenishment posts joined by a gantry, with a rig run out on each side."""
+    x, d, B = s.x, s.d, s.B
+    for sign in (-1, 1):
+        m.cylinder(x(t), sign * B * spread, d(t), d(t) + height, .55, 8, "kingpost")
+        m.rod((x(t), sign * B * spread, d(t) + height * .64), (x(t) + 5.0, sign * B * .12, d(t) + 3.0), .18, "rig", "naval_paint", 6)
+    m.cbox(x(t), 0, d(t) + height - 1.0, 1.6, B * (2 * spread + .06), 1.3, "gantry")
+
+
+def build_kirov(m, spec):
+    L = spec["length_m"]
+    B, dr, fa, ff = 28.5, 9.1, 7.6, 12.6
+    s = Ship(m, L, B, dr, fa, ff, stations=48, transom=.80, fullness=.50, flare=1.03, bow_power=2.0)
+    x, d = s.x, s.d
+    bulbous_bow(m, s, back=4.4)
+    z0 = d(.53)
+    top = spec["mast_height_m"]
+    # A long clear foredeck of missile hatches, one massive pyramid of superstructure with the
+    # tall mast, a single broad funnel carrying the second mast, and guns and helicopter deck aft.
+    m.cbox(x(.875), 0, d(.875) * 1.12 + 1.5, 6.0, 5.0, 3.0, "metel_launcher")
+    hatch_field(m, x(.725), x(.80), B * .26, d(.76) * 1.12 + .05, 3, 4, round_hatches=True)
+    hatch_field(m, x(.625), x(.715), B * .27, d(.67) * 1.12 + .05, 5, 4)
+    for sign in (-1, 1):
+        m.cylinder(x(.61), sign * B * .30, d(.61), d(.61) + .9, 1.8, 16, "osa_silo")
+        m.cylinder(x(.845), sign * B * .16, d(.845), d(.845) + 1.6, 1.0, 10, "rocket_launcher")
+    m.prism(x(.345), x(.60), -B * .41, B * .41, z0, z0 + 6.4, .8, "deckhouse")
+    m.prism(x(.485), x(.595), -B * .34, B * .34, z0 + 6.4, z0 + 11.6, .7, "bridge")
+    m.prism(x(.495), x(.565), -B * .23, B * .23, z0 + 11.6, z0 + 16.4, .6, "upper_bridge")
+    director(m, x(.582), 0, z0 + 11.6, 2.5)
+    enclosed_mast(m, x(.528), 0, z0 + 16.4, top - 6.0, 9.4, 8.4, 3.6, 3.2, "pyramid_mast")
+    # The two big arrays back to back on the masthead, thick enough to read from abeam.
+    m.cylinder(x(.528), 0, top - 6.0, top - 5.2, .6, 8, "pedestal", m="naval_paint")
+    m.cbox(x(.528) + .9, 0, top - 2.6, 1.6, 10.0, 5.0, "search_array", "array_face")
+    m.cbox(x(.528) - 1.3, 0, top - 3.4, 1.2, 7.4, 3.0, "search_array", "array_face")
+    m.prism(x(.395), x(.468), -B * .22, B * .22, z0 + 6.4, z0 + 15.5, 1.2, "stack_base")
+    m.funnel(x(.437), 0, z0 + 15.5, 3.2, 8.0, 10.0, -.7)
+    enclosed_mast(m, x(.402), 0, z0 + 15.5, top - 12.5, 5.0, 5.0, 2.4, 2.4, "aft_mast")
+    m.cylinder(x(.402), 0, top - 12.5, top - 11.9, .4, 8, "pedestal", m="naval_paint")
+    m.cbox(x(.402), 0, top - 10.8, 1.3, 6.4, 2.2, "search_array", "array_face")
+    m.prism(x(.265), x(.345), -B * .34, B * .34, d(.30), d(.30) + 7.4, .7, "aft_house")
+    m.prism(x(.305), x(.335), -3.2, 3.2, d(.30) + 7.4, d(.30) + 10.4, .5, "director_base")
+    director(m, x(.32), 0, d(.30) + 10.4, 2.4)
+    director(m, x(.283), 0, d(.30) + 7.4, 1.3)
+    m.box(x(.215), x(.265), -B * .22, B * .22, d(.24), d(.24) + 2.6, "gun_deck")
+    gun_aft(m, x(.243), 0, d(.24) + 2.6)
+    gun_aft(m, x(.188), 0, d(.188) * 1.12)
+    for sign in (-1, 1):
+        m.ciws(x(.575), sign * B * .37, z0 + 6.4)
+        m.ciws(x(.555), sign * B * .37, z0 + 6.4)
+        m.ciws(x(.290), sign * B * .30, d(.30) + 7.4)
+        m.ciws(x(.272), sign * B * .30, d(.30) + 7.4)
+        m.boat(x(.455), sign * B * .43, d(.45) + 2.2)
+    helipad(m, x(.075), 0, d(.075) * 1.12 + .12, min(B * .28, L * .04))
+    m.box(x(.135), x(.165), -5.0, 5.0, d(.15) * 1.12 + .02, d(.15) * 1.12 + .12, "lift_outline", "marking_white")
+    m.box(x(.137), x(.163), -4.6, 4.6, d(.15) * 1.12 + .03, d(.15) * 1.12 + .16, "hangar_lift", "deck_non_skid")
+    liferafts(m, s, (.37, .41, .50, .56), B * .42, z0 + 6.6)
+    finish_surface(m, s, spec)
+
+
+def parked_forger(m, L):
+    """Yak-38 on deck: a pointed fuselage, short wings, one fin."""
+    m.fuselage(L, L * .048, nose=.30, tail=.30, taper=.35, segs=10, name="jet")
+    m.wing(L, 7.3, L * .26, L * .08, L * .19, L * .05, .1, thickness=.2, name="jet_wing")
+    m.wing(L, 3.8, L * .12, L * .05, L * .10, -L * .34, .5, thickness=.14, name="jet_stab")
+    m.fin(-L * .26, L * .20, L * .07, L * .17, L * .15, z0=L * .03, name="jet_fin")
+    m.canopy(L * .28, 0, L * .04, L * .15, L * .06, L * .035)
+
+
+def build_kiev(m, spec):
+    L = spec["length_m"]
+    B, dr = 32.0, 9.5
+    fa, ff = 12.6, 14.4
+    s = Ship(m, L, B, dr, fa, ff, stations=48, fullness=.60, transom=.85, bow_power=1.8, flare=1.04)
+    x, d = s.x, s.d
+    bulbous_bow(m, s, r=2.8, back=4.4)
+    z = d(.5) * 1.12 + .3
+    top = spec["mast_height_m"]
+    # Half cruiser, half carrier: a cruiser's armed forecastle, the island to starboard and an
+    # angled flight deck running down the port side from amidships to the stern.
+    deck = [(x(.0), -B * .50), (x(.33), -B * .50), (x(.33), -B * .13), (x(.60), -B * .04), (x(.685), B * .06),
+            (x(.685), B * .60), (x(.60), B * .94), (x(.40), B * .94), (x(.12), B * .66), (x(.0), B * .56)]
+    flattops.slab(m, deck, z - 1.4, z, "flight_deck", "flight_deck")
+    m.prism(x(.37), x(.66), B * .46, B * .92, z - 1.4, z - 7.5, 3.4, "deck_sponson")
+    # The landing strip: edge lines, a dashed centreline and the seven numbered spots.
+    a, b = (x(.035), B * .13), (x(.655), B * .50)
+    for off in (-B * .29, B * .29):
+        m.stripe((a[0], a[1] + off, z + .03), (b[0], b[1] + off * .92, z + .03), .4)
+    for i in range(16):
+        f0, f1 = i / 16, i / 16 + .45 / 16
+        m.stripe((a[0] + (b[0] - a[0]) * f0, a[1] + (b[1] - a[1]) * f0, z + .04),
+                 (a[0] + (b[0] - a[0]) * f1, a[1] + (b[1] - a[1]) * f1, z + .04), .45,
+                 "marking_white" if i % 2 else "marking_yellow")
+    for f in (.10, .24, .38, .52, .66, .80, .93):
+        m.circle(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, z + .05, 6.4, .3)
+    parked_aircraft(m, parked_forger, 16.4, [(x(.10), -B * .30, .25), (x(.17), -B * .30, .25), (x(.24), -B * .30, .25)],
+                    z + 1.3, "airframe_blue")
+    parked_aircraft(m, flattops.parked_helo, 11.3, [(x(.045), -B * .22, .0)], z + 1.6, "airframe_blue")
+    # The island: two tiers, the funnel abaft the bridge, the big air-search array on the mast.
+    yi = -B * .34
+    m.prism(x(.335), x(.625), -B * .53, -B * .15, z, z + 7.6, .6, "island")
+    m.prism(x(.43), x(.605), -B * .50, -B * .19, z + 7.6, z + 13.4, .6, "bridge")
+    m.prism(x(.47), x(.55), -B * .44, -B * .25, z + 13.4, z + 17.6, .5, "upper_bridge")
+    enclosed_mast(m, x(.515), yi, z + 17.6, top - 5.5, 7.0, 6.0, 3.0, 2.6, "pyramid_mast")
+    m.cylinder(x(.515), yi, top - 5.5, top - 4.8, .6, 8, "pedestal", m="naval_paint")
+    m.cbox(x(.515), yi, top - 2.4, 1.8, 9.6, 4.8, "search_array", "array_face")
+    m.funnel(x(.405), yi, z + 7.6, 9.6, 6.6, 9.0, -.8)
+    enclosed_mast(m, x(.362), yi, z + 7.6, z + 17.5, 4.6, 4.6, 2.2, 2.2, "aft_mast")
+    m.cylinder(x(.362), yi, z + 17.5, z + 18.1, .4, 8, "pedestal", m="naval_paint")
+    m.cbox(x(.362), yi, z + 19.2, 1.3, 5.6, 2.2, "search_array", "array_face")
+    director(m, x(.59), yi, z + 13.4, 2.2)
+    director(m, x(.345), yi + 3.4, z + 7.6, 1.9)
+    gun_aft(m, x(.305), yi, z, twin=True)
+    # The cruiser's bow: gun, rocket launcher, the eight big tubes in four pairs, the twin-arm
+    # missile launcher before the bridge.
+    fz = lambda t: d(t) * 1.12
+    m.gun(x(.835), 0, fz(.835), big=False, twin=True)
+    m.cylinder(x(.895), 0, fz(.895), fz(.895) + 1.6, 1.5, 12, "rocket_launcher")
+    m.cbox(x(.895), 0, fz(.895) + 2.2, 4.2, 3.4, 1.0, "launcher_arm")
+    for sign in (-1, 1):
+        for t in (.79, .735):
+            canister_pack(m, x(t), sign * B * .25, fz(t) + .3, 2, 11.5, 1.15, heading=0.0, incline=.22, stack=False)
+        m.cylinder(x(.93), sign * B * .07, fz(.93), fz(.93) + 1.4, .9, 10, "rocket_launcher")
+        m.ciws(x(.70), sign * B * .40, fz(.70))
+        m.ciws(x(.05), sign * B * .47, z)
+    m.cylinder(x(.70), 0, fz(.70), fz(.70) + 2.4, 1.7, 12, "launcher_base")
+    m.cbox(x(.70), 0, fz(.70) + 2.9, 5.0, 4.6, .8, "launcher_arm")
+    for yy in (-1.9, 1.9):
+        m.cylinder(yy, fz(.70) + 3.7, x(.70) - 3.2, x(.70) + 3.4, .34, 8, "missile", "x", m="missile_body")
+    m.cylinder(x(.655), B * .30, fz(.655), fz(.655) + .9, 1.8, 16, "osa_silo")
+    liferafts(m, s, (.20, .28), B * .49, z - 3.0)
+    finish_surface(m, s, spec, railings=False)
+
+
+def build_krivak(m, spec):
+    L = spec["length_m"]
+    B, dr, fa, ff = 14.1, 4.6, 3.7, 7.2
+    s = Ship(m, L, B, dr, fa, ff, stations=40, transom=.72, fullness=.50, flare=1.02, bow_power=2.1)
+    x, d = s.x, s.d
+    top = spec["mast_height_m"]
+    # The blunt four-tube box on a long forecastle, a low bridge with a lattice mast, torpedo
+    # tubes amidships, one wide squat funnel well aft and both guns on the quarterdeck.
+    bz = d(.79) * 1.12
+    m.cbox(x(.79), 0, bz + 1.7, 9.5, 8.6, 3.2, "missile_box")
+    for yy in (-3.1, -1.05, 1.05, 3.1):
+        m.box(x(.79) + 4.75, x(.79) + 4.85, yy - .85, yy + .85, bz + .5, bz + 2.7, "tube_cap", "rubber")
+    m.cylinder(x(.705), 0, d(.705) * 1.12, d(.705) * 1.12 + .8, 1.9, 16, "osa_silo")
+    z0 = d(.56)
+    for sign in (-1, 1):
+        m.cylinder(x(.672), sign * B * .22, z0 + 2.8, z0 + 4.2, .85, 10, "rocket_launcher")
+        canister_pack(m, x(.465), sign * B * .30, d(.465) + .5, 4, 8.2, .30, heading=0.0, incline=0.0, stack=False)
+        m.boat(x(.40), sign * B * .40, d(.40) + 2.0)
+    m.box(x(.50), x(.69), -B * .40, B * .40, z0, z0 + 2.8, "deckhouse")
+    m.box(x(.545), x(.655), -B * .36, B * .36, z0 + 2.8, z0 + 5.6, "bridge")
+    m.box(x(.555), x(.615), -B * .24, B * .24, z0 + 5.6, z0 + 7.4, "flying_bridge")
+    director(m, x(.635), 0, z0 + 5.6, .95)
+    m.lattice_mast(x(.565), 0, z0 + 7.4, top - 1.6, 3.4, 1.1)
+    m.mast(x(.565), 0, z0 + 7.4, top - 1.6, .28)
+    m.cbox(x(.565), 0, top - .7, 1.4, 6.2, 1.5, "search_array", "array_face")
+    m.cbox(x(.565) - 1.5, 0, top - 1.9, 1.0, 4.6, 1.1, "search_array", "array_face")
+    m.box(x(.25), x(.44), -B * .38, B * .38, d(.34), d(.34) + 2.2, "midhouse")
+    m.lattice_mast(x(.425), 0, d(.34) + 2.2, d(.34) + 11.5, 2.6, .9)
+    m.mast(x(.425), 0, d(.34) + 2.2, d(.34) + 11.5, .24)
+    director(m, x(.425), 0, d(.34) + 11.5, 1.0)
+    m.funnel(x(.335), 0, d(.34) + 2.2, 3.4, B * .62, 9.5, -.3)
+    m.cylinder(x(.27), 0, d(.34) + 2.2, d(.34) + 3.0, 1.9, 16, "osa_silo")
+    director(m, x(.245), 0, d(.34) + 2.2, 1.0)
+    m.box(x(.165), x(.225), -B * .30, B * .30, d(.19), d(.19) + 2.2, "gun_deck")
+    gun_aft(m, x(.195), 0, d(.19) + 2.2)
+    gun_aft(m, x(.125), 0, d(.125) * 1.12)
+    m.box(x(0.0) - .2, x(.035), -3.2, 3.2, d(.0) - 3.2, d(.0) - .4, "sonar_door", "deck_non_skid")
+    liferafts(m, s, (.30, .48, .52), B * .39, d(.45) + 2.4)
+    finish_surface(m, s, spec)
+
+
+def build_knox(m, spec):
+    L = spec["length_m"]
+    B, dr, fa, ff = 14.25, 4.6, 4.3, 8.0
+    s = Ship(m, L, B, dr, fa, ff, stations=40, transom=.74, fullness=.52, flare=1.02)
+    x, d = s.x, s.d
+    top = spec["mast_height_m"]
+    bulbous_bow(m, s, r=B * .12, back=4.6)
+    # One gun and the box launcher before the bridge, a single tall mast-and-stack amidships,
+    # a small hangar and flight deck aft with the close-in mount on the fantail.
+    round_turret(m, x(.845), 0, d(.845) * 1.12)
+    box_launcher(m, x(.745), 0, d(.745) * 1.12 + .7, 2, 4, 1.0, 4.6, heading=0.0, incline=.16)
+    m.cylinder(x(.745), 0, d(.745) * 1.12, d(.745) * 1.12 + .8, 1.5, 10, "launcher_base")
+    z0 = d(.56)
+    m.box(x(.29), x(.70), -B * .40, B * .40, z0, z0 + 2.8, "deckhouse")
+    m.box(x(.585), x(.695), -B * .38, B * .38, z0 + 2.8, z0 + 5.6, "bridge_base")
+    m.box(x(.60), x(.69), -B * .36, B * .36, z0 + 5.6, z0 + 8.2, "bridge")
+    director(m, x(.64), 0, z0 + 8.2, 1.2)
+    # The "mack": mast and stack in one tapering tower, radars on platforms off its forward side.
+    m.cylinder(x(.47), 0, z0 + 2.8, top - 4.0, 3.5, 16, "mack", r_top=2.5)
+    m.cylinder(x(.47), 0, top - 4.0, top - 3.9, 2.1, 16, "stack_exhaust", m="rubber")
+    m.cbox(x(.47) + 3.4, 0, top - 8.5, 3.0, 4.0, .3, "radar_platform")
+    m.cbox(x(.47) + 3.6, 0, top - 7.2, .8, 6.4, 2.0, "search_array", "array_face")
+    m.mast(x(.47) + 1.4, 0, top - 4.0, top, .16, 3.4)
+    m.cbox(x(.47) + 1.4, 0, top - 1.6, .5, 2.8, .8, "search_array", "array_face")
+    m.hangar(x(.205), x(.30), B * .86, d(.25), 5.4)
+    for sign in (-1, 1):
+        m.boat(x(.385), sign * B * .40, z0 + 3.0)
+    flight_z = d(.2) * 1.12 + .08
+    m.box(x(.06), x(.205), -B * .36, B * .36, flight_z - .18, flight_z, "flight_deck", "flight_deck")
+    helipad(m, x(.135), 0, flight_z + .03, B * .26)
+    m.ciws(x(.03), 0, d(.03) * 1.12)
+    liferafts(m, s, (.33, .42, .54), B * .41, z0 + 3.0)
+    finish_surface(m, s, spec)
+
+
+def build_chilikin(m, spec):
+    L = spec["length_m"]
+    B, dr, fa, ff = 21.4, 8.6, 5.4, 9.2
+    s = Ship(m, L, B, dr, fa, ff, stations=40, fullness=.72, transom=.78, bow_power=1.7)
+    x, d = s.x, s.d
+    bulbous_bow(m, s, back=4.4)
+    # A tanker's hull with the bridge forward of amidships, a second house and the funnel right
+    # aft, and the replenishment gantries over the cargo deck between them.
+    m.prism(x(.60), x(.71), -B * .42, B * .42, d(.65), d(.65) + 7.6, .5, "accommodation")
+    m.box(x(.615), x(.70), -B * .45, B * .45, d(.65) + 7.6, d(.65) + 10.4, "bridge")
+    m.mast(x(.65), 0, d(.65) + 10.4, spec["mast_height_m"], .36, 6.0)
+    m.cbox(x(.65), 0, spec["mast_height_m"] - 2.0, .8, 3.4, 1.0, "search_array", "array_face")
+    m.prism(x(.06), x(.25), -B * .42, B * .42, d(.15), d(.15) + 7.8, .6, "aft_house")
+    m.box(x(.12), x(.24), -B * .36, B * .36, d(.15) + 7.8, d(.15) + 10.4, "aft_bridge")
+    m.funnel(x(.115), 0, d(.15) + 7.8, 8.6, 5.4, 7.0, -.9)
+    m.mast(x(.215), 0, d(.15) + 10.4, d(.15) + 18.0, .3, 4.5)
+    for t, height in ((.32, 21.0), (.42, 21.0), (.52, 21.0), (.78, 16.0)):
+        kingposts(m, s, t, height)
+        m.box(x(t) - 4.5, x(t) + 4.5, -B * .12, B * .12, d(t), d(t) + 2.4, "pump_house")
+    m.box(x(.26), x(.60), -1.0, 1.0, d(.45), d(.45) + 1.3, "pipe_run", "naval_paint")
+    m.box(x(.86), x(.94), -B * .26, B * .26, d(.90), d(.90) + 2.4, "forecastle_house")
+    m.mast(x(.93), 0, d(.93), d(.93) + 8.0, .26)
+    for sign in (-1, 1):
+        m.boat(x(.19), sign * B * .43, d(.15) + 4.0)
+    liferafts(m, s, (.10, .22, .64), B * .43, d(.15) + 8.0)
+    finish_surface(m, s, spec)
+
+
+# --------------------------------------------------------------------------------------------
 # Registry
 # --------------------------------------------------------------------------------------------
 
@@ -1268,6 +1552,11 @@ BUILDERS = {
     "pla_asbm_df21d": lambda m, s: build_ballistic_battery(m, s, "df21d"),
     "irn_asbm_khalij_fars": lambda m, s: build_ballistic_battery(m, s, "khalij_fars"),
     "irn_drone_site_shahed": build_drone_site,
+    "cw90_kirov": build_kirov,
+    "cw90_kiev": build_kiev,
+    "cw90_krivak": build_krivak,
+    "cw90_knox": build_knox,
+    "cw90_chilikin": build_chilikin,
 }
 BUILDERS.update(aw.BUILDERS)
 BUILDERS.update(flattops.BUILDERS)
