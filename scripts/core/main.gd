@@ -279,7 +279,7 @@ func _ready() -> void:
 	simulation.aviation_manager.aircraft_returning_damaged.connect(func(a: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			var base := a.recovery_base.callsign if a.recovery_base != null else "off-map base"
-			radio.flash("Damaged, returning to %s for repairs" % base, "warn", a))
+			radio.flash("%s, returning to %s for repairs" % ["Mission kill" if a.air_damage == Unit.AirDamage.MISSION_KILL else "Damaged", base], "warn", a))
 	simulation.aviation_manager.aircraft_bingo.connect(func(a: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			# A mission's airframe going home at bingo is the routine of a standing air task, and

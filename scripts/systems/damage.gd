@@ -156,6 +156,117 @@ static func apply(target: Unit, amount: float, kind := "", attacker := "") -> bo
 	return false
 
 
+## --- Aircraft ----------------------------------------------------------------------------------
+## An airframe has no hull to wear down and no damage-control parties. A guided round that hits one
+## is a single draw among three outcomes (apply_air_hit): DAMAGED, flyable with one system
+## degraded; MISSION KILL, weapons or sensors out and good only for getting home; or shot down.
+## The weights follow the weapon's damage against the airframe's strength (its `health`): a big
+## area-defence missile destroys most of what it hits, a short-range one cripples more than it
+## kills, and a small drone does not survive anything. All GAMEPLAY_ESTIMATE.
+
+## apply_air_hit's answer for a destroyed aircraft; its other answers are Unit.AirDamage states.
+const AIR_SHOT_DOWN := -1
+## The chance a hit destroys a sound airframe: AIR_KILL_AT_PARITY where the weapon's damage equals
+## the airframe's strength, AIR_KILL_SLOPE more for each further multiple of it, kept within
+## AIR_KILL_RANGE.
+const AIR_KILL_AT_PARITY := 0.4
+const AIR_KILL_SLOPE := 0.4
+const AIR_KILL_RANGE := Vector2(0.15, 0.85)
+## Of the hits that do not destroy it, the share that are mission kills, on the same scale.
+const AIR_MISSION_KILL_AT_PARITY := 0.5
+const AIR_MISSION_KILL_SLOPE := 0.3
+const AIR_MISSION_KILL_RANGE := Vector2(0.3, 0.8)
+## An airframe already hit has less left to lose: this much more chance of being destroyed by the
+## next pass, and never less than a mission kill from it.
+const AIR_KILL_MORE_DAMAGED := 0.2
+const AIR_KILL_MORE_MISSION_KILLED := 0.4
+## The strength an airframe shows in each state, for the read-outs and the other side's assessment,
+## and where gunfire's wearing-down crosses into each (grade_air_health).
+const AIR_HEALTH_DAMAGED := 0.65
+const AIR_HEALTH_MISSION_KILL := 0.3
+const AIR_HEALTH_HIT_AGAIN := 0.15
+## DAMAGED leaves one system of the three somewhere in this band. MISSION KILL puts the weapons or
+## the sensors out and leaves the engines at AIR_MISSION_KILL_PROPULSION.
+const AIR_DAMAGED_SYSTEM := Vector2(0.5, 0.8)
+const AIR_MISSION_KILL_PROPULSION := 0.7
+const AIR_MISSION_KILL_SENSORS := 0.1
+
+
+## The odds of each outcome for a guided round's hit on this aircraft as it now is:
+## {shot_down, mission_kill, damaged}, summing to one.
+static func air_hit_odds(target: Unit, spec: WeaponSpec) -> Dictionary:
+	if target.spec.air_class() == "small":
+		return {"shot_down": 1.0, "mission_kill": 0.0, "damaged": 0.0}
+	var weight := spec.damage / maxf(target.spec.health, 1.0) - 1.0
+	var down := clampf(AIR_KILL_AT_PARITY + AIR_KILL_SLOPE * weight, AIR_KILL_RANGE.x, AIR_KILL_RANGE.y)
+	var crippled := clampf(AIR_MISSION_KILL_AT_PARITY + AIR_MISSION_KILL_SLOPE * weight, AIR_MISSION_KILL_RANGE.x, AIR_MISSION_KILL_RANGE.y)
+	match target.air_damage:
+		Unit.AirDamage.DAMAGED:
+			down = minf(down + AIR_KILL_MORE_DAMAGED, 0.95)
+			crippled = 1.0
+		Unit.AirDamage.MISSION_KILL:
+			down = minf(down + AIR_KILL_MORE_MISSION_KILLED, 0.95)
+			crippled = 1.0
+	return {"shot_down": down, "mission_kill": (1.0 - down) * crippled, "damaged": (1.0 - down) * (1.0 - crippled)}
+
+
+## One guided round's hit on an aircraft: draws the outcome (air_hit_odds), applies it and returns
+## it: AIR_SHOT_DOWN, or the Unit.AirDamage state the aircraft is left in.
+static func apply_air_hit(target: Unit, spec: WeaponSpec, attacker := "") -> int:
+	if not target.alive:
+		return AIR_SHOT_DOWN
+	if attacker != "":
+		target.last_attacker = attacker
+	var odds := air_hit_odds(target, spec)
+	var draw := rng.randf()
+	if draw < float(odds["shot_down"]):
+		_sink(target)
+		return AIR_SHOT_DOWN
+	var full := maxf(target.spec.health, 1.0)
+	if draw < float(odds["shot_down"]) + float(odds["mission_kill"]):
+		# Hit again as a mission kill, it loses whichever of the two it still had.
+		var again := target.air_damage == Unit.AirDamage.MISSION_KILL
+		var weapons_out := again or rng.randf() < 0.5
+		var sensors_out := again or not weapons_out
+		if weapons_out:
+			target.components["weapons"] = 0.0
+		if sensors_out:
+			target.components["sensors"] = minf(target.component("sensors"), AIR_MISSION_KILL_SENSORS)
+		target.components["propulsion"] = minf(target.component("propulsion"), AIR_MISSION_KILL_PROPULSION)
+		target.health = minf(target.health, full * (AIR_HEALTH_HIT_AGAIN if again else AIR_HEALTH_MISSION_KILL))
+		target.air_damage = Unit.AirDamage.MISSION_KILL
+	else:
+		var which: String = Unit.COMPONENTS[rng.randi() % Unit.COMPONENTS.size()]
+		target.components[which] = minf(target.component(which), rng.randf_range(AIR_DAMAGED_SYSTEM.x, AIR_DAMAGED_SYSTEM.y))
+		target.health = minf(target.health, full * AIR_HEALTH_DAMAGED)
+		target.air_damage = Unit.AirDamage.DAMAGED
+	target.ordered_speed_kn = minf(target.ordered_speed_kn, target.effective_max_speed())
+	return target.air_damage
+
+
+## Gunfire and close-in bursts still wear an airframe down a shell at a time (apply). This raises
+## its state to match once the strength left crosses the line for each; it never lowers it.
+static func grade_air_health(target: Unit) -> void:
+	var left := health_fraction(target)
+	var state := Unit.AirDamage.NONE
+	if left <= AIR_HEALTH_MISSION_KILL:
+		state = Unit.AirDamage.MISSION_KILL
+	elif left <= AIR_HEALTH_DAMAGED:
+		state = Unit.AirDamage.DAMAGED
+	if state > target.air_damage:
+		target.air_damage = state
+
+
+## An aircraft's state in words, for the read-outs and the radio.
+static func air_damage_text(u: Unit) -> String:
+	match u.air_damage:
+		Unit.AirDamage.DAMAGED:
+			return "DAMAGED"
+		Unit.AirDamage.MISSION_KILL:
+			return "MISSION KILL"
+	return ""
+
+
 static func _start_casualties(target: Unit, fraction: float, kind: String) -> void:
 	var started := false
 	# A submarine has little to burn outside a pressure hull that is already flooding.
@@ -215,6 +326,8 @@ static func fire_out_of_control(u: Unit, units: Array = []) -> bool:
 static func condition_text(u: Unit) -> String:
 	if not u.alive:
 		return "DESTROYED"
+	if u.is_aircraft() and u.air_damage != Unit.AirDamage.NONE:
+		return air_damage_text(u)
 	var f := health_fraction(u)
 	if f > 0.85:
 		return "OPERATIONAL"

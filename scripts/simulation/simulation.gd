@@ -367,6 +367,8 @@ func _step(dt: float) -> void:
 	while _defence_accum >= DEFENCE_DT - 1e-6:
 		_defence_accum -= DEFENCE_DT
 		DefensiveResponse.run_cycle(unit_manager, threat_manager, weapon_manager)
+		# Every aircraft in the air, on every side, breaks from a round it is warned of.
+		air_mission_manager.report_breaks(DefensiveResponse.run_air_cycle(unit_manager, threat_manager))
 		AirDefence.run_cycle(unit_manager, threat_manager, weapon_manager, SimClock.sim_time, [player_faction])
 		# The sides with no AI commander (the player's): their ships on Weapons Free answer hostile
 		# aircraft in their envelope. An AI side does this through its own controller.

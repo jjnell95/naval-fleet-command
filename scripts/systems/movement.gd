@@ -314,6 +314,8 @@ static func _step_altitude(u: Unit, dt: float) -> void:
 		u.altitude_m = 0.0
 		return
 	var target := clampf(u.ordered_altitude_m, 0.0, u.spec.max_altitude_m)
+	if u.evasion_remaining_s > 0.0 and u.evasion_altitude_m >= 0.0:
+		target = minf(target, u.evasion_altitude_m)  # a break is flown downhill; the ordered height returns with the route
 	var ground := terrain_under(u)
 	if ground > 0.0:
 		var clearance := TERRAIN_CLEARANCE_ROTARY_M if u.spec.can_hover else TERRAIN_CLEARANCE_FIXED_WING_M

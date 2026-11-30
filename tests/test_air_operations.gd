@@ -27,9 +27,11 @@ func test_a_damaged_flight_returns_for_repairs_and_finishes_turnaround_before_fl
 	var reports: Array[Unit] = []
 	sim.aviation_manager.aircraft_returning_damaged.connect(func(a: Unit) -> void: reports.append(a))
 	plane.health = plane.spec.health * 0.9
+	Damage.grade_air_health(plane)
 	sim.weapon_manager.aircraft_damaged.emit(plane)
-	assert_true(not plane.returning and reports.is_empty(), "a light hit lets the crew continue the circuit")
-	plane.health = plane.spec.health * 0.3
+	assert_true(not plane.returning and reports.is_empty(), "a nick from gunfire lets the crew continue the circuit")
+	plane.health = plane.spec.health * Damage.AIR_HEALTH_DAMAGED
+	plane.air_damage = Unit.AirDamage.DAMAGED
 	plane.components["propulsion"] = 0.5
 	sim.weapon_manager.aircraft_damaged.emit(plane)
 	assert_true(plane.returning and plane.recovery_base == field, "the crew reserves a compatible field")
@@ -41,10 +43,16 @@ func test_a_damaged_flight_returns_for_repairs_and_finishes_turnaround_before_fl
 			break
 	assert_eq(plane.flight_state, Unit.FlightState.TURNAROUND)
 	assert_true(plane.health < plane.spec.health, "repairs require time at the base")
+	var deck := AviationManager.turnaround_for(plane, field)
+	assert_true(plane.state_timer_s > deck + AviationManager.AIR_REPAIR_DAMAGED_S - 120.0, "a damaged airframe's repair is on top of its turnaround: %.0f s" % plane.state_timer_s)
+	SimClock.advance(deck + 2.0)
+	assert_true(not plane.ready_to_launch(), "an ordinary turnaround does not mend it")
+	assert_eq(plane.air_damage, Unit.AirDamage.DAMAGED)
 	SimClock.advance(plane.state_timer_s + 2.0)
 	assert_true(plane.ready_to_launch())
 	assert_eq(plane.health, plane.spec.health)
 	assert_eq(plane.component("propulsion"), 1.0)
+	assert_eq(plane.air_damage, Unit.AirDamage.NONE)
 	sim.free()
 
 

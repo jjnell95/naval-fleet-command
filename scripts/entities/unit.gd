@@ -211,6 +211,27 @@ var countermeasure_reload_s := 0.0
 var evasion_remaining_s := 0.0
 var evasion_course_deg := 0.0
 var evasion_start_heading_deg := 0.0
+## Seconds the evasion now running has been flown, across renewals: a defence counts for nothing
+## in its first moments (DefensiveResponse.evasion_factor).
+var evasion_elapsed_s := 0.0
+## An aircraft's evasion: "beam" (the round held abeam) or "away" (run from it), the height it
+## descends to while the evasion lasts (negative: none), the round it is flown against, and whether
+## the automatic defence (DefensiveResponse.run_air_cycle) or an order started it.
+var evasion_mode := ""
+var evasion_altitude_m := -1.0
+var evasion_threat_id := -1
+var evasion_automatic := false
+## An aircraft defends itself when it is warned of a round coming at it: turns away or puts the
+## round on the beam, descends, and takes up its task again when nothing is inbound
+## (DefensiveResponse.run_air_cycle). Off, it presses on regardless until ordered to evade.
+var auto_evade := true
+## What guided rounds have done to an airframe so far (Damage.apply_air_hit): the state decides
+## what still works and how long the repair takes at turnaround. A destroyed aircraft is not alive.
+enum AirDamage { NONE, DAMAGED, MISSION_KILL }
+var air_damage: AirDamage = AirDamage.NONE
+## Rounds that reach an aircraft before this time belong to the pass that has already been
+## resolved against it: a salvo is one pass, with one outcome (WeaponManager._resolve_impact).
+var air_pass_until_s := -1.0
 var formation_speed_cap_kn := INF
 var torpedo_decoys := 0  # expendable acoustic decoys left
 var patrol_route: Array[Vector2] = []  # standing orders from the scenario, used by the AI
@@ -371,6 +392,21 @@ func sensor_efficiency() -> float:
 ## Below this the launchers and directors are too badly knocked about to fire.
 func can_fire() -> bool:
 	return component("weapons") > 0.25
+
+
+## Flying the break its own crew started against a round still inbound, as against one ordered.
+func defending_automatically() -> bool:
+	return evasion_remaining_s > 0.0 and evasion_automatic and auto_evade and is_aircraft()
+
+
+## The evasion is over: the steering, speed and height go back to what was ordered.
+func end_evasion() -> void:
+	evasion_remaining_s = 0.0
+	evasion_elapsed_s = 0.0
+	evasion_mode = ""
+	evasion_altitude_m = -1.0
+	evasion_threat_id = -1
+	evasion_automatic = false
 
 
 func magazine_count(weapon_id: String) -> int:
@@ -664,12 +700,17 @@ func apply_order(order: Order) -> void:
 			clear_station()
 		elif order.type == Order.Type.BREAK_FORMATION and station_kind == "formation":
 			clear_station()
-	if order.type in [Order.Type.MOVE, Order.Type.SET_COURSE, Order.Type.SET_SPEED, Order.Type.STOP, Order.Type.PATROL, Order.Type.INVESTIGATE, Order.Type.ATTACK]:
-		evasion_remaining_s = 0.0
+	# A new instruction from the commander ends an evasion he ordered. The crew's own steering (an
+	# air mission's intercept, a return to station) never does, and nothing ends the defence an
+	# aircraft is flying by itself against a round still coming: the instruction is taken and
+	# flown when the round is dealt with. The switch (SET_AUTO_EVADE) is how it is told to press on.
+	if order.type in [Order.Type.MOVE, Order.Type.SET_COURSE, Order.Type.SET_SPEED, Order.Type.STOP, Order.Type.PATROL, Order.Type.INVESTIGATE, Order.Type.ATTACK] \
+			and order.origin != "crew" and not defending_automatically():
+		end_evasion()
 	# The commander's return ends an evasion; the crew's own return lets the turn-away run its
 	# course and takes up the station after it, as RESUME PLAN would.
-	if order.type == Order.Type.RETURN_TO_STATION and order.origin != "crew":
-		evasion_remaining_s = 0.0
+	if order.type == Order.Type.RETURN_TO_STATION and order.origin != "crew" and not defending_automatically():
+		end_evasion()
 	# A task leaves the circuit when it takes the steering: an investigation at once, an attack
 	# only when it has to close, which UnitManager decides.
 	if order.type in [Order.Type.MOVE, Order.Type.SET_COURSE, Order.Type.STOP, Order.Type.CLEAR_WAYPOINTS, Order.Type.FORM_UP, Order.Type.BREAK_FORMATION, Order.Type.RETURN_TO_STATION]:
@@ -785,12 +826,16 @@ func apply_order(order: Order) -> void:
 			defence_policy = order.defence_policy
 		Order.Type.SET_AUTO_COUNTERMEASURES:
 			auto_countermeasures = order.automatic
+		Order.Type.SET_AUTO_EVADE:
+			auto_evade = order.automatic
+			if not auto_evade and evasion_automatic:
+				end_evasion()  # press on: the break it was flying on its own ends with the order
 		Order.Type.SET_AIR_DEFENCE_MODE:
 			auto_air_defence = order.automatic
 		Order.Type.INTERCEPT:
 			pass  # Simulation clears the rounds with the threat picture it owns.
 		Order.Type.RESUME_PLAN:
-			evasion_remaining_s = 0.0
+			end_evasion()
 		Order.Type.CANCEL_FIRE:
 			# Cancelling fire on the contact under attack ends the attack too; otherwise the task
 			# would simply fire again after its assessment. Rounds already away continue.
