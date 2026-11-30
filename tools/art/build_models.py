@@ -3,6 +3,7 @@
 
     python3 tools/art/build_models.py                 # every id in data/theatres_2027_manifest.json
     python3 tools/art/build_models.py pla_ddg_type055 pla_yj18
+    python3 tools/art/build_models.py --sidecar       # complete render_manifest.json, build nothing
 
 Each platform in data/platforms and weapon in data/weapons named in the manifest gets an
 original, stylised recognition model built from primitives (tools/art/artkit.py), sized from
@@ -28,6 +29,7 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from artkit import Model, split_hull_materials, SMOOTH  # noqa: E402
+from compose_renders import limit_plan_import  # noqa: E402
 import build_air_weapons as aw  # noqa: E402
 import build_flattops as flattops  # noqa: E402
 import build_air_subs as air_subs  # noqa: E402
@@ -46,6 +48,9 @@ SIDECAR = HERE / "render_manifest.json"
 NEW_RECORDS = DATA / "theatres_2027_manifest.json"
 COPIES = {"jasdf_fighter_f35b": "rn_fighter_f35b", "irn_ssk_kilo_877ekm": "rfn_ssk_kilo_877"}
 TRIANGLE_BUDGET = 25000
+HULL_DOMAINS = ("surface", "subsurface")
+# A surface hull's paint is split at the waterline, so the top of this material is the waterline.
+WATERLINE_MATERIAL = "antifouling"
 
 
 # --------------------------------------------------------------------------------------------
@@ -1301,7 +1306,9 @@ def build_one(sid, spec, is_weapon):
     else:
         builder = BUILDERS.get(sid)
         if builder is None:
-            raise KeyError("no builder for " + sid)
+            raise KeyError("no builder for %s: a platform needs a row in COPIES (reuse a donor's model "
+                           "and renders), a row in a class table such as build_air_subs.SUBS, or a "
+                           "builder function registered in BUILDERS" % sid)
         builder(m, spec)
     MODELS.mkdir(parents=True, exist_ok=True)
     info = m.export(str(MODELS / (sid + ".glb")))
@@ -1338,6 +1345,8 @@ def copy_asset(sid, donor, specs, sidecar, rows):
         s = art / ("%s_%s.png" % (donor, view))
         if s.exists():
             shutil.copyfile(s, art / ("%s_%s.png" % (sid, view)))
+            if view == "plan":
+                limit_plan_import(str(art / ("%s_plan.png" % sid)))
     donor_rows = [r for r in load_json(MODELS / "manifest.json", []) if r["id"] == donor]
     triangles = donor_rows[0]["triangles"] if donor_rows else 0
     rows.append({"id": sid, "kind": kind, "triangles": triangles})
@@ -1352,14 +1361,74 @@ def copy_asset(sid, donor, specs, sidecar, rows):
     print("COPY  %-28s from %s" % (sid, donor), flush=True)
 
 
+def model_waterline_y(sid):
+    """The waterline of a finished surface-hull model, in the GLB's own frame: the top of its
+    antifouling paint. This is what a build records, so a model that came from the Blender
+    pipeline (no builder here to ask) gets the same row a rebuilt one would."""
+    import trimesh
+    scene = trimesh.load(str(MODELS / (sid + ".glb")))
+    top = None
+    for node in scene.graph.nodes_geometry:
+        transform, name = scene.graph[node]
+        mesh = scene.geometry[name]
+        if getattr(mesh.visual.material, "name", "") != WATERLINE_MATERIAL:
+            continue
+        y = float(trimesh.transform_points(mesh.vertices, transform)[:, 1].max())
+        top = y if top is None else max(top, y)
+    return top
+
+
+def complete_sidecar(specs, weapons, sidecar):
+    """Give every model on disk the row render_assets.gd needs, without building anything.
+
+    A render-only run reads the sidecar for the model's kind, domain and, for a hull, the
+    waterline the profile is cut at. Rows written by a build are kept as they are; a missing row
+    is filled from the spec, and a surface hull's waterline is measured from the model. Returns
+    (rows added or completed, problems)."""
+    changed, problems = [], []
+    for sid in sorted(set(specs) | set(weapons)):
+        if not (MODELS / (sid + ".glb")).exists():
+            continue  # no model yet: the build writes the row
+        entry = dict(sidecar.get(sid, {}))
+        before = dict(entry)
+        entry["kind"] = "platform" if sid in specs else "weapon"
+        if sid in specs:
+            entry["domain"] = specs[sid]["domain"]
+            if entry["domain"] in HULL_DOMAINS and "waterline_y" not in entry:
+                # A boat's waterline is a builder's decision (she rides with her casing awash), so
+                # only a build can give it; a ship's is where her paint changes.
+                measured = model_waterline_y(sid) if entry["domain"] == "surface" else None
+                if measured is None:
+                    problems.append("%s: no waterline can be measured; build it with build_models.py %s" % (sid, sid))
+                    continue
+                entry["waterline_y"] = round(measured, 4)
+        if entry != before:
+            sidecar[sid] = entry
+            changed.append(sid)
+    for sid in sorted(set(sidecar) - set(specs) - set(weapons)):
+        problems.append("%s: sidecar row for an id that is no longer in data/" % sid)
+    return changed, problems
+
+
+def write_sidecar(sidecar):
+    SIDECAR.write_text(json.dumps(dict(sorted(sidecar.items())), indent=1) + "\n")
+
+
 def main(argv):
     wanted = [a for a in argv if not a.startswith("--")]
     specs = platform_specs()
     weapons = weapon_specs()
+    sidecar = load_json(SIDECAR, {})
+    if "--sidecar" in argv:
+        changed, problems = complete_sidecar(specs, weapons, sidecar)
+        write_sidecar(sidecar)
+        for line in problems:
+            print("SIDECAR", line, flush=True)
+        print("SIDECAR COMPLETE %d rows, %d added or completed, %d problems" % (len(sidecar), len(changed), len(problems)))
+        return 1 if problems else 0
     if not wanted:
         manifest = load_json(NEW_RECORDS, {})
         wanted = list(manifest.get("platforms", [])) + list(manifest.get("weapons", []))
-    sidecar = load_json(SIDECAR, {})
     rows = []
     failures = []
     for sid in wanted:
@@ -1372,7 +1441,8 @@ def main(argv):
             elif sid in specs:
                 row, entry = build_one(sid, specs[sid], False)
             else:
-                raise KeyError("unknown id " + sid)
+                raise KeyError("unknown id %s: no platform or weapon spec of that id under data/ "
+                               "(run tools/scenarios/rebuild_all.py first)" % sid)
             rows.append(row)
             sidecar[sid] = entry
         except Exception as exc:  # keep going, report at the end
@@ -1380,7 +1450,7 @@ def main(argv):
             print("FAILED", sid, repr(exc), flush=True)
     if rows:
         write_manifest(rows)
-        SIDECAR.write_text(json.dumps(dict(sorted(sidecar.items())), indent=1) + "\n")
+        write_sidecar(sidecar)
     print("BUILD COMPLETE %d models, %d failures" % (len(rows), len(failures)))
     return 1 if failures else 0
 

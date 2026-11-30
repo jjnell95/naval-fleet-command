@@ -426,7 +426,8 @@ def submarine(m, spec):
     sid, L = spec["id"], spec["length_m"]
     beam, sx, sl, sh, planes, tail, propulsor = SUBS[sid]
     R = beam / 2
-    diesel = any(k in sid for k in ("kilo", "gotland", "type039", "taigei", "ghadir"))
+    # A conventional boat (the category test_submarine_power.gd holds to a battery) wears a casing.
+    diesel = any(k in spec["category"] for k in ("diesel", "midget"))
     # A tangent-rounded sonar bow and tapered afterbody, not a spindle with a pointed bow.
     stations = [(-.485, .13), (-.46, .21), (-.42, .43), (-.36, .72),
                 (-.28, .94), (-.19, 1), (.20, 1), (.30, 1), (.36, .97),
