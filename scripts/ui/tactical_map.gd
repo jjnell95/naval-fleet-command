@@ -2406,6 +2406,8 @@ static func objective_marks(victory: Array, loss: Array) -> Array:
 		elif o.kind == MissionObjective.Kind.HOLD_AREA:
 			text = "HOLD STATION" if o.unlocked else "LATER HOLD AREA"
 			rank = 1 if o.unlocked else 3
+		if not o.chart_label.is_empty():
+			text = o.chart_label if rank == 2 else "%s · %s" % [text, o.chart_label]
 		var key := "%.3f,%.3f,%.3f" % [o.center.x, o.center.y, o.radius_nm]
 		if not marks.has(key) or rank < int(marks[key]["rank"]):
 			marks[key] = {"center": o.center, "radius_nm": o.radius_nm, "text": text, "rank": rank}

@@ -37,6 +37,7 @@ const TRAINING_TASKS := ["manual_defence", "manual_intercept", "defence_resolved
 var id := ""
 var kind: Kind = Kind.UNKNOWN
 var text := ""
+var chart_label := ""
 var faction := ""
 ## Optional responsibility filter on UNIT_LOST. Empty retains the original any-cause behavior.
 ## Damage preserves the firing faction through a later fire/flooding loss.
@@ -83,6 +84,7 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 	if o.kind == Kind.UNKNOWN:
 		push_error("MissionObjective: unknown type '%s'" % d.get("type", ""))
 	o.text = d.get("text", "")
+	o.chart_label = str(d.get("chart_label", "")).strip_edges()
 	o.faction = d.get("faction", "")
 	o.caused_by = str(d.get("caused_by", ""))
 	for c in d.get("callsigns", []):
