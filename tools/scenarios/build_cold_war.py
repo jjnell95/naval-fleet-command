@@ -69,7 +69,7 @@ SHORT_NAMES = {
     "fort": "SA-N-6", "harpoon": "Harpoon", "kh22": "Kh-22", "kinzhal": "SA-N-9",
     "mk45": "Mk 45", "mk46": "Mk 46", "mk48": "Mk 48", "mk75": "Mk 75",
     "moskit": "Moskit", "osa_m": "SA-N-4", "p120": "SS-N-9", "p500": "Bazalt",
-    "phalanx": "Phalanx", "rastrub": "SS-N-14", "sea_sparrow": "Sea Sparrow", "set65": "SET-65",
+    "phalanx": "Phalanx", "r73": "R-73", "rastrub": "SS-N-14", "sea_sparrow": "Sea Sparrow", "set65": "SET-65",
     "shtil": "SA-N-7", "sm1mr": "SM-1MR", "sm2mr": "SM-2MR", "test71": "TEST-71M",
 }
 
@@ -104,6 +104,7 @@ FLIGHT = {
     "p120": dict(signature=.20, turn=14.0), "moskit": dict(signature=.25, turn=12.0, hard=1.65),
     "p500": dict(signature=.60, turn=10.0, hard=1.55), "kh22": dict(signature=.55, turn=8.0, hard=1.6),
     "aim54a": dict(signature=.10, turn=40.0), "aim9m": dict(signature=.03, turn=55.0),
+    "r73": dict(signature=.03, turn=65.0),
     "sm1mr": dict(signature=.15, turn=55.0, ceiling=20000.0, height=6000.0),
     "sm2mr": dict(signature=.15, turn=60.0, ceiling=24000.0, height=8000.0),
     "shtil": dict(signature=.15, turn=55.0, ceiling=15000.0, height=6000.0),
@@ -187,6 +188,7 @@ def airframe(health, signature, turn, accel, cruise_m, ceiling_m, climb, decoys)
 #   decoys: chaff and flare programmes, eight for a tactical jet, fewer for the rest.
 AIRFRAMES = {
     "f14a": airframe(30, .85, 6.5, 6, 9000, 16000, 35, 8),
+    "su27": airframe(30, .80, 7.5, 7, 9000, 18000, 45, 8),
     "a6e": airframe(30, .75, 5.5, 4, 6000, 12500, 25, 8),
     "e2c": airframe(35, .90, 4, 2, 7500, 11000, 15, 6),
     "s3a": airframe(28, .70, 5, 3, 2500, 10500, 18, 6),
@@ -245,6 +247,9 @@ def catalogue():
     # Viking's and the Hawkeye's: an attack radar that finds a cruiser, not an AEW set.
     radar("apq156", "AN/APQ-156 TRAM attack radar", 80, 40)
     radar("awg9", "AN/AWG-9 Tomcat radar", 50, 130, 1.0)
+    # The Su-27's N001. Public descriptions give it a far shorter reach against a fighter than the
+    # AWG-9 (DATA_SOURCES.md); the figures are GAMEPLAY_ESTIMATE on the AWG-9's scale.
+    radar("n001", "N001 Myech / Slot Back fighter radar", 30, 70)
     radar("fregat", "Fregat / Top Plate search radar", 32, 130)
     radar("mr320", "MR-320 Topaz / Strut Pair radar", 30, 55)
     radar("pn_a", "PNA Down Beat bomber radar", 160, 80)
@@ -265,6 +270,7 @@ def catalogue():
     sonar("vgs3", "VGS-3 Ros-V dipping sonar", 12, 9, 90, True)
     for key, name in [("slq32", "AN/SLQ-32(V) electronic support"),
                       ("alr45", "AN/ALR-45/50 aircraft warning suite"),
+                      ("spo15", "SPO-15 Beryoza aircraft warning receiver"),
                       ("soviet_esm", "Soviet passive ESM (period abstraction)")]:
         resource("sensors", key, dict(display_name=name, kind="esm", emits=False,
                  range_surface_nm=0.0, range_air_nm=0.0, esm_gain=1.65, classify_rate=.65))
@@ -297,6 +303,11 @@ def catalogue():
            guidance="inertial_active", base_pk=.52, min_range_nm=3.0, altitude_m=10000.0, midcourse_updates=True)
     weapon("aim9m", "AIM-9M Sidewinder", "aam", ["air"], 8, 1600, 34,
            guidance="infrared_homing", base_pk=.65, min_range_nm=.5, altitude_m=6000.0)
+    # The Soviet short-range missile, a little longer-legged and more agile than the Sidewinder of
+    # its day and with a smaller warhead (published figures in DATA_SOURCES.md; the values here are
+    # GAMEPLAY_ESTIMATE beside the AIM-9M's).
+    weapon("r73", "R-73 / AA-11 Archer", "aam", ["air"], 10, 1650, 32,
+           guidance="infrared_homing", base_pk=.66, min_range_nm=.3, altitude_m=6000.0)
     # Shells are on the missiles' damage scale: a 5-inch round is a sixteenth of a Harpoon, so a gun
     # action is decided by weight of fire over minutes, not by the first few hits. Every one of
     # these mounts is dual-purpose: it may be laid on a contact ashore or on an aircraft, where
@@ -421,6 +432,15 @@ def catalogue():
              cruise_speed_kn=480.0,patrol_speed_kn=390.0,transit_speed_kn=480.0,dash_speed_kn=700.0,
              recognition_note="From above, broad triangular wing roots meet the swept wings. From behind, the twin exhausts sit far apart beneath the two tail fins.",
              service_note="F-14A+ was renamed F-14B after 1990. AWG-9, four AIM-54A and two AIM-9M. The normal Sparrow stations are deliberately empty because continuous semi-active AAM illumination is not modelled. No AMRAAM or active-homing Sparrow substitute.")
+    # The Soviet fighter of the period, land-based with the air-defence and frontal regiments. It
+    # flies with the four short-range stations filled; the six R-27 stations stay empty until the
+    # catalogue has that missile (the Tomcat's Sparrow stations are empty for the same reason).
+    aircraft("su27","Su-27 Flanker-B","Su-27","USSR","fighter",["n001","spo15"],
+             {"r73":4},1350,launch_requirement="runway",length_m=21.9,
+             endurance_s=9600.0,role="Air defence interception / raid escort",
+             cruise_speed_kn=490.0,patrol_speed_kn=400.0,transit_speed_kn=490.0,dash_speed_kn=720.0,
+             recognition_note="From above, the wing blends into a long forebody and a short tail boom shows between two widely spaced engines. From the side, twin upright fins stand outboard of the engines, not canted like the Tomcat's neighbours on deck.",
+             service_note="Su-27 (Flanker-B) single-seat interceptor with N001 radar and four R-73. Land-based: no carrier variant, no in-flight refuelling probe. The R-27 medium-range missile is not in the catalogue yet, so those stations are empty; the infrared search-and-track set is not modelled.")
     aircraft("e2c","E-2C Hawkeye","E-2C","USA","airborne early warning",["aps125","alr45"],{},
              320,launch_requirement="catobar",length_m=17.6,
              endurance_s=18000.0,role="Airborne radar picture / early warning",

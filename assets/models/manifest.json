@@ -270,6 +270,11 @@
     "triangles": 852
   },
   {
+    "id": "cw90_r73",
+    "kind": "weapon",
+    "triangles": 1056
+  },
+  {
     "id": "cw90_rastrub",
     "kind": "weapon",
     "triangles": 1376
@@ -328,6 +333,11 @@
     "id": "cw90_spruance",
     "kind": "platform",
     "triangles": 13284
+  },
+  {
+    "id": "cw90_su27",
+    "kind": "platform",
+    "triangles": 3238
   },
   {
     "id": "cw90_test71",

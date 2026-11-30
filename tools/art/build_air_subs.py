@@ -510,6 +510,7 @@ BUILDERS.update({
     "usn_fighter_fa18f": partial(twin_fighter, kind="hornet", twin=True),
     "usn_ea_ea18g": partial(twin_fighter, kind="growler", twin=True),
     "cw90_f14a": partial(twin_fighter, kind="tomcat", twin=True),
+    "cw90_su27": partial(twin_fighter, kind="flanker"),
     "rfn_fighter_su35s": partial(twin_fighter, kind="flanker"),
     "rfn_strike_su30sm": partial(twin_fighter, kind="flanker", twin=True, canards=True),
     "pla_fighter_j15": partial(twin_fighter, kind="flanker", canards=True),

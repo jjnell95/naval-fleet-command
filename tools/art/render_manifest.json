@@ -188,6 +188,9 @@
  "cw90_phalanx": {
   "kind": "weapon"
  },
+ "cw90_r73": {
+  "kind": "weapon"
+ },
  "cw90_rastrub": {
   "kind": "weapon"
  },
@@ -233,6 +236,11 @@
   "kind": "platform",
   "domain": "surface",
   "waterline_y": -0.6928
+ },
+ "cw90_su27": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-10-02"
  },
  "cw90_test71": {
   "kind": "weapon"
