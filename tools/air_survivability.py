@@ -73,6 +73,11 @@ THRESHOLDS = {
     'large': [('subject_lost', 0.50, 1.0)],
     'airraid': [('lost_of_all', 0.25, 0.80), ('spent_per_aircraft', 0.0, 9.0)],
     'raid': [('asm_hit', 0.05, 0.16)],
+    # The defending side's aircraft in play. The raiders' losses are left unpinned: they press in
+    # until they are dead, before this model and after it.
+    'aegis_bastion': [('blue_share_lost', 0.0, 0.20)],
+    'taiwan_strait': [('blue_share_lost', 0.0, 0.35)],
+    'tartus': [('blue_share_lost', 0.0, 0.25)],
 }
 
 # What the model was built to: case -> (metric, comparison, value, words). Printed with the result;
