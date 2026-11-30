@@ -11,6 +11,9 @@ var weapon_manager: WeaponManager
 signal casualty_event(unit: Unit, event: String)
 ## An operation event's message for the player's side (OperationDirector).
 signal operation_message(message: String)
+## An aircraft that is on no air mission has broken from a round coming at it
+## (DefensiveResponse.run_air_cycle); a mission's aircraft is reported by its mission.
+signal aircraft_breaking(aircraft: Unit)
 ## The scenario's events: reinforcements, contact reports, tasking changes, enemy decisions.
 var director: OperationDirector
 ## Event id -> sim time it fired. The director's record, under the name the tests and tools use.
@@ -368,7 +371,8 @@ func _step(dt: float) -> void:
 		_defence_accum -= DEFENCE_DT
 		DefensiveResponse.run_cycle(unit_manager, threat_manager, weapon_manager)
 		# Every aircraft in the air, on every side, breaks from a round it is warned of.
-		air_mission_manager.report_breaks(DefensiveResponse.run_air_cycle(unit_manager, threat_manager))
+		for a: Unit in air_mission_manager.report_breaks(DefensiveResponse.run_air_cycle(unit_manager, threat_manager)):
+			aircraft_breaking.emit(a)
 		AirDefence.run_cycle(unit_manager, threat_manager, weapon_manager, SimClock.sim_time, [player_faction])
 		# The sides with no AI commander (the player's): their ships on Weapons Free answer hostile
 		# aircraft in their envelope. An AI side does this through its own controller.

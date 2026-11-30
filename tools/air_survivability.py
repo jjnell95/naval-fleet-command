@@ -12,9 +12,9 @@ aircraft fired on, hit and lost, the subject aircraft lost (the aircraft the cas
 it has one), the median time from the first launch at an aircraft to its loss, the share of
 rounds that arrived with the target flying a defence, and how the rounds ended. The second gives
 the chance at the roll by weapon family and target kind, split by whether the target was
-defending. BASELINE holds the losses at the commit before aircraft were given a hit model and a
-defence of their own (68d6488), from this bench flown against that tree; it is printed beside
-the new figures.
+defending; a scenario sample is also given side by side. BASELINE holds the losses at the commit
+before aircraft were given a hit model and a defence of their own (68d6488), from this bench
+flown against that tree; it is printed beside the new figures.
 
 The run fails (exit 1) when a case is outside its THRESHOLDS, so it can be used as a regression
 check; TARGETS are the figures the model was built to, reported beside them. Not part of CI: the
@@ -137,7 +137,7 @@ def summarise(case, trials):
     s = dict(case=case, trials=0, errors=0, aircraft=0, fired_on=0, hit=0, lost=0, subjects=0, subjects_lost=0,
              times=[], rounds=0, impacts=0, defended=0, ends={}, blue_trials_lost=0, red_trials_lost=0,
              asm=dict(fired=0, hit=0, intercepted=0, decoyed=0, miss=0, other=0), ships_lost=0, ships_damaged=0,
-             states={1: 0, 2: 0}, pk=[])
+             states={1: 0, 2: 0}, pk=[], sides={})
     for t in trials:
         if 'error' in t:
             s['errors'] += 1
@@ -146,12 +146,17 @@ def summarise(case, trials):
         sides = set()
         for a in t['aircraft']:
             s['aircraft'] += 1
+            side = s['sides'].setdefault(a['faction'], dict(fired_on=0, hit=0, lost=0, rounds=0))
             if a['rounds_at'] > 0:
                 s['fired_on'] += 1
+                side['fired_on'] += 1
+                side['rounds'] += a['rounds_at']
             if a['hits'] > 0:
                 s['hit'] += 1
+                side['hit'] += 1
             if a['lost']:
                 s['lost'] += 1
+                side['lost'] += 1
                 sides.add(a['faction'])
                 if a['first_shot_s'] >= 0:
                     s['times'].append(a['lost_s'] - a['first_shot_s'])
@@ -242,6 +247,18 @@ def main():
             '%d of %d (%s)' % (before[0], before[1], pct(before[0], before[1])) if before else '-',
             '%d' % round(statistics.median(s['times'])) if s['times'] else '-',
             s['states'][1], s['states'][2], s['rounds'], pct(s['defended'], s['impacts']), ends_text(s['ends'])))
+
+    sampled = [case for case in only if CASES[case][0] == 'scenario' and summaries[case]['sides']]
+    if sampled:
+        # A scenario sample has a defender and a raider: the player's side, flown here by the AI,
+        # and the side whose aircraft come to it. One figure for both hides which of them changed.
+        print()
+        print('| Scenario sample | Side | Aircraft fired on | Hit | Lost | Rounds fired at them |')
+        print('|---|---|---|---|---|---|')
+        for case in sampled:
+            for name, side in sorted(summaries[case]['sides'].items()):
+                print('| %s | %s | %d | %d | %d (%s) | %d |' % (
+                    case, name, side['fired_on'], side['hit'], side['lost'], pct(side['lost'], side['fired_on']), side['rounds']))
 
     print()
     print('| Weapon family | Target | Defending | Rounds at the roll | Mean chance | Lowest | Highest | Mean chance, last fifth of reach |')

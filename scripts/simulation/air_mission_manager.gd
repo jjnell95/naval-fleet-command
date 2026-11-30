@@ -813,13 +813,18 @@ func tick(dt: float, now: float) -> void:
 
 ## An aircraft on a mission has broken from a round coming at it (DefensiveResponse.run_air_cycle,
 ## the same defence every aircraft flies). The break interrupts the steering, not the mission, and
-## what it was flying takes up again after it; the mission says so on the net.
-func report_breaks(began: Array) -> void:
+## what it was flying takes up again after it; the mission says so on the net. Returns the
+## aircraft of `began` that are on no mission, which have nobody to say it for them.
+func report_breaks(began: Array) -> Array:
+	var unreported: Array = []
 	for a: Unit in began:
 		var m := mission_for(a)
 		if m != null and m.active:
 			# Said on the net, not kept as the mission's standing note: it is over in seconds.
 			mission_report.emit(m, "%s breaking: missile inbound" % a.callsign, false)
+		else:
+			unreported.append(a)
+	return unreported
 
 
 func _step(m: AirMission) -> void:

@@ -280,6 +280,10 @@ func _ready() -> void:
 		if a.faction == simulation.player_faction:
 			var base := a.recovery_base.callsign if a.recovery_base != null else "off-map base"
 			radio.flash("%s, returning to %s for repairs" % ["Mission kill" if a.air_damage == Unit.AirDamage.MISSION_KILL else "Damaged", base], "warn", a))
+	# An aircraft on a plain order turns from its route when it is fired on: it says why.
+	simulation.aircraft_breaking.connect(func(a: Unit) -> void:
+		if a.faction == simulation.player_faction and not simulation.ai_plays_player:
+			radio.flash("Breaking: missile inbound", "warn", a))
 	simulation.aviation_manager.aircraft_bingo.connect(func(a: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			# A mission's airframe going home at bingo is the routine of a standing air task, and

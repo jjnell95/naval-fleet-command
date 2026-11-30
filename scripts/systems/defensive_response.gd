@@ -45,6 +45,12 @@ const AIR_RUN_FROM_SHARE := 0.8
 ## An airframe no faster than this cannot fly a beam that troubles a missile: it turns away and
 ## gets as low as it can, where the sea and the horizon are its cover.
 const AIR_SLOW_MAX_KN := 250.0
+## A helicopter breaking from a round comes down in a hurry: this multiple of the rate it changes
+## height at on a task, which is a working rate and well inside what the airframe will do with the
+## collective on the floor. Height is the only thing it can change quickly, and the sea is its
+## cover (Combat.air_hit_terms' clutter, the shooter's radar horizon). A fixed-wing aircraft's
+## listed rate is already what it can do.
+const AIR_BREAK_DESCENT_ROTARY := 2.0
 
 
 static func tick(u: Unit, dt: float) -> void:

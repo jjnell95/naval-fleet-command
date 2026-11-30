@@ -384,7 +384,7 @@ func _on_resolved(w: Weapon) -> void:
 	r.erase("target_unit")
 	_rounds.append(r)
 	if trace:
-		print("[tr] %5.0f %s at %s: %s pk=%.2f flown=%.0f%% defending=%s warned=%s" % [clock.sim_time, r["weapon"], r["target"], r["reason"], r["pk"], float(r["flown_share"]) * 100.0, r["defending"], r["warned"]])
+		print("[tr] %5.0f %s at %s: %s pk=%.2f flown=%.0f%% defending=%s warned=%s alt=%.0f" % [clock.sim_time, r["weapon"], r["target"], r["reason"], r["pk"], float(r["flown_share"]) * 100.0, r["defending"], r["warned"], hit_unit.altitude_m if hit_unit != null else -1.0])
 
 
 func _on_destroyed(u: Unit, killer_faction: String) -> void:

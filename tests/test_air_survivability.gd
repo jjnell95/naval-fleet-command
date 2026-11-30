@@ -982,6 +982,34 @@ func test_chaff_is_not_halved_against_a_command_guided_round_for_an_aircraft_but
 	assert_near(counts["ship fire_control_directed"], counts["ship active_radar"] * 0.5, 0.04, "a ship's still loses half to a fire-control radar: %s" % str(counts))
 
 
+func test_a_helicopter_comes_down_in_a_hurry_in_a_break_and_climbs_back_at_its_working_rate() -> void:
+	var h := _harness()
+	var helo := _aircraft(SEAHAWK, Vector2(15, 0))
+	helo.altitude_m = 500.0
+	helo.ordered_altitude_m = 500.0
+	h[0].add_unit(helo)
+	var mpa := _aircraft(POSEIDON, Vector2(-15, 0))
+	h[0].add_unit(mpa)
+	var mpa_height := mpa.altitude_m
+	var rounds := [_inbound(h, helo, DataDB.weapon(SM2), Vector2.ZERO, 700), _inbound(h, mpa, DataDB.weapon(SM2), Vector2.ZERO, 701)]
+	DefensiveResponse.run_air_cycle(h[0], h[1])
+	_fly(h, 10.0)
+	var rate := helo.spec.altitude_rate_m_s
+	assert_near(500.0 - helo.altitude_m, rate * DefensiveResponse.AIR_BREAK_DESCENT_ROTARY * 10.0, rate * 0.5, "the helicopter drops at twice its working rate")
+	assert_near(mpa_height - mpa.altitude_m, mpa.spec.altitude_rate_m_s * 10.0, mpa.spec.altitude_rate_m_s * 0.5, "a fixed-wing aircraft at the rate it has")
+	_fly(h, 30.0)
+	assert_near(helo.altitude_m, Unit.MIN_ALTITUDE_ROTARY_M, 1e-3, "down among the waves well inside half a minute more")
+	assert_true(Combat.air_hit_terms(DataDB.weapon(SM2), helo, 10.0)["clutter"] < 0.6, "where the sea hides it from the radar that guides the round")
+	for w: Weapon in rounds:
+		h[2].in_flight.erase(w)
+		h[1].forget(w)
+	_fly(h, DefensiveResponse.AIR_DEFENCE_HOLD_S + 2.0)
+	var low := helo.altitude_m
+	_fly(h, 10.0)
+	assert_near(helo.altitude_m - low, rate * 10.0, rate * 0.5, "and back up at the working rate when the round is dealt with")
+	_clean(h)
+
+
 # --- The launch warning -------------------------------------------------------------------------
 
 func test_a_guided_on_aircraft_with_a_warning_receiver_is_warned_from_the_rail() -> void:
@@ -1000,6 +1028,10 @@ func test_a_guided_on_aircraft_with_a_warning_receiver_is_warned_from_the_rail()
 	w.unguided_s = 0.0
 	jet.components["sensors"] = 0.0
 	assert_eq(SensorManager.warned_aircraft(w, false), null, "a wrecked receiver warns nobody")
+	# A mission kill with its sensors out still has its receiver: the aircraft going home hurt is
+	# the one that most needs to be told.
+	jet.components["sensors"] = Damage.AIR_MISSION_KILL_SENSORS
+	assert_eq(SensorManager.warned_aircraft(w, false), jet, "the receiver outlives the mission fit")
 	jet.components["sensors"] = 1.0
 	# An airframe with no receiver hears nothing.
 	var drone := _aircraft(SCANEAGLE, Vector2(0, -30))
@@ -1099,14 +1131,16 @@ func test_in_the_simulation_a_launch_warning_starts_the_break_and_a_hit_sends_th
 	assert_true(_sim.weapon_manager.launch(shooter, shooter.get_weapon(SM2), track, 1, SimClock.sim_time), "the SM-2 is away")
 	var broke_at := -1.0
 	var started := SimClock.sim_time
+	var said: Array = []
+	_sim.aircraft_breaking.connect(func(a: Unit) -> void: said.append(a))
 	for i in 12:
 		SimClock.advance(1.0)
 		track.position = jet.position
-		if jet.evasion_remaining_s > 0.0:
+		if jet.evasion_remaining_s > 0.0 and broke_at < 0.0:
 			broke_at = SimClock.sim_time - started
-			break
 	assert_true(broke_at >= 0.0 and broke_at <= 4.0, "warned and breaking within seconds of the launch, 30 nm off: %.1f" % broke_at)
 	assert_true(jet.evasion_automatic)
+	assert_eq(said, [jet], "an aircraft on no mission says it is breaking, once for the break and not each cycle of it")
 	# A hit that leaves it flying sends it home.
 	jet.end_evasion()
 	jet.air_damage = Unit.AirDamage.DAMAGED

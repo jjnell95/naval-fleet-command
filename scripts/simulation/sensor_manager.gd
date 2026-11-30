@@ -893,8 +893,11 @@ func _detect_weapons(now: float) -> void:
 			threat_manager.mark_detected(warned.faction, weapons[i], now, warned)
 
 
-## A receiver's own sets must still work for it to warn anyone.
-const WARNING_RECEIVER_MIN_SENSORS := 0.15
+## The receiver is a small set of its own, apart from the radar and the rest of the mission fit: it
+## still warns an aircraft that came out of a hit a mission kill with its sensors out
+## (Damage.AIR_MISSION_KILL_SENSORS), which is the aircraft that most needs telling. Only an
+## airframe with nothing electronic left alive at all is deaf.
+const WARNING_RECEIVER_MIN_SENSORS := 0.05
 
 
 ## The aircraft whose warning receiver (PlatformSpec.has_warning_receiver) tells its crew this round
