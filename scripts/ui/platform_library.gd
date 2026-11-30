@@ -609,7 +609,7 @@ static func weapon_rows(w: WeaponSpec) -> Array:
 				["Effect", "Spends one round and marks the platform’s position on the chart."]]
 	if w.type == "exercise_shield":
 		return [["Kind", "practice shield"], ["Use", "Arm one charge on an airborne Swiftwing through Orders."],
-				["Effect", "Absorbs the next hit. An unused shield goes out on landing."]]
+				["Effect", "Absorbs the next damaging hit. An unused shield goes out on landing."]]
 	var rows: Array = []
 	rows.append(["Kind", {"asm": "anti-ship or strike missile", "sam": "surface-to-air missile", "aam": "air-to-air missile", "torpedo": "torpedo", "asw_rocket": "anti-submarine rocket", "bomb": "bomb", "gun": "gun mount", "ciws": "close-in weapon system"}.get(w.type, "ordnance")])
 	var targets := PackedStringArray()

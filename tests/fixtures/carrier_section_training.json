@@ -1,0 +1,15 @@
+{
+  "id": "carrier_section_training",
+  "name": "Carrier section training",
+  "player_faction": "BLUE",
+  "map": {"center_nm": [0, 0], "extent_nm": 180},
+  "units": [
+    {
+      "platform": "cw90_nimitz", "callsign": "USS Dwight D. Eisenhower (CVN 69)", "faction": "BLUE",
+      "position_nm": [0, 0], "heading_deg": 250, "speed_kn": 18,
+      "patrol_nm": [[-23.5, -8.6], [0, 0]], "follow_route": true, "route_circuit": true,
+      "air_wing": [{"platform": "cw90_f14a", "count": 2, "callsign": "Tomcat", "first_modex": 101}]
+    }
+  ],
+  "objectives": {"victory": [{"id": "finish", "type": "time_elapsed", "seconds": 7200}]}
+}

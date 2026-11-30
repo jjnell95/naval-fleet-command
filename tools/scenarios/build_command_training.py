@@ -79,7 +79,7 @@ def flight_school():
             "Once Swift 1 passes the gate, select it and press F3. In Airborne, choose Kite Field and Return & Land. For an extra flight, select Kite Field on the chart and launch Petrel 2 from Air Operations.",
         ],
         "map": {"center_nm": [1, 0], "extent_nm": 40, "focus_center_nm": [1, 0], "focus_extent_nm": 19},
-        "terrain": {"land": [
+        "terrain": {"source": "Original fictional geography for the Kite Sound flight exercise.", "land": [
             {"id": "kite_island", "name": "Kite Island", "elevation_m": 75,
              "points_nm": [[6, 6], [10, 9], [15, 6], [16, 0], [12, -5], [8, -5], [6, -2], [8, 1], [6, 3]]},
         ]},

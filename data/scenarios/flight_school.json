@@ -33,6 +33,7 @@
     "focus_extent_nm": 19
   },
   "terrain": {
+    "source": "Original fictional geography for the Kite Sound flight exercise.",
     "land": [
       {
         "id": "kite_island",
