@@ -37,9 +37,10 @@ const AIR_DRAG_SHARE := 0.4
 ## The automatic break is renewed each defence cycle while a round is inbound and lapses this long
 ## after the last one is gone, when the aircraft takes up its task again.
 const AIR_DEFENCE_HOLD_S := 5.0
-## An aircraft runs from a round that would need this share of its whole reach, or more, to catch
-## a runner: one it can outrun altogether, or one that would arrive with almost nothing left.
-## Against a round with more in hand than that it puts the round on the beam.
+## An aircraft runs from a round it can outrun altogether. A fighter also runs from one that
+## would need this share of its whole reach, or more, to catch it: the round would arrive with
+## almost nothing left to follow a break with. A big aircraft gains nothing by that (a spent round
+## still flies into it) and a round with more in hand than this is put on the beam.
 const AIR_RUN_FROM_SHARE := 0.8
 ## An airframe no faster than this cannot fly a beam that troubles a missile: it turns away and
 ## gets as low as it can, where the sea and the horizon are its cover.
@@ -302,13 +303,16 @@ static func fly_air_break(a: Unit, w: Weapon, mode := "auto") -> void:
 	a.evasion_altitude_m = a.min_altitude_m()
 
 
-## How an aircraft answers a round: "away" when the round is at the end of its reach (see
-## AIR_RUN_FROM_SHARE), and always for an airframe too slow to fly a beam that matters (a helicopter,
-## a drone); otherwise "beam".
+## How an aircraft answers a round: "away" when it can outrun it, or, for a fighter, when the round
+## is at the end of its reach (AIR_RUN_FROM_SHARE); always for an airframe too slow to fly a beam
+## that matters (a helicopter, a drone); otherwise "beam".
 static func air_break_mode(a: Unit, w: Weapon) -> String:
 	if a.spec.can_hover or a.spec.max_speed_kn <= AIR_SLOW_MAX_KN:
 		return "away"
-	return "away" if catch_share(a, w) >= AIR_RUN_FROM_SHARE else "beam"
+	var share := catch_share(a, w)
+	if share > 1.0 or (share >= AIR_RUN_FROM_SHARE and a.spec.air_class() == "fighter"):
+		return "away"
+	return "beam"
 
 
 ## Whether an aircraft that turns away now is still ahead of this round when the round is spent.

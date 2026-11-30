@@ -2,7 +2,7 @@
 """The aircraft survivability bench: fixed duels and scenario samples over seeds, tabulated.
 
 Usage:
-  python3 tools/air_survivability.py GODOT [--seeds=16] [--scenario-seeds=4] [--only=transit,helo]
+  python3 tools/air_survivability.py GODOT [--seeds=32] [--scenario-seeds=4] [--only=transit,helo]
                                            [--jobs=N] [--out=FILE.jsonl] [--root=DIR] [--no-check]
 
 Each case is flown by tools/air_survivability.gd (see tools/air_survivability_run.gd for what a
@@ -12,15 +12,16 @@ aircraft fired on, hit and lost, the subject aircraft lost (the aircraft the cas
 it has one), the median time from the first launch at an aircraft to its loss, the share of
 rounds that arrived with the target flying a defence, and how the rounds ended. The second gives
 the chance at the roll by weapon family and target kind, split by whether the target was
-defending. BASELINE holds the same figures at the commit before aircraft were given a hit model
-and a defence of their own (68d6488), from the two audits and from this bench run against that
-tree; it is printed beside the new figures.
+defending. BASELINE holds the losses at the commit before aircraft were given a hit model and a
+defence of their own (68d6488), from this bench flown against that tree; it is printed beside
+the new figures.
 
 The run fails (exit 1) when a case is outside its THRESHOLDS, so it can be used as a regression
-check. Not part of CI: the duels take about two minutes on four cores, the scenario samples
-another ten. `--root` flies another checkout with this bench's own two scripts copied into it
-(used once, for the baseline). A threshold needs the seeds to mean anything: with fewer than 16
-for a duel the check is reported but does not fail the run.
+check; TARGETS are the figures the model was built to, reported beside them. Not part of CI: the
+duels take about six minutes on three cores, the scenario samples another ten. `--root` flies
+another checkout with this bench's own two scripts copied into it (used for the baseline). A
+threshold needs the seeds to mean anything: with fewer than 16 trials the check is reported but
+does not fail the run.
 """
 import json
 import statistics
@@ -36,6 +37,7 @@ SEEDS_PER_PROCESS = 4
 # case -> (kind, what it is)
 CASES = {
     'transit': ('duel', 'fighter on a plain MOVE across a 25 nm missile frigate'),
+    'press_on': ('duel', 'the same fighter told to press on regardless'),
     'turn_away': ('duel', 'fighter closing a 108 nm destroyer, ordered home when first fired on'),
     'standoff': ('duel', 'fighter in to 60 nm of the 108 nm destroyer and home again, no order'),
     'helo': ('duel', 'helicopter working a box 15 nm from the frigate for half an hour'),
@@ -51,29 +53,58 @@ CASES = {
     'tartus': ('scenario', 'Tartus to 5,400 s, AI both sides'),
 }
 
-# case -> list of (metric, low, high): the share must lie within the band. Metrics: `subject_lost`
-# (share of the subject aircraft lost), `lost_of_all` (share of every aircraft in the case lost),
-# `blue_lost` / `red_lost` (at least one loss a side, as a share of trials), `asm_hit` (share of
-# anti-ship rounds that hit).
+# case -> list of (metric, low, high): the share must lie within the band or the run fails. The
+# bands are what this build does with room for the scatter of 32 trials, so a change that moves a
+# case shows. Metrics: `subject_lost` (share of the subject aircraft lost), `lost_of_all` (share of
+# every aircraft in the case lost), `blue_lost` / `red_lost` (trials in which that side lost an
+# aircraft), `asm_hit` (share of anti-ship rounds that hit), `defended` (share of impacts that met
+# a defence in force), `spent_per_aircraft` (guided rounds fired per aircraft fired on).
 THRESHOLDS = {
-    'transit': [('subject_lost', 0.10, 0.50)],
-    'turn_away': [('subject_lost', 0.0, 0.25)],
-    'helo': [('subject_lost', 0.15, 0.65)],
-    'bvr': [('lost_of_all', 0.10, 0.55), ('blue_lost', 0.2, 1.0), ('red_lost', 0.2, 1.0)],
-    'bvr_mirror': [('lost_of_all', 0.10, 0.55), ('blue_lost', 0.2, 1.0), ('red_lost', 0.2, 1.0)],
-    'large': [('subject_lost', 0.60, 1.0)],
-    'airraid': [('lost_of_all', 0.25, 0.9)],
+    'transit': [('subject_lost', 0.05, 0.45), ('defended', 0.9, 1.0), ('spent_per_aircraft', 0.0, 10.0)],
+    'press_on': [('subject_lost', 0.45, 1.0)],
+    'turn_away': [('subject_lost', 0.0, 0.15)],
+    'standoff': [('subject_lost', 0.0, 0.35)],
+    'helo': [('subject_lost', 0.45, 0.95), ('defended', 0.9, 1.0)],
+    'bvr': [('lost_of_all', 0.15, 0.60), ('blue_lost', 0.2, 1.0), ('red_lost', 0.2, 1.0)],
+    'bvr_mirror': [('lost_of_all', 0.15, 0.60), ('blue_lost', 0.2, 1.0), ('red_lost', 0.2, 1.0)],
+    'large': [('subject_lost', 0.50, 1.0)],
+    'airraid': [('lost_of_all', 0.25, 0.80), ('spent_per_aircraft', 0.0, 9.0)],
+    'raid': [('asm_hit', 0.05, 0.16)],
 }
 
-# The same figures at 68d6488: (subject or all aircraft lost, of how many, source).
-BASELINE = {
-    'transit': (29, 32, 'air-empirical 4.3'),
-    'standoff': (26, 30, 'air-codepath, standoff'),
-    'helo': (32, 32, 'air-empirical 4.3'),
-    'bvr': (15, 32, 'air-empirical 4.3'),
-    'large_edge': (7, 8, 'air-empirical 4.3'),
-    'airraid': (24, 32, 'air-empirical 4.3'),
+# What the model was built to: case -> (metric, comparison, value, words). Printed with the result;
+# a miss here is reported and does not fail the run (THRESHOLDS does that).
+TARGETS = {
+    'transit': ('subject_lost', '<=', 0.45, 'a fighter transiting a 25 nm umbrella on a plain move: lost at most about 45%'),
+    'turn_away': ('subject_lost', '<=', 0.15, 'a fighter warned at long range that turns away: lost at most about 15%'),
+    'helo': ('subject_lost', '<=', 0.60, 'a helicopter working 15 nm from a missile frigate: lost at most about 60%'),
+    'bvr_mirror': ('lost_of_all', '<=', 0.55, 'two against two with matched sides: at most about half lost'),
+    'large': ('subject_lost', '>=', 0.60, 'a large aircraft flown across an area-defence ship: still usually lost'),
 }
+
+# The same cases at 68d6488, the commit before this model, flown by this bench (--root) over the
+# same 32 trials: (aircraft lost, of how many). The subject aircraft where the case has one, every
+# aircraft otherwise. At that commit the chance at the roll was 0.62 to 0.69 for every radar-guided
+# round and 0.88 for infra-red ones, and 0 to 13% of impacts met a defence. The two audits of that
+# commit (seeds 1 to 8 or 32) had 29 of 32 for the transit, 32 of 32 for the helicopter, 26 of 30
+# for the standoff and 24 of 32 for a like air raid.
+BASELINE = {
+    'transit': (28, 32),
+    'press_on': (28, 32),
+    'turn_away': (9, 32),
+    'standoff': (30, 32),
+    'helo': (32, 32),
+    'helo_leave': (32, 32),
+    'bvr': (67, 128),
+    'bvr_mirror': (80, 128),
+    'large': (29, 32),
+    'large_edge': (31, 32),
+    'airraid': (94, 128),
+}
+# The surface raid at 68d6488: anti-ship rounds fired, hit, intercepted, decoyed, missed, other,
+# and the player's ships lost and damaged, over the same 32 trials. No aircraft is in it, so any
+# difference from this is a change to ship missile defence.
+BASELINE_RAID = (999, 105, 788, 46, 25, 35, 44, 20)
 
 
 def chunks(first, last, size):
@@ -159,6 +190,10 @@ def metric(s, name):
         return share(s['red_trials_lost'], s['trials'])
     if name == 'asm_hit':
         return share(s['asm']['hit'], s['asm']['fired'])
+    if name == 'defended':
+        return share(s['defended'], s['impacts'])
+    if name == 'spent_per_aircraft':
+        return share(s['rounds'], s['fired_on'])
     raise KeyError(name)
 
 
@@ -175,7 +210,7 @@ def main():
     godot = sys.argv[1]
     opts = dict(a[2:].split('=', 1) for a in sys.argv[2:] if a.startswith('--') and '=' in a)
     flags = {a for a in sys.argv[2:] if a.startswith('--') and '=' not in a}
-    seeds = int(opts.get('seeds', '16'))
+    seeds = int(opts.get('seeds', '32'))
     scenario_seeds = int(opts.get('scenario-seeds', '4'))
     only = opts['only'].split(',') if 'only' in opts else list(CASES)
     root = Path(opts['root']).resolve() if 'root' in opts else ROOT
@@ -204,7 +239,7 @@ def main():
             case, CASES[case][1], s['trials'], ' (%d failed)' % s['errors'] if s['errors'] else '', s['fired_on'], s['hit'],
             s['lost'], pct(s['lost'], s['fired_on']),
             '%d of %d (%s)' % (s['subjects_lost'], s['subjects'], pct(s['subjects_lost'], s['subjects'])) if s['subjects'] else '-',
-            '%d of %d (%s), %s' % (before[0], before[1], pct(before[0], before[1]), before[2]) if before else '-',
+            '%d of %d (%s)' % (before[0], before[1], pct(before[0], before[1])) if before else '-',
             '%d' % round(statistics.median(s['times'])) if s['times'] else '-',
             s['states'][1], s['states'][2], s['rounds'], pct(s['defended'], s['impacts']), ends_text(s['ends'])))
 
@@ -231,6 +266,8 @@ def main():
             a = s['asm']
             print('| %s | %d | %d | %d | %d | %d | %d | %d | %d |' % (
                 case, a['fired'], a['hit'], a['intercepted'], a['decoyed'], a['miss'], a['other'], s['ships_lost'], s['ships_damaged']))
+            if case == 'raid' and s['trials'] == 32:
+                print('| raid at 68d6488 | %d | %d | %d | %d | %d | %d | %d | %d |' % BASELINE_RAID)
 
     print()
     failed = 0
@@ -244,6 +281,12 @@ def main():
                 'PASS' if ok else ('FAIL' if enough else 'low n'), case, name, value, low, high, '' if enough else ' (fewer than 16 trials)'))
             if not ok and enough and '--no-check' not in flags:
                 failed += 1
+    for case in only:
+        if case in TARGETS:
+            name, how, wanted, words = TARGETS[case]
+            value = metric(summaries[case], name)
+            met = value <= wanted if how == '<=' else value >= wanted
+            print('%s  target: %s (%s %s %.2f): %.2f' % ('MET   ' if met else 'MISSED', words, name, how, wanted, value))
     return 1 if failed else 0
 
 

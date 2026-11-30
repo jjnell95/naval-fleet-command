@@ -19,7 +19,8 @@ extends RefCounted
 ##   --trace                       also print each round's end and each loss
 
 ## name -> [kind, definition]. Kinds:
-##   flyby:<ship>:<height m>:<offset nm>:<aircraft>   a player aircraft on a plain MOVE past an AI ship
+##   flyby:<ship>:<height m>:<offset nm>:<aircraft>[:press]   a player aircraft on a plain MOVE past an AI
+##       ship; with `press`, told to press on (the scenario's auto_evade key off)
 ##   standoff:<ship>:<aircraft>:<start nm>:<closest nm>[:leave]   in to `closest` of the ship and home
 ##       again; with `leave`, the commander orders it home the moment it is first fired on
 ##   helo:<distance nm>:<height m>:<ship>:<helicopter>[:leave]   a player helicopter working a box off an AI
@@ -30,6 +31,7 @@ extends RefCounted
 ##   scenario:<id>:<cap s>   a shipped scenario, the AI on both sides
 const CASES := {
 	"transit": ["flyby", "rfn_ffg_admiral_grigorovich:10000:0:usn_fighter_fa18e"],
+	"press_on": ["flyby", "rfn_ffg_admiral_grigorovich:10000:0:usn_fighter_fa18e:press"],
 	"turn_away": ["standoff", "pla_ddg_type052d:usn_fighter_fa18e:160:60:leave"],
 	"standoff": ["standoff", "pla_ddg_type052d:usn_fighter_fa18e:160:60"],
 	"helo": ["helo", "15:500:rfn_ffg_admiral_grigorovich:usn_helo_mh60r"],
@@ -133,6 +135,8 @@ func _trial(name: String, index: int) -> void:
 			var off := float(p[2])
 			units.append(_ship(p[0], "Red Ship", "RED", Vector2.ZERO))
 			units.append(_air(p[3], "Blue 1", "BLUE", Vector2(off, -100), 0))
+			if p.size() > 4 and p[4] == "press":
+				units[-1]["auto_evade"] = false
 			orders.append(["Blue 1", Order.set_altitude(float(p[1]))])
 			orders.append(["Blue 1", Order.move(Vector2(off, 100))])
 			cap = 200.0 / DataDB.platform(p[3]).cruise_speed_kn * 3600.0 + 600.0

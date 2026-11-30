@@ -169,7 +169,7 @@ const AIR_SHOT_DOWN := -1
 ## The chance a hit destroys a sound airframe: AIR_KILL_AT_PARITY where the weapon's damage equals
 ## the airframe's strength, AIR_KILL_SLOPE more for each further multiple of it, kept within
 ## AIR_KILL_RANGE.
-const AIR_KILL_AT_PARITY := 0.4
+const AIR_KILL_AT_PARITY := 0.35
 const AIR_KILL_SLOPE := 0.4
 const AIR_KILL_RANGE := Vector2(0.15, 0.85)
 ## Of the hits that do not destroy it, the share that are mission kills, on the same scale.

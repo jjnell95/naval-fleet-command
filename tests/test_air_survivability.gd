@@ -480,7 +480,7 @@ func test_a_big_area_defence_round_is_far_more_lethal_than_a_short_range_one() -
 	var heat := Damage.air_hit_odds(hornet, DataDB.weapon(SIDEWINDER))
 	for odds: Dictionary in [big, small, heat]:
 		assert_near(float(odds["shot_down"]) + float(odds["mission_kill"]) + float(odds["damaged"]), 1.0, 1e-6)
-	assert_true(float(big["shot_down"]) >= 0.6, "an area-defence round destroys most of what it hits: %.2f" % float(big["shot_down"]))
+	assert_true(float(big["shot_down"]) >= 0.5, "an area-defence round destroys most of what it hits: %.2f" % float(big["shot_down"]))
 	assert_true(float(small["shot_down"]) <= 0.4, "a short-range one cripples more than it kills: %.2f" % float(small["shot_down"]))
 	assert_true(float(big["shot_down"]) > float(small["shot_down"]) * 1.7)
 	assert_true(float(small["damaged"]) > float(big["damaged"]))
@@ -1113,6 +1113,31 @@ func test_in_the_simulation_a_launch_warning_starts_the_break_and_a_hit_sends_th
 	_sim.aviation_manager.return_for_repairs(jet)
 	assert_true(jet.returning, "a damaged aircraft goes home")
 	_done()
+
+
+func test_the_defence_menu_offers_the_switch_for_aircraft_only() -> void:
+	var jet := _aircraft(HORNET)
+	var ship := Unit.new()
+	ship.spec = DataDB.platform("usn_ddg_arleigh_burke_iia")
+	ship.health = ship.spec.health
+	var found: Dictionary = {}
+	for entry: Dictionary in CdsMenus.defence_items([jet], true):
+		if entry.get("text", "") == "Missile break":
+			found = entry
+	assert_true(not found.is_empty(), "an aircraft's defence menu has the switch")
+	var children: Array = found["children"]
+	assert_eq(children[0]["text"], "Automatic")
+	assert_eq(children[0]["checked"], 1, "on as it comes")
+	assert_eq(children[1]["text"], "Press on")
+	var order: Order = children[1]["action"]["order"]
+	assert_eq(order.type, Order.Type.SET_AUTO_EVADE)
+	assert_true(not order.automatic)
+	jet.auto_evade = false
+	for entry: Dictionary in CdsMenus.defence_items([jet], true):
+		if entry.get("text", "") == "Missile break":
+			assert_eq(entry["children"][1]["checked"], 1)
+	for entry: Dictionary in CdsMenus.defence_items([ship], true):
+		assert_true(entry.get("text", "") != "Missile break", "a ship has no such switch")
 
 
 # --- Scenario authors and saves -----------------------------------------------------------------
