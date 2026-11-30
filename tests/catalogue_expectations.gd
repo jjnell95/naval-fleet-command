@@ -31,7 +31,7 @@ const CONVENTIONAL_BOATS := ["rfn_ssk_kilo", "rfn_ssk_kilo_877", "irn_ssk_kilo_8
 
 ## The weapons that home on a radar (guidance passive_radar_homing), all air-launched
 ## (test_anti_radiation.gd).
-const ANTI_RADIATION_WEAPONS := ["agm88_harm", "kh31p", "pla_yj91", "cw90_agm88"]
+const ANTI_RADIATION_WEAPONS := ["agm88_harm", "kh31p", "pla_yj91", "cw90_agm88", "cw90_kh58"]
 
 ## Weapon ids the catalogue dropped and must not grow back under the same name; a saved
 ## engagement that names one is handled by DataDB.RETIRED_WEAPONS (test_fix_data_1.gd).

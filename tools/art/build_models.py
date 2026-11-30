@@ -46,7 +46,8 @@ PLATFORM_ART = ROOT / "assets" / "platforms"
 WEAPON_ART = ROOT / "assets" / "weapons"
 SIDECAR = HERE / "render_manifest.json"
 NEW_RECORDS = DATA / "theatres_2027_manifest.json"
-COPIES = {"jasdf_fighter_f35b": "rn_fighter_f35b", "irn_ssk_kilo_877ekm": "rfn_ssk_kilo_877"}
+COPIES = {"jasdf_fighter_f35b": "rn_fighter_f35b", "irn_ssk_kilo_877ekm": "rfn_ssk_kilo_877",
+          "cw90_mig31": "rfn_strike_mig31k"}
 TRIANGLE_BUDGET = 25000
 HULL_DOMAINS = ("surface", "subsurface")
 # A surface hull's paint is split at the waterline, so the top of this material is the waterline.

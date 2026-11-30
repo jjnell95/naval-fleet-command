@@ -167,6 +167,9 @@
  "cw90_kh23": {
   "kind": "weapon"
  },
+ "cw90_kh58": {
+  "kind": "weapon"
+ },
  "cw90_kiev": {
   "kind": "platform",
   "domain": "surface",
@@ -209,6 +212,16 @@
   "kind": "platform",
   "domain": "surface",
   "waterline_y": -0.6602
+ },
+ "cw90_mig29": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-10-02"
+ },
+ "cw90_mig31": {
+  "kind": "platform",
+  "copy_of": "rfn_strike_mig31k",
+  "domain": "air"
  },
  "cw90_mk42": {
   "kind": "weapon"
@@ -272,6 +285,9 @@
  "cw90_r27er": {
   "kind": "weapon"
  },
+ "cw90_r33": {
+  "kind": "weapon"
+ },
  "cw90_r60": {
   "kind": "weapon"
  },
@@ -330,6 +346,11 @@
   "kind": "platform",
   "domain": "surface",
   "waterline_y": -0.6928
+ },
+ "cw90_su24m": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-10-02"
  },
  "cw90_su27": {
   "kind": "platform",

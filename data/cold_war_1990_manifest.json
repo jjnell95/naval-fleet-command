@@ -22,6 +22,8 @@
     "cw90_krivak",
     "cw90_los_angeles",
     "cw90_merchant",
+    "cw90_mig29",
+    "cw90_mig31",
     "cw90_nanuchka",
     "cw90_nimitz",
     "cw90_oscar2",
@@ -34,6 +36,7 @@
     "cw90_slava",
     "cw90_sovremenny",
     "cw90_spruance",
+    "cw90_su24m",
     "cw90_su27",
     "cw90_ticonderoga",
     "cw90_tu16k",
@@ -63,6 +66,7 @@
     "cw90_harpoon",
     "cw90_kh22",
     "cw90_kh23",
+    "cw90_kh58",
     "cw90_kinzhal",
     "cw90_ksr5",
     "cw90_mk42",
@@ -77,6 +81,7 @@
     "cw90_phalanx",
     "cw90_r27",
     "cw90_r27er",
+    "cw90_r33",
     "cw90_r60",
     "cw90_r73",
     "cw90_rastrub",
@@ -119,6 +124,8 @@
     "cw90_mgk540",
     "cw90_mr320",
     "cw90_n001",
+    "cw90_n019",
+    "cw90_orion_a",
     "cw90_osminog",
     "cw90_pn_a",
     "cw90_rubin1",
@@ -137,7 +144,8 @@
     "cw90_sqs56",
     "cw90_top_pair",
     "cw90_top_sail",
-    "cw90_vgs3"
+    "cw90_vgs3",
+    "cw90_zaslon"
   ],
   "note": "Explicit period inventory. All performance values remain gameplay estimates."
 }

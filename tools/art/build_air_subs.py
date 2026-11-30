@@ -101,7 +101,7 @@ def jet_body(m, L, width=.046, height=.043, broad=.075, material="airframe", blu
     p.face_materials = ["array_face" if p.verts[list(f), 0].mean() > L * .325 else material for f in p.faces]
 
 
-def twin_fighter(m, spec, kind="hornet", twin=False, canards=False, span=None):
+def twin_fighter(m, spec, kind="hornet", twin=False, canards=False, span=None, stinger=True):
     L = spec["length_m"]
     tomcat, flanker = kind == "tomcat", kind == "flanker"
     span = span or (17.0 if tomcat else (14.7 if flanker else 13.62))
@@ -139,7 +139,7 @@ def twin_fighter(m, spec, kind="hornet", twin=False, canards=False, span=None):
     intake(m, L, .075 if tomcat else .06, L * (.083 if tomcat or flanker else .062),
            -L * .024, L * .052, L * .055)
     cockpit(m, L, x=.22, length=.245 if twin or tomcat else .19, twin=twin or tomcat)
-    if flanker:
+    if flanker and stinger:
         m.fuselage(L * .14, L * .019, nose=.15, tail=.25, segs=20,
                    name="tail_stinger", m=body_mat).translate((-L * .44, 0, -.10))
     if kind == "growler":
@@ -240,6 +240,31 @@ def forger(m, spec):
     m.ellipsoid(-L * .478, 0, -L * .006, L * .034, L * .028, L * .025, 16, 6, "tail_cone", skin)
     m.box(L * .09, L * .18, -L * .014, L * .014, -L * .0445, -L * .041, "lift_engine_exhaust", "rubber")
     cockpit(m, L, x=.285, length=.15, width=.058, base=.040, height=.034)
+
+
+def fencer(m, spec):
+    """Su-24M: a slab-sided fuselage, two seats abreast, shoulder wings half swept on fixed gloves,
+    twin engines close together, one tall fin and two small fins under the tail."""
+    L = spec["length_m"]
+    skin = "airframe"
+    half = 7.2
+    jet_body(m, L, width=.052, height=.046, broad=.072, material=skin)
+    for s in (-1, 1):
+        foil(m, [(L * .05, L * .20, L * .30, L * .030, .50), (L * .13, L * .09, L * .20, L * .030, .30)],
+             "glove", skin, s)
+        foil(m, [(L * .12, L * .07, L * .165, L * .032, .32), (half, -L * .215, L * .062, L * .034, .08)],
+             material=skin, side=s)
+        foil(m, [(L * .04, -L * .31, L * .19, 0, .22), (L * .22, -L * .43, L * .085, 0, .06)],
+             "stabilator", skin, s)
+        jet_engine(m, L, s * L * .034, -L * .012, L * .031)
+        m.fin(-L * .30, L * .11, L * .04, L * .055, L * .05, y=s * L * .045,
+              cant=math.pi - s * .12, z0=-L * .030, thickness=.08, m=skin, name="ventral_fin")
+        # One anti-radar missile on each glove pylon.
+        m.cbox(L * .02, s * L * .105, -L * .012, 2.0, .16, .9, "pylon", skin)
+        m.fuselage(4.8, .19, nose=.25, tail=.2, segs=12, name="missile", m="missile_body").translate((L * .02, s * L * .105, -.80))
+    m.fin(-L * .21, L * .24, L * .075, L * .20, L * .17, z0=L * .035, thickness=.16, m=skin)
+    intake(m, L, .13, L * .066, -L * .004, L * .040, L * .062)
+    cockpit(m, L, x=.27, length=.17, width=.092, base=.042, height=.034)
 
 
 def mainstay(m, spec):
@@ -618,6 +643,8 @@ BUILDERS.update({
     "cw90_f14a": partial(twin_fighter, kind="tomcat", twin=True),
     "cw90_su27": partial(twin_fighter, kind="flanker"),
     "cw90_fa18c": partial(twin_fighter, kind="hornet", span=12.3),
+    "cw90_mig29": partial(twin_fighter, kind="flanker", span=11.4, stinger=False),
+    "cw90_su24m": fencer,
     "cw90_yak38": forger,
     "cw90_a50": mainstay,
     "cw90_tu95rts": bear_recon,

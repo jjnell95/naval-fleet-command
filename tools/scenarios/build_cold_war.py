@@ -67,11 +67,11 @@ SHORT_NAMES = {
     "53_65": "53-65K", "65_76": "65-76", "agm84": "AGM-84", "agm88": "HARM", "aim54a": "Phoenix",
     "aim7m": "AIM-7M", "aim9m": "AIM-9M", "ak100": "AK-100",
     "ak130": "AK-130", "ak176": "AK-176", "ak630": "AK-630", "ak726": "AK-726", "asroc": "ASROC", "at1": "AT-1M",
-    "fort": "SA-N-6", "granit": "Granit", "harpoon": "Harpoon", "kh22": "Kh-22", "kh23": "Kh-23",
+    "fort": "SA-N-6", "granit": "Granit", "harpoon": "Harpoon", "kh22": "Kh-22", "kh23": "Kh-23", "kh58": "Kh-58",
     "kinzhal": "SA-N-9", "ksr5": "KSR-5",
     "mk42": "Mk 42", "mk45": "Mk 45", "mk46": "Mk 46", "mk48": "Mk 48", "mk75": "Mk 75",
     "moskit": "Moskit", "osa_m": "SA-N-4", "p120": "SS-N-9", "p500": "Bazalt",
-    "phalanx": "Phalanx", "r27": "R-27R", "r27er": "R-27ER", "r60": "R-60M", "r73": "R-73",
+    "phalanx": "Phalanx", "r27": "R-27R", "r27er": "R-27ER", "r33": "R-33", "r60": "R-60M", "r73": "R-73",
     "rastrub": "SS-N-14", "sea_sparrow": "Sea Sparrow", "set65": "SET-65",
     "shtil": "SA-N-7", "shtorm": "SA-N-3", "sm1mr": "SM-1MR", "sm2mr": "SM-2MR", "test71": "TEST-71M",
 }
@@ -108,6 +108,7 @@ FLIGHT = {
     "p500": dict(signature=.60, turn=10.0, hard=1.55), "kh22": dict(signature=.55, turn=8.0, hard=1.6),
     "granit": dict(signature=.60, turn=10.0, hard=1.6), "ksr5": dict(signature=.50, turn=8.0, hard=1.5),
     "kh23": dict(signature=.06, turn=18.0), "agm88": dict(signature=.08, turn=20.0, hard=1.3),
+    "kh58": dict(signature=.13, turn=18.0, hard=1.25), "r33": dict(signature=.11, turn=38.0),
     "aim54a": dict(signature=.10, turn=40.0), "aim9m": dict(signature=.03, turn=55.0),
     "aim7m": dict(signature=.10, turn=45.0), "r27": dict(signature=.10, turn=45.0),
     "r27er": dict(signature=.11, turn=42.0), "r60": dict(signature=.03, turn=60.0),
@@ -199,6 +200,9 @@ def airframe(health, signature, turn, accel, cruise_m, ceiling_m, climb, decoys)
 AIRFRAMES = {
     "f14a": airframe(30, .85, 6.5, 6, 9000, 16000, 35, 8),
     "su27": airframe(30, .80, 7.5, 7, 9000, 18500, 45, 8),
+    "mig29": airframe(30, .65, 8, 7, 9000, 18000, 50, 8),
+    "mig31": airframe(32, .95, 5, 7, 11000, 20600, 45, 8),
+    "su24m": airframe(32, .85, 5, 5, 6000, 11000, 30, 8),
     "fa18c": airframe(30, .65, 7, 6, 9000, 15200, 40, 8),
     "yak38": airframe(26, .55, 6, 5, 6000, 11000, 35, 4),
     "a6e": airframe(30, .75, 5.5, 4, 6000, 12900, 25, 8),
@@ -209,7 +213,7 @@ AIRFRAMES = {
     "p3c": airframe(35, 1.10, 3, 2, 3000, 8600, 10, 6),
     "sh60b": airframe(20, .25, 6, 2, 400, 3700, 8, 4),
     "sh3h": airframe(22, .30, 5, 2, 400, 4500, 7, 4),
-    "sh2f": airframe(18, .22, 6, 2, 400, 6800, 8, 4),
+    "sh2f": airframe(18, .22, 6, 2, 400, 6900, 8, 4),
     "ka27": airframe(20, .25, 6, 2, 400, 5000, 8, 4),
     "tu22m3": airframe(40, 1.40, 3, 5, 10000, 13300, 25, 8),
     "tu16k": airframe(38, 1.30, 3, 4, 10000, 12800, 20, 6),
@@ -270,6 +274,12 @@ def catalogue():
     # The Su-27's N001. Public descriptions give it a far shorter reach against a fighter than the
     # AWG-9 (DATA_SOURCES.md); the figures are GAMEPLAY_ESTIMATE on the AWG-9's scale.
     radar("n001", "N001 Myech / Slot Back fighter radar", 30, 70)
+    # The MiG-29's set is a smaller N001; the MiG-31's electronically scanned Zaslon is the long
+    # arm of the Soviet interceptors, a little under the Tomcat's AWG-9 (130). The Su-24M's
+    # Orion-A is an attack radar on the scale of the Intruder's. All GAMEPLAY_ESTIMATE.
+    radar("n019", "N019 Rubin / Slot Back fighter radar", 25, 45)
+    radar("zaslon", "Zaslon / Flash Dance interceptor radar", 40, 110, 1.0)
+    radar("orion_a", "Orion-A attack radar", 70, 25)
     # The Hornet's multi-mode set: a shorter reach than the Tomcat's AWG-9, with a sea-search mode.
     radar("apg65", "AN/APG-65 Hornet radar", 45, 60)
     radar("fregat", "Fregat / Top Plate search radar", 32, 130)
@@ -375,6 +385,11 @@ def catalogue():
     weapon("r27er", "R-27ER / AA-10 Alamo-C", "aam", ["air"], 40, 2200, 41,
            guidance="semi_active_radar_homing", base_pk=.48, min_range_nm=1.5, altitude_m=9000.0)
     # The small dogfight missile of the Yak-38: half the Sidewinder's reach and a 3.5 kg warhead.
+    # The MiG-31's long-range missile, the Soviet counterpart of the Phoenix: published at 120 km
+    # against the Phoenix's 100 nm, so its reach is about two thirds of the AIM-54A's here. It
+    # homes on the Foxhound's own radar to the end.
+    weapon("r33", "R-33 / AA-9 Amos", "aam", ["air"], 42, 2200, 46,
+           guidance="semi_active_radar_homing", base_pk=.48, min_range_nm=2.5, altitude_m=10000.0)
     weapon("r60", "R-60M / AA-8 Aphid", "aam", ["air"], 4, 1500, 22,
            guidance="infrared_homing", base_pk=.55, min_range_nm=.2, altitude_m=5000.0)
     # The anti-radiation missile of the period: a passive seeker that rides a radar's own
@@ -383,6 +398,11 @@ def catalogue():
     weapon("agm88", "AGM-88B HARM anti-radiation missile", "asm", ["surface", "land"], 70, 1250, 14,
            guidance="passive_radar_homing", profile="high", base_pk=.75, min_range_nm=5.0,
            seeker_range_nm=30.0, seeker_half_angle_deg=45.0, altitude_m=9000.0)
+    # The Soviet anti-radiation missile: bigger and faster than HARM, with less reach in its
+    # 1990 form (published at 120 km; the 250 km Kh-58U came a year later).
+    weapon("kh58", "Kh-58 / AS-11 Kilter anti-radiation missile", "asm", ["surface", "land"], 55, 1500, 20,
+           guidance="passive_radar_homing", profile="high", base_pk=.70, min_range_nm=5.0,
+           seeker_range_nm=25.0, seeker_half_angle_deg=45.0, altitude_m=9000.0)
     # Shells are on the missiles' damage scale: a 5-inch round is a sixteenth of a Harpoon, so a gun
     # action is decided by weight of fire over minutes, not by the first few hits. Every one of
     # these mounts is dual-purpose: it may be laid on a contact ashore or on an aircraft, where
@@ -474,9 +494,9 @@ def catalogue():
              length_m=332.8, displacement_t=96500.0, health=400.0, signature_factor=3.0,
              max_speed_kn=30.0, turn_rate_deg_s=1.0, accel_kn_s=.1, mast_height_m=50.0,
              aircraft_capacity=70, aviation_facility="catobar", launch_spots=4, recovery_spots=1,
-             default_air_wing={"f14a":4,"e2c":1,"s3a":2,"sh3h":2},
+             default_air_wing={"f14a":4,"e2c":1,"s3a":2,"sh3h":2,"fa18c":4,"a6e":2,"ea6b":1},
              torpedo_decoy="AN/SLQ-25 Nixie", towed_torpedo_decoy=True, torpedo_decoy_effectiveness=0.3, role="Fleet air defence / aviation command",
-             service_note="1990 recognition fit: F-14A+, E-2C, A-6E, S-3A and SH-3H, Sea Sparrow and Phalanx. A custom fleet gets a nine-aircraft default detachment; Carrier Watch fields 28, with a four-aircraft A-6E Harpoon element. Neither is the complete historical air wing: Hornet, Prowler and tanker squadrons are omitted.")
+             service_note="1990 recognition fit: F-14A+, F/A-18C, A-6E, EA-6B, E-2C, S-3A and SH-3H, Sea Sparrow and Phalanx. A custom fleet gets a sixteen-aircraft default detachment; Carrier Watch fields 28, with a four-aircraft A-6E Harpoon element and no Hornets or Prowlers. Neither is the complete historical air wing: the tankers are omitted.")
     platform("los_angeles", "Los Angeles-class attack submarine", "SSN Los Angeles", "USA", "nuclear attack submarine",
              ["bqq5"], {"mk48":20}, domain="subsurface", length_m=110.3, displacement_t=6900.0,
              max_speed_kn=30.0, cruise_speed_kn=7.0, health=70.0, signature_factor=.25,
@@ -609,6 +629,30 @@ def catalogue():
              cruise_speed_kn=490.0,patrol_speed_kn=400.0,transit_speed_kn=490.0,dash_speed_kn=720.0,
              recognition_note="From above, the wing blends into a long forebody and a short tail boom shows between two widely spaced engines. From the side, twin upright fins stand outboard of the engines, not canted like the Tomcat's neighbours on deck.",
              service_note="Su-27 (Flanker-B) single-seat interceptor with N001 radar, two R-27ER, two R-27R and four R-73. Land-based: no carrier variant, no in-flight refuelling probe. The R-27 homes on the fighter's own radar, so the Flanker must keep illuminating until it hits. The infrared R-27T and the infrared search-and-track set are not modelled.")
+    # The light fighter of Frontal Aviation: agile and short-legged, with two radar missiles
+    # where the Flanker carries six.
+    aircraft("mig29","MiG-29 Fulcrum-A","MiG-29","USSR","fighter",["n019","spo15"],
+             {"r27":2,"r73":4},1320,launch_requirement="runway",length_m=17.3,
+             endurance_s=5400.0,role="Point air defence / escort",
+             cruise_speed_kn=480.0,patrol_speed_kn=400.0,transit_speed_kn=480.0,dash_speed_kn=720.0,
+             recognition_note="A smaller Flanker in outline: twin upright fins, two engines set apart under a flat body and a wing blended into the forebody. There is no tail boom between the exhausts, and the nose is shorter.",
+             service_note="MiG-29 (Fulcrum-A) with N019 radar, two R-27R and four R-73. Land-based and short-ranged: it defends a base or a coast, it does not escort a raid far out to sea. The deck-landing MiG-29K was still a prototype in 1990.")
+    # The interceptor of the Air Defence Forces: very fast in a straight line, with a radar and a
+    # missile built to stop bombers and cruise missiles far from the coast.
+    aircraft("mig31","MiG-31 Foxhound","MiG-31","USSR","fighter",["zaslon","spo15"],
+             {"r33":4,"r60":2},1620,launch_requirement="runway",length_m=22.7,
+             endurance_s=9000.0,role="Long-range interception",
+             cruise_speed_kn=500.0,patrol_speed_kn=420.0,transit_speed_kn=500.0,dash_speed_kn=900.0,
+             recognition_note="A big, slab-sided two-seater with huge square intakes on the fuselage sides and a high wing. Two tall fins stand above two very large exhausts.",
+             service_note="MiG-31 with the Zaslon radar, four R-33 under the fuselage and two R-60M. It turns poorly and is no dogfighter. The R-33 homes on the Foxhound's own radar; the link between aircraft of a flight and the infrared R-40 are not modelled.")
+    # Naval Aviation took its first Su-24 regiments over from the air force in 1989-90. It is the
+    # Soviet side's radar-killer here, the counterpart of the Prowler's HARM.
+    aircraft("su24m","Su-24M Fencer-D","Su-24M","USSR","strike aircraft",["orion_a","spo15"],
+             {"kh58":2},890,launch_requirement="runway",length_m=22.5,
+             endurance_s=9000.0,role="Low-level strike / radar suppression",
+             cruise_speed_kn=470.0,patrol_speed_kn=400.0,transit_speed_kn=470.0,dash_speed_kn=640.0,
+             recognition_note="A boxy twin-engined bomber with its two crew side by side under a wide canopy and wings that swing from the shoulder of the fuselage. One tall fin, two exhausts close together and two small fins under the tail.",
+             service_note="Su-24M with two Kh-58 anti-radar missiles. The wings are drawn half swept. Bombs, the television-guided missiles and the terrain-following flight that was the type's purpose are not modelled; nor is in-flight refuelling.")
     # The second deck fighter of the 1990 air wing. Sparrow on the fuselage stations, Sidewinder
     # on the tips and two Harpoon under the wings is one swing load; a real one follows the mission.
     aircraft("fa18c","F/A-18C Hornet","F/A-18C","USA","strike fighter",["apg65","alr67"],

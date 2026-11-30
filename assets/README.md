@@ -144,6 +144,25 @@ godot --headless --path . --import --quit
 xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- rnon_ffg_fridtjof_nansen rfn_ffg_admiral_gorshkov rfn_fsg_steregushchiy
 ```
 
+## 1990 order of battle (30 November 2026)
+
+The Kirov, Kiev, Krivak II, Knox and Boris Chilikin use class builders at the end of the ship
+section of `tools/art/build_models.py`. Kirov has the foredeck hatch fields, two pyramid masts either
+side of one funnel and both guns aft; Kiev a cruiser's armed forecastle, the island to starboard and
+an angled deck with seven spots down the port side; the Krivak her missile box forward, one squat
+funnel aft and no helicopter deck; the Knox a single mast-and-stack. The Oscar II and the 1990 Kilo
+are rows of `SUBS` in `build_air_subs.py`: the Oscar is flattened (`SECTION_HEIGHT`), with missile
+hatches beside the sail and twin screws. The Yak-38, A-50, Su-24M and Tu-95RTs have builders in the
+same file, the F/A-18C and MiG-29 are parameters of `twin_fighter`, and the EA-6B, Tu-16K-26 and
+SH-2F sit beside the Intruder and Seahawk in `build_air_weapons.py`. The MiG-31 reuses the 2027
+MiG-31K's model and renders (`COPIES`).
+
+```sh
+python3 tools/art/build_models.py cw90_kirov cw90_kiev cw90_krivak cw90_knox cw90_chilikin cw90_oscar2 cw90_kilo
+godot --headless --path . --import --quit
+xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- cw90_kirov cw90_kiev cw90_krivak cw90_knox cw90_chilikin cw90_oscar2 cw90_kilo
+```
+
 ## How the world view dresses a model
 
 The GLBs keep their flat, named PBR colours, which the gallery and the renders use as authored. The

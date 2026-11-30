@@ -245,6 +245,11 @@
     "triangles": 1044
   },
   {
+    "id": "cw90_kh58",
+    "kind": "weapon",
+    "triangles": 1360
+  },
+  {
     "id": "cw90_kiev",
     "kind": "platform",
     "triangles": 12860
@@ -288,6 +293,16 @@
     "id": "cw90_merchant",
     "kind": "platform",
     "triangles": 7312
+  },
+  {
+    "id": "cw90_mig29",
+    "kind": "platform",
+    "triangles": 2560
+  },
+  {
+    "id": "cw90_mig31",
+    "kind": "platform",
+    "triangles": 3088
   },
   {
     "id": "cw90_mk42",
@@ -375,6 +390,11 @@
     "triangles": 1056
   },
   {
+    "id": "cw90_r33",
+    "kind": "weapon",
+    "triangles": 1056
+  },
+  {
     "id": "cw90_r60",
     "kind": "weapon",
     "triangles": 1056
@@ -453,6 +473,11 @@
     "id": "cw90_spruance",
     "kind": "platform",
     "triangles": 13284
+  },
+  {
+    "id": "cw90_su24m",
+    "kind": "platform",
+    "triangles": 3260
   },
   {
     "id": "cw90_su27",
