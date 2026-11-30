@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_tender_lantern"
+display_name = "Lantern-class aviation support tender"
+short_name = "Lantern tender"
+nation = "Exercise Fleet"
+category = "aviation support tender"
+domain = "surface"
+role = "Visiting helicopter base and exercise range support"
+recognition_note = "A white bridge and folded cargo crane sit forward on a single ochre hull. Two landing circles line the long stern deck behind a pair of hangar doors."
+service_note = "Two visiting helicopters can use the flight deck. The tender starts with an empty hangar and six exercise beacon bursts."
+source_status = "FICTIONAL. Original exercise vessel. Deck capacity, dimensions and game performance are invented."
+length_m = 116.0
+displacement_t = 6400.0
+max_speed_kn = 19.0
+cruise_speed_kn = 13.0
+turn_rate_deg_s = 1.7
+accel_kn_s = 0.15
+health = 105.0
+signature_factor = 1.2
+acoustic_signature = 0.33
+mast_height_m = 26.0
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 2
+aviation_facility = "helicopter"
+launch_spots = 2
+recovery_spots = 2
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {"ex_beacon_burst": 6}

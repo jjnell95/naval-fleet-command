@@ -17,6 +17,7 @@ signal aircraft_launched(aircraft: Unit, parent: Unit)
 signal aircraft_recovered(aircraft: Unit, parent: Unit)
 signal aircraft_lost(aircraft: Unit, reason: String)
 signal aircraft_bingo(aircraft: Unit)
+signal aircraft_returning_damaged(aircraft: Unit)
 signal launch_rejected(parent: Unit, reason: String)
 signal sonobuoy_deployed(buoy: Sonobuoy, aircraft: Unit)
 signal aircraft_ready(aircraft: Unit, parent: Unit)
@@ -214,6 +215,15 @@ func available_recovery_bases(a: Unit) -> Array[Unit]:
 	return out
 
 
+func return_for_repairs(a: Unit) -> void:
+	if not a.airborne() or a.returning or Damage.health_fraction(a) > WeaponManager.AIRCRAFT_SURVIVAL_THRESHOLD:
+		return
+	var order := Order.return_to_base()
+	order.origin = "crew"
+	if unit_manager.issue_order(a, order):
+		aircraft_returning_damaged.emit(a)
+
+
 ## Orders an airframe to its home, a named alternate, or the nearest compatible alternate.
 ## No destination preserves off-map return for aircraft whose actual airfield is outside the chart.
 func request_return(a: Unit, destination: Unit = null) -> bool:
@@ -346,6 +356,7 @@ func _burn_fuel(a: Unit, dt: float) -> bool:
 
 func _lose_aircraft(a: Unit, reason: String) -> void:
 	a.alive = false
+	a.prism_guard_armed = false
 	a.flight_state = Unit.FlightState.STOWED
 	a.returning = false
 	a.tanking_on = null
@@ -547,6 +558,7 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.position = base.position
 	a.heading_deg = base.heading_deg
 	a.flight_state = Unit.FlightState.TURNAROUND
+	a.prism_guard_armed = false
 	a.state_timer_s = turnaround_for(a, base)
 	a.returning = false
 	a.tanking_on = null
@@ -581,6 +593,11 @@ func _step_turnaround(a: Unit, dt: float) -> void:
 		return
 	a.flight_state = Unit.FlightState.STOWED
 	a.state_timer_s = 0.0
+	a.health = a.spec.health
+	for part: String in Unit.COMPONENTS:
+		if a.components.has(part):
+			a.components[part] = 1.0
+	a.last_attacker = ""
 	a.fuel_s = a.spec.endurance_s
 	a.tanker_offload_s = a.spec.tanker_offload_s
 	# Keep the authored mission fit. A diversion cannot conjure weapons its alternate lacks.
@@ -691,6 +708,7 @@ func _step_off_map_return(a: Unit) -> void:
 	if a.dip_phase == DippingSonar.Phase.STOWED and (absf(local.x) > half + OFF_MAP_MARGIN_NM or absf(local.y) > half + OFF_MAP_MARGIN_NM):
 		a.alive = false
 		a.departed = true
+		a.prism_guard_armed = false
 		a.flight_state = Unit.FlightState.STOWED
 		_set_recovery_base(a, null)
 		a.tanking_on = null

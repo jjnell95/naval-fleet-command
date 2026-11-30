@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_air_swiftwing"
+display_name = "Swiftwing twin-boom deck trainer"
+short_name = "Swiftwing"
+nation = "Exercise Fleet"
+category = "deck trainer"
+domain = "air"
+role = "Deck qualification and exercise marking"
+recognition_note = "Two slender booms lead back to an open box tail. A pusher propeller sits behind the long tandem canopy. The gold wings carry blue tips and white bands."
+service_note = "Fly from a catapult carrier or shore airfield. Swiftwing can carry two non-damaging Signal Dart markers and one Prism Guard exercise shield."
+source_status = "FICTIONAL original design. All dimensions, flight handling and exercise equipment are game values."
+length_m = 10.8
+max_speed_kn = 235.0
+cruise_speed_kn = 160.0
+turn_rate_deg_s = 6.5
+accel_kn_s = 4.0
+health = 20.0
+signature_factor = 0.55
+acoustic_signature = 0.0
+cruise_altitude_m = 2200.0
+max_altitude_m = 6200.0
+altitude_rate_m_s = 10.0
+endurance_s = 8000.0
+launch_time_s = 55.0
+recovery_time_s = 75.0
+launch_requirement = "catobar"
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {"ex_signal_dart": 2, "ex_prism_guard": 1}

@@ -67,6 +67,42 @@ static func order_action(o: Order) -> Dictionary:
 	return {"kind": "order", "order": o}
 
 
+static func prism_guard_item(units: Array, controllable: bool) -> Dictionary:
+	var trainers := units.filter(func(u: Unit) -> bool: return u.spec.id == "ex_air_swiftwing")
+	if trainers.is_empty():
+		return {}
+	var reason := ""
+	if not controllable:
+		reason = "Select a Swiftwing under your command."
+	elif not trainers.any(func(u: Unit) -> bool: return u.prism_guard_rejection() == ""):
+		reason = trainers[0].prism_guard_rejection() if trainers.size() == 1 else "No selected Swiftwing is ready to arm its shield."
+	return item("Arm Prism Guard", order_action(Order.arm_prism_guard()), reason != "",
+			reason if reason != "" else "Spend one charge on each ready Swiftwing to absorb its next damaging hit.")
+
+
+static func exercise_signal_item(units: Array, controllable: bool) -> Dictionary:
+	if units.size() != 1:
+		return {}
+	var source: Unit = units[0]
+	for id: String in source.spec.weapon_loadout:
+		var equipment := DataDB.weapon(id)
+		if equipment == null or equipment.type != "exercise_signal":
+			continue
+		var stock := source.magazine_count(id)
+		var reason := ""
+		if not source.alive or source.departed:
+			reason = "This platform is unavailable."
+		elif source.is_aircraft() and not source.airborne():
+			reason = "Launch the aircraft before releasing a signal."
+		elif not controllable:
+			reason = "Select a platform under your command."
+		elif stock <= 0:
+			reason = "All %s rounds have been used." % equipment.family
+		return item("Release %s (%d left)" % [equipment.family, stock], {"kind": "exercise_signal", "unit": source, "signal_id": id},
+				reason != "", reason if reason != "" else "Spend one round to mark this platform’s present position on your chart.")
+	return {}
+
+
 ## The Orders menu for the hooked own units. `target` is the hooked contact, if any.
 static func orders_items(units: Array, target: Track, controllable: bool, movable: bool, weapon_manager: WeaponManager = null) -> Array:
 	var items: Array = []
@@ -95,6 +131,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 		any_deck = any_deck or u.spec.aircraft_capacity > 0 or u.is_aircraft()
 		any_route = any_route or not u.waypoints.is_empty()
 	var why := "" if controllable else "These platforms are not under your command."
+	var marker := exercise_signal_item(units, controllable)
+	if not marker.is_empty():
+		tasks.append(marker)
 	if target != null and controllable:
 		items.append(item("Weapon control...  [Shift+E]", {"kind": "palette", "id": "weapon_control"}))
 		items.append(submenu("Engage with", engage_weapon_items(units, target, weapon_manager), false, "Weapons that suit track %s." % DataDisplay.track_number_for_track(target)))
@@ -193,6 +232,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 	if not aircraft.is_empty():
 		var homeward := aircraft.filter(func(a: Unit) -> bool: return a.airborne() and not a.returning)
 		tasks.append(item("Return to deck  [L]", order_action(Order.return_to_base()), homeward.is_empty() or not controllable, "Land at home, or the nearest deck that can take it." if not homeward.is_empty() else "Already returning"))
+	var guard := prism_guard_item(units, controllable)
+	if not guard.is_empty():
+		tasks.append(guard)
 	if any_deck:
 		tasks.append(item("Flight deck...", {"kind": "palette", "id": "air_operations"}, false, "Launch aircraft, or choose where an aircraft lands."))
 		var alert_decks := units.filter(func(u: Unit) -> bool: return not u.is_aircraft() and AirMissionManager.alert_fighter_type(u) != "")

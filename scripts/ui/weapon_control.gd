@@ -219,7 +219,7 @@ func refresh() -> void:
 		parent.set_text(7, "AWAITING CHECK-IN" if disconnected else "F/C %d / %d" % [wm.channel_targets(u).size(), u.spec.fire_control_channels])
 		parent.set_tooltip_text(0, u.spec.display_name)
 		for spec in u.weapons:
-			if not WeaponPresentation.matches(spec, role):
+			if spec.is_exercise_equipment() or not WeaponPresentation.matches(spec, role):
 				continue
 			var item := _tree.create_item(parent)
 			item.set_metadata(0, [u, spec])

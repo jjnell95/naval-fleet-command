@@ -300,6 +300,9 @@ func test_every_platform_fit_and_payload_resolves_and_vls_fits() -> void:
 			assert_true(DataDB.weapon(id) != null, platform.id + " resolves " + id)
 			assert_true(int(platform.weapon_loadout[id]) > 0, platform.id + " has positive stores")
 	for spec: WeaponSpec in DataDB.all_weapons():
+		if spec.is_exercise_equipment():
+			assert_true(spec.target_types.is_empty() and spec.damage == 0.0 and spec.max_range_nm == 0.0, spec.id + " has no attack envelope")
+			continue
 		assert_true(spec.min_range_nm >= 0 and spec.max_range_nm > spec.min_range_nm, spec.id + " range band")
 		assert_true(spec.speed_kn > 0 and spec.launch_interval_s > 0, spec.id + " kinematics")
 		assert_true(spec.target_types.size() > 0, spec.id + " has a role")

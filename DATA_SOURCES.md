@@ -470,3 +470,7 @@ No source was consulted; every figure is a stated modelling value, not a survey 
 ## Drone radar signature, 23 November 2026
 
 No source was consulted. A radar's detection range goes as the fourth root of its target's radar cross-section, while a platform's `signature_factor` scales a set's rated air range directly. The Mohajer-6's factor is therefore that root of its cross-section over the rated target's: a composite airframe of its size is taken at a hundredth of a fighter's, and 0.01 to the power 0.25 is about 0.3 (it was 0.08, which would stand for a cross-section some 25,000 times smaller than a fighter's). A radiating Arleigh Burke's AN/SPY-1D(V), rated 200 nm against air, holds the drone at about 60 nm. The cross-section ratio and the resulting 0.3 are modelling values derived from that law (`MOHAJER_RADAR_SIGNATURE` in `theatres_2027.py`), not sourced or measured figures.
+
+## Flight School exercise equipment
+
+The Swiftwing, Petrel, Kestrel Bay, Lantern, Signal Dart, Beacon Burst and Prism Guard are original fictional designs. Their silhouettes, capacities and game effects were authored for the Kite Sound flight exercise. The first-hit survival rule and turnaround repairs are game-balance choices.

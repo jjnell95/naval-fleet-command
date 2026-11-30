@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_air_petrel"
+display_name = "Petrel amphibious utility seaplane"
+short_name = "Petrel"
+nation = "Exercise Fleet"
+category = "utility seaplane"
+domain = "air"
+role = "Island supply and survey flights"
+recognition_note = "Two long blue floats sit below a windowed cabin on diagonal struts. A high ivory wing clears the nose propeller. A single rounded fin caps the long tail."
+service_note = "The floats incorporate wheels for shore operations. Base Petrel at a shore airfield in the mission editor."
+source_status = "FICTIONAL original design. All dimensions and flight handling are game values."
+length_m = 14.6
+max_speed_kn = 165.0
+cruise_speed_kn = 110.0
+turn_rate_deg_s = 4.5
+accel_kn_s = 2.5
+health = 23.0
+signature_factor = 0.7
+acoustic_signature = 0.0
+sensor_ids = PackedStringArray("civil_nav_radar")
+cruise_altitude_m = 1200.0
+max_altitude_m = 4300.0
+altitude_rate_m_s = 6.0
+endurance_s = 14400.0
+launch_time_s = 85.0
+recovery_time_s = 100.0
+launch_requirement = "runway"
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

@@ -15,7 +15,7 @@ var frigate: Unit
 var helo: Unit
 
 
-func run(scene_tree: SceneTree) -> void:
+func _start_scene(scene_tree: SceneTree) -> void:
 	tree = scene_tree
 	capture = OS.get_cmdline_user_args().has("--capture")
 	for argument in OS.get_cmdline_user_args():
@@ -28,6 +28,10 @@ func run(scene_tree: SceneTree) -> void:
 	main = load("res://scenes/main/Main.tscn").instantiate()
 	tree.root.add_child(main)
 	await _frames()
+
+
+func run(scene_tree: SceneTree) -> void:
+	await _start_scene(scene_tree)
 	if OS.get_cmdline_user_args().has("--harbor-relief-only"):
 		await _harbor_relief()
 		_finish()
@@ -923,6 +927,8 @@ func _finish() -> void:
 		suffix = "-large-workshop"
 	if OS.get_cmdline_user_args().has("--harbor-relief-only"):
 		suffix = "-harbor-relief"
+	if OS.get_cmdline_user_args().has("--flight-school-only"):
+		suffix = "-flight-school"
 	var file := FileAccess.open(output_dir.path_join("fleet-command%s-%d.json" % [suffix, tree.root.size.x]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()

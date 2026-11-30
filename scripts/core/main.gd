@@ -3,6 +3,8 @@ extends Control
 ## Main entry point. Wires the simulation layer to the presentation layer and handles
 ## global hotkeys. Dev flags (after `--`) are handled by DevHarness.
 
+signal exercise_signal_released(unit: Unit, signal_id: String)
+
 const GAME_TITLE := "NAVAL FLEET COMMAND"
 const VERSION := "1.0"
 const DEFAULT_SCENARIO := "res://data/scenarios/northern_passage.json"
@@ -243,6 +245,9 @@ func _ready() -> void:
 	simulation.weapon_manager.weapon_launched.connect(_on_weapon_launched)
 	simulation.weapon_manager.round_fired.connect(_on_round_fired)
 	simulation.weapon_manager.weapon_impact.connect(_on_weapon_impact)
+	simulation.weapon_manager.prism_guard_absorbed.connect(func(aircraft: Unit) -> void:
+		if aircraft.faction == simulation.player_faction and _receives_report(aircraft):
+			radio.flash("Prism Guard absorbed a hit. Shield spent.", "good", aircraft))
 	simulation.weapon_manager.weapon_resolved.connect(_on_own_round_resolved)
 	simulation.weapon_manager.unit_destroyed.connect(_on_unit_destroyed)
 	simulation.weapon_manager.engagement_rejected.connect(_on_engagement_rejected)
@@ -271,6 +276,10 @@ func _ready() -> void:
 	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, _p: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			radio.flash("Recovered", "info", a))
+	simulation.aviation_manager.aircraft_returning_damaged.connect(func(a: Unit) -> void:
+		if a.faction == simulation.player_faction:
+			var base := a.recovery_base.callsign if a.recovery_base != null else "off-map base"
+			radio.flash("Damaged, returning to %s for repairs" % base, "warn", a))
 	simulation.aviation_manager.aircraft_bingo.connect(func(a: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			# A mission's airframe going home at bingo is the routine of a standing air task, and
@@ -1687,6 +1696,14 @@ func _palette_actions() -> Array[Dictionary]:
 	var ladder := SimClock.speeds()
 	for i in ladder.size():
 		actions.append({"id": "speed_%d" % i, "label": "Set time to %d×" % int(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
+	var marker := CdsMenus.exercise_signal_item(map.selected, controllable)
+	var guard := CdsMenus.prism_guard_item(map.selected, controllable)
+	if not guard.is_empty():
+		actions.append({"id": "arm_prism_guard", "label": guard.text, "description": "Protect each selected Swiftwing against its next damaging hit.",
+				"shortcut": "", "enabled": not guard.disabled, "reason": guard.tooltip})
+	if not marker.is_empty():
+		actions.append({"id": "exercise_signal", "label": marker.text, "description": "Place a friendly exercise signal at the selected platform.",
+				"shortcut": "", "enabled": not marker.disabled, "reason": marker.tooltip})
 	return actions
 
 
@@ -1733,6 +1750,8 @@ func _run_palette_action(id: String) -> void:
 		radio.advise("Classic keys %s: H lists them" % ("on" if classic_keys else "off"))
 		return
 	match id:
+		"arm_prism_guard":
+			_apply_order_to_selection(Order.arm_prism_guard())
 		"guide_aircraft":
 			var aircraft := _command_guide.aircraft(simulation.unit_manager)
 			if aircraft != null:
@@ -1756,6 +1775,8 @@ func _run_palette_action(id: String) -> void:
 			_apply_order_to_selection(Order.intercept())
 		"chart_zoom_in", "chart_zoom_out":
 			map.zoom_at(map.size * 0.5, TacticalMap.ZOOM_STEP if id == "chart_zoom_in" else 1.0 / TacticalMap.ZOOM_STEP)
+		"exercise_signal":
+			_release_exercise_signal()
 		"chart_mark":
 			if _has_visible_modal():
 				return
@@ -3182,6 +3203,31 @@ func _run_cds_action(action: Dictionary) -> void:
 			_run_palette_action(str(action["id"]))
 		"chart_mark":
 			radio.advise(map.chart_mark_action(action))
+		"exercise_signal":
+			_release_exercise_signal(action.get("unit"))
+
+
+func _release_exercise_signal(menu_source: Unit = null) -> void:
+	var marker := CdsMenus.exercise_signal_item(map.selected, _all_controllable(map.selected))
+	if marker.is_empty():
+		radio.advise("Select one platform fitted with an exercise signal.")
+		return
+	var source: Unit = marker.action.unit
+	if (menu_source != null and source != menu_source) or not simulation.unit_manager.units.has(source):
+		radio.advise("Select the signaling platform again.")
+		return
+	if marker.disabled:
+		radio.advise(marker.tooltip)
+		return
+	var id: String = marker.action.signal_id
+	var label := map.annotations.add_signal(source.position, DataDB.weapon(id))
+	if label.is_empty():
+		radio.advise("No signal placed. Clear a chart mark to make room.")
+		return
+	source.consume_magazine(id, 1)
+	map.queue_redraw()
+	radio.flash("%s on station. %d signals left." % [label, source.magazine_count(id)], "info", source, source.position)
+	exercise_signal_released.emit(source, id)
 
 
 ## Altitude presets: a negative value means each airframe's own cruise altitude, or its ceiling.
@@ -3283,6 +3329,8 @@ func _report_idle_countermeasures(units: Array[Unit], kind: String) -> void:
 ## Why one platform refused an order, in the words of the rule that refused it. Empty when the
 ## order type has no reason of its own to give.
 static func _refusal_reason(u: Unit, order: Order) -> String:
+	if order.type == Order.Type.ARM_PRISM_GUARD:
+		return u.prism_guard_rejection()
 	if order.receipt != "":
 		return order.receipt
 	if not u.is_engageable():

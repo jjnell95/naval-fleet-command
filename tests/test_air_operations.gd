@@ -9,6 +9,45 @@ func _unit(id: String, faction := "BLUE") -> Unit:
 	return u
 
 
+func test_a_damaged_flight_returns_for_repairs_and_finishes_turnaround_before_flying_again() -> void:
+	var sim := Simulation.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(sim)
+	assert_true(sim.load_scenario("res://data/scenarios/flight_school.json"))
+	var plane: Unit
+	var field: Unit
+	for u: Unit in sim.unit_manager.units:
+		if u.callsign == "Swift 1":
+			plane = u
+		elif u.callsign == "Kite Field":
+			field = u
+	assert_true(plane != null and field != null)
+	if plane == null or field == null:
+		sim.free()
+		return
+	var reports: Array[Unit] = []
+	sim.aviation_manager.aircraft_returning_damaged.connect(func(a: Unit) -> void: reports.append(a))
+	plane.health = plane.spec.health * 0.9
+	sim.weapon_manager.aircraft_damaged.emit(plane)
+	assert_true(not plane.returning and reports.is_empty(), "a light hit lets the crew continue the circuit")
+	plane.health = plane.spec.health * 0.3
+	plane.components["propulsion"] = 0.5
+	sim.weapon_manager.aircraft_damaged.emit(plane)
+	assert_true(plane.returning and plane.recovery_base == field, "the crew reserves a compatible field")
+	sim.weapon_manager.aircraft_damaged.emit(plane)
+	assert_eq(reports, [plane], "a flight already on approach keeps its reservation")
+	for minute in 45:
+		SimClock.advance(60.0)
+		if plane.flight_state == Unit.FlightState.TURNAROUND:
+			break
+	assert_eq(plane.flight_state, Unit.FlightState.TURNAROUND)
+	assert_true(plane.health < plane.spec.health, "repairs require time at the base")
+	SimClock.advance(plane.state_timer_s + 2.0)
+	assert_true(plane.ready_to_launch())
+	assert_eq(plane.health, plane.spec.health)
+	assert_eq(plane.component("propulsion"), 1.0)
+	sim.free()
+
+
 func test_ready_aircraft_are_not_completed_training_sorties() -> void:
 	var um := UnitManager.new()
 	var a := _unit("usn_fighter_fa18e")

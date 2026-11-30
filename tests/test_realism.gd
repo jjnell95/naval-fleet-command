@@ -123,6 +123,9 @@ func test_all_authored_charts_have_valid_land_sea_positions_and_routes() -> void
 			var spec := DataDB.platform(ud["platform"])
 			assert_true(spec != null, ud["platform"])
 			if spec == null: continue
+			if spec.domain == "air" and not ud.has("position_nm"):
+				assert_true(not str(ud.get("home", "")).is_empty(), ud["callsign"] + " starts at its assigned base")
+				continue
 			var p: Array = ud["position_nm"]
 			var at := Vector2(p[0], p[1])
 			if spec.domain == "land": assert_true(Terrain.is_land(at), ud["callsign"] + " is ashore")

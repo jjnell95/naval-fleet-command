@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Aircraft survival and Flight School, November 2026
+
+- Healthy airborne aircraft survive their first heavy hit. Light hits do their ordinary game damage, and a crew at half health or less calls for a return. Finishing turnaround repairs the airframe and its systems.
+- Flight School opens with a Swiftwing trainer already airborne. Fly the circuit, try its single-charge Prism Guard, mark the chart using the aircraft’s Signal Dart or the tender’s Beacon Burst, and recover at the runway.
+- Four original Exercise Fleet platforms are available in the editor and Reference viewer. The Petrel operates from shore, the Swiftwing also fits catapult decks, and the Lantern tender hosts two helicopters. The Kestrel Bay is a twin-hull expedition ferry.
+
 ## Harbor Relief and scenario editing, November 2026
 
 - Fleet Builder opens an editable six-unit harbor relief mission. Bring the ships to station, survey the approach, recover both transports and make an optional helicopter deck visit.

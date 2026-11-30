@@ -474,7 +474,8 @@ func test_a_warship_radar_sees_a_boat_further_than_its_lookouts() -> void:
 	for sea_state in [0, 2, 4]:
 		Detection.set_environment({"sea_state": sea_state})
 		for p: PlatformSpec in _surface_ships():
-			if p.weapon_loadout.is_empty() or p.displacement_t < 500.0 or p.category in ["merchant", "auxiliary"]:
+			var armed := p.weapon_loadout.keys().any(func(id: String) -> bool: return not DataDB.weapon(id).target_types.is_empty())
+			if not armed or p.displacement_t < 500.0 or p.category in ["merchant", "auxiliary"]:
 				continue
 			var ship := _afloat(p.id, 12.0)
 			ship.radar_on = true

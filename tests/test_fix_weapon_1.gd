@@ -137,7 +137,7 @@ func test_a_datalinked_round_takes_the_contact_it_was_fired_at_not_the_first_in_
 				locks[w.acquired.callsign] = true
 	assert_eq(locks.keys(), ["Ordered"], "every lock was on the contact the rounds were fired at")
 	assert_true(near.alive and is_equal_approx(near.health, 100.0), "the aircraft short of the target is untouched")
-	assert_true(not ordered.alive, "the ordered aircraft is hit")
+	assert_true(ordered.health < ordered.spec.health, "the ordered aircraft is hit")
 	_free_world(h)
 
 
@@ -173,10 +173,8 @@ func test_no_round_locks_a_unit_of_its_own_side() -> void:
 	_fly(wm, 90.0)
 	assert_true(w.acquired == bandit, "locked %s" % (w.acquired.callsign if w.acquired != null else "nothing"))
 	assert_true(wingman.alive and is_equal_approx(wingman.health, 100.0), "the wingman is untouched")
-	# With the bandit gone, a second round finds only the wingman at its aim point and takes nothing.
-	assert_true(not bandit.alive)
-	bandit.alive = true
-	bandit.health = 100.0
+	assert_true(bandit.alive and bandit.health < bandit.spec.health, "the hit damaged the opposing aircraft")
+	# With that aircraft moved away, a second round finds only the wingman at its aim point.
 	bandit.position = Vector2(60.0, 0.0)
 	assert_true(wm.launch(shooter, spec, t, 1, 100.0), "the plot still shows the contact where it was")
 	var second: Weapon = wm.in_flight[0]

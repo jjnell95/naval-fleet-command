@@ -268,6 +268,8 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			return u.is_engageable() and u.spec.max_speed_kn > 0.0
 		Order.Type.SET_READY_ALERT:
 			return AirMissionManager.ready_alert_rejection(u, order.aircraft_count) == ""
+		Order.Type.ARM_PRISM_GUARD:
+			return u.prism_guard_rejection() == ""
 		Order.Type.DEPLOY_COUNTERMEASURES:
 			return DefensiveResponse.can_deploy(u, order.countermeasure_kind)
 		Order.Type.EVADE:

@@ -1,8 +1,4 @@
-"""Build short, assessed command exercises on the existing Norwegian Sea chart.
-
-Run from the repository root. The two fictional drills use stock platforms, real sensor and
-weapon code, and complete only after the player's accepted commands produce the taught result.
-"""
+"""Build command exercises for the Training shelf, including the fictional Kite Sound flight school."""
 import copy
 import json
 from pathlib import Path
@@ -68,8 +64,51 @@ def asw():
     return apply_recognition_brief(s)
 
 
+def flight_school():
+    return {
+        "id": "flight_school", "name": "Flight School / Signal Circuit", "order": 94,
+        "collection": "exercises", "theatre": "Kite Sound", "year": 2027, "era": "Modern",
+        "difficulty": "Introductory", "duration_minutes": 7, "role": "Flight instructor",
+        "player_faction": "BLUE", "seed": 47, "start_time_utc": "2027-06-18T12:00:00",
+        "forces": "Swiftwing trainer, Petrel utility seaplane, Lantern tender and Kestrel Bay ferry",
+        "description": "Swift 1 is airborne over Kite Sound. The tender Lantern marks one end of a short practice circuit, and the Kestrel Bay ferry is crossing the sound. The second student, Petrel 2, is ready at Kite Field.",
+        "commander_intent": "Fly Swift 1 through Pennant Gate and land it at Kite Field.",
+        "first_orders": [
+            "Select Swift 1. In Orders, choose Arm Prism Guard to spend its shield charge. Open Orders again and choose Release Signal Dart to leave a practice marker at the aircraft’s position.",
+            "With Swift 1 selected, right-click the Pennant Gate circle. Select Lantern and use Orders > Release Beacon Burst for a second marker. Resume time to fly the circuit.",
+            "Once Swift 1 passes the gate, select it and press F3. In Airborne, choose Kite Field and Return & Land. For an extra flight, select Kite Field on the chart and launch Petrel 2 from Air Operations.",
+        ],
+        "map": {"center_nm": [1, 0], "extent_nm": 40, "focus_center_nm": [1, 0], "focus_extent_nm": 19},
+        "terrain": {"source": "Original fictional geography for the Kite Sound flight exercise.", "land": [
+            {"id": "kite_island", "name": "Kite Island", "elevation_m": 75,
+             "points_nm": [[6, 6], [10, 9], [15, 6], [16, 0], [12, -5], [8, -5], [6, -2], [8, 1], [6, 3]]},
+        ]},
+        "environment": {"sea_state": 1, "wind_kn": 5, "visibility_nm": 26, "cloud_cover": 0.18, "bottom_m": 85},
+        "units": [
+            {"platform": "ex_air_swiftwing", "callsign": "Swift 1", "faction": "BLUE",
+             "position_nm": [-5, 2], "heading_deg": 20, "speed_kn": 145},
+            {"platform": "ex_tender_lantern", "callsign": "Lantern", "faction": "BLUE",
+             "position_nm": [-2, -2], "heading_deg": 65, "air_wing": []},
+            {"platform": "ex_ferry_kestrel_bay", "callsign": "Kestrel Bay", "faction": "BLUE",
+             "position_nm": [2, 5], "heading_deg": 110, "speed_kn": 10, "patrol_nm": [[4, 4], [-2, 5]]},
+            {"platform": "shore_air_station", "callsign": "Kite Field", "faction": "BLUE",
+             "position_nm": [10, 1], "heading_deg": 255, "air_wing": []},
+            {"platform": "ex_air_petrel", "callsign": "Petrel 2", "faction": "BLUE", "home": "Kite Field"},
+        ],
+        "objectives": {"text": "Complete the Swiftwing circuit at Pennant Gate and recover the trainer ashore.",
+                       "victory": [{"id": "pennant_gate", "type": "reach_area", "callsigns": ["Swift 1"],
+                                    "center_nm": [1, 0], "radius_nm": 1.45, "chart_label": "Pennant Gate",
+                                    "text": "Fly Swift 1 through Pennant Gate"},
+                                   {"id": "trainer_landing", "type": "aircraft_recovered", "callsigns": ["Swift 1"],
+                                    "facility": "airfield", "after": ["pennant_gate"],
+                                    "text": "Land Swift 1 at Kite Field after passing the gate"}],
+                       "loss": [{"id": "trainer_lost", "type": "unit_lost", "callsigns": ["Swift 1"],
+                                 "text": "Swift 1 was lost"}]},
+    }
+
+
 if __name__ == "__main__":
-    for scenario in [missile_defence(), asw()]:
+    for scenario in [missile_defence(), asw(), flight_school()]:
         path = OUT / f"{scenario['id']}.json"
         path.write_text(json.dumps(scenario, indent=2) + "\n")
         print(path.relative_to(ROOT))

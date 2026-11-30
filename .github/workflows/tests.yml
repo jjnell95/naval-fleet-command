@@ -80,6 +80,9 @@ jobs:
       - name: Build and launch Harbor Relief from the workshop
         run: timeout 360 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --harbor-relief-only --seed=31 --capture --scenario-storage=res://work/ci-harbor-saves --output-dir=res://work/ci-harbor
 
+      - name: Fly the Flight School signal circuit
+        run: timeout 360 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --flight-school-only --seed=31 --capture --scenario-storage=res://work/ci-flight-school-saves --output-dir=res://work/ci-flight-school
+
       - name: Guided command, uncertain reports and recovery (1280 x 720)
         run: timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 

@@ -274,7 +274,8 @@ func test_a_helicopter_queued_on_a_carrier_waits_for_the_flight_deck_not_the_cat
 ## Two Tomcats holding one CAP fly their own circuits a couple of miles apart, instead of closing
 ## up on each other after the launch interval and showing as one symbol all sortie.
 func test_a_section_on_station_keeps_apart() -> void:
-	_load(CARRIER_WATCH)
+	# Both aircraft must stay on their circuits for the spacing samples.
+	_load("res://tests/fixtures/carrier_section_training.json")
 	var m := _cap_on_station(Vector2(-40, -40), 2)
 	var lead: Unit = m.aircraft[0]
 	var wing: Unit = m.aircraft[1]

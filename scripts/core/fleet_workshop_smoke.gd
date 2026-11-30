@@ -11,7 +11,7 @@ static func run(main: Main) -> void:
 	main._menu._set_era("training")
 	var training_ids := main._menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	training_ids.sort()
-	checks["training shelf holds both exercises and both command drills"] = training_ids == ["carrier_qualification", "northern_passage", "training_asw", "training_missile_defence"]
+	checks["training shelf includes Flight School, the other exercises and both command drills"] = training_ids == ["carrier_qualification", "flight_school", "northern_passage", "training_asw", "training_missile_defence"]
 	# The campaign checks write a scratch log, never the player's: this smoke can run without
 	# --scenario-storage, and then CommanderLog.path() is the player's own record.
 	CommanderLog.path_override = "res://work/workshop-smoke-campaign-log-%d.json" % OS.get_process_id()

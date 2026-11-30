@@ -11,6 +11,8 @@ extends Resource
 ## most, so the data display can lay a big ship's weapons out in columns.
 @export var short_name := ""
 @export var family := ""
+## Colour of a fictional exercise signal on the commander's chart.
+@export var signal_color := Color.WHITE
 @export var type := "asm"  # asm | sam | aam | ciws | gun | torpedo | asw_rocket | bomb
 @export var guidance := "inertial_active"  # abstraction label only
 @export var profile := "sea_skimming"  # sea_skimming | high | direct | subsurface | ballistic | exoatmospheric
@@ -61,6 +63,10 @@ const HEAVYWEIGHT_MIN_DAMAGE := 70.0
 ## The short name where there is one, else the full name.
 func compact_name() -> String:
 	return short_name if short_name != "" else display_name
+
+
+func is_exercise_equipment() -> bool:
+	return type in ["exercise_signal", "exercise_shield"]
 
 
 func defensive_layer() -> String:

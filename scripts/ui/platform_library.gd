@@ -26,6 +26,8 @@ const WEAPON_TYPES := {
 	"bomb": "Bombs",
 	"gun": "Guns",
 	"ciws": "Close-in weapon systems",
+	"exercise_signal": "Exercise signals",
+	"exercise_shield": "Exercise shields",
 }
 ## A seeker's label in the data, said in words.
 const SEEKERS := {
@@ -301,7 +303,7 @@ func _build_domains() -> void:
 	_domain_picker.clear()
 	var entries := [["All domains", "all"], ["Surface ships", "surface"], ["Aircraft", "air"], ["Submarines", "subsurface"], ["Shore stations", "land"]]
 	if _weapons:
-		entries = [["All weapon types", "all"], ["Air defence / AAM", "air"], ["Anti-ship", "surface"], ["ASW", "subsurface"], ["Land strike", "land"], ["Guns / CIWS", "gun"]]
+		entries = [["All weapon types", "all"], ["Air defence / AAM", "air"], ["Anti-ship", "surface"], ["ASW", "subsurface"], ["Land strike", "land"], ["Guns / CIWS", "gun"], ["Exercise equipment", "exercise"]]
 	for entry in entries:
 		_domain_picker.add_item(entry[0])
 		_domain_picker.set_item_metadata(_domain_picker.item_count - 1, entry[1])
@@ -602,6 +604,12 @@ static func general_rows(p: PlatformSpec) -> Array:
 ## A weapon's general figures as [label, words] rows: what it is for, how fast and far it goes,
 ## its warhead and its seeker, in words rather than the game's labels.
 static func weapon_rows(w: WeaponSpec) -> Array:
+	if w.type == "exercise_signal":
+		return [["Kind", "practice signal"], ["Use", "Choose Release %s under Orders." % w.family],
+				["Effect", "Spends one round and marks the platform’s position on the chart."]]
+	if w.type == "exercise_shield":
+		return [["Kind", "practice shield"], ["Use", "Arm one charge on an airborne Swiftwing through Orders."],
+				["Effect", "Absorbs the next damaging hit. An unused shield goes out on landing."]]
 	var rows: Array = []
 	rows.append(["Kind", {"asm": "anti-ship or strike missile", "sam": "surface-to-air missile", "aam": "air-to-air missile", "torpedo": "torpedo", "asw_rocket": "anti-submarine rocket", "bomb": "bomb", "gun": "gun mount", "ciws": "close-in weapon system"}.get(w.type, "ordnance")])
 	var targets := PackedStringArray()
@@ -659,13 +667,16 @@ static func _thousands(n: int) -> String:
 
 
 func _show_weapon(w: WeaponSpec) -> void:
-	_eyebrow.text = "ORDNANCE  /  %s  /  %s" % [w.type.to_upper(), ("GUN MOUNT" if w.type in ["gun", "ciws"] else w.profile.replace("_", " ").to_upper())]
+	_eyebrow.text = "EXERCISE EQUIPMENT" if w.is_exercise_equipment() else "ORDNANCE  /  %s  /  %s" % [w.type.to_upper(), ("GUN MOUNT" if w.type in ["gun", "ciws"] else w.profile.replace("_", " ").to_upper())]
 	_title.text = w.family.to_upper()
 	_subtitle.text = w.display_name
 	var lines := PackedStringArray(["[font_size=18][b]%s[/b][/font_size]\n" % w.display_name, UITheme.section_bb("General", true)])
 	for row: Array in weapon_rows(w):
 		lines.append(_row_bb(row))
-	lines.append("\n[color=%s]Family recognition model. Variants and real configurations differ. These figures are the game's own estimates, not the real system's performance.[/color]" % UITheme.HEX_INK_DIM)
+	if w.is_exercise_equipment():
+		lines.append("\n[color=%s]Fictional equipment for the training fleet.[/color]" % UITheme.HEX_INK_DIM)
+	else:
+		lines.append("\n[color=%s]Family recognition model. Variants and real configurations differ. These figures are the game's own estimates, not the real system's performance.[/color]" % UITheme.HEX_INK_DIM)
 	_detail.text = "\n".join(lines)
 	_loadout_title.text = "CARRIED BY  /  SELECT TO INSPECT"
 	for p: PlatformSpec in DataDB.all_platforms():
