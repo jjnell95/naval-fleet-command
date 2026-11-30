@@ -8,6 +8,12 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Support ships and transports
+
+San Antonio’s twin enclosed masts and aft flight deck represent the early ships of the class. Mercy’s tanker hull, white paint and hospital markings follow the Navy’s photographs. [San Antonio-class transport docks](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2222713/amphibious-transport-dock-lpd/) · [USNS Mercy](https://www.msc.usff.navy.mil/ships/mercy/)
+
+The C-2A’s high wing and four tail fins and the HC-130J’s four propellers and Coast Guard livery are visual recognition features. All four models use original geometry. The editor offers these unarmed fits for fictional modern exercises. Deck capacity, flight times and movement are game estimates. [C-2A Greyhound](https://www.usna.edu/NavalAviation/FixedWingAircraft/C2A_Greyhound.php) · [Coast Guard HC-130J](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Air-Programs/LRS-HC-130J/)
+
 ## Command Watch presentation and patrols — 30 September 2026
 
 M32's command-screen direction follows the user's supplied Fleet Command reference notes. All three revised escort models are original procedural geometry in `tools/art/build_models.py`; their proportions and fittings are visual recognition approximations. They do not revise the platform, weapon or sensor performance catalogue. The chart continues to use the existing sourced coastline, elevation and depth data under a new shared palette.

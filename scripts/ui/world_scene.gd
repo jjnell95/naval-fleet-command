@@ -43,6 +43,8 @@ const LAMP_KINDS := {
 	"beacon": [Color(1.0, 0.12, 0.08), 1.1],
 }
 const BEACON_PHASES := 4
+## A visual rate that keeps separate blades readable at the pane's frame rate.
+const PROPELLER_RAD_S := 7.0
 ## An installation stands on a graded platform of earth this deep, so that it meets the hillside
 ## round it wherever the ground under its footprint is uneven.
 const PLINTH_DEPTH_M := 8.0
@@ -534,7 +536,8 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	var root: Node3D = rec["root"]
 	var bounds: AABB = rec["bounds"]
 	var length: float = e["length_m"]
-	var scale := WorldPresentation.model_scale(length)
+	var domain: String = e["domain"]
+	var scale := WorldPresentation.model_scale(length, bounds.size.x if domain == "air" else WorldPresentation.MODEL_UNITS)
 	var height_units := bounds.size.y
 	rec["height_m"] = height_units * scale
 	var pos := _render_position(e)
@@ -545,7 +548,6 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	var pitch := 0.0
 	var roll := 0.0
 	var lift := 0.0
-	var domain: String = e["domain"]
 	var unit: Unit = e.get("unit")
 	root.visible = true
 	root.scale = Vector3.ONE * scale
@@ -565,6 +567,11 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 			lift = -bounds.position.y * scale + _ground_under(key, pos, _footprint_m(bounds, scale))
 		"air":
 			roll = _bank_for(key, heading)
+			var pivots: Array = root.get_meta("propellers", [])
+			if not pivots.is_empty():
+				var angle := fmod(weather_time * PROPELLER_RAD_S, TAU) if unit != null and unit.in_flight() else 0.0
+				for pivot: Node3D in pivots:
+					pivot.rotation.x = angle
 		"subsurface":
 			lift = 0.0
 		"buoy":
@@ -613,7 +620,8 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 		plinth.position = Vector3(bounds.get_center().x, bounds.position.y - 0.05 / scale, bounds.get_center().z)
 		plinth.scale = Vector3(bounds.size.x * 1.02, PLINTH_DEPTH_M / scale, bounds.size.z * 1.02)
 		root.add_child(plinth)
-	if domain == "air" and not root.has_meta("rotor"):
+	if domain == "air" and not root.has_meta("propellers"):
+		root.set_meta("propellers", root.find_children("PropellerPivot*", "Node3D", true, false))
 		var spec := DataDB.platform(rec["model_id"])
 		if spec != null and spec.can_hover:
 			var disc := MeshInstance3D.new()
@@ -625,7 +633,6 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 			disc.position = Vector3(plane.x, plane.y + 0.02, plane.z)
 			disc.scale = Vector3.ONE * plane.w
 			root.add_child(disc)
-		root.set_meta("rotor", true)
 	if domain in ["surface", "air"] and not root.has_meta("lamps"):
 		root.set_meta("lamps", _lamps_for(root, bounds, domain))
 
@@ -1401,6 +1408,9 @@ func focus_frame(key: String) -> Dictionary:
 	var root: Node3D = rec["root"]
 	var height: float = rec["height_m"]
 	var frame := {"position": root.position + Vector3(0.0, height * 0.22, 0.0), "length": float(e["length_m"]), "height": height, "heading": float(e["heading_deg"]) if e["has_heading"] else 0.0, "domain": e["domain"], "speed_mps": _speed_kn(e) * 0.5144}
+	if e["domain"] == "air":
+		var bounds: AABB = rec["bounds"]
+		frame["length"] = maxf(float(e["length_m"]), bounds.size.z * root.scale.x)
 	# A camera on a tiny airframe at deck level otherwise places its eye inside the host's hull.
 	# Use only our aircraft's own already-rendered home/recovery ship; plotted contacts never
 	# acquire this extra context and no hostile home or location is consulted.

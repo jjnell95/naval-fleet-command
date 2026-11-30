@@ -10,7 +10,7 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 
 #include "res://scripts/ui/world_swell.gdshaderinc"
 
-uniform vec3 aerated : source_color = vec3(0.30, 0.55, 0.64);
+uniform vec3 aerated : source_color = vec3(0.37, 0.65, 0.68);
 uniform float float_m = 0.35;  // how far above the water the foam lies, against z-fighting
 
 void vertex() {
@@ -37,19 +37,26 @@ float vnoise(vec2 p) {
 
 void fragment() {
 	float across = abs(UV.x * 2.0 - 1.0);
-	// The churned lane narrows relative to the opening arms as the wake spreads astern.
-	float lane_w = mix(0.8, 0.28, clamp(UV.y / 600.0, 0.0, 1.0));
-	float arm = smoothstep(0.7, 0.9, across) * (1.0 - smoothstep(0.93, 1.0, across));
-	float lane = 1.0 - smoothstep(lane_w * 0.4, lane_w, across);
-	float n = vnoise(vec2(UV.x * 7.0, UV.y * 0.05) + vec2(0.0, world_swell_time * 0.15));
-	float n2 = vnoise(vec2(UV.x * 19.0, UV.y * 0.18) - vec2(world_swell_time * 0.05, 0.0));
-	float n3 = vnoise(vec2(UV.x * 41.0, UV.y * 0.55) + vec2(world_swell_time * 0.11, 3.0));
-	float churn = 1.0 + 1.4 * exp(-UV.y / 140.0);
-	float foam = arm * (0.35 + 0.65 * n) * (0.6 + 0.4 * n3) * 0.8 + lane * (0.35 + 0.65 * n * n2) * churn * 0.8;
-	float glow = lane * (0.6 + 0.4 * n2) * exp(-UV.y / 520.0);
-	vec3 white = COLOR.rgb;
-	vec3 under = aerated * COLOR.rgb;
-	float f = clamp(foam, 0.0, 1.0);
-	ALBEDO = mix(under, white, clamp(f * 1.3, 0.0, 1.0));
-	ALPHA = clamp(max(f, glow * 0.6) * COLOR.a, 0.0, 1.0);
+	float t = world_swell_time;
+	float drift = vnoise(vec2(UV.x * 4.0, UV.y * 0.06 - t * 0.13));
+	vec2 eddy_uv = vec2(UV.x * 12.0, UV.y * 0.23 - t * 0.35);
+	float eddy = vnoise(eddy_uv + vec2(2.8, -1.5) * drift);
+	float bubbles = vnoise(eddy_uv * 2.8 + vec2(2.2 * eddy, t * 0.11));
+	// A broad blue-green wash opens from the stern. The drifting eddies carry broken
+	// patches of white foam to its edges as the wake spreads.
+	float wash_width = mix(0.90, 0.42, smoothstep(0.0, 360.0, UV.y));
+	float wash = 1.0 - smoothstep(wash_width * 0.25, wash_width, across + (drift - 0.5) * 0.30);
+	float arm_center = 0.78 + (drift - 0.5) * 0.22;
+	float arms = 1.0 - smoothstep(0.02, 0.17, abs(across - arm_center));
+	arms *= smoothstep(0.24, 0.66, eddy);
+	float field = 0.66 * eddy + 0.34 * bubbles;
+	float fresh = 1.0 - smoothstep(0.0, 140.0, UV.y);
+	float surface_foam = smoothstep(0.41 - fresh * 0.07, 0.66, field);
+	// A distant pixel covers several patches. Average their light before they flicker.
+	float footprint = max(fwidth(eddy_uv.x), fwidth(eddy_uv.y));
+	surface_foam = mix(surface_foam, 0.45 + fresh * 0.15, smoothstep(0.35, 1.3, footprint));
+	surface_foam += (1.0 - surface_foam) * 0.38 * (1.0 - smoothstep(0.0, 34.0, UV.y));
+	float white = clamp(wash * surface_foam + arms * (0.35 + 0.65 * surface_foam), 0.0, 1.0);
+	ALBEDO = mix(aerated, vec3(1.0), white) * COLOR.rgb;
+	ALPHA = clamp(wash * 0.42 + white * 0.78, 0.0, 1.0) * COLOR.a;
 }

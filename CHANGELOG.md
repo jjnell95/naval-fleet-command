@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Support fleet and recognition graphics, November 2026
+
+- Four modern platforms join the editor and F7 Reference. The San Antonio-class transport dock and Mercy-class hospital ship can host helicopters. The C-2A Greyhound can use a catapult carrier or runway, and the Coast Guard HC-130J flies from shore.
+- Aircraft in the live view are scaled from nose to tail, and the camera accounts for their wingspan. The two new transports have individual propellers that turn in flight and freeze when paused.
+- A softer grid, shaded backdrop and studio lighting make pale flight decks and dark hulls easier to read in Reference. Moving ships leave a broken foam trail that fades into disturbed water.
+
 ## Fleet workshop and ship view, November 2026
 
 - Fleet Builder accepts up to 300 authored units across both sides and displays the total as you edit. Unit Roster finds individual hulls and arrivals. Batch placement and cloning use one undo step and report when the whole batch cannot fit.

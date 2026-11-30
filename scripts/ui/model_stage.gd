@@ -17,6 +17,8 @@ var _spin := false
 var _weapon := false
 var _fallback: Texture2D
 var _model_bounds := AABB()
+var _backdrop: GradientTexture2D
+var _footprint: MeshInstance3D
 
 func _ready() -> void:
 	clip_contents = true
@@ -34,13 +36,14 @@ func _ready() -> void:
 	_container.add_child(_viewport)
 	var world := Node3D.new()
 	_viewport.add_child(world)
+	_backdrop = _radial_ramp(Color("8396a2"), Color("293746"), 0.72, 256)
 	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = UITheme.COL_BG
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("adc5dc")
-	env.ambient_light_energy = 0.18
+	env.ambient_light_color = Color("cfdae1")
+	env.ambient_light_energy = 0.21
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var sky_material := ProceduralSkyMaterial.new()
 	sky_material.sky_top_color = Color("142535")
@@ -54,14 +57,31 @@ func _ready() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env_node.environment = env
 	world.add_child(env_node)
-	for light_data in [[Vector3(-40, -35, 0), Color("ffecd4"), 0.38], [Vector3(-20, 145, 0), Color("83bbef"), 0.14], [Vector3(20, 25, 0), Color("d3e8fc"), 0.06]]:
+	# A warm key separates deck levels; the raised back light picks out fins, masts and wings
+	# as the viewer orbits onto their shadowed side. Only the key casts a shadow.
+	for light_data in [
+		[Vector3(-48, -35, 0), Color("fff2df"), 0.45, true],
+		[Vector3(-26, 138, 0), Color("bad7ec"), 0.25, false],
+		[Vector3(15, 28, 0), Color("d3e4ee"), 0.08, false],
+	]:
 		var light := DirectionalLight3D.new()
 		light.rotation_degrees = light_data[0]
 		light.light_color = light_data[1]
 		light.light_energy = light_data[2]
-		light.shadow_enabled = light_data[2] > 0.3
+		light.shadow_enabled = light_data[3]
 		light.directional_shadow_max_distance = 50
 		world.add_child(light)
+	var matte := StandardMaterial3D.new()
+	matte.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	matte.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	matte.albedo_texture = _radial_ramp(Color(0.04, 0.06, 0.08, 0.55), Color(0.04, 0.06, 0.08, 0), 0.5, 64)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE
+	plane.material = matte
+	_footprint = MeshInstance3D.new()
+	_footprint.mesh = plane
+	_footprint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	world.add_child(_footprint)
 	_pivot = Node3D.new()
 	world.add_child(_pivot)
 	_camera = Camera3D.new()
@@ -76,6 +96,19 @@ func _ready() -> void:
 	if not _id.is_empty():
 		_load_model()
 	_sync_visibility()
+
+## Both studio surfaces use a small static texture on the compatibility renderer.
+static func _radial_ramp(inner: Color, edge: Color, radius: float, pixels: int) -> GradientTexture2D:
+	var ramp := Gradient.new()
+	ramp.colors = PackedColorArray([inner, edge])
+	var texture := GradientTexture2D.new()
+	texture.gradient = ramp
+	texture.width = pixels
+	texture.height = pixels
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = texture.fill_from + Vector2(radius, 0.0)
+	return texture
 
 func show_asset(asset_id: String, weapon := false) -> void:
 	if _id == asset_id and _weapon == weapon:
@@ -105,6 +138,12 @@ func _load_model() -> void:
 				_model_bounds = bounds if first else _model_bounds.merge(bounds)
 				first = false
 	_container.visible = _model != null
+	_footprint.visible = _model_bounds.has_volume()
+	if _footprint.visible:
+		var extent := _model_bounds.size
+		_footprint.scale = Vector3(extent.x * 1.22, 1.0, extent.z * 1.22 + extent.x * 0.08)
+		_footprint.position = _model_bounds.get_center()
+		_footprint.position.y = _model_bounds.position.y - extent.y * 0.06
 	_camera_pose()
 	_sync_visibility()
 	queue_redraw()
@@ -202,12 +241,13 @@ func _process(delta: float) -> void:
 		_camera_pose()
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), UITheme.COL_BG)
-	# A quiet studio graticule, with no animated sweep to suggest sensor truth.
-	for x in range(0, int(size.x), 48):
-		draw_line(Vector2(x, 0), Vector2(x, size.y), UITheme.COL_HAIRLINE, 1)
-	for y in range(0, int(size.y), 48):
-		draw_line(Vector2(0, y), Vector2(size.x, y), UITheme.COL_HAIRLINE, 1)
+	draw_texture_rect(_backdrop, Rect2(Vector2.ZERO, size), false)
+	# The fixed graticule lines up with the framing centre in the orthographic views.
+	var line := Color(0.80, 0.88, 0.94, 0.07)
+	for x in range(int(size.x / 2) % 48, int(size.x), 48):
+		draw_line(Vector2(x, 0), Vector2(x, size.y), line)
+	for y in range(int(size.y / 2) % 48, int(size.y), 48):
+		draw_line(Vector2(0, y), Vector2(size.x, y), line)
 	if _model == null and _fallback != null:
 		var s := minf(size.x / _fallback.get_width(), size.y / _fallback.get_height())
 		var wh := _fallback.get_size() * s

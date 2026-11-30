@@ -21,6 +21,7 @@ enum Finish { PAINT, DECK, BOTTOM, GLASS, AIRFRAME, ANECHOIC, METAL, MARKING, FI
 ## Material name -> [finish, colour (sRGB), roughness, metallic]. A colour of null means the navy's paint.
 const TABLE := {
 	"naval_paint": [Finish.PAINT, null, 0.62, 0.0],
+	"hull_black": [Finish.FITTING, Color("30353a"), 0.70, 0.0],
 	"hull_red": [Finish.PAINT, Color("6e2a1f"), 0.6, 0.0],
 	"deck_non_skid": [Finish.DECK, Color("3c4247"), 0.93, 0.0],
 	"flight_deck": [Finish.DECK, Color("363a3e"), 0.9, 0.0],
@@ -37,6 +38,8 @@ const TABLE := {
 	"marking_white": [Finish.MARKING, Color("d2d6d0"), 0.7, 0.0],
 	"marking_yellow": [Finish.MARKING, Color("c99c2a"), 0.7, 0.0],
 	"hazard_red": [Finish.MARKING, Color("a32e1f"), 0.62, 0.0],
+	"rescue_orange": [Finish.MARKING, Color("e85128"), 0.60, 0.0],
+	"insignia_blue": [Finish.MARKING, Color("17456d"), 0.64, 0.0],
 	"airframe": [Finish.AIRFRAME, Color("89939c"), 0.55, 0.0],  # the tactical ghost greys, lighter underneath
 	"airframe_light": [Finish.AIRFRAME, Color("a2abb1"), 0.58, 0.0],
 	"airframe_blue": [Finish.AIRFRAME, Color("47607a"), 0.6, 0.0],

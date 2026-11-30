@@ -200,7 +200,7 @@ func test_an_airframe_that_lands_is_not_immediately_a_sortie_again() -> void:
 	assert_true(cvn.spec.turnaround_time_s() > 0.0, "a big deck takes real time to turn a jet")
 
 func test_all_catalogue_resources_resolve_and_cells_fit() -> void:
-	assert_eq(DataDB.all_platforms().size(), 140, "139 and the 1990 A-6E TRAM")
+	assert_eq(DataDB.all_platforms().size(), 144, "all shipped platform entries are registered")
 	for p: PlatformSpec in DataDB.all_platforms():
 		for sid in p.sensor_ids:
 			assert_true(DataDB.sensor(sid) != null, p.id + " sensor " + sid)
@@ -217,6 +217,29 @@ func test_all_catalogue_resources_resolve_and_cells_fit() -> void:
 	assert_true(mq25.tanker_offload_s > 0.0, "the tanker has give")
 	assert_eq(mq25.weapon_loadout.size(), 0, "and nothing to shoot with")
 	assert_true(DataDB.platform("usn_fighter_fa18e").can_refuel, "and the fighters can take it")
+
+
+func test_support_aircraft_have_their_own_basing_requirements() -> void:
+	var transport := DataDB.platform("usn_transport_c2a")
+	var search_aircraft := DataDB.platform("uscg_hc130j")
+	var landing_ship := DataDB.platform("usn_lpd_san_antonio")
+	var hospital := DataDB.platform("usns_ah_mercy")
+	for spec: PlatformSpec in [transport, search_aircraft, landing_ship, hospital]:
+		assert_true(spec != null, "all four support platforms are available")
+		if spec == null:
+			return
+	var carrier := DataDB.platform("usn_cvn_nimitz")
+	var airfield := DataDB.platform("shore_air_station")
+	var helicopter := DataDB.platform("usn_helo_mh60r")
+	assert_true(carrier.can_operate(transport), "the C-2A can use a carrier deck")
+	assert_true(airfield.can_operate(search_aircraft), "the HC-130J can use a shore runway")
+	assert_true(not carrier.can_operate(search_aircraft), "the HC-130J cannot use a carrier deck")
+	assert_true(not landing_ship.can_operate(transport), "the C-2A needs a compatible fixed-wing deck")
+	assert_true(landing_ship.can_operate(helicopter) and hospital.can_operate(helicopter), "both surface support ships can receive helicopters")
+	assert_true(hospital.weapon_loadout.is_empty(), "the hospital ship has no fitted weapons")
+	var scenario := ScenarioLoader.load_file("res://data/scenarios/northern_passage.json")
+	for faction in ["BLUE", "RED"]:
+		assert_eq(scenario.recognition_affiliations[faction].get(hospital.id), "NEUTRAL", "both sides recognize the hospital ship as a relief vessel")
 
 func test_every_carrier_aircraft_declares_the_deck_it_needs() -> void:
 	# A carrier aircraft that forgets to declare itself quietly becomes a land-based one and
