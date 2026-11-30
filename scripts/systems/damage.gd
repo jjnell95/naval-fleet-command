@@ -160,9 +160,10 @@ static func apply(target: Unit, amount: float, kind := "", attacker := "") -> bo
 ## An airframe has no hull to wear down and no damage-control parties. A guided round that hits one
 ## is a single draw among three outcomes (apply_air_hit): DAMAGED, flyable with one system
 ## degraded; MISSION KILL, weapons or sensors out and good only for getting home; or shot down.
-## The weights follow the weapon's damage against the airframe's strength (its `health`): a big
-## area-defence missile destroys most of what it hits, a short-range one cripples more than it
-## kills, and a small drone does not survive anything. All GAMEPLAY_ESTIMATE.
+## The weights follow the weapon's damage to an airframe (WeaponSpec.damage_to_airframe) against
+## the airframe's strength (its `health`): a big area-defence missile destroys most of what it
+## hits, an air-to-air missile or a short-range one cripples more than it kills, and a small drone
+## does not survive anything. All GAMEPLAY_ESTIMATE.
 
 ## apply_air_hit's answer for a destroyed aircraft; its other answers are Unit.AirDamage states.
 const AIR_SHOT_DOWN := -1
@@ -197,7 +198,7 @@ const AIR_MISSION_KILL_SENSORS := 0.1
 static func air_hit_odds(target: Unit, spec: WeaponSpec) -> Dictionary:
 	if target.spec.air_class() == "small":
 		return {"shot_down": 1.0, "mission_kill": 0.0, "damaged": 0.0}
-	var weight := spec.damage / maxf(target.spec.health, 1.0) - 1.0
+	var weight := spec.damage_to_airframe() / maxf(target.spec.health, 1.0) - 1.0
 	var down := clampf(AIR_KILL_AT_PARITY + AIR_KILL_SLOPE * weight, AIR_KILL_RANGE.x, AIR_KILL_RANGE.y)
 	var crippled := clampf(AIR_MISSION_KILL_AT_PARITY + AIR_MISSION_KILL_SLOPE * weight, AIR_MISSION_KILL_RANGE.x, AIR_MISSION_KILL_RANGE.y)
 	match target.air_damage:

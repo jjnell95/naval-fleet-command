@@ -2,8 +2,9 @@
 """The aircraft survivability bench: fixed duels and scenario samples over seeds, tabulated.
 
 Usage:
-  python3 tools/air_survivability.py GODOT [--seeds=32] [--scenario-seeds=4] [--only=transit,helo]
+  python3 tools/air_survivability.py GODOT [--seeds=32] [--scenario-seeds=8] [--only=transit,helo]
                                            [--jobs=N] [--out=FILE.jsonl] [--root=DIR] [--no-check]
+  python3 tools/air_survivability.py GODOT --from=FILE.jsonl     tabulate trials saved with --out
 
 Each case is flown by tools/air_survivability.gd (see tools/air_survivability_run.gd for what a
 case is): a duel over `--seeds` seeds, a scenario sample over `--scenario-seeds`. Every guided
@@ -18,10 +19,10 @@ flown against that tree; it is printed beside the new figures.
 
 The run fails (exit 1) when a case is outside its THRESHOLDS, so it can be used as a regression
 check; TARGETS are the figures the model was built to, reported beside them. Not part of CI: the
-duels take about six minutes on three cores, the scenario samples another ten. `--root` flies
+duels take about four minutes on four cores, the scenario samples another twenty. `--root` flies
 another checkout with this bench's own two scripts copied into it (used for the baseline). A
-threshold needs the seeds to mean anything: with fewer than 16 trials the check is reported but
-does not fail the run.
+threshold needs the seeds to mean anything: with fewer than 16 trials of a duel, or 8 of a
+scenario sample (each has dozens of aircraft), the check is reported but does not fail the run.
 """
 import json
 import statistics
@@ -57,15 +58,17 @@ CASES = {
 # bands are what this build does with room for the scatter of 32 trials, so a change that moves a
 # case shows. Metrics: `subject_lost` (share of the subject aircraft lost), `lost_of_all` (share of
 # every aircraft in the case lost), `blue_lost` / `red_lost` (trials in which that side lost an
-# aircraft), `asm_hit` (share of anti-ship rounds that hit), `defended` (share of impacts that met
-# a defence in force), `spent_per_aircraft` (guided rounds fired per aircraft fired on).
+# aircraft), `blue_share_lost` / `red_share_lost` (share of that side's aircraft fired on that were
+# lost), `asm_hit` (share of anti-ship rounds that hit), `defended` (share of impacts that met a
+# defence in force), `spent_per_aircraft` (guided rounds fired per aircraft fired on). A scenario
+# sample's bands are for its eight trials.
 THRESHOLDS = {
     'transit': [('subject_lost', 0.05, 0.45), ('defended', 0.9, 1.0), ('spent_per_aircraft', 0.0, 10.0)],
     'press_on': [('subject_lost', 0.45, 1.0)],
     'turn_away': [('subject_lost', 0.0, 0.15)],
     'standoff': [('subject_lost', 0.0, 0.35)],
     'helo': [('subject_lost', 0.45, 0.95), ('defended', 0.9, 1.0)],
-    'bvr': [('lost_of_all', 0.15, 0.60), ('blue_lost', 0.2, 1.0), ('red_lost', 0.2, 1.0)],
+    'bvr': [('lost_of_all', 0.10, 0.50), ('blue_lost', 0.1, 1.0), ('red_lost', 0.2, 1.0)],
     'bvr_mirror': [('lost_of_all', 0.15, 0.60), ('blue_lost', 0.2, 1.0), ('red_lost', 0.2, 1.0)],
     'large': [('subject_lost', 0.50, 1.0)],
     'airraid': [('lost_of_all', 0.25, 0.80), ('spent_per_aircraft', 0.0, 9.0)],
@@ -100,6 +103,14 @@ BASELINE = {
     'large': (29, 32),
     'large_edge': (31, 32),
     'airraid': (94, 128),
+}
+# The scenario samples at 68d6488 over the same eight trials, by side: (aircraft lost, of how many
+# fired on, guided rounds fired at them). BLUE is the player's side, flown here by the AI, and in
+# all three it is the side defending; RED's aircraft come to it and press in.
+BASELINE_SIDES = {
+    'aegis_bastion': {'BLUE': (14, 58, 132), 'RED': (54, 60, 276)},
+    'taiwan_strait': {'BLUE': (23, 76, 178), 'RED': (78, 88, 481)},
+    'tartus': {'BLUE': (38, 87, 233), 'RED': (26, 26, 131)},
 }
 # The surface raid at 68d6488: anti-ship rounds fired, hit, intercepted, decoyed, missed, other,
 # and the player's ships lost and damaged, over the same 32 trials. No aircraft is in it, so any
@@ -146,17 +157,18 @@ def summarise(case, trials):
         sides = set()
         for a in t['aircraft']:
             s['aircraft'] += 1
-            side = s['sides'].setdefault(a['faction'], dict(fired_on=0, hit=0, lost=0, rounds=0))
             if a['rounds_at'] > 0:
                 s['fired_on'] += 1
+                # By side, only the aircraft that were fired on: what became of them.
+                side = s['sides'].setdefault(a['faction'], dict(fired_on=0, hit=0, lost=0, rounds=0))
                 side['fired_on'] += 1
                 side['rounds'] += a['rounds_at']
+                side['hit'] += 1 if a['hits'] > 0 else 0
+                side['lost'] += 1 if a['lost'] else 0
             if a['hits'] > 0:
                 s['hit'] += 1
-                side['hit'] += 1
             if a['lost']:
                 s['lost'] += 1
-                side['lost'] += 1
                 sides.add(a['faction'])
                 if a['first_shot_s'] >= 0:
                     s['times'].append(a['lost_s'] - a['first_shot_s'])
@@ -199,6 +211,9 @@ def metric(s, name):
         return share(s['defended'], s['impacts'])
     if name == 'spent_per_aircraft':
         return share(s['rounds'], s['fired_on'])
+    if name in ('blue_share_lost', 'red_share_lost'):
+        side = s['sides'].get(name[:-len('_share_lost')].upper(), {})
+        return share(side.get('lost', 0), side.get('fired_on', 0))
     raise KeyError(name)
 
 
@@ -216,22 +231,27 @@ def main():
     opts = dict(a[2:].split('=', 1) for a in sys.argv[2:] if a.startswith('--') and '=' in a)
     flags = {a for a in sys.argv[2:] if a.startswith('--') and '=' not in a}
     seeds = int(opts.get('seeds', '32'))
-    scenario_seeds = int(opts.get('scenario-seeds', '4'))
+    scenario_seeds = int(opts.get('scenario-seeds', '8'))
     only = opts['only'].split(',') if 'only' in opts else list(CASES)
-    root = Path(opts['root']).resolve() if 'root' in opts else ROOT
-    if root != ROOT:
-        for name in ('air_survivability.gd', 'air_survivability_run.gd'):
-            (root / 'tools' / name).write_text((ROOT / 'tools' / name).read_text())
-    jobs = []
-    for case in only:
-        count = scenario_seeds if CASES[case][0] == 'scenario' else seeds
-        per = 1 if CASES[case][0] == 'scenario' else SEEDS_PER_PROCESS
-        jobs += [(case, a, b) for a, b in chunks(1, count, per)]
-    with ThreadPoolExecutor(max_workers=int(opts.get('jobs', '3'))) as pool:
-        results = list(pool.map(lambda j: fly(godot, root, *j), jobs))
-    trials = [t for chunk in results for t in chunk]
-    if 'out' in opts:
-        Path(opts['out']).write_text(''.join(json.dumps(t, ensure_ascii=False) + '\n' for t in trials))
+    if 'from' in opts:
+        trials = [json.loads(line) for line in Path(opts['from']).read_text().splitlines() if line.strip()]
+        flown = {t['case'] for t in trials}
+        only = [case for case in only if case in flown]
+    else:
+        root = Path(opts['root']).resolve() if 'root' in opts else ROOT
+        if root != ROOT:
+            for name in ('air_survivability.gd', 'air_survivability_run.gd'):
+                (root / 'tools' / name).write_text((ROOT / 'tools' / name).read_text())
+        jobs = []
+        for case in only:
+            count = scenario_seeds if CASES[case][0] == 'scenario' else seeds
+            per = 1 if CASES[case][0] == 'scenario' else SEEDS_PER_PROCESS
+            jobs += [(case, a, b) for a, b in chunks(1, count, per)]
+        with ThreadPoolExecutor(max_workers=int(opts.get('jobs', '3'))) as pool:
+            results = list(pool.map(lambda j: fly(godot, root, *j), jobs))
+        trials = [t for chunk in results for t in chunk]
+        if 'out' in opts:
+            Path(opts['out']).write_text(''.join(json.dumps(t, ensure_ascii=False) + '\n' for t in trials))
     summaries = {case: summarise(case, [t for t in trials if t['case'] == case]) for case in only}
 
     print('| Case | Trials | Aircraft fired on | Hit | Lost | Subject lost | Before (68d6488) | Median s, first launch to loss '
@@ -253,12 +273,14 @@ def main():
         # A scenario sample has a defender and a raider: the player's side, flown here by the AI,
         # and the side whose aircraft come to it. One figure for both hides which of them changed.
         print()
-        print('| Scenario sample | Side | Aircraft fired on | Hit | Lost | Rounds fired at them |')
-        print('|---|---|---|---|---|---|')
+        print('| Scenario sample | Side | Aircraft fired on | Hit | Lost | Rounds fired at them | Before (68d6488): lost, rounds |')
+        print('|---|---|---|---|---|---|---|')
         for case in sampled:
             for name, side in sorted(summaries[case]['sides'].items()):
-                print('| %s | %s | %d | %d | %d (%s) | %d |' % (
-                    case, name, side['fired_on'], side['hit'], side['lost'], pct(side['lost'], side['fired_on']), side['rounds']))
+                before = BASELINE_SIDES.get(case, {}).get(name) if summaries[case]['trials'] == 8 else None
+                print('| %s | %s | %d | %d | %d (%s) | %d | %s |' % (
+                    case, name, side['fired_on'], side['hit'], side['lost'], pct(side['lost'], side['fired_on']), side['rounds'],
+                    '%d of %d (%s), %d' % (before[0], before[1], pct(before[0], before[1]), before[2]) if before else '-'))
 
     print()
     print('| Weapon family | Target | Defending | Rounds at the roll | Mean chance | Lowest | Highest | Mean chance, last fifth of reach |')
@@ -293,9 +315,11 @@ def main():
             s = summaries[case]
             value = metric(s, name)
             ok = low <= value <= high and not s['errors']
-            enough = s['trials'] >= 16
+            needed = 8 if CASES[case][0] == 'scenario' else 16
+            enough = s['trials'] >= needed
             print('%s  %s %s = %.2f, wanted %.2f to %.2f%s' % (
-                'PASS' if ok else ('FAIL' if enough else 'low n'), case, name, value, low, high, '' if enough else ' (fewer than 16 trials)'))
+                'PASS' if ok else ('FAIL' if enough else 'low n'), case, name, value, low, high,
+                '' if enough else ' (fewer than %d trials)' % needed))
             if not ok and enough and '--no-check' not in flags:
                 failed += 1
     for case in only:

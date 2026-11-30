@@ -490,6 +490,28 @@ func test_a_big_area_defence_round_is_far_more_lethal_than_a_short_range_one() -
 	assert_true(float(Damage.air_hit_odds(bomber, DataDB.weapon(HHQ9))["shot_down"]) < float(big["shot_down"]))
 
 
+func test_an_air_to_air_missile_carries_a_smaller_warhead_than_its_listed_damage() -> void:
+	var amraam := DataDB.weapon(AMRAAM)
+	var hhq9 := DataDB.weapon(HHQ9)
+	assert_eq(amraam.type, "aam")
+	assert_near(amraam.damage_to_airframe(), amraam.damage * WeaponSpec.AAM_AIRFRAME_SHARE, 1e-6, "derived for an air-to-air missile")
+	assert_near(hhq9.damage_to_airframe(), hhq9.damage, 1e-6, "a surface-to-air missile's is its damage")
+	# The catalogue lists the two alike; against an airframe they are not.
+	var hornet := _aircraft(HORNET)
+	var from_the_air := float(Damage.air_hit_odds(hornet, amraam)["shot_down"])
+	var from_the_ship := float(Damage.air_hit_odds(hornet, hhq9)["shot_down"])
+	assert_true(from_the_air < from_the_ship - 0.1, "%.2f against %.2f" % [from_the_air, from_the_ship])
+	assert_true(from_the_air >= 0.25 and from_the_air <= 0.45, "a beyond-visual-range hit destroys a fighter rather more than one time in three: %.2f" % from_the_air)
+	assert_true(float(Damage.air_hit_odds(hornet, DataDB.weapon(SIDEWINDER))["shot_down"]) < from_the_air, "and a dogfight missile less often still")
+	# A stored figure overrides the derived one.
+	var written := _sam()
+	written.type = "aam"
+	written.damage = 40.0
+	assert_near(written.damage_to_airframe(), 28.0, 1e-6)
+	written.airframe_damage = 55.0
+	assert_near(written.damage_to_airframe(), 55.0, 1e-6)
+
+
 func test_a_small_drone_dies_to_one_hit_of_anything() -> void:
 	var drone := _aircraft(SCANEAGLE)
 	assert_near(float(Damage.air_hit_odds(drone, DataDB.weapon(MISTRAL))["shot_down"]), 1.0, 1e-6)
