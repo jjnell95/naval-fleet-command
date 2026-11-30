@@ -6,6 +6,8 @@ extends Node
 signal round_fired(shooter: Unit, spec: WeaponSpec, track: Track)
 signal weapon_launched(shooter: Unit, spec: WeaponSpec, track: Track, rounds: int)
 signal weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: bool)
+signal aircraft_damaged(aircraft: Unit)
+signal prism_guard_absorbed(aircraft: Unit)
 signal unit_destroyed(unit: Unit, killer_faction: String)
 signal engagement_rejected(shooter: Unit, spec: WeaponSpec, reason: String)
 signal interceptor_launched(shooter: Unit, spec: WeaponSpec, threat: Weapon, rounds: int)
@@ -32,6 +34,10 @@ signal weapon_fired(weapon: Weapon)
 signal queued_round_dropped(shooter: Unit, spec: WeaponSpec, track: Track, group_id: int, refunded: bool, reason: String)
 
 const IMPACT_MIN_NM := 0.05
+## A flight above half condition retains at least 30% health after a heavy hit.
+## Light hits and hits on a damaged flight deduct their normal game damage.
+const AIRCRAFT_SURVIVAL_THRESHOLD := 0.5
+const AIRCRAFT_HEALTH_FLOOR := 0.3
 ## Decoys do not delete a missile; they move it. A seduced seeker flies on through the cloud and
 ## locks whatever else it finds ahead, which is why an escort's chaff is a hazard to the ship
 ## behind it. GAMEPLAY_ESTIMATE.
@@ -1071,9 +1077,17 @@ func _resolve_impact(w: Weapon) -> void:
 	var hit := rng.randf() < pk
 	w.dead_reason = "HIT" if hit else "MISS"
 	if hit:
-		# An aircraft is not a ship that can absorb a hit and fight on: a warhead that reaches it
-		# brings it down, whatever the weapon's rating against a hull.
-		var amount := maxf(w.spec.damage, target.health) if target.is_aircraft() else w.spec.damage
+		var amount := w.spec.damage
+		if amount <= 0.0:
+			weapon_impact.emit(w.faction, w.spec, target, true)
+			return
+		if target.prism_guard_armed and target.in_flight():
+			target.prism_guard_armed = false
+			w.dead_reason = "PRISM GUARD"
+			prism_guard_absorbed.emit(target)
+			return
+		if target.in_flight() and Damage.health_fraction(target) > AIRCRAFT_SURVIVAL_THRESHOLD:
+			amount = minf(amount, target.health - target.spec.health * AIRCRAFT_HEALTH_FLOOR)
 		var destroyed := Damage.apply(target, amount, w.spec.type, w.faction)
 		if w.spec.is_anti_radiation() and not destroyed:
 			# It flew down the beam into the antenna it was listening to.
@@ -1081,6 +1095,8 @@ func _resolve_impact(w: Weapon) -> void:
 		weapon_impact.emit(w.faction, w.spec, target, true)
 		if destroyed:
 			unit_destroyed.emit(target, w.faction)
+		elif target.airborne() and amount > 0.0:
+			aircraft_damaged.emit(target)
 	else:
 		weapon_impact.emit(w.faction, w.spec, target, false)
 

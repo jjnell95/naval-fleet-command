@@ -6,10 +6,11 @@ extends RefCounted
 ## nothing in the simulation reads them. Positions are world nautical miles.
 
 const MARK := "mark"
+const SIGNAL := "exercise_signal"
 const CIRCLE := "circle"
 const CORRIDOR := "corridor"
-const PREFIX := {MARK: "M", CIRCLE: "R", CORRIDOR: "C"}
-const RANK := [MARK, CIRCLE, CORRIDOR]
+const PREFIX := {MARK: "M", CIRCLE: "R", CORRIDOR: "C", SIGNAL: "S"}
+const RANK := [MARK, SIGNAL, CIRCLE, CORRIDOR]
 const CIRCLE_RADII_NM: Array[float] = [5.0, 10.0, 20.0, 50.0]
 const CORRIDOR_WIDTHS_NM: Array[float] = [2.0, 5.0, 10.0]
 ## How close, in pixels, a right-click must come to an aid to remove it.
@@ -20,13 +21,13 @@ const LIMIT := 64
 var items: Array[Dictionary] = []
 ## Where a corridor being laid starts, or Vector2.INF.
 var corridor_from := Vector2.INF
-var _counters := {MARK: 0, CIRCLE: 0, CORRIDOR: 0}
+var _counters := {MARK: 0, CIRCLE: 0, CORRIDOR: 0, SIGNAL: 0}
 
 
 func clear() -> void:
 	items.clear()
 	corridor_from = Vector2.INF
-	_counters = {MARK: 0, CIRCLE: 0, CORRIDOR: 0}
+	_counters = {MARK: 0, CIRCLE: 0, CORRIDOR: 0, SIGNAL: 0}
 
 
 func is_empty() -> bool:
@@ -35,6 +36,16 @@ func is_empty() -> bool:
 
 func add_mark(at: Vector2) -> String:
 	return _add({"kind": MARK, "at": at})
+
+
+func add_signal(at: Vector2, equipment: WeaponSpec) -> String:
+	if equipment == null or equipment.type != "exercise_signal":
+		return ""
+	var aid := {"kind": SIGNAL, "at": at, "signal_id": equipment.id, "color": equipment.signal_color}
+	if _add(aid).is_empty():
+		return ""
+	aid["label"] += " " + equipment.family
+	return aid.label
 
 
 func add_circle(at: Vector2, radius_nm: float) -> String:
@@ -120,6 +131,8 @@ func restore(d: Variant) -> void:
 		if typeof(aid) != TYPE_DICTIONARY or not PREFIX.has(str(aid.get("kind", ""))) or not aid.get("at") is Vector2:
 			continue
 		if aid.kind == CORRIDOR and not aid.get("to") is Vector2:
+			continue
+		if aid.kind == SIGNAL and (not aid.get("color") is Color or not aid.get("label") is String or not (aid.at as Vector2).is_finite()):
 			continue
 		items.append((aid as Dictionary).duplicate(true))
 	var from: Variant = d.get("corridor_from", Vector2.INF)

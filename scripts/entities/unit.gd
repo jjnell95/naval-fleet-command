@@ -6,6 +6,7 @@ extends RefCounted
 const PERISCOPE_DEPTH_M := 20.0
 const HOVER_SPEED_KN := 12.0  # at or below this a helicopter counts as stopped
 const HOVER_ALTITUDE_M := 200.0
+const PRISM_GUARD_ID := "ex_prism_guard"
 
 ## STOWED is fit to fly. TURNAROUND is aboard but useless: fuelling, rearming and respotting an
 ## airframe that has just landed takes longer than the sortie in many cases, and pretending
@@ -182,6 +183,7 @@ var bottom_depth_m := -1.0
 var bottom_sampled_at := Vector2.INF
 var bottom_generation := -1
 var health := 100.0
+var prism_guard_armed := false
 var weapons: Array[WeaponSpec] = []  # resolved from spec.weapon_loadout at spawn
 var magazines: Dictionary = {}  # weapon id -> rounds remaining
 var sortie_loadout: Dictionary = {}  # authored aircraft fit, retained on every turnaround
@@ -373,6 +375,18 @@ func can_fire() -> bool:
 
 func magazine_count(weapon_id: String) -> int:
 	return int(magazines.get(weapon_id, 0))
+
+
+func prism_guard_rejection() -> String:
+	if spec.id != "ex_air_swiftwing":
+		return "Only Swiftwing carries Prism Guard."
+	if not alive or not airborne():
+		return "Swiftwing must be airborne."
+	if prism_guard_armed:
+		return "Prism Guard is already armed."
+	if magazine_count(PRISM_GUARD_ID) <= 0:
+		return "No Prism Guard charges remaining."
+	return ""
 
 
 func consume_magazine(weapon_id: String, rounds: int) -> void:
@@ -718,6 +732,10 @@ func apply_order(order: Order) -> void:
 			auto_return = order.automatic
 		Order.Type.SET_READY_ALERT:
 			ready_alert = clampi(order.aircraft_count, 0, AirMissionManager.MAX_READY_ALERT)
+		Order.Type.ARM_PRISM_GUARD:
+			consume_magazine(PRISM_GUARD_ID, 1)
+			prism_guard_armed = true
+			order.receipt = "Prism Guard armed for the next damaging hit"
 		Order.Type.MOVE:
 			# A hull is given the way round whatever land lies on the straight course; UnitManager
 			# has already refused a destination with no way to it.

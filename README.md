@@ -116,7 +116,7 @@ The screen follows the old combat direction layout: the relief-shaded tactical c
 
 ## Missions
 
-Eleven missions ship. The operations desk opens on **Operations**, with difficulty stars and your best result; **Training** holds the exercises; **My Missions** holds what you build with the fleet builder and the editor.
+Twelve missions ship. The operations desk opens on **Operations**, with difficulty stars and your best result; **Training** holds the exercises; **My Missions** holds what you build with the fleet builder and the editor.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -128,6 +128,7 @@ Eleven missions ship. The operations desk opens on **Operations**, with difficul
 | Operations | The Iceland-Faroe Barrier | 1990 | North Atlantic | Intermediate |
 | Operations | Norwegian Sea: Carrier Watch | 1990 | Norwegian Sea | Advanced |
 | Training | Northern Passage | 2027 | Norwegian Sea | Introductory |
+| Training | Flight School / Signal Circuit | 2027 | Kite Sound (fictional) | Introductory |
 | Training | Carrier Qualification / Air Operations | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
@@ -150,7 +151,11 @@ To build your own support fleet, search the modern palette for **San Antonio**, 
 
 ## What is modelled
 
-The catalogues hold 144 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The catalogues hold 148 platforms, 151 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+
+An airborne aircraft above half health keeps at least 30% health after a hit. Light hits chip away at its health. At half health or below, the crew returns for repairs, and another heavy hit can bring it down. Finishing turnaround on a friendly ship or runway restores the airframe and its damaged systems. This rule applies to both sides.
+
+In **Training → Flight School / Signal Circuit**, select the airborne **Swift 1** and open **Orders → Arm Prism Guard** to spend one charge and absorb one incoming hit. Its **Signal Dart** puts a cyan practice mark at its position. The tender **Lantern** can mark its own position with an amber **Beacon Burst**. Fly the circuit and land at Kite Field, or open the exercise in the editor to use the Swiftwing trainer, Petrel utility aircraft, Kestrel Bay ferry and Lantern tender in a custom fleet.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

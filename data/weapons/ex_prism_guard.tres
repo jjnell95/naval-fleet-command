@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_prism_guard"
+display_name = "Prism Guard exercise shield"
+short_name = "Prism Guard"
+family = "Prism Guard"
+type = "exercise_shield"
+guidance = "none"
+profile = "exercise"
+target_types = PackedStringArray()
+max_range_nm = 0.0
+min_range_nm = 0.0
+speed_kn = 0.0
+turn_rate_deg_s = 0.0
+seeker_range_nm = 0.0
+damage = 0.0
+base_pk = 0.0
+salvo_default = 1
+source_status = "FICTIONAL exercise equipment. One charge protects a Swiftwing from one damaging hit."

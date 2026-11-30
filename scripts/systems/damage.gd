@@ -173,6 +173,7 @@ static func _start_casualties(target: Unit, fraction: float, kind: String) -> vo
 
 static func _sink(target: Unit) -> void:
 	target.health = 0.0
+	target.prism_guard_armed = false
 	target.alive = false
 	target.speed_kn = 0.0
 	target.ordered_speed_kn = 0.0

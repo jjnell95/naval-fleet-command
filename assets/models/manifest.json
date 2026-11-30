@@ -385,6 +385,41 @@
     "triangles": 1424
   },
   {
+    "id": "ex_air_petrel",
+    "kind": "platform",
+    "triangles": 5940
+  },
+  {
+    "id": "ex_air_swiftwing",
+    "kind": "platform",
+    "triangles": 4052
+  },
+  {
+    "id": "ex_beacon_burst",
+    "kind": "weapon",
+    "triangles": 920
+  },
+  {
+    "id": "ex_ferry_kestrel_bay",
+    "kind": "platform",
+    "triangles": 6224
+  },
+  {
+    "id": "ex_prism_guard",
+    "kind": "weapon",
+    "triangles": 476
+  },
+  {
+    "id": "ex_signal_dart",
+    "kind": "weapon",
+    "triangles": 984
+  },
+  {
+    "id": "ex_tender_lantern",
+    "kind": "platform",
+    "triangles": 5500
+  },
+  {
     "id": "f21_torpedo",
     "kind": "weapon",
     "triangles": 1460

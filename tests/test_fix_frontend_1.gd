@@ -766,13 +766,86 @@ func test_a_dossier_gives_speed_reach_ceiling_or_depth_and_countermeasures() -> 
 func test_a_weapon_dossier_says_speed_warhead_and_seeker_in_words() -> void:
 	for w: WeaponSpec in DataDB.all_weapons():
 		var text := _rows_text(PlatformLibrary.weapon_rows(w))
-		for label in ["Speed", "Range", "Warhead", "Seeker"]:
+		var fields := ["Kind", "Use", "Effect"] if w.is_exercise_equipment() else ["Speed", "Range", "Warhead", "Seeker"]
+		for label in fields:
 			assert_true(text.contains(label + ":"), "%s has %s:\n%s" % [w.id, label, text])
 		assert_true(not text.contains("_"), "%s is said in words, not the game's labels:\n%s" % [w.id, text])
 	var mk48 := DataDB.weapon("mk48_adcap")
 	if mk48 != null:
 		var t := _rows_text(PlatformLibrary.weapon_rows(mk48))
 		assert_true(t.contains("acoustic") and t.contains("heavyweight"), t)
+
+
+func test_signal_commands_spend_one_round_at_own_position_and_restore_with_the_chart() -> void:
+	var path := "user://test-exercise-signals-%d.json" % Time.get_ticks_usec()
+	var document := ScenarioWorkshop.harbor_relief()
+	document.units = [
+		{"platform": "ex_tender_lantern", "callsign": "Marker boat", "position_nm": [-5, 1], "faction": "BLUE", "air_wing": []},
+		{"platform": "ex_air_swiftwing", "callsign": "Marker pilot", "position_nm": [-2, -3], "faction": "BLUE"},
+		{"platform": "ex_tender_lantern", "callsign": "Visiting boat", "position_nm": [-8, 1], "faction": "NEUTRAL", "air_wing": []},
+	]
+	document.objectives = {"victory": [{"id": "watch", "type": "time_elapsed", "seconds": 6000}], "loss": []}
+	assert_eq(ScenarioLoader.StagedFile.write(path, JSON.stringify(document).to_utf8_buffer()), OK)
+	var main := _open_main(path)
+	var ship: Unit = main.simulation.unit_manager.units[0]
+	var plane: Unit = main.simulation.unit_manager.units[1]
+	var visitor: Unit = main.simulation.unit_manager.units[2]
+	var marks := main.map.annotations
+	var messages: Array = []
+	main.exercise_signal_released.connect(func(unit: Unit, id: String) -> void: messages.append([unit.callsign, id]))
+	var contact := Track.new()
+	contact.identity = "HOSTILE"
+	for domain: String in ["air", "surface", "subsurface", "land"]:
+		contact.domain = domain
+		assert_true(ship.weapons_for_track(contact).is_empty() and plane.weapons_for_track(contact).is_empty(), "exercise equipment cannot engage a contact")
+	plane.flight_state = Unit.FlightState.STOWED
+	main.map.select_units([plane])
+	main._run_palette_action("exercise_signal")
+	assert_eq(plane.magazine_count("ex_signal_dart"), 2, "a stowed trainer keeps its rounds")
+	plane.flight_state = Unit.FlightState.AIRBORNE
+	main.map.select_units([ship])
+	var action := CdsMenus.exercise_signal_item([ship], true)
+	assert_true(not action.disabled)
+	for i in ChartAnnotations.LIMIT:
+		marks.add_mark(Vector2(i, 0))
+	main._run_cds_action(action.action)
+	assert_eq(ship.magazine_count("ex_beacon_burst"), 6, "a full chart cannot cost a round")
+	marks.clear()
+	main._run_cds_action(action.action)
+	assert_eq(marks.items.size(), 1)
+	assert_eq(marks.items[0].at, ship.position)
+	assert_eq(marks.items[0].color, DataDB.weapon("ex_beacon_burst").signal_color)
+	assert_eq(ship.magazine_count("ex_beacon_burst"), 5)
+	assert_true(main.radio.journal[-1].contains("S1 Beacon Burst"))
+	main.map.select_units([plane])
+	main._run_cds_action(action.action)
+	assert_eq(marks.items.size(), 1, "a stale context menu cannot activate the new selection")
+	main._run_palette_action("exercise_signal")
+	main._run_palette_action("exercise_signal")
+	main._run_palette_action("exercise_signal")
+	assert_true(CdsMenus.exercise_signal_item([plane], true).disabled, "empty equipment stays visible with a reason")
+	assert_eq(marks.items.size(), 3, "an empty dispenser spends nothing")
+	assert_eq(marks.items[2].at, plane.position)
+	assert_eq(marks.items[2].label, "S3 Signal Dart")
+	assert_eq(plane.magazine_count("ex_signal_dart"), 0)
+	main.map.select_units([ship, plane])
+	main._run_palette_action("exercise_signal")
+	main.map.select_units([visitor])
+	main._run_palette_action("exercise_signal")
+	assert_eq(visitor.magazine_count("ex_beacon_burst"), 6)
+	assert_eq(messages, [["Marker boat", "ex_beacon_burst"], ["Marker pilot", "ex_signal_dart"], ["Marker pilot", "ex_signal_dart"]])
+	assert_eq(main.simulation.weapon_manager.in_flight.size(), 0)
+	var before := marks.items.duplicate(true)
+	main.map.select_units([ship])
+	assert_eq(main.save_engagement("signals", "manual", "Marker exercise"), "")
+	marks.clear()
+	ship.consume_magazine("ex_beacon_burst", 1)
+	assert_eq(main.load_engagement(SaveGame.slot_path("signals")), "")
+	assert_eq(main.map.annotations.items, before, "signal positions, IDs, names and colours restore")
+	assert_eq(main.simulation.unit_manager.units[0].magazine_count("ex_beacon_burst"), 5)
+	assert_eq(main.simulation.unit_manager.units[1].magazine_count("ex_signal_dart"), 0)
+	_close_main(main)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func test_the_reference_runs_by_nation_under_headings_counts_properly_and_opens_on_the_flagship() -> void:

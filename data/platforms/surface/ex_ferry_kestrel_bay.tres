@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_ferry_kestrel_bay"
+display_name = "Kestrel Bay-class expedition ferry"
+short_name = "Kestrel Bay ferry"
+nation = "Exercise Fleet"
+category = "expedition ferry"
+domain = "surface"
+role = "Passenger and stores transport"
+recognition_note = "Two narrow blue bows project ahead of the orange boarding deck. Long bands of passenger windows wrap around the white saloons, with a ramp between the hulls at the stern."
+service_note = "A shallow-draft ferry for busy island piers. Use it for coastal transits, relief convoys or a timed arrival in the scenario editor."
+source_status = "FICTIONAL. Original exercise vessel. All dimensions and game performance are invented."
+length_m = 78.0
+displacement_t = 1650.0
+max_speed_kn = 36.0
+cruise_speed_kn = 26.0
+turn_rate_deg_s = 2.6
+accel_kn_s = 0.26
+health = 65.0
+signature_factor = 1.0
+acoustic_signature = 0.32
+mast_height_m = 18.5
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 0
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

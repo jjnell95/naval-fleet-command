@@ -80,6 +80,7 @@ func _ready() -> void:
 	aviation_manager.name = "AviationManager"
 	aviation_manager.unit_manager = unit_manager
 	add_child(aviation_manager)
+	weapon_manager.aircraft_damaged.connect(aviation_manager.return_for_repairs)
 	sensor_manager.aviation_manager = aviation_manager
 	air_mission_manager = AirMissionManager.new()
 	air_mission_manager.name = "AirMissionManager"

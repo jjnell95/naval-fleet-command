@@ -58,6 +58,33 @@
   "waterline_y": 0.2394,
   "recognition_revision": "2026-10-02"
  },
+ "ex_air_petrel": {
+  "kind": "platform",
+  "domain": "air"
+ },
+ "ex_air_swiftwing": {
+  "kind": "platform",
+  "domain": "air"
+ },
+ "ex_beacon_burst": {
+  "kind": "weapon"
+ },
+ "ex_ferry_kestrel_bay": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -1.039
+ },
+ "ex_prism_guard": {
+  "kind": "weapon"
+ },
+ "ex_signal_dart": {
+  "kind": "weapon"
+ },
+ "ex_tender_lantern": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.8997
+ },
  "fra_aew_e2c": {
   "kind": "platform",
   "domain": "air",

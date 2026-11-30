@@ -1,6 +1,6 @@
 extends TestCase
 ## Air combat that behaves like air combat: a missile is not fired where an aircraft can simply
-## outrun it, a hit brings an aircraft down, an aircraft's countermeasures work against a ship's
+## outrun it, an aircraft can survive a hit, an aircraft's countermeasures work against a ship's
 ## SAM, nobody keeps firing at an aircraft already seen to fall, and a fighter can recognise
 ## another aircraft on its own radar at close range.
 
@@ -81,23 +81,150 @@ func test_a_position_worked_up_from_bearings_is_no_solution_on_an_aircraft() -> 
 	assert_eq(Combat.check_engagement(shooter, aam, t)["reason"], "NO RADAR FIX ON AIRCRAFT")
 
 
-func test_a_hit_brings_an_aircraft_down_whatever_the_warhead_rating() -> void:
-	var wm := WeaponManager.new()
-	var um := UnitManager.new()
-	wm.unit_manager = um
-	var bandit := _fighter("RED", Vector2.ZERO)
-	bandit.health = 40.0
-	um.add_unit(bandit)
+func _apply_hit(wm: WeaponManager, target: Unit, damage: float, expected_reason := "HIT") -> void:
 	var w := Weapon.new()
 	w.spec = _aam()
 	w.spec.base_pk = 1.0
-	w.faction = "BLUE"
-	w.acquired = bandit
+	w.spec.damage = damage
+	w.faction = "BLUE" if target.faction == "RED" else "RED"
+	w.acquired = target
 	wm.rng.seed = 1
 	wm._resolve_impact(w)
-	assert_true(not bandit.alive, "a 10-point warhead still downs a 40-point aircraft")
+	assert_eq(w.dead_reason, expected_reason)
+
+
+func test_a_healthy_aircraft_on_either_side_survives_one_heavy_hit_and_the_second_counts_as_a_loss() -> void:
+	var wm := WeaponManager.new()
+	var hit_health := []
+	var losses := []
+	wm.weapon_impact.connect(func(_faction, _spec, target, hit) -> void:
+		if hit:
+			hit_health.append(target.health))
+	wm.unit_destroyed.connect(func(target, _faction) -> void: losses.append(target))
+	for faction in ["RED", "BLUE"]:
+		var aircraft := _fighter(faction, Vector2.ZERO)
+		if faction == "BLUE":
+			aircraft.health = aircraft.spec.health * 0.6
+		_apply_hit(wm, aircraft, 100.0)
+		assert_true(aircraft.alive)
+		assert_near(aircraft.health, aircraft.spec.health * 0.3)
+		assert_eq(losses.count(aircraft), 0)
+		_apply_hit(wm, aircraft, 100.0)
+		assert_true(not aircraft.alive)
+		assert_eq(losses.count(aircraft), 1)
+	assert_eq(hit_health, [9.0, 0.0, 9.0, 0.0], "each hit reports the final condition once")
 	wm.free()
-	um.free()
+
+
+func test_light_hits_deduct_only_their_nominal_damage_above_and_below_half_health() -> void:
+	var wm := WeaponManager.new()
+	var aircraft := _fighter("BLUE", Vector2.ZERO)
+	_apply_hit(wm, aircraft, 3.0)
+	assert_near(aircraft.health, 27.0)
+	_apply_hit(wm, aircraft, 3.0)
+	assert_near(aircraft.health, 24.0)
+	aircraft.health = aircraft.spec.health * 0.5
+	_apply_hit(wm, aircraft, 3.0)
+	assert_near(aircraft.health, 12.0)
+	_apply_hit(wm, aircraft, 12.0)
+	assert_true(not aircraft.alive)
+	var ship := Unit.new()
+	ship.spec = PlatformSpec.new()
+	ship.spec.domain = "surface"
+	ship.spec.health = 100.0
+	ship.health = 100.0
+	_apply_hit(wm, ship, 10.0)
+	assert_near(ship.health, 90.0)
+	wm.free()
+
+
+func test_prism_guard_is_a_manual_swiftwing_charge_and_has_no_target() -> void:
+	var manager := UnitManager.new()
+	var aircraft := _fighter("BLUE", Vector2.ZERO)
+	aircraft.spec = DataDB.platform("ex_air_swiftwing")
+	aircraft.magazines[Unit.PRISM_GUARD_ID] = 1
+	var guard := DataDB.weapon(Unit.PRISM_GUARD_ID)
+	assert_eq(guard.type, "exercise_shield")
+	assert_true(guard.target_types.is_empty())
+	for domain in ["air", "land", "subsurface", "surface"]:
+		var contact := Track.new()
+		contact.domain = domain
+		assert_true(not Combat.suits_track(guard, contact))
+	aircraft.flight_state = Unit.FlightState.STOWED
+	assert_true(not manager.issue_order(aircraft, Order.arm_prism_guard()))
+	assert_true(CdsMenus.prism_guard_item([aircraft], true).disabled)
+	aircraft.flight_state = Unit.FlightState.AIRBORNE
+	assert_true(CdsMenus.prism_guard_item([aircraft], false).disabled)
+	var item := CdsMenus.prism_guard_item([aircraft], true)
+	assert_eq(item.text, "Arm Prism Guard")
+	assert_true(not item.disabled)
+	assert_true(manager.issue_order(aircraft, item.action.order))
+	assert_true(aircraft.prism_guard_armed)
+	assert_eq(aircraft.magazine_count(Unit.PRISM_GUARD_ID), 0)
+	assert_true(not manager.issue_order(aircraft, Order.arm_prism_guard()))
+	assert_true(CdsMenus.prism_guard_item([aircraft], true).tooltip.contains("already armed"))
+	var other := _fighter("BLUE", Vector2.ZERO)
+	other.magazines[Unit.PRISM_GUARD_ID] = 1
+	assert_true(not manager.issue_order(other, Order.arm_prism_guard()))
+	assert_true(CdsMenus.prism_guard_item([other], true).is_empty())
+	manager.free()
+
+
+func test_prism_guard_and_damaged_aircraft_survive_save_and_load_without_regaining_a_charge() -> void:
+	var sim := Simulation.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(sim)
+	assert_true(sim.load_scenario("res://data/scenarios/flight_school.json"))
+	var index := sim.unit_manager.units.find_custom(func(u: Unit) -> bool: return u.callsign == "Swift 1")
+	var airframe: Unit = sim.unit_manager.units[index]
+	var trainer := airframe.spec
+	assert_true(airframe.airborne())
+	assert_true(sim.unit_manager.issue_order(airframe, Order.arm_prism_guard()))
+	var saved := SimSnapshot.capture(sim)
+	assert_eq(sim.restore_snapshot(saved), "")
+	airframe = sim.unit_manager.units[index]
+	assert_true(airframe.prism_guard_armed)
+	assert_eq(airframe.magazine_count(Unit.PRISM_GUARD_ID), 0)
+	var absorbed := []
+	var damage := []
+	sim.weapon_manager.prism_guard_absorbed.connect(func(u: Unit) -> void: absorbed.append(u))
+	sim.weapon_manager.aircraft_damaged.connect(func(u: Unit) -> void: damage.append(u))
+	var miss := Weapon.new()
+	miss.spec = _aam()
+	miss.spec.base_pk = 0.0
+	miss.faction = "RED"
+	miss.acquired = airframe
+	sim.weapon_manager._resolve_impact(miss)
+	assert_eq(miss.dead_reason, "MISS")
+	assert_true(airframe.prism_guard_armed)
+	assert_true(absorbed.is_empty())
+	_apply_hit(sim.weapon_manager, airframe, 0.0)
+	assert_true(airframe.prism_guard_armed)
+	assert_eq(airframe.health, trainer.health)
+	assert_true(damage.is_empty())
+	assert_true(absorbed.is_empty())
+	assert_true(not airframe.returning)
+	_apply_hit(sim.weapon_manager, airframe, 100.0, "PRISM GUARD")
+	assert_eq(absorbed, [airframe])
+	assert_true(damage.is_empty())
+	assert_eq(airframe.health, trainer.health)
+	assert_true(not airframe.prism_guard_armed)
+	assert_true(not airframe.returning)
+	assert_true(not sim.unit_manager.issue_order(airframe, Order.arm_prism_guard()))
+	_apply_hit(sim.weapon_manager, airframe, 100.0)
+	assert_eq(damage, [airframe])
+	assert_near(airframe.health, trainer.health * 0.3)
+	var damaged_save := SimSnapshot.capture(sim)
+	assert_eq(sim.restore_snapshot(damaged_save), "")
+	airframe = sim.unit_manager.units[index]
+	assert_true(not airframe.prism_guard_armed)
+	assert_eq(airframe.magazine_count(Unit.PRISM_GUARD_ID), 0)
+	_apply_hit(sim.weapon_manager, airframe, 100.0)
+	assert_true(not airframe.alive)
+	for row: Dictionary in saved.units:
+		row.erase("prism_guard_armed")
+	assert_eq(sim.restore_snapshot(saved), "")
+	assert_true(not sim.unit_manager.units[index].prism_guard_armed, "older saves default to no shield")
+	sim.free()
 
 
 func test_an_aircraft_can_decoy_a_ships_command_guided_sam() -> void:

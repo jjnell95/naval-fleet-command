@@ -419,7 +419,7 @@ func test_the_desk_index_parses_shipped_missions_once_and_rereads_a_changed_cust
 	var first := ScenarioIndex.list_all()
 	var parsed := ScenarioIndex.parses
 	var shipped := first.filter(func(e: Dictionary) -> bool: return not e["custom"])
-	assert_eq(shipped.size(), 11, "seven operations and four training missions ship")
+	assert_eq(shipped.size(), 12, "seven operations and five training missions ship")
 	first[0]["name"] = "scribbled on by a caller"
 	var again := ScenarioIndex.list_all()
 	assert_eq(ScenarioIndex.parses, parsed, "a second refresh parses nothing it has already read")
@@ -443,7 +443,7 @@ func test_the_commander_log_lives_beside_the_mission_library_not_in_it() -> void
 	assert_true(not CommanderLog.path().begins_with(ScenarioIndex.USER_ROOT + "/"), "never inside the library the desk scans")
 
 func test_every_shipped_scenario_is_playable() -> void:
-	var all := ScenarioIndex.list_all()
+	var all := ScenarioIndex.list_all().filter(func(e: Dictionary) -> bool: return not e.custom)
 	assert_true(all.size() >= 4, "at least four scenarios ship")
 	for entry: Dictionary in all:
 		var sc := ScenarioLoader.load_file(entry["path"])

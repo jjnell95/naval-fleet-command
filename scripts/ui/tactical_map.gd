@@ -2566,7 +2566,7 @@ func _draw_weapon_ring() -> void:
 		var ref := reference_unit()
 		if ref != null and ref.faction == player_faction:
 			var row := 0
-			var specs: Array = ref.weapons.filter(func(spec: WeaponSpec) -> bool: return ref.magazine_count(spec.id) > 0 and WeaponPresentation.matches(spec, weapon_range_role))
+			var specs: Array = ref.weapons.filter(func(spec: WeaponSpec) -> bool: return not spec.is_exercise_equipment() and ref.magazine_count(spec.id) > 0 and WeaponPresentation.matches(spec, weapon_range_role))
 			var legend := Vector2(14.0, 24.0)
 			_shadow_text(legend, "WEAPON ENVELOPES  " + ref.callsign, 11)
 			for spec: WeaponSpec in specs:
@@ -3176,6 +3176,12 @@ func _draw_annotations() -> void:
 	for aid: Dictionary in annotations.items:
 		var c := world_to_screen(aid.at)
 		match str(aid.kind):
+			ChartAnnotations.SIGNAL:
+				if view.grow(12.0).has_point(c):
+					var light: Color = aid.color
+					draw_circle(c, 10.0, Color(light, 0.25), true, -1.0, true)
+					draw_arc(c, 10.0, 0.0, TAU, 32, light, 1.5, true)
+					draw_circle(c, 4.0, light, true, -1.0, true)
 			ChartAnnotations.MARK:
 				if not view.grow(8.0).has_point(c):
 					continue
@@ -3209,9 +3215,9 @@ func _queue_annotation_captions() -> void:
 	for aid: Dictionary in annotations.items:
 		var c := world_to_screen(aid.at)
 		match str(aid.kind):
-			ChartAnnotations.MARK:
+			ChartAnnotations.MARK, ChartAnnotations.SIGNAL:
 				if view.has_point(c):
-					_queue_caption(c + Vector2(8, -6), aid.label, 11, col, false, Vector2.INF, _corner_alts(aid.label, 11, 8.0))
+					_queue_caption(c + Vector2(8, -6), aid.label, 11, aid.get("color", col), false, Vector2.INF, _corner_alts(aid.label, 11, 8.0))
 			ChartAnnotations.CIRCLE:
 				var r := float(aid.radius_nm) * ppn
 				if r >= 2.0 and view.grow(r).has_point(c):
