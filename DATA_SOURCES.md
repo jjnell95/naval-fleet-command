@@ -422,7 +422,7 @@ Carrier Watch's detachment is 28 aircraft (12 F-14A+, 4 E-2C, 4 A-6E, 4 S-3A, 4 
 - JASSM-ER: [Lockheed Martin's JASSM history](https://www.lockheedmartin.com/en-us/news/features/history/jassm.html) describes infrared terminal guidance and anti-jam GPS. The catalogue now explicitly represents imaging infrared terminal guidance. Checked 2026-09-29.
 - LRASM: [Lockheed Martin's captive-carriage test release](https://news.lockheedmartin.com/2012-07-16-Lockheed-Martin-Successfully-Completes-First-LRASM-Captive-Carriage-Test) identifies the RF sensor, data link and electro-optical terminal identification. The game represents that terminal discrimination with the imaging-IR compatibility band. This is a game abstraction, not a claim about undisclosed seeker logic. Checked 2026-09-29.
 - Countermeasure inventory is the existing generic platform stock. Pulse duration, reload, susceptibility, 60/25-second evasion windows, bounded maneuver benefit and Conserve/Balanced/Saturation shot budgets are explicit gameplay estimates. No classified performance is asserted. Unspecified inertial-terminal weapons are not assumed to be flare-susceptible.
-- The 1990 opposing-carrier recipe uses a period Nimitz as a fictional opposing force because this catalogue lacks a Soviet carrier. The recipe does not present that force as a historical order of battle.
+- The 1990 opposing-carrier recipe used a period Nimitz as a fictional opposing force because this catalogue lacks a Soviet carrier. Since 30 November 2026 the generated Soviet fleet is led by its own Slava-class cruiser instead (see the catalogue tooling entry at the end of this file). No generated force is presented as a historical order of battle.
 
 ## Weapon control and catalogue audit, 29 September 2026
 
@@ -474,3 +474,44 @@ No source was consulted. A radar's detection range goes as the fourth root of it
 ## Flight School exercise equipment
 
 The Swiftwing, Petrel, Kestrel Bay, Lantern, Signal Dart, Beacon Burst and Prism Guard are original fictional designs. Their silhouettes, capacities and game effects were authored for the Kite Sound flight exercise. The first-hit survival rule and turnaround repairs are game-balance choices.
+
+## Catalogue tooling, 1990 airframes and the first Soviet fighter (30 November 2026)
+
+Checked 30 November 2026 against the pages linked below. Every game number stays a GAMEPLAY_ESTIMATE; the sources establish identity, period and broad physical figures only.
+
+### 1990 aircraft: one row each instead of a shared default
+
+Until this date every 1990 aircraft took one set of builder defaults (health 25, signature 0.6, a 6°/s turn, a 12,000 m ceiling). `tools/scenarios/build_cold_war.py` now has a row per type in `AIRFRAMES`. Ceilings are the published service ceilings to the nearest hundred metres; health, signature, turn, acceleration, climb and decoys are GAMEPLAY_ESTIMATE placed on the 2027 catalogue's scale by type (a Western fighter 30 health and about 0.7 signature, a naval helicopter 20 and 0.25, a four-engined patrol aircraft 35 and 1.1, a Backfire 40 and 1.4).
+
+| Resource | Published service ceiling | Ceiling in the game |
+|---|---|---|
+| `cw90_f14a` F-14A+ | "53,000 ft (16,000 m) plus" ([Grumman F-14 Tomcat](https://en.wikipedia.org/wiki/Grumman_F-14_Tomcat)) | 16,000 m |
+| `cw90_a6e` A-6E | 42,400 ft (12,900 m) ([Grumman A-6 Intruder](https://en.wikipedia.org/wiki/Grumman_A-6_Intruder)) | 12,900 m |
+| `cw90_e2c` E-2C | 34,700 ft (10,600 m) ([Grumman E-2 Hawkeye](https://en.wikipedia.org/wiki/Grumman_E-2_Hawkeye)) | 10,600 m |
+| `cw90_s3a` S-3A | 40,900 ft (12,500 m) ([Lockheed S-3 Viking](https://en.wikipedia.org/wiki/Lockheed_S-3_Viking)) | 12,500 m |
+| `cw90_p3c` P-3C | 28,300 ft (8,600 m) ([Lockheed P-3 Orion](https://en.wikipedia.org/wiki/Lockheed_P-3_Orion)) | 8,600 m |
+| `cw90_sh60b` SH-60B | 12,000 ft (3,700 m) ([Sikorsky SH-60 Seahawk](https://en.wikipedia.org/wiki/Sikorsky_SH-60_Seahawk)) | 3,700 m |
+| `cw90_sh3h` SH-3H | 14,700 ft (4,480 m) ([Sikorsky SH-3 Sea King](https://en.wikipedia.org/wiki/Sikorsky_SH-3_Sea_King)) | 4,500 m |
+| `cw90_ka27` Ka-27PL | 5,000 m ([Kamov Ka-27](https://en.wikipedia.org/wiki/Kamov_Ka-27)) | 5,000 m |
+| `cw90_tu22m3` Tu-22M3 | 13,300 m ([Tupolev Tu-22M](https://en.wikipedia.org/wiki/Tupolev_Tu-22M)) | 13,300 m |
+
+### 1990 missiles: one row each
+
+No source was consulted for these; they are modelling values. Each 1990 missile now has a row in the builder's `FLIGHT` table for its radar size in flight, turn rate and, for the area missiles, flight height and intercept ceiling, on the scale the 2027 catalogue already uses (a Harpoon 0.15 and 15°/s; the aircraft-sized P-500 and Kh-22 0.60 and 0.55, as the Vulkan and Kh-32 are; the Phoenix a heavy 40°/s). The area missiles' ceilings (SM-1MR 20 km, SM-2MR 24 km, Shtil 15 km, Fort 25 km) are round GAMEPLAY_ESTIMATE figures above every 1990 target in the game. The point-defence missiles keep an open ceiling on purpose: a high-profile round such as the Kh-22 holds its cruise height to the end in this model, and a real 5 km ceiling would wrongly take Sea Sparrow out of that fight.
+
+### F/A-18F
+
+No source was consulted. `usn_fighter_fa18f` carried airframe figures on a different scale from its single-seat sister (health 20 against 30, signature 0.32 against 0.7, a 14°/s turn against 7, 30 decoys against 8). It now has the F/A-18E's airframe figures; the fit and the slightly shorter endurance are what distinguish it.
+
+### Su-27 and R-73
+
+| Resource | Source | Game values |
+|---|---|---|
+| `cw90_su27` Su-27 Flanker-B | In Soviet Air Force and Air Defence Forces service from 1985 (formally accepted in August 1990); 21.9 m long, Mach 2.35 (1,350 kn) at height, service ceiling 18,500 m, ten external pylons, N001 Myech radar, SPO-15 warning receiver, R-27 and R-73 missiles; the in-flight refuelling probe belongs to the naval and later variants ([Sukhoi Su-27](https://en.wikipedia.org/wiki/Sukhoi_Su-27)) | Length, top speed and ceiling as published. Health, signature, turn, acceleration, climb, endurance and patrol speeds are GAMEPLAY_ESTIMATE beside the F-14A+. Land-based (`launch_requirement` runway), no refuelling. Four R-73 only: the six R-27 stations are empty until that missile is in the catalogue, and the infrared search-and-track set is not modelled |
+| `cw90_r73` R-73 / AA-11 Archer | In service 1984; all-aspect infrared homing, 40° off-boresight, Mach 2.5, about 30 km at height, 7.4 kg warhead, 105 kg; carried by the Su-27 and MiG-29 ([R-73 (missile)](https://en.wikipedia.org/wiki/R-73_(missile))) | 10 nm, 1,650 kn, damage 32 and hit chance 0.66 are GAMEPLAY_ESTIMATE set beside the period AIM-9M (8 nm, 1,600 kn, 34, 0.65): a little more reach and agility, a smaller warhead |
+| `cw90_n001` N001 Myech | Designation as above; the page gives no detection range | Search ranges are GAMEPLAY_ESTIMATE, well under the AWG-9's (70 nm against air beside 130) |
+| `cw90_spo15` SPO-15 Beryoza | Designation as above | The same game values as the period Western aircraft warning suite; GAMEPLAY_ESTIMATE |
+
+### Hand-kept tables completed
+
+No source was consulted. Eight platform categories that scored at their domain's default now have their own balance-sheet values (transport dock 500, hospital ship 400, expedition ferry 300, aviation support tender 200, transport and search aircraft 60, seaplane and deck trainer 40): modelling values in the order of magnitude of their neighbours. Sweden and the multinational NH90 were missing from the recognition brief's coalition and are now briefed as friendly to BLUE. The generated 1990 Soviet fleet is led by a Slava-class cruiser rather than a second Nimitz; the generated 2027 Russian fleet still borrows the Shandong, and `ScenarioWorkshop.FLEETS` says so in its `borrowed` field.

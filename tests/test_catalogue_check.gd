@@ -97,3 +97,33 @@ func test_generated_fleets_draw_each_side_from_its_own_navy() -> void:
 	var red: Array = sc["units"].filter(func(u: Dictionary) -> bool: return u["faction"] == "RED")
 	assert_eq(red[0]["platform"], ScenarioWorkshop.fleet_for(1990, "RED", 0)["capital"], "the Soviet flagship is the fleet's capital ship")
 	assert_true(red[0]["air_wing"].all(func(f: Dictionary) -> bool: return DataDB.platform(f["platform"]).nation == "USSR"), "with her own helicopter")
+
+
+## The F/A-18F was once written on another scale from the F/A-18E (two thirds the health, half
+## the radar size, twice the turn), and every 1990 aircraft and missile shared one builder default.
+func test_sister_airframes_and_the_1990_catalogue_are_on_one_scale() -> void:
+	var single := DataDB.platform("usn_fighter_fa18e")
+	var twin := DataDB.platform("usn_fighter_fa18f")
+	for field: String in ["health", "signature_factor", "turn_rate_deg_s", "accel_kn_s", "decoy_count", "max_speed_kn", "max_altitude_m", "altitude_rate_m_s"]:
+		assert_eq(twin.get(field), single.get(field), "the two-seat Super Hornet is the same airframe: %s" % field)
+	var signatures := {}
+	var ceilings := {}
+	for p: PlatformSpec in DataDB.all_platforms():
+		if p.domain != "air" or not p.id.begins_with(DataDB.COLD_WAR_PREFIX):
+			continue
+		signatures[p.signature_factor] = true
+		ceilings[p.max_altitude_m] = true
+		if p.can_hover:
+			assert_true(p.signature_factor <= 0.35 and p.health <= 22.0, "%s is a helicopter-sized target (%.2f, %.0f)" % [p.id, p.signature_factor, p.health])
+	assert_true(signatures.size() >= 6 and ceilings.size() >= 8, "the 1990 aircraft have their own radar sizes and ceilings (%d, %d)" % [signatures.size(), ceilings.size()])
+	var tomcat := DataDB.platform("cw90_f14a")
+	var backfire := DataDB.platform("cw90_tu22m3")
+	assert_true(backfire.turn_rate_deg_s < tomcat.turn_rate_deg_s and backfire.signature_factor > tomcat.signature_factor, "a bomber is bigger and turns slower than a fighter")
+	assert_near(DataDB.platform("cw90_sh60b").signature_factor, DataDB.platform("usn_helo_mh60r").signature_factor, 0.05, "the Seahawk of 1990 is the size of the Seahawk of 2027")
+	var harpoon := DataDB.weapon("cw90_harpoon")
+	var kitchen := DataDB.weapon("cw90_kh22")
+	assert_true(kitchen.signature_factor > harpoon.signature_factor * 3.0, "an aircraft-sized missile is seen further out than a Harpoon")
+	assert_true(kitchen.turn_rate_deg_s < harpoon.turn_rate_deg_s, "and a Mach 3 round turns wider")
+	assert_true(DataDB.weapon("cw90_aim54a").turn_rate_deg_s < DataDB.weapon("cw90_aim9m").turn_rate_deg_s, "the Phoenix is no dogfight missile")
+	for id: String in ["cw90_sm1mr", "cw90_sm2mr", "cw90_shtil", "cw90_fort"]:
+		assert_true(DataDB.weapon(id).intercept_max_altitude_m < 30000.0 and DataDB.weapon(id).intercept_max_altitude_m > kitchen.altitude_m, "%s has a ceiling, above the highest 1990 round" % id)

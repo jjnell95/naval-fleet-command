@@ -184,6 +184,30 @@ python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
 
+## Adding a catalogue entry
+
+A platform or weapon is a spec, a model, its pictures and a few hand-kept rows. The checker says what an entry still lacks at every step and names the file to edit or the command to run; `tests/test_catalogue_check.gd` runs the same rules.
+
+```sh
+godot --headless --path . --script tools/catalogue/check.gd -- <id> [<id> ...]    # no ids: the whole catalogue; --notes for the rest
+```
+
+1. **Spec.** A 1990 entry goes in `tools/scenarios/build_cold_war.py` (ids get the `cw90_` prefix), a 2027 entry in `tools/scenarios/theatres_2027.py`; write a `.tres` by hand only to correct an existing hand-written entry. The builders' tables fail on an omission (`SHORT_NAMES`, `FLIGHT`, `AIRFRAMES`, `SURFACE_NOISE`, `DECOY_RESISTANCE`). Then run `python3 tools/scenarios/rebuild_all.py` and commit all of `data/`: a new platform also rewrites the recognition brief of the operations.
+2. **Rows.** A new category needs a row in `MissionManager.CATEGORY_POINTS`; a new nation one in `WorldMaterials.NAVIES` and in `tools/scenarios/recognition_nations.json`; a class that generated fleets should field, a row in `ScenarioWorkshop.FLEETS`; a new gun, wire-guided torpedo, conventional boat or anti-radiation weapon, a row in `tests/catalogue_expectations.gd`.
+3. **Model.** A weapon's model is built from its spec. A platform needs one of: a `COPIES` row in `tools/art/build_models.py` (a donor's model and pictures under the new id), a row in a class table (`SUBS`, or a `partial(...)` of a class builder, in `tools/art/build_air_subs.py`), or a new builder function registered in `BUILDERS`. Use only the material names in `WorldMaterials.TABLE`.
+
+```sh
+python3 tools/art/build_models.py <ids>      # the model and its manifest and render-sidecar rows
+godot --headless --path . --import --quit
+xvfb-run -a -s "-screen 0 1600x900x24" godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- <ids>
+godot --headless --path . --import --quit    # the render has set the plan's 384 px import limit
+```
+
+4. **Look** at the pictures under `assets/platforms/` or `assets/weapons/`, run the checker, then `rebuild_all.py --check` (it compares with git, so commit `data/` first) and `--only=test_catalogue_check.gd,test_art.gd,test_cic.gd,test_cold_war.gd,test_fits.gd,test_fix_data_1.gd`.
+5. **Ledger.** A row in `DATA_SOURCES.md` naming the public source; every number stays a `GAMEPLAY_ESTIMATE`.
+
+A hull's profile is cut at the waterline its build records in `tools/art/render_manifest.json`, and the render refuses a hull that has none. `python3 tools/art/build_models.py --sidecar` completes the rows of models that have no builder here (the Blender-built ones) and builds nothing.
+
 ## The dev harness
 
 To reach a tactical picture without playing to it, pass flags after a bare `--`. All of them are listed at the top of `scripts/core/dev_harness.gd`.

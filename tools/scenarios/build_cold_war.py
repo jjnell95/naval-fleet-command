@@ -183,20 +183,21 @@ def airframe(health, signature, turn, accel, cruise_m, ceiling_m, climb, decoys)
 #     1.1, a Backfire 1.4). The Tomcat is a big fighter with big square intakes.
 #   turn in degrees a second and acceleration in knots a second: a fighter 6 to 7 and 6, an
 #     attack aircraft a little under, a turboprop 3 to 4 and 2, a bomber 3.
-#   cruise height and ceiling in metres (published service ceilings, rounded), climb in metres a
+#   cruise height and ceiling in metres (the published service ceilings listed in
+#     DATA_SOURCES.md, to the nearest hundred), climb in metres a
 #     second on the game's scale (a Super Hornet 35, a Hawkeye 15, a helicopter 8).
 #   decoys: chaff and flare programmes, eight for a tactical jet, fewer for the rest.
 AIRFRAMES = {
     "f14a": airframe(30, .85, 6.5, 6, 9000, 16000, 35, 8),
-    "su27": airframe(30, .80, 7.5, 7, 9000, 18000, 45, 8),
-    "a6e": airframe(30, .75, 5.5, 4, 6000, 12500, 25, 8),
-    "e2c": airframe(35, .90, 4, 2, 7500, 11000, 15, 6),
-    "s3a": airframe(28, .70, 5, 3, 2500, 10500, 18, 6),
+    "su27": airframe(30, .80, 7.5, 7, 9000, 18500, 45, 8),
+    "a6e": airframe(30, .75, 5.5, 4, 6000, 12900, 25, 8),
+    "e2c": airframe(35, .90, 4, 2, 7500, 10600, 15, 6),
+    "s3a": airframe(28, .70, 5, 3, 2500, 12500, 18, 6),
     "p3c": airframe(35, 1.10, 3, 2, 3000, 8600, 10, 6),
-    "sh60b": airframe(20, .25, 6, 2, 400, 3600, 8, 4),
-    "sh3h": airframe(22, .30, 5, 2, 400, 4400, 7, 4),
+    "sh60b": airframe(20, .25, 6, 2, 400, 3700, 8, 4),
+    "sh3h": airframe(22, .30, 5, 2, 400, 4500, 7, 4),
     "ka27": airframe(20, .25, 6, 2, 400, 5000, 8, 4),
-    "tu22m3": airframe(40, 1.40, 3, 5, 10000, 13000, 25, 8),
+    "tu22m3": airframe(40, 1.40, 3, 5, 10000, 13300, 25, 8),
 }
 
 
