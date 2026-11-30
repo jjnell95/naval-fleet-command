@@ -84,7 +84,8 @@
     "sea_state": 1,
     "wind_kn": 5,
     "visibility_nm": 26,
-    "cloud_cover": 0.18
+    "cloud_cover": 0.18,
+    "bottom_m": 85
   },
   "units": [
     {

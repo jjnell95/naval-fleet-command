@@ -83,7 +83,7 @@ def flight_school():
             {"id": "kite_island", "name": "Kite Island", "elevation_m": 75,
              "points_nm": [[6, 6], [10, 9], [15, 6], [16, 0], [12, -5], [8, -5], [6, -2], [8, 1], [6, 3]]},
         ]},
-        "environment": {"sea_state": 1, "wind_kn": 5, "visibility_nm": 26, "cloud_cover": 0.18},
+        "environment": {"sea_state": 1, "wind_kn": 5, "visibility_nm": 26, "cloud_cover": 0.18, "bottom_m": 85},
         "units": [
             {"platform": "ex_air_swiftwing", "callsign": "Swift 1", "faction": "BLUE",
              "position_nm": [-5, 2], "heading_deg": 20, "speed_kn": 145},
