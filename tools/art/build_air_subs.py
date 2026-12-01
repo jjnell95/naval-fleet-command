@@ -101,10 +101,10 @@ def jet_body(m, L, width=.046, height=.043, broad=.075, material="airframe", blu
     p.face_materials = ["array_face" if p.verts[list(f), 0].mean() > L * .325 else material for f in p.faces]
 
 
-def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
+def twin_fighter(m, spec, kind="hornet", twin=False, canards=False, span=None, stinger=True):
     L = spec["length_m"]
     tomcat, flanker = kind == "tomcat", kind == "flanker"
-    span = 17.0 if tomcat else (14.7 if flanker else 13.62)
+    span = span or (17.0 if tomcat else (14.7 if flanker else 13.62))
     body_mat = "airframe_blue" if flanker else "airframe"
     jet_body(m, L, broad=.085 if tomcat or flanker else .065, material=body_mat)
     for s in (-1, 1):
@@ -139,7 +139,7 @@ def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
     intake(m, L, .075 if tomcat else .06, L * (.083 if tomcat or flanker else .062),
            -L * .024, L * .052, L * .055)
     cockpit(m, L, x=.22, length=.245 if twin or tomcat else .19, twin=twin or tomcat)
-    if flanker:
+    if flanker and stinger:
         m.fuselage(L * .14, L * .019, nose=.15, tail=.25, segs=20,
                    name="tail_stinger", m=body_mat).translate((-L * .44, 0, -.10))
     if kind == "growler":
@@ -216,6 +216,107 @@ def falcon(m, spec, f2=False):
              (L * .17, .36, .29, -.62)], "chin_intake", mat, 24)
     m.cylinder(0, -.62, L * .17, L * .171, .29, 24, "intake_throat", "x", m="rubber").scale((1, 1.25, 1), (0, 0, -.62))
     cockpit(m, L, x=.25, length=.23, width=.074, base=.044, height=.047)
+
+
+def forger(m, spec):
+    """Yak-38: a small pointed jet with short drooping mid wings, side intakes behind the cockpit,
+    two swivelling nozzles under the wing roots and the lift-engine doors on the spine."""
+    L = spec["length_m"]
+    skin = "airframe_blue"
+    jet_body(m, L, width=.040, height=.043, broad=.052, material=skin)
+    for s in (-1, 1):
+        foil(m, [(L * .042, L * .03, L * .235, 0, .30),
+                 (3.66, -L * .165, L * .070, -.42, .08)], material=skin, side=s)
+        foil(m, [(L * .02, -L * .355, L * .115, .22, .13),
+                 (1.95, -L * .455, L * .05, -.02, .05)], "tailplane", skin, s)
+        # The two vectoring nozzles of the single lift-cruise engine, turned aft for flight.
+        duct(m, -L * .215, -L * .165, L * .021, L * .003, s * L * .050, -L * .022)
+        m.cylinder(s * L * .050, -L * .022, -L * .171, -L * .168, L * .016, 20,
+                   "exhaust_recess", "x", m="rubber")
+    m.fin(-L * .26, L * .20, L * .065, L * .17, L * .15, z0=L * .030, thickness=.13, m=skin)
+    intake(m, L, .20, L * .046, 0, L * .030, L * .050)
+    # Closed doors of the two lift engines: a dorsal intake door and its louvres behind the canopy.
+    m.box(L * .085, L * .185, -L * .019, L * .019, L * .0425, L * .0455, "lift_engine_door", "array_face")
+    m.ellipsoid(-L * .478, 0, -L * .006, L * .034, L * .028, L * .025, 16, 6, "tail_cone", skin)
+    m.box(L * .09, L * .18, -L * .014, L * .014, -L * .0445, -L * .041, "lift_engine_exhaust", "rubber")
+    cockpit(m, L, x=.285, length=.15, width=.058, base=.040, height=.034)
+
+
+def fencer(m, spec):
+    """Su-24M: a slab-sided fuselage, two seats abreast, shoulder wings half swept on fixed gloves,
+    twin engines close together, one tall fin and two small fins under the tail."""
+    L = spec["length_m"]
+    skin = "airframe"
+    half = 7.2
+    jet_body(m, L, width=.052, height=.046, broad=.072, material=skin)
+    for s in (-1, 1):
+        foil(m, [(L * .05, L * .20, L * .30, L * .030, .50), (L * .13, L * .09, L * .20, L * .030, .30)],
+             "glove", skin, s)
+        foil(m, [(L * .12, L * .07, L * .165, L * .032, .32), (half, -L * .215, L * .062, L * .034, .08)],
+             material=skin, side=s)
+        foil(m, [(L * .04, -L * .31, L * .19, 0, .22), (L * .22, -L * .43, L * .085, 0, .06)],
+             "stabilator", skin, s)
+        jet_engine(m, L, s * L * .034, -L * .012, L * .031)
+        m.fin(-L * .30, L * .11, L * .04, L * .055, L * .05, y=s * L * .045,
+              cant=math.pi - s * .12, z0=-L * .030, thickness=.08, m=skin, name="ventral_fin")
+        # One anti-radar missile on each glove pylon.
+        m.cbox(L * .02, s * L * .105, -L * .012, 2.0, .16, .9, "pylon", skin)
+        m.fuselage(4.8, .19, nose=.25, tail=.2, segs=12, name="missile", m="missile_body").translate((L * .02, s * L * .105, -.80))
+    m.fin(-L * .21, L * .24, L * .075, L * .20, L * .17, z0=L * .035, thickness=.16, m=skin)
+    intake(m, L, .13, L * .066, -L * .004, L * .040, L * .062)
+    cockpit(m, L, x=.27, length=.17, width=.092, base=.042, height=.034)
+
+
+def mainstay(m, spec):
+    """A-50: a four-jet high-wing freighter with a T-tail and a rotodome on two struts aft of the wing."""
+    L = spec["length_m"]
+    skin = "airframe_light"
+    half, r = 25.3, 2.4
+    body = [(L * x, y, z, h) for x, y, z, h in [
+        (-.50, .10, .30, r * .95), (-.43, r * .40, r * .52, r * .62), (-.27, r * .88, r * .92, r * .15),
+        (-.10, r, r, 0), (.30, r, r, 0), (.38, r * .92, r * .90, -r * .03),
+        (.44, r * .66, r * .62, -r * .14), (.48, r * .32, r * .30, -r * .24), (.50, .02, .02, -r * .26)]]
+    loft(m, body, "fuselage", skin)
+    wing_z = r * .92
+    sweep = 12.9
+    fin_h = L * .185
+    for s in (-1, 1):
+        foil(m, [(r * .25, L * .145, 9.4, wing_z, 1.05), (8.5, L * .145 - sweep * .34, 6.6, wing_z - .40, .78),
+                 (half, L * .145 - sweep, 2.9, wing_z - 1.25, .30)], material=skin, side=s)
+        foil(m, [(0, -L * .405, 5.4, r * .6 + fin_h, .46), (8.6, -L * .405 - 4.8, 2.3, r * .6 + fin_h, .20)],
+             "tailplane", skin, s)
+        for fraction in (.36, .62):
+            yy = s * half * fraction
+            ex = L * .145 - sweep * fraction + 1.2
+            wz = wing_z - 1.25 * fraction
+            ez, er = wz - 2.0, .98
+            loft(m, [(ex - 3.9, er * .55, er * .55, ez), (ex - 2.0, er, er, ez),
+                     (ex + 1.5, er, er, ez), (ex + 2.1, er * .82, er * .82, ez)],
+                 "nacelle", skin, 24).translate((0, yy, 0))
+            duct(m, ex + 1.9, ex + 2.3, er * .84, er * .10, yy, ez, skin, "intake_lip")
+            m.cylinder(yy, ez, ex + 2.05, ex + 2.08, er * .70, 24, "fan_shadow", "x", m="rubber")
+            m.cbox(ex - 1.6, yy, (ez + wz) / 2, 3.6, .26, abs(ez - wz), "pylon", skin)
+        # The undercarriage fairings along the lower fuselage sides.
+        m.ellipsoid(-L * .03, s * r * .86, -r * .72, L * .115, r * .40, r * .44, 20, 8, "gear_fairing", skin)
+        m.rod((-L * .075, s * 1.75, r * .80), (-L * .075, s * .95, r + 3.0), .34, "radar_strut", skin, 8)
+        for pane in [[(.387, 6), (.425, 7), (.434, 40), (.390, 47)],
+                     [(.345, 48), (.382, 48), (.390, 73), (.345, 74)]]:
+            glazed_panel(m, L, body, pane, s)
+    m.fin(-L * .285, L * .205, L * .125, fin_h, L * .13, z0=r * .6, thickness=.55, m=skin)
+    m.ellipsoid(-L * .075, 0, r + 3.55, 4.9, 4.9, .78, 48, 10, "rotodome", "array_face")
+    m.ellipsoid(L * .455, 0, -r * .42, L * .028, r * .34, r * .26, 16, 6, "nose_radome", "array_face")
+
+
+def bear_recon(m, spec):
+    """Tu-95RTs: the Bear airframe with the big sea-search radome under the middle of the fuselage
+    and a second, smaller radome under the nose."""
+    L = spec["length_m"]
+    bear_patrol(m, spec)
+    for part in m.named("belly_fairing"):
+        lo, hi = part.bounds()
+        part.scale((1.75, 1.65, 1.45), (lo + hi) * .5)
+        part.translate((L * .02 - (lo[0] + hi[0]) * .5, 0, -.30))
+    m.ellipsoid(L * .405, 0, -1.25, 1.5, .85, .55, 20, 8, "chin_radome", "array_face")
 
 
 def glazed_panel(m, L, body_sections, corners, side):
@@ -415,6 +516,8 @@ SUBS = {
     "swe_ssk_gotland": (6.2, .16, .17, 1.45, "sail", "x", "screw"),
     "cw90_los_angeles": (10.0, .15, .15, 1.16, "sail", "cross", "screw"),
     "cw90_victor3": (10.6, .12, .17, 1.17, "bow", "cross", "screw"),
+    "cw90_oscar2": (18.2, .15, .19, .89, "bow", "cross", "twin"),
+    "cw90_kilo": (9.9, .11, .20, 1.18, "bow", "cross", "screw"),
     "pla_ssn_type093b": (11.0, .13, .16, 1.12, "sail", "cross", "screw"),
     "pla_ssk_type039a": (8.4, .13, .19, 1.26, "sail", "cross", "screw"),
     "jmsdf_ssk_taigei": (9.1, .14, .18, 1.14, "sail", "x", "screw"),
@@ -422,11 +525,20 @@ SUBS = {
 }
 
 
+# Hull height as a fraction of the beam, for a boat that is not round: the Oscar carries her
+# missile tubes outside the pressure hull, so she is far broader than she is deep.
+SECTION_HEIGHT = {"cw90_oscar2": .68}
+
+
 def submarine(m, spec):
     sid, L = spec["id"], spec["length_m"]
     beam, sx, sl, sh, planes, tail, propulsor = SUBS[sid]
     R = beam / 2
-    diesel = any(k in sid for k in ("kilo", "gotland", "type039", "taigei", "ghadir"))
+    flat = SECTION_HEIGHT.get(sid, 1.0)
+    # Her control surfaces stay inside the beam; a round boat's reach well beyond it.
+    fin = 1.05 if flat != 1.0 else 1.75
+    # A conventional boat (the category test_submarine_power.gd holds to a battery) wears a casing.
+    diesel = any(k in spec["category"] for k in ("diesel", "midget"))
     # A tangent-rounded sonar bow and tapered afterbody, not a spindle with a pointed bow.
     stations = [(-.485, .13), (-.46, .21), (-.42, .43), (-.36, .72),
                 (-.28, .94), (-.19, 1), (.20, 1), (.30, 1), (.36, .97),
@@ -457,13 +569,13 @@ def submarine(m, spec):
     for a in ([math.pi / 4 + i * math.pi / 2 for i in range(4)] if tail == "x" else
               [i * math.pi / 2 for i in range(4)]):
         foil(m, [(R * .20, -L * .36, L * .10, 0, R * .13),
-                 (R * 1.75, -L * .395, L * .052, 0, R * .035)],
+                 (R * fin, -L * .395, L * .052, 0, R * .035)],
              "x_rudder" if tail == "x" else "stern_fin", "rubber").rotate((1, 0, 0), a)
     px = L * (sx + .025 if planes == "sail" else .315)
     pz = R * (1 + sh * .56) if planes == "sail" else R * .18
     for s in (-1, 1):
         foil(m, [(R * (.15 if planes == "sail" else .82), px, L * .060, pz, R * .10),
-                 (R * 1.62, px - L * .012, L * .034, pz, R * .025)],
+                 (R * min(1.62, fin + .15), px - L * .012, L * .034, pz, R * .025)],
              planes + "_plane", "rubber", s)
     top = R * (1 + sh)
     # Retracted mast heads and flush hatches; the model does not imply active sensors.
@@ -480,7 +592,26 @@ def submarine(m, spec):
         loft(m, [(-L * .17, .02, .02, R * .95), (-L * .12, R * .43, R * .20, R),
                  (L * .03, R * .43, R * .20, R), (L * .05, .02, .02, R * .95)],
              "dorsal_fairing", "rubber", 24)
-    if propulsor == "jet":
+    if flat != 1.0:
+        for part in m.parts:
+            part.verts[:, 2] *= flat
+    if sid == "cw90_oscar2":
+        # Six double hatches a side over the inclined missile tubes, outboard of the sail.
+        for s in (-1, 1):
+            for i in range(6):
+                x0 = L * (.035 + i * .042)
+                m.box(x0, x0 + L * .034, s * R * .46 - 1.7, s * R * .46 + 1.7,
+                      R * flat * .875, R * flat * .905, "missile_hatch", "boot_topping")
+    if propulsor == "twin":
+        # Two shafts abreast under the flat stern, each with its own screw.
+        for s in (-1, 1):
+            for a in np.linspace(0, math.tau, 7, endpoint=False):
+                p = m.vplate([(-L * .490, R * .05), (-L * .499, R * .20), (-L * .494, R * .36),
+                              (-L * .480, R * .38), (-L * .478, R * .28), (-L * .484, R * .06)],
+                             -R * .016, R * .016, "screw_blade", "bronze")
+                p.rotate((0, 0, 1), .30, (-L * .49, 0, 0)).rotate((1, 0, 0), a).translate((L * .03, s * R * .36, -R * flat * .18))
+            m.cylinder(s * R * .36, -R * flat * .18, -L * .475, -L * .40, R * .05, 12, "shaft", "x", m="bronze")
+    elif propulsor == "jet":
         duct(m, -L * .51, -L * .463, R * .58, R * .085, material="rubber", name="pumpjet_shroud")
         for a in np.linspace(0, math.tau, 7, endpoint=False):
             foil(m, [(R * .10, -L * .47, L * .019, 0, R * .02),
@@ -493,14 +624,15 @@ def submarine(m, spec):
                           (-L * .475, R * .66), (-L * .484, R * .14)],
                          -R * .035, R * .035, "screw_blade", "bronze")
             p.rotate((0, 0, 1), .30, (-L * .49, 0, 0)).rotate((1, 0, 0), a)
-    m.revolve([(-L * .518, .015), (-L * .504, R * .15), (-L * .474, R * .15)],
-              24, "propulsor_hub", "boot_topping" if propulsor == "jet" else "bronze")
+    if propulsor != "twin":
+        m.revolve([(-L * .518, .015), (-L * .504, R * .15), (-L * .474, R * .15)],
+                  24, "propulsor_hub", "boot_topping" if propulsor == "jet" else "bronze")
     for part in m.parts:
         if part.material == "rubber":
             part.material = "submarine_coating"
         if part.face_materials:
             part.face_materials = ["submarine_coating" if mat == "rubber" else mat for mat in part.face_materials]
-    m.waterline_z = R * .72
+    m.waterline_z = R * flat * .72
 
 
 BUILDERS = {sid: submarine for sid in SUBS}
@@ -509,6 +641,13 @@ BUILDERS.update({
     "usn_fighter_fa18f": partial(twin_fighter, kind="hornet", twin=True),
     "usn_ea_ea18g": partial(twin_fighter, kind="growler", twin=True),
     "cw90_f14a": partial(twin_fighter, kind="tomcat", twin=True),
+    "cw90_su27": partial(twin_fighter, kind="flanker"),
+    "cw90_fa18c": partial(twin_fighter, kind="hornet", span=12.3),
+    "cw90_mig29": partial(twin_fighter, kind="flanker", span=11.4, stinger=False),
+    "cw90_su24m": fencer,
+    "cw90_yak38": forger,
+    "cw90_a50": mainstay,
+    "cw90_tu95rts": bear_recon,
     "rfn_fighter_su35s": partial(twin_fighter, kind="flanker"),
     "rfn_strike_su30sm": partial(twin_fighter, kind="flanker", twin=True, canards=True),
     "pla_fighter_j15": partial(twin_fighter, kind="flanker", canards=True),

@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_krivak"
+display_name = "Krivak II-class frigate (1990)"
+short_name = "FF Krivak II"
+nation = "USSR"
+category = "frigate"
+domain = "surface"
+max_speed_kn = 32.0
+cruise_speed_kn = 16.0
+turn_rate_deg_s = 2.5
+accel_kn_s = 0.22
+health = 82.0
+signature_factor = 1.0
+mast_height_m = 24.0
+sensor_ids = PackedStringArray("cw90_head_net", "cw90_mg332", "cw90_mg325", "cw90_soviet_esm")
+weapon_loadout = {"cw90_rastrub": 4, "cw90_osa_m": 40, "cw90_ak100": 400, "cw90_set65": 8}
+decoy_count = 10
+fire_control_channels = 2
+role = "Anti-submarine escort / barrier patrol"
+service_note = "Project 1135M: four Rastrub-B in the bow launcher with no reloads, two Osa-M launchers, two single 100 mm guns aft and eight torpedo tubes, with a hull sonar and a variable-depth body. No helicopter and no close-in guns; the anti-submarine rocket launchers are not modelled. The Krivak I differs in its twin 76 mm mounts."
+weapon_mount_arcs = {"cw90_ak100": [Vector2(180, 140)]}
+length_m = 123.0
+displacement_t = 3575.0
+recognition_note = "A low, long-bowed frigate with a blunt four-tube missile box on the forecastle and nothing but a wide, squat funnel well aft of amidships. Both gun mounts are on the quarterdeck, one above the other, and there is no helicopter deck."
+acoustic_signature = 0.31
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

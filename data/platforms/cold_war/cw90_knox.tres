@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_knox"
+display_name = "Knox-class frigate (1990)"
+short_name = "FF Knox"
+nation = "USA"
+category = "frigate"
+domain = "surface"
+max_speed_kn = 27.0
+cruise_speed_kn = 16.0
+turn_rate_deg_s = 2.5
+accel_kn_s = 0.22
+health = 88.0
+signature_factor = 1.0
+mast_height_m = 26.0
+sensor_ids = PackedStringArray("cw90_sps40", "cw90_sqs26", "cw90_sqr18", "cw90_slq32")
+weapon_loadout = {"cw90_asroc": 12, "cw90_harpoon": 4, "cw90_mk46": 12, "cw90_mk42": 300, "cw90_phalanx": 60}
+decoy_count = 12
+fire_control_channels = 1
+launcher_groups = {"cw90_asroc": "Mk16", "cw90_harpoon": "Mk16"}
+launcher_service_s = {"Mk16": 6.0}
+role = "Ocean anti-submarine escort"
+service_note = "Late-1980s fit: the eight-cell box launcher fires ASROC and, from two cells, Harpoon (sixteen rounds in all), with a 5-inch gun, Mk 32 tubes, Phalanx in place of the earlier Sea Sparrow, a towed array and one SH-2F. No area air defence: she depends on her consorts."
+weapon_mount_arcs = {"cw90_mk42": [Vector2(0, 140)]}
+length_m = 133.5
+displacement_t = 4130.0
+aircraft_capacity = 1
+default_air_wing = {"cw90_sh2f": 1}
+torpedo_decoy = "AN/SLQ-25 Nixie"
+towed_torpedo_decoy = true
+torpedo_decoy_effectiveness = 0.3
+recognition_note = "One tall cylindrical mast-and-stack amidships carries the funnel and the radars together. A single gun and a box launcher stand ahead of the bridge, and the small hangar and flight deck are aft."
+acoustic_signature = 0.28
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

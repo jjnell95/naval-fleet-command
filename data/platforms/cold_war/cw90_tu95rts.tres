@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_tu95rts"
+display_name = "Tu-95RTs Bear-D (1990)"
+short_name = "Tu-95RTs"
+nation = "USSR"
+category = "maritime patrol aircraft"
+domain = "air"
+max_speed_kn = 500.0
+cruise_speed_kn = 380.0
+turn_rate_deg_s = 2.5
+accel_kn_s = 2.0
+health = 40.0
+signature_factor = 1.6
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_big_bulge", "cw90_soviet_esm")
+weapon_loadout = {}
+decoy_count = 6
+fire_control_channels = 0
+role = "Ocean reconnaissance / missile targeting"
+service_note = "Tu-95RTs with the Uspekh sea-search radar: a reconnaissance and targeting aircraft that carries no anti-ship weapon. Its plot reaches the ships and aircraft of its side over the link; the dedicated missile-guidance relay and the tail guns are not modelled."
+cruise_altitude_m = 9000.0
+max_altitude_m = 12000.0
+altitude_rate_m_s = 10.0
+endurance_s = 50400.0
+launch_time_s = 420.0
+recovery_time_s = 600.0
+acoustic_signature = 0.0
+launch_requirement = "runway"
+length_m = 46.2
+recognition_note = "Four turboprops on swept wings, each with two rows of propeller blades turning opposite ways. A large flat radome hangs under the middle of the fuselage."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

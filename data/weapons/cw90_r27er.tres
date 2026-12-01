@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_r27er"
+display_name = "R-27ER / AA-10 Alamo-C"
+short_name = "R-27ER"
+family = "R-27ER / AA-10 Alamo-C"
+type = "aam"
+target_types = PackedStringArray("air")
+guidance = "semi_active_radar_homing"
+profile = "high"
+max_range_nm = 40.0
+min_range_nm = 1.5
+speed_kn = 2200.0
+damage = 41.0
+base_pk = 0.48
+salvo_default = 2
+launch_interval_s = 3.0
+seeker_range_nm = 5.0
+turn_rate_deg_s = 42.0
+signature_factor = 0.11
+altitude_m = 9000.0
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

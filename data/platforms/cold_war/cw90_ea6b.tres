@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_ea6b"
+display_name = "EA-6B Prowler (1990)"
+short_name = "EA-6B"
+nation = "USA"
+category = "electronic attack"
+domain = "air"
+max_speed_kn = 566.0
+cruise_speed_kn = 420.0
+turn_rate_deg_s = 5.0
+accel_kn_s = 4.0
+health = 30.0
+signature_factor = 0.8
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_alq99", "cw90_alq99r")
+weapon_loadout = {"cw90_agm88": 2}
+decoy_count = 8
+fire_control_channels = 0
+role = "Stand-off jamming / radar suppression"
+service_note = "EA-6B with AN/ALQ-99 pods and two AGM-88B. The pods shorten the reach of hostile radars looking its way; they radiate, and are heard. No air-to-air weapon, and the communications jammer is not modelled."
+cruise_altitude_m = 8000.0
+max_altitude_m = 11500.0
+altitude_rate_m_s = 22.0
+endurance_s = 10800.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+launch_requirement = "catobar"
+length_m = 18.2
+can_refuel = true
+patrol_speed_kn = 360.0
+transit_speed_kn = 420.0
+dash_speed_kn = 520.0
+recognition_note = "An Intruder with a longer nose and two canopies in a row for a crew of four. A bulged pod sits on top of the fin, and jamming pods with small propellers on their noses hang under the wings."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_oscar2"
+display_name = "Oscar II-class cruise missile submarine (1990)"
+short_name = "SSGN Oscar II"
+nation = "USSR"
+category = "nuclear cruise missile submarine"
+domain = "subsurface"
+max_speed_kn = 32.0
+cruise_speed_kn = 7.0
+turn_rate_deg_s = 2.5
+accel_kn_s = 0.22
+health = 95.0
+signature_factor = 0.3
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_mgk540")
+weapon_loadout = {"cw90_granit": 24, "cw90_65_76": 8, "cw90_test71": 12, "cw90_53_65": 8}
+decoy_count = 0
+fire_control_channels = 0
+role = "Anti-carrier missile attack from under the screen"
+service_note = "Project 949A: 24 Granit in inclined tubes either side of the sail, with 533 mm and 650 mm torpedoes. She has no link under water in this model, so the targeting for a long shot has to come from her own sonar or from a plot she was handed before she dived. The anti-submarine missiles of her torpedo room are omitted."
+length_m = 155.0
+displacement_t = 19400.0
+acoustic_signature = 0.22
+max_depth_m = 420.0
+patrol_depth_m = 150.0
+depth_rate_m_s = 2.0
+has_datalink = false
+torpedo_decoy = "Acoustic countermeasures"
+torpedo_decoy_count = 12
+torpedo_decoy_effectiveness = 0.35
+recognition_note = "Very broad and flat-backed for a submarine: the missile tubes lie outside the pressure hull along both sides. The sail is long and low, and the bow planes fold into the hull."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

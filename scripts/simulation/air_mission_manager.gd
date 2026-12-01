@@ -40,10 +40,6 @@ const THREAT_SWITCH_NM := 10.0
 ## swings the course across the 60-degree line must not send and recall it by turns.
 const CLOSING_COS := 0.5
 const STILL_CLOSING_COS := 0.0
-## A CAP fighter that sees a round coming at it breaks when the round is this close to arriving,
-## as the other side's fighters do and the commander can order: soon enough that the turn is built
-## up by the endgame, and the break is flown again while the round is still coming. GAMEPLAY_ESTIMATE.
-const MISSILE_BREAK_S := 40.0
 ## A reconnaissance or ASW aircraft looks at contacts this far beyond its search area.
 const SEARCH_MARGIN_NM := 5.0
 ## An unarmed sensor aircraft keeps at least this far from a ship it has not identified as
@@ -809,37 +805,26 @@ func tick(dt: float, now: float) -> void:
 	_accum += dt
 	while _accum >= CYCLE_DT - 1e-6:
 		_accum -= CYCLE_DT
-		_break_from_missiles()
 		for m in missions:
 			if m.active:
 				_step(m)
 		_scramble_alerts()
 
 
-## A CAP fighter with a round it can see coming at it breaks: the endgame is then flown against a
-## turning target, as it is against the other side's fighters. The break interrupts the steering,
-## not the mission, and the attack it was flying takes up again after it.
-func _break_from_missiles() -> void:
-	if threat_manager == null:
-		return
-	var factions: Array[String] = []
-	for m in missions:
-		if m.active and m.kind == AirMission.Kind.CAP and not factions.has(m.faction):
-			factions.append(m.faction)
-	for faction in factions:
-		for entry: Dictionary in AirDefence.inbound_threats(unit_manager, threat_manager, faction):
-			var a: Unit = entry["target"]
-			if not a.is_aircraft() or a.spec.can_hover or not a.airborne() or a.evasion_remaining_s > 0.0:
-				continue
-			if float(entry["time_s"]) > MISSILE_BREAK_S or not threat_manager.visible_to(a, entry["weapon"]):
-				continue
-			var m := mission_for(a)
-			if m == null or m.kind != AirMission.Kind.CAP:
-				continue
-			var order := Order.evade()
-			if _crew(a, order) and order.execution_accepted:
-				# Said on the net, not kept as the mission's standing note: it is over in seconds.
-				mission_report.emit(m, "%s breaking: missile inbound" % a.callsign, false)
+## An aircraft on a mission has broken from a round coming at it (DefensiveResponse.run_air_cycle,
+## the same defence every aircraft flies). The break interrupts the steering, not the mission, and
+## what it was flying takes up again after it; the mission says so on the net. Returns the
+## aircraft of `began` that are on no mission, which have nobody to say it for them.
+func report_breaks(began: Array) -> Array:
+	var unreported: Array = []
+	for a: Unit in began:
+		var m := mission_for(a)
+		if m != null and m.active:
+			# Said on the net, not kept as the mission's standing note: it is over in seconds.
+			mission_report.emit(m, "%s breaking: missile inbound" % a.callsign, false)
+		else:
+			unreported.append(a)
+	return unreported
 
 
 func _step(m: AirMission) -> void:

@@ -110,6 +110,16 @@
     "triangles": 1460
   },
   {
+    "id": "cw90_65_76",
+    "kind": "weapon",
+    "triangles": 1092
+  },
+  {
+    "id": "cw90_a50",
+    "kind": "platform",
+    "triangles": 5388
+  },
+  {
     "id": "cw90_a6e",
     "kind": "platform",
     "triangles": 1642
@@ -120,9 +130,19 @@
     "triangles": 1184
   },
   {
+    "id": "cw90_agm88",
+    "kind": "weapon",
+    "triangles": 1056
+  },
+  {
     "id": "cw90_aim54a",
     "kind": "weapon",
     "triangles": 1376
+  },
+  {
+    "id": "cw90_aim7m",
+    "kind": "weapon",
+    "triangles": 1056
   },
   {
     "id": "cw90_aim9m",
@@ -155,9 +175,24 @@
     "triangles": 544
   },
   {
+    "id": "cw90_ak726",
+    "kind": "weapon",
+    "triangles": 248
+  },
+  {
+    "id": "cw90_asroc",
+    "kind": "weapon",
+    "triangles": 1232
+  },
+  {
     "id": "cw90_at1",
     "kind": "weapon",
     "triangles": 1460
+  },
+  {
+    "id": "cw90_chilikin",
+    "kind": "platform",
+    "triangles": 4208
   },
   {
     "id": "cw90_e2c",
@@ -165,14 +200,29 @@
     "triangles": 3056
   },
   {
+    "id": "cw90_ea6b",
+    "kind": "platform",
+    "triangles": 2850
+  },
+  {
     "id": "cw90_f14a",
     "kind": "platform",
     "triangles": 2636
   },
   {
+    "id": "cw90_fa18c",
+    "kind": "platform",
+    "triangles": 2560
+  },
+  {
     "id": "cw90_fort",
     "kind": "weapon",
     "triangles": 1424
+  },
+  {
+    "id": "cw90_granit",
+    "kind": "weapon",
+    "triangles": 1360
   },
   {
     "id": "cw90_harpoon",
@@ -190,9 +240,49 @@
     "triangles": 1424
   },
   {
+    "id": "cw90_kh23",
+    "kind": "weapon",
+    "triangles": 1044
+  },
+  {
+    "id": "cw90_kh58",
+    "kind": "weapon",
+    "triangles": 1360
+  },
+  {
+    "id": "cw90_kiev",
+    "kind": "platform",
+    "triangles": 12860
+  },
+  {
+    "id": "cw90_kilo",
+    "kind": "platform",
+    "triangles": 2664
+  },
+  {
     "id": "cw90_kinzhal",
     "kind": "weapon",
     "triangles": 1424
+  },
+  {
+    "id": "cw90_kirov",
+    "kind": "platform",
+    "triangles": 8408
+  },
+  {
+    "id": "cw90_knox",
+    "kind": "platform",
+    "triangles": 4700
+  },
+  {
+    "id": "cw90_krivak",
+    "kind": "platform",
+    "triangles": 4308
+  },
+  {
+    "id": "cw90_ksr5",
+    "kind": "weapon",
+    "triangles": 1360
   },
   {
     "id": "cw90_los_angeles",
@@ -203,6 +293,21 @@
     "id": "cw90_merchant",
     "kind": "platform",
     "triangles": 7312
+  },
+  {
+    "id": "cw90_mig29",
+    "kind": "platform",
+    "triangles": 2560
+  },
+  {
+    "id": "cw90_mig31",
+    "kind": "platform",
+    "triangles": 3088
+  },
+  {
+    "id": "cw90_mk42",
+    "kind": "weapon",
+    "triangles": 164
   },
   {
     "id": "cw90_mk45",
@@ -245,6 +350,11 @@
     "triangles": 1424
   },
   {
+    "id": "cw90_oscar2",
+    "kind": "platform",
+    "triangles": 2708
+  },
+  {
     "id": "cw90_p120",
     "kind": "weapon",
     "triangles": 1424
@@ -270,6 +380,31 @@
     "triangles": 852
   },
   {
+    "id": "cw90_r27",
+    "kind": "weapon",
+    "triangles": 1056
+  },
+  {
+    "id": "cw90_r27er",
+    "kind": "weapon",
+    "triangles": 1056
+  },
+  {
+    "id": "cw90_r33",
+    "kind": "weapon",
+    "triangles": 1056
+  },
+  {
+    "id": "cw90_r60",
+    "kind": "weapon",
+    "triangles": 1056
+  },
+  {
+    "id": "cw90_r73",
+    "kind": "weapon",
+    "triangles": 1056
+  },
+  {
     "id": "cw90_rastrub",
     "kind": "weapon",
     "triangles": 1376
@@ -290,6 +425,11 @@
     "triangles": 1460
   },
   {
+    "id": "cw90_sh2f",
+    "kind": "platform",
+    "triangles": 1508
+  },
+  {
     "id": "cw90_sh3h",
     "kind": "platform",
     "triangles": 5932
@@ -303,6 +443,11 @@
     "id": "cw90_shtil",
     "kind": "weapon",
     "triangles": 1424
+  },
+  {
+    "id": "cw90_shtorm",
+    "kind": "weapon",
+    "triangles": 1056
   },
   {
     "id": "cw90_slava",
@@ -330,6 +475,16 @@
     "triangles": 13284
   },
   {
+    "id": "cw90_su24m",
+    "kind": "platform",
+    "triangles": 3260
+  },
+  {
+    "id": "cw90_su27",
+    "kind": "platform",
+    "triangles": 3238
+  },
+  {
     "id": "cw90_test71",
     "kind": "weapon",
     "triangles": 1460
@@ -340,9 +495,19 @@
     "triangles": 11860
   },
   {
+    "id": "cw90_tu16k",
+    "kind": "platform",
+    "triangles": 2434
+  },
+  {
     "id": "cw90_tu22m3",
     "kind": "platform",
     "triangles": 2540
+  },
+  {
+    "id": "cw90_tu95rts",
+    "kind": "platform",
+    "triangles": 5272
   },
   {
     "id": "cw90_udaloy",
@@ -353,6 +518,11 @@
     "id": "cw90_victor3",
     "kind": "platform",
     "triangles": 3426
+  },
+  {
+    "id": "cw90_yak38",
+    "kind": "platform",
+    "triangles": 2192
   },
   {
     "id": "deu_ffg_sachsen",

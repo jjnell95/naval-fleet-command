@@ -302,6 +302,12 @@ static func defence_items(units: Array, movable: bool) -> Array:
 		item("Automatic", order_action(Order.set_auto_countermeasures(true)), false, "", _all(units, func(u: Unit) -> bool: return u.auto_countermeasures)),
 		item("Manual", order_action(Order.set_auto_countermeasures(false)), false, "", _all(units, func(u: Unit) -> bool: return not u.auto_countermeasures)),
 	]))
+	# An aircraft breaks from a missile by itself unless it is told to press on.
+	if units.any(func(u: Unit) -> bool: return u.is_aircraft()):
+		items.append(submenu("Missile break", [
+			item("Automatic", order_action(Order.set_auto_evade(true)), false, "Break from an inbound missile and take up the task again when it is dealt with.", _all(units, func(u: Unit) -> bool: return u.auto_evade)),
+			item("Press on", order_action(Order.set_auto_evade(false)), false, "Hold the route or the attack whatever is fired; the aircraft still evades when ordered to.", _all(units, func(u: Unit) -> bool: return not u.auto_evade)),
+		]))
 	var why := ""
 	for u: Unit in units:
 		why = AirDefence.intercept_rejection(u)

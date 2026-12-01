@@ -422,7 +422,7 @@ Carrier Watch's detachment is 28 aircraft (12 F-14A+, 4 E-2C, 4 A-6E, 4 S-3A, 4 
 - JASSM-ER: [Lockheed Martin's JASSM history](https://www.lockheedmartin.com/en-us/news/features/history/jassm.html) describes infrared terminal guidance and anti-jam GPS. The catalogue now explicitly represents imaging infrared terminal guidance. Checked 2026-09-29.
 - LRASM: [Lockheed Martin's captive-carriage test release](https://news.lockheedmartin.com/2012-07-16-Lockheed-Martin-Successfully-Completes-First-LRASM-Captive-Carriage-Test) identifies the RF sensor, data link and electro-optical terminal identification. The game represents that terminal discrimination with the imaging-IR compatibility band. This is a game abstraction, not a claim about undisclosed seeker logic. Checked 2026-09-29.
 - Countermeasure inventory is the existing generic platform stock. Pulse duration, reload, susceptibility, 60/25-second evasion windows, bounded maneuver benefit and Conserve/Balanced/Saturation shot budgets are explicit gameplay estimates. No classified performance is asserted. Unspecified inertial-terminal weapons are not assumed to be flare-susceptible.
-- The 1990 opposing-carrier recipe uses a period Nimitz as a fictional opposing force because this catalogue lacks a Soviet carrier. The recipe does not present that force as a historical order of battle.
+- The 1990 opposing-carrier recipe used a period Nimitz as a fictional opposing force because this catalogue lacks a Soviet carrier. Since 30 November 2026 the generated Soviet fleet is led by its own Slava-class cruiser instead (see the catalogue tooling entry at the end of this file). No generated force is presented as a historical order of battle.
 
 ## Weapon control and catalogue audit, 29 September 2026
 
@@ -474,3 +474,104 @@ No source was consulted. A radar's detection range goes as the fourth root of it
 ## Flight School exercise equipment
 
 The Swiftwing, Petrel, Kestrel Bay, Lantern, Signal Dart, Beacon Burst and Prism Guard are original fictional designs. Their silhouettes, capacities and game effects were authored for the Kite Sound flight exercise. The first-hit survival rule and turnaround repairs are game-balance choices.
+
+## Catalogue tooling, 1990 airframes and the first Soviet fighter (30 November 2026)
+
+Checked 30 November 2026 against the pages linked below. Every game number stays a GAMEPLAY_ESTIMATE; the sources establish identity, period and broad physical figures only.
+
+### 1990 aircraft: one row each instead of a shared default
+
+Until this date every 1990 aircraft took one set of builder defaults (health 25, signature 0.6, a 6°/s turn, a 12,000 m ceiling). `tools/scenarios/build_cold_war.py` now has a row per type in `AIRFRAMES`. Ceilings are the published service ceilings to the nearest hundred metres; health, signature, turn, acceleration, climb and decoys are GAMEPLAY_ESTIMATE placed on the 2027 catalogue's scale by type (a Western fighter 30 health and about 0.7 signature, a naval helicopter 20 and 0.25, a four-engined patrol aircraft 35 and 1.1, a Backfire 40 and 1.4).
+
+| Resource | Published service ceiling | Ceiling in the game |
+|---|---|---|
+| `cw90_f14a` F-14A+ | "53,000 ft (16,000 m) plus" ([Grumman F-14 Tomcat](https://en.wikipedia.org/wiki/Grumman_F-14_Tomcat)) | 16,000 m |
+| `cw90_a6e` A-6E | 42,400 ft (12,900 m) ([Grumman A-6 Intruder](https://en.wikipedia.org/wiki/Grumman_A-6_Intruder)) | 12,900 m |
+| `cw90_e2c` E-2C | 34,700 ft (10,600 m) ([Grumman E-2 Hawkeye](https://en.wikipedia.org/wiki/Grumman_E-2_Hawkeye)) | 10,600 m |
+| `cw90_s3a` S-3A | 40,900 ft (12,500 m) ([Lockheed S-3 Viking](https://en.wikipedia.org/wiki/Lockheed_S-3_Viking)) | 12,500 m |
+| `cw90_p3c` P-3C | 28,300 ft (8,600 m) ([Lockheed P-3 Orion](https://en.wikipedia.org/wiki/Lockheed_P-3_Orion)) | 8,600 m |
+| `cw90_sh60b` SH-60B | 12,000 ft (3,700 m) ([Sikorsky SH-60 Seahawk](https://en.wikipedia.org/wiki/Sikorsky_SH-60_Seahawk)) | 3,700 m |
+| `cw90_sh3h` SH-3H | 14,700 ft (4,480 m) ([Sikorsky SH-3 Sea King](https://en.wikipedia.org/wiki/Sikorsky_SH-3_Sea_King)) | 4,500 m |
+| `cw90_ka27` Ka-27PL | 5,000 m ([Kamov Ka-27](https://en.wikipedia.org/wiki/Kamov_Ka-27)) | 5,000 m |
+| `cw90_tu22m3` Tu-22M3 | 13,300 m ([Tupolev Tu-22M](https://en.wikipedia.org/wiki/Tupolev_Tu-22M)) | 13,300 m |
+
+### 1990 missiles: one row each
+
+No source was consulted for these; they are modelling values. Each 1990 missile now has a row in the builder's `FLIGHT` table for its radar size in flight, turn rate and, for the area missiles, flight height and intercept ceiling, on the scale the 2027 catalogue already uses (a Harpoon 0.15 and 15°/s; the aircraft-sized P-500 and Kh-22 0.60 and 0.55, as the Vulkan and Kh-32 are; the Phoenix a heavy 40°/s). The area missiles' ceilings (SM-1MR 20 km, SM-2MR 24 km, Shtil 15 km, Fort 25 km) are round GAMEPLAY_ESTIMATE figures above every 1990 target in the game. The point-defence missiles keep an open ceiling on purpose: a high-profile round such as the Kh-22 holds its cruise height to the end in this model, and a real 5 km ceiling would wrongly take Sea Sparrow out of that fight.
+
+### F/A-18F
+
+No source was consulted. `usn_fighter_fa18f` carried airframe figures on a different scale from its single-seat sister (health 20 against 30, signature 0.32 against 0.7, a 14°/s turn against 7, 30 decoys against 8). It now has the F/A-18E's airframe figures; the fit and the slightly shorter endurance are what distinguish it.
+
+### Su-27 and R-73
+
+| Resource | Source | Game values |
+|---|---|---|
+| `cw90_su27` Su-27 Flanker-B | In Soviet Air Force and Air Defence Forces service from 1985 (formally accepted in August 1990); 21.9 m long, Mach 2.35 (1,350 kn) at height, service ceiling 18,500 m, ten external pylons, N001 Myech radar, SPO-15 warning receiver, R-27 and R-73 missiles; the in-flight refuelling probe belongs to the naval and later variants ([Sukhoi Su-27](https://en.wikipedia.org/wiki/Sukhoi_Su-27)) | Length, top speed and ceiling as published. Health, signature, turn, acceleration, climb, endurance and patrol speeds are GAMEPLAY_ESTIMATE beside the F-14A+. Land-based (`launch_requirement` runway), no refuelling. Four R-73 only: the six R-27 stations are empty until that missile is in the catalogue, and the infrared search-and-track set is not modelled |
+| `cw90_r73` R-73 / AA-11 Archer | In service 1984; all-aspect infrared homing, 40° off-boresight, Mach 2.5, about 30 km at height, 7.4 kg warhead, 105 kg; carried by the Su-27 and MiG-29 ([R-73 (missile)](https://en.wikipedia.org/wiki/R-73_(missile))) | 10 nm, 1,650 kn, damage 32 and hit chance 0.66 are GAMEPLAY_ESTIMATE set beside the period AIM-9M (8 nm, 1,600 kn, 34, 0.65): a little more reach and agility, a smaller warhead |
+| `cw90_n001` N001 Myech | Designation as above; the page gives no detection range | Search ranges are GAMEPLAY_ESTIMATE, well under the AWG-9's (70 nm against air beside 130) |
+| `cw90_spo15` SPO-15 Beryoza | Designation as above | The same game values as the period Western aircraft warning suite; GAMEPLAY_ESTIMATE |
+
+### Hand-kept tables completed
+
+No source was consulted. Eight platform categories that scored at their domain's default now have their own balance-sheet values (transport dock 500, hospital ship 400, expedition ferry 300, aviation support tender 200, transport and search aircraft 60, seaplane and deck trainer 40): modelling values in the order of magnitude of their neighbours. Sweden and the multinational NH90 were missing from the recognition brief's coalition and are now briefed as friendly to BLUE. The generated 1990 Soviet fleet is led by a Slava-class cruiser rather than a second Nimitz; the generated 2027 Russian fleet still borrows the Shandong, and `ScenarioWorkshop.FLEETS` says so in its `borrowed` field.
+
+## 1990 order of battle: Soviet capital ships, aircraft and missiles (30 November 2026)
+
+Checked 30 November 2026 against the pages linked below, except where a row says "from memory": those figures were not re-read on that date and should be treated as unverified. Every game number stays a GAMEPLAY_ESTIMATE; the sources establish identity, period, dimensions, speed and fit only. All ids carry the `cw90_` prefix and are written by `tools/scenarios/build_cold_war.py`.
+
+### Ships and submarines
+
+| Resource | Source | Game values |
+|---|---|---|
+| `cw90_kirov` Kirov-class battlecruiser | From memory of [Kirov-class battlecruiser](https://en.wikipedia.org/wiki/Kirov-class_battlecruiser): 252 m, 28.5 m beam, about 24,300 t standard and 28,000 t full load, 32 kn; 20 P-700 Granit, 96 S-300F in twelve rotary launchers, two Osa-M launchers, three helicopters; the lead ship alone carries the twin Metel (SS-N-14) launcher and two single 100 mm guns, the later ships a twin 130 mm mount | Lead-ship fit. Full-load displacement, as the catalogue's other hulls use. Health 230 and radar size 1.6 sit between Slava (145, 1.0) and Nimitz (400, 3.0) by displacement; six fire-control channels for her two directors against Slava's four for one. The Metel launcher is represented by the catalogue's Rastrub-B with fourteen rounds |
+| `cw90_kiev` Kiev-class aviation cruiser | 273 m, 42,000 to 45,000 t full load, 32 kn; eight P-500 Bazalt launchers on the foredeck with eight reloads below on Kiev and Minsk, two M-11 Shtorm and two Osa-M launchers, two twin AK-726 76 mm mounts, eight AK-630, ten torpedo tubes; 12 Yak-38 and 16 Ka-25 or Ka-27; MR-600 Voskhod and MR-710 Fregat radars, MG-342 Orion sonar ([Kiev-class aircraft carrier](https://en.wikipedia.org/wiki/Kiev-class_aircraft_carrier)) | Eight Bazalt only: the reloads are not counted. Category `VTOL carrier` (800 points) so that the chart, the defence priority and the AI's target words treat her as a carrier; `aviation_facility` stovl; capacity 30, default group six Yak-38M and four Ka-27. The nuclear anti-submarine rocket launcher is omitted |
+| `cw90_krivak` Krivak II-class frigate | 123.5 m, 14.1 m beam, 3,300 t standard and 3,575 t full, 32 kn; one four-tube SS-N-14 launcher, two Osa-M launchers with 40 missiles, two twin 76 mm mounts in the Krivak I and two single 100 mm guns in the Krivak II (Project 1135M), two RBU-6000, eight 533 mm tubes ([Krivak-class frigate](https://en.wikipedia.org/wiki/Krivak-class_frigate)) | Krivak II. The page lists the radar and sonar of the modernised ships; the Head Net C radar and the Titan-2 hull and Vega variable-depth sonars given here are the original fit, from memory. The RBU-6000 launchers are not modelled (no unguided depth-charge rocket exists in the game) |
+| `cw90_oscar2` Oscar II-class submarine | Project 949A: 155 m, 18.2 m beam, 14,700 t surfaced and 19,400 t submerged, 32 kn submerged, test depth 600 m; 24 P-700 Granit, four 533 mm and two 650 mm tubes, 28 torpedo-room weapons ([Oscar-class submarine](https://en.wikipedia.org/wiki/Oscar-class_submarine)). First boats commissioned from 1986: from memory | Submerged displacement, as the other boats use. Maximum depth 420 m on the scale that gives a Los Angeles 300; radiated noise 0.22 beside the Victor III's 0.20; health 95 for a very large double hull. Eight 65-76, twelve TEST-71M, eight 53-65K. The anti-submarine missiles of the torpedo room are omitted (nuclear, or no submerged rocket launch in the model). MGK-540 Skat-3 sonar: designation from memory |
+| `cw90_kilo` Kilo-class submarine (Project 877) | From memory of [Kilo-class submarine](https://en.wikipedia.org/wiki/Kilo-class_submarine): 72.6 m, 3,076 t submerged, 17 kn submerged, six 533 mm tubes and 18 torpedoes, MGK-400 Rubikon sonar, in Soviet service from 1980 | Battery figures and depths copy the catalogue's 2027 Project 877 (`rfn_ssk_kilo_877`); noise 0.06 beside its 0.05. No missiles |
+| `cw90_knox` Knox-class frigate | 134 m, 14.25 m beam, 4,130 t full load, 27 kn; one 5-inch/54 Mk 42, an eight-cell ASROC launcher with sixteen rounds and two cells converted for Harpoon, Mk 32 tubes, Phalanx in place of the earlier Sea Sparrow, one SH-2 Seasprite; AN/SPS-40, AN/SQS-26, AN/SQR-18 ([Knox-class frigate](https://en.wikipedia.org/wiki/Knox-class_frigate)) | Twelve ASROC and four Harpoon share the box launcher (`launcher_groups`); one fire-control channel and no area missile |
+| `cw90_chilikin` Boris Chilikin-class oiler | Project 1559V, six built in the 1970s: 162.3 m, 21.4 m beam, 22,460 t full load, 16 kn; 57 mm and 30 mm guns as built ([Boris Chilikin-class fleet oiler](https://en.wikipedia.org/wiki/Boris_Chilikin-class_fleet_oiler)) | Unarmed here (the guns were landed from most units: from memory). Health, radar size and noise copy the scale of the 2027 Type 903A |
+
+### Aircraft
+
+| Resource | Source | Game values |
+|---|---|---|
+| `cw90_yak38` Yak-38M | 16.37 m, 7.32 m span, 1,050 km/h (570 kn), ceiling 11,000 m, four pylons for two R-60 or R-60M, two Kh-23, gun pods or bombs; no radar is listed ([Yakovlev Yak-38](https://en.wikipedia.org/wiki/Yakovlev_Yak-38)) | No radar; one hour's endurance for a published 1,300 km range and vertical landing reserves; health 26 and signature 0.55 for a small jet |
+| `cw90_a50` A-50 | In service 1985; 46.6 m, 50.6 m span, 850 km/h (460 kn), cruise 750 to 800 km/h, four hours on station at 1,000 km; radar ranges are quoted up to 650 km against aircraft and 300 to 400 km against ships ([Beriev A-50](https://en.wikipedia.org/wiki/Beriev_A-50)) | The radar is set a little under the period Hawkeye's against aircraft (220 nm beside 250) and over it at sea (150 beside 130): GAMEPLAY_ESTIMATE, not the page's figures. Ceiling 12,000 m, the transport's, rather than the 15,500 m the page prints; seven hours' endurance |
+| `cw90_tu95rts` Tu-95RTs | A maritime reconnaissance and missile-targeting variant with a large sea-search radar under the centre fuselage, 40 built, retired 1993 to 1994; the family: 46.2 m, 925 km/h (499 kn), cruise 710 km/h (380 kn) ([Tupolev Tu-95](https://en.wikipedia.org/wiki/Tupolev_Tu-95)) | Airframe figures follow the catalogue's Tu-142. The radar's name (Uspekh / Big Bulge) is from memory; its 190 nm sea search is a GAMEPLAY_ESTIMATE above the Backfire's 160. Unarmed; fourteen hours' endurance |
+| `cw90_tu16k` Tu-16K-26 | 34.8 m, 33 m span, 1,050 km/h (570 kn), range 7,200 km, ceiling 12,800 m; the K-26 variant carries two KSR-5 under the wings ([Tupolev Tu-16](https://en.wikipedia.org/wiki/Tupolev_Tu-16)) | Radar name (Rubin-1) from memory, reach GAMEPLAY_ESTIMATE under the Backfire's |
+| `cw90_mig29`, `cw90_mig31`, `cw90_su24m` | From memory of [MiG-29](https://en.wikipedia.org/wiki/Mikoyan_MiG-29) (17.3 m, Mach 2.25, 18,000 m), [MiG-31](https://en.wikipedia.org/wiki/Mikoyan_MiG-31) (22.7 m, Mach 2.83, 20,600 m, Zaslon radar, four R-33) and [Su-24](https://en.wikipedia.org/wiki/Sukhoi_Su-24) (22.5 m, 1,654 km/h at height, 11,000 m; naval regiments from 1989-90) | Radar reaches are GAMEPLAY_ESTIMATE on the AWG-9's scale (N019 45 nm, Zaslon 110). The MiG-31 reuses the model of the 2027 MiG-31K |
+| `cw90_fa18c`, `cw90_ea6b` | From memory of [F/A-18 Hornet](https://en.wikipedia.org/wiki/McDonnell_Douglas_F/A-18_Hornet) (17.1 m, Mach 1.8, 50,000 ft) and [EA-6B Prowler](https://en.wikipedia.org/wiki/Northrop_Grumman_EA-6B_Prowler) (18.2 m, 566 kn, 37,600 ft, four crew, AN/ALQ-99 pods, HARM) | The Prowler's jammer is set under the 2027 Growler's (60 nm and strength 1.3 beside 70 and 1.6) |
+| `cw90_sh2f` SH-2F | 143 kn at sea level, ceiling 22,500 ft (6,900 m), rotor 13.41 m, fuselage 11.68 m, two Mk 46, LN-66HP radar ([Kaman SH-2 Seasprite](https://en.wikipedia.org/wiki/Kaman_SH-2_Seasprite)) | Length 16.0 m over the turning rotor: from memory. Buoy count and endurance are game estimates |
+| `cw90_su27` Su-27 | As recorded above | Now two R-27ER, two R-27R and four R-73 on eight of its ten stations |
+| `cw90_nimitz` default air group | No source consulted | A custom fleet's 1990 Nimitz now defaults to sixteen aircraft (four F-14A+, four F/A-18C, two A-6E, one EA-6B, one E-2C, two S-3A, two SH-3H); Carrier Watch's own 28 are unchanged |
+
+### Weapons
+
+Reach is compressed as the catalogue already does it for each family, and the note says against which existing round.
+
+| Resource | Source | Game values |
+|---|---|---|
+| `cw90_granit` P-700 Granit | SS-N-19, in service 1983: 7,000 kg, 750 kg warhead, 300 nmi (556 km), Mach 1.6 low and Mach 2.5 high; carried by the Oscar and Kirov classes ([P-700 Granit](https://en.wikipedia.org/wiki/P-700_Granit)) | 250 nm, 1,450 kn, damage 85: set just beyond the period P-500 (220 nm, 1,350 kn, 80), whose own published reach is of the same order. Flight height 5,000 m follows the P-500's convention |
+| `cw90_ksr5` KSR-5 | AS-6 Kingfish, in service 1969: 4,500 kg, 930 to 1,000 kg warhead, up to 400 km, Mach 2 to 3; two under a Tu-16 ([KSR-5](https://en.wikipedia.org/wiki/Raduga_KSR-5)) | 120 nm, 1,750 kn, damage 85: the Kh-22's compression (180 nm for a published 600 km) applied to 400 km |
+| `cw90_kh58` Kh-58 | AS-11 Kilter, in service 1982: 650 kg, 149 kg warhead, up to 120 km, Mach 3.6, passive radar seeker, carried by the Su-24M; the 250 km Kh-58U dates from 1991 ([Kh-58](https://en.wikipedia.org/wiki/Kh-58)) | 55 nm, 1,500 kn, damage 20 beside the 2027 Kh-31P (60 nm, 1,400 kn, 16) |
+| `cw90_agm88` AGM-88B HARM | From memory of [AGM-88 HARM](https://en.wikipedia.org/wiki/AGM-88_HARM): 66 kg warhead, Mach 2 class, about 150 km | 70 nm beside the 2027 HARM's 80; otherwise its values |
+| `cw90_kh23` Kh-23M | AS-7 Kerry, listed among the Yak-38's weapons (page above). Radio-command guidance, about 10 km and a 111 kg warhead: from memory | 5 nm, damage 20 beside the Maverick's 22; no seeker for chaff to work on |
+| `cw90_aim7m` AIM-7M | In service 1982: 40 kg warhead, 70 km (38 nmi), Mach 4, semi-active radar homing ([AIM-7 Sparrow](https://en.wikipedia.org/wiki/AIM-7_Sparrow)) | 26 nm, 2,000 kn, damage 42: about two thirds of the published reach, as the Phoenix is (65 nm for 100). Needs the launching fighter's radar to the end (`semi_active_radar_homing`) |
+| `cw90_r27`, `cw90_r27er` R-27R and R-27ER | AA-10 Alamo-A and -C, in service 1983: 39 kg warhead, 73 km and 117 km, semi-active radar homing; the R-27T and ET are infrared ([R-27](https://en.wikipedia.org/wiki/R-27_(air-to-air_missile))) | 25 nm and 40 nm, damage 41, the same compression. The infrared variants are not in the catalogue |
+| `cw90_r33` R-33 | AA-9 Amos, in service 1981: 47.5 kg warhead, 120 km, inertial and semi-active radar homing, MiG-31 only ([R-33](https://en.wikipedia.org/wiki/R-33_(missile))) | 42 nm, damage 46 beside the Phoenix's 65 nm and 50 |
+| `cw90_r60` R-60M | AA-8 Aphid, listed among the Yak-38's weapons. About 8 km and a 3.5 kg warhead: from memory | 4 nm, damage 22: half the period Sidewinder's reach |
+| `cw90_shtorm` M-11 Shtorm | SA-N-3 Goblet, in service 1969: radio command, 30 km for the first missile and 55 km for the later one, altitudes 100 to 25,000 m, Mach 3, 80 kg warhead; two twin launchers in the Kiev class ([M-11 Shtorm](https://en.wikipedia.org/wiki/M-11_Shtorm)) | 26 nm, damage 40, hit chance 0.44; `intercept_min_altitude_m` 100, so a sea-skimmer is left to Kiev's Osa-M and AK-630, as the S-300F's 25 m floor leaves it to Slava's |
+| `cw90_65_76` 65-76 Kit | In service 1976: 650 mm, 450 kg warhead, 50 km at 50 kn or 100 km at 30 kn; the page gives sonar and wire guidance for the family and wake homing for a later variant ([Type 65 torpedo](https://en.wikipedia.org/wiki/Type_65_torpedo)) | 27 nm at 50 kn, damage 115, modelled as a wake-homer like the period 53-65K (wake homing for the 65-76 itself is from memory) |
+| `cw90_asroc` RUR-5 ASROC | From memory of [RUR-5 ASROC](https://en.wikipedia.org/wiki/RUR-5_ASROC): a rocket-thrown Mk 46, about 10 km | 6 nm at 600 kn; the payload is `cw90_mk46` |
+| `cw90_mk42`, `cw90_ak726` | Named on the Knox and Kiev pages above | The values of the period 5-inch and 76 mm guns, with a slightly lower hit chance for the older mounts |
+
+### Sensors
+
+No source was consulted for any sensor's performance. The designations come from the pages above or from memory (Top Pair, Top Sail, Head Net C, Big Bulge, Shmel, Rubin-1, N019, Zaslon, Orion-A, MG-332 Titan-2, MG-325 Vega, MGK-540 Skat-3, AN/APG-65, AN/ALR-67, AN/ALR-66, AN/ALQ-99, AN/SQR-18A, Don-2). Reaches are GAMEPLAY_ESTIMATE on the 1990 catalogue's scale: air search 80 to 170 nm between the frigates' set and the capital ships' beside the SPS-49's 145; hull sonars 9 to 13 beside the SQS-53B's 13; the Vega variable-depth body at the bottom of the towed family (26); the Oscar's suite 42 between the Victor's 36 and the Los Angeles's 50.
+
+### Scoring, generated fleets and what is left out
+
+Three new categories have balance-sheet values in `MissionManager.CATEGORY_POINTS`: `VTOL carrier` 800, `battlecruiser` 650, `nuclear cruise missile submarine` 600. A generated 1990 Soviet fleet is now led by the Kiev-class ship and draws the Krivak among its escorts; the American one draws the Knox. Kirov, the Oscar II, the Kilo and the oiler are in no generated fleet and no shipped operation yet.
+
+Left out because the model has no mechanic for them: the RBU-6000 and other unguided anti-submarine rocket launchers, the nuclear anti-submarine weapons (SUW-N-1, SS-N-15), submerged launch of the SS-N-16, the infrared R-27T and R-40, bombs and rocket pods for the Yak-38 and Su-24M, replenishment at sea. Not added: the anti-radar KSR-5P and Kh-22P, a 1990 amphibious ship, the Ka-25 targeting helicopter, the F-14's Sparrow fit (a test holds the Tomcat to Phoenix and Sidewinder).

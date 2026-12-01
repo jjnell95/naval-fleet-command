@@ -7,6 +7,9 @@ signal round_fired(shooter: Unit, spec: WeaponSpec, track: Track)
 signal weapon_launched(shooter: Unit, spec: WeaponSpec, track: Track, rounds: int)
 signal weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: bool)
 signal aircraft_damaged(aircraft: Unit)
+## A guided round's pass hit an aircraft: `outcome` is the Unit.AirDamage state it left, or -1 when
+## it shot the aircraft down (unit_destroyed follows).
+signal aircraft_hit(aircraft: Unit, spec: WeaponSpec, outcome: int)
 signal prism_guard_absorbed(aircraft: Unit)
 signal unit_destroyed(unit: Unit, killer_faction: String)
 signal engagement_rejected(shooter: Unit, spec: WeaponSpec, reason: String)
@@ -34,10 +37,10 @@ signal weapon_fired(weapon: Weapon)
 signal queued_round_dropped(shooter: Unit, spec: WeaponSpec, track: Track, group_id: int, refunded: bool, reason: String)
 
 const IMPACT_MIN_NM := 0.05
-## A flight above half condition retains at least 30% health after a heavy hit.
-## Light hits and hits on a damaged flight deduct their normal game damage.
-const AIRCRAFT_SURVIVAL_THRESHOLD := 0.5
-const AIRCRAFT_HEALTH_FLOOR := 0.3
+## A salvo at an aircraft is one pass. Guided rounds that reach it within this long of a hit belong
+## to the pass that hit it and change nothing: two rounds four seconds apart are two chances of one
+## hit, not two hits. A later pass is judged on the state the first left. GAMEPLAY_ESTIMATE.
+const AIR_PASS_WINDOW_S := 8.0
 ## Decoys do not delete a missile; they move it. A seduced seeker flies on through the cloud and
 ## locks whatever else it finds ahead, which is why an escort's chaff is a hazard to the ship
 ## behind it. GAMEPLAY_ESTIMATE.
@@ -1071,9 +1074,18 @@ static func can_target(spec: WeaponSpec, u: Unit) -> bool:
 func _resolve_impact(w: Weapon) -> void:
 	var target := w.acquired
 	w.phase = Weapon.Phase.DEAD
-	var pk := Combat.hit_probability(w.spec, target, w.distance_flown_nm, running_from(w, target))
+	# A guided round at an aircraft: a missile, not a shell or a close-in burst.
+	var air_pass := target.in_flight() and not w.spec.is_gun() and w.spec.type != "ciws"
+	if air_pass and now_s < target.air_pass_until_s:
+		# The partner of a round that has just hit: the same pass, already resolved.
+		w.same_pass = true
+		w.dead_reason = "MISS"
+		weapon_impact.emit(w.faction, w.spec, target, false)
+		return
+	var pk := Combat.hit_probability(w.spec, target, w.distance_flown_nm, running_from(w, target), w.heading_deg)
 	if w.emitter_silent:
 		pk *= ARM_MEMORY_PK
+	w.roll_pk = pk
 	var hit := rng.randf() < pk
 	w.dead_reason = "HIT" if hit else "MISS"
 	if hit:
@@ -1086,9 +1098,16 @@ func _resolve_impact(w: Weapon) -> void:
 			w.dead_reason = "PRISM GUARD"
 			prism_guard_absorbed.emit(target)
 			return
-		if target.in_flight() and Damage.health_fraction(target) > AIRCRAFT_SURVIVAL_THRESHOLD:
-			amount = minf(amount, target.health - target.spec.health * AIRCRAFT_HEALTH_FLOOR)
-		var destroyed := Damage.apply(target, amount, w.spec.type, w.faction)
+		var destroyed := false
+		if air_pass:
+			target.air_pass_until_s = now_s + AIR_PASS_WINDOW_S
+			var outcome := Damage.apply_air_hit(target, w.spec, w.faction)
+			destroyed = outcome == Damage.AIR_SHOT_DOWN
+			aircraft_hit.emit(target, w.spec, -1 if destroyed else outcome)
+		else:
+			destroyed = Damage.apply(target, amount, w.spec.type, w.faction)
+			if target.is_aircraft() and not destroyed:
+				Damage.grade_air_health(target)
 		if w.spec.is_anti_radiation() and not destroyed:
 			# It flew down the beam into the antenna it was listening to.
 			target.components["sensors"] = maxf(target.component("sensors") - ARM_SENSOR_LOSS, 0.0)

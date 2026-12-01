@@ -7,14 +7,14 @@ All meshes are original procedural game art. They show public recognition featur
 | File | Purpose |
 | --- | --- |
 | `platforms/<id>_beauty.png` | Lit three-quarter model in the unit card and mission menu |
-| `platforms/<id>_plan.png` | Colour plan view for the tactical map's graphic symbols; bow right, 1.10 framing margin. Imported no larger than 384 px (`process/size_limit=384` in its `.import`; a new platform needs it too) |
+| `platforms/<id>_plan.png` | Colour plan view for the tactical map's graphic symbols; bow right, 1.10 framing margin. Imported no larger than 384 px (`process/size_limit=384` in its `.import`, which `tools/art` writes for a new plan) |
 | `platforms/<id>_profile.png` | Original monochrome recognition drawing retained as a fallback |
 | `weapons/<id>_beauty.png` | Weapon-family recognition render |
 | `platforms/<id>_thumb.png`, `weapons/<id>_thumb.png` | 240 × 128 gallery and loadout thumbnails |
 | `models/<id>.glb` | Interactive inspection model; centred, longest dimension normalised to 10 units |
 | `models/manifest.json` | Model type and triangle count for each asset |
 
-The presentation set contains 148 platform and 151 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
+The presentation set has a model for every platform and weapon in the 1990 and 2027 catalogues (`models/manifest.json` is the authoritative list, and `tools/catalogue/check.gd` reports an entry without one). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
 
 The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck and parked Rafales; America has a straight STOVL deck; Juan Carlos I has a ski jump and Harriers; Mistral has helicopter landing spots and Panthers. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
 
@@ -67,7 +67,7 @@ tools/art/rebuild_air_subs.sh
 
 The script requires Python with numpy/trimesh/Pillow, Godot 4.7.2 and Xvfb. Set `GODOT` to select the
 engine. It imports before rendering and copies the Japanese F-35B and Iranian Kilo **after** their
-donor renders are refreshed. Preserve each plan texture's 384-pixel import limit. The render sidecar marks the revised models with `recognition_revision`. The Reference playtest opens each tagged model and checks framing in three-quarter, profile, plan and front views.
+donor renders are refreshed. The render and the donor copy keep each plan texture's 384-pixel import limit. The render sidecar marks the revised models with `recognition_revision`. The Reference playtest opens each tagged model and checks framing in three-quarter, profile, plan and front views.
 
 The November revisions add the MH-60R and Tu-142 to the aircraft builder. The fishing trawler and Maud use dedicated hulls in `tools/art/build_models.py`. Each produces a GLB shared by Reference and the live view, plus a matching portrait, thumbnail, profile and plan.
 
@@ -93,7 +93,13 @@ pass, a normal pass and a depth pass: `tools/art/compose_renders.py` (Pillow, nu
 plane so a hull is cut at the waterline sitting at 80% of the image height, adds the white outline on
 silhouettes, creases and depth steps, and downsamples every view with a premultiplied Lanczos filter.
 `tools/art/render_manifest.json` carries the per-model domain and waterline height from the build to
-the renderer. Regenerate everything with two commands, then let Godot import the new files:
+the renderer. It has a row for every model, so a render-only run draws the same profile a rebuild
+would; the render stops on a hull whose row has no waterline rather than guess one.
+`python3 tools/art/build_models.py --sidecar` writes the missing rows without building anything: a
+surface hull's waterline is measured from the model, as the top of its `antifouling` paint, which is
+how the Blender-built hulls got theirs. A new plan is written with a stub `.import` that carries only
+the 384 px limit; Godot's next import completes the file and keeps the limit. Adding an entry, step by
+step, is in `DEVELOPING.md`. Regenerate everything with two commands, then let Godot import the new files:
 
 ```sh
 python3 tools/art/build_models.py                      # or a list of ids
@@ -136,6 +142,25 @@ The three models have 6,164–7,040 triangles and 12 merged material surfaces ea
 python3 tools/art/build_models.py rnon_ffg_fridtjof_nansen rfn_ffg_admiral_gorshkov rfn_fsg_steregushchiy
 godot --headless --path . --import --quit
 xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- rnon_ffg_fridtjof_nansen rfn_ffg_admiral_gorshkov rfn_fsg_steregushchiy
+```
+
+## 1990 order of battle (30 November 2026)
+
+The Kirov, Kiev, Krivak II, Knox and Boris Chilikin use class builders at the end of the ship
+section of `tools/art/build_models.py`. Kirov has the foredeck hatch fields, two pyramid masts either
+side of one funnel and both guns aft; Kiev a cruiser's armed forecastle, the island to starboard and
+an angled deck with seven spots down the port side; the Krivak her missile box forward, one squat
+funnel aft and no helicopter deck; the Knox a single mast-and-stack. The Oscar II and the 1990 Kilo
+are rows of `SUBS` in `build_air_subs.py`: the Oscar is flattened (`SECTION_HEIGHT`), with missile
+hatches beside the sail and twin screws. The Yak-38, A-50, Su-24M and Tu-95RTs have builders in the
+same file, the F/A-18C and MiG-29 are parameters of `twin_fighter`, and the EA-6B, Tu-16K-26 and
+SH-2F sit beside the Intruder and Seahawk in `build_air_weapons.py`. The MiG-31 reuses the 2027
+MiG-31K's model and renders (`COPIES`).
+
+```sh
+python3 tools/art/build_models.py cw90_kirov cw90_kiev cw90_krivak cw90_knox cw90_chilikin cw90_oscar2 cw90_kilo
+godot --headless --path . --import --quit
+xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- cw90_kirov cw90_kiev cw90_krivak cw90_knox cw90_chilikin cw90_oscar2 cw90_kilo
 ```
 
 ## How the world view dresses a model

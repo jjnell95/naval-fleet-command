@@ -20,6 +20,9 @@ BEAUTY = (1200, 640)
 THUMB = (240, 128)
 PROFILE = (768, 224)
 KEY = np.array([0, 255, 0], dtype=np.int16)
+# A plan serves only the chart's graphic symbols, so Godot imports it no larger than this
+# (PlatformArt.PLAN_IMPORT_LIMIT; tests/test_art.gd holds every plan to it).
+PLAN_IMPORT_LIMIT = 384
 FACE_GREY = 0.23  # target median sRGB tone of the visible profile faces; the game tints the drawing
 OUTLINE_DILATE = 1  # pixels at 2x, so the finished line is about 1.5 px like Freestyle's 1.7
 
@@ -116,6 +119,36 @@ def profile(job):
     return downsample(out, PROFILE)
 
 
+def limit_plan_import(png_path):
+    """Make Godot import the plan at `png_path` no larger than PLAN_IMPORT_LIMIT.
+
+    The limit lives in the PNG's .import file, which Godot writes on its first import with no
+    limit at all. A new plan gets a stub that names only the importer and the limit; the import
+    fills in the rest and keeps the limit. An existing .import has its limit corrected. Returns
+    True when the file was written or changed (the plan then needs an import pass)."""
+    path = png_path + ".import"
+    wanted = "process/size_limit=%d" % PLAN_IMPORT_LIMIT
+    if not os.path.exists(path):
+        with open(path, "w") as f:
+            f.write('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n[params]\n\n' + wanted + "\n")
+        return True
+    text = open(path).read()
+    lines = text.split("\n")
+    found = [i for i, line in enumerate(lines) if line.startswith("process/size_limit=")]
+    if found and all(lines[i] == wanted for i in found):
+        return False
+    if found:
+        for i in found:
+            lines[i] = wanted
+    else:
+        if "[params]" not in lines:
+            lines += ["[params]", ""]
+        lines.insert(lines.index("[params]") + 2, wanted)
+    with open(path, "w") as f:
+        f.write("\n".join(lines))
+    return True
+
+
 def main():
     args = sys.argv[1:]
     clean = "--clean" in args
@@ -133,6 +166,8 @@ def main():
         if job["kind"] != "weapon":
             plan = load(os.path.join(raw, sid + "_plan.png"))
             save(downsample(plan, tuple(job["plan_size"])), os.path.join(out_dir, sid + "_plan.png"))
+            if not job.get("out"):
+                limit_plan_import(os.path.join(out_dir, sid + "_plan.png"))
             save(profile(job), os.path.join(out_dir, sid + "_profile.png"))
             used += [sid + "_plan.png", sid + "_pgrey.png", sid + "_pnormal.png", sid + "_pdepth.png"]
         if clean:

@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_tu16k"
+display_name = "Tu-16K-26 Badger-G (1990)"
+short_name = "Tu-16K-26"
+nation = "USSR"
+category = "maritime strike bomber"
+domain = "air"
+max_speed_kn = 567.0
+cruise_speed_kn = 430.0
+turn_rate_deg_s = 3.0
+accel_kn_s = 4.0
+health = 38.0
+signature_factor = 1.3
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_rubin1", "cw90_soviet_esm")
+weapon_loadout = {"cw90_ksr5": 2}
+decoy_count = 6
+fire_control_channels = 0
+role = "Regimental anti-ship missile strike"
+service_note = "Tu-16K-26 of Soviet Naval Aviation with two KSR-5, still numerous in 1990 beside the Backfire. Subsonic, with no in-flight refuelling represented. The anti-radar KSR-5P, the gun turrets and the jamming escorts are omitted."
+cruise_altitude_m = 10000.0
+max_altitude_m = 12800.0
+altitude_rate_m_s = 20.0
+endurance_s = 21600.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+length_m = 34.8
+launch_requirement = "runway"
+recognition_note = "A swept-wing bomber of the 1950s with its two engines buried in the wing roots against the fuselage. The main wheels fold into pods that trail behind the wing, and a missile hangs under each wing."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

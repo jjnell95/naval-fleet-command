@@ -66,6 +66,7 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 		u.ai_plan_id = str(ud.get("ai_plan", ""))
 		u.ai_role = str(ud.get("ai_role", ""))
 		u.auto_countermeasures = bool(ud.get("auto_countermeasures", true))
+		u.auto_evade = bool(ud.get("auto_evade", true))
 		u.defence_policy = str(ud.get("defence_policy", "balanced"))
 		if u.defence_policy not in ["balanced", "conserve", "saturation"]:
 			u.defence_policy = "balanced"
@@ -212,6 +213,7 @@ static func _embark_air_wing(um: UnitManager, host: Unit, data: Dictionary) -> v
 			# An element of a raid can be tagged into a plan by itself, without its whole airfield.
 			a.ai_plan_id = str(entry.get("ai_plan", ""))
 			a.ai_role = str(entry.get("ai_role", ""))
+			a.auto_evade = bool(entry.get("auto_evade", true))
 			um.add_unit(a)
 
 

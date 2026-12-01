@@ -884,3 +884,40 @@ func _detect_weapons(now: float) -> void:
 			threat_manager.mark_detected(observer.faction, w, now, observer)
 			if track_manager != null:
 				track_manager.observe_hostile_launch(observer, w, now)
+	# The launch warning. None of the above tells an aircraft about a round that rides a ship's
+	# fire-control radar: it sends nothing itself, and the aircraft's own radar sees it only close
+	# in. The warning receiver does, and it is heard by the aircraft being guided on alone.
+	for i in weapons.size():
+		var warned := warned_aircraft(weapons[i], radiating[i] == 1)
+		if warned != null:
+			threat_manager.mark_detected(warned.faction, weapons[i], now, warned)
+
+
+## The receiver is a small set of its own, apart from the radar and the rest of the mission fit: it
+## still warns an aircraft that came out of a hit a mission kill with its sensors out
+## (Damage.AIR_MISSION_KILL_SENSORS), which is the aircraft that most needs telling. Only an
+## airframe with nothing electronic left alive at all is deaf.
+const WARNING_RECEIVER_MIN_SENSORS := 0.05
+
+
+## The aircraft whose warning receiver (PlatformSpec.has_warning_receiver) tells its crew this round
+## is coming for them, or null. A command-guided, semi-active or track-via-missile round is steered
+## by a fire-control radar that is held on the aircraft for as long as the round is guided, so the
+## warning starts when it leaves the rail and stops if the guidance does. A round with its own
+## radar seeker is silent until that seeker is on (`seeker_on`, seeker_radiating) and then heard
+## the same way. A heat seeker gives no warning at all. The receiver names a round to the aircraft
+## it is aimed at and nobody else; an aircraft without one learns of a round only by eye at short
+## range or on its own radar, as every observer does.
+static func warned_aircraft(w: Weapon, seeker_on: bool) -> Unit:
+	if w.phase == Weapon.Phase.DEAD or w.is_interceptor():
+		return null
+	var victim: Unit = w.acquired
+	if victim == null and w.target_track != null:
+		victim = w.target_track.truth
+	if victim == null or not victim.alive or not victim.in_flight() or victim.faction == w.faction:
+		return null
+	if not victim.spec.has_warning_receiver() or victim.component("sensors") <= WARNING_RECEIVER_MIN_SENSORS:
+		return null
+	if w.spec.requires_radar_support():
+		return victim if w.unguided_s <= 0.0 else null
+	return victim if seeker_on else null

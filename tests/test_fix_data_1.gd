@@ -4,6 +4,8 @@ extends TestCase
 ## ships that carry the sonars they are built with and sound like what they are, and sonar ranges
 ## long enough for an anti-submarine fight to start outside gun range.
 
+const Expect := preload("res://tests/catalogue_expectations.gd")
+
 
 func _weapons(type: String) -> Array:
 	return DataDB.all_weapons().filter(func(w: WeaponSpec) -> bool: return w.type == type)
@@ -21,20 +23,15 @@ func _unit(platform_id: String, faction := "RED") -> Unit:
 
 # --- Guns -------------------------------------------------------------------------------------
 
-## Calibre in millimetres of every gun in the catalogue. A new gun has to be entered here, which
-## is the point: its damage is then checked against its calibre.
-const GUN_CALIBRE_MM := {
-	"mk45_mod4_gun": 127, "cw90_mk45": 127, "a192_130mm_gun": 130, "ak130_gun": 130, "cw90_ak130": 130,
-	"pla_hpj45_130mm": 130, "mk8_114mm_gun": 114, "a190_100mm_gun": 100, "ak100_gun": 100, "cw90_ak100": 100,
-	"oto_76mm_gun": 76, "cw90_mk75": 76, "cw90_ak176": 76, "pla_hpj26_76mm": 76, "mk110_57mm_gun": 57,
-}
+## Calibre in millimetres of every gun in the catalogue, kept with the other per-id expectations.
+const GUN_CALIBRE_MM := Expect.GUN_CALIBRE_MM
 
 
 func test_gun_damage_is_on_the_missile_scale_by_calibre() -> void:
 	var guns := _weapons("gun")
 	assert_true(guns.size() >= 15, "the catalogue's guns are found")
 	for w: WeaponSpec in guns:
-		assert_true(GUN_CALIBRE_MM.has(w.id), "%s has a calibre entered for the damage check" % w.id)
+		assert_true(GUN_CALIBRE_MM.has(w.id), "%s has a calibre entered in Expect.GUN_CALIBRE_MM (tests/catalogue_expectations.gd) for the damage check" % w.id)
 		var mm := int(GUN_CALIBRE_MM.get(w.id, 0))
 		if mm >= 127:
 			assert_true(w.damage >= 2.0 and w.damage <= 3.0, "%s: a 127-130 mm shell does 2 to 3, not %.1f" % [w.id, w.damage])
@@ -205,7 +202,7 @@ func test_every_weapon_and_sensor_definition_is_carried_by_something() -> void:
 	for name in ResourceLoader.list_directory("res://data/sensors"):
 		var id := name.get_basename()
 		assert_true(used.has(id), "sensor %s is fitted to a platform" % id)
-	for gone: String in ["agm_158b_jassm_er", "jsm_missile", "kh38_family"]:
+	for gone: String in Expect.REMOVED_WEAPON_IDS:
 		assert_true(DataDB.weapon(gone) == null, "%s is no longer defined" % gone)
 	assert_true(not DataDB.all_weapons().any(func(w: WeaponSpec) -> bool: return w.id == "aim9x_family"), "the second AIM-9X is no longer in the catalogue")
 	# A fighter in an engagement saved before the fold still names the old id.
@@ -326,7 +323,7 @@ func _hears_at(listener: Unit, sensor_id: String, target_id: String, target_kn: 
 
 ## Escorts whose only sonar in service is a variable-depth or towed set, so they have no hull
 ## sonar to list. Any other destroyer, frigate or cruiser without one is a catalogue error.
-const NO_HULL_SONAR_IN_SERVICE := ["usn_ffg_constellation", "jmsdf_ffm_mogami"]
+const NO_HULL_SONAR_IN_SERVICE := Expect.NO_HULL_SONAR_IN_SERVICE
 
 
 func test_escorts_carry_the_hull_sonars_they_are_built_with() -> void:
@@ -509,12 +506,12 @@ func test_the_seahawk_radar_finds_a_periscope_before_an_eye_does() -> void:
 
 ## The heavyweights a submarine or a ship fires down a tube and steers by wire. A wire-guided
 ## round follows the plot its firing unit holds; the others keep the launch solution.
-const WIRE_GUIDED := ["cw90_mk48", "mk48_adcap", "spearfish", "f21_torpedo", "jmsdf_type18_torpedo", "pla_yu6", "ugst_torpedo", "cw90_test71", "irn_test71me", "torpedo62", "torpedo47"]
+const WIRE_GUIDED := Expect.WIRE_GUIDED
 
 
 func test_tube_launched_heavyweights_are_wire_guided() -> void:
 	for w: WeaponSpec in _weapons("torpedo"):
-		assert_eq(w.supports_midcourse_updates(), WIRE_GUIDED.has(w.id), "%s %s steered by wire" % [w.id, "is" if WIRE_GUIDED.has(w.id) else "is not"])
+		assert_eq(w.supports_midcourse_updates(), WIRE_GUIDED.has(w.id), "%s %s steered by wire (Expect.WIRE_GUIDED, tests/catalogue_expectations.gd)" % [w.id, "is" if WIRE_GUIDED.has(w.id) else "is not"])
 
 
 ## A boat fires on a first plot two miles off the target and keeps working the solution while the
