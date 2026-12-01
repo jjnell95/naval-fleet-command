@@ -314,11 +314,16 @@ static func _step_altitude(u: Unit, dt: float) -> void:
 		u.altitude_m = 0.0
 		return
 	var target := clampf(u.ordered_altitude_m, 0.0, u.spec.max_altitude_m)
+	var rate := u.spec.altitude_rate_m_s
+	if u.evasion_remaining_s > 0.0 and u.evasion_altitude_m >= 0.0:
+		target = minf(target, u.evasion_altitude_m)  # a break is flown downhill; the ordered height returns with the route
+		if u.spec.can_hover and target < u.altitude_m:
+			rate *= DefensiveResponse.AIR_BREAK_DESCENT_ROTARY
 	var ground := terrain_under(u)
 	if ground > 0.0:
 		var clearance := TERRAIN_CLEARANCE_ROTARY_M if u.spec.can_hover else TERRAIN_CLEARANCE_FIXED_WING_M
 		target = maxf(target, minf(ground + clearance, u.spec.max_altitude_m))
-	var step := u.spec.altitude_rate_m_s * dt
+	var step := rate * dt
 	u.altitude_m += clampf(target - u.altitude_m, -step, step)
 	# Never below the ground itself, should the rate not have carried her over a crest in time.
 	u.altitude_m = maxf(u.altitude_m, minf(Terrain.elevation_at(u.position), u.spec.max_altitude_m))

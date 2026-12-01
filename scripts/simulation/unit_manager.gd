@@ -279,6 +279,8 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 		Order.Type.SET_AIR_DEFENCE_MODE:
 			# Doctrine, not a task: an airframe in the hangar takes it too, so it holds once aloft.
 			return u.alive
+		Order.Type.SET_AUTO_EVADE:
+			return u.alive and u.is_aircraft()
 		Order.Type.INTERCEPT:
 			# The round itself is checked by Simulation, which holds the threat picture.
 			return AirDefence.intercept_rejection(u) == ""

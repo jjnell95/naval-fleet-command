@@ -162,6 +162,7 @@ Slower checks that CI does not run:
 ```sh
 python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # every operation on two seeds, the AI on both sides
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
+python3 tools/air_survivability.py "$GODOT" --jobs=4                     # aircraft survivability: duels and scenario samples against thresholds (about 30 minutes; the duels alone, --only=..., four)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample

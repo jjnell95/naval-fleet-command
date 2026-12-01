@@ -54,6 +54,15 @@ extends Resource
 ## point-defence layer engage a leaker after the outer layer has spent its allowance.
 @export var defence_layer := ""  # area | point; empty derives a conservative range band
 
+## What the warhead does to an airframe, on the scale of `damage` (Damage.air_hit_odds). An
+## optional override: negative derives it (damage_to_airframe). GAMEPLAY_ESTIMATE.
+@export var airframe_damage := -1.0
+## `damage` is set for the weapon's work against missiles and ships, where the catalogue gives a
+## beyond-visual-range air-to-air missile the figure of an area-defence missile several times its
+## weight. Against an airframe the warhead is what counts, and a missile a fighter carries has
+## this share of the surface-launched round's.
+const AAM_AIRFRAME_SHARE := 0.7
+
 ## Below either, a torpedo is a lightweight. GAMEPLAY_ESTIMATE, set between the catalogue's two
 ## families: lightweights reach 6 nm with 55 to 65, heavyweights 10 nm and more with 70 and up.
 const HEAVYWEIGHT_MIN_RANGE_NM := 10.0
@@ -132,6 +141,14 @@ func seeker_band() -> String:
 
 ## An anti-radiation missile: a passive seeker that homes on a radar's own transmission. It needs
 ## no position, only an emitter somewhere down its bearing, and it is beaten by switching off.
+## The warhead's weight against an airframe: the stored figure, or `damage`, scaled down for an
+## air-to-air missile (AAM_AIRFRAME_SHARE).
+func damage_to_airframe() -> float:
+	if airframe_damage >= 0.0:
+		return airframe_damage
+	return damage * (AAM_AIRFRAME_SHARE if type == "aam" else 1.0)
+
+
 func is_anti_radiation() -> bool:
 	return guidance == "passive_radar_homing"
 

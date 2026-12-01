@@ -3,15 +3,24 @@ class_name Combat
 ## plot the launch discipline reads (`picture_source`).
 
 const LEAD_MAX_ITER := 4
-const AIR_TARGET_BONUS := 1.25
 ## An aircraft that sees a missile coming turns away and runs, and a missile fired at the edge of
 ## its range then runs out of fuel short of it. Against an air target the usable range is the
-## no-escape range (`air_no_escape_range_nm`), never below this fraction of the reach. GAMEPLAY_ESTIMATE.
-const AIR_ESCAPE_FLOOR := 0.6
-## Seconds an aircraft takes to see a shot coming and start its turn away. GAMEPLAY_ESTIMATE.
-const AIR_REACTION_S := 5.0
-## The turn rate assumed for an aircraft whose type the plot does not know. GAMEPLAY_ESTIMATE.
+## no-escape range (`air_no_escape_range_nm`), never below this fraction of the reach: inside it
+## even a runner is taken on, beyond it a shot the sums say can be outrun is not thrown away.
+## GAMEPLAY_ESTIMATE.
+const AIR_ESCAPE_FLOOR := 0.35
+## Seconds an aircraft takes to see a shot coming and start its turn away, as the shooter's sums
+## allow for it. An aircraft with a warning receiver does better than this, which is the margin a
+## shot taken at the very edge of the no-escape range can be beaten by. GAMEPLAY_ESTIMATE.
+const AIR_REACTION_S := 2.0
+## The turn rate assumed for an aircraft whose type the plot does not know, and, for one the plot
+## shows going at a jet's speed (AIR_DEFAULT_JET_KN or more), the power and top speed it is
+## assumed to have in hand: an unidentified fast mover runs like a fighter until it is known not to
+## be one, or shots are thrown at it that it simply outruns. GAMEPLAY_ESTIMATE.
 const AIR_DEFAULT_TURN_DEG_S := 6.0
+const AIR_DEFAULT_JET_KN := 300.0
+const AIR_DEFAULT_ACCEL_KN_S := 5.0
+const AIR_DEFAULT_TOP_KN := 1000.0
 const TORPEDO_EVASION_BENEFIT := 0.45
 const BMD_INTERCEPTOR_ADVANTAGE := 0.45  # GAMEPLAY_ESTIMATE
 
@@ -339,12 +348,13 @@ static func clear_standoff_point(from: Vector2, target_pos: Vector2, standoff_nm
 
 
 ## The no-escape range: how far off an aircraft can be and still be caught if it turns and runs the
-## moment it sees the shot. It holds its course for AIR_REACTION_S, turns until the shooter is dead
-## astern at its type's turn rate (coming straight in, the turn gains it time but no distance), then
-## runs, accelerating to its type's top speed, while the missile flies its whole reach. Read from
-## the plot and the catalogue entry for the reported class, never from the aircraft itself; a type
-## the plot does not know turns like a fighter and runs at the plot's speed. Never below
-## AIR_ESCAPE_FLOOR of the reach. GAMEPLAY_ESTIMATE.
+## moment it sees the shot. It holds its course for AIR_REACTION_S, then turns until the shooter is
+## dead astern at its type's turn rate, building speed toward its type's top speed as it goes
+## (coming straight in, the turn gains it time but no distance), and runs, while the missile flies
+## its whole reach. Read from the plot and the catalogue entry for the reported class, never from
+## the aircraft itself; a type the plot does not know turns like a fighter, and runs like one if
+## the plot has it at a jet's speed, at the plot's speed otherwise. Never below AIR_ESCAPE_FLOOR of
+## the reach. GAMEPLAY_ESTIMATE.
 static func air_no_escape_range_nm(spec: WeaponSpec, track: Track, from: Vector2, reach := -1.0) -> float:
 	if reach < 0.0:
 		reach = spec.max_range_nm
@@ -356,50 +366,37 @@ static func air_no_escape_range_nm(spec: WeaponSpec, track: Track, from: Vector2
 	var accel := 0.0
 	var known := _reported_platform(track)
 	if known != null:
-		if not track.has_kinematics:
-			speed = known.cruise_speed_kn
+		# A plot's speed lags badly behind an aircraft that has just turned about: for a minute it
+		# shows a jet at a helicopter's pace. A type that cannot hover is at its cruising speed at
+		# least, whatever the smoothed plot says.
+		if not track.has_kinematics or not known.can_hover:
+			speed = maxf(speed, known.cruise_speed_kn)
 		top = maxf(speed, known.max_speed_kn)
 		turn_rate = maxf(known.turn_rate_deg_s, 0.1)
 		accel = known.accel_kn_s
+	elif speed >= AIR_DEFAULT_JET_KN:
+		top = maxf(speed, AIR_DEFAULT_TOP_KN)
+		accel = AIR_DEFAULT_ACCEL_KN_S
 	# Degrees between its course and straight away from the shooter. With no course on the plot it is
 	# taken to be running already, which costs the shot the most.
 	var off := 0.0
 	if track.has_kinematics:
 		off = absf(Geo.heading_delta(Geo.bearing_deg(from, track.position), track.course_deg))
+	# The largest gap the missile can close at any moment of its flight: what it has flown, less
+	# what the aircraft has opened by then (negative while it is still coming in).
 	var flight_s := reach / spec.speed_kn * 3600.0
 	var best := 0.0
+	var opened := 0.0
 	var second := 0.0
-	while true:
-		var t := minf(second, flight_s)
-		best = maxf(best, spec.speed_kn * t / 3600.0 - _distance_opened_nm(t, speed, off, turn_rate, accel, top))
-		if t >= flight_s:
-			break
-		second += 1.0
+	while second < flight_s:
+		var dt := minf(1.0, flight_s - second)
+		if second >= AIR_REACTION_S:
+			off = maxf(off - turn_rate * dt, 0.0)
+			speed = minf(speed + accel * dt, top)
+		opened += speed * cos(deg_to_rad(off)) * dt / 3600.0
+		second += dt
+		best = maxf(best, spec.speed_kn * second / 3600.0 - opened)
 	return clampf(best, AIR_ESCAPE_FLOOR * reach, reach)
-
-
-## Distance an aircraft opens from a shooter `t` seconds after a launch, by the escape described in
-## `air_no_escape_range_nm`: negative while it is still coming in.
-static func _distance_opened_nm(t: float, speed_kn: float, off_deg: float, turn_rate_deg_s: float, accel_kn_s: float, top_kn: float) -> float:
-	var off := deg_to_rad(off_deg)
-	var react := minf(t, AIR_REACTION_S)
-	var opened := speed_kn * cos(off) * react / 3600.0
-	if t <= AIR_REACTION_S:
-		return opened
-	var rate := deg_to_rad(turn_rate_deg_s)
-	var turn_s := off / rate
-	var turning := minf(t - AIR_REACTION_S, turn_s)
-	# Speed held through the turn; the course swings from `off` toward straight away.
-	opened += speed_kn / 3600.0 * (sin(off) - sin(off - rate * turning)) / rate
-	var running := t - AIR_REACTION_S - turning
-	if running <= 0.0:
-		return opened
-	var to_top := (top_kn - speed_kn) / accel_kn_s if accel_kn_s > 0.0 and top_kn > speed_kn else 0.0
-	var climbing := minf(running, to_top)
-	opened += (speed_kn * climbing + 0.5 * accel_kn_s * climbing * climbing) / 3600.0
-	var at_top := speed_kn + accel_kn_s * climbing
-	opened += at_top * (running - climbing) / 3600.0
-	return opened
 
 
 ## The catalogue entry for the plot's reported class, or null when the class is not known.
@@ -459,10 +456,113 @@ static func gun_accuracy_factor(spec: WeaponSpec, target: Unit, range_nm: float)
 	return range_factor / (1.0 + maxf(target.speed_kn, 0.0) / GUN_SPEED_HALVING_KN)
 
 
+## A guided round against an aircraft (air_hit_terms). The chance is the weapon's rating times one
+## factor for each thing that decides the endgame; each factor is a named constant here. The
+## figures are GAMEPLAY_ESTIMATE, set against the broad public record of missile combat: a few
+## tenths against a tactical aircraft that is warned, manoeuvring and carrying a self-protection
+## suite, less at the end of a round's reach, and well over half against a big aircraft or one
+## that never knew.
+##
+## The limits: no shot is certain and none is hopeless.
+const AIR_PK_MIN := 0.03
+const AIR_PK_MAX := 0.85
+## Target type (PlatformSpec.air_class). The rating is for the job a missile is bought for, a
+## sea-skimmer coming straight in. An agile tactical jet is a little easier than that until it
+## manoeuvres; a helicopter and a small drone, slow and unable to break hard but low and small,
+## come next; a patrol aircraft, an early-warning aircraft, a tanker, a transport or a bomber is
+## a large, steady target.
+const AIR_CLASS_FACTOR := {"fighter": 1.1, "rotary": 1.2, "small": 1.15, "large": 1.4}
+## Energy. A round has all of it for the first AIR_ENERGY_FULL_SHARE of its reach; after that the
+## motor is out and every turn costs speed, down to AIR_ENERGY_AT_REACH of the chance at the limit.
+const AIR_ENERGY_FULL_SHARE := 0.5
+const AIR_ENERGY_AT_REACH := 0.45
+## A target running from the round takes up to AIR_OPENING_LOSS more off what is left at the limit:
+## in full when it runs straight down the round's course at AIR_OPENING_PACE of the round's own
+## speed or better. A round with its motor still burning overhauls a runner as easily as it meets
+## anything else, so a tail chase costs nothing early in the flight; and a helicopter's hundred
+## knots does not trouble a missile at any point, where a jet at full power does.
+const AIR_OPENING_LOSS := 0.3
+const AIR_OPENING_PACE := 0.4
+## How much of that loss of energy each kind of target can make the round pay. A round with little
+## left cannot follow a fighter's break, but it can still fly into something big and steady, or
+## slow.
+const AIR_ENERGY_DEMAND := {"fighter": 1.0, "rotary": 0.6, "small": 0.6, "large": 0.5}
+## Defensive aids (PlatformSpec.defensive_aids_rating): the share the suite takes off, weighted by
+## what the round homes on. A jammer and a towed decoy work on a radar; against a heat seeker only
+## the warning and the directed countermeasures count; an imaging seeker sees through most of it.
+## The weapon's own resistance to countermeasures divides it. Never more than AIR_AIDS_MOST.
+const AIR_AIDS_WEIGHT := {"radar": 1.0, "infrared": 0.5, "imaging": 0.25}
+const AIR_AIDS_MOST := 0.5
+## Low-altitude clutter. At AIR_CLUTTER_FLOOR_M or lower over the surface, fading out by
+## AIR_CLUTTER_CEILING_M, a fire-control radar that guides the round all the way (command,
+## semi-active, track-via-missile) is looking along the water at a target and its reflection; a
+## round's own small radar seeker looks down into the same clutter from closer and loses less. A
+## heat seeker loses nothing.
+const AIR_CLUTTER_FLOOR_M := 100.0
+const AIR_CLUTTER_CEILING_M := 300.0
+const AIR_CLUTTER_ILLUMINATED := 0.8
+const AIR_CLUTTER_ACTIVE_SEEKER := 0.9
+## A target moving no faster than AIR_CLUTTER_SLOW_KN down there has almost no speed of its own to
+## tell it from the sea by: a helicopter in the hover or creeping away, a small drone. This much
+## more against any radar.
+const AIR_CLUTTER_SLOW_KN := 200.0
+const AIR_CLUTTER_SLOW := 0.7
+
+
+## The terms of one guided round's chance against an aircraft, and their product clamped, as
+## {rating, type, energy, manoeuvre, aids, clutter, pk}. `flown_nm` is how far the round has flown
+## (negative: not known, no loss of energy); `round_heading_deg` is the course it arrives on (NAN:
+## not known, so no tail-chase loss, and the manoeuvre is measured against the aircraft's own
+## evasion course). A close-in burst (ciws) is not a missile: only the target and its manoeuvre
+## count against it.
+static func air_hit_terms(spec: WeaponSpec, target: Unit, flown_nm := -1.0, round_heading_deg := NAN) -> Dictionary:
+	var terms := {"rating": spec.base_pk, "type": 1.0, "energy": 1.0, "manoeuvre": 1.0, "aids": 1.0, "clutter": 1.0}
+	var missile := spec.type != "ciws"
+	# Target type: how hard this kind of airframe is to hit when it does nothing.
+	terms["type"] = float(AIR_CLASS_FACTOR.get(target.spec.air_class(), 1.0))
+	# Energy: the share of its reach the round has used, and whether it is chasing a target that
+	# is running from it.
+	if missile and flown_nm >= 0.0 and spec.max_range_nm > 0.0:
+		var share := clampf(flown_nm / spec.max_range_nm, 0.0, 1.0)
+		var at_reach := AIR_ENERGY_AT_REACH
+		if not is_nan(round_heading_deg) and spec.speed_kn > 0.0:
+			var down_course := cos(deg_to_rad(Geo.heading_delta(round_heading_deg, target.heading_deg)))
+			var pace := clampf(target.speed_kn / (spec.speed_kn * AIR_OPENING_PACE), 0.0, 1.0)
+			at_reach *= 1.0 - AIR_OPENING_LOSS * clampf(down_course, 0.0, 1.0) * pace
+		var lost := 1.0 - lerpf(1.0, at_reach, clampf((share - AIR_ENERGY_FULL_SHARE) / (1.0 - AIR_ENERGY_FULL_SHARE), 0.0, 1.0))
+		terms["energy"] = 1.0 - lost * float(AIR_ENERGY_DEMAND.get(target.spec.air_class(), 1.0))
+	# Defensive manoeuvre: the break the aircraft is flying, measured against where the round is
+	# coming from (it arrives from astern of its own course).
+	terms["manoeuvre"] = DefensiveResponse.evasion_factor(target, spec, NAN if is_nan(round_heading_deg) else round_heading_deg + 180.0)
+	# Defensive aids: the jammer, the towed decoy and the warning that cues them.
+	if missile:
+		var band := "imaging" if spec.guidance.contains("imaging") else spec.seeker_band()
+		var taken := target.spec.defensive_aids_rating() * float(AIR_AIDS_WEIGHT.get(band, 0.0)) / maxf(spec.soft_kill_resistance, 0.1)
+		terms["aids"] = 1.0 - clampf(taken, 0.0, AIR_AIDS_MOST)
+	# Low-altitude clutter: a radar looking along or down at the surface.
+	if missile and spec.seeker_band() == "radar":
+		var ground := 0.0 if Terrain.is_empty() else maxf(Terrain.elevation_at(target.position), 0.0)
+		var low := 1.0 - clampf((target.altitude_m - ground - AIR_CLUTTER_FLOOR_M) / (AIR_CLUTTER_CEILING_M - AIR_CLUTTER_FLOOR_M), 0.0, 1.0)
+		var in_clutter := AIR_CLUTTER_ILLUMINATED if spec.requires_radar_support() else AIR_CLUTTER_ACTIVE_SEEKER
+		if target.speed_kn <= AIR_CLUTTER_SLOW_KN:
+			in_clutter *= AIR_CLUTTER_SLOW
+		terms["clutter"] = lerpf(1.0, in_clutter, low)
+	var pk := 1.0
+	for term: String in terms:
+		pk *= float(terms[term])
+	terms["pk"] = clampf(pk, AIR_PK_MIN, AIR_PK_MAX)
+	return terms
+
+
+static func air_hit_probability(spec: WeaponSpec, target: Unit, flown_nm := -1.0, round_heading_deg := NAN) -> float:
+	return float(air_hit_terms(spec, target, flown_nm, round_heading_deg)["pk"])
+
+
 ## Hit probability once the seeker has acquired a real unit. `range_nm` is how far the round flew
-## to get there, where the caller knows it; only gunfire depends on it. `running_from` is for a
-## torpedo: the target's side has heard it and the target is running from it (WeaponManager).
-static func hit_probability(spec: WeaponSpec, target: Unit, range_nm := -1.0, running_from := false) -> float:
+## to get there, where the caller knows it: gunfire depends on it, and so does a missile at an
+## aircraft, with the course it arrives on (`round_heading_deg`; air_hit_terms). `running_from` is
+## for a torpedo: the target's side has heard it and the target is running from it (WeaponManager).
+static func hit_probability(spec: WeaponSpec, target: Unit, range_nm := -1.0, running_from := false, round_heading_deg := NAN) -> float:
 	if spec.is_gun():
 		var gun_size := clampf(0.75 + target.spec.signature_factor * 0.25, 0.6, 1.1)
 		return clampf(spec.base_pk * gun_size * gun_accuracy_factor(spec, target, range_nm), 0.0, 0.99)
@@ -474,9 +574,7 @@ static func hit_probability(spec: WeaponSpec, target: Unit, range_nm := -1.0, ru
 		var evasion := clampf(target.speed_kn / maxf(target.spec.max_speed_kn, 1.0), 0.0, 1.0) if running_from else 0.0
 		return clampf(spec.base_pk * (1.0 - TORPEDO_EVASION_BENEFIT * evasion), 0.05, 0.99)
 	if target.in_flight():
-		# An aircraft is a far easier thing to hit than a sea-skimming missile, and these weapons
-		# are rated against the harder job.
-		return clampf(spec.base_pk * AIR_TARGET_BONUS * DefensiveResponse.evasion_factor(target, spec), 0.0, 0.90)
+		return air_hit_probability(spec, target, range_nm, round_heading_deg)
 	var size_mod := clampf(0.75 + target.spec.signature_factor * 0.25, 0.6, 1.1)
 	return clampf(spec.base_pk * size_mod * DefensiveResponse.evasion_factor(target, spec), 0.0, 0.99)
 

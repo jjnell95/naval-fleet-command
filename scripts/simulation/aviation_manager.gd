@@ -215,8 +215,10 @@ func available_recovery_bases(a: Unit) -> Array[Unit]:
 	return out
 
 
+## A hit that left the aircraft damaged or a mission kill (Damage.apply_air_hit) sends it home; a
+## nick from gunfire that left it sound does not.
 func return_for_repairs(a: Unit) -> void:
-	if not a.airborne() or a.returning or Damage.health_fraction(a) > WeaponManager.AIRCRAFT_SURVIVAL_THRESHOLD:
+	if not a.airborne() or a.returning or a.air_damage == Unit.AirDamage.NONE:
 		return
 	var order := Order.return_to_base()
 	order.origin = "crew"
@@ -559,7 +561,8 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.heading_deg = base.heading_deg
 	a.flight_state = Unit.FlightState.TURNAROUND
 	a.prism_guard_armed = false
-	a.state_timer_s = turnaround_for(a, base)
+	a.end_evasion()
+	a.state_timer_s = turnaround_for(a, base) + repair_time_s(a)
 	a.returning = false
 	a.tanking_on = null
 	a.clear_station()  # the sortie is over; any relief is the air mission's to send
@@ -585,8 +588,26 @@ static func turnaround_for(a: Unit, base: Unit) -> float:
 	return deck
 
 
-## Fuel, ordnance and a spot on the deck. Until this finishes the airframe is aboard but is not a
-## sortie anyone can fly, which is the constraint that makes deck size mean something.
+## Seconds a battle-damaged airframe spends in the hangar on top of its turnaround before it is a
+## sortie again: patching and a system change for one that came back DAMAGED, most of a day's
+## fighting for a MISSION KILL. An airframe gunfire only nicked is patched inside the turnaround.
+## GAMEPLAY_ESTIMATE.
+const AIR_REPAIR_DAMAGED_S := 2400.0
+const AIR_REPAIR_MISSION_KILL_S := 10800.0
+
+
+static func repair_time_s(a: Unit) -> float:
+	match a.air_damage:
+		Unit.AirDamage.DAMAGED:
+			return AIR_REPAIR_DAMAGED_S
+		Unit.AirDamage.MISSION_KILL:
+			return AIR_REPAIR_MISSION_KILL_S
+	return 0.0
+
+
+## Fuel, ordnance, expendables and a spot on the deck, and for a damaged airframe the repair
+## (repair_time_s, added to the timer when it landed). Until this finishes the airframe is aboard
+## but is not a sortie anyone can fly, which is the constraint that makes deck size mean something.
 func _step_turnaround(a: Unit, dt: float) -> void:
 	a.state_timer_s -= dt
 	if a.state_timer_s > 0.0:
@@ -597,7 +618,10 @@ func _step_turnaround(a: Unit, dt: float) -> void:
 	for part: String in Unit.COMPONENTS:
 		if a.components.has(part):
 			a.components[part] = 1.0
+	a.air_damage = Unit.AirDamage.NONE
+	a.air_pass_until_s = -1.0
 	a.last_attacker = ""
+	a.decoys = a.spec.decoy_count  # chaff and flares are loaded with the rest
 	a.fuel_s = a.spec.endurance_s
 	a.tanker_offload_s = a.spec.tanker_offload_s
 	# Keep the authored mission fit. A diversion cannot conjure weapons its alternate lacks.
