@@ -77,6 +77,10 @@ var practice := ""
 var practice_state: Dictionary = {}
 
 
+## Radius of a reach or hold area that names none. The scenario editor shows the same.
+const DEFAULT_AREA_RADIUS_NM := 15.0
+
+
 static func from_dict(d: Dictionary) -> MissionObjective:
 	var o := MissionObjective.new()
 	o.id = d.get("id", "")
@@ -91,7 +95,7 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 		o.callsigns.append(str(c))
 	var c: Array = d.get("center_nm", [0, 0])
 	o.center = Vector2(c[0], c[1])
-	o.radius_nm = float(d.get("radius_nm", 15.0))
+	o.radius_nm = float(d.get("radius_nm", DEFAULT_AREA_RADIUS_NM))
 	o.count = int(d.get("count", 1))
 	o.max_alive = int(d.get("max_alive", 0))
 	o.seconds = float(d.get("seconds", 0.0))

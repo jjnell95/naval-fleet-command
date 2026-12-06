@@ -269,7 +269,9 @@ func _ready() -> void:
 	_scope = OptionButton.new()
 	_scope.item_selected.connect(func(i: int) -> void: _edit_task_field("callsigns", [_scope.get_item_text(i)] if i > 0 else []))
 	props.add_child(_scope)
-	_objective_radius = _spin(props, "Area radius (nm)", 1, 100, 1, func(v: float) -> void: _edit_task_field("radius_nm", v))
+	_objective_radius = _spin(props, "Area radius (nm)", 0.1, 100, 0.01, func(v: float) -> void: _edit_task_field("radius_nm", v))
+	# Fine steps keep authored sub-mile areas such as 0.65 nm; the arrows move half a mile.
+	_objective_radius.custom_arrow_step = 0.5
 	_area_label = LineEdit.new()
 	_area_label.placeholder_text = "Area name on chart"
 	_area_label.tooltip_text = "Name this area on the editor and command charts."
@@ -1262,7 +1264,7 @@ func _sync_task() -> void:
 	_objective_kind.select(kind)
 	_minutes.value = float(o.get("seconds", 1800)) / 60
 	_minutes.get_parent().visible = kind in [0, 3]
-	_objective_radius.value = float(o.get("radius_nm", 8))
+	_objective_radius.value = float(o.get("radius_nm", MissionObjective.DEFAULT_AREA_RADIUS_NM))
 	_objective_radius.get_parent().visible = kind in [2, 3]
 	_area_label.text = str(o.get("chart_label", ""))
 	_area_label.visible = kind in [2, 3]
@@ -2079,7 +2081,8 @@ class Chart extends Control:
 					editor.add_coast_point(world)
 
 	## Reach and hold areas as drawn: screen centre, radius in pixels and label. A task that
-	## names no centre gets MissionObjective.from_dict's, the chart origin.
+	## names no centre or radius gets MissionObjective.from_dict's, so the chart shows the area
+	## the game plays.
 	func _objective_areas() -> Array[Dictionary]:
 		var areas: Array[Dictionary] = []
 		for o: Dictionary in editor.scenario["objectives"]["victory"]:
@@ -2090,7 +2093,7 @@ class Chart extends Control:
 				label = str(o["chart_label"])
 			areas.append({
 				"at": w2s(editor._pair(o.get("center_nm", [0, 0]))),
-				"radius_px": float(o.get("radius_nm", 8.0)) * ppn,
+				"radius_px": float(o.get("radius_nm", MissionObjective.DEFAULT_AREA_RADIUS_NM)) * ppn,
 				"label": label,
 			})
 		return areas
