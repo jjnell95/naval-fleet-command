@@ -2078,6 +2078,23 @@ class Chart extends Control:
 				else:
 					editor.add_coast_point(world)
 
+	## Reach and hold areas as drawn: screen centre, radius in pixels and label. A task that
+	## names no centre gets MissionObjective.from_dict's, the chart origin.
+	func _objective_areas() -> Array[Dictionary]:
+		var areas: Array[Dictionary] = []
+		for o: Dictionary in editor.scenario["objectives"]["victory"]:
+			if not o.get("type", "") in ["reach_area", "hold_area"]:
+				continue
+			var label := "HOLD AREA" if o["type"] == "hold_area" else "REACH AREA"
+			if not str(o.get("chart_label", "")).is_empty():
+				label = str(o["chart_label"])
+			areas.append({
+				"at": w2s(editor._pair(o.get("center_nm", [0, 0]))),
+				"radius_px": float(o.get("radius_nm", 8.0)) * ppn,
+				"label": label,
+			})
+		return areas
+
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), UITheme.CHART_SEA)
 		if editor == null or editor.scenario.is_empty():
@@ -2110,16 +2127,11 @@ class Chart extends Control:
 		var tlp := w2s(mc + Vector2(-half, half))
 		var brp := w2s(mc + Vector2(half, -half))
 		draw_rect(Rect2(tlp, brp - tlp), Color(UITheme.COL_ACCENT, 0.35), false, 1.0)
-		for o in editor.scenario["objectives"]["victory"]:
-			if o.get("type", "") in ["reach_area", "hold_area"]:
-				var oc: Array = o["center_nm"]
-				var op := w2s(Vector2(float(oc[0]), float(oc[1])))
-				draw_circle(op, float(o.get("radius_nm", 8.0)) * ppn, Color(TacticalMap.COL_WAYPOINT, 0.08))
-				draw_arc(op, float(o.get("radius_nm", 8.0)) * ppn, 0.0, TAU, 48, TacticalMap.COL_WAYPOINT, 1.5, true)
-				var label := "HOLD AREA" if o["type"] == "hold_area" else "REACH AREA"
-				if not str(o.get("chart_label", "")).is_empty():
-					label = str(o["chart_label"])
-				draw_string(_font, op + Vector2(8, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TacticalMap.COL_WAYPOINT)
+		for area: Dictionary in _objective_areas():
+			var op: Vector2 = area["at"]
+			draw_circle(op, area["radius_px"], Color(TacticalMap.COL_WAYPOINT, 0.08))
+			draw_arc(op, area["radius_px"], 0.0, TAU, 48, TacticalMap.COL_WAYPOINT, 1.5, true)
+			draw_string(_font, op + Vector2(8, -8), area["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TacticalMap.COL_WAYPOINT)
 		var protected := editor._protected_names()
 		var units: Array = editor.scenario["units"]
 		var host_for := {}
