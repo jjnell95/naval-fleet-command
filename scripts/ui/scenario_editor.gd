@@ -269,7 +269,9 @@ func _ready() -> void:
 	_scope = OptionButton.new()
 	_scope.item_selected.connect(func(i: int) -> void: _edit_task_field("callsigns", [_scope.get_item_text(i)] if i > 0 else []))
 	props.add_child(_scope)
-	_objective_radius = _spin(props, "Area radius (nm)", 1, 100, 1, func(v: float) -> void: _edit_task_field("radius_nm", v))
+	_objective_radius = _spin(props, "Area radius (nm)", 0.1, 100, 0.01, func(v: float) -> void: _edit_task_field("radius_nm", v))
+	# Fine steps keep authored sub-mile areas such as 0.65 nm; the arrows move half a mile.
+	_objective_radius.custom_arrow_step = 0.5
 	_area_label = LineEdit.new()
 	_area_label.placeholder_text = "Area name on chart"
 	_area_label.tooltip_text = "Name this area on the editor and command charts."
@@ -684,7 +686,10 @@ func _edit_task_field(field: String, value: Variant) -> void:
 		task.erase(field)
 	else:
 		task[field] = value
-	_sync_tasks()
+	# Not _sync_tasks(): this edit can be committed by focus leaving a field for a click on the
+	# task list, and rebuilding the list while that click is handled drops the click. The rows
+	# are renamed after it has been handled.
+	_rename_task_rows.call_deferred()
 	_chart.queue_redraw()
 
 
@@ -1245,10 +1250,22 @@ func _sync_tasks() -> void:
 	var victory: Array = scenario.get("objectives", {}).get("victory", [])
 	for i in victory.size():
 		var o: Dictionary = victory[i]
-		_tasks.add_item("%d. %s" % [i + 1, o.get("text", o.get("type", "Task"))])
+		_tasks.add_item(_task_row_text(i, o))
 	if not victory.is_empty():
 		_task_index = clampi(_task_index, 0, victory.size() - 1)
 		_tasks.select(_task_index)
+
+
+func _task_row_text(i: int, o: Dictionary) -> String:
+	return "%d. %s" % [i + 1, o.get("text", o.get("type", "Task"))]
+
+
+func _rename_task_rows() -> void:
+	var victory: Array = scenario.get("objectives", {}).get("victory", [])
+	for i in mini(_tasks.item_count, victory.size()):
+		var text := _task_row_text(i, victory[i])
+		if _tasks.get_item_text(i) != text:
+			_tasks.set_item_text(i, text)
 
 
 func _sync_task() -> void:
@@ -1262,7 +1279,7 @@ func _sync_task() -> void:
 	_objective_kind.select(kind)
 	_minutes.value = float(o.get("seconds", 1800)) / 60
 	_minutes.get_parent().visible = kind in [0, 3]
-	_objective_radius.value = float(o.get("radius_nm", 8))
+	_objective_radius.value = float(o.get("radius_nm", MissionObjective.DEFAULT_AREA_RADIUS_NM))
 	_objective_radius.get_parent().visible = kind in [2, 3]
 	_area_label.text = str(o.get("chart_label", ""))
 	_area_label.visible = kind in [2, 3]
@@ -2078,6 +2095,24 @@ class Chart extends Control:
 				else:
 					editor.add_coast_point(world)
 
+	## Reach and hold areas as drawn: screen centre, radius in pixels and label. A task that
+	## names no centre or radius gets MissionObjective.from_dict's, so the chart shows the area
+	## the game plays.
+	func _objective_areas() -> Array[Dictionary]:
+		var areas: Array[Dictionary] = []
+		for o: Dictionary in editor.scenario["objectives"]["victory"]:
+			if not o.get("type", "") in ["reach_area", "hold_area"]:
+				continue
+			var label := "HOLD AREA" if o["type"] == "hold_area" else "REACH AREA"
+			if not str(o.get("chart_label", "")).is_empty():
+				label = str(o["chart_label"])
+			areas.append({
+				"at": w2s(editor._pair(o.get("center_nm", [0, 0]))),
+				"radius_px": float(o.get("radius_nm", MissionObjective.DEFAULT_AREA_RADIUS_NM)) * ppn,
+				"label": label,
+			})
+		return areas
+
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), UITheme.CHART_SEA)
 		if editor == null or editor.scenario.is_empty():
@@ -2110,16 +2145,11 @@ class Chart extends Control:
 		var tlp := w2s(mc + Vector2(-half, half))
 		var brp := w2s(mc + Vector2(half, -half))
 		draw_rect(Rect2(tlp, brp - tlp), Color(UITheme.COL_ACCENT, 0.35), false, 1.0)
-		for o in editor.scenario["objectives"]["victory"]:
-			if o.get("type", "") in ["reach_area", "hold_area"]:
-				var oc: Array = o["center_nm"]
-				var op := w2s(Vector2(float(oc[0]), float(oc[1])))
-				draw_circle(op, float(o.get("radius_nm", 8.0)) * ppn, Color(TacticalMap.COL_WAYPOINT, 0.08))
-				draw_arc(op, float(o.get("radius_nm", 8.0)) * ppn, 0.0, TAU, 48, TacticalMap.COL_WAYPOINT, 1.5, true)
-				var label := "HOLD AREA" if o["type"] == "hold_area" else "REACH AREA"
-				if not str(o.get("chart_label", "")).is_empty():
-					label = str(o["chart_label"])
-				draw_string(_font, op + Vector2(8, -8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TacticalMap.COL_WAYPOINT)
+		for area: Dictionary in _objective_areas():
+			var op: Vector2 = area["at"]
+			draw_circle(op, area["radius_px"], Color(TacticalMap.COL_WAYPOINT, 0.08))
+			draw_arc(op, area["radius_px"], 0.0, TAU, 48, TacticalMap.COL_WAYPOINT, 1.5, true)
+			draw_string(_font, op + Vector2(8, -8), area["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TacticalMap.COL_WAYPOINT)
 		var protected := editor._protected_names()
 		var units: Array = editor.scenario["units"]
 		var host_for := {}
