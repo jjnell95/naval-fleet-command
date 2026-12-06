@@ -43,7 +43,9 @@ const LAMP_KINDS := {
 	"beacon": [Color(1.0, 0.12, 0.08), 1.1],
 }
 const BEACON_PHASES := 4
-## A visual rate that keeps separate blades readable at the pane's frame rate.
+## A visual rate that keeps separate blades readable at the pane's frame rate. It is turned in
+## real seconds, at most at this rate: at the mission clock's pace a frame under time compression
+## turns an eight-blade propeller most of a blade gap or more, and it strobes or turns backwards.
 const PROPELLER_RAD_S := 7.0
 ## An installation stands on a graded platform of earth this deep, so that it meets the hillside
 ## round it wherever the ground under its footprint is uneven.
@@ -77,6 +79,10 @@ var time_rate := 1.0
 ## The pane turns shadows on only when it is big enough for them to show (full screen or swapped
 ## with the chart); the small always-on pane keeps its frame budget.
 var shadows_allowed := false
+## The propellers' angle: presentation only. It starts from the mission time when the scene opens,
+## so a restored operation shows the same blades, then advances in real seconds while the clock runs.
+var prop_phase := 0.0
+var _prop_seeded := false
 
 var _env: Environment
 var _sky_material: ShaderMaterial
@@ -412,6 +418,11 @@ func ground_at(p: Vector3) -> float:
 func update(delta: float, entries: Array, focus_key: String) -> void:
 	anim += delta
 	weather_time = sim_now + lead_s
+	if not _prop_seeded:
+		prop_phase = fmod(weather_time * PROPELLER_RAD_S, TAU)
+		_prop_seeded = true
+	elif not paused:
+		prop_phase = fmod(prop_phase + delta * clampf(time_rate, 0.0, 1.0) * PROPELLER_RAD_S, TAU)
 	_sky_material.set_shader_parameter("weather_time", weather_time)
 	_focus_key = focus_key
 	effects.origin_nm = origin_nm
@@ -569,7 +580,7 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 			roll = _bank_for(key, heading)
 			var pivots: Array = root.get_meta("propellers", [])
 			if not pivots.is_empty():
-				var angle := fmod(weather_time * PROPELLER_RAD_S, TAU) if unit != null and unit.in_flight() else 0.0
+				var angle := prop_phase if unit != null and unit.in_flight() else 0.0
 				for pivot: Node3D in pivots:
 					pivot.rotation.x = angle
 		"subsurface":
@@ -1508,6 +1519,8 @@ func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0) -> 
 
 func reset() -> void:
 	weather_time = 0.0
+	prop_phase = 0.0
+	_prop_seeded = false
 	for key in _records.keys():
 		_release(key)
 	effects.reset()
