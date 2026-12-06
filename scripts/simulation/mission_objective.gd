@@ -31,7 +31,7 @@ const KIND_NAMES := {
 ## How well a side's plot must know a contact for TRACK_HELD: Track.Classification by name.
 const CLASSIFICATION_NAMES := {"UNKNOWN": 0, "SURFACE": 1, "CLASS_KNOWN": 2, "IDENTIFIED": 3}
 ## What a saved engagement keeps of an objective's progress; the rest is rebuilt from its dict.
-const PROGRESS_FIELDS := ["complete", "unlocked", "held_since", "held_seconds", "practice_state"]
+const PROGRESS_FIELDS := ["complete", "unlocked", "held_since", "held_seconds", "practice_state", "recovery_baseline"]
 const TRAINING_TASKS := ["manual_defence", "manual_intercept", "defence_resolved", "dip_listen", "passive_datum", "active_fix", "authorize_attack", "recover_array"]
 
 var id := ""
@@ -75,6 +75,9 @@ var children: Array[MissionObjective] = []
 ## outcomes. Their progress is saved with the objective, so loading cannot award or erase credit.
 var practice := ""
 var practice_state: Dictionary = {}
+## AIRCRAFT_RECOVERED behind `after`: each aircraft's matching landings when the task unlocked, by
+## callsign. Only a landing made after the prerequisites counts; empty for an ungated task.
+var recovery_baseline: Dictionary = {}
 
 
 static func from_dict(d: Dictionary) -> MissionObjective:
@@ -346,21 +349,41 @@ func progress(um: UnitManager, now: float) -> String:
 	return ""
 
 
+## The prerequisites of this task are now met: a recovery task counts only landings from here on.
+## The manager calls it on the tick `unlocked` goes from false to true.
+func note_unlocked(um: UnitManager) -> void:
+	recovery_baseline = {}
+	if kind != Kind.AIRCRAFT_RECOVERED:
+		return
+	for a: Unit in um.units:
+		if _recovery_candidate(a):
+			recovery_baseline[a.callsign] = _landings(a)
+
+
 func _recovered_count(um: UnitManager) -> int:
 	var recovered := 0
 	# A recovery is historical. A later aircraft loss does not erase a completed landing.
 	for a: Unit in um.units:
-		if (callsigns.is_empty() and a.faction != faction) or (not callsigns.is_empty() and not callsigns.has(a.callsign)):
-			continue
-		if not a.is_aircraft() or a.completed_sorties <= 0:
-			continue
-		var matching := facility == "" or int(a.completed_sorties_by_facility.get(facility, 0)) > 0
-		if facility == "deck":
-			for kind in ["catobar", "stobar", "stovl", "helicopter"]:
-				matching = matching or int(a.completed_sorties_by_facility.get(kind, 0)) > 0
-		if matching:
+		if _recovery_candidate(a) and _landings(a) > int(recovery_baseline.get(a.callsign, 0)):
 			recovered += 1
 	return recovered
+
+
+func _recovery_candidate(a: Unit) -> bool:
+	if (callsigns.is_empty() and a.faction != faction) or (not callsigns.is_empty() and not callsigns.has(a.callsign)):
+		return false
+	return a.is_aircraft()
+
+
+## Landings this aircraft has completed at the kind of facility the task asks for.
+func _landings(a: Unit) -> int:
+	if facility == "":
+		return a.completed_sorties
+	var n := int(a.completed_sorties_by_facility.get(facility, 0))
+	if facility == "deck":
+		for deck_kind in ["catobar", "stobar", "stovl", "helicopter"]:
+			n += int(a.completed_sorties_by_facility.get(deck_kind, 0))
+	return n
 
 
 ## Sunk, shot down or foundered. An aircraft that flew home off the chart has not been lost.
