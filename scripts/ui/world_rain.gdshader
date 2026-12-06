@@ -8,18 +8,28 @@ uniform float intensity : hint_range(0.0, 1.0) = 0.0;
 uniform float daylight : hint_range(0.0, 1.0) = 1.0;
 uniform float aspect = 2.0;
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+// The lattice hash of world_swell.gdshaderinc, in integers. weather_time is mission seconds, so
+// the cells a layer scrolls through number in the hundreds of thousands after a few hours; a float
+// hash of such large cells gives neighbouring rows the same value and the rain becomes a comb.
+float world_hash(vec2 p) {
+	uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334673u;
+	return float(n >> 8u) * (1.0 / 16777216.0);
 }
 
+// The pattern repeats every WRAP_CELLS rows, far more than a screen shows. The scroll is wrapped to
+// that period, so a cell's position within itself keeps its precision however long the mission.
+const float WRAP_CELLS = 1024.0;
+
 float drops(vec2 p, float scale, float speed, float seed) {
-	vec2 q = vec2(p.x + p.y * 0.15, p.y - weather_time * speed) * vec2(scale, scale * 0.3);
+	vec2 s = vec2(scale, scale * 0.3);
+	float scroll = mod(weather_time * speed * s.y, WRAP_CELLS);
+	vec2 q = vec2((p.x + p.y * 0.15) * s.x, p.y * s.y - scroll);
 	vec2 cell = floor(q);
 	vec2 f = fract(q);
-	float random = hash21(cell + seed);
-	float x = 0.15 + hash21(cell + seed + 3.0) * 0.7;
+	cell.y = mod(cell.y, WRAP_CELLS);
+	float random = world_hash(cell + seed);
+	float x = 0.15 + world_hash(cell + seed + 3.0) * 0.7;
 	float width = max(fwidth(q.x) * 0.75, 0.025);
 	float streak = (1.0 - smoothstep(0.0, width, abs(f.x - x))) * smoothstep(0.05, 0.2, f.y) * (1.0 - smoothstep(0.45, 0.9, f.y));
 	return streak * step(1.0 - intensity * 0.35, random);

@@ -1864,7 +1864,7 @@ func test_dressing_swaps_finishes_by_navy_and_a_tint_lifts_back_to_them() -> voi
 	slava.free()
 
 
-func test_transport_propellers_follow_mission_time_only_on_sighted_or_friendly_airframes() -> void:
+func test_transport_propellers_start_from_mission_time_only_on_sighted_or_friendly_airframes() -> void:
 	var scene := WorldScene.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
 	scene.build()
@@ -1874,6 +1874,7 @@ func test_transport_propellers_follow_mission_time_only_on_sighted_or_friendly_a
 		aircraft.flight_state = Unit.FlightState.AIRBORNE
 		aircraft.altitude_m = 1000.0
 		var entry := WorldPresentation.own_entry(aircraft)
+		scene.reset()
 		scene.sim_now = 0.0
 		scene.lead_s = 0.125
 		scene.update(0.016, [entry], entry.key)

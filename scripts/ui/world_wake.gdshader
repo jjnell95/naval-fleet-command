@@ -18,30 +18,15 @@ void vertex() {
 	VERTEX.y += world_sea_height(w, CAMERA_POSITION_WORLD) + float_m - w.y;
 }
 
-float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
+// The lattice noise is world_noise, hashed in integers: world_swell_time is mission seconds, and a
+// float hash of the large cells the foam scrolls through hours in repeats row after row.
 void fragment() {
 	float across = abs(UV.x * 2.0 - 1.0);
 	float t = world_swell_time;
-	float drift = vnoise(vec2(UV.x * 4.0, UV.y * 0.06 - t * 0.13));
+	float drift = world_noise(vec2(UV.x * 4.0, UV.y * 0.06 - t * 0.13));
 	vec2 eddy_uv = vec2(UV.x * 12.0, UV.y * 0.23 - t * 0.35);
-	float eddy = vnoise(eddy_uv + vec2(2.8, -1.5) * drift);
-	float bubbles = vnoise(eddy_uv * 2.8 + vec2(2.2 * eddy, t * 0.11));
+	float eddy = world_noise(eddy_uv + vec2(2.8, -1.5) * drift);
+	float bubbles = world_noise(eddy_uv * 2.8 + vec2(2.2 * eddy, t * 0.11));
 	// A broad blue-green wash opens from the stern. The drifting eddies carry broken
 	// patches of white foam to its edges as the wake spreads.
 	float wash_width = mix(0.90, 0.42, smoothstep(0.0, 360.0, UV.y));
