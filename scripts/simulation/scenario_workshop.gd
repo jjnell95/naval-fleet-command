@@ -34,7 +34,7 @@ static func harbor_relief() -> Dictionary:
 			"In Air Operations (F3), launch Greyhound 21 and Coast Guard 14 from Gull Harbor Field. Once airborne, send Coast Guard 14 to Approach Buoy.",
 			"Use RETURN & LAND for each transport at Gull Harbor Field after its flight. For an optional deck visit, launch Lifeguard 6 and select Mercy or San Antonio as its landing destination.",
 		],
-		"environment": {"sea_state": 1, "wind_kn": 4, "visibility_nm": 25, "cloud_cover": 0.18},
+		"environment": {"sea_state": 1, "wind_kn": 4, "visibility_nm": 25, "cloud_cover": 0.18, "bottom_m": 40},
 		"map": {"center_nm": [2, 0], "extent_nm": 40, "focus_center_nm": [2, 0], "focus_extent_nm": 24},
 		"terrain": {"land": [
 			{"id": "gull_island", "name": "Gull Island", "elevation_m": 55,

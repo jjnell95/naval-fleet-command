@@ -170,3 +170,13 @@ func test_commanded_relief_flights_and_ship_transits_complete_the_watch() -> voi
 	assert_true(not tasks.objective("deck_visit").complete, "the helicopter visit is optional")
 	assert_true(tasks.rounds_spent.is_empty())
 	sim.free()
+
+
+## The starter's harbour has a charted floor, as Flight School's island chart does, not the
+## unknown floor the chart paints as 2000 m ocean.
+func test_starter_harbour_has_a_shallow_floor() -> void:
+	var sc: Dictionary = JSON.parse_string(JSON.stringify(ScenarioWorkshop.export_scenario(ScenarioWorkshop.harbor_relief())))
+	Bathymetry.load_for(sc)
+	assert_true(Bathymetry.uniform_m >= 0.0, "the harbour floor is known (uniform_m %.0f)" % Bathymetry.uniform_m)
+	assert_true(Bathymetry.uniform_m < 200.0, "the harbour is shallow water")
+	Bathymetry.clear()
