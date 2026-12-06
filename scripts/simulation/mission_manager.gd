@@ -163,7 +163,10 @@ func tick(now: float) -> void:
 		var counts := not o.phase_only and not o.optional
 		if counts:
 			terminal_count += 1
-		o.unlocked = prerequisites_complete(o.after)
+		var opened := prerequisites_complete(o.after)
+		if opened and not o.unlocked:
+			o.note_unlocked(unit_manager)
+		o.unlocked = opened
 		var was := o.complete
 		if o.evaluate(unit_manager, now, track_manager):
 			if counts:
