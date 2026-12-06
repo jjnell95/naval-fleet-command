@@ -686,7 +686,10 @@ func _edit_task_field(field: String, value: Variant) -> void:
 		task.erase(field)
 	else:
 		task[field] = value
-	_sync_tasks()
+	# Not _sync_tasks(): this edit can be committed by focus leaving a field for a click on the
+	# task list, and rebuilding the list while that click is handled drops the click. The rows
+	# are renamed after it has been handled.
+	_rename_task_rows.call_deferred()
 	_chart.queue_redraw()
 
 
@@ -1247,10 +1250,22 @@ func _sync_tasks() -> void:
 	var victory: Array = scenario.get("objectives", {}).get("victory", [])
 	for i in victory.size():
 		var o: Dictionary = victory[i]
-		_tasks.add_item("%d. %s" % [i + 1, o.get("text", o.get("type", "Task"))])
+		_tasks.add_item(_task_row_text(i, o))
 	if not victory.is_empty():
 		_task_index = clampi(_task_index, 0, victory.size() - 1)
 		_tasks.select(_task_index)
+
+
+func _task_row_text(i: int, o: Dictionary) -> String:
+	return "%d. %s" % [i + 1, o.get("text", o.get("type", "Task"))]
+
+
+func _rename_task_rows() -> void:
+	var victory: Array = scenario.get("objectives", {}).get("victory", [])
+	for i in mini(_tasks.item_count, victory.size()):
+		var text := _task_row_text(i, victory[i])
+		if _tasks.get_item_text(i) != text:
+			_tasks.set_item_text(i, text)
 
 
 func _sync_task() -> void:
