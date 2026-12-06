@@ -129,7 +129,9 @@
           -2,
           5
         ]
-      ]
+      ],
+      "follow_route": true,
+      "route_circuit": true
     },
     {
       "platform": "shore_air_station",
