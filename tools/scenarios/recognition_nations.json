@@ -1,0 +1,17 @@
+{
+ "note": "Who the recognition brief of each shipped operation declares friendly or hostile, by a platform's nation. Read by recognition_brief.py and by the catalogue checker (tools/catalogue). A nation new to the catalogue goes in exactly one of: allied (BLUE's coalition in every briefed operation), an operation's opposition, or unaligned (never declared by a brief: civil shipping, exercise forces, shared shore installations).",
+ "allied": ["USA", "UK", "Norway", "France", "Germany", "Italy", "Spain", "Denmark", "Japan", "Sweden", "Multinational", "USA / Spain / Italy"],
+ "opposition": {
+  "aegis_bastion": ["Russia"],
+  "northern_passage": ["Russia"],
+  "cold_war_01_convoy": ["USSR"],
+  "cold_war_02_barrier": ["USSR"],
+  "cold_war_03_carrier": ["USSR"],
+  "gulf_01_hormuz": ["Iran"],
+  "med_01_tartus": ["Russia"],
+  "pacific_02_taiwan_strait": ["China"],
+  "training_missile_defence": ["Russia"],
+  "training_asw": ["Russia"]
+ },
+ "unaligned": ["Civil", "Exercise Fleet", ""]
+}

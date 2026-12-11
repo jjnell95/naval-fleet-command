@@ -64,13 +64,16 @@ def sonar(key, name, passive, active, depth=0, hover=False, cz=False):
 
 # What the data display calls each weapon: eleven letters at most (WeaponSpec.short_name).
 SHORT_NAMES = {
-    "53_65": "53-65K", "agm84": "AGM-84", "aim54a": "Phoenix", "aim9m": "AIM-9M", "ak100": "AK-100",
-    "ak130": "AK-130", "ak176": "AK-176", "ak630": "AK-630", "at1": "AT-1M",
-    "fort": "SA-N-6", "harpoon": "Harpoon", "kh22": "Kh-22", "kinzhal": "SA-N-9",
-    "mk45": "Mk 45", "mk46": "Mk 46", "mk48": "Mk 48", "mk75": "Mk 75",
+    "53_65": "53-65K", "65_76": "65-76", "agm84": "AGM-84", "agm88": "HARM", "aim54a": "Phoenix",
+    "aim7m": "AIM-7M", "aim9m": "AIM-9M", "ak100": "AK-100",
+    "ak130": "AK-130", "ak176": "AK-176", "ak630": "AK-630", "ak726": "AK-726", "asroc": "ASROC", "at1": "AT-1M",
+    "fort": "SA-N-6", "granit": "Granit", "harpoon": "Harpoon", "kh22": "Kh-22", "kh23": "Kh-23", "kh58": "Kh-58",
+    "kinzhal": "SA-N-9", "ksr5": "KSR-5",
+    "mk42": "Mk 42", "mk45": "Mk 45", "mk46": "Mk 46", "mk48": "Mk 48", "mk75": "Mk 75",
     "moskit": "Moskit", "osa_m": "SA-N-4", "p120": "SS-N-9", "p500": "Bazalt",
-    "phalanx": "Phalanx", "rastrub": "SS-N-14", "sea_sparrow": "Sea Sparrow", "set65": "SET-65",
-    "shtil": "SA-N-7", "sm1mr": "SM-1MR", "sm2mr": "SM-2MR", "test71": "TEST-71M",
+    "phalanx": "Phalanx", "r27": "R-27R", "r27er": "R-27ER", "r33": "R-33", "r60": "R-60M", "r73": "R-73",
+    "rastrub": "SS-N-14", "sea_sparrow": "Sea Sparrow", "set65": "SET-65",
+    "shtil": "SA-N-7", "shtorm": "SA-N-3", "sm1mr": "SM-1MR", "sm2mr": "SM-2MR", "test71": "TEST-71M",
 }
 
 
@@ -79,12 +82,45 @@ SHORT_NAMES = {
 # sit lowest, the American ones of the early 1980s a little under par. A wake-homer does not
 # listen at all, so an acoustic decoy has almost nothing to offer it.
 ENABLE_MARGIN_NM = .3
-DECOY_RESISTANCE = {"mk46": .9, "mk48": .9, "set65": .8, "test71": .85, "at1": .8, "53_65": 4.0}
+DECOY_RESISTANCE = {"mk46": .9, "mk48": .9, "set65": .8, "test71": .85, "at1": .8, "53_65": 4.0, "65_76": 4.0}
 # The heavyweights a boat fires down a tube and steers by wire onto the plot it keeps working
 # (WeaponSpec.midcourse_updates). The SET-65 and the wake-homer run on their launch setting.
 WIRE_GUIDED = {"mk48", "test71"}
 # What a naval gun may be laid on: a ship, a contact ashore, or an aircraft.
 GUN_TARGETS = ["surface", "land", "air"]
+
+
+# How each missile flies, on the 2027 catalogue's scale; every missile has to be entered, so none
+# takes a shared default (they once all had a Harpoon's radar size and one turn rate per kind).
+#   signature: radar size as a search radar sees the round in flight (WeaponSpec.signature_factor;
+#     a Harpoon 0.15, an AMRAAM-sized round 0.10 to 0.15, a short-range infrared missile 0.03, a
+#     Vulkan or a Kh-32 0.55 to 0.60). The big Soviet rounds are aircraft-sized and seen far out.
+#   turn: degrees a second (subsonic sea-skimmers 15, supersonic anti-ship rounds 8 to 12, area
+#     missiles 45 to 60, the heavy long-range Phoenix well under a dogfight missile).
+#   hard: how hard the round is to shoot down (WeaponSpec.defensive_difficulty; 1.0 is a Harpoon).
+#   ceiling: the highest target an area missile reaches, in metres (intercept_max_altitude_m).
+#     The point-defence missiles are left open: a Kh-22 holds its 12,000 m to the end in this
+#     model (no terminal dive), and a real ceiling would take Sea Sparrow out of a fight it is in.
+#   height: where an area missile flies on the way, for who can see it coming (altitude_m).
+FLIGHT = {
+    "harpoon": dict(signature=.15, turn=15.0), "agm84": dict(signature=.15, turn=15.0),
+    "p120": dict(signature=.20, turn=14.0), "moskit": dict(signature=.25, turn=12.0, hard=1.65),
+    "p500": dict(signature=.60, turn=10.0, hard=1.55), "kh22": dict(signature=.55, turn=8.0, hard=1.6),
+    "granit": dict(signature=.60, turn=10.0, hard=1.6), "ksr5": dict(signature=.50, turn=8.0, hard=1.5),
+    "kh23": dict(signature=.06, turn=18.0), "agm88": dict(signature=.08, turn=20.0, hard=1.3),
+    "kh58": dict(signature=.13, turn=18.0, hard=1.25), "r33": dict(signature=.11, turn=38.0),
+    "aim54a": dict(signature=.10, turn=40.0), "aim9m": dict(signature=.03, turn=55.0),
+    "aim7m": dict(signature=.10, turn=45.0), "r27": dict(signature=.10, turn=45.0),
+    "r27er": dict(signature=.11, turn=42.0), "r60": dict(signature=.03, turn=60.0),
+    "r73": dict(signature=.03, turn=65.0),
+    "sm1mr": dict(signature=.15, turn=55.0, ceiling=20000.0, height=6000.0),
+    "sm2mr": dict(signature=.15, turn=60.0, ceiling=24000.0, height=8000.0),
+    "shtil": dict(signature=.15, turn=55.0, ceiling=15000.0, height=6000.0),
+    "fort": dict(signature=.20, turn=45.0, ceiling=25000.0, height=8000.0),
+    "shtorm": dict(signature=.18, turn=45.0, ceiling=25000.0, height=7000.0),
+    "sea_sparrow": dict(signature=.12, turn=60.0), "kinzhal": dict(signature=.12, turn=60.0),
+    "osa_m": dict(signature=.12, turn=50.0),
+}
 
 
 def weapon(key, name, kind, targets, reach, speed, damage, **kw):
@@ -93,7 +129,16 @@ def weapon(key, name, kind, targets, reach, speed, damage, **kw):
              profile="high" if kind in ["sam", "aam"] else "sea_skimming",
              max_range_nm=float(reach), min_range_nm=1.0, speed_kn=float(speed),
              damage=float(damage), base_pk=.58, salvo_default=2, launch_interval_s=3.0,
-             seeker_range_nm=5.0, turn_rate_deg_s=60.0 if kind in ["sam", "aam", "ciws"] else 16.0)
+             seeker_range_nm=5.0, turn_rate_deg_s=60.0 if kind == "ciws" else 16.0)
+    if kind in ["asm", "sam", "aam"]:
+        flight = FLIGHT[key]
+        d.update(turn_rate_deg_s=flight["turn"], signature_factor=flight["signature"])
+        if "hard" in flight:
+            d["defensive_difficulty"] = flight["hard"]
+        if "height" in flight:
+            d["altitude_m"] = flight["height"]
+        if "ceiling" in flight:
+            d["intercept_max_altitude_m"] = flight["ceiling"]
     if kind == "torpedo":
         d.update(guidance="acoustic_homing", profile="subsurface", min_range_nm=.4,
                  seeker_range_nm=2.0, turn_rate_deg_s=12.0, launch_interval_s=20.0,
@@ -128,8 +173,51 @@ def weapon(key, name, kind, targets, reach, speed, damage, **kw):
 # again. Noise grows with the fraction of full speed, so a merchantman, which steams near her
 # best speed all day, is the loudest thing in the convoy on a modest figure here.
 SURFACE_NOISE = {
-    "nanuchka": .20, "spruance": .22, "perry": .25, "ticonderoga": .25, "merchant": .30, "udaloy": .32,
-    "slava": .40, "sovremenny": .42, "nimitz": .50,
+    "nanuchka": .20, "spruance": .22, "perry": .25, "ticonderoga": .25, "knox": .28, "merchant": .30,
+    "krivak": .31, "udaloy": .32, "chilikin": .34, "slava": .40, "sovremenny": .42, "kirov": .45, "kiev": .46,
+    "nimitz": .50,
+}
+
+
+def airframe(health, signature, turn, accel, cruise_m, ceiling_m, climb, decoys):
+    return dict(health=float(health), signature_factor=signature, turn_rate_deg_s=float(turn),
+                accel_kn_s=float(accel), cruise_altitude_m=float(cruise_m), max_altitude_m=float(ceiling_m),
+                altitude_rate_m_s=float(climb), decoy_count=decoys)
+
+
+# What each aircraft is as a target and in the air, on the 2027 catalogue's scale; every aircraft
+# has to be entered, so none takes a shared default (they once all had 25 health, a 0.6 signature,
+# a 6 degree turn and a 12,000 m ceiling, a Sea King and a Backfire alike).
+#   health: a Western fighter 30, a helicopter about 20, a four-engined patrol aircraft 35, a bomber 40.
+#   signature: radar size against a ship's 1.0 (a Super Hornet 0.7, a Seahawk 0.25, an Atlantique
+#     1.1, a Backfire 1.4). The Tomcat is a big fighter with big square intakes.
+#   turn in degrees a second and acceleration in knots a second: a fighter 6 to 7 and 6, an
+#     attack aircraft a little under, a turboprop 3 to 4 and 2, a bomber 3.
+#   cruise height and ceiling in metres (the published service ceilings listed in
+#     DATA_SOURCES.md, to the nearest hundred), climb in metres a
+#     second on the game's scale (a Super Hornet 35, a Hawkeye 15, a helicopter 8).
+#   decoys: chaff and flare programmes, eight for a tactical jet, fewer for the rest.
+AIRFRAMES = {
+    "f14a": airframe(30, .85, 6.5, 6, 9000, 16000, 35, 8),
+    "su27": airframe(30, .80, 7.5, 7, 9000, 18500, 45, 8),
+    "mig29": airframe(30, .65, 8, 7, 9000, 18000, 50, 8),
+    "mig31": airframe(32, .95, 5, 7, 11000, 20600, 45, 8),
+    "su24m": airframe(32, .85, 5, 5, 6000, 11000, 30, 8),
+    "fa18c": airframe(30, .65, 7, 6, 9000, 15200, 40, 8),
+    "yak38": airframe(26, .55, 6, 5, 6000, 11000, 35, 4),
+    "a6e": airframe(30, .75, 5.5, 4, 6000, 12900, 25, 8),
+    "ea6b": airframe(30, .80, 5, 4, 8000, 11500, 22, 8),
+    "e2c": airframe(35, .90, 4, 2, 7500, 10600, 15, 6),
+    "a50": airframe(38, 1.60, 2.5, 3, 9000, 12000, 12, 8),
+    "s3a": airframe(28, .70, 5, 3, 2500, 12500, 18, 6),
+    "p3c": airframe(35, 1.10, 3, 2, 3000, 8600, 10, 6),
+    "sh60b": airframe(20, .25, 6, 2, 400, 3700, 8, 4),
+    "sh3h": airframe(22, .30, 5, 2, 400, 4500, 7, 4),
+    "sh2f": airframe(18, .22, 6, 2, 400, 6900, 8, 4),
+    "ka27": airframe(20, .25, 6, 2, 400, 5000, 8, 4),
+    "tu22m3": airframe(40, 1.40, 3, 5, 10000, 13300, 25, 8),
+    "tu16k": airframe(38, 1.30, 3, 4, 10000, 12800, 20, 6),
+    "tu95rts": airframe(40, 1.60, 2.5, 2, 9000, 12000, 10, 6),
 }
 
 
@@ -147,6 +235,9 @@ def platform(key, name, short, nation, category, sensors, weapons, **kw):
         "ticonderoga": {"mk45": [(0, 140), (180, 140)]},
         "slava": {"ak130": [(0, 140)]}, "udaloy": {"ak100": [(0, 140)]},
         "sovremenny": {"ak130": [(0, 140), (180, 140)]},
+        # Kirov's and the Krivak II's two single 100 mm mounts both sit aft.
+        "kirov": {"ak100": [(180, 140)]}, "krivak": {"ak100": [(180, 140)]},
+        "kiev": {"ak726": [(0, 140), (180, 140)]}, "knox": {"mk42": [(0, 140)]},
     }
     if key in mount_arcs:
         d["weapon_mount_arcs"] = {ident(wid): arcs for wid, arcs in mount_arcs[key].items()}
@@ -180,10 +271,35 @@ def catalogue():
     # Viking's and the Hawkeye's: an attack radar that finds a cruiser, not an AEW set.
     radar("apq156", "AN/APQ-156 TRAM attack radar", 80, 40)
     radar("awg9", "AN/AWG-9 Tomcat radar", 50, 130, 1.0)
+    # The Su-27's N001. Public descriptions give it a far shorter reach against a fighter than the
+    # AWG-9 (DATA_SOURCES.md); the figures are GAMEPLAY_ESTIMATE on the AWG-9's scale.
+    radar("n001", "N001 Myech / Slot Back fighter radar", 30, 70)
+    # The MiG-29's set is a smaller N001; the MiG-31's electronically scanned Zaslon is the long
+    # arm of the Soviet interceptors, a little under the Tomcat's AWG-9 (130). The Su-24M's
+    # Orion-A is an attack radar on the scale of the Intruder's. All GAMEPLAY_ESTIMATE.
+    radar("n019", "N019 Rubin / Slot Back fighter radar", 25, 45)
+    radar("zaslon", "Zaslon / Flash Dance interceptor radar", 40, 110, 1.0)
+    radar("orion_a", "Orion-A attack radar", 70, 25)
+    # The Hornet's multi-mode set: a shorter reach than the Tomcat's AWG-9, with a sea-search mode.
+    radar("apg65", "AN/APG-65 Hornet radar", 45, 60)
     radar("fregat", "Fregat / Top Plate search radar", 32, 130)
+    # The big three-dimensional sets of the Soviet capital ships. Reach is GAMEPLAY_ESTIMATE on the
+    # scale of the SPS-48C and SPS-49 (165 and 145); Head Net is the older set of the frigates.
+    radar("top_pair", "MR-800 Flag / Top Pair air-search radar", 34, 170)
+    radar("top_sail", "MR-600 Voskhod / Top Sail air-search radar", 32, 150)
+    radar("head_net", "MR-310A Angara-A / Head Net C radar", 30, 80)
     radar("mr320", "MR-320 Topaz / Strut Pair radar", 30, 55)
     radar("pn_a", "PNA Down Beat bomber radar", 160, 80)
+    radar("rubin1", "Rubin-1 / Short Horn bomber radar", 120, 50)
+    # The Bear-D exists to carry this: a sea-search radar in a belly radome that finds a task group
+    # from far outside its missiles and passes the picture to the ships and bombers that shoot.
+    radar("big_bulge", "Uspekh / Big Bulge sea-search radar", 190, 40)
+    # The Mainstay's radar, set a little under the Hawkeye's against aircraft (250) and over it at sea.
+    radar("shmel", "Shmel airborne early warning radar", 150, 220, 1.0)
     radar("osminog", "Osminog helicopter search radar", 55, 25)
+    radar("sps40", "AN/SPS-40 air-search radar", 30, 110)
+    radar("ln66", "LN-66 LAMPS I radar", 50, 20)
+    radar("don2", "Don-2 navigation radar", 18, 0, .3)
     radar("civil_nav", "Civil navigation radar (period abstraction)", 14, 0, .3)
     sonar("sqs56", "AN/SQS-56 hull sonar", 10, 8)
     sonar("sqs53b", "AN/SQS-53B hull sonar", 13, 12, cz=True)
@@ -196,10 +312,23 @@ def catalogue():
     sonar("mgk355", "MGK-355 Polinom sonar suite", 15, 12, cz=True)
     sonar("mgk335", "MGK-335 Platina hull sonar", 11, 8)
     sonar("mgk400", "MGK-400 Rubikon sonar", 36, 10, cz=True)
+    sonar("mgk540", "MGK-540 Skat-3 sonar suite", 42, 12, cz=True)
+    sonar("mg342", "MG-342 Orion hull sonar", 13, 11, cz=True)
+    sonar("mg332", "MG-332 Titan-2 hull sonar", 9, 7)
+    # Sets lowered or towed below the layer: the Krivak's Vega body, the smallest of the family
+    # (a towed or variable-depth set hears 26 to 46), and the Knox's passive towed array, a
+    # shorter, older line than the Spruance's SQR-19.
+    sonar("mg325", "MG-325 Vega variable-depth sonar", 26, 8, 100)
+    sonar("sqs26", "AN/SQS-26CX bow sonar", 12, 11, cz=True)
+    sonar("sqr18", "AN/SQR-18A passive towed array", 36, 0, 120, cz=True)
     sonar("aqs13", "AN/AQS-13 Sea King dipping sonar", 13, 9, 90, True)
     sonar("vgs3", "VGS-3 Ros-V dipping sonar", 12, 9, 90, True)
     for key, name in [("slq32", "AN/SLQ-32(V) electronic support"),
                       ("alr45", "AN/ALR-45/50 aircraft warning suite"),
+                      ("alr67", "AN/ALR-67 aircraft warning suite"),
+                      ("alr66", "AN/ALR-66 helicopter electronic support"),
+                      ("alq99r", "AN/ALQ-99 surveillance receivers"),
+                      ("spo15", "SPO-15 Beryoza aircraft warning receiver"),
                       ("soviet_esm", "Soviet passive ESM (period abstraction)")]:
         resource("sensors", key, dict(display_name=name, kind="esm", emits=False,
                  range_surface_nm=0.0, range_air_nm=0.0, esm_gain=1.65, classify_rate=.65))
@@ -211,6 +340,13 @@ def catalogue():
              kind="esm", emits=False, range_surface_nm=0.0, range_air_nm=0.0,
              esm_gain=1.25, classify_rate=.4, bearing_accuracy_deg=4.0,
              source_status="PUBLIC: Avtomat 3 warning receiver in Tu-22M3 Ural defensive suite, https://www.ausairpower.net/APA-Backfire.html. GAMEPLAY_ESTIMATE: intercept reach, bearing accuracy, library coverage and classification rate, not measured operational performance."))
+
+    # The Prowler's jamming pods: noise into hostile radars within reach, which costs them part of
+    # their range against anything in the jammer's direction (SensorSpec.jam_range_nm). Set under
+    # the 2027 Growler's pods (70 nm, 1.6). GAMEPLAY_ESTIMATE.
+    resource("sensors", "alq99", dict(display_name="AN/ALQ-99 tactical jamming system", kind="jammer",
+             emits=True, range_surface_nm=0.0, range_air_nm=0.0, antenna_height_m=5.0, classify_rate=0.0,
+             jam_range_nm=60.0, jam_strength=1.3))
 
     weapon("harpoon", "RGM-84 Harpoon Block 1C", "asm", ["surface"], 65, 480, 42,
            salvo_default=4, base_pk=.78, altitude_m=10.0)
@@ -232,20 +368,69 @@ def catalogue():
            guidance="inertial_active", base_pk=.52, min_range_nm=3.0, altitude_m=10000.0, midcourse_updates=True)
     weapon("aim9m", "AIM-9M Sidewinder", "aam", ["air"], 8, 1600, 34,
            guidance="infrared_homing", base_pk=.65, min_range_nm=.5, altitude_m=6000.0)
+    # The Soviet short-range missile, a little longer-legged and more agile than the Sidewinder of
+    # its day and with a smaller warhead (published figures in DATA_SOURCES.md; the values here are
+    # GAMEPLAY_ESTIMATE beside the AIM-9M's).
+    weapon("r73", "R-73 / AA-11 Archer", "aam", ["air"], 10, 1650, 32,
+           guidance="infrared_homing", base_pk=.66, min_range_nm=.3, altitude_m=6000.0)
+    # The medium-range missiles of both sides home on the launching fighter's own radar return
+    # (semi-active): the fighter must keep its radar on and the target above its horizon until the
+    # round arrives, and the round is lost with the fighter. Published reaches (38 nm for the
+    # Sparrow, 39 and 63 for the two Alamos) are compressed as the Phoenix's is, to about two
+    # thirds; the warheads are 40 kg against the Phoenix's 60.
+    weapon("aim7m", "AIM-7M Sparrow", "aam", ["air"], 26, 2000, 42,
+           guidance="semi_active_radar_homing", base_pk=.50, min_range_nm=1.0, altitude_m=8000.0)
+    weapon("r27", "R-27R / AA-10 Alamo-A", "aam", ["air"], 25, 2050, 41,
+           guidance="semi_active_radar_homing", base_pk=.48, min_range_nm=1.0, altitude_m=8000.0)
+    weapon("r27er", "R-27ER / AA-10 Alamo-C", "aam", ["air"], 40, 2200, 41,
+           guidance="semi_active_radar_homing", base_pk=.48, min_range_nm=1.5, altitude_m=9000.0)
+    # The small dogfight missile of the Yak-38: half the Sidewinder's reach and a 3.5 kg warhead.
+    # The MiG-31's long-range missile, the Soviet counterpart of the Phoenix: published at 120 km
+    # against the Phoenix's 100 nm, so its reach is about two thirds of the AIM-54A's here. It
+    # homes on the Foxhound's own radar to the end.
+    weapon("r33", "R-33 / AA-9 Amos", "aam", ["air"], 42, 2200, 46,
+           guidance="semi_active_radar_homing", base_pk=.48, min_range_nm=2.5, altitude_m=10000.0)
+    weapon("r60", "R-60M / AA-8 Aphid", "aam", ["air"], 4, 1500, 22,
+           guidance="infrared_homing", base_pk=.55, min_range_nm=.2, altitude_m=5000.0)
+    # The anti-radiation missile of the period: a passive seeker that rides a radar's own
+    # transmission in and wrecks the antennas (WeaponSpec.is_anti_radiation). Values follow the
+    # 2027 catalogue's HARM, a little shorter for the AGM-88B.
+    weapon("agm88", "AGM-88B HARM anti-radiation missile", "asm", ["surface", "land"], 70, 1250, 14,
+           guidance="passive_radar_homing", profile="high", base_pk=.75, min_range_nm=5.0,
+           seeker_range_nm=30.0, seeker_half_angle_deg=45.0, altitude_m=9000.0)
+    # The Soviet anti-radiation missile: bigger and faster than HARM, with less reach in its
+    # 1990 form (published at 120 km; the 250 km Kh-58U came a year later).
+    weapon("kh58", "Kh-58 / AS-11 Kilter anti-radiation missile", "asm", ["surface", "land"], 55, 1500, 20,
+           guidance="passive_radar_homing", profile="high", base_pk=.70, min_range_nm=5.0,
+           seeker_range_nm=25.0, seeker_half_angle_deg=45.0, altitude_m=9000.0)
     # Shells are on the missiles' damage scale: a 5-inch round is a sixteenth of a Harpoon, so a gun
     # action is decided by weight of fire over minutes, not by the first few hits. Every one of
     # these mounts is dual-purpose: it may be laid on a contact ashore or on an aircraft, where
     # the fall of accuracy with range and target speed leaves a jet all but safe from it.
     weapon("mk45", "Mk 45 5-inch/54 gun", "gun", GUN_TARGETS, 11, 1500, 2.5, base_pk=.65)
     weapon("mk75", "Mk 75 76 mm gun", "gun", GUN_TARGETS, 8, 1600, 1, base_pk=.65)
+    weapon("mk42", "Mk 42 5-inch/54 gun", "gun", GUN_TARGETS, 11, 1500, 2.5, base_pk=.62)
+    # The box-launched rocket of the older escorts: a Mk 46 thrown five or six miles, a quarter of
+    # the Rastrub's reach. The flight is the rocket's; everything after water entry is the Mk 46's.
+    weapon("asroc", "RUR-5 ASROC", "asw_rocket", ["subsurface"], 6, 600, 65,
+           min_range_nm=.5, delivery_payload_id="mk46")
     weapon("phalanx", "Phalanx Block 0/1 CIWS", "ciws", ["missile", "air"], 1.2, 2200, 15,
            base_pk=.40)
     weapon("moskit", "P-270 Moskit / SS-N-22 Sunburn", "asm", ["surface"], 60, 1350, 62,
-           base_pk=.72, defensive_difficulty=1.65, salvo_default=4, altitude_m=15.0)
+           base_pk=.72, salvo_default=4, altitude_m=15.0)
     weapon("p500", "P-500 Bazalt / SS-N-12 Sandbox", "asm", ["surface"], 220, 1350, 80,
-           base_pk=.65, defensive_difficulty=1.55, profile="high", altitude_m=4000.0, salvo_default=4)
+           base_pk=.65, profile="high", altitude_m=4000.0, salvo_default=4)
+    # The heavy missile of the Kirovs and the Oscars: published at 300 nm and Mach 2.5 at height
+    # with a 750 kg warhead. Its reach is compressed as the Bazalt's is (220 nm in the game for a
+    # published 300), so it sits a little beyond it; the flight height is the Bazalt's convention.
+    weapon("granit", "P-700 Granit / SS-N-19 Shipwreck", "asm", ["surface"], 250, 1450, 85,
+           base_pk=.68, profile="high", altitude_m=5000.0, salvo_default=4)
     weapon("shtil", "M-22 Uragan / SA-N-7 Gadfly", "sam", ["missile", "air"], 19, 1900, 38,
            base_pk=.49)
+    # Kiev's area missile, radio-command guided and a generation older than the S-300F. Its
+    # published envelope starts at 100 m, so a sea-skimmer is left to the Osa-M and AK-630 layers.
+    weapon("shtorm", "M-11 Shtorm / SA-N-3 Goblet", "sam", ["missile", "air"], 26, 1700, 40,
+           base_pk=.44, min_range_nm=1.6, intercept_min_altitude_m=100.0)
     # The S-300F's 5V55RM engages nothing below 25 m (published envelope; see DATA_SOURCES.md), so
     # a sea-skimming Harpoon is left to Slava's Osa-M and AK-630 layers.
     weapon("fort", "S-300F Fort / SA-N-6 Grumble", "sam", ["missile", "air"], 45, 2300, 42,
@@ -257,13 +442,27 @@ def catalogue():
     weapon("ak130", "AK-130 twin 130 mm gun", "gun", GUN_TARGETS, 12, 1500, 3, base_pk=.66)
     weapon("ak100", "AK-100 100 mm gun", "gun", GUN_TARGETS, 10, 1500, 1.5, base_pk=.64)
     weapon("ak176", "AK-176 76 mm gun", "gun", GUN_TARGETS, 8, 1500, 1, base_pk=.64)
+    weapon("ak726", "AK-726 twin 76 mm gun", "gun", GUN_TARGETS, 8, 1500, 1, base_pk=.62)
     weapon("ak630", "AK-630 CIWS", "ciws", ["missile", "air"], 1.1, 2100, 14, base_pk=.37)
     weapon("set65", "SET-65 anti-submarine torpedo", "torpedo", ["subsurface"], 8, 40, 68, wire_guidance=0)
     weapon("test71", "TEST-71M torpedo", "torpedo", ["subsurface"], 10, 40, 72)
     weapon("53_65", "53-65K wake-homing torpedo", "torpedo", ["surface"], 10, 45, 90,
            guidance="wake_homing_abstracted", base_pk=.64)
+    # The 650 mm torpedo of the big Soviet boats: published at 50 km and 50 kn with a 450 kg
+    # warhead, the heaviest in the catalogue, and a wake-homer like the 53-65K.
+    weapon("65_76", "65-76 Kit 650 mm wake-homing torpedo", "torpedo", ["surface"], 27, 50, 115,
+           guidance="wake_homing_abstracted", base_pk=.64)
     weapon("kh22", "Kh-22 / AS-4 Kitchen", "asm", ["surface"], 180, 1900, 90,
-           profile="high", altitude_m=12000.0, base_pk=.59, defensive_difficulty=1.6, salvo_default=1)
+           profile="high", altitude_m=12000.0, base_pk=.59, salvo_default=1)
+    # The Badger's missile, a smaller Kh-22: published at 400 km against the Kh-22's 600, so its
+    # reach is compressed by the same factor, with a warhead just under the Kitchen's ton.
+    weapon("ksr5", "KSR-5 / AS-6 Kingfish", "asm", ["surface"], 120, 1750, 85,
+           profile="high", altitude_m=11000.0, base_pk=.57, salvo_default=2)
+    # The Forger's short-range missile, steered by the pilot over a radio link: nothing for chaff
+    # to work on, little reach and a hundred-kilogram warhead (beside the Maverick's 22 damage).
+    weapon("kh23", "Kh-23M / AS-7 Kerry", "asm", ["surface"], 5, 1300, 20,
+           guidance="radio_command", profile="direct", base_pk=.50, min_range_nm=1.0,
+           seeker_range_nm=2.0, altitude_m=100.0, salvo_default=1)
     weapon("p120", "P-120 Malakhit / SS-N-9 Siren", "asm", ["surface"], 60, 560, 65,
            base_pk=.69, altitude_m=40.0, salvo_default=3)
     weapon("at1", "AT-1M helicopter ASW torpedo", "torpedo", ["subsurface"], 4, 35, 60,
@@ -295,9 +494,9 @@ def catalogue():
              length_m=332.8, displacement_t=96500.0, health=400.0, signature_factor=3.0,
              max_speed_kn=30.0, turn_rate_deg_s=1.0, accel_kn_s=.1, mast_height_m=50.0,
              aircraft_capacity=70, aviation_facility="catobar", launch_spots=4, recovery_spots=1,
-             default_air_wing={"f14a":4,"e2c":1,"s3a":2,"sh3h":2},
+             default_air_wing={"f14a":4,"e2c":1,"s3a":2,"sh3h":2,"fa18c":4,"a6e":2,"ea6b":1},
              torpedo_decoy="AN/SLQ-25 Nixie", towed_torpedo_decoy=True, torpedo_decoy_effectiveness=0.3, role="Fleet air defence / aviation command",
-             service_note="1990 recognition fit: F-14A+, E-2C, A-6E, S-3A and SH-3H, Sea Sparrow and Phalanx. A custom fleet gets a nine-aircraft default detachment; Carrier Watch fields 28, with a four-aircraft A-6E Harpoon element. Neither is the complete historical air wing: Hornet, Prowler and tanker squadrons are omitted.")
+             service_note="1990 recognition fit: F-14A+, F/A-18C, A-6E, EA-6B, E-2C, S-3A and SH-3H, Sea Sparrow and Phalanx. A custom fleet gets a sixteen-aircraft default detachment; Carrier Watch fields 28, with a four-aircraft A-6E Harpoon element and no Hornets or Prowlers. Neither is the complete historical air wing: the tankers are omitted.")
     platform("los_angeles", "Los Angeles-class attack submarine", "SSN Los Angeles", "USA", "nuclear attack submarine",
              ["bqq5"], {"mk48":20}, domain="subsurface", length_m=110.3, displacement_t=6900.0,
              max_speed_kn=30.0, cruise_speed_kn=7.0, health=70.0, signature_factor=.25,
@@ -332,6 +531,71 @@ def catalogue():
              max_speed_kn=32.0, mast_height_m=18.0, turn_rate_deg_s=4.0, fire_control_channels=1,
              role="Littoral missile ambush",
              service_note="Project 1234.1: six P-120 missiles, Osa-M, AK-176 and AK-630. The corvette's large anti-ship salvo is offset by a small defensive magazine.")
+    # The Soviet capital ships and the hulls that sail with them. Dimensions, speeds, fits and
+    # air groups are the published ones (DATA_SOURCES.md); health and radar size are placed
+    # between Slava's (145, 1.0) and Nimitz's (400, 3.0) by displacement.
+    platform("kirov", "Kirov-class nuclear battlecruiser", "CGN Kirov", "USSR", "battlecruiser",
+             ["top_pair", "fregat", "mgk355", "soviet_esm"],
+             {"granit":20, "fort":96, "osa_m":40, "rastrub":14, "ak100":400, "ak630":160, "set65":10},
+             length_m=252.0, displacement_t=28000.0, health=230.0, signature_factor=1.6,
+             max_speed_kn=32.0, turn_rate_deg_s=1.8, accel_kn_s=.16, mast_height_m=48.0,
+             aircraft_capacity=3, default_air_wing={"ka27":3}, fire_control_channels=6, decoy_count=16,
+             role="Flagship surface strike / area air defence",
+             recognition_note="The largest surface warship that is not a carrier: a long, clear foredeck of flush missile hatches ahead of one massive pyramid of superstructure. A single broad funnel stands behind the tall mast, and the two small gun mounts and the helicopter deck are right aft.",
+             service_note="Project 1144, lead-ship fit: 20 Granit under the foredeck, 96 S-300F in rotary launchers, Osa-M, the twin Metel launcher (represented by Rastrub-B), two single 100 mm guns and eight AK-630. The later ships' twin 130 mm mount, Kinzhal and Kortik are not fitted; the anti-submarine rocket launchers and the reactor plant are not modelled.")
+    platform("kiev", "Kiev-class aviation cruiser", "CVHG Kiev", "USSR", "VTOL carrier",
+             ["top_sail", "fregat", "mg342", "soviet_esm"],
+             {"p500":8, "shtorm":72, "osa_m":36, "ak726":300, "ak630":160, "set65":10},
+             length_m=273.0, displacement_t=43500.0, health=260.0, signature_factor=2.2,
+             max_speed_kn=32.0, turn_rate_deg_s=1.3, accel_kn_s=.12, mast_height_m=45.0,
+             aircraft_capacity=30, aviation_facility="stovl", default_air_wing={"yak38":6, "ka27":4},
+             fire_control_channels=4, decoy_count=16,
+             role="Anti-submarine aviation group / surface strike",
+             recognition_note="Half cruiser, half carrier: the bow is a cruiser's, crowded with missile tubes, launchers and guns, and an angled flight deck runs down the port side from amidships to the stern. The big island with its funnel and radars stands to starboard.",
+             service_note="Project 1143 as Kiev and Minsk sailed: eight Bazalt tubes on the foredeck (the reloads below are not counted, as they could not be struck up in action), two Shtorm and two Osa-M launchers, two twin 76 mm mounts and eight AK-630. The default group is six Yak-38M and four Ka-27 of some thirty aircraft; the nuclear anti-submarine rockets are not modelled.")
+    platform("krivak", "Krivak II-class frigate", "FF Krivak II", "USSR", "frigate",
+             ["head_net", "mg332", "mg325", "soviet_esm"],
+             {"rastrub":4, "osa_m":40, "ak100":400, "set65":8},
+             length_m=123.0, displacement_t=3575.0, health=82.0, max_speed_kn=32.0, mast_height_m=24.0,
+             decoy_count=10, role="Anti-submarine escort / barrier patrol",
+             recognition_note="A low, long-bowed frigate with a blunt four-tube missile box on the forecastle and nothing but a wide, squat funnel well aft of amidships. Both gun mounts are on the quarterdeck, one above the other, and there is no helicopter deck.",
+             service_note="Project 1135M: four Rastrub-B in the bow launcher with no reloads, two Osa-M launchers, two single 100 mm guns aft and eight torpedo tubes, with a hull sonar and a variable-depth body. No helicopter and no close-in guns; the anti-submarine rocket launchers are not modelled. The Krivak I differs in its twin 76 mm mounts.")
+    platform("chilikin", "Boris Chilikin-class replenishment oiler", "AOR Chilikin", "USSR", "replenishment ship",
+             ["don2"], {}, length_m=162.3, displacement_t=22460.0, health=125.0, signature_factor=1.7,
+             max_speed_kn=16.0, cruise_speed_kn=13.0, turn_rate_deg_s=1.5, accel_kn_s=.1, mast_height_m=30.0,
+             fire_control_channels=0, decoy_count=0,
+             role="Underway replenishment / protected asset",
+             recognition_note="A tanker's hull with the bridge forward of amidships and a second house and funnel right aft. Two pairs of replenishment gantries stand over the cargo deck between them.",
+             service_note="Project 1559V fleet oiler, six built in the 1970s. Unarmed in this representation: the light guns some units carried were landed. Her value is the fuel a distant-water group cannot do without; replenishment itself is not modelled.")
+    platform("oscar2", "Oscar II-class cruise missile submarine", "SSGN Oscar II", "USSR", "nuclear cruise missile submarine",
+             ["mgk540"], {"granit":24, "65_76":8, "test71":12, "53_65":8}, domain="subsurface",
+             length_m=155.0, displacement_t=19400.0, max_speed_kn=32.0, cruise_speed_kn=7.0, health=95.0,
+             signature_factor=.3, acoustic_signature=.22, max_depth_m=420.0, patrol_depth_m=150.0,
+             depth_rate_m_s=2.0, has_datalink=False, fire_control_channels=0, decoy_count=0,
+             torpedo_decoy="Acoustic countermeasures", torpedo_decoy_count=12, torpedo_decoy_effectiveness=0.35,
+             role="Anti-carrier missile attack from under the screen",
+             recognition_note="Very broad and flat-backed for a submarine: the missile tubes lie outside the pressure hull along both sides. The sail is long and low, and the bow planes fold into the hull.",
+             service_note="Project 949A: 24 Granit in inclined tubes either side of the sail, with 533 mm and 650 mm torpedoes. She has no link under water in this model, so the targeting for a long shot has to come from her own sonar or from a plot she was handed before she dived. The anti-submarine missiles of her torpedo room are omitted.")
+    # The battery figures are those of the catalogue's later Project 877 boats (SubmarinePower).
+    platform("kilo", "Kilo-class diesel-electric submarine (Project 877)", "SSK Kilo", "USSR", "diesel-electric attack submarine",
+             ["mgk400"], {"test71":10, "53_65":8}, domain="subsurface",
+             length_m=72.6, displacement_t=3076.0, max_speed_kn=17.0, cruise_speed_kn=6.0, health=45.0,
+             signature_factor=.25, mast_height_m=8.0, acoustic_signature=.06, max_depth_m=240.0,
+             patrol_depth_m=90.0, depth_rate_m_s=1.6, battery_hotel_h=180.0, battery_sprint_h=.9,
+             battery_charge_h=3.2, has_datalink=False, fire_control_channels=0, decoy_count=0,
+             torpedo_decoy="Acoustic countermeasures", torpedo_decoy_count=6, torpedo_decoy_effectiveness=0.3,
+             role="Barrier patrol / coastal ambush",
+             recognition_note="A short, fat teardrop hull with a long, square-topped sail set well forward. The bow planes are on the hull below the sail, not on it.",
+             service_note="Project 877 as built for the Soviet fleets in the 1980s: six tubes and eighteen torpedoes, no missiles. Very quiet on her battery and slow to move far; she must snorkel to recharge.")
+    platform("knox", "Knox-class frigate", "FF Knox", "USA", "frigate",
+             ["sps40", "sqs26", "sqr18", "slq32"], {"asroc":12, "harpoon":4, "mk46":12, "mk42":300, "phalanx":60},
+             length_m=133.5, displacement_t=4130.0, health=88.0, max_speed_kn=27.0, mast_height_m=26.0,
+             fire_control_channels=1, launcher_groups={"asroc": "Mk16", "harpoon": "Mk16"}, launcher_service_s={"Mk16": 6.0},
+             aircraft_capacity=1, default_air_wing={"sh2f":1},
+             torpedo_decoy="AN/SLQ-25 Nixie", towed_torpedo_decoy=True, torpedo_decoy_effectiveness=0.3,
+             role="Ocean anti-submarine escort",
+             recognition_note="One tall cylindrical mast-and-stack amidships carries the funnel and the radars together. A single gun and a box launcher stand ahead of the bridge, and the small hangar and flight deck are aft.",
+             service_note="Late-1980s fit: the eight-cell box launcher fires ASROC and, from two cells, Harpoon (sixteen rounds in all), with a 5-inch gun, Mk 32 tubes, Phalanx in place of the earlier Sea Sparrow, a towed array and one SH-2F. No area air defence: she depends on her consorts.")
     platform("merchant", "North Atlantic merchantman", "Merchant", "Civil", "merchant",
              ["civil_nav"], {}, length_m=160.0, displacement_t=17000.0, max_speed_kn=17.0,
              cruise_speed_kn=14.0, health=95.0, fire_control_channels=0, decoy_count=0,
@@ -345,10 +609,8 @@ def catalogue():
 
     def aircraft(key, name, short, nation, category, sensors, weapons, speed, **kw):
         values = dict(domain="air", max_speed_kn=float(speed), cruise_speed_kn=float(speed*.65),
-                      turn_rate_deg_s=6.0, accel_kn_s=4.0, health=25.0, signature_factor=.6,
-                      cruise_altitude_m=6000.0, max_altitude_m=12000.0, altitude_rate_m_s=20.0,
-                      endurance_s=14400.0, launch_time_s=90.0, recovery_time_s=120.0,
-                      fire_control_channels=0, decoy_count=6, acoustic_signature=0.0)
+                      **AIRFRAMES[key], endurance_s=14400.0, launch_time_s=90.0, recovery_time_s=120.0,
+                      fire_control_channels=0, acoustic_signature=0.0)
         values.update(kw)
         platform(key,name,short,nation,category,sensors,weapons,**values)
     aircraft("f14a","F-14A+ Tomcat","F-14A+","USA","fighter",["awg9","alr45"],
@@ -358,29 +620,93 @@ def catalogue():
              cruise_speed_kn=480.0,patrol_speed_kn=390.0,transit_speed_kn=480.0,dash_speed_kn=700.0,
              recognition_note="From above, broad triangular wing roots meet the swept wings. From behind, the twin exhausts sit far apart beneath the two tail fins.",
              service_note="F-14A+ was renamed F-14B after 1990. AWG-9, four AIM-54A and two AIM-9M. The normal Sparrow stations are deliberately empty because continuous semi-active AAM illumination is not modelled. No AMRAAM or active-homing Sparrow substitute.")
+    # The Soviet fighter of the period, land-based with the air-defence and frontal regiments. Eight
+    # of its ten stations are filled: four R-73 and four radar-guided R-27, two of them the
+    # long-burn R-27ER. The two stations of the infrared R-27T, which the catalogue lacks, are empty.
+    aircraft("su27","Su-27 Flanker-B","Su-27","USSR","fighter",["n001","spo15"],
+             {"r27er":2,"r27":2,"r73":4},1350,launch_requirement="runway",length_m=21.9,
+             endurance_s=9600.0,role="Air defence interception / raid escort",
+             cruise_speed_kn=490.0,patrol_speed_kn=400.0,transit_speed_kn=490.0,dash_speed_kn=720.0,
+             recognition_note="From above, the wing blends into a long forebody and a short tail boom shows between two widely spaced engines. From the side, twin upright fins stand outboard of the engines, not canted like the Tomcat's neighbours on deck.",
+             service_note="Su-27 (Flanker-B) single-seat interceptor with N001 radar, two R-27ER, two R-27R and four R-73. Land-based: no carrier variant, no in-flight refuelling probe. The R-27 homes on the fighter's own radar, so the Flanker must keep illuminating until it hits. The infrared R-27T and the infrared search-and-track set are not modelled.")
+    # The light fighter of Frontal Aviation: agile and short-legged, with two radar missiles
+    # where the Flanker carries six.
+    aircraft("mig29","MiG-29 Fulcrum-A","MiG-29","USSR","fighter",["n019","spo15"],
+             {"r27":2,"r73":4},1320,launch_requirement="runway",length_m=17.3,
+             endurance_s=5400.0,role="Point air defence / escort",
+             cruise_speed_kn=480.0,patrol_speed_kn=400.0,transit_speed_kn=480.0,dash_speed_kn=720.0,
+             recognition_note="A smaller Flanker in outline: twin upright fins, two engines set apart under a flat body and a wing blended into the forebody. There is no tail boom between the exhausts, and the nose is shorter.",
+             service_note="MiG-29 (Fulcrum-A) with N019 radar, two R-27R and four R-73. Land-based and short-ranged: it defends a base or a coast, it does not escort a raid far out to sea. The deck-landing MiG-29K was still a prototype in 1990.")
+    # The interceptor of the Air Defence Forces: very fast in a straight line, with a radar and a
+    # missile built to stop bombers and cruise missiles far from the coast.
+    aircraft("mig31","MiG-31 Foxhound","MiG-31","USSR","fighter",["zaslon","spo15"],
+             {"r33":4,"r60":2},1620,launch_requirement="runway",length_m=22.7,
+             endurance_s=9000.0,role="Long-range interception",
+             cruise_speed_kn=500.0,patrol_speed_kn=420.0,transit_speed_kn=500.0,dash_speed_kn=900.0,
+             recognition_note="A big, slab-sided two-seater with huge square intakes on the fuselage sides and a high wing. Two tall fins stand above two very large exhausts.",
+             service_note="MiG-31 with the Zaslon radar, four R-33 under the fuselage and two R-60M. It turns poorly and is no dogfighter. The R-33 homes on the Foxhound's own radar; the link between aircraft of a flight and the infrared R-40 are not modelled.")
+    # Naval Aviation took its first Su-24 regiments over from the air force in 1989-90. It is the
+    # Soviet side's radar-killer here, the counterpart of the Prowler's HARM.
+    aircraft("su24m","Su-24M Fencer-D","Su-24M","USSR","strike aircraft",["orion_a","spo15"],
+             {"kh58":2},890,launch_requirement="runway",length_m=22.5,
+             endurance_s=9000.0,role="Low-level strike / radar suppression",
+             cruise_speed_kn=470.0,patrol_speed_kn=400.0,transit_speed_kn=470.0,dash_speed_kn=640.0,
+             recognition_note="A boxy twin-engined bomber with its two crew side by side under a wide canopy and wings that swing from the shoulder of the fuselage. One tall fin, two exhausts close together and two small fins under the tail.",
+             service_note="Su-24M with two Kh-58 anti-radar missiles. The wings are drawn half swept. Bombs, the television-guided missiles and the terrain-following flight that was the type's purpose are not modelled; nor is in-flight refuelling.")
+    # The second deck fighter of the 1990 air wing. Sparrow on the fuselage stations, Sidewinder
+    # on the tips and two Harpoon under the wings is one swing load; a real one follows the mission.
+    aircraft("fa18c","F/A-18C Hornet","F/A-18C","USA","strike fighter",["apg65","alr67"],
+             {"aim7m":2,"aim9m":2,"agm84":2},1030,launch_requirement="catobar",length_m=17.1,
+             endurance_s=7800.0,can_refuel=True,role="Fleet air defence / anti-ship strike",
+             cruise_speed_kn=480.0,patrol_speed_kn=390.0,transit_speed_kn=480.0,dash_speed_kn=680.0,
+             recognition_note="Smaller than the Tomcat, with a fixed wing that carries a missile on each tip. Two fins lean outward from between the wing and the tailplane, well forward of the two close-set exhausts.",
+             service_note="F/A-18C with AN/APG-65: two AIM-7M, two AIM-9M and two AGM-84. Short-legged beside the Tomcat and the Intruder. The Sparrow homes on the Hornet's own radar, so the fighter must hold its lock until the missile arrives. No AMRAAM, HARM load, bombs or tanking are represented.")
+    # The Kiev class's fixed-wing aircraft. No radar: it flies on what the ship and the group's
+    # other sensors put on the plot, and its legs are an hour at most.
+    aircraft("yak38","Yak-38M Forger-A","Yak-38M","USSR","STOVL fighter",["spo15"],
+             {"r60":2,"kh23":2},570,launch_requirement="stovl",length_m=16.4,
+             endurance_s=3600.0,launch_time_s=120.0,recovery_time_s=150.0,
+             role="Shipborne light attack / local air defence",
+             recognition_note="A small, sharp-nosed jet with stubby mid-set wings that droop towards the tips and a tailplane low on the fin. Two doors behind the cockpit cover the lift engines; it rises and lands vertically.",
+             service_note="Yak-38M of the Kiev class: no radar, two R-60M and two Kh-23M on four pylons. Subsonic, short-ranged and lightly armed; a fleet fighter in name only, useful against a patrol aircraft or a ship that has lost its air defence. Gun pods, rockets and bombs are omitted.")
     aircraft("e2c","E-2C Hawkeye","E-2C","USA","airborne early warning",["aps125","alr45"],{},
-             320,launch_requirement="catobar",length_m=17.6,cruise_altitude_m=7500.0,
+             320,launch_requirement="catobar",length_m=17.6,
              endurance_s=18000.0,role="Airborne radar picture / early warning",
              recognition_note="A round radar dome sits above the fuselage and four fins span the tail. From the front, each propeller on this model has four blades.",
              service_note="Group 0 era radar baseline; exact squadron radar subtype is not asserted. No APY-9, Cooperative Engagement Capability or aerial refuelling.")
+    # The Soviet answer to the Hawkeye flies from a runway, not a deck. Speeds, length and
+    # endurance are published figures; the picture it gives is GAMEPLAY_ESTIMATE.
+    aircraft("a50","A-50 Mainstay","A-50","USSR","airborne early warning",["shmel","soviet_esm"],{},
+             460,cruise_speed_kn=420.0,launch_requirement="runway",length_m=46.6,
+             endurance_s=25200.0,launch_time_s=300.0,recovery_time_s=420.0,
+             role="Airborne radar picture / fighter direction",
+             recognition_note="A four-jet transport with a high wing, a T-tail and a large rotating radar disc carried above the fuselage behind the wing. The glazed nose of the freighter it is built from is plated over.",
+             service_note="A-50 with the Shmel radar, in service from the mid-1980s. Land-based and scarce; it gives the Soviet side the long-range air picture its ships cannot. No in-flight refuelling is represented.")
     aircraft("s3a","S-3A Viking","S-3A","USA","ASW aircraft",["aps116","alr45"],{"mk46":4},
              430,launch_requirement="catobar",length_m=16.3,sonobuoy_count=30,
-             sonobuoy_sensitivity_nm=17.0,sonobuoy_life_s=2700.0,cruise_altitude_m=2500.0,
+             sonobuoy_sensitivity_nm=17.0,sonobuoy_life_s=2700.0,
              role="Carrier-based sonobuoy search / torpedo delivery",
              recognition_note="Two engine pods hang beneath the high wing. The tailplane sits on top of a single fin, forming a T when viewed from behind.",
              service_note="S-3A ASW fit, not S-3B Harpoon upgrade. Acoustic processing is represented by expendable sonobuoys.")
     aircraft("p3c","P-3C Orion","P-3C","USA","maritime patrol aircraft",["aps115","alr45"],{"mk46":6},
              405,launch_requirement="runway",length_m=35.6,sonobuoy_count=60,
-             sonobuoy_sensitivity_nm=18.0,sonobuoy_life_s=3600.0,cruise_altitude_m=3000.0,
+             sonobuoy_sensitivity_nm=18.0,sonobuoy_life_s=3600.0,
              endurance_s=28800.0,role="Long-endurance ASW search",
              service_note="Period Orion acoustic patrol fit. Sonobuoys replace the detailed onboard acoustic workstation; no APY-10, Mk 54 or LRASM.")
+    # The Bear that finds the target for everyone else's missiles. Unarmed here: shoot it down
+    # and the long-range shooters are back to what their own masts can see.
+    aircraft("tu95rts","Tu-95RTs Bear-D","Tu-95RTs","USSR","maritime patrol aircraft",["big_bulge","soviet_esm"],{},
+             500,cruise_speed_kn=380.0,launch_requirement="runway",length_m=46.2,
+             endurance_s=50400.0,launch_time_s=420.0,recovery_time_s=600.0,
+             role="Ocean reconnaissance / missile targeting",
+             recognition_note="Four turboprops on swept wings, each with two rows of propeller blades turning opposite ways. A large flat radome hangs under the middle of the fuselage.",
+             service_note="Tu-95RTs with the Uspekh sea-search radar: a reconnaissance and targeting aircraft that carries no anti-ship weapon. Its plot reaches the ships and aircraft of its side over the link; the dedicated missile-guidance relay and the tail guns are not modelled.")
     for key,name,short,nation,sensors,weapons in [
         ("sh60b","SH-60B Seahawk","SH-60B","USA",["aps124","alr45"],{"mk46":2}),
         ("sh3h","SH-3H Sea King","SH-3H","USA",["aqs13"],{"mk46":2}),
         ("ka27","Ka-27PL Helix","Ka-27PL","USSR",["osminog","vgs3"],{"at1":2})]:
         aircraft(key,name,short,nation,"ASW helicopter",sensors,weapons,145,
-                 can_hover=True,launch_requirement="helicopter",length_m=20.0,cruise_altitude_m=400.0,
-                 max_altitude_m=3500.0,altitude_rate_m_s=8.0,endurance_s=10800.0,
+                 can_hover=True,launch_requirement="helicopter",length_m=20.0,endurance_s=10800.0,
                  sonobuoy_count=16 if key=="sh60b" else 8,sonobuoy_sensitivity_nm=15.0,
                  role="Shipboard ASW / localization",
                  service_note=("LAMPS III radar, sonobuoys and Mk 46; SH-60B has no dipping sonar. "
@@ -390,12 +716,33 @@ def catalogue():
     # 1981; see docs/COLD_WAR_1990.md. Speed, endurance and the two-round load are GAMEPLAY_ESTIMATE,
     # sized for one stand-off attack at Norwegian Sea radius rather than a maximum load.
     aircraft("a6e","A-6E TRAM Intruder","A-6E","USA","strike aircraft",["apq156","alr45"],{"agm84":2},
-             560,launch_requirement="catobar",length_m=16.7,cruise_altitude_m=6000.0,
+             560,launch_requirement="catobar",length_m=16.7,
              endurance_s=10800.0,role="Carrier all-weather attack / anti-ship Harpoon",
              service_note="A-6E TRAM with AN/APQ-156 and two AGM-84 Harpoon. No KA-6D tanking, bombs, HARM or SLAM are represented; the TRAM turret's laser designation is outside the game.")
+    # The LAMPS I helicopter of the older frigates: smaller and shorter-legged than the Seahawk,
+    # with a surface-search radar, sonobuoys and two torpedoes.
+    aircraft("sh2f","SH-2F Seasprite","SH-2F","USA","ASW helicopter",["ln66","alr66"],{"mk46":2},
+             143,can_hover=True,launch_requirement="helicopter",length_m=16.0,endurance_s=9000.0,
+             sonobuoy_count=15,sonobuoy_sensitivity_nm=14.0,
+             role="Shipboard ASW / localization",
+             recognition_note="A compact helicopter with a round radome under the nose and an engine pod on each side of the rotor mast. The main wheels are forward under the cabin and the tail rotor is on the left.",
+             service_note="LAMPS I: LN-66 radar, sonobuoys and two Mk 46; no dipping sonar. The ship processes what its buoys hear. Sensor envelopes, buoy count and deck cycle are game estimates.")
+    # The EA-6B is an Intruder stretched for four seats and a load of jamming pods. It carries
+    # HARM on the two stations the pods leave free.
+    aircraft("ea6b","EA-6B Prowler","EA-6B","USA","electronic attack",["alq99","alq99r"],{"agm88":2},
+             566,launch_requirement="catobar",length_m=18.2,
+             endurance_s=10800.0,can_refuel=True,role="Stand-off jamming / radar suppression",
+             cruise_speed_kn=420.0,patrol_speed_kn=360.0,transit_speed_kn=420.0,dash_speed_kn=520.0,
+             recognition_note="An Intruder with a longer nose and two canopies in a row for a crew of four. A bulged pod sits on top of the fin, and jamming pods with small propellers on their noses hang under the wings.",
+             service_note="EA-6B with AN/ALQ-99 pods and two AGM-88B. The pods shorten the reach of hostile radars looking its way; they radiate, and are heard. No air-to-air weapon, and the communications jammer is not modelled.")
+    aircraft("tu16k","Tu-16K-26 Badger-G","Tu-16K-26","USSR","maritime strike bomber",["rubin1","soviet_esm"],{"ksr5":2},
+             567,cruise_speed_kn=430.0,length_m=34.8,endurance_s=21600.0,
+             launch_requirement="runway",role="Regimental anti-ship missile strike",
+             recognition_note="A swept-wing bomber of the 1950s with its two engines buried in the wing roots against the fuselage. The main wheels fold into pods that trail behind the wing, and a missile hangs under each wing.",
+             service_note="Tu-16K-26 of Soviet Naval Aviation with two KSR-5, still numerous in 1990 beside the Backfire. Subsonic, with no in-flight refuelling represented. The anti-radar KSR-5P, the gun turrets and the jamming escorts are omitted.")
     aircraft("tu22m3","Tu-22M3 Backfire-C","Tu-22M3","USSR","maritime strike bomber",["pn_a","avtomat3"],{"kh22":1},
-             1050,cruise_speed_kn=490.0,signature_factor=1.4,health=40.0,length_m=42.5,
-             cruise_altitude_m=10000.0,launch_requirement="runway",role="Long-range anti-carrier strike",
+             1050,cruise_speed_kn=490.0,length_m=42.5,
+             launch_requirement="runway",role="Long-range anti-carrier strike",
              service_note="One conventional Kh-22 represents an anti-ship sortie. No Kh-32, Kinzhal or inflight refuelling. Raid strength and search geometry are fictional.")
 
 class Mission:

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_asroc"
+display_name = "RUR-5 ASROC"
+short_name = "ASROC"
+family = "RUR-5 ASROC"
+type = "asw_rocket"
+target_types = PackedStringArray("subsurface")
+guidance = "inertial_delivery"
+profile = "high"
+max_range_nm = 6.0
+min_range_nm = 0.5
+speed_kn = 600.0
+damage = 65.0
+base_pk = 0.58
+salvo_default = 2
+launch_interval_s = 20.0
+seeker_range_nm = 1.7
+turn_rate_deg_s = 12.0
+altitude_m = 300.0
+run_to_enable_nm = 0.3
+acoustic_signature = 0.65
+soft_kill_resistance = 0.9
+delivery_payload_id = "cw90_mk46"
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

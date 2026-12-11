@@ -55,7 +55,9 @@ const TABLE := {
 }
 
 ## Paint and weathering by navy, from the platform's `nation`. The greys are the services' own
-## public colours, matched by eye, not specification values.
+## public colours, matched by eye, not specification values. Every nation in the catalogue has a
+## row (the catalogue checker fails on one that does not, tools/catalogue); a shore installation
+## with no nation takes DEFAULT_NAVY.
 const NAVIES := {
 	"USA": [Color("7c858b"), 0.45],
 	"UK": [Color("939b9e"), 0.4],
@@ -73,6 +75,9 @@ const NAVIES := {
 	"Iran": [Color("868b87"), 0.65],
 	"Civil": [Color("c4c3bc"), 0.6],
 	"Civilian": [Color("c4c3bc"), 0.6],
+	"Multinational": [Color("8b9396"), 0.35],
+	"USA / Spain / Italy": [Color("7c858b"), 0.45],
+	"Exercise Fleet": [Color("80888d"), 0.45],
 }
 const DEFAULT_NAVY := [Color("80888d"), 0.45]
 

@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_mig29"
+display_name = "MiG-29 Fulcrum-A (1990)"
+short_name = "MiG-29"
+nation = "USSR"
+category = "fighter"
+domain = "air"
+max_speed_kn = 1320.0
+cruise_speed_kn = 480.0
+turn_rate_deg_s = 8.0
+accel_kn_s = 7.0
+health = 30.0
+signature_factor = 0.65
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_n019", "cw90_spo15")
+weapon_loadout = {"cw90_r27": 2, "cw90_r73": 4}
+decoy_count = 8
+fire_control_channels = 0
+role = "Point air defence / escort"
+service_note = "MiG-29 (Fulcrum-A) with N019 radar, two R-27R and four R-73. Land-based and short-ranged: it defends a base or a coast, it does not escort a raid far out to sea. The deck-landing MiG-29K was still a prototype in 1990."
+cruise_altitude_m = 9000.0
+max_altitude_m = 18000.0
+altitude_rate_m_s = 50.0
+endurance_s = 5400.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+launch_requirement = "runway"
+length_m = 17.3
+patrol_speed_kn = 400.0
+transit_speed_kn = 480.0
+dash_speed_kn = 720.0
+recognition_note = "A smaller Flanker in outline: twin upright fins, two engines set apart under a flat body and a wing blended into the forebody. There is no tail boom between the exhausts, and the nose is shorter."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

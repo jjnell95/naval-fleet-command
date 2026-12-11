@@ -405,7 +405,12 @@ func _render_asset(id: String, raw_global: String) -> bool:
 	var info := _asset_info(id)
 	var weapon: bool = info["kind"] == "weapon"
 	var domain: String = info.get("domain", "surface")
-	var hull := domain == "surface" or domain == "subsurface"
+	var hull := not weapon and (domain == "surface" or domain == "subsurface")
+	if hull and not info.has("waterline_y"):
+		# The profile is cut at the waterline. Guessing it (the model's mid-height, once) drew a
+		# hull sliced in half and nothing failed, so a hull with no recorded waterline stops here.
+		push_error("%s is a hull with no waterline_y in %s: run python3 tools/art/build_models.py %s (or --sidecar for a model that has no builder)" % [id, SIDECAR, id])
+		return false
 	var job := {"id": id, "kind": info["kind"], "domain": domain, "raw": raw_global, "out": _out_dir}
 	# A site is one flat horizontal surface; the low studio suns barely touch it, so the top
 	# lights come up for land while ships keep the tone of the earlier renders.
@@ -448,7 +453,7 @@ func _render_asset(id: String, raw_global: String) -> bool:
 		_use_stage(false)
 		var aspect := float(PROFILE_SIZE.x) / PROFILE_SIZE.y
 		if hull:
-			var waterline_y: float = info.get("waterline_y", _bounds.get_center().y)
+			var waterline_y: float = info["waterline_y"]
 			_fit_profile(waterline_y, aspect)
 			_profile_light.rotation_degrees = Vector3.ZERO
 			_profile_light.look_at_from_position(Vector3.ZERO, Vector3(0.5, -1.4, -1.0), Vector3.UP)

@@ -5,17 +5,16 @@ sensor evidence. National origin alone is not hostile intent outside these brief
 Civil shipping has no blanket affiliation assertion: reports must establish its identity.
 """
 from pathlib import Path
+import json
 import re
 
 ROOT = Path(__file__).resolve().parents[2]
-ALLIED = {"USA", "UK", "Norway", "France", "Germany", "Italy", "Spain", "Denmark", "Japan", "USA / Spain / Italy"}
-OPPOSITION = {
-    "aegis_bastion": {"Russia"}, "northern_passage": {"Russia"},
-    "cold_war_01_convoy": {"USSR"}, "cold_war_02_barrier": {"USSR"},
-    "cold_war_03_carrier": {"USSR"}, "gulf_01_hormuz": {"Iran"},
-    "med_01_tartus": {"Russia"}, "pacific_02_taiwan_strait": {"China"},
-    "training_missile_defence": {"Russia"}, "training_asw": {"Russia"},
-}
+# The nation tables live in one file that the catalogue checker reads too (tools/catalogue).
+NATIONS = json.loads((Path(__file__).resolve().parent / "recognition_nations.json").read_text())
+ALLIED = set(NATIONS["allied"])
+OPPOSITION = {sid: set(nations) for sid, nations in NATIONS["opposition"].items()}
+UNALIGNED = set(NATIONS["unaligned"])
+KNOWN = ALLIED | UNALIGNED | set().union(*OPPOSITION.values())
 
 
 def apply_recognition_brief(scenario):
@@ -30,6 +29,10 @@ def apply_recognition_brief(scenario):
         if not ident or not nation:
             continue
         key, country = ident[1], nation[1]
+        if country not in KNOWN:
+            # A nation nobody placed used to get no affiliation at all, silently.
+            raise SystemExit("%s: nation %r is not in tools/scenarios/recognition_nations.json; add it to "
+                             "allied, to an operation's opposition, or to unaligned" % (key, country))
         if re.search(r'^category = "hospital ship"$', text, re.M):
             # Both sides recognize the marked medical ship as a relief vessel.
             blue[key], red[key] = "NEUTRAL", "NEUTRAL"

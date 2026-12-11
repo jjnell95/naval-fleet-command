@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_kirov"
+display_name = "Kirov-class nuclear battlecruiser (1990)"
+short_name = "CGN Kirov"
+nation = "USSR"
+category = "battlecruiser"
+domain = "surface"
+max_speed_kn = 32.0
+cruise_speed_kn = 16.0
+turn_rate_deg_s = 1.8
+accel_kn_s = 0.16
+health = 230.0
+signature_factor = 1.6
+mast_height_m = 48.0
+sensor_ids = PackedStringArray("cw90_top_pair", "cw90_fregat", "cw90_mgk355", "cw90_soviet_esm")
+weapon_loadout = {"cw90_granit": 20, "cw90_fort": 96, "cw90_osa_m": 40, "cw90_rastrub": 14, "cw90_ak100": 400, "cw90_ak630": 160, "cw90_set65": 10}
+decoy_count = 16
+fire_control_channels = 6
+role = "Flagship surface strike / area air defence"
+service_note = "Project 1144, lead-ship fit: 20 Granit under the foredeck, 96 S-300F in rotary launchers, Osa-M, the twin Metel launcher (represented by Rastrub-B), two single 100 mm guns and eight AK-630. The later ships' twin 130 mm mount, Kinzhal and Kortik are not fitted; the anti-submarine rocket launchers and the reactor plant are not modelled."
+weapon_mount_arcs = {"cw90_ak100": [Vector2(180, 140)]}
+length_m = 252.0
+displacement_t = 28000.0
+aircraft_capacity = 3
+default_air_wing = {"cw90_ka27": 3}
+recognition_note = "The largest surface warship that is not a carrier: a long, clear foredeck of flush missile hatches ahead of one massive pyramid of superstructure. A single broad funnel stands behind the tall mast, and the two small gun mounts and the helicopter deck are right aft."
+acoustic_signature = 0.45
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

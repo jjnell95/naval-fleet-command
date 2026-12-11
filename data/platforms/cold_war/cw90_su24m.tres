@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_su24m"
+display_name = "Su-24M Fencer-D (1990)"
+short_name = "Su-24M"
+nation = "USSR"
+category = "strike aircraft"
+domain = "air"
+max_speed_kn = 890.0
+cruise_speed_kn = 470.0
+turn_rate_deg_s = 5.0
+accel_kn_s = 5.0
+health = 32.0
+signature_factor = 0.85
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_orion_a", "cw90_spo15")
+weapon_loadout = {"cw90_kh58": 2}
+decoy_count = 8
+fire_control_channels = 0
+role = "Low-level strike / radar suppression"
+service_note = "Su-24M with two Kh-58 anti-radar missiles. The wings are drawn half swept. Bombs, the television-guided missiles and the terrain-following flight that was the type's purpose are not modelled; nor is in-flight refuelling."
+cruise_altitude_m = 6000.0
+max_altitude_m = 11000.0
+altitude_rate_m_s = 30.0
+endurance_s = 9000.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+launch_requirement = "runway"
+length_m = 22.5
+patrol_speed_kn = 400.0
+transit_speed_kn = 470.0
+dash_speed_kn = 640.0
+recognition_note = "A boxy twin-engined bomber with its two crew side by side under a wide canopy and wings that swing from the shoulder of the fuselage. One tall fin, two exhausts close together and two small fins under the tail."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

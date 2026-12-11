@@ -903,11 +903,13 @@ func _do_defend(u: Unit, b: Dictionary, inbound: Array, now: float) -> void:
 	for entry: Dictionary in inbound:
 		var w: Weapon = entry["weapon"]
 		mean += (w.position - u.position).normalized()
+	# An aircraft with a missile on it breaks by itself, this side's as the commander's own do
+	# (DefensiveResponse.run_air_cycle): the same manoeuvre, the same benefit against the seeker.
+	# A course ordered from here would only steer it out of that break, or off the route it takes
+	# up again afterwards; one told to press on (auto_evade off) presses on.
+	if u.is_aircraft():
+		return
 	var away := Geo.vector_to_heading(-mean) if mean.length() > 0.001 else u.heading_deg
-	# An aircraft with a missile on it breaks hard, as the commander's own can be ordered to: the
-	# same manoeuvre, the same benefit against the seeker.
-	if u.is_aircraft() and u.evasion_remaining_s <= 0.0:
-		DefensiveResponse.start_evasion(u, unit_manager, threat_manager)
 	_command(u, b, _open_bearing(u, away), u.spec.max_speed_kn, now)
 
 

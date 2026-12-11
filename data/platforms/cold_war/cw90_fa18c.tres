@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_fa18c"
+display_name = "F/A-18C Hornet (1990)"
+short_name = "F/A-18C"
+nation = "USA"
+category = "strike fighter"
+domain = "air"
+max_speed_kn = 1030.0
+cruise_speed_kn = 480.0
+turn_rate_deg_s = 7.0
+accel_kn_s = 6.0
+health = 30.0
+signature_factor = 0.65
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_apg65", "cw90_alr67")
+weapon_loadout = {"cw90_aim7m": 2, "cw90_aim9m": 2, "cw90_agm84": 2}
+decoy_count = 8
+fire_control_channels = 0
+role = "Fleet air defence / anti-ship strike"
+service_note = "F/A-18C with AN/APG-65: two AIM-7M, two AIM-9M and two AGM-84. Short-legged beside the Tomcat and the Intruder. The Sparrow homes on the Hornet's own radar, so the fighter must hold its lock until the missile arrives. No AMRAAM, HARM load, bombs or tanking are represented."
+cruise_altitude_m = 9000.0
+max_altitude_m = 15200.0
+altitude_rate_m_s = 40.0
+endurance_s = 7800.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+launch_requirement = "catobar"
+length_m = 17.1
+can_refuel = true
+patrol_speed_kn = 390.0
+transit_speed_kn = 480.0
+dash_speed_kn = 680.0
+recognition_note = "Smaller than the Tomcat, with a fixed wing that carries a missile on each tip. Two fins lean outward from between the wing and the tailplane, well forward of the two close-set exhausts."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

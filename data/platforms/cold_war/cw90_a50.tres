@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_a50"
+display_name = "A-50 Mainstay (1990)"
+short_name = "A-50"
+nation = "USSR"
+category = "airborne early warning"
+domain = "air"
+max_speed_kn = 460.0
+cruise_speed_kn = 420.0
+turn_rate_deg_s = 2.5
+accel_kn_s = 3.0
+health = 38.0
+signature_factor = 1.6
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_shmel", "cw90_soviet_esm")
+weapon_loadout = {}
+decoy_count = 8
+fire_control_channels = 0
+role = "Airborne radar picture / fighter direction"
+service_note = "A-50 with the Shmel radar, in service from the mid-1980s. Land-based and scarce; it gives the Soviet side the long-range air picture its ships cannot. No in-flight refuelling is represented."
+cruise_altitude_m = 9000.0
+max_altitude_m = 12000.0
+altitude_rate_m_s = 12.0
+endurance_s = 25200.0
+launch_time_s = 300.0
+recovery_time_s = 420.0
+acoustic_signature = 0.0
+launch_requirement = "runway"
+length_m = 46.6
+recognition_note = "A four-jet transport with a high wing, a T-tail and a large rotating radar disc carried above the fuselage behind the wing. The glazed nose of the freighter it is built from is plated over."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

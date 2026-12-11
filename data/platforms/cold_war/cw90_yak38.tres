@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_yak38"
+display_name = "Yak-38M Forger-A (1990)"
+short_name = "Yak-38M"
+nation = "USSR"
+category = "STOVL fighter"
+domain = "air"
+max_speed_kn = 570.0
+cruise_speed_kn = 370.5
+turn_rate_deg_s = 6.0
+accel_kn_s = 5.0
+health = 26.0
+signature_factor = 0.55
+mast_height_m = 27.0
+sensor_ids = PackedStringArray("cw90_spo15")
+weapon_loadout = {"cw90_r60": 2, "cw90_kh23": 2}
+decoy_count = 4
+fire_control_channels = 0
+role = "Shipborne light attack / local air defence"
+service_note = "Yak-38M of the Kiev class: no radar, two R-60M and two Kh-23M on four pylons. Subsonic, short-ranged and lightly armed; a fleet fighter in name only, useful against a patrol aircraft or a ship that has lost its air defence. Gun pods, rockets and bombs are omitted."
+cruise_altitude_m = 6000.0
+max_altitude_m = 11000.0
+altitude_rate_m_s = 35.0
+endurance_s = 3600.0
+launch_time_s = 120.0
+recovery_time_s = 150.0
+acoustic_signature = 0.0
+launch_requirement = "stovl"
+length_m = 16.4
+recognition_note = "A small, sharp-nosed jet with stubby mid-set wings that droop towards the tips and a tailplane low on the fin. Two doors behind the cockpit cover the lift engines; it rises and lands vertically."
+source_status = "PUBLIC: period identity and broad fit, docs/COLD_WAR_1990.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings and tactical magazines. A 1990 recognition model, not measured operational performance."

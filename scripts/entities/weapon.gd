@@ -74,6 +74,11 @@ var launched_ashore := false
 ## none at all if the emitter has moved off it.
 var emitter_point := Vector2.INF
 var emitter_silent := false
+## The chance this round was rolled against when it arrived, for the record (-1: it never rolled),
+## and whether it arrived at an aircraft a round of the same pass had already hit and so counted
+## for nothing (WeaponManager._resolve_impact).
+var roll_pk := -1.0
+var same_pass := false
 
 
 ## A ballistic round holds its height until the last part of its flight and then comes down on

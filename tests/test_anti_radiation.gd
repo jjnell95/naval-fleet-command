@@ -3,6 +3,8 @@ extends TestCase
 ## emission control a decision: it needs only a bearing to a radar that is on, and it is beaten by
 ## switching that radar off, which is its own kind of success.
 
+const Expect := preload("res://tests/catalogue_expectations.gd")
+
 
 func _radar() -> SensorSpec:
 	var s := SensorSpec.new()
@@ -249,7 +251,7 @@ func test_the_plot_learns_a_contact_radiates_from_its_own_esm_only() -> void:
 	tm.free()
 
 
-func test_the_catalogue_carries_three_and_aircraft_to_fire_them() -> void:
+func test_the_catalogue_carries_the_listed_weapons_and_aircraft_to_fire_them() -> void:
 	var carried := {}
 	for p: PlatformSpec in DataDB.all_platforms():
 		for wid: String in p.weapon_loadout:
@@ -257,7 +259,11 @@ func test_the_catalogue_carries_three_and_aircraft_to_fire_them() -> void:
 			if w != null and w.is_anti_radiation():
 				carried[wid] = p.id
 				assert_eq(p.domain, "air", "%s is air-launched" % wid)
-	assert_eq(carried.size(), 3, "three anti-radiation weapons in service: %s" % str(carried))
+	var in_service: Array = carried.keys()
+	var expected: Array = Expect.ANTI_RADIATION_WEAPONS.duplicate()
+	in_service.sort()
+	expected.sort()
+	assert_eq(in_service, expected, "the anti-radiation weapons in service are exactly Expect.ANTI_RADIATION_WEAPONS (tests/catalogue_expectations.gd)")
 	for w: WeaponSpec in DataDB.all_weapons():
 		if not w.is_anti_radiation():
 			continue

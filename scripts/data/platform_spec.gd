@@ -93,6 +93,20 @@ extends Resource
 @export var decoy_count := 12  # chaff / decoy launches carried (GAMEPLAY_ESTIMATE)
 @export var decoy_effectiveness := 0.35  # base chance one salvo of decoys defeats a seeker
 
+## Aircraft survivability. Each is an optional override: left at its default the value is derived
+## from what the entry already says (category, speed, turn rate, strength, sensors, expendables),
+## so a new aircraft needs none of them. GAMEPLAY_ESTIMATE throughout.
+## How a guided round's endgame sees the airframe: "fighter" (an agile tactical jet), "rotary",
+## "small" (a small drone) or "large" (patrol, early warning, tanker, transport, bomber). Empty
+## derives it (air_class).
+@export var air_target_class := ""
+## The self-protection suite (jammer, towed decoy, missile warning): the share of a radar-guided
+## round's chance it takes away, 0 to about 0.25. Negative derives it (defensive_aids_rating).
+@export var defensive_aids := -1.0
+## A receiver that warns the crew when a fire-control radar is guiding a round at them: 1 fitted,
+## 0 none, -1 derived (has_warning_receiver).
+@export var warning_receiver := -1
+
 ## Torpedo countermeasures. Chaff does nothing to a torpedo; noise does. A decoy towed astern (the
 ## U.S. AN/SLQ-25 Nixie, the Royal Navy's Sonar 2170) is streamed for the whole watch and never runs
 ## out; expendable acoustic decoys (CANTO, Sonar 2170's launchers, a submarine's countermeasure
@@ -114,6 +128,84 @@ extends Resource
 @export var launcher_groups: Dictionary = {}  # weapon id -> physical launch service
 @export var launcher_service_s: Dictionary = {}  # service group -> minimum interval (game estimate)
 @export var weapon_mount_arcs: Dictionary = {}  # weapon id -> Array[Vector2(relative centre, half width degrees)]; omitted = unrestricted
+
+
+## At or below this strength an airframe is a small drone: one hit of anything destroys it.
+const SMALL_AIRFRAME_HEALTH := 10.0
+## A jet at least this fast and this quick in the turn is a tactical aircraft, unless its category
+## names a bigger job.
+const TACTICAL_MIN_SPEED_KN := 550.0
+const TACTICAL_MIN_TURN_DEG_S := 5.0
+const LARGE_CATEGORY_WORDS := ["bomber", "patrol", "early warning", "transport", "refuelling", "tanker", "seaplane", "asw aircraft"]
+## The derived self-protection ratings, by kind of airframe (defensive_aids_rating).
+const AIDS_FIGHTER := 0.12
+const AIDS_LOW_OBSERVABLE := 0.04  # added for a signature at or under LOW_OBSERVABLE_SIGNATURE
+const AIDS_JAMMER := 0.20
+const AIDS_LARGE := 0.10
+const AIDS_ROTARY := 0.06
+const AIDS_LEGACY_FACTOR := 0.65  # the 1990 catalogue's suites
+const LOW_OBSERVABLE_SIGNATURE := 0.35
+
+
+## What kind of target this airframe is to a guided round: the stored class, or one read from the
+## entry. A helicopter is "rotary"; anything at or under SMALL_AIRFRAME_HEALTH is "small"; a fast,
+## agile jet whose category does not name a bomber or a patrol type is "fighter"; the rest (patrol,
+## early warning, tanker, transport, bomber, a big drone) are "large". Empty for anything that
+## does not fly.
+func air_class() -> String:
+	if domain != "air":
+		return ""
+	if air_target_class != "":
+		return air_target_class
+	if health <= SMALL_AIRFRAME_HEALTH:
+		return "small"
+	if can_hover:
+		return "rotary"
+	var named := category.to_lower()
+	for word: String in LARGE_CATEGORY_WORDS:
+		if named.contains(word):
+			return "large"
+	if max_speed_kn >= TACTICAL_MIN_SPEED_KN and turn_rate_deg_s >= TACTICAL_MIN_TURN_DEG_S:
+		return "fighter"
+	return "large"
+
+
+func _has_sensor_kind(kind: String) -> bool:
+	for sid: String in sensor_ids:
+		var s := DataDB.sensor(sid)
+		if s != null and s.kind == kind:
+			return true
+	return false
+
+
+## The self-protection rating a round's hit chance is reduced by (Combat.air_hit_terms): the stored
+## figure, or one derived. An airframe that carries no expendables has no suite at all (a drone, a
+## transport, a trainer); an electronic-attack aircraft has the best; a fighter a good one, better
+## still when it is low-observable, since a small return leaves a jammer less to hide; big aircraft
+## and helicopters a modest one. The 1990 catalogue's suites are worth about two thirds of today's.
+func defensive_aids_rating() -> float:
+	if defensive_aids >= 0.0:
+		return defensive_aids
+	if domain != "air" or decoy_count <= 0 or air_class() == "small":
+		return 0.0
+	var rating := AIDS_LARGE
+	match air_class():
+		"fighter":
+			rating = AIDS_FIGHTER + (AIDS_LOW_OBSERVABLE if signature_factor <= LOW_OBSERVABLE_SIGNATURE else 0.0)
+		"rotary":
+			rating = AIDS_ROTARY
+	if _has_sensor_kind("jammer"):
+		rating = maxf(rating, AIDS_JAMMER)
+	return rating * (AIDS_LEGACY_FACTOR if id.begins_with("cw90_") else 1.0)
+
+
+## Whether the crew is warned when a fire-control radar guides a round at them: the stored answer,
+## or derived: an ESM set does it, and so does the receiver that cues any airframe's chaff and
+## flares. A drone or a transport with neither is warned only by what it can see.
+func has_warning_receiver() -> bool:
+	if warning_receiver >= 0:
+		return warning_receiver > 0
+	return domain == "air" and (decoy_count > 0 or _has_sensor_kind("esm"))
 
 
 func flight_speed(profile: String) -> float:

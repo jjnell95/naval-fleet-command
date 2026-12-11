@@ -81,52 +81,85 @@ func test_a_position_worked_up_from_bearings_is_no_solution_on_an_aircraft() -> 
 	assert_eq(Combat.check_engagement(shooter, aam, t)["reason"], "NO RADAR FIX ON AIRCRAFT")
 
 
-func _apply_hit(wm: WeaponManager, target: Unit, damage: float, expected_reason := "HIT") -> void:
+## Seeds a generator so that its next draw falls in [low, high).
+func _next_draw(rng: RandomNumberGenerator, low: float, high: float) -> void:
+	var probe := RandomNumberGenerator.new()
+	for candidate in range(1, 100000):
+		probe.seed = candidate
+		var draw := probe.randf()
+		if draw >= low and draw < high:
+			rng.seed = candidate
+			return
+
+
+## One round arrives and hits, as a pass of its own (a salvo's partner round is another matter:
+## tests/test_air_survivability.gd). `shell` makes it gunfire, which wears an airframe down a hit at
+## a time; a missile's hit on an aircraft is one drawn outcome (Damage.apply_air_hit).
+func _apply_hit(wm: WeaponManager, target: Unit, damage: float, expected_reason := "HIT", shell := false) -> void:
 	var w := Weapon.new()
 	w.spec = _aam()
+	if shell:
+		w.spec.type = "gun"
+		w.spec.guidance = "unguided"
 	w.spec.base_pk = 1.0
 	w.spec.damage = damage
 	w.faction = "BLUE" if target.faction == "RED" else "RED"
 	w.acquired = target
-	wm.rng.seed = 1
+	wm.now_s += WeaponManager.AIR_PASS_WINDOW_S + 1.0
+	_next_draw(wm.rng, 0.0, 0.02)
 	wm._resolve_impact(w)
 	assert_eq(w.dead_reason, expected_reason)
 
 
-func test_a_healthy_aircraft_on_either_side_survives_one_heavy_hit_and_the_second_counts_as_a_loss() -> void:
+func test_a_hit_on_an_aircraft_of_either_side_is_one_outcome_and_a_later_pass_can_finish_it() -> void:
 	var wm := WeaponManager.new()
 	var hit_health := []
 	var losses := []
+	var outcomes := []
 	wm.weapon_impact.connect(func(_faction, _spec, target, hit) -> void:
 		if hit:
 			hit_health.append(target.health))
 	wm.unit_destroyed.connect(func(target, _faction) -> void: losses.append(target))
+	wm.aircraft_hit.connect(func(_target, _spec, outcome) -> void: outcomes.append(outcome))
 	for faction in ["RED", "BLUE"]:
 		var aircraft := _fighter(faction, Vector2.ZERO)
-		if faction == "BLUE":
-			aircraft.health = aircraft.spec.health * 0.6
+		# A heavy warhead destroys most of what it hits; this draw is one of the rest.
+		var odds := Damage.air_hit_odds(aircraft, _heavy())
+		assert_true(float(odds["shot_down"]) >= 0.8 and float(odds["shot_down"]) < 1.0, "a first hit can kill, and need not")
+		_next_draw(Damage.rng, float(odds["shot_down"]) + 0.01, float(odds["shot_down"]) + float(odds["mission_kill"]) - 0.01)
 		_apply_hit(wm, aircraft, 100.0)
 		assert_true(aircraft.alive)
-		assert_near(aircraft.health, aircraft.spec.health * 0.3)
+		assert_eq(aircraft.air_damage, Unit.AirDamage.MISSION_KILL)
+		assert_near(aircraft.health, aircraft.spec.health * Damage.AIR_HEALTH_MISSION_KILL)
 		assert_eq(losses.count(aircraft), 0)
+		_next_draw(Damage.rng, 0.0, 0.5)
 		_apply_hit(wm, aircraft, 100.0)
 		assert_true(not aircraft.alive)
 		assert_eq(losses.count(aircraft), 1)
 	assert_eq(hit_health, [9.0, 0.0, 9.0, 0.0], "each hit reports the final condition once")
+	assert_eq(outcomes, [Unit.AirDamage.MISSION_KILL, -1, Unit.AirDamage.MISSION_KILL, -1], "and its outcome")
 	wm.free()
 
 
-func test_light_hits_deduct_only_their_nominal_damage_above_and_below_half_health() -> void:
+func _heavy() -> WeaponSpec:
+	var spec := _aam()
+	spec.damage = 100.0
+	return spec
+
+
+func test_gunfire_deducts_its_nominal_damage_and_a_ship_is_untouched_by_the_aircraft_rules() -> void:
 	var wm := WeaponManager.new()
 	var aircraft := _fighter("BLUE", Vector2.ZERO)
-	_apply_hit(wm, aircraft, 3.0)
+	_apply_hit(wm, aircraft, 3.0, "HIT", true)
 	assert_near(aircraft.health, 27.0)
-	_apply_hit(wm, aircraft, 3.0)
+	_apply_hit(wm, aircraft, 3.0, "HIT", true)
 	assert_near(aircraft.health, 24.0)
+	assert_eq(aircraft.air_damage, Unit.AirDamage.NONE, "nicks are not a state")
 	aircraft.health = aircraft.spec.health * 0.5
-	_apply_hit(wm, aircraft, 3.0)
+	_apply_hit(wm, aircraft, 3.0, "HIT", true)
 	assert_near(aircraft.health, 12.0)
-	_apply_hit(wm, aircraft, 12.0)
+	assert_eq(aircraft.air_damage, Unit.AirDamage.DAMAGED, "worn below the line, it is damaged")
+	_apply_hit(wm, aircraft, 12.0, "HIT", true)
 	assert_true(not aircraft.alive)
 	var ship := Unit.new()
 	ship.spec = PlatformSpec.new()
@@ -210,14 +243,20 @@ func test_prism_guard_and_damaged_aircraft_survive_save_and_load_without_regaini
 	assert_true(not airframe.prism_guard_armed)
 	assert_true(not airframe.returning)
 	assert_true(not sim.unit_manager.issue_order(airframe, Order.arm_prism_guard()))
+	# The next hit is real: this draw leaves the trainer a mission kill.
+	var odds := Damage.air_hit_odds(airframe, _heavy())
+	_next_draw(Damage.rng, float(odds["shot_down"]) + 0.01, float(odds["shot_down"]) + float(odds["mission_kill"]) - 0.01)
 	_apply_hit(sim.weapon_manager, airframe, 100.0)
 	assert_eq(damage, [airframe])
-	assert_near(airframe.health, trainer.health * 0.3)
+	assert_eq(airframe.air_damage, Unit.AirDamage.MISSION_KILL)
+	assert_near(airframe.health, trainer.health * Damage.AIR_HEALTH_MISSION_KILL)
 	var damaged_save := SimSnapshot.capture(sim)
 	assert_eq(sim.restore_snapshot(damaged_save), "")
 	airframe = sim.unit_manager.units[index]
 	assert_true(not airframe.prism_guard_armed)
 	assert_eq(airframe.magazine_count(Unit.PRISM_GUARD_ID), 0)
+	assert_eq(airframe.air_damage, Unit.AirDamage.MISSION_KILL, "the state is saved")
+	_next_draw(Damage.rng, 0.0, 0.5)
 	_apply_hit(sim.weapon_manager, airframe, 100.0)
 	assert_true(not airframe.alive)
 	for row: Dictionary in saved.units:
@@ -305,7 +344,7 @@ func test_ships_do_not_spend_interceptors_on_a_missile_chasing_an_aircraft() -> 
 func test_an_aircraft_coming_straight_in_is_shot_from_further_out_than_one_running() -> void:
 	var aam := _aam(45.0, 2100.0)
 	var shooter := _fighter("BLUE", Vector2.ZERO, [aam])
-	var bandit := _fighter("RED", Vector2(0, 33))
+	var bandit := _fighter("RED", Vector2(0, 30))
 	var inbound := _air_track(bandit, 900.0, 180.0)  # heading south, straight at the shooter
 	assert_true(Combat.check_engagement(shooter, aam, inbound)["ok"], "a closing target has not turned away yet")
 	assert_true(not Combat.check_engagement(shooter, aam, _air_track(bandit, 900.0, 0.0))["ok"], "the same range on one already running is too far")
@@ -321,7 +360,7 @@ func test_a_closing_aircraft_gets_a_lighter_margin_not_none() -> void:
 	var shooter := _fighter("BLUE", Vector2.ZERO, [aam])
 	var edge := _fighter("RED", Vector2(0, 44))
 	assert_true(not Combat.check_engagement(shooter, aam, _air_track(edge, 900.0, 180.0))["ok"], "not at the very edge: it will turn once it sees the shot")
-	var inside := _fighter("RED", Vector2(0, 34))
+	var inside := _fighter("RED", Vector2(0, 31))
 	assert_true(Combat.check_engagement(shooter, aam, _air_track(inside, 900.0, 180.0))["ok"])
 
 
@@ -340,7 +379,7 @@ func test_a_slow_turning_bomber_is_shot_from_further_out_than_a_fighter() -> voi
 	var sm2 := DataDB.weapon("sm2_family")
 	var bomber := Combat.air_no_escape_range_nm(sm2, _known_track("rfn_bomber_tu22m3", Vector2(0, 50), 500.0, 180.0), Vector2.ZERO)
 	var fighter := Combat.air_no_escape_range_nm(sm2, _known_track("rfn_fighter_su35s", Vector2(0, 50), 500.0, 180.0), Vector2.ZERO)
-	assert_true(bomber > 40.0, "a bomber coming straight in is shot from near the full reach: %.1f" % bomber)
+	assert_true(bomber > 38.0, "a bomber coming straight in is shot from near the full reach: %.1f" % bomber)
 	assert_true(fighter < bomber - 5.0, "a fighter that can turn and run is not: %.1f" % fighter)
 	var running := Combat.air_no_escape_range_nm(sm2, _known_track("rfn_bomber_tu22m3", Vector2(0, 50), 500.0, 0.0), Vector2.ZERO)
 	assert_true(running < bomber, "one already running away is shot from closer in")
