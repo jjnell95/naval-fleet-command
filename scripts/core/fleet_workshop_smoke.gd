@@ -8,10 +8,25 @@ static func run(main: Main) -> void:
 	await main.get_tree().process_frame
 	checks["authored operations are the default front door"] = main._menu._era == "operations"
 	checks["operations shelf holds only authored operations, newest era first"] = main._menu._entries.size() == 7 and main._menu._entries.all(func(e: Dictionary) -> bool: return not e["custom"]) and int(main._menu._entries[0]["year"]) == 2027 and int(main._menu._entries[-1]["year"]) == 1990
+	checks["no return to the chart before taking command"] = not main._menu._close.visible
+	main._menu._list.select(5)
+	main._menu._on_selected(5)
+	var selected_title := main._menu._mission_title.text
 	main._menu._set_era("training")
 	var training_ids := main._menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	training_ids.sort()
 	checks["training shelf includes Flight School, the other exercises and both command drills"] = training_ids == ["carrier_qualification", "flight_school", "northern_passage", "training_asw", "training_missile_defence"]
+	main._menu._set_era("operations")
+	checks["switching shelves restores the mission and orders"] = main._menu._list.is_selected(5) and main._menu._mission_title.text == selected_title
+	var old_saves := SaveGame.root_override
+	SaveGame.root_override = "res://work/workshop-desk-saves-%d" % OS.get_process_id()
+	main._menu._saves.pressed.emit()
+	await main.get_tree().process_frame
+	checks["saved games can be opened without a keyboard"] = main._saves.visible and main._saves._save.disabled and SimClock.paused
+	main._saves.closed.emit()
+	await main.get_tree().process_frame
+	checks["closing saved games restores the paused desk and selection"] = not main._saves.visible and main._menu.visible and SimClock.paused and main._menu._list.has_focus() and main._menu._list.is_selected(5)
+	SaveGame.root_override = old_saves
 	# The campaign checks write a scratch log, never the player's: this smoke can run without
 	# --scenario-storage, and then CommanderLog.path() is the player's own record.
 	CommanderLog.path_override = "res://work/workshop-smoke-campaign-log-%d.json" % OS.get_process_id()
@@ -35,7 +50,27 @@ static func run(main: Main) -> void:
 	main._menu._list.select(1)
 	main._menu._on_selected(1)
 	checks["a clean win opens the next operation"] = not main._menu._play.disabled and main._menu._entries[1]["campaign_state"] == CampaignBook.OPEN and main._menu._count.text.contains("1990  1 OF 3 WON")
+	checks["campaign shortcut reflects the next mission"] = main._menu._campaign_1990.text.contains("CONTINUE") and main._menu._campaign_1990.text.contains("2 OF 3")
 	await _shot(main, "workshop-campaigns")
+	var preset := main._menu._options.preset()
+	main._menu._campaign_1990.pressed.emit()
+	checks["campaign shortcut briefs the next mission under the chosen rules"] = main._briefing.visible and SimClock.paused and main.simulation.scenario_path.ends_with("cold_war_02_barrier.json") and main.options.preset() == preset
+	main._briefing._menu.pressed.emit()
+	checks["leaving a campaign briefing returns to the right operation"] = main._menu.visible and main._menu._era == "campaigns" and main._menu._list.is_selected(1)
+	main._menu._intro.pressed.emit()
+	main._briefing._menu.pressed.emit()
+	checks["leaving the introductory briefing returns to the right exercise"] = main._menu.visible and main._menu._era == "training" and main._menu._preview.scenario["id"] == "northern_passage"
+	main._menu._intro.pressed.emit()
+	main._briefing._plan.pressed.emit()
+	checks["Start Paused allows orders and saves before the first tick"] = main.save_refusal() == "" and SimClock.paused and SimClock.sim_time == 0.0 and main.map.keyboard_navigation_enabled
+	main._show_briefing()
+	checks["opening F1 before the first tick shows mission status"] = not main._briefing._pre_mission
+	main._briefing._plan.pressed.emit()
+	var deck: Unit = main.map.selected[0]
+	main._begin_quick_air_pick(deck, AirMission.Kind.RECON)
+	main._begin_quick_air_pick(deck, AirMission.Kind.ASW)
+	checks["a second quick task replaces the first"] = main._quick_air.get("mission", -1) == AirMission.Kind.ASW
+	main._show_menu()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CommanderLog.path()))
 	CommanderLog.path_override = ""
 	main._menu._set_era("custom")
@@ -130,6 +165,7 @@ static func run(main: Main) -> void:
 	checks["a campaign operation played from the Campaigns shelf stays there"] = main._menu._era == "campaigns"
 	checks["the commander's log sits beside the isolated library, not in it"] = CommanderLog.path() == ScenarioIndex.user_root().trim_suffix("/") + ".commander_log.json"
 	main.start_scenario(first_path)
+	checks["new game discards the previous chart task"] = main._quick_air.is_empty() and main.map.interaction_mode == TacticalMap.InteractionMode.SELECT
 	main._show_briefing()
 	checks["custom mission enters its paused briefing"] = main._briefing.visible and SimClock.paused
 	checks["loader builds the full authored carrier air wing"] = main.simulation.unit_manager.units[0].embarked.size() == 12

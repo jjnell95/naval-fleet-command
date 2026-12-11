@@ -22,6 +22,11 @@ static func has_value(section: String, key: String) -> bool:
 	return cfg.load(path) == OK and cfg.has_section_key(section, key)
 
 
+static func has_section(section: String) -> bool:
+	var cfg := ConfigFile.new()
+	return cfg.load(path) == OK and cfg.has_section(section)
+
+
 static func set_value(section: String, key: String, value: Variant) -> bool:
 	if not writable or not path.begins_with("user://"):
 		return false

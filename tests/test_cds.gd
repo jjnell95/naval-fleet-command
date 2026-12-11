@@ -558,3 +558,110 @@ func test_reading_the_comms_board_by_any_route_announces_it() -> void:
 	boards.open_board(StatusBoards.BOARD_COMMS)
 	assert_true(shown[0] >= 2, "so does opening the boards straight onto it")
 	boards.queue_free()
+
+
+func test_chart_replay_holds_only_what_was_plotted_at_the_time() -> void:
+	var chart := TacticalMap.new()
+	chart.unit_manager = UnitManager.new()
+	chart.track_manager = TrackManager.new()
+	var boat := _unit("usn_ssn_virginia", "BLUE", Vector2(4, 2))
+	boat.depth_m = 120
+	chart.unit_manager.add_unit(boat)
+	chart.unit_manager.configure_submarine_comms("BLUE", true)
+	boat.position = Vector2(8, 8)
+	var contact := _track("T1001", "UNKNOWN", Vector2(10, 0))
+	contact.truth = _unit("usn_ddg_burke_iii", "RED", Vector2(90, 90))
+	var bearing := _track("T1002", "UNKNOWN", Vector2(12, 0))
+	bearing.bearing_only = true
+	chart.track_manager._tracks["BLUE"] = [contact, bearing]
+	var record := AfterAction.PlotRecord.new()
+	var radio := RadioNet.new()
+	radio.journal.append("First plot")
+	record.capture(chart, 120.0, radio)
+	var first := record.frames[0]
+	assert_eq(first.own, 1)
+	assert_eq(first.plots["u:%d" % boat.id].position, Vector2(4, 2), "a silent boat stays at its last report")
+	assert_eq(first.bearings, 1)
+	assert_eq(first.plots.size(), 2, "a bearing has no position to replay")
+	contact.identity = "NEUTRAL"
+	contact.position = Vector2(15, 0)
+	radio.journal.append("Second plot")
+	record.capture(chart, 125.0, radio)
+	assert_eq(first.plots["t:T1001"].position, Vector2(10, 0), "later updates and hidden positions cannot change a snapshot")
+	assert_eq(first.plots["t:T1001"].frame, MapSymbols.Frame.UNKNOWN)
+	assert_eq(first.message, "First plot")
+	assert_eq(record.frames.back().plots["t:T1001"].frame, MapSymbols.Frame.NEUTRAL)
+	contact.status = Track.Status.LOST
+	record.capture(chart, 126.5, radio, true)
+	assert_eq(record.frames.back().plots.size(), 1, "a lost track disappears, even on a partial final step")
+	chart.unit_manager.free()
+	chart.track_manager.free()
+	chart.free()
+
+
+func test_chart_replay_limits_samples_and_preserves_the_ends_of_long_watches() -> void:
+	var chart := TacticalMap.new()
+	var record := AfterAction.PlotRecord.new()
+	for i in 3600:
+		record.capture(chart, 60.0 + i * 5.0)
+	record.capture(chart, 18057.25, null, true)
+	assert_true(record.frames.size() <= record.MAX_FRAMES)
+	assert_eq(record.frames.front().time_s, 60.0)
+	assert_eq(record.frames.back().time_s, 18057.25)
+	for i in range(1, record.frames.size() - 1):
+		assert_eq(record.frames[i].time_s - record.frames[i - 1].time_s, record.interval_s)
+	# Busy custom missions also thin by plot count, independently of length.
+	chart.track_manager = TrackManager.new()
+	chart.track_manager._tracks["BLUE"] = []
+	for i in 64:
+		chart.track_manager._tracks["BLUE"].append(_track("T%d" % (1000 + i), "UNKNOWN", Vector2(i, 0)))
+	var busy := AfterAction.PlotRecord.new()
+	for i in 600:
+		busy.capture(chart, i * 5.0)
+	busy.capture(chart, 3000.25, null, true)
+	assert_true(busy.frames.size() * 64 <= busy.MAX_MARKS)
+	assert_eq(busy.frames.front().time_s, 0.0)
+	assert_eq(busy.frames.back().time_s, 3000.25)
+	assert_eq(busy.frames.back().plots.size(), 64, "all units still appear in a thinned history")
+	chart.track_manager.free()
+	chart.free()
+
+
+func test_debrief_replay_controls_leave_the_engagement_frozen_and_reset_on_load() -> void:
+	var chart := TacticalMap.new()
+	chart.simulation = Simulation.new()
+	var report := AfterAction.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(report)
+	var now := SimClock.sim_time
+	var paused := SimClock.paused
+	report.begin_recording(chart)
+	report._record.capture(chart, now + 5.0)
+	report.show_report("VICTORY", "Done", {}, [], [], [], now + 7.25)
+	assert_eq(report._record.frames.size(), 3)
+	assert_true(not SimClock.tick.is_connected(report._record_tick), "a finished watch no longer samples")
+	report._replay.pressed.emit()
+	var playback := report._playback
+	assert_true(playback._playing)
+	playback._play.pressed.emit()
+	assert_true(not playback._playing)
+	playback._slider.value = 2
+	assert_eq(playback.chart.index, 2)
+	playback._play.pressed.emit()
+	assert_eq(playback.chart.index, 0, "play at the end rewinds to the first report")
+	assert_true(playback._playing)
+	playback._slider.value = 1
+	assert_true(not playback._playing, "scrubbing pauses playback")
+	assert_eq(SimClock.sim_time, now)
+	assert_eq(SimClock.paused, paused)
+	assert_true(report.back_to_report())
+	assert_true(not report.back_to_report(), "a second Escape can leave the results page")
+	report.hide()
+	report.show_report("VICTORY", "Done", {}, [], [], [], now + 7.25)
+	assert_eq(report._record.frames.size(), 3, "reopening the report leaves the frozen plot history intact")
+	assert_eq(report.default_focus(), report._body, "the results retain initial focus")
+	report.hide()
+	report.begin_recording(chart)
+	assert_eq(report._record.frames.size(), 1, "restoring or restarting discards the previous watch")
+	report.free()
+	chart.simulation.free()
+	chart.free()

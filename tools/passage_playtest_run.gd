@@ -58,6 +58,7 @@ func _run() -> void:
 	checks["briefing explains deadline and civilian condition"] = main._briefing._body.text.contains("45-minute") and main._briefing._body.text.contains("neutral")
 	if capture:
 		checks["take-command button fits viewport"] = _fits(main._briefing._start)
+		checks["Start Paused fits viewport"] = _fits(main._briefing._plan)
 		await _shot("briefing")
 	main._briefing._start.pressed.emit()
 	checks["take command runs at real time"] = not clock.paused and clock.multiplier() == 1
@@ -158,7 +159,58 @@ func _run() -> void:
 		checks["tactical panes fit viewport"] = _fits(main.map) and _fits(main._bottom_strip)
 		checks["real engagement captured"] = shot_taken
 		await _shot("debrief")
+		await _review_chart()
 	_finish()
+
+
+## The report may replay a completed operation without running or grading it again.
+func _review_chart() -> void:
+	var report := main._report
+	var stored := report._record.frames
+	var at := float(clock.sim_time)
+	checks["replay includes opening and closing plots"] = stored.size() > 1 and stored.front().time_s == 0 and stored.back().time_s <= at
+	checks["replay is available"] = not report._replay.disabled and _fits(report._replay)
+	if report._replay.disabled:
+		return
+	report._replay.pressed.emit()
+	await tree.process_frame
+	await tree.process_frame
+	var playback := report._playback
+	checks["replay replaces the results page"] = playback.is_visible_in_tree() and not report._report_page.is_visible_in_tree()
+	checks["replay fits"] = _fits(playback) and _fits(playback._play) and _fits(playback._slider) and _fits(playback.chart) and _fits(playback._clock)
+	playback._play.pressed.emit()
+	checks["playback pauses"] = not playback._playing
+	var early := mini(40, stored.size() - 2)
+	playback._slider.value = early
+	checks["scrubbing holds the requested plot"] = playback.chart.index == early and not playback._playing
+	await _shot("replay")
+	playback._play.pressed.emit()
+	playback._process(1.0)
+	checks["playback resumes"] = playback.chart.index > early
+	playback._slider.value = playback._slider.max_value
+	checks["last observation can be inspected"] = playback.chart.index == stored.size() - 1 and not playback._playing
+	playback._play.pressed.emit()
+	checks["play restarts at the beginning"] = playback.chart.index == 0 and playback._playing
+	var pointer := InputEventMouseButton.new()
+	pointer.position = playback.chart.size * 0.5
+	pointer.button_index = MOUSE_BUTTON_WHEEL_UP
+	pointer.pressed = true
+	var ppn := playback.chart.floor_layer.px_per_nm
+	playback.chart._gui_input(pointer)
+	checks["replay can zoom"] = playback.chart.floor_layer.px_per_nm > ppn
+	playback.chart.fit()
+	checks["Fit restores the original scale"] = playback.chart.floor_layer.px_per_nm == ppn
+	var key := InputEventKey.new()
+	key.keycode = KEY_ESCAPE
+	key.pressed = true
+	main._unhandled_key_input(key)
+	checks["Esc returns from the replay to the report"] = report._playback == null and report._report_page.is_visible_in_tree()
+	report._review.pressed.emit()
+	key.keycode = KEY_F1
+	main._unhandled_key_input(key)
+	checks["F1 reopens the same report"] = report.visible and report._record.frames == stored
+	checks["simulation and score stay fixed"] = clock.paused and clock.sim_time == at and int(CommanderLog.best("northern_passage").get("attempts", 0)) == 1
+
 
 func _drive_orders() -> void:
 	if policy == "escort" and helo.alive:

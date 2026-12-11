@@ -646,7 +646,7 @@ static func designate_items(target: Track) -> Array:
 static func waypoint_items(u: Unit, index: int) -> Array:
 	return [
 		{"text": "%s  waypoint %d" % [u.callsign, index + 1], "disabled": true},
-		item("Delete this leg", {"kind": "waypoint_delete", "unit": u, "index": index}),
+		item("Delete this leg", {"kind": "waypoint_delete", "unit": u, "index": index, "route": u.waypoints.duplicate(), "generation": u.order_generation}),
 		item("Clear route", {"kind": "unit_orders", "pairs": [[u, Order.clear_waypoints()]]}),
 	]
 

@@ -894,6 +894,23 @@ func _label(key: String, at: Vector2, priority := false, extent := MapSymbols.RA
 	return {"key": key, "at": at, "extent": extent, "size": size, "ascent": 11.0, "priority": priority}
 
 
+func test_chart_captions_yield_to_symbols_even_with_numbers_off() -> void:
+	var map := TacticalMap.new()
+	map.size = Vector2(360, 240)
+	map.show_track_numbers = false
+	map.show_tags = false
+	map._queue_label("u:1", Vector2(100, 100), 8.0, "0001", "Test", 1.0, true)
+	map._queue_caption(Vector2(100, 100), "Landmark", 11, Color.WHITE)
+	map._ring_label(Vector2(100, 128), 22.0, "Range", true)
+	map._queue_caption(Vector2(100, 166), "Already occupied", 11, Color.WHITE, true)
+	map._place_labels()
+	assert_eq(map._labels.slot("u:1"), ChartLabels.HIDDEN, "the hook has no number or tag")
+	assert_eq(map._labels.slot(0), ChartLabels.HIDDEN, "a place name would cover the hook")
+	assert_eq(map._labels.slot(1), 1, "the range caption moves to the clear opposite edge")
+	assert_eq(map._labels.slot(2), ChartLabels.HIDDEN, "the same spot cannot hold two captions")
+	map.free()
+
+
 func test_a_lone_label_prints_at_the_classic_place_below_right() -> void:
 	var slots := ChartLabels.place([_label("a", Vector2(100, 100))])
 	assert_eq(int(slots["a"]), 0, "lower right")

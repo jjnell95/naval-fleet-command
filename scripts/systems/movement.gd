@@ -74,8 +74,8 @@ static func turn_rate_now(u: Unit) -> float:
 
 
 ## A waypoint inside either of the two circles the unit would trace at full rudder can never be
-## reached by turning toward it: the unit would orbit it for good. It counts as passed. A point
-## merely close astern is outside both circles and is reached by coming round.
+## reached by turning toward it: the unit would orbit it for good. A point merely close astern
+## is outside both circles and is reached by coming round.
 static func _passing_inside_turn(u: Unit, wp: Vector2) -> bool:
 	var rate := turn_rate_now(u)
 	if rate <= 0.0:
@@ -86,10 +86,9 @@ static func _passing_inside_turn(u: Unit, wp: Vector2) -> bool:
 	return wp.distance_to(u.position + abeam) < inside or wp.distance_to(u.position - abeam) < inside
 
 
-## A last point inside the turning circle is not an arrival: steering for it she would only circle
-## it. She stands on for a tactical diameter, from where the point lies outside both circles, and
-## comes round to it. A point on the way is simply passed for the next. A fixed-wing aircraft
-## holds through the point instead, and a hull with no sea room ahead counts it as reached.
+## Stand on for a tactical diameter, from where the point lies outside both circles, then
+## come round to it. A fixed-wing aircraft holds through its final point instead, and a hull
+## with no sea room ahead counts the point as passed.
 static func _open_out(u: Unit, wp: Vector2) -> bool:
 	if must_keep_flying(u):
 		return false
@@ -174,13 +173,19 @@ static func step(u: Unit, dt: float) -> void:
 	var desired := u.evasion_course_deg if evading else u.ordered_heading_deg
 	if u.needs_sea_room():
 		_drop_stranded_waypoints(u)
+	var approach_limit_kn := INF
 	if not evading and not u.waypoints.is_empty():
 		var wp: Vector2 = u.waypoints[0]
 		var arrive := maxf(ARRIVAL_MIN_NM, Geo.knots_to_nm_per_s(u.speed_kn) * dt * 2.0)
-		var inside_turn := u.position.distance_to(wp) > arrive and _passing_inside_turn(u, wp)
-		if inside_turn and u.waypoints.size() == 1 and not u.patrol_active and _open_out(u, wp):
+		var distance := u.position.distance_to(wp)
+		var inside_turn := distance > arrive and _passing_inside_turn(u, wp)
+		# Visit the intermediate points of a transit route as well as its destination.
+		# Patrols, holds and temporary tasks manage their own turns and moving goals.
+		var transit := not u.patrol_active and not u.plan_kept and not u.returning and u.tanking_on == null and not must_keep_flying(u)
+		var final_stop := transit and u.waypoints.size() == 1
+		if inside_turn and not u.patrol_active and (transit or u.waypoints.size() == 1) and _open_out(u, wp):
 			pass  # the point is kept, and the leg out from it now leads
-		elif u.position.distance_to(wp) <= arrive or inside_turn:
+		elif inside_turn or (distance <= arrive and (not final_stop or _can_stop_here(u, wp, arrive))):
 			u.waypoints.pop_front()
 			# Only the corners of the circuit come round again: the way a hull was given round a
 			# coast to reach its first corner is sailed once.
@@ -188,11 +193,16 @@ static func step(u: Unit, dt: float) -> void:
 				u.waypoints.append(wp)
 				u.patrol_legs_completed += 1
 			if u.waypoints.is_empty():
-				u.ordered_heading_deg = u.heading_deg
+				desired = u.heading_deg
+				u.ordered_heading_deg = desired
 				if must_keep_flying(u):
 					enter_hold(u, wp)  # a jet arriving with nowhere to go holds there
 				else:
 					u.ordered_speed_kn = 0.0
+		elif final_stop:
+			# Brake into a stop without changing the ordered transit speed. Appending
+			# another leg during the approach brings the unit back up to speed.
+			approach_limit_kn = sqrt(2.0 * u.spec.accel_kn_s * distance * 3600.0)
 		if not u.waypoints.is_empty():
 			desired = Geo.bearing_deg(u.position, u.waypoints[0])
 			u.ordered_heading_deg = desired
@@ -219,6 +229,7 @@ static func step(u: Unit, dt: float) -> void:
 		target_speed = u.effective_max_speed()
 	else:
 		target_speed = minf(target_speed, u.formation_speed_cap_kn)
+		target_speed = minf(target_speed, approach_limit_kn)
 	target_speed = minf(target_speed, TowedArray.speed_limit(u))
 	target_speed = minf(target_speed, SubmarinePower.speed_limit(u))
 	var max_dv := u.spec.accel_kn_s * dt
@@ -234,6 +245,16 @@ static func step(u: Unit, dt: float) -> void:
 		u.position += advance
 	_step_depth(u, dt)
 	_step_altitude(u, dt)
+
+
+## A new destination can be closer than the braking distance. If coasting to a stop on
+## this course would miss the mark, keep the waypoint for another pass.
+static func _can_stop_here(u: Unit, point: Vector2, tolerance_nm: float) -> bool:
+	if u.spec.accel_kn_s <= 0.0:
+		return true
+	var coast_nm := u.speed_kn * u.speed_kn / (2.0 * u.spec.accel_kn_s * 3600.0)
+	var stop := u.position + Geo.heading_to_vector(u.heading_deg) * coast_nm
+	return stop.distance_to(point) <= tolerance_nm
 
 
 ## One step of a hull that has to stay in the water. In open water it goes where it was heading.

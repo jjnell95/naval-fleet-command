@@ -9,6 +9,7 @@ signal scenario_chosen(path: String)
 signal dismissed()
 signal editor_requested()
 signal library_requested()
+signal saves_requested()
 ## The commander chose a preset or changed one option in the GAMEPLAY row; Main applies and saves
 ## it, then shows the result back with set_options.
 signal options_requested(options: GameOptions)
@@ -20,13 +21,14 @@ const INTRO_PATH := "res://data/scenarios/northern_passage.json"
 ## The period campaign's own front door. 1990 is a setting (an alternate-history Cold War pack),
 ## not the Classic option, which is a way of playing any operation.
 const CAMPAIGN_1990_ID := "northern_flank_1990"
-const CAMPAIGN_1990_TEXT := "CAMPAIGN: NORTHERN FLANK, SEPTEMBER 1990"
+const CAMPAIGN_1990_TEXT := "NORTHERN FLANK 1990"
 
 var _list: RowList
 var _detail: RichTextLabel
 var _preview: ScenarioPreview
 var _play: Button
 var _close: Button
+var _saves: Button
 ## Beside ACCEPT, why it cannot be pressed; empty while it can.
 var _play_reason: Label
 ## The GAMEPLAY summary's width on a wide and a compact desk, and the lines it may take.
@@ -42,7 +44,10 @@ var _all_entries: Array = []
 ## The shelf on view. The authored operations are the front door, as the mission list was in
 ## the late-1990s fleet-command games; the player's own missions have their own shelf.
 var _era := "operations"
+## A path survives a re-sort or a newly saved mission. Keep this local to this desk session.
+var _shelf_selection: Dictionary = {}
 var _filters: Dictionary = {}
+var _list_caption: Label
 var _mission_title: Label
 var _mission_meta: Label
 var _intent: Label
@@ -103,7 +108,7 @@ func _ready() -> void:
 	_options_box.add_theme_constant_override("separation", 2)
 	_options_box.size_flags_vertical = Control.SIZE_SHRINK_END
 	masthead.add_child(_options_box)
-	_mast_note = _label("Choose an operation and read its orders. The clock waits for you.", 13, UITheme.MENU_INK)
+	_mast_note = _label("Choose an operation. The briefing opens paused.", 13, UITheme.MENU_INK)
 	_mast_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_options_box.add_child(_mast_note)
 	var style_row := HBoxContainer.new()
@@ -154,6 +159,7 @@ func _ready() -> void:
 	_options_summary.max_lines_visible = SUMMARY_LINES
 	_options_summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_options_summary.custom_minimum_size.x = SUMMARY_WIDTH
+	_options_summary.mouse_filter = Control.MOUSE_FILTER_STOP
 	_options_box.add_child(_options_summary)
 
 	# Two front doors: the training operation that teaches the screen, and the period campaign.
@@ -166,7 +172,7 @@ func _ready() -> void:
 	_intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_intro.add_theme_font_size_override("font_size", 19)
 	_intro.tooltip_text = "Start here: protect a freighter, launch reconnaissance and identify contacts. Opens the briefing with time paused."
-	_intro.pressed.connect(func() -> void: scenario_chosen.emit(INTRO_PATH))
+	_intro.pressed.connect(func() -> void: _open_briefing("training", INTRO_PATH))
 	start_row.add_child(_intro)
 	_campaign_1990 = _button(CAMPAIGN_1990_TEXT)
 	_campaign_1990.theme_type_variation = "MenuBigButton"
@@ -202,9 +208,9 @@ func _ready() -> void:
 	_top.add_child(_left)
 	var list_head := HBoxContainer.new()
 	_left.add_child(list_head)
-	var caption := UITheme.caption("Operations")
-	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list_head.add_child(caption)
+	_list_caption = UITheme.caption("Operations")
+	_list_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_head.add_child(_list_caption)
 	_count = _label("", 12, UITheme.MENU_INK)
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	list_head.add_child(_count)
@@ -283,6 +289,12 @@ func _ready() -> void:
 	library.tooltip_text = "Reference library of every platform and weapon  [F7]"
 	library.pressed.connect(func() -> void: library_requested.emit())
 	buttons.add_child(library)
+	_saves = _button("SAVED GAMES")
+	_saves.theme_type_variation = "MenuBigButton"
+	_saves.add_theme_font_size_override("font_size", 18)
+	_saves.tooltip_text = "Open saved engagements and autosaves  [Ctrl+Shift+O]"
+	_saves.pressed.connect(func() -> void: saves_requested.emit())
+	buttons.add_child(_saves)
 	# Why ACCEPT is out, beside it, so a locked campaign step says which win opens it.
 	_play_reason = _label("", 14, UITheme.MENU_INK)
 	_play_reason.add_theme_font_override("font", UITheme.caption_font())
@@ -306,6 +318,7 @@ func _ready() -> void:
 	_close.tooltip_text = "Close this desk and return to the operation already loaded  [Esc]"
 	_close.pressed.connect(func() -> void: dismissed.emit())
 	buttons.add_child(_close)
+	allow_back(false)
 	var note := _label("Historical equipment, fictional operations. Performance and detection values are simulation estimates.", 11, Color(UITheme.MENU_INK, 0.75))
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(note)
@@ -375,21 +388,24 @@ func refresh(current_path := "", played := false) -> void:
 				break
 	_initial_refresh = false
 	_populate(current_path)
-	_refresh_campaign_button()
 
 
 ## The 1990 campaign's start: the operation it is waiting on, briefed at once, with the desk left
 ## on the Campaigns shelf at that operation for the way back.
 func _start_campaign_1990() -> void:
 	var id := campaign_start_id(CAMPAIGN_1990_ID, CommanderLog.load_all())
-	var path := ""
 	for entry: Dictionary in _all_entries:
 		if not entry["custom"] and str(entry["id"]) == id:
-			path = str(entry["path"])
-	if path == "":
-		return
+			_open_briefing("campaigns", str(entry["path"]))
+			return
+
+
+## Both shortcuts return to the matching mission if the player backs out of the briefing.
+func _open_briefing(shelf: String, path: String) -> void:
 	SoundFx.play("click")
-	_era = "campaigns"
+	# If the player declines to replace an active engagement, this desk remains visible.
+	# Keep its selected mission, shelf and preview in sync while the question is open.
+	_era = shelf
 	_populate(path)
 	scenario_chosen.emit(path)
 
@@ -410,26 +426,33 @@ static func campaign_start_id(campaign_id: String, log: Dictionary) -> String:
 
 
 ## The campaign button names where it will start, and how far the campaign has come.
-func _refresh_campaign_button() -> void:
-	if _campaign_1990 == null:
-		return
-	var log := CommanderLog.load_all()
+func _refresh_campaign_button(log: Dictionary) -> void:
 	var id := campaign_start_id(CAMPAIGN_1990_ID, log)
-	_campaign_1990.visible = id != ""
+	var mission := ""
+	for entry: Dictionary in _all_entries:
+		if not entry["custom"] and str(entry["id"]) == id:
+			mission = str(entry["name"]).replace(" — ", " / ")
+			break
+	_campaign_1990.visible = mission != ""
+	if not _campaign_1990.visible:
+		return
 	for c: Dictionary in CampaignBook.load_all():
-		if str(c.get("id", "")) == CAMPAIGN_1990_ID:
-			var done := CampaignBook.progress(c, log)
-			var name := ""
-			for entry: Dictionary in _all_entries:
-				if not entry["custom"] and str(entry["id"]) == id:
-					name = str(entry["name"]).replace(" — ", " / ")
-			_campaign_1990.tooltip_text = "The 1990 campaign: a fictional September 1990 crisis in %d operations, an alternate-history Cold War setting, taken in order (%d won so far). Opens %s with its briefing." % [int(done["total"]), int(done["won"]), name if name != "" else "the next operation"]
+		if str(c.get("id", "")) != CAMPAIGN_1990_ID:
+			continue
+		var done := CampaignBook.progress(c, log)
+		var won := int(done["won"])
+		var total := int(done["total"])
+		var verb := "REPLAY" if won == total else ("CONTINUE" if won > 0 else "START")
+		var step := 1 if won == total else won + 1
+		_campaign_1990.text = "%s CAMPAIGN   ·   %s   ·   MISSION %d OF %d" % [verb, CAMPAIGN_1990_TEXT, step, total]
+		_campaign_1990.tooltip_text = "%s\n%d of %d won. Opens the briefing for %s." % [c.get("name", CAMPAIGN_1990_TEXT), won, total, mission]
+		return
 
 
 # --- Gameplay options --------------------------------------------------------------------
 
 ## Shows the options Main is playing under: the preset pressed in (none for CUSTOM), each
-## option ticked, and a one-line summary.
+## option ticked, and the rule summary.
 func set_options(o: GameOptions) -> void:
 	_options = o.duplicate_options()
 	if _options_menu == null:
@@ -485,8 +508,11 @@ func _populate(current_path := "") -> void:
 	for key: String in _filters:
 		var button: Button = _filters[key]
 		button.set_pressed_no_signal(key == _era)
+	_list_caption.text = _filters[_era].text if _filters.has(_era) else "OPERATIONS"
+	var log := CommanderLog.load_all()
+	_refresh_campaign_button(log)
 	if _era == "campaigns":
-		_entries = _campaign_entries()
+		_entries = _campaign_entries(log)
 	for entry: Dictionary in ([] if _era == "campaigns" else _all_entries):
 		if _era == "custom":
 			if not entry["custom"]:
@@ -509,8 +535,9 @@ func _populate(current_path := "") -> void:
 			if int(a["year"]) != int(b["year"]):
 				return int(a["year"]) > int(b["year"])
 			return int(a["order"]) < int(b["order"]))
-	var log := CommanderLog.load_all()
-	var selected := 0
+	var selected := -1
+	var remembered := -1
+	var first_open := -1
 	for i in _entries.size():
 		var e: Dictionary = _entries[i]
 		var period := "CUSTOM" if e["custom"] else (str(e["year"]) if int(e["year"]) > 0 else "MODERN")
@@ -530,6 +557,10 @@ func _populate(current_path := "") -> void:
 		_list.set_item_tooltip(i, "%s\n%s  ·  %s\n%s" % [e["name"], e.get("role", "Task force command"), e.get("difficulty", "Open command"), e["description"]])
 		if e["path"] == current_path:
 			selected = i
+		if e["path"] == _shelf_selection.get(_era, ""):
+			remembered = i
+		if first_open < 0 and e.get("campaign_state") == CampaignBook.OPEN:
+			first_open = i
 	_count.text = "%d OPERATIONS  /  %s" % [_entries.size(), SHELF_NAMES.get(_era, "ALL ERAS + CUSTOM")]
 	if _era == "campaigns":
 		var parts := PackedStringArray()
@@ -540,7 +571,10 @@ func _populate(current_path := "") -> void:
 	_fit_list()
 	_set_play(not _entries.is_empty(), "" if not _entries.is_empty() else "NO MISSION ON THIS SHELF")
 	if not _entries.is_empty():
+		if selected < 0:
+			selected = remembered if remembered >= 0 else maxi(first_open, 0)
 		_list.select(selected)
+		_list.ensure_current_is_visible()
 		_on_selected(selected)
 	else:
 		_mission_title.text = "CREATE YOUR FIRST MISSION"
@@ -555,12 +589,11 @@ func _populate(current_path := "") -> void:
 
 ## The campaign shelf: every campaign's operations in order, each a copy of its desk entry with
 ## the campaign's name, the step and whether the commander's log has opened it.
-func _campaign_entries() -> Array:
+func _campaign_entries(log: Dictionary) -> Array:
 	var by_id := {}
 	for entry: Dictionary in _all_entries:
 		if not entry["custom"]:
 			by_id[str(entry["id"])] = entry
-	var log := CommanderLog.load_all()
 	var out: Array = []
 	for c: Dictionary in CampaignBook.load_all():
 		for step: Dictionary in CampaignBook.steps(c, log):
@@ -649,6 +682,7 @@ func _on_selected(i: int) -> void:
 	if i < 0 or i >= _entries.size():
 		return
 	var e: Dictionary = _entries[i]
+	_shelf_selection[_era] = str(e["path"])
 	var sc := ScenarioLoader.load_file(e["path"])
 	_preview.set_scenario(sc)
 	_mission_title.text = str(e["name"]).replace(" — ", " / ").to_upper()
@@ -692,7 +726,7 @@ func _on_selected(i: int) -> void:
 	var ship_name := ""
 	var player: String = sc.get("player_faction", "BLUE")
 	for ud: Dictionary in sc.get("units", []):
-		if ud.get("faction", "") != player:
+		if ud.get("faction", "BLUE") != player:
 			continue
 		var spec := DataDB.platform(ud.get("platform", ""))
 		if spec == null:

@@ -5,6 +5,7 @@ extends PanelContainer
 ## over the dusk backdrop; during a mission it is a grey dialog drawn straight over the chart.
 
 signal start_pressed()
+signal plan_pressed()
 signal restart_pressed()
 signal menu_pressed()
 signal guide_toggled(on: bool)
@@ -19,6 +20,7 @@ var _eyebrow: Label
 var _title: Label
 var _body: RichTextLabel
 var _start: Button
+var _plan: Button
 var _restart: Button
 var _menu: Button
 var _accum := 0.0
@@ -33,6 +35,7 @@ var _preview: ScenarioPreview
 var _meta: Label
 var _intent: Label
 var _posture: Label
+var _pause_note: Label
 var _margin: MarginContainer
 var _rail: VBoxContainer
 var _pre_mission := true
@@ -143,6 +146,11 @@ func _ready() -> void:
 		SoundFx.play("click")
 		start_pressed.emit())
 	buttons.add_child(_start)
+	_plan = _button("START PAUSED")
+	_plan.pressed.connect(func() -> void:
+		SoundFx.play("click")
+		plan_pressed.emit())
+	buttons.add_child(_plan)
 	_restart = _button("RESTART")
 	_restart.tooltip_text = "Reload this operation from its starting positions  [Ctrl+F10]"
 	_restart.pressed.connect(func() -> void: restart_pressed.emit())
@@ -151,11 +159,11 @@ func _ready() -> void:
 	_menu.tooltip_text = "Return to the operations desk  [M]"
 	_menu.pressed.connect(func() -> void: menu_pressed.emit())
 	buttons.add_child(_menu)
-	var pause_note := _label("Space pauses at any time", 12, UITheme.MENU_INK)
-	pause_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	pause_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pause_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	buttons.add_child(pause_note)
+	_pause_note = _label("", 12, UITheme.MENU_INK)
+	_pause_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_pause_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pause_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	buttons.add_child(_pause_note)
 	resized.connect(_apply_layout)
 	_apply_style()
 	_apply_layout()
@@ -178,7 +186,7 @@ func _apply_style() -> void:
 	_sheet.theme_type_variation = "MenuPanel" if _pre_mission else "JfcDialog"
 	_eyebrow.theme_type_variation = "MenuCaption" if _pre_mission else "TitleLabel"
 	_area_caption.theme_type_variation = "MenuCaption" if _pre_mission else "HeaderLabel"
-	for b: Button in [_start, _restart, _menu]:
+	for b: Button in [_start, _plan, _restart, _menu]:
 		b.theme_type_variation = "MenuBigButton" if _pre_mission else ("PrimaryButton" if b == _start else "")
 		if _pre_mission:
 			b.add_theme_font_size_override("font_size", 20 if b == _start else 17)
@@ -207,7 +215,7 @@ func _apply_layout() -> void:
 
 
 func _set_focus_cycle() -> void:
-	var controls: Array[Control] = [_tabs["orders"], _tabs["situation"], _tabs["controls"], _body, _guide, _start, _restart, _menu]
+	var controls: Array[Control] = [_tabs["orders"], _tabs["situation"], _tabs["controls"], _body, _guide, _start, _plan, _restart, _menu]
 	for i in controls.size():
 		controls[i].focus_next = controls[i].get_path_to(controls[(i + 1) % controls.size()])
 		controls[i].focus_previous = controls[i].get_path_to(controls[posmod(i - 1, controls.size())])
@@ -268,7 +276,7 @@ func refresh(reset_scroll := false) -> void:
 	_meta.tooltip_text = "\n".join(options_lines)
 	_meta.visible = not details.is_empty()
 	_intent.text = _scenario.get("commander_intent", mission_manager.briefing if mission_manager.briefing != "" else "Establish the tactical picture and accomplish the objectives below.")
-	_posture.text = "The clock is paused.\n\nTake Command begins at real time. Press Space whenever you need time to assess contacts or issue orders." if _pre_mission else "The clock is paused.\n\nReview your objectives, then Resume to continue the operation."
+	_posture.text = "Take Command starts the clock at real time. Choose Start Paused to plot your first orders before time advances." if _pre_mission else "Review your objectives, then resume the operation or return to the chart paused."
 	if options_label != "":
 		_posture.text += "\n\nGAMEPLAY: %s\n%s" % [options_label, "\n".join(options_lines)]
 	for key: String in _tabs:
@@ -369,16 +377,28 @@ func _append_situation(out: PackedStringArray) -> void:
 ## The command reference: the key commands of the command screen, the chart, the 3D view and the
 ## right-click menus.
 func _append_controls(out: PackedStringArray) -> void:
+	var classic := KeyCommands.classic
+	if classic:
+		out.append(_section("CLASSIC KEYS"))
+		out.append("Press [b]P[/b] to pause or resume, [b]T[/b] to step the time scale and [b]Space[/b] to select the last speaker. The number keys recall saved groups.\n")
 	out.append(_section("HOOK, ORDER, ENGAGE"))
-	out.append("[b]Left click[/b] hooks a platform or contact. [b]Shift-click[/b] adds friendly units to a group.\n[b]Right-click[/b] water to send the hooked platform there (Shift adds a waypoint); right-click a hostile contact to [b]attack[/b] it (the platform closes to range, chooses the weapon and keeps firing), an unidentified contact to [b]investigate[/b] it, your own platform for its orders menu, and empty chart with nothing hooked for the display menu. [b]Shift+right-click[/b] a contact for weapons, salvos and the firing board.\n[b]W[/b] arms a route; left-click water for each leg. [b]R[/b] radar, [b]P[/b] active sonar, [b]E[/b] emission control.\n[b]X[/b] fires the hooked ships' interceptors at the inbound weapons they hold, or right-click a detected inbound weapon; with manual missile defence the SAMs fire only then.\n")
+	out.append("[b]Left click[/b] hooks a platform or contact. [b]Shift-click[/b] adds friendly units to a group. Click a stack to choose a symbol.\n[b]Right-click[/b] water to send the hooked platform there (Shift adds a waypoint); right-click a hostile contact to [b]attack[/b] it (the platform closes to range, chooses the weapon and keeps firing), an unidentified contact to [b]investigate[/b] it, your own platform for its orders menu, and empty chart with nothing hooked for the display menu. [b]Shift+right-click[/b] a contact for weapons, salvos and the firing board.\n[b]W[/b] plots a route. Shift-click to add turns, then click to finish. Drag a waypoint to move it. Esc cancels a drag.\n[b]X[/b] fires the hooked ships' interceptors at the inbound weapons they hold, or right-click a detected inbound weapon; with manual missile defence the SAMs fire only then.\n")
 	out.append(_section("CHART & CONTACT PICTURE"))
-	out.append("[b]Wheel / pinch[/b] zooms. Right-drag, middle-drag or the arrow keys pan. The regional map at the bottom left pans and zooms the chart too.\n[b]Home[/b] fits the force. [b]F[/b] follows the hooked platform or contact. [b]C[/b] centres the shooter-target problem. [b]B[/b] draws a range circle.\n[b]N / Shift-N[/b] cycles priority contacts; [b].[/b] hooks the next own platform. [b]Tab[/b] switches NTDS and graphic symbols; [b]Shift-V / K / I[/b] velocity leaders, track numbers, tags.\n")
+	if classic:
+		out.append("[b]Ctrl-click[/b] zooms in and [b]Ctrl-right-click[/b] zooms out. [b]Tab[/b] selects the next friendly platform.\n")
+	else:
+		out.append("[b]Ctrl-click[/b] lists nearby symbols. [b]Ctrl-drag[/b] frames a rectangle. [b]Tab[/b] switches between NTDS and graphic symbols. [b]B[/b] draws a range circle.\n")
+	out.append("[b]Wheel / pinch[/b] zooms. Right-drag, middle-drag or the arrow keys pan. The regional map at the bottom left pans and zooms the chart too.\n[b]Home[/b] fits the force. [b]F[/b] follows the hooked platform or contact. [b]C[/b] centres the shooter-target problem.\n[b]N / Shift-N[/b] cycles priority contacts; [b].[/b] hooks the next own platform. [b]Shift-V / K / I[/b] velocity leaders, track numbers, tags.\n")
 	out.append(_section("3D VIEW"))
-	out.append("[b]T[/b] cycles the cameras: [b]F9[/b] tether, [b]F11[/b] fly-by, [b]F12[/b] action, [b]F8[/b] detached. [b]G[/b] swaps the chart and the 3D view. [b]F10[/b] gives the 3D view the whole window.\n")
+	if not classic:
+		out.append("[b]T[/b] cycles the cameras.")
+	out.append("[b]F9[/b] tether, [b]F11[/b] fly-by, [b]F12[/b] action, [b]F8[/b] detached. [b]G[/b] swaps the chart and the 3D view. [b]F10[/b] gives the 3D view the whole window. Use the wheel to zoom and middle-click to reset the camera. Double-click a friendly hull to select it.\n")
 	out.append(_section("BOARDS, AIR OPERATIONS AND SCREENS"))
-	out.append("[b]A[/b] opens the status boards: orders, task group, track file and comms. [b]F3[/b] opens air operations: choose the host deck, the aircraft type and how many, then LAUNCH NOW, or pick a mission, place it with PICK ON CHART and ASSIGN it; below, select an airborne airframe and RETURN & LAND it on a carrier or airfield. [b]F7[/b] reference. [b]M[/b] missions, [b]Ctrl-E[/b] editor, [b]Ctrl-F10[/b] twice restarts.\n")
+	out.append("[b]A[/b] opens the status boards: orders, task group, track file and comms. [b]F3[/b] opens air operations: choose the host deck, the aircraft type and how many, then LAUNCH NOW, or pick a mission, place it with PICK ON CHART and ASSIGN it; below, select an airborne airframe and RETURN & LAND it on a carrier or airfield. [b]F7[/b] reference. [b]M[/b] missions, [b]Ctrl-E[/b] editor, [b]Ctrl-F10[/b] requests a restart.\n")
 	out.append(_section("TIME & DISPLAY"))
-	out.append("[b]Space[/b] pauses, or click TIME on the data display. [b]%s[/b] sets acceleration up to %d×, or click SCALE. Use real time when contacts close; accelerate when the force is on station.\n[b]F2[/b] symbol key · [b]F4[/b] sensor rings · [b]F5[/b] trails · [b]F6[/b] relief shading · [b]Ctrl-L / S / W[/b] lat-long, scale, radar coverage · [b]Ctrl-M[/b] sound.\n[b]H[/b] lists every key command. [b]Command-K / Control-K[/b] opens the searchable Actions palette." % ["1–%d" % SimClock.speeds().size() if SimClock.speeds().size() > 1 else "1", int(SimClock.ceiling())])
+	if not classic:
+		out.append("[b]Space[/b] pauses. [b]1–%d[/b] selects a time scale up to %d×." % [SimClock.speeds().size(), int(SimClock.ceiling())])
+	out.append("Click TIME to pause or SCALE to change speed.\n[b]F2[/b] symbol key · [b]F4[/b] sensor rings · [b]F5[/b] trails · [b]F6[/b] relief shading · [b]Ctrl-L / S / W[/b] lat-long, scale, radar coverage · [b]Ctrl-M[/b] sound.\n[b]H[/b] lists every key command. [b]Command-K / Control-K[/b] opens the searchable Actions palette.")
 
 
 func _line(o: MissionObjective, loss := false) -> String:
@@ -396,6 +416,9 @@ func _line(o: MissionObjective, loss := false) -> String:
 func set_mode(pre_mission: bool) -> void:
 	_pre_mission = pre_mission
 	_start.text = "TAKE COMMAND" if pre_mission else "RESUME OPERATION"
+	_plan.text = "START PAUSED" if pre_mission else "RETURN PAUSED"
+	_plan.tooltip_text = "Open the chart with time stopped"
+	_pause_note.text = "P pauses at any time" if KeyCommands.classic else "Space pauses at any time"
 	_eyebrow.text = "MISSION BRIEFING" if pre_mission else "MISSION STATUS"
 	_apply_style()
 	if pre_mission:

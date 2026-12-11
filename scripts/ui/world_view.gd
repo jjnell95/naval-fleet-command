@@ -154,6 +154,7 @@ func set_camera_mode(next: int) -> void:
 	var before := rig.mode
 	rig.set_mode(next)
 	if rig.mode != before:
+		_dragging = false
 		# "F12 to watch": the event the tether was pointing to is the first thing Action shows.
 		if rig.mode == CAM_ACTION and _hint_left > 0.0 and not _hint.is_empty():
 			rig.notify(_hint["kind"], _hint["at"], _hint["key"], _hint["extra"])
@@ -214,6 +215,7 @@ func restore_camera_view(saved: Dictionary) -> void:
 		return
 	set_camera_mode(mode)
 	set_orbit(azimuth, pitch, zoom)
+	rig.restore_lenses(saved)
 	_focus = _pick_focus(simulation.unit_manager.get_faction_units(simulation.player_faction), true)
 	rig.restore_station(saved, _focus.get("key", ""))
 
@@ -607,7 +609,9 @@ func _update_camera(delta: float) -> void:
 	var look: Vector3 = shot["look"]
 	if eye.distance_squared_to(look) < 1.0:
 		look = eye + Vector3(0.0, 0.0, -1.0)
-	var up := Vector3.UP if absf((look - eye).normalized().y) < 0.995 else Vector3.FORWARD
+	# The tether reaches 85 degrees. Only a nearly vertical sight line needs another up
+	# vector, otherwise changing the axis abruptly rolls the picture at the top of the orbit.
+	var up := Vector3.UP if absf((look - eye).normalized().y) < 0.999999 else Vector3.FORWARD
 	cam.look_at_from_position(eye, look, up)
 	_scene.camera_moved()
 
@@ -639,9 +643,8 @@ func _point_frame(focus: Dictionary) -> Dictionary:
 
 # --- Input ---------------------------------------------------------------------------------
 
-## Left drag orbits the tether, the wheel zooms it, double-click inspects a platform or held
-## contact on the chart, and right-click opens the hooked platform's menu. Every mouse event is
-## consumed here.
+## Drag orbits the tether. Wheel and middle click zoom and reset the current camera.
+## Double-click a platform or held contact to inspect it. Right-click opens the context menu.
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var e := event as InputEventMouseButton
@@ -650,15 +653,18 @@ func _gui_input(event: InputEvent) -> void:
 				if e.pressed:
 					if e.double_click:
 						_select_at(e.position)
-					_dragging = true
+					_dragging = rig.mode == CAM_TETHER
 				else:
 					_dragging = false
 			MOUSE_BUTTON_RIGHT:
 				if e.pressed:
 					_menu_at(e.position)
+			MOUSE_BUTTON_MIDDLE:
+				if e.pressed:
+					rig.reset_framing()
 			MOUSE_BUTTON_WHEEL_UP:
 				if e.pressed:
-					rig.zoom_by(0.87)
+					rig.zoom_by(1.0 / 1.15)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if e.pressed:
 					rig.zoom_by(1.15)
@@ -737,7 +743,7 @@ func _build_camera_controls() -> void:
 	_camera_select.custom_minimum_size = Vector2(96, 25)
 	_camera_select.add_theme_font_size_override("font_size", 12)
 	_camera_select.focus_mode = Control.FOCUS_NONE
-	_camera_select.tooltip_text = "Choose camera · drag to orbit · wheel to zoom · double-click a platform or contact to inspect"
+	_camera_select.tooltip_text = "Drag in Tether to orbit · Wheel to zoom · Middle-click to reset\nDouble-click a platform or contact to inspect · Right-click for orders"
 	for mode in WorldCamera.MODE_NAMES:
 		_camera_select.add_item(mode)
 	_camera_select.item_selected.connect(set_camera_mode)

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#060c12">
-<title>Naval Fleet Command · Command Intent</title>
+<title>Naval Fleet Command · Classic Command</title>
 <meta name="description" content="Build and command custom fleets in four theatres and two eras. Plan the force, defend against missile attacks and coordinate large task groups in your browser.">
-<meta property="og:title" content="Naval Fleet Command · Command Intent">
+<meta property="og:title" content="Naval Fleet Command · Classic Command">
 <meta property="og:description" content="The sea is quiet. The picture isn't. A naval command game that runs in your browser.">
 <meta property="og:image" content="https://jjnell95.github.io/naval-fleet-command/command-view.jpg">
 <link rel="icon" type="image/png" href="play/index.icon.png">
@@ -224,7 +224,7 @@ footer p { margin: 0 0 8px; max-width: 900px; }
 		<div class="wrap">
 			<p class="eyebrow">Cold War 1990 · North Atlantic · Western Pacific · Gulf &amp; Mediterranean</p>
 			<h1 class="display">The sea is quiet.<br><em>The picture isn't.</em></h1>
-			<p class="lede">Hook a ship and right-click a hostile: it closes to range, chooses the weapon and keeps firing until the contact is destroyed or lost. Right-click an unclassified contact to investigate. Seven operations across four theatres and two eras, flown singly or as two campaigns, plus five training missions, each graded for mission effectiveness and remembered in your commander's log. The crew answers aloud through your system's speech. Start Northern Passage from the operations desk: investigate uncertain contacts, launch reconnaissance and protect a moving freighter with finite defensive ammunition. Reach the exit before the deadline without sinking neutral traffic. Build your own opposing fleets, air wings, routes and reinforcement waves across four theatres and two eras.</p>
+			<p class="lede">Escort a convoy across the North Atlantic in 1990 or take command of a carrier group in 2027. Plot routes on the chart, watch your fleet in 3D and replay the reports that shaped each decision. Start with Northern Passage for a guided escort, or choose Northern Flank for the three-operation Cold War campaign.</p>
 			<div class="cta">
 				<a class="button primary" href="play/">
 					Play in your browser
@@ -236,10 +236,10 @@ footer p { margin: 0 0 8px; max-width: 900px; }
 		</div>
 		<figure class="shot wrap">
 			<div class="frame">
-				<div class="bar" aria-hidden="true"><i></i><i></i><i></i><b>Command Intent · Fleet operations</b></div>
+				<div class="bar" aria-hidden="true"><i></i><i></i><i></i><b>Classic Command · Fleet operations</b></div>
 				<img src="command-view.jpg" width="1600" height="900" alt="Fleet tracks off northern Norway, with depth contours on the chart and the selected destroyer underway in the 3D view">
 			</div>
-			<figcaption>USS Jack H. Lucas off northern Norway in the North Cape mission. The regional map, live 3D view and ship’s orders sit below the tactical chart.</figcaption>
+			<figcaption>USS Jack H. Lucas off northern Norway in the North Cape mission. The regional map, live 3D view and ship’s orders sit below the tactical chart. Ctrl-click a tight group to select a ship by name.</figcaption>
 		</figure>
 	</div>
 
@@ -247,11 +247,11 @@ footer p { margin: 0 0 8px; max-width: 900px; }
 		<div class="wrap intro">
 			<div>
 				<p class="label">How it plays</p>
-				<h2 class="display">A contact is an observation, not a target.</h2>
+				<h2 class="display">What do you know about that contact?</h2>
 			</div>
 			<div>
-				<p>Radar horizons, passive bearings, thermal layers and stale reports shape the picture. Maneuver listeners to build a fix, corroborate identification, and check nearby neutral traffic before authorizing a shot.</p>
-				<p>Drag air and escort stations on the chart. Keep a combat air patrol over an area or protecting a moving group, with a clear pursuit limit. Assign air-defense and anti-submarine screens while the crews keep station. In Classic mode, submarine orders and reports wait for deliberate communication windows.</p>
+				<p>A contact can start as a single bearing. Follow it on the chart, send a crew to investigate, and watch the report change as new information comes in. After the mission, drag the <a href="2026-12-11-chart-replay.png">Chart Replay</a> slider to see the reports your crews had at each point.</p>
+				<p>New players start in Classic with four time settings up to 8×. Choose Start Paused to plan your opening orders. To run longer passages at up to 60×, choose Normal at the operations desk.</p>
 			</div>
 		</div>
 	</section>
@@ -277,7 +277,7 @@ footer p { margin: 0 0 8px; max-width: 900px; }
 					<p>Use selection groups and Fleet Operations to command many hulls. Formations assign distinct stations, pace slower consorts and pass command after a flagship is lost.</p>
 				</article>
 			</div>
-			<p>The operations desk opens on the authored operations, with their difficulty and your best result. Choose Flight School in Training to fly the Swiftwing, arm its Prism Guard, mark the circuit and land at Kite Field. Northern Passage, Carrier Qualification and command practice are on the same shelf.</p>
+			<p>The desk lists seven operations across two campaigns, with difficulty and your best result. Choose Saved Games to continue a battle or My Missions to play one you built. Training has five exercises. In Flight School, fly the Swiftwing, arm its Prism Guard, mark the circuit and land at Kite Field.</p>
 		</div>
 	</section>
 
@@ -318,23 +318,27 @@ footer p { margin: 0 0 8px; max-width: 900px; }
 		<div class="wrap">
 			<div class="controls">
 				<h2>Take the watch</h2>
-				<p>Choose an operation, read the briefing, then take command. The clock waits for you.</p>
+				<p>These are the default controls. If you enable Classic keys, press H to see the alternate layout.</p>
 				<dl class="keys">
 					<div><dt><kbd>Space</kbd></dt><dd>Pause and resume</dd></div>
-					<div><dt><kbd>1</kbd>–<kbd>6</kbd></dt><dd>Time compression</dd></div>
+					<div><dt><kbd>1</kbd>–<kbd>4</kbd></dt><dd>1× to 8× in Classic · keys 1–6 in Normal</dd></div>
+					<div><dt><kbd>Ctrl</kbd> <kbd>Click</kbd></dt><dd>Choose among overlapping symbols</dd></div>
+					<div><dt><kbd>Ctrl</kbd> <kbd>Drag</kbd></dt><dd>Zoom to a box on the chart</dd></div>
+					<div><dt><kbd>W</kbd></dt><dd>Plot a route · Drag waypoints to move them</dd></div>
 					<div><dt><kbd>Right-click</kbd></dt><dd>Move, attack, investigate or orders</dd></div>
 					<div><dt><kbd>N</kbd></dt><dd>Next priority contact</dd></div>
 					<div><dt><kbd>Home</kbd></dt><dd>Fit the task group</dd></div>
 					<div><dt><kbd>A</kbd></dt><dd>Status boards</dd></div>
-					<div><dt><kbd>F1</kbd></dt><dd>Orders and objectives</dd></div>
+					<div><dt><kbd>F1</kbd></dt><dd>Briefing or final report and replay</dd></div>
 					<div><dt><kbd>F3</kbd></dt><dd>Air operations</dd></div>
 					<div><dt><kbd>Shift</kbd> <kbd>E</kbd></dt><dd>Weapon control and mixed salvos</dd></div>
 					<div><dt><kbd>Shift</kbd> <kbd>R</kbd></dt><dd>Weapon ranges by role</dd></div>
-                    <div><dt><kbd>J</kbd></dt><dd>Fleet operations</dd></div>
-                    <div><dt><kbd>D</kbd></dt><dd>Deploy radar countermeasures</dd></div>
-                    <div><dt><kbd>V</kbd></dt><dd>Evade detected threats</dd></div>
+					<div><dt><kbd>J</kbd></dt><dd>Fleet operations</dd></div>
+					<div><dt><kbd>D</kbd></dt><dd>Deploy radar countermeasures</dd></div>
+					<div><dt><kbd>V</kbd></dt><dd>Evade detected threats</dd></div>
 					<div><dt><kbd>G</kbd></dt><dd>Swap the chart and the 3D view</dd></div>
 					<div><dt><kbd>T</kbd></dt><dd>Cycle the 3D cameras</dd></div>
+					<div><dt><kbd>Middle-click</kbd></dt><dd>Reset the active 3D camera</dd></div>
 					<div><dt><kbd>H</kbd></dt><dd>Every key command</dd></div>
 					<div><dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Search every command</dd></div>
 				</dl>

@@ -79,3 +79,57 @@ func test_waypoint_append() -> void:
 	assert_eq(u.waypoints.size(), 2)
 	u.apply_order(Order.move(Vector2(9.0, 9.0)))
 	assert_eq(u.waypoints.size(), 1, "non-append replaces route")
+
+
+func test_final_leg_allows_for_stopping_distance() -> void:
+	Terrain.clear()
+	for id in ["usn_cvn_ford", "usn_helo_mh60r"]:
+		var u := Unit.new()
+		u.spec = DataDB.platform(id)
+		if u.is_aircraft():
+			u.flight_state = Unit.FlightState.AIRBORNE
+		u.speed_kn = u.spec.max_speed_kn
+		u.ordered_speed_kn = u.speed_kn
+		var end := Vector2(0, 4)
+		u.apply_order(Order.move(Vector2(0, 1)))
+		u.apply_order(Order.move(end, true))
+		_run(u, 3600.0 / u.speed_kn)
+		assert_near(u.speed_kn, u.spec.max_speed_kn, 0.01, "no braking for an intermediate waypoint")
+		_run(u, 900)
+		assert_true(u.waypoints.is_empty(), id)
+		assert_near(u.speed_kn, 0, 0.001, id)
+		assert_near(u.position.distance_to(end), 0, Movement.ARRIVAL_MIN_NM, id + " should stop at its destination")
+
+
+func test_route_can_reach_a_waypoint_inside_its_turning_circle() -> void:
+	Terrain.clear()
+	for side in [-1, 1]:
+		var u := _make(20)
+		u.spec.length_m = 300
+		var corner := Vector2(side * 0.4, 0)
+		u.apply_order(Order.move(corner))
+		u.apply_order(Order.move(Vector2(0, -3), true))
+		var nearest := INF
+		for i in 4800:
+			Movement.step(u, DT)
+			nearest = minf(nearest, u.position.distance_to(corner))
+			if u.waypoints.size() < 2:
+				break
+		assert_true(nearest <= Movement.ARRIVAL_MIN_NM, "the close waypoint is visited, not skipped")
+		assert_eq(u.waypoints, [Vector2(0, -3)], "the route advances without circling forever")
+
+
+func test_close_turn_does_not_keep_steaming_straight_into_a_coast() -> void:
+	Terrain.load_from({"terrain": {"land": [{"points_nm": [[-10, 0.2], [10, 0.2], [10, 20], [-10, 20]]}]}})
+	var u := _make(20)
+	u.spec.length_m = 300
+	u.apply_order(Order.move(Vector2(0.4, 0)))
+	u.apply_order(Order.move(Vector2(0, -3), true))
+	_run(u, 650)
+	assert_eq(u.waypoints, [Vector2(0, -3)])
+	assert_true(not Terrain.is_land(u.position))
+	assert_true(u.position.y < 0 and not u.coast_blocked, "the hull has turned away from the coast")
+	_run(u, 300)
+	assert_true(u.waypoints.is_empty() and u.speed_kn == 0.0)
+	assert_true(u.position.distance_to(Vector2(0, -3)) <= Movement.ARRIVAL_MIN_NM, "stopped at the final waypoint")
+	Terrain.clear()

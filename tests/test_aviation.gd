@@ -167,15 +167,20 @@ func test_fuel_burns_faster_at_speed() -> void:
 	var h := _harness([ship, slow])
 	h.av.launch(ship)
 	var now := _run(h, 70.0)
+	# Leave the short automatic departure leg. This compares two sustained speeds,
+	# so neither sample should include braking and hovering at the departure point.
+	assert_true(h.um.issue_order(slow, Order.move(Vector2(0, 30))))
 	slow.ordered_speed_kn = slow.spec.flight_speed("patrol")
 	slow.speed_kn = slow.spec.flight_speed("patrol")
 	var before := slow.fuel_s
 	now = _run(h, 200.0, now)
+	assert_near(slow.speed_kn, slow.spec.flight_speed("patrol"))
 	var patrol_burn := before - slow.fuel_s
 	slow.speed_kn = slow.spec.max_speed_kn
 	slow.ordered_speed_kn = slow.spec.max_speed_kn
 	before = slow.fuel_s
 	_run(h, 200.0, now)
+	assert_near(slow.speed_kn, slow.spec.max_speed_kn)
 	var dash_burn := before - slow.fuel_s
 	assert_true(dash_burn > patrol_burn * 1.3, "a dash uses materially more fuel than economical forward patrol")
 	h.free_all()

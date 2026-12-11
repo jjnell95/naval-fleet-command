@@ -262,9 +262,14 @@ static func scales_to(ceiling_x: float) -> Array[float]:
 
 # --- The player's preference ---------------------------------------------------------------
 
-## The player's stored options. Sound comes from the keys CrewVoice and SoundFx already use, with
-## their defaults: bundled crew reports and ambient sound on.
+## Start a new player in Classic. Stored rules, including earlier versions, keep their
+## original defaults for missing fields. Never override a previous sound preference.
 static func load_preferred() -> GameOptions:
+	if not UserSettings.has_section(SECTION):
+		var initial := classic().to_dict()
+		initial["voice"] = UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, true)
+		initial["ambient"] = UserSettings.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true)
+		return from_dict(initial)
 	var d := {
 		"time_scales": UserSettings.get_value(SECTION, "time_scales", NORMAL_SCALES),
 		"missile_defence": UserSettings.get_value(SECTION, "missile_defence", DEFENCE_AUTO),

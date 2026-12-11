@@ -32,7 +32,17 @@ func run(scene_tree: SceneTree) -> void:
 		if u.spec.id == "rnon_ffg_fridtjof_nansen": frigate = u
 		if u.is_aircraft(): helo = u
 	checks["real mission opened through mouse clicks"] = main._command_taken and not main._menu.visible and not main._briefing.visible
-	main.map.select_units([frigate])
+	# At regional scale the convoy occupies a single click target. Pick a
+	# different escort by name without first having to zoom into the group.
+	var original_zoom := main.map.ppn
+	main.map.ppn = 1.0
+	main.map.select_units([host])
+	await _click(main.map.get_global_transform_with_canvas() * main.map.world_to_screen(host.position), false, true)
+	await _choose_item("symbol", frigate)
+	checks["Ctrl-click stack menu selects the requested escort and returns control to chart"] = main.map.selected == [frigate] and not main.map.menu_open
+	main.map.ppn = original_zoom
+	if main.map.selected != [frigate]:
+		main.map.select_units([frigate])
 	var escort_leader := frigate.formation_leader
 	var escort_offset := frigate.formation_offset
 	checks["opening chart uses command scale"] = main.simulation.scenario.map.focus_extent_nm == 32
@@ -59,6 +69,18 @@ func run(scene_tree: SceneTree) -> void:
 	checks["tool returns to selection"] = main.map.interaction_mode == TacticalMap.InteractionMode.SELECT
 	checks["patrol visible in platform data"] = DataDisplay.orders_text(frigate).contains("Patrol circuit")
 	await _shot("patrol-orders")
+	var original := frigate.waypoints.duplicate()
+	var moved := Vector2(-0.5, 5)
+	await _drag_leg(original[2], moved, true)
+	checks["Escape during a drag preserves the patrol"] = frigate.waypoints == original
+	await _drag_leg(original[2], moved, false)
+	checks["dragging a corner updates both patrol and saved station"] = frigate.patrol_active and frigate.waypoints[2].distance_to(moved) < 0.01 and frigate.station_route == frigate.waypoints
+	# Keep the chain until the last click even after Shift is released.
+	await _key(KEY_W)
+	await _chart_click(Vector2(4, -3), true)
+	await _chart_click(Vector2(8, -4))
+	checks["route ends with two new legs, retaining the patrol points as ordinary waypoints"] = not frigate.patrol_active and frigate.waypoints.size() == 6 and frigate.waypoints[-1].distance_to(Vector2(8, -4)) < 0.01
+	checks["chart edits leave the paused clock alone"] = SimClock.paused and SimClock.sim_time == paused_at
 	# Restore the escort with ordinary formation orders, then exercise the same task on an aircraft.
 	main.simulation.unit_manager.issue_order(frigate, Order.form_up(escort_leader, escort_offset))
 	main.simulation.unit_manager.issue_order(host, Order.launch_aircraft())
@@ -158,8 +180,25 @@ func _key(code: Key, shift := false) -> void:
 		await tree.process_frame
 	await _frames()
 
-func _chart_click(world: Vector2) -> void:
-	await _click(main.map.get_global_transform_with_canvas() * main.map.world_to_screen(world))
+func _chart_click(world: Vector2, shift := false) -> void:
+	await _click(main.map.get_global_transform_with_canvas() * main.map.world_to_screen(world), shift)
+
+func _drag_leg(start: Vector2, finish: Vector2, cancel: bool) -> void:
+	await _chart_motion(start)
+	for pressed in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = main.map.get_global_transform_with_canvas() * main.map.world_to_screen(start if pressed else finish)
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = pressed
+		main.get_viewport().push_input(event, true)
+		await tree.process_frame
+		if pressed:
+			await _chart_motion(finish)
+			if cancel:
+				await _key(KEY_ESCAPE)
+			else:
+				await _shot("waypoint-edit")
+	await _frames()
 
 func _chart_motion(world: Vector2) -> void:
 	var event := InputEventMouseMotion.new()
@@ -167,7 +206,7 @@ func _chart_motion(world: Vector2) -> void:
 	main.get_viewport().push_input(event, true)
 	await _frames()
 
-func _click(point: Vector2) -> void:
+func _click(point: Vector2, shift := false, ctrl := false) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = point
 	main.get_viewport().push_input(motion, true)
@@ -175,6 +214,8 @@ func _click(point: Vector2) -> void:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
 		event.position = point
+		event.shift_pressed = shift
+		event.ctrl_pressed = ctrl
 		event.pressed = pressed
 		main.get_viewport().push_input(event, true)
 		await tree.process_frame
@@ -193,10 +234,17 @@ func _shot(label: String) -> void:
 ## Choose Patrol through the real Orders menu, including its popup hit testing.
 func _choose_patrol() -> void:
 	await _click_control(main.command_bar.buttons["orders_menu"])
+	await _choose_item("id", "plot_patrol")
+
+
+func _choose_item(field: String, value: Variant) -> void:
 	var menu := main._cds_menus._root
+	if not main._cds_menus.is_open():
+		checks["popup opened for " + field] = false
+		return
 	var table: Dictionary = main._cds_menus._actions.get(menu.get_instance_id(), {})
 	for id: int in table:
-		if table[id].get("id") != "plot_patrol":
+		if table[id].get(field) != value:
 			continue
 		await tree.create_timer(0.2).timeout
 		for y in range(6, menu.size.y, 5):
@@ -216,5 +264,5 @@ func _choose_patrol() -> void:
 				await tree.process_frame
 			await _frames()
 			return
-	checks["Patrol is reachable through the Orders menu"] = false
+	checks["popup item reachable for " + field] = false
 	main._cds_menus.close()
