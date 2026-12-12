@@ -21,7 +21,7 @@ godot --path .
 
 The screen is laid out for 1600 × 900 or larger. The operations desk's **Options** menu scales text, labels and controls to 100%, 110% or 125%.
 
-For your first mission, choose **Start Northern Passage** at the operations desk. For the Cold War campaign, **Northern Flank 1990** shows your next mission. **Saved Games** opens your saved engagements and autosaves.
+For your first mission, choose **First Mission · Northern Passage** at the operations desk. For the Cold War campaign, **Northern Flank 1990** shows your next mission. **Saved Engagements** opens your saved engagements and autosaves.
 
 Choose **Start Paused** in the briefing to plot your first orders before time advances. Press **Space** to start the clock, or choose **Take Command** in the briefing to start immediately at 1×.
 
@@ -44,6 +44,12 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 4. **Engage.** Right-click a hostile and the hooked platforms close to their best weapon's range, fire, wait for the salvo to land and read the plot, and fire again until the contact is destroyed or lost, the magazines are empty or weapons are put on hold. Shift+right-click a contact for a finite salvo, a chosen weapon, a group attack under one round budget or an air strike. No missile or gun is fired on a stale plot (torpedoes, anti-radiation missiles and sites ashore may still use one), and nothing is fired with a held neutral in the seeker's basket.
 5. **Defend.** Detected inbound rounds are drawn on the chart. Interceptors fire by themselves under Normal rules; under manual missile defence the area SAMs wait for **X**, while point-defence missiles and close-in guns still fire by themselves. Chaff, flares, acoustic decoys and evasion are under **Defence** in a platform's menu.
 6. **Assess and reposition.** A kill is reported only on a plot with a current fix. Radio traffic runs along the bottom of the chart, and **A** opens the boards: orders, task group, track file, comms history and the battle assessment.
+
+### Reports and damage control
+
+When reports stop, the chart shows the age of the last report. Select a contact to check whether the plot is a last bearing, a last position or an estimate based on its previous movement.
+
+Right-click a ship or submarine and choose **Repair priority**. **Balanced** splits work across damaged systems. Pick a system to repair it first. Crews contain fires and flooding before repairs begin. The data display shows progress, and the crew resumes work on the other systems once the priority system reaches 85%.
 
 ## Controls
 

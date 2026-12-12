@@ -72,11 +72,30 @@ static func tick(units: Array, dt: float) -> Array:
 				continue
 		if u.fire > 0.0 or u.flooding > 0.0:
 			continue  # every hand is on the fire or the pumps; systems wait
-		for name in Unit.COMPONENTS:
-			var v := u.component(name)
-			if v < REPAIR_CAP:
-				u.components[name] = minf(v + REPAIR_RATE_PER_S * dt, REPAIR_CAP)
+		_repair_systems(u, dt)
 	return events
+
+
+## Each damaged system normally gets one share of repair work. A priority pools those
+## shares until the chosen system reaches the repair cap, then parallel work resumes.
+static func _repair_systems(u: Unit, dt: float) -> void:
+	var priority := u.repair_priority
+	var work := REPAIR_RATE_PER_S * dt
+	if priority != "balanced" and u.component(priority) < REPAIR_CAP:
+		var shares := 0
+		for name in Unit.COMPONENTS:
+			if u.component(name) < REPAIR_CAP:
+				shares += 1
+		var needed := REPAIR_CAP - u.component(priority)
+		if work * shares < needed:
+			u.components[priority] = u.component(priority) + work * shares
+			return
+		u.components[priority] = REPAIR_CAP
+		work -= needed / shares
+	for name in Unit.COMPONENTS:
+		var condition := u.component(name)
+		if condition < REPAIR_CAP:
+			u.components[name] = minf(condition + work, REPAIR_CAP)
 
 
 static func _fight_casualties(u: Unit, units: Array, dt: float, events: Array) -> void:

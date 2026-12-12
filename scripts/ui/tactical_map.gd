@@ -692,7 +692,7 @@ func _record_wrecks() -> void:
 		elif _own_alive.has(u):
 			_own_alive.erase(u)
 			var domain := "air" if u.is_aircraft() else u.spec.domain
-			_wrecks[u] = {"pos": u.position, "domain": domain, "rotary": u.spec.can_hover, "t": now}
+			_wrecks[u] = {"pos": SubmarineComms.reported_position(u), "domain": domain, "rotary": u.spec.can_hover, "t": now}
 	for u in _wrecks.keys():
 		var t: float = _wrecks[u]["t"]
 		if now - t > WRECK_S or now < t:
@@ -2911,7 +2911,7 @@ func _draw_weapon_ring() -> void:
 			_draw_dashed_circle(sp, inner * ppn, Color(col, 0.5), 48)
 		if u == reference_unit():
 			_ring_label(sp, outer, "%s  %s nm" % [weapon_ring.compact_name(), Geo.format_nm(reach)], true)
-		if selected_track == null:
+		if selected_track == null or selected_track.status != Track.Status.ACTIVE or not identity_shown(selected_track.identity):
 			continue
 		var check := Combat.check_engagement(u, weapon_ring, selected_track)
 		if not check.ok:
@@ -2924,7 +2924,7 @@ func _draw_weapon_ring() -> void:
 		draw_line(ap + Vector2(0, -9), ap + Vector2(0, 9), col, 1.0)
 		# The seeker basket makes contact uncertainty a visible targeting decision.
 		_draw_dashed_circle(ap, weapon_ring.acquisition_radius_nm() * ppn, Color(col, 0.35), 48)
-		var warning := " / UNCERTAIN" if selected_track.position_error_nm > weapon_ring.acquisition_radius_nm() or selected_track.status == Track.Status.STALE else ""
+		var warning := " / UNCERTAIN" if selected_track.position_error_nm > weapon_ring.acquisition_radius_nm() else ""
 		var traffic := WeaponPresentation.protected_contacts_at_risk(u, weapon_ring, selected_track, _visible_tracks())
 		if not traffic.is_empty():
 			warning += " / TRAFFIC RISK"
@@ -3029,8 +3029,8 @@ func _draw_tracks() -> void:
 			if end_bar != Vector2.ZERO:
 				draw_line(sp - end_bar, sp + end_bar, col, 1.5, true)
 			if selected_track == t:
-				MapSymbols.draw_brackets(self, sp, COL_SELECT if selected.is_empty() else track_color(t), _bracket_box(BEARING_END_PX))
-			_queue_label("t:" + t.id, sp, BEARING_END_PX, MapSymbols.track_number(t.id), t.description(), col.a, selected_track == t)
+				MapSymbols.draw_brackets(self, sp, COL_SELECT if inspection_track() == t else track_color(t), _bracket_box(BEARING_END_PX))
+			_queue_track_label(t, sp, BEARING_END_PX, col.a)
 			continue
 		_draw_uncertainty(sp, t, col)
 		if show_trails:
@@ -3040,12 +3040,46 @@ func _draw_tracks() -> void:
 		sp = sp.round()
 		var rotary := t.classification >= Track.Classification.CLASS_KNOWN and MapSymbols.is_rotary(t.known_category)
 		var extent := _draw_platform(sp, col, MapSymbols.frame_for_identity(t.identity), t.domain, rotary, _track_platform(t), t.course_deg if t.has_kinematics else 0.0)
-		if show_leaders and t.has_kinematics and not t.is_bearing_only():
+		if show_leaders and t.status == Track.Status.ACTIVE and t.has_kinematics:
 			MapSymbols.draw_leader(self, sp, t.course_deg, MapSymbols.leader_px(t.speed_kn, ppn), col, extent)
 		if selected_track == t:
-			# The hook when it stands alone; the target (in its identity colour) when a shooter is hooked too.
-			MapSymbols.draw_brackets(self, sp, COL_SELECT if selected.is_empty() else track_color(t), _bracket_box(extent))
-		_queue_label("t:" + t.id, sp, extent, MapSymbols.track_number(t.id), t.description(), col.a, selected_track == t)
+			if t.status == Track.Status.STALE and t.has_kinematics:
+				_draw_last_fix(t, sp, extent)
+			MapSymbols.draw_brackets(self, sp, COL_SELECT if inspection_track() == t else track_color(t), _bracket_box(extent))
+		_queue_track_label(t, sp, extent, col.a)
+
+
+## When a hooked symbol has moved away from the last measured plot, join its estimated
+## position to that observation. Clip the dashed tail at high zoom before tessellating it.
+func _draw_last_fix(t: Track, sp: Vector2, extent: float) -> void:
+	var fix := t.last_measured_position()
+	if not fix.is_finite():
+		return
+	var at := world_to_screen(fix).round()
+	var offset := at - sp
+	if offset.length() <= extent + 9.0:
+		return
+	var ink := Color(COL_READOUT, 0.85)
+	draw_dashed_line(sp + offset.normalized() * (extent + 3.0), sp + offset.limit_length(size.length() + 128.0), ink, 1.0, 4.0)
+	if Rect2(Vector2.ZERO, size).has_point(at):
+		draw_circle(at, 3.0, ink, false, 1.5, true)
+
+
+func _queue_track_label(t: Track, sp: Vector2, extent: float, alpha: float) -> void:
+	var number := MapSymbols.track_number(t.id)
+	var tag := t.description()
+	var state := ""
+	if t.status == Track.Status.STALE:
+		state = t.status_text(SimClock.sim_time)
+	elif t.reported:
+		state = "REPORT"
+	if state != "":
+		if show_track_numbers:
+			number = (number + "  " + state).strip_edges()
+		else:
+			tag += "  " + state
+	# A dim frame still has a legible report age, even late in its life.
+	_queue_label("t:" + t.id, sp, extent, number, tag, maxf(alpha, 0.75), selected_track == t)
 
 
 ## One platform: its plan view in a graphic symbol mode when there is art for it, the NTDS frame
@@ -3402,7 +3436,7 @@ func _draw_threat_marks(u: Unit, sp: Vector2) -> void:
 ## The hooked pair's relative motion (the hooked own unit and its target): where each will be at
 ## the closest point of approach, in thin white.
 func _draw_relative_motion() -> void:
-	if selected_track == null or selected.is_empty():
+	if selected_track == null or selected.is_empty() or not identity_shown(selected_track.identity):
 		return
 	var ref := reference_unit()
 	var solution := RelativeMotion.solution(ref, selected_track, SimClock.sim_time)
@@ -3562,6 +3596,8 @@ func _queue_annotation_captions() -> void:
 ## B: the quick range circle, white, with its radius in nmi over its top.
 func _draw_range_circle() -> void:
 	if range_circle == RangeCircle.OFF:
+		return
+	if _range_track != null and (not identity_shown(_range_track.identity) or not _visible_tracks().has(_range_track)):
 		return
 	var c := world_to_screen(_range_centre())
 	var nm := range_circle_nm()
@@ -3796,7 +3832,7 @@ func _draw_speaker_rings() -> void:
 	if speakers.is_empty():
 		return
 	var own := _own_units()
-	var tracks := _visible_tracks()
+	var tracks := _plotted_tracks()
 	for s in speakers:
 		var at := Vector2.INF
 		if s is Unit and (s as Unit).alive and own.has(s):
@@ -3911,13 +3947,13 @@ func _draw_key() -> void:
 	MapSymbols.draw_buoy(self, Vector2(cx + 300.0, cy), COL_FRIENDLY)
 	_shadow_text(Vector2(cx + 308.0, cy + 4.0), "Buoy", 11)
 	var lines := PackedStringArray([
-		"Leader: 6 minutes of travel. Grey: destroyed. Faded: stale",
+		"Leader: 6 minutes of travel. Grey: destroyed",
+		"Hook a stale track: dotted line leads back to its last fix",
 		"Ellipse: position uncertainty. Dots: history (F5)",
 		"Shift+V leaders, Shift+K track numbers, Shift+I tags",
 		"Tab: graphic symbols (now %s). B: range circle" % symbol_mode_name(),
 		"Right-click water: transit there. On a platform: menu",
 		"Ctrl/Cmd+right-click a contact: engage",
-		"Land tinted by height, relief shading on F6",
 		"Double-click: recentre. Home: fit fleet. +/-: zoom",
 	])
 	cy += 26.0

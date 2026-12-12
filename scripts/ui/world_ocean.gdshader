@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque, unshaded, fog_disabled;
 
+#include "res://scripts/ui/world_swell.gdshaderinc"
+
 // The sea under the world view: deep and dark, glinting where the sun catches it and paling to
 // the sky's lavender at a grazing angle, as the late-1990s fleet-command games painted it, with
 // the waves a modern renderer can afford. Two long swell trains move the surface itself (the
@@ -30,38 +32,11 @@ uniform float fog_density = 0.0;                                      // per met
 uniform float horizon_haze : hint_range(0.0, 1.0) = 0.8;              // how far the last degrees pale toward the sky
 uniform vec3 fog_color : source_color = vec3(0.576, 0.561, 0.745);   // the environment's fog colour
 uniform float sea_state : hint_range(0.0, 6.0) = 2.0;    // Detection.sea_state
-uniform vec4 swell_a = vec4(0.4, 90.0, 0.2, 55.0);       // amplitude, wavelength of two swell trains (m)
-uniform vec4 swell_dir = vec4(1.0, 0.0, 0.8, 0.6);       // unit xz directions of the two trains
-uniform vec2 origin_offset = vec2(0.0);                  // metres; keeps the field continuous as the focus moves
-uniform float swell_time = 0.0;                          // WorldScene's clock, so hulls ride this water
 uniform sampler2D coast_mask : filter_linear, repeat_disable;
 uniform vec3 coast_window = vec3(0.0, 0.0, -1.0);        // x, z of the mask's centre, half size (m); < 0: none
 
 varying vec3 v_world;
 varying float v_dist;
-
-// An integer hash of a lattice point. Every caller passes a floored point, so the conversion is
-// exact; a float hash (fract of a large product) runs out of mantissa tens of kilometres from the
-// origin and the chop and the sun's sparkle go flat over most of the chart.
-float hash21(vec2 p) {
-	uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u);
-	uint n = (q.x ^ q.y) * 1597334673u;
-	n ^= n >> 16u;
-	n *= 2246822519u;
-	n ^= n >> 13u;
-	return float(n >> 8u) * (1.0 / 16777216.0);
-}
-
-float vnoise(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
-	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
 
 // Value noise and its analytic gradient: vec3(value, d/dx, d/dy). One lookup of four corners
 // instead of four lookups, which matters at every pixel of the sea.
@@ -70,30 +45,22 @@ vec3 vnoise_d(vec2 p) {
 	vec2 f = fract(p);
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	vec2 du = 6.0 * f * (1.0 - f);
-	float a = hash21(i);
-	float b = hash21(i + vec2(1.0, 0.0));
-	float c = hash21(i + vec2(0.0, 1.0));
-	float d = hash21(i + vec2(1.0, 1.0));
+	float a = world_hash(i);
+	float b = world_hash(i + vec2(1.0, 0.0));
+	float c = world_hash(i + vec2(0.0, 1.0));
+	float d = world_hash(i + vec2(1.0, 1.0));
 	float k1 = b - a;
 	float k2 = c - a;
 	float k3 = a - b - c + d;
 	return vec3(a + k1 * u.x + k2 * u.y + k3 * u.x * u.y, du * vec2(k1 + k3 * u.y, k2 + k3 * u.x));
 }
 
-float swell(vec2 p, float t) {
-	float k1 = 6.2831853 / max(swell_a.y, 1.0);
-	float k2 = 6.2831853 / max(swell_a.w, 1.0);
-	float w1 = sqrt(9.81 * k1);
-	float w2 = sqrt(9.81 * k2);
-	return swell_a.x * sin(dot(p, swell_dir.xy) * k1 - w1 * t) + swell_a.z * sin(dot(p, swell_dir.zw) * k2 - w2 * t + 1.7);
-}
-
 vec2 swell_grad(vec2 p, float t) {
-	float k1 = 6.2831853 / max(swell_a.y, 1.0);
-	float k2 = 6.2831853 / max(swell_a.w, 1.0);
+	float k1 = 6.2831853 / max(world_swell_a.y, 1.0);
+	float k2 = 6.2831853 / max(world_swell_a.w, 1.0);
 	float w1 = sqrt(9.81 * k1);
 	float w2 = sqrt(9.81 * k2);
-	return swell_a.x * k1 * cos(dot(p, swell_dir.xy) * k1 - w1 * t) * swell_dir.xy + swell_a.z * k2 * cos(dot(p, swell_dir.zw) * k2 - w2 * t + 1.7) * swell_dir.zw;
+	return world_swell_a.x * k1 * cos(dot(p, world_swell_dir.xy) * k1 - w1 * t) * world_swell_dir.xy + world_swell_a.z * k2 * cos(dot(p, world_swell_dir.zw) * k2 - w2 * t + 1.7) * world_swell_dir.zw;
 }
 
 // One wind-wave train: its slope (d height / d x, d height / d z), faded once the wave is too
@@ -111,18 +78,15 @@ vec2 wave(vec2 p, float t, vec2 dir, float len, float amp, float footprint, inou
 
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec2 p = w.xz + origin_offset;
-	float d = distance(w.xz, CAMERA_POSITION_WORLD.xz);
-	float fade = 1.0 - smoothstep(1500.0, 5000.0, d);
-	float lift = swell(p, swell_time) * fade;
+	float lift = world_sea_height(w, CAMERA_POSITION_WORLD);
 	VERTEX.y += lift;
 	v_world = vec3(w.x, w.y + lift, w.z);
-	v_dist = d;
+	v_dist = distance(w.xz, CAMERA_POSITION_WORLD.xz);
 }
 
 void fragment() {
-	float t = swell_time;
-	vec2 p = v_world.xz + origin_offset;
+	float t = world_swell_time;
+	vec2 p = v_world.xz + world_origin_offset;
 	vec3 to_eye = CAMERA_POSITION_WORLD - v_world;
 	float dist = length(to_eye);
 	vec3 view_dir = to_eye / max(dist, 1e-4);
@@ -130,17 +94,17 @@ void fragment() {
 	float footprint = max(max(length(dFdx(v_world.xz)), length(dFdy(v_world.xz))), 0.02);
 	float s = clamp(sea_state, 0.0, 6.0);
 	float amp = 0.024 + 0.067 * s;
-	vec2 wind = swell_dir.xy;
+	vec2 wind = world_swell_dir.xy;
 	vec2 side = vec2(-wind.y, wind.x);
 	// Let the short trains bend through the same two wind patches that colour the water.
 	// This breaks up parallel stripes without adding noise samples or moving the hull swell.
-	float broad_patch = vnoise(p * 0.0024 - wind * t * 0.004);
-	float local_patch = vnoise(p * 0.009 - side * t * 0.01);
+	float broad_patch = world_noise(p * 0.0024 - wind * t * 0.004);
+	float local_patch = world_noise(p * 0.009 - side * t * 0.01);
 	float slick = broad_patch * 0.65 + local_patch * 0.35;
 	vec2 chop_pos = p + wind * (broad_patch - 0.5) * 70.0 + side * (local_patch - 0.5) * 36.0;
 	amp *= mix(0.63, 1.44, slick);
 	float crest = 0.0;
-	vec2 g = swell_grad(p, swell_time) * (1.0 - smoothstep(1500.0, 5000.0, v_dist)) * (1.0 - smoothstep(6.0, 26.0, footprint));
+	vec2 g = swell_grad(p, world_swell_time) * (1.0 - smoothstep(1500.0, 5000.0, v_dist)) * (1.0 - smoothstep(6.0, 26.0, footprint));
 	g += wave(chop_pos, t, normalize(wind + side * 0.2), 41.0, amp * 1.5, footprint, crest);
 	g += wave(chop_pos, t * 1.03, normalize(wind + side * 0.9), 23.0, amp * 0.9, footprint, crest);
 	g += wave(chop_pos, t * 0.97, normalize(wind - side * 0.75), 13.7, amp * 0.55, footprint, crest);
@@ -177,7 +141,7 @@ void fragment() {
 	float face = clamp(lit * 0.62 - 0.10 + peak + (slick - 0.5) * 0.63, 0.0, 1.0);
 	vec3 water = mix(deep_color, body_color, face) * (0.27 + 0.73 * daylight);
 	vec3 col = mix(water, sky * (0.38 + 0.42 * daylight), clamp(fresnel * reflect_strength * (1.0 - far * 0.55), 0.0, 1.0));
-	col = mix(col, far_color * (0.3 + 0.7 * daylight), far);
+	col = mix(col, far_color, far);
 	// Aerial perspective. At a grazing angle the sea is a mirror of the sky just above the horizon,
 	// and miles of air lie in between: the last few degrees pale toward the horizon's own colour, so
 	// the sea meets the sky in a soft line and not a cut-out edge. It goes by the angle of the sight
@@ -202,7 +166,7 @@ void fragment() {
 	float breaker = length(g) + peak * 1.1 + (chop.x - 0.5) * chop_fade * 0.27;
 	float cap = smoothstep(0.59 - 0.052 * s, 0.90 - 0.052 * s, breaker);
 	vec2 along = vec2(dot(p, wind), dot(p, side));
-	float strips = vnoise(along * vec2(0.06, 0.5) - vec2(t * 0.4, 0.0));
+	float strips = world_noise(along * vec2(0.06, 0.5) - vec2(t * 0.4, 0.0));
 	float streaks = mix(0.58, smoothstep(0.25, 0.75, 0.66 * strips + 0.34 * chop.x), chop_fade);
 	cap *= smoothstep(1.4, 3.9, s) * (1.0 - far) * (0.35 + 0.65 * streaks);
 	col = mix(col, foam_color * (0.18 + 0.82 * daylight), cap * 0.78);
@@ -211,7 +175,7 @@ void fragment() {
 		vec2 cuv = (v_world.xz - coast_window.xy) / (2.0 * coast_window.z) + 0.5;
 		if (cuv.x > 0.0 && cuv.y > 0.0 && cuv.x < 1.0 && cuv.y < 1.0) {
 			float m = textureLod(coast_mask, cuv, 0.0).r;
-			float surf = smoothstep(0.03, 0.4, m) * (0.55 + 0.45 * vnoise(p * 0.08 + vec2(t * 0.25, 0.0)));
+			float surf = smoothstep(0.03, 0.4, m) * (0.55 + 0.45 * world_noise(p * 0.08 + vec2(t * 0.25, 0.0)));
 			float shoal = smoothstep(0.0, 0.25, m);
 			col = mix(col, col * 1.35 + vec3(0.02, 0.05, 0.05) * daylight, shoal * 0.5 * (1.0 - far));
 			col = mix(col, foam_color * (0.3 + 0.7 * daylight), surf * 0.75 * (1.0 - far));

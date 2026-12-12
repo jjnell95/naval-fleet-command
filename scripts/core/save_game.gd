@@ -300,18 +300,13 @@ static func _digest(bytes: PackedByteArray) -> PackedByteArray:
 	return hashing.finish()
 
 
-## Deletes a save. On the web a deletion alone never reaches the browser's storage: the engine
-## writes its file system back only after a file opened for writing closes, so one is written.
+## Remove both generations so an interrupted replacement cannot resurrect a deleted slot.
 static func remove(path: String) -> void:
 	path = path.trim_suffix(PREVIOUS)
 	if FileAccess.file_exists(path + PREVIOUS):
 		DirAccess.remove_absolute(path + PREVIOUS)
-	DirAccess.remove_absolute(path)
-	if OS.has_feature("web"):
-		var marker := FileAccess.open(root().path_join(".sync"), FileAccess.WRITE)
-		if marker != null:
-			marker.store_8(0)
-			marker.close()
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
 
 
 ## Every readable save, newest first, as headers with their "path" added.

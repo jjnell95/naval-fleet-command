@@ -37,7 +37,7 @@ func test_authored_draft_and_wake_follow_ship_and_speed() -> void:
 
 func test_calm_water_is_flat_and_lower_clouds_move_faster_across_the_sky() -> void:
 	var scene := _build_scene()
-	var sea: Vector4 = scene._ocean_material.get_shader_parameter("swell_a")
+	var sea: Vector4 = scene._swell
 	assert_eq(sea.x, 0.0)
 	assert_eq(sea.z, 0.0)
 	assert_eq(scene.swell_at(Vector3.ONE), 0.0)
@@ -46,7 +46,8 @@ func test_calm_water_is_flat_and_lower_clouds_move_faster_across_the_sky() -> vo
 	scene.set_weather(4, 10.0, {"cloud_base_m": 690.0})
 	var low: Vector2 = scene._sky_material.get_shader_parameter("cloud_wind")
 	assert_true(low.length() > high.length())
-	assert_eq(scene._ocean_material.get_shader_parameter("swell_a"), WorldPresentation.swell_params(4))
+	assert_eq(scene._swell, WorldPresentation.swell_params(4))
+	assert_near(scene.swell_at(Vector3.ONE), WorldPresentation.swell_height(Vector2.ONE, scene.weather_time, scene._swell, scene._wind, scene._wind2), 0.00001)
 	scene.free()
 
 

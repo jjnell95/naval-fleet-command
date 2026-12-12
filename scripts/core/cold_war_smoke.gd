@@ -10,8 +10,8 @@ static func run(main: Main) -> void:
 	menu._set_era("cold_war")
 	checks["three period missions on the Cold War shelf"] = menu._entries.filter(func(e: Dictionary) -> bool: return str(e["path"]).begins_with("res://")).size() == 3
 	checks["all period shelf entries are dated 1990"] = menu._entries.all(func(e: Dictionary) -> bool: return int(e["year"]) == 1990)
-	checks["period portrait uses the historical catalogue"] = menu._portrait.spec_override != null and menu._portrait.spec_override.id.begins_with("cw90_")
-	checks["mission desk exposes first orders and date"] = menu._detail.text.contains("YOUR FIRST ORDERS") and menu._mission_meta.text.contains("1990")
+	checks["period portrait uses the historical catalogue"] = menu._portrait.shown_spec() != null and menu._portrait.shown_spec().id.begins_with("cw90_")
+	checks["mission desk previews the selected forces and date"] = menu._detail.get_parsed_text().contains(menu._preview.scenario["forces"]) and menu._mission_meta.text.contains("1990")
 	menu._set_era("exercises")
 	var exercise_ids := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	exercise_ids.sort()
@@ -21,7 +21,7 @@ static func run(main: Main) -> void:
 	checks["battles are separate and ordered by difficulty"] = battles == ["battle_twin_gates", "battle_reef_run", "battle_night_relay"]
 	menu._set_era("atlantic")
 	checks["Atlantic shelf holds one 2027 operation"] = menu._entries.size() == 1
-	checks["operation desk displays the authored sequence"] = menu._detail.text.contains("OPERATION SEQUENCE")
+	checks["mission desk shows authored failure conditions"] = menu._detail.get_parsed_text().contains(menu._preview.scenario["objectives"]["loss"][0]["text"])
 	menu._set_era("modern")
 	var modern_ids := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	modern_ids.sort()

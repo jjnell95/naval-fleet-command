@@ -151,6 +151,8 @@ var emcon: Emcon = Emcon.FREE
 var roe: Roe = Roe.FREE
 ## Battle damage beyond the hull pool. Each runs 1.0 down to 0.0 and degrades what it governs.
 var components: Dictionary = {"propulsion": 1.0, "sensors": 1.0, "weapons": 1.0}
+## Standing repair order, either "balanced" or a subsystem in COMPONENTS.
+var repair_priority := "balanced"
 ## Casualties still being fought, each 0..1. See Damage. A ship can survive a hit and still be lost
 ## to what the hit started.
 var fire := 0.0
@@ -787,6 +789,8 @@ func apply_order(order: Order) -> void:
 			active_sonar_on = false
 		Order.Type.SET_ROE:
 			roe = order.roe as Roe
+		Order.Type.SET_REPAIR_PRIORITY:
+			repair_priority = order.repair_priority
 		Order.Type.SET_DEFENCE_POLICY:
 			defence_policy = order.defence_policy
 		Order.Type.SET_AUTO_COUNTERMEASURES:

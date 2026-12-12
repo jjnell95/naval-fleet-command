@@ -34,6 +34,11 @@ func run(scene_tree: SceneTree) -> void:
 	main = load("res://scenes/main/Main.tscn").instantiate()
 	tree.root.add_child(main)
 	await _frames()
+	checks["fresh desk focuses the mission list"] = main._menu.visible and main._menu._list.has_focus()
+	await _key(KEY_ENTER)
+	checks["Enter from the list opens the selected briefing"] = main._briefing.visible and main._briefing._start.has_focus()
+	await _key(KEY_ENTER)
+	checks["Enter from the briefing takes command"] = main._command_taken and not main._briefing.visible and not main._menu.visible
 	await _combat_air_patrol()
 	await _escort_returns_to_station()
 	_finish()
@@ -53,6 +58,20 @@ func _combat_air_patrol() -> void:
 	await _frames()
 	await _chart_click(carrier.position)
 	checks["carrier hooked by a chart click"] = main.map.selected == [carrier]
+	main._toggle_air_operations()
+	main._begin_air_pick(false)
+	main._begin_quick_air_pick(carrier, AirMission.Kind.RECON)
+	checks["a quick pick replaces the board pick without reopening it"] = not main._air_operations.visible and not main._air_picking and main._quick_air.get("base") == carrier and not main._modal_pause_captured
+	await _key(KEY_ESCAPE)
+	main._toggle_air_operations()
+	main._begin_air_pick(false)
+	main._run_palette_action("chart_mark")
+	checks["a chart mark replaces the board pick without reopening it"] = not main._air_operations.visible and not main._air_picking and not main._modal_pause_captured and main._mark_picking and main.map.interaction_mode == TacticalMap.InteractionMode.PICK
+	main._begin_quick_air_pick(carrier, AirMission.Kind.RECON)
+	checks["a quick pick replaces a pending mark"] = main._quick_air.get("base") == carrier and main.map.interaction_mode == TacticalMap.InteractionMode.PICK
+	await _key(KEY_ESCAPE)
+	checks["Escape cancels only the replacement pick"] = main._quick_air.is_empty() and main.map.interaction_mode == TacticalMap.InteractionMode.SELECT and not main._mark_picking and main.map.chart_marks.is_empty()
+	main._run_palette_action("chart_mark")
 	await _key(KEY_F3)
 	var panel := main._air_operations
 	checks["F3 opens Air Operations on the hooked carrier"] = panel.visible and panel._base == carrier and SimClock.paused
@@ -71,6 +90,9 @@ func _combat_air_patrol() -> void:
 	checks["assignment waits for a station"] = panel._launch.disabled and panel._launch_hint.text.contains("station")
 	await _click_control(panel._station_button)
 	checks["PICK ON CHART hands the chart over"] = not panel.visible and main.map.interaction_mode == TacticalMap.InteractionMode.PICK and main._air_picking
+	await _key(KEY_ESCAPE)
+	checks["cancelling a station pick returns to the board without placing a mark"] = panel.visible and not main._air_picking and main.map.interaction_mode == TacticalMap.InteractionMode.SELECT and not main._mark_picking and main.map.chart_marks.is_empty()
+	await _click_control(panel._station_button)
 	# On the far side of the carrier from the Backfire raid: a CAP between the carrier and the raid
 	# would rightly go for it, and this check is about a section settling on its station.
 	var station := carrier.position + Vector2(8.0, -30.0)
@@ -158,6 +180,17 @@ func _save_and_reload(m: AirMission) -> void:
 	await _shot("saved-engagements")
 	await _key(KEY_ESCAPE)
 	checks["Escape closes the list"] = not main._saves.visible
+	await _key(KEY_M)
+	await _key(KEY_F7)
+	checks["F7 opens the reference from the desk"] = main._library.visible and not main._menu.visible
+	await _key(KEY_ESCAPE)
+	await _click_control(main._menu._saves)
+	checks["desk button opens the save list"] = main._saves.visible and main._saves._list.has_focus()
+	await _key(KEY_ESCAPE)
+	checks["closing saves restores the desk keyboard focus"] = main._menu._list.has_focus()
+	await _click_control(main._menu._saves)
+	await _key(KEY_ENTER)
+	checks["loading from the desk restores the paused chart"] = not main._menu.visible and not main._saves.visible and main._command_taken and SimClock.paused and SimClock.sim_time == saved_at
 	# A save that passes every check but still cannot be restored (it names an AI side this build
 	# would not create) must leave the running engagement as it was.
 	var kept_time := SimClock.sim_time

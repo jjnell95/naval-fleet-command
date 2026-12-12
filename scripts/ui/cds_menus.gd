@@ -221,6 +221,14 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 		item("Hold", order_action(Order.set_roe(Unit.Roe.HOLD)), false, "", _all(units, func(u: Unit) -> bool: return u.roe == Unit.Roe.HOLD)),
 	], not controllable, why))
 	items.append(submenu("Defence", defence_items(units, movable), not controllable, why))
+	var hulls := units.filter(func(u: Unit) -> bool: return u.alive and u.needs_sea_room())
+	if not hulls.is_empty():
+		var repairs: Array = []
+		for priority: String in ["balanced"] + Unit.COMPONENTS:
+			var tip := "Repair damaged systems together." if priority == "balanced" else "Repair %s first, then resume work on the other systems." % priority
+			repairs.append(item(priority.capitalize(), order_action(Order.set_repair_priority(priority)), false, tip,
+				_all(hulls, func(u: Unit) -> bool: return u.repair_priority == priority)))
+		items.append(submenu("Repair priority", repairs, not controllable, "Crews contain fire and flooding before repairing systems. At-sea repairs can restore a system to 85%."))
 	if movable:
 		tasks.append(item("Plot route  [W]", {"kind": "palette", "id": "plot_move"}))
 		tasks.append(item("Assign patrol area  [Shift+W]", {"kind": "palette", "id": "plot_patrol"}, false, "Click two corners; repeat the circuit until retasked or returning for fuel."))
