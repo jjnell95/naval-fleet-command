@@ -1684,19 +1684,7 @@ func _build_recipe_popup() -> void:
 	coast.text = "Use charted coastlines"
 	coast.tooltip_text = "Leave unchecked for an open-water exercise."
 	coast.toggled.connect(func(on: bool) -> void: _recipe["coastlines"] = on)
-	var exercise_options := HBoxContainer.new()
-	box.add_child(exercise_options)
-	exercise_options.add_child(coast)
-	var empty_fit := CheckBox.new()
-	empty_fit.name = "EmptyStartingMagazines"
-	empty_fit.text = "Start with empty magazines"
-	empty_fit.tooltip_text = "Run a 30-minute watch with zero weapon rounds aboard hulls and aircraft. Countermeasures use their usual inventory."
-	empty_fit.toggled.connect(func(on: bool) -> void:
-		if on:
-			_recipe["empty_magazines"] = true
-		else:
-			_recipe.erase("empty_magazines"))
-	exercise_options.add_child(empty_fit)
+	box.add_child(coast)
 	_recipe_total = Label.new()
 	_recipe_total.name = "RecipeUnitCount"
 	box.add_child(_recipe_total)
