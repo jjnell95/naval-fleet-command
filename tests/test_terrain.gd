@@ -404,3 +404,31 @@ func test_the_height_shortcut_never_changes_a_sight_line() -> void:
 	# Both outcomes must be common, or the comparison proves little.
 	assert_true(masked > lines / 20, "%d of %d lines are masked" % [masked, lines])
 	assert_true(settled > lines / 10, "%d of %d lines are settled without a walk" % [settled, lines])
+
+
+func test_a_local_detour_stays_in_the_sound_and_every_leg_clears_land() -> void:
+	Terrain.load_from(ScenarioLoader.load_file("res://data/scenarios/storm_watch.json"))
+	var start := Vector2(-2.45, -0.17)
+	var end := Vector2(3.1, -2.3)
+	assert_true(Terrain.first_land_contact_exhaustive(start, end) >= 0.0)
+	var course := Terrain.sea_route(start, end)
+	assert_true(course.size() > 1 and course[-1] == end, "the island still requires a turn")
+	assert_true(Terrain.route_length_nm(start, course) < 8.0, "no 44 NM detour around the entire chart")
+	var at := start
+	for p in course:
+		assert_eq(Terrain.first_land_contact_exhaustive(at, p), -1.0, "clear of every shoreline")
+		assert_true(not Terrain.is_land_exhaustive(p))
+		at = p
+	assert_true(Terrain.sea_route(start, Vector2(1.98, -0.48)).is_empty(), "a point ashore is still refused")
+	# There must be room to make the turns as well as a clear path between them.
+	var ship := _ship("BLUE", start)
+	ship.spec = DataDB.platform("ex_cutter_breakwater")
+	ship.health = ship.spec.health
+	ship.heading_deg = 66.0
+	ship.apply_order(Order.move(end))
+	for i in 5400:
+		Movement.step(ship, 0.25)
+		if ship.waypoints.is_empty() and ship.speed_kn <= 0.01:
+			break
+	assert_true(ship.position.distance_to(end) < 0.1 and ship.speed_kn <= 0.01, "the cutter arrives and stops")
+	Terrain.clear()

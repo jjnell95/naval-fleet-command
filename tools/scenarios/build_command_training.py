@@ -1,6 +1,8 @@
 """Build command exercises for the Training shelf, including the fictional Kite Sound flight school."""
 import copy
 import json
+import math
+import random
 from pathlib import Path
 from recognition_brief import apply_recognition_brief
 
@@ -31,10 +33,10 @@ def missile_defence():
              "Practice deliberate missile defence with one destroyer. Select manual defence before the exercise opponent enters. "
              "Wait for your radar's inbound report, pause to inspect it, then authorize interception with X. "
              "Credit requires an accepted interception order against a detected inbound and your destroyer surviving its resolution.", 92)
-    s.update(role="Air-defence commander", learning="Manual interception, detected threat picture and finite defensive magazines",
+    s.update(forces="USS Practice, a single destroyer under your command.", role="Air-defence commander", learning="Manual interception, detected threat picture and finite defensive magazines",
              commander_intent="Select manual defence, engage the detected inbound, and keep the destroyer afloat.",
              first_orders=["Select USS Practice. Classic starts in manual missile defence; under Normal, open the Normal / Classic options button and enable Manual missile defence (X). The raid waits for manual defence.",
-                           "Resume at 1x. When an inbound is reported, Space pauses. Select USS Practice and press X to authorize interception.",
+                           "Resume at 1x. When the report arrives, pause with Space or use P with Classic keys. Select USS Practice and press X to authorize interception.",
                            "Defence shows detected threats. Resume and monitor the engagement; the exercise ends when the inbound resolves and the destroyer survives."])
     s["units"] = [{"platform": "usn_ddg_arleigh_burke_iia", "callsign": "USS Practice", "faction": "BLUE", "position_nm": [0, 0], "heading_deg": 90, "speed_kn": 0, "air_wing": []}]
     s["events"] = [{"id": "exercise_raid", "after": ["manual_defence"], "side": "RED", "audience": "BLUE",
@@ -51,7 +53,7 @@ def asw():
              "An airborne Seahawk is near a controlled submarine datum. Deploy its dipping sonar and wait for the complete hover/lower/listen cycle. "
              "Inspect the passive bearing before ordering active sonar for range. Authorize a torpedo only after a measured fix, then recover the array deliberately. "
              "The exercise assesses orders and sensor reports; time alone earns no credit.", 93)
-    s.update(role="ASW air commander", learning="Deliberate deployment, bearing uncertainty, active localization and attack authorization",
+    s.update(forces="Seahawk Practice, a single helicopter already airborne.", role="ASW air commander", learning="Deliberate deployment, bearing uncertainty, active localization and attack authorization",
              commander_intent="Listen, inspect the bearing, localize, authorize a torpedo, and recover the array.",
              first_orders=["Select Seahawk Practice, already airborne near the datum. Orders > Sensors > Deploy dipping sonar. Resume until LISTENING appears.",
                            "Inspect the passive contact: POSITION states bearing only. Then select Seahawk and order Active sonar to obtain a measured range.",
@@ -76,7 +78,7 @@ def flight_school():
         "first_orders": [
             "Select Swift 1. In Orders, choose Arm Prism Guard to spend its shield charge. Open Orders again and choose Release Signal Dart to leave a practice marker at the aircraft’s position.",
             "With Swift 1 selected, right-click the Pennant Gate circle. Select Lantern and use Orders > Release Beacon Burst for a second marker. Resume time to fly the circuit.",
-            "Once Swift 1 passes the gate, select it and press F3. In Airborne, choose Kite Field and Return & Land. For an extra flight, select Kite Field on the chart and launch Petrel 2 from Air Operations.",
+            "Once Swift 1 passes the gate, select it and press F3. In Airborne & Recovery, choose Kite Field under Land At and press Return & Land. Close the window and resume time if paused. For an extra flight, select Kite Field on the chart and launch Petrel 2 from Air Operations.",
         ],
         "map": {"center_nm": [1, 0], "extent_nm": 40, "focus_center_nm": [1, 0], "focus_extent_nm": 19},
         "terrain": {"source": "Original fictional geography for the Kite Sound flight exercise.", "land": [
@@ -108,8 +110,145 @@ def flight_school():
     }
 
 
+def storm_watch():
+    """Three service stations in one inlet. The hospital ship can prepare before the cutter arrives."""
+    def shore(key, name, elevation, points):
+        # Add short ledges between the hand-plotted headlands. A seed per shore
+        # keeps the chart stable when another island is edited.
+        rng = random.Random(key)
+        for _ in range(3):
+            refined = []
+            for a, b in zip(points, points[1:] + points[:1]):
+                refined.append(a)
+                length = math.dist(a, b)
+                if not 0.09 < length < 2.0:
+                    continue
+                offset = rng.uniform(-1, 1) * min(0.16, 0.065 / length)
+                refined.append([round((a[0] + b[0]) / 2 + offset * (a[1] - b[1]), 3),
+                                round((a[1] + b[1]) / 2 + offset * (b[0] - a[0]), 3)])
+            points = refined
+        return {"id": key, "name": name, "elevation_m": elevation, "points_nm": points}
+
+    def hold(key, name, ships, center, radius, seconds, text, after=None):
+        return {"id": key, "type": "hold_area", "chart_label": name, "callsigns": ships,
+                "count": len(ships), "center_nm": center, "radius_nm": radius, "seconds": seconds,
+                "max_speed_kn": 2, "after": after or [], "text": text}
+
+    # The ferry lies between two work areas. Keep the cutter clear of the tug’s approach
+    # and use the same circle for the hospital ship’s preparations and the handover.
+    haven = [1.95, 0.55]
+    stations = [
+        hold("pickup", "Rafts", ["Breakwater"], [-0.15, 0.85], 0.31, 45,
+             "Breakwater at Rafts for 45 s to recover the passengers"),
+        hold("tow", "Tow Line", ["Tideway"], [0.5, -0.3], 0.31, 75,
+             "Tideway at Tow Line for 75 s to secure the ferry"),
+        hold("standby", "Haven", ["Solace"], haven, 0.42, 45,
+             "Solace at Haven for 45 s to prepare the receiving deck"),
+        hold("transfer", "Haven", ["Breakwater", "Solace"], haven, 0.42, 60,
+             "After pickup and preparations, keep Breakwater and Solace together at Haven for 60 s",
+             ["pickup", "standby"]),
+    ]
+    stations[0]["scene_marker"] = "liferafts"
+    return {
+        "id": "storm_watch", "name": "Storm Watch / The Last Ferry", "order": 95,
+        "collection": "exercises", "theatre": "Bell Sound", "year": 2027, "era": "Modern",
+        "difficulty": "Introductory", "duration_minutes": 24, "role": "Rescue coordinator",
+        "player_faction": "BLUE", "neutral_factions": ["NEUTRAL"], "seed": 53,
+        "start_time_utc": "2027-09-22T06:05:00",
+        "forces": "Rescue cutter Breakwater, salvage tug Tideway and hospital ship Solace",
+        "description": "The last ferry out of Bell Sound lost power at dawn. Its crew have put 26 passengers "
+                       "into two rafts north of the ferry. The master and three deckhands stayed aboard to take a tow. "
+                       "A squall will close the inlet at 06:29 UTC.",
+        "commander_intent": "Get all 26 passengers to Solace and secure the ferry within 24 minutes.",
+        "first_orders": [
+            "Start paused. Open Sail (O) and send Tideway to Tow Line, Breakwater to Rafts and Solace to Haven. "
+            "Or select each ship and right-click inside its circle.",
+            "Resume time. Let each ship stop at its destination. Leaving a circle or exceeding 2 knots resets its timer.",
+            "Once Breakwater and Solace both report ready, send Breakwater to Haven. Keep both ships there for the transfer. "
+            "Leave Tideway at Tow Line until the ferry is secure.",
+        ],
+        "learning": "Plan parallel transits, stop on station and coordinate a two-ship transfer.",
+        "setting_note": "Bell Sound and its rescue service are fictional. The exercise models rescue work with timed stops.",
+        "map": {"center_nm": [0, 0], "extent_nm": 9, "focus_center_nm": [0.18, 0], "focus_extent_nm": 5.5},
+        "environment": {"sea_state": 4, "wind_kn": 21, "wind_from_deg": 287, "visibility_nm": 10,
+                        "cloud_cover": 0.77, "cloud_base_m": 690, "rain_intensity": 0.26, "bottom_m": 92},
+        "terrain": {"source": "Original fictional coastline of Bell Sound, drawn for Storm Watch.", "land": [
+            shore("bell_fell", "Bell Fell", 510, [
+                [-10, 8], [6, 8], [6.4, 4.5], [5.6, 3.9], [5.7, 3.2], [5.2, 3.6], [5, 3.1],
+                [4.6, 3.05], [4, 2.25], [3.6, 2.34], [3.05, 1.75], [2.68, 1.81], [2.54, 1.52],
+                [2.32, 1.68], [2.5, 2.27], [2.21, 2.54], [1.87, 2.22], [1.58, 2.34], [1.23, 1.84],
+                [0.94, 1.95], [0.75, 1.56], [0.51, 1.47], [0.24, 1.66], [0.39, 2.03], [0.15, 2.39],
+                [-0.47, 2.07], [-0.81, 2.19], [-1.36, 1.72], [-1.94, 1.79], [-2.47, 2.62],
+                [-2.97, 2.38], [-3.44, 2.91], [-3.67, 2.61], [-4.04, 2.82], [-4.55, 2.11],
+                [-4.71, 2.34], [-5.21, 2.05], [-5.89, 1.96], [-5.78, 2.49], [-6.77, 3.17],
+                [-7.11, 2.74], [-7.4, 3.22], [-8.1, 3.14], [-9.34, 3.91], [-10, 3.7]]),
+            shore("south_head", "South Head", 320, [
+                [-10, -8], [-10, -3.7], [-8.67, -3.34], [-7.92, -2.18], [-7.7, -2.71], [-6.6, -2.44],
+                [-6.1, -1.36], [-5.45, -1.12], [-5.2, -1.6], [-4.7, -1.44], [-4.45, -1.91], [-4.04, -1.91],
+                [-3.51, -2.39], [-3.07, -2.15], [-2.52, -2.47], [-2.09, -2.2], [-1.7, -2.26],
+                [-1.32, -1.76], [-1.01, -1.92], [-0.77, -1.64], [-0.35, -1.73], [0.35, -1.18],
+                [0.52, -1.23], [0.83, -0.96], [1.24, -1.15], [1.04, -1.72], [1.35, -2.05],
+                [1.05, -2.21], [1.32, -2.7], [2.2, -2.46], [2.55, -2.9], [3.4, -2.84],
+                [3.8, -3.6], [4.08, -3.47], [4.75, -4.4], [4.16, -5.95], [5.21, -8]]),
+            shore("long_hook", "Long Hook", 370, [
+                [11, 6], [8.2, 4.1], [8.55, 3.64], [7.18, 2.2], [6.7, 2.36], [6.45, 1.86],
+                [5.64, 2.14], [5.05, 1.62], [4.5, 1.7], [4.2, 1.19], [4.54, 0.87], [3.98, 0.54],
+                [3.9, 0.02], [3.57, -0.35], [3.71, -0.46], [4.16, -0.17], [4.64, -0.39],
+                [5.31, 0.22], [5.57, -0.21], [6.21, -0.07], [6.7, -0.81], [7.06, -0.56],
+                [7.41, -1.01], [8.12, -0.8], [9.4, -2.04], [11, -1.72]]),
+            shore("the_bell", "The Bell", 174, [
+                [-3.27, 1.52], [-3.11, 1.13], [-2.76, 1.07], [-2.54, 0.72], [-2.15, 0.7],
+                [-2.22, 1.06], [-2.53, 1.19], [-2.83, 1.74], [-3.03, 1.58]]),
+            shore("keel_rock", "", 32, [[-2.28, 0.5], [-2.07, 0.36], [-1.91, 0.54], [-2.15, 0.64]]),
+            shore("ferry_isle", "Ferry Isle", 112, [
+                [1.57, -0.46], [1.77, -0.67], [2.12, -0.53], [2.25, -0.71], [2.43, -0.41],
+                [2.17, -0.22], [1.97, -0.3], [1.81, -0.15]]),
+            shore("two_brothers", "The Brothers", 97, [
+                [-4.9, 0.2], [-4.87, 0.67], [-4.18, 1.21], [-4.02, 0.85], [-3.86, 0.91],
+                [-3.94, 0.37], [-4.15, 0.18], [-4.33, 0.35], [-4.73, 0.13]]),
+            shore("west_brother", "", 58, [[-5.66, 0.21], [-5.61, 0.51], [-5.16, 0.38], [-5.23, 0.08]]),
+            shore("beacon", "Beacon", 146, [
+                [4.22, -2.12], [4.32, -1.7], [4.87, -1.56], [5.14, -1.27], [5.52, -1.41],
+                [5.05, -1.89], [4.74, -1.84], [4.49, -2.18]]),
+        ]},
+        "units": [
+            {"platform": "ex_cutter_breakwater", "callsign": "Breakwater", "faction": "BLUE",
+             "position_nm": [-2.45, -0.17], "heading_deg": 66},
+            {"platform": "ex_tug_tideway", "callsign": "Tideway", "faction": "BLUE",
+             "position_nm": [-2.45, -1.4], "heading_deg": 70},
+            {"platform": "ex_hospital_solace", "callsign": "Solace", "faction": "BLUE",
+             "position_nm": [3.3, -1.05], "heading_deg": 320, "air_wing": []},
+            {"platform": "ex_ferry_kestrel_bay", "callsign": "Kestrel Bay", "faction": "NEUTRAL",
+             "position_nm": [0.27, 0.34], "heading_deg": 151, "speed_kn": 0, "radar_on": False},
+        ],
+        "events": [
+            {"id": "distress", "at_s": 5,
+             "intel": [{"target": "Kestrel Bay", "error_nm": 0.03, "source": "Bell Sound Radio"}],
+             "message": "Kestrel Bay calling. Our anchor is holding. Two orange rafts northwest of us, 26 people in all."},
+            {"id": "raft_report", "after": ["pickup"],
+             "message": "Breakwater ready. All 26 accounted for. Two need urgent care."},
+            {"id": "deck_ready", "after": ["standby"],
+             "message": "Solace at Haven. Our receiving deck is ready."},
+            {"id": "transfer_call", "after": ["pickup", "standby"],
+             "message": "Bell Sound Radio to Breakwater. Proceed to Haven now. Hold alongside Solace for one minute."},
+            {"id": "line_secured", "after": ["tow"],
+             "message": "Tideway here. Tow line secure. The ferry crew can stay aboard."},
+            {"id": "all_aboard", "after": ["transfer"],
+             "message": "Solace to Bell Sound Radio. All 26 passengers are on the ward. How is the ferry?"},
+            {"id": "warning", "at_s": 1200,
+             "message": "Bell Sound Radio to all stations. Four minutes until the inlet closes. Check the remaining tasks in Sail."},
+        ],
+        "objectives": {
+            "text": "All 26 passengers are safe aboard Solace. Tideway has the ferry secure.",
+            "victory": stations,
+            "loss": [{"id": "deadline", "type": "time_elapsed", "seconds": 1440,
+                      "text": "The squall closed Bell Sound before the rescue was complete."}],
+        },
+    }
+
+
 if __name__ == "__main__":
-    for scenario in [missile_defence(), asw(), flight_school()]:
+    for scenario in [missile_defence(), asw(), flight_school(), storm_watch()]:
         path = OUT / f"{scenario['id']}.json"
         path.write_text(json.dumps(scenario, indent=2) + "\n")
         print(path.relative_to(ROOT))

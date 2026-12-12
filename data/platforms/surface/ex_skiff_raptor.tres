@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_skiff_raptor"
+display_name = "Raptor-class racing catamaran"
+short_name = "Raptor"
+nation = "Exercise Fleet"
+category = "racing skiff"
+domain = "surface"
+role = "High-speed course racing"
+recognition_note = "Twin graphite bows with orange topsides project beyond the low glazed cockpit. A high rear spoiler and four circular waterjet outlets mark the stern."
+service_note = "Raptor can turn quickly between course marks. Use cruise for tight legs and increase speed on the open stretches."
+source_status = "FICTIONAL. Original competition vessel. Dimensions and handling are GAMEPLAY_ESTIMATE."
+length_m = 27.0
+draft_m = 1.24
+displacement_t = 86.0
+max_speed_kn = 44.0
+cruise_speed_kn = 32.0
+turn_rate_deg_s = 7.3
+accel_kn_s = 0.88
+health = 38.0
+signature_factor = 0.45
+acoustic_signature = 0.21
+mast_height_m = 6.8
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 0
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

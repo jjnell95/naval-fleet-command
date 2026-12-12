@@ -23,16 +23,12 @@ from operation_design import enhance
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "data", "scenarios")
 
-DISCLAIMER = ("Real geography and real platform families; the conflict, the deployment and the "
-              "tactical situation are fiction.")
-
-
 class Scenario:
     def __init__(self, sid, name, lat0, lon0, extent, order, description,
                  sea_state=3, wind_kn=14, visibility_nm=10, start="2027-03-14T05:30:00",
                  player="BLUE", neutral_factions=None, seed=None, layer=(0, 0.0), cz_range_nm=0):
         self.d = {
-            "id": sid, "name": name, "description": description + " " + DISCLAIMER,
+            "id": sid, "name": name, "description": description,
             "start_time_utc": start, "player_faction": player,
             "map": {"center_nm": [0, 0], "extent_nm": extent,
                     "anchor_lat": lat0, "anchor_lon": lon0,
@@ -321,18 +317,16 @@ def bmd_picket():
 def carrier_qualification():
     s = Scenario("carrier_qualification", "CARRIER QUALIFICATION / AIR OPERATIONS", 67.2, 12.4, 150, 11,
                  sea_state=2, wind_kn=8, visibility_nm=16, start="2027-03-14T09:00:00", seed=31,
-                 description=("A fictional allied aviation exercise off Bodo with no opposing force. "
-                              "Open AIR F3, choose a carrier or airfield, select an aircraft type and launch count, "
-                              "then Execute & Resume. Once airborne, reopen Air Operations, choose an airframe "
-                              "and LAND AT destination, and issue RETURN & LAND. Recover one aircraft aboard ship "
-                              "and one at Bodo. CATOBAR, STOVL, helicopter and runway aircraft have different basing limits. "
-                              "Advance time after issuing orders; landing is followed by a refuel/rearm cycle."))
+                 description=("Charles de Gaulle and USS America are exercising off Bodø. "
+                              "Complete two landings, one at sea and one ashore. There is no opposition or deadline. "
+                              "After landing, each aircraft needs time to refuel and rearm before its next flight."))
     s.meta("Norwegian Sea", "Introductory", 15, "Air operations officer",
            "Launching, routing and recovering aircraft to carriers and an airfield; deck cycles and turnaround",
-           "Recover one aircraft aboard a ship and one at Bodo. Nothing will shoot at you; the deck cycle is the exercise.",
-           ["Open Air Operations (F3), pick Charles de Gaulle, a Rafale and a launch count, then Execute & Resume.",
-            "Once airborne, reopen Air Operations, select the airframe and a landing destination, then Return & Land.",
-            "Advance time. A recovered aircraft refuels and rearms before it can fly again."])
+           "Recover one aircraft aboard a ship and one at Bodo training airfield.",
+           ["Open Air Operations (F3). On the Launch tab, choose Charles de Gaulle, select a Rafale M, set the quantity to 1 and press Launch.",
+            "Choose Bodo training airfield and launch one F-16C the same way. Close Air Operations and resume time if paused.",
+            "Once both are airborne, reopen F3. In Airborne & Recovery, select each aircraft, choose its original base under Land At and press Return & Land. Close the window and let time run until both land."],
+           setting_note="A fictional training exercise off Bodø, Norway. The chart places the exercise airfield inland.")
     s.unit("fra_cvn_charles_de_gaulle", "Charles de Gaulle (R 91)", "BLUE", s.xy(67.30, 12.20), 0, 0,
            air_wing=[{"platform": "fra_fighter_rafale_m", "count": 4, "callsign": "Marine", "first_modex": 11},
                      {"platform": "fra_aew_e2c", "count": 1, "callsign": "Hawkeye", "first_modex": 21},
@@ -355,7 +349,7 @@ def carrier_qualification():
                   {"id": "field_recovery", "type": "aircraft_recovered", "faction": "BLUE", "facility": "airfield", "count": 1,
                    "text": "Launch and land one aircraft at a friendly airfield"}],
                  [protected(["Charles de Gaulle (R 91)", "USS America (LHA 6)"])])
-    s.forces("Allied exercise: CATOBAR carrier, STOVL assault ship, Horizon destroyer and friendly runway; mixed fighter, AEW, ASW and patrol detachments. No opposing force.")
+    s.forces("Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. You can launch aircraft from both flight decks and the airfield.")
     return s
 
 

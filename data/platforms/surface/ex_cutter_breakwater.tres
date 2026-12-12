@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_cutter_breakwater"
+display_name = "Breakwater-class rescue cutter"
+short_name = "Breakwater cutter"
+nation = "Exercise Fleet"
+category = "rescue cutter"
+domain = "surface"
+role = "Rapid response and coastal rescue"
+recognition_note = "A narrow orange hull with twin white diagonal bands carries a raised, wraparound bridge. A rescue launch sits between the twin exhausts above the open stern slipway."
+service_note = "The fastest ship in the relief flotilla. Use it for the outlying stations or to make a second call before the weather closes in."
+source_status = "FICTIONAL. Original exercise vessel. All dimensions and performance values are GAMEPLAY_ESTIMATE."
+length_m = 68.0
+draft_m = 3.1
+displacement_t = 1090.0
+max_speed_kn = 31.0
+cruise_speed_kn = 23.0
+turn_rate_deg_s = 3.6
+accel_kn_s = 0.36
+health = 61.0
+signature_factor = 0.74
+acoustic_signature = 0.28
+mast_height_m = 19.5
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 0
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

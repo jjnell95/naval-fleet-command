@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_tug_tideway"
+display_name = "Tideway-class salvage tug"
+short_name = "Tideway tug"
+nation = "Exercise Fleet"
+category = "salvage tug"
+domain = "surface"
+role = "Harbor relief and offshore support"
+recognition_note = "Heavy black fenders line a broad blue hull. A yellow A-frame spans the stern, with a cable drum on the working deck behind the high wheelhouse."
+service_note = "This compact tug turns tightly but makes only 13 knots at cruise. Give it a head start on the larger ships, especially when leaving harbor."
+source_status = "FICTIONAL. Original exercise vessel. All dimensions and performance values are GAMEPLAY_ESTIMATE."
+length_m = 46.0
+draft_m = 4.2
+displacement_t = 1390.0
+max_speed_kn = 18.0
+cruise_speed_kn = 13.0
+turn_rate_deg_s = 5.9
+accel_kn_s = 0.3
+health = 74.0
+signature_factor = 0.69
+acoustic_signature = 0.41
+mast_height_m = 17.5
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 0
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

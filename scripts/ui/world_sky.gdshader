@@ -15,7 +15,8 @@ uniform float gradient_top = 0.2;    // sin(elevation) where the top colour is r
 uniform float haze_strength = 0.3;
 uniform vec3 sun_color : source_color = vec3(1.0, 0.96, 0.88);
 uniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);
-uniform float sun_size_deg = 0.7;
+uniform float sun_size_deg = 0.48;
+uniform vec3 dawn_light : source_color = vec3(0.0);
 uniform float sun_glow = 0.28;
 uniform float sun_visible = 1.0;
 uniform float stars = 0.0;
@@ -49,7 +50,10 @@ float cloud_field(vec2 p) {
 	p = turn * p * 2.07 + vec2(19.0, 7.0);
 	float middle = cloud_noise(p);
 	p = turn * p * 2.13 + vec2(43.0, 13.0);
-	return broad * 0.63 + middle * 0.25 + cloud_noise(p) * 0.12;
+	float small = cloud_noise(p);
+	p = turn * p * 2.04 + vec2(12.0, 38.0);
+	float billow = cloud_noise(p);
+	return broad * 0.48 + middle * 0.265 + small * 0.145 + billow * 0.075 + cloud_noise(turn * p * 2.1) * 0.035;
 }
 
 void sky() {
@@ -68,27 +72,38 @@ void sky() {
 	float cs = dot(d, s);
 	float disc = smoothstep(cos(radians(sun_size_deg)), cos(radians(sun_size_deg * 0.6)), cs);
 	float halo = pow(max(cs, 0.0), 6000.0) * 0.9 + pow(max(cs, 0.0), 120.0) * 0.22 + pow(max(cs, 0.0), 14.0) * sun_glow;
-	col += sun_color * (disc * 2.2 + halo) * sun_visible * smoothstep(-0.03, 0.01, y);
+	// The horizon brightens first around the rising or setting sun.
+	float solar_side = pow(max(cs, 0.0), 3.0);
+	col += dawn_light * (0.075 + 0.12 * solar_side) * exp(-abs(y) * 13.0);
+	col += sun_color * (disc * 1.8 + halo * 0.48) * sun_visible * smoothstep(-0.03, 0.01, y);
 	if (stars > 0.0 && y > 0.0) {
 		vec3 cell = floor(d * 420.0);
 		float star = step(0.9975, hash31(cell)) * hash31(cell + 3.1);
 		col += vec3(star) * stars * smoothstep(0.0, 0.2, y);
 	}
-	// A drifting horizontal layer, continuous across all camera headings. Broad soft banks read
-	// at pane size; three noise octaves avoid the cost of volumetrics in the browser renderer.
+	// Looking through a high veil and a lower, faster bank. Project onto a curved
+	// layer to compress the bases at the horizon without sampling through infinity.
 	if (y > 0.0 && cloud_cover > 0.0) {
-		// A curved distant layer avoids a hard projection clamp near the horizon, which repeats
-		// the same sample vertically and makes curtains. Haze merges the far banks into the sky.
-		vec2 p = d.xz / (y + 0.25) * 1.5 - cloud_wind * weather_time;
-		float field = cloud_field(p);
-		float threshold = mix(0.8, 0.22, cloud_cover);
-		float density = smoothstep(threshold - 0.05, threshold + 0.17, field);
-		density *= smoothstep(0.005, 0.07, y) * smoothstep(0.0, 0.06, cloud_cover);
-		float body = smoothstep(threshold - 0.03, threshold + 0.28, field);
-		float silver = pow(max(dot(d, s), 0.0), 12.0) * (1.0 - body) * sun_visible;
-		vec3 cloud = mix(cloud_shadow, cloud_light, 0.5 + body * (0.5 - rain_intensity * 0.2));
-		cloud += sun_color * silver * 0.05;
-		col = mix(col, cloud, density * 0.96);
+		vec2 ray = d.xz / (y + sqrt(y * y + 0.048));
+		vec2 drift = cloud_wind * weather_time;
+		vec2 p = ray * 4.8 - 2.4 * drift;
+		float high = cloud_noise(ray * vec2(2.5, 6.2) - drift * 0.6);
+		float veil = smoothstep(0.35, 0.86, high) * cloud_cover;
+		col = mix(col, cloud_light, veil * smoothstep(0.015, 0.13, y) * 0.37);
+		float field = cloud_field(p + 0.5 * high);
+		float cover = smoothstep(0.0, 0.18, cloud_cover);
+		float base = 0.755 - cloud_cover * 0.505;
+		float density = smoothstep(base - 0.04, base + 0.074, field);
+		density *= smoothstep(0.005, 0.084, y) * cover;
+		// Dense, rain-filled bases receive little light. The thin sunward edges
+		// and cloud gaps receive the same warm low sun as the water.
+		float depth = smoothstep(base, base + 0.23, field);
+		float rim = 1.0 - depth;
+		float light = clamp(0.65 + rim * 0.39 - 0.53 * cloud_cover + (high - 0.5) * 0.46 - rain_intensity * 0.24, 0.0, 1.0);
+		vec3 cloud = mix(cloud_shadow, cloud_light, light);
+		cloud += sun_color * rim * pow(max(cs, 0.0), 18.0) * 0.18 * sun_visible;
+		cloud += dawn_light * (0.035 + 0.20 * solar_side) * (0.45 + rim) * exp(-y * 4.0);
+		col = mix(col, cloud, density * 0.985);
 	}
 	COLOR = col;
 }

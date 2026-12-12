@@ -1,7 +1,7 @@
 {
   "id": "med_01_tartus",
   "name": "EASTERN MEDITERRANEAN: THE TARTUS LINE",
-  "description": "Mistral must reach a holding box south of Cyprus with the Charles de Gaulle group screening her, on a sea lane full of neutral traffic. The Russian Mediterranean squadron is at sea between you and the Syrian coast: the frigate Admiral Grigorovich with Kalibr, a Buyan-M, the Kilo Krasnodar, Su-34s and Su-35s at Khmeimim under an S-400 umbrella, and a Bastion battery above Tartus. Typhoons and a Poseidon fly from Akrotiri. Real geography and real platform families; the conflict, the deployment and the tactical situation are fiction. This operation reacts to what each side sees: raid timing, enemy readiness, contact reports and tasking change from one engagement to the next. Consult the operation sequence before deployment.",
+  "description": "Mistral must reach a holding box south of Cyprus with the Charles de Gaulle group screening her, on a sea lane full of neutral traffic. The Russian Mediterranean squadron is at sea between you and the Syrian coast: the frigate Admiral Grigorovich with Kalibr, a Buyan-M, the Kilo Krasnodar, Su-34s and Su-35s at Khmeimim under an S-400 umbrella, and a Bastion battery above Tartus. Typhoons and a Poseidon fly from Akrotiri.",
   "start_time_utc": "2027-10-06T04:10:00",
   "player_faction": "BLUE",
   "map": {
@@ -6760,7 +6760,7 @@
     "Suffren goes east first, to find Krasnodar before Krasnodar finds Mistral.",
     "The Bastion battery reaches 130 miles when it has a track. Stay outside its radar, or make sure nothing else is giving it one.",
     "Provence and Suffren carry MdCN. Once the battery shows itself on the plot it can be struck from far outside its reach, through the S-400.",
-    "F1 lists the operation sequence, live task progress and tasking updates. Contact reports go on the plot as wide datums to investigate; they are never firing solutions."
+    "Press F1 during play to review the operation sequence, task progress and changes to your orders."
   ],
   "setting_note": "A fictional October 2027 crisis. Real geography, real class and unit names; the deployment and the engagement are invented.",
   "objectives": {
@@ -6778,7 +6778,8 @@
         ],
         "radius_nm": 8,
         "text": "Mistral reached the holding box",
-        "phase_only": true
+        "phase_only": true,
+        "chart_label": "Mistral holding area"
       },
       {
         "id": "holding_box_handover",
@@ -6791,8 +6792,9 @@
           -33.0
         ],
         "radius_nm": 8,
-        "text": "Hold the required vessels in the destination box for five continuous minutes",
+        "text": "Keep FS Mistral inside the marked area for five continuous minutes",
         "phase_only": false,
+        "chart_label": "Mistral holding area",
         "seconds": 300,
         "after": [
           "holding_box"
@@ -6815,7 +6817,7 @@
     ]
   },
   "forces": "France/Italy/UK: 1 carrier (air group det), 1 amphibious ship, 1 destroyer, 1 frigate, 1 submarine, Akrotiri det  ·  Russia: 1 frigate, 1 missile corvette, 1 submarine, Khmeimim strike and patrol det, coastal battery and SAM site  ·  Neutral traffic",
-  "force_note": "Fictional operation. Modern US carriers carry 59 represented aircraft with a limited ready deck; 1990 carriers carry a 28-aircraft fleet-defence detachment with a four-aircraft A-6E Harpoon element, not a complete historical air wing. Other wings remain scenario detachments. Aircraft already carry their first load; each base has two additional wing reloads, shared by weapon type. Readiness, stores and all combat performance are game estimates.",
+  "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates.",
   "recognition_affiliations": {
     "BLUE": {
       "deu_uas_skeldar": "FRIENDLY",
@@ -6877,6 +6879,7 @@
       "deu_fsg_braunschweig": "FRIENDLY",
       "dnk_ffg_iver_huitfeldt": "FRIENDLY",
       "esp_lhd_juan_carlos_i": "FRIENDLY",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "FRIENDLY",
       "fra_ffg_fremm": "FRIENDLY",
       "fra_lhd_mistral": "FRIENDLY",
@@ -6974,6 +6977,7 @@
       "deu_fsg_braunschweig": "HOSTILE",
       "dnk_ffg_iver_huitfeldt": "HOSTILE",
       "esp_lhd_juan_carlos_i": "HOSTILE",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "HOSTILE",
       "fra_ffg_fremm": "HOSTILE",
       "fra_lhd_mistral": "HOSTILE",

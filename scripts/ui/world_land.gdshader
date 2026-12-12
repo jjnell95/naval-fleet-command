@@ -10,12 +10,13 @@ render_mode cull_back, depth_draw_opaque, diffuse_lambert, specular_schlick_ggx;
 
 uniform sampler2D height_tex : filter_linear, repeat_disable;  // L8: height_m = scale * v^2
 uniform sampler2D depth_tex : filter_linear, repeat_disable;   // L8: 0 is land
-uniform sampler2D near_mask : filter_linear, repeat_disable;   // coastline polygons, white on clear
+uniform sampler2D near_mask : filter_linear, repeat_disable;   // R: coastline coverage, G: island relief
 uniform sampler2D far_mask : filter_linear, repeat_disable;
 uniform sampler2D ramp_mask : filter_linear, repeat_disable;  // the same polygons, drawn coarse
 uniform vec2 height_size = vec2(1024.0);
 uniform vec2 uv_origin = vec2(0.5);      // raster uv at the grid centre
 uniform vec2 uv_per_m = vec2(0.0);       // raster uv per metre east (+x) and per metre south (+z)
+uniform vec2 centre_nm = vec2(0.0);
 uniform float near_half_m = 22224.0;
 uniform float far_half_m = 111120.0;
 uniform vec4 charted_m = vec4(-1e9, -1e9, 1e9, 1e9); // x0, z0, x1, z1: polygons inside, raster outside
@@ -23,7 +24,6 @@ uniform float use_polygons = 1.0;
 uniform float use_raster = 1.0;
 uniform float height_scale_m = 6000.0;
 uniform float base_m = 1.4;
-uniform float flat_m = 40.0;              // inland height where no raster covers the chart
 uniform float min_inland_m = 10.0;
 uniform vec3 col_beach : source_color = vec3(0.78, 0.70, 0.52);
 uniform vec3 col_low : source_color = vec3(0.70, 0.58, 0.40);
@@ -134,20 +134,33 @@ float land_mask(vec2 local) {
 
 // The same, widened: hills rise over the first quarter mile or so inland instead of from the
 // waterline. The ramp mask is the polygons drawn coarse, so one bilinear read is the blur.
-float inland(vec2 local) {
-	if (use_polygons > 0.5 && charted(local)) {
-		return smoothstep(0.5, 1.0, textureLod(ramp_mask, local / (2.0 * far_half_m) + 0.5, 0.0).r);
-	}
-	return use_raster > 0.5 ? smoothstep(0.5, 1.0, raster_land(local)) : 0.0;
-}
-
 float ground(vec2 local) {
-	float h = flat_m;
+	vec2 mask = textureLod(ramp_mask, local / (2.0 * far_half_m) + 0.5, 0.0).rg;
+	float coverage = mask.r;
+	float v = mask.g / max(coverage, 0.001);
 	if (use_raster > 0.5) {
-		float v = bicubic(height_tex, uv_origin + local * uv_per_m, height_size);
-		h = max(height_scale_m * v * v, min_inland_m);
+		v = bicubic(height_tex, uv_origin + local * uv_per_m, height_size);
+		if (use_polygons < 0.5 || !charted(local)) {
+			coverage = raster_land(local);
+		}
+	} else if (!charted(local)) {
+		return -2.0;
 	}
-	return base_m + h * inland(local);
+	float h = max(height_scale_m * v * v, min_inland_m);
+	if (use_raster < 0.5) {
+		// Match WorldLand.island_relief. Keep the ridge pattern fixed to the chart
+		// while the grid follows the observer. Leave low-lying islets flat.
+		vec2 p = centre_nm + local * vec2(1.0, -1.0) / 1852.0;
+		float ridge = 0.73 + 0.14 * sin(3.0 * p.x + 2.2 * p.y)
+			+ 0.09 * cos(5.1 * p.x - 3.8 * p.y) + 0.04 * sin(9.8 * p.x + 6.7 * p.y);
+		h *= mix(1.0, ridge, smoothstep(60.0, 185.0, h));
+		// Taper the last triangles below the waterline. Cutting through the
+		// middle of a raised triangle leaves daylight under steep cliffs.
+		coverage = min(coverage, polygon_land(local));
+		float foot = mix(-2.0, base_m, smoothstep(0.25, 0.5, coverage));
+		return foot + h * smoothstep(0.66, 1.0, coverage);
+	}
+	return base_m + h * smoothstep(0.5, 1.0, coverage);
 }
 
 void vertex() {
@@ -167,7 +180,7 @@ void vertex() {
 void fragment() {
 	vec2 local = v_local.xz;
 	float m = land_mask(local);
-	if (m < 0.5) {
+	if (m < 0.5 && (use_raster > 0.5 || v_height <= -1.95)) {
 		discard;
 	}
 	vec3 n_world = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);

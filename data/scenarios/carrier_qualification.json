@@ -1,7 +1,7 @@
 {
   "id": "carrier_qualification",
   "name": "CARRIER QUALIFICATION / AIR OPERATIONS",
-  "description": "A fictional allied aviation exercise off Bodo with no opposing force. Open AIR F3, choose a carrier or airfield, select an aircraft type and launch count, then Execute & Resume. Once airborne, reopen Air Operations, choose an airframe and LAND AT destination, and issue RETURN & LAND. Recover one aircraft aboard ship and one at Bodo. CATOBAR, STOVL, helicopter and runway aircraft have different basing limits. Advance time after issuing orders; landing is followed by a refuel/rearm cycle. Real geography and real platform families; the conflict, the deployment and the tactical situation are fiction.",
+  "description": "Charles de Gaulle and USS America are exercising off Bodø. Complete two landings, one at sea and one ashore. There is no opposition or deadline. After landing, each aircraft needs time to refuel and rearm before its next flight.",
   "start_time_utc": "2027-03-14T09:00:00",
   "player_faction": "BLUE",
   "map": {
@@ -13582,12 +13582,13 @@
   "duration_minutes": 15,
   "role": "Air operations officer",
   "learning": "Launching, routing and recovering aircraft to carriers and an airfield; deck cycles and turnaround",
-  "commander_intent": "Recover one aircraft aboard a ship and one at Bodo. Nothing will shoot at you; the deck cycle is the exercise.",
+  "commander_intent": "Recover one aircraft aboard a ship and one at Bodo training airfield.",
   "first_orders": [
-    "Open Air Operations (F3), pick Charles de Gaulle, a Rafale and a launch count, then Execute & Resume.",
-    "Once airborne, reopen Air Operations, select the airframe and a landing destination, then Return & Land.",
-    "Advance time. A recovered aircraft refuels and rearms before it can fly again."
+    "Open Air Operations (F3). On the Launch tab, choose Charles de Gaulle, select a Rafale M, set the quantity to 1 and press Launch.",
+    "Choose Bodo training airfield and launch one F-16C the same way. Close Air Operations and resume time if paused.",
+    "Once both are airborne, reopen F3. In Airborne & Recovery, select each aircraft, choose its original base under Land At and press Return & Land. Close the window and let time run until both land."
   ],
+  "setting_note": "A fictional training exercise off Bodø, Norway. The chart places the exercise airfield inland.",
   "objectives": {
     "text": "Complete a carrier landing and an airfield landing. Use AIR F3 to select aircraft and destinations.",
     "victory": [
@@ -13620,7 +13621,7 @@
       }
     ]
   },
-  "forces": "Allied exercise: CATOBAR carrier, STOVL assault ship, Horizon destroyer and friendly runway; mixed fighter, AEW, ASW and patrol detachments. No opposing force.",
+  "forces": "Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. You can launch aircraft from both flight decks and the airfield.",
   "force_note": "Fictional 2027 deployment; established platform fits. Reduced air detachments; no claim of actual readiness or deployment.",
   "operation_revision": 30,
   "collection": "exercises"

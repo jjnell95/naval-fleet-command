@@ -397,7 +397,7 @@ static func event_problem(sc: Dictionary) -> String:
 	var objective_ids := {}
 	var objectives: Dictionary = sc.get("objectives", {})
 	for d in objectives.get("victory", []) + objectives.get("loss", []):
-		objective_ids[str(d.get("id", ""))] = true
+		objective_ids[str(d.get("id", ""))] = d
 	var event_ids := {}
 	for i in raw.size():
 		var e: Dictionary = raw[i]
@@ -417,7 +417,7 @@ static func event_problem(sc: Dictionary) -> String:
 		for shape: Dictionary in shapes:
 			for d in (shape.get("objectives", {}) as Dictionary).get("add", []) + (shape.get("objectives", {}) as Dictionary).get("add_loss", []):
 				if typeof(d) == TYPE_DICTIONARY:
-					objective_ids[str(d.get("id", ""))] = true
+					objective_ids[str(d.get("id", ""))] = d
 	for i in raw.size():
 		var e: Dictionary = raw[i]
 		var id := str(e.get("id", str(i)))
@@ -510,6 +510,14 @@ static func _shape_problem(e: Dictionary, factions: Dictionary, sides: Dictionar
 	for id in update.get("complete", []) + update.get("remove", []) + (update.get("update", {}) as Dictionary).keys():
 		if not objective_ids.has(str(id)):
 			return "no objective '%s' to change" % id
+	for id in update.get("update", {}):
+		var patch: Variant = update.update[id]
+		if typeof(patch) != TYPE_DICTIONARY:
+			return "an objective update must be an object"
+		var revised: Dictionary = objective_ids[id].merged(patch, true)
+		var station_error := MissionObjective.station_problem(revised)
+		if station_error != "":
+			return station_error
 	if typeof(e.get("message", "")) != TYPE_STRING:
 		return "the message must be text"
 	if str(e.get("message", "")).contains("{pos") and (e.get("intel", []) as Array).is_empty():

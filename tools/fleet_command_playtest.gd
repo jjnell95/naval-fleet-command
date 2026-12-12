@@ -8,6 +8,10 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var path := "res://tools/flight_school_playtest_run.gd" if OS.get_cmdline_user_args().has("--flight-school-only") else "res://tools/fleet_command_playtest_run.gd"
+	if OS.get_cmdline_user_args().has("--storm-watch-only"):
+		path = "res://tools/storm_watch_playtest_run.gd"
+	if OS.get_cmdline_user_args().has("--battle-plans-only"):
+		path = "res://tools/battle_plans_playtest_run.gd"
 	var script: GDScript = load(path)
 	if script == null or not script.can_instantiate():
 		quit(1)

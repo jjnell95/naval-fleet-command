@@ -22,7 +22,7 @@ const RECENTRE_NM := 4.0
 const JUMP_NM := NEAR_HALF_NM  # a recentre further than this is a jump, not the focus sliding on
 const BASE_M := 1.4  # land at the waterline stands this far above still water
 const SHELF_M := BASE_M
-const FLAT_M := 40.0  # inland height where no raster covers the chart
+const FLAT_M := 40.0  # raster query fallback when there is no raster
 const MIN_INLAND_M := 10.0
 const HEIGHT_SCALE_M := 6000.0
 const RAMP_TEXEL_M := 2.0 * MESH_HALF_NM * 1852.0 / RAMP_PX
@@ -80,7 +80,6 @@ func build() -> void:
 	_material.set_shader_parameter("far_half_m", MESH_HALF_NM * WorldPresentation.NM_TO_M)
 	_material.set_shader_parameter("height_scale_m", HEIGHT_SCALE_M)
 	_material.set_shader_parameter("base_m", BASE_M)
-	_material.set_shader_parameter("flat_m", FLAT_M)
 	_material.set_shader_parameter("min_inland_m", MIN_INLAND_M)
 	_mesh = MeshInstance3D.new()
 	_mesh.name = "Ground"
@@ -158,7 +157,9 @@ func _rebuild_sources() -> void:
 	for child in _polygons.get_children():
 		_polygons.remove_child(child)
 		child.queue_free()
-	for l: Landmass in Terrain.landmasses:
+	# Draw the first island last, matching Terrain.land_at where polygons overlap.
+	for index in range(Terrain.landmasses.size() - 1, -1, -1):
+		var l: Landmass = Terrain.landmasses[index]
 		if not l.valid():
 			continue
 		# Drawn with north up by flipping the points, not the canvas: a mirrored canvas transform
@@ -169,7 +170,9 @@ func _rebuild_sources() -> void:
 			flipped[i] = Vector2(l.points[i].x, -l.points[i].y)
 		var poly := Polygon2D.new()
 		poly.polygon = flipped
-		poly.color = Color.WHITE
+		# Red is coastline coverage. Green holds island relief on charts without
+		# a raster. Square-root encoding gives finer height steps near sea level.
+		poly.color = Color(1.0, sqrt(clampf(l.elevation_m / HEIGHT_SCALE_M, 0.0, 1.0)), 0.0)
 		poly.antialiased = true
 		_polygons.add_child(poly)
 	_region = Bathymetry.region if Bathymetry.active else ""
@@ -260,6 +263,7 @@ func _land_near(centre: Vector2) -> bool:
 
 func _apply_centre(centre: Vector2) -> void:
 	_centre = centre
+	_material.set_shader_parameter("centre_nm", centre)
 	_mesh.visible = _present
 	if not _present:
 		return
@@ -350,16 +354,33 @@ func is_land(p: Vector2) -> bool:
 	return _hw > 0 and Bathymetry.active and Bathymetry.depth_at(p) == 0.0
 
 
+## Give the taller fictional islands a broken skyline. The same function in
+## world_land.gdshader puts sites and their foundations on this relief.
+static func island_relief(p: Vector2, h: float) -> float:
+	var ridge := 0.73 + 0.14 * sin(3.0 * p.x + 2.2 * p.y) + 0.09 * cos(5.1 * p.x - 3.8 * p.y) + 0.04 * sin(9.8 * p.x + 6.7 * p.y)
+	return h * lerpf(1.0, ridge, smoothstep(60.0, 185.0, h))
+
+
 ## Ground height at a chart position, 0 at sea. `inland_m` is the distance from the coast when
 ## the caller knows it (an installation); without it the height is the full inland height, which
 ## errs high, as a camera clearance should.
 func height_at(p: Vector2, inland_m := INF) -> float:
-	if not is_land(p):
-		return 0.0
+	var h: float
+	if _hw > 0:
+		if not is_land(p):
+			return 0.0
+		h = maxf(raster_height_m(p), MIN_INLAND_M)
+	else:
+		if charted.size.x > 0.0 and not charted.has_point(p):
+			return 0.0
+		var island := Terrain.land_at(p)
+		if island == null:
+			return 0.0
+		h = island_relief(p, clampf(island.elevation_m, MIN_INLAND_M, HEIGHT_SCALE_M))
 	var ramp := 1.0
 	if inland_m != INF:
-		ramp = smoothstep(0.5, 1.0, clampf(0.5 + inland_m / RAMP_TEXEL_M, 0.0, 1.0))
-	var h := maxf(raster_height_m(p), MIN_INLAND_M) if _hw > 0 else FLAT_M
+		var coverage := clampf(0.5 + inland_m / RAMP_TEXEL_M, 0.0, 1.0)
+		ramp = smoothstep(0.50 if _hw > 0 else 0.66, 1.0, coverage)
 	return BASE_M + h * ramp
 
 

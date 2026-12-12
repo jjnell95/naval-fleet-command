@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_flagship_meridian"
+display_name = "Meridian-class competition flagship"
+short_name = "Meridian"
+nation = "Exercise Fleet"
+category = "exercise flagship"
+domain = "surface"
+role = "Team command and helicopter support"
+recognition_note = "A long blue central bow runs well ahead of two narrow outriggers. The white bridge sweeps across all three hulls. Two landing circles sit side by side on the stern deck."
+service_note = "A fast command ship for the fleet trials. Meridian has room for two visiting helicopters and sails with an empty hangar unless aircraft are assigned in the editor."
+source_status = "FICTIONAL. Original competition vessel. Dimensions, handling and deck capacity are GAMEPLAY_ESTIMATE."
+length_m = 132.0
+draft_m = 4.7
+displacement_t = 5820.0
+max_speed_kn = 32.0
+cruise_speed_kn = 24.0
+turn_rate_deg_s = 1.95
+accel_kn_s = 0.21
+health = 100.0
+signature_factor = 1.2
+acoustic_signature = 0.34
+mast_height_m = 28.0
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 2
+aviation_facility = "helicopter"
+launch_spots = 2
+recovery_spots = 2
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

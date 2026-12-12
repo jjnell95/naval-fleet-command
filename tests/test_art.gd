@@ -142,3 +142,72 @@ func test_seahawk_and_tu142_cockpit_glazing_spans_both_sides_forward() -> void:
 		assert_true(glass.end.x > 3.0 and glass.position.z < 0.0 and glass.end.z > 0.0,
 				"%s has a glazed forward cockpit across both sides of the normalized model" % id)
 		model.free()
+
+
+func test_relief_fleet_shows_three_distinct_working_silhouettes() -> void:
+	var cutter := preload("res://assets/models/ex_cutter_breakwater.glb").instantiate()
+	var topsides := _material_bounds(cutter, "rescue_orange")
+	assert_true(topsides.size.x > 9.9, "Breakwater has high-visibility paint from bow to stern")
+	cutter.free()
+	var tug := preload("res://assets/models/ex_tug_tideway.glb").instantiate()
+	var gantry := _material_bounds(tug, "marking_yellow")
+	assert_true(gantry.position.x < -4.5 and gantry.size.y > 2.0, "Tideway has a high lifting frame over the transom")
+	tug.free()
+	var hospital := preload("res://assets/models/ex_hospital_solace.glb").instantiate()
+	var deck := _material_bounds(hospital, "flight_deck")
+	assert_true(deck.end.x < -2.5 and deck.size.z > 1.5, "Solace has a clear full-width aft landing platform")
+	hospital.free()
+
+
+func test_only_the_hospital_ship_in_the_relief_flotilla_accepts_a_visiting_helicopter() -> void:
+	var helicopter := DataDB.platform("usn_helo_mh60r")
+	var medical := DataDB.platform("ex_hospital_solace")
+	var cutter := DataDB.platform("ex_cutter_breakwater")
+	var tug := DataDB.platform("ex_tug_tideway")
+	assert_true(medical.can_operate(helicopter) and medical.aircraft_capacity == 1)
+	assert_true(not medical.can_operate(DataDB.platform("ex_air_swiftwing")))
+	assert_true(not cutter.can_operate(helicopter) and not tug.can_operate(helicopter))
+	assert_true(cutter.cruise_speed_kn > medical.cruise_speed_kn and medical.cruise_speed_kn > tug.cruise_speed_kn)
+	assert_true(tug.turn_rate_deg_s > cutter.turn_rate_deg_s and cutter.turn_rate_deg_s > medical.turn_rate_deg_s)
+	for ship: PlatformSpec in [medical, cutter, tug]:
+		assert_true(ship.domain == "surface" and ship.weapon_loadout.is_empty() and ship.default_air_wing.is_empty())
+
+
+func test_competition_hulls_have_distinct_decks_and_the_right_aircraft_limits() -> void:
+	var field := DataDB.platform("shore_air_station")
+	var carrier := DataDB.platform("usn_cvn_ford")
+	var flagship := DataDB.platform("ex_flagship_meridian")
+	var skiff := DataDB.platform("ex_skiff_raptor")
+	var jet := DataDB.platform("ex_air_comet")
+	var wing := DataDB.platform("ex_air_manta")
+	assert_true(field.can_operate(jet) and field.can_operate(wing))
+	assert_true(carrier.can_operate(wing) and not carrier.can_operate(jet))
+	assert_true(flagship.can_operate(DataDB.platform("usn_helo_mh60r")))
+	assert_true(not flagship.can_operate(wing) and not flagship.can_operate(jet))
+	assert_eq(flagship.aircraft_capacity, 2)
+	assert_eq(flagship.launch_capacity(), 2)
+	assert_eq(skiff.flight_facility(), "none")
+	assert_true(skiff.cruise_speed_kn > flagship.cruise_speed_kn and jet.cruise_speed_kn > wing.cruise_speed_kn)
+	for entry: PlatformSpec in [flagship, skiff, jet, wing]:
+		assert_true(entry.weapon_loadout.is_empty() and entry.default_air_wing.is_empty())
+	var meridian := preload("res://assets/models/ex_flagship_meridian.glb").instantiate()
+	var pad := _material_bounds(meridian, "flight_deck")
+	assert_true(pad.size.z > pad.size.x and pad.end.x < 0, "two landing circles share the broad stern")
+	meridian.free()
+	var raptor := preload("res://assets/models/ex_skiff_raptor.glb").instantiate()
+	var jets := _material_bounds(raptor, "titanium")
+	assert_true(jets.position.x < -4.8 and jets.size.z > 3, "separate waterjets on the two skiff hulls")
+	raptor.free()
+
+
+func test_competition_aircraft_keep_their_silhouettes_in_the_viewer() -> void:
+	var manta := preload("res://assets/models/ex_air_manta.glb").instantiate()
+	var tips := _material_bounds(manta, "marking_yellow")
+	assert_true(tips.size.z > 9.9 and tips.size.x < 5.0, "Manta is normalised by wingspan")
+	manta.free()
+	var comet := preload("res://assets/models/ex_air_comet.glb").instantiate()
+	var canopy := _material_bounds(comet, "canopy_gold")
+	var lamps := _material_bounds(comet, "signal_amber")
+	assert_true(canopy.size.x > 3 and canopy.end.y > 0, "the aerobatic jet has a long, raised canopy")
+	assert_true(lamps.position.x > 0 and lamps.size.z > 8.9, "the forward-swept wing extends past the midpoint")
+	comet.free()

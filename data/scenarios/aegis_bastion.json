@@ -1,7 +1,7 @@
 {
   "id": "aegis_bastion",
   "name": "NORTH CAPE — BALLISTIC MISSILE DEFENCE",
-  "description": "A fictional mixed missile raid threatens the carrier and replenishment ship north of the North Cape. A Flight III destroyer and a legacy BMD cruiser provide the principal defensive layers. Preserve the protected ships for four hours. Interception and flight profiles are game abstractions; interceptor suitability still matters. Real geography and real platform families; the conflict, the deployment and the tactical situation are fiction. This operation reacts to what each side sees: raid timing, enemy readiness, contact reports and tasking change from one engagement to the next. Consult the operation sequence before deployment.",
+  "description": "A fictional mixed missile raid threatens the carrier and replenishment ship north of the North Cape. A Flight III destroyer and a legacy BMD cruiser provide the principal defensive layers. Preserve the protected ships for four hours. Interception and flight profiles are game abstractions; interceptor suitability still matters.",
   "start_time_utc": "2027-03-19T11:05:00",
   "player_faction": "BLUE",
   "map": {
@@ -22118,7 +22118,7 @@
     "Jack H. Lucas and Gettysburg are the ballistic-missile defence layer. Station them between the group and the Kola.",
     "Launch the Hawkeyes early so the Kinzhal carriers are seen before they release.",
     "The Kilo is inside the screen. The Seahawks hunt her while the Aegis ships look up.",
-    "F1 lists the operation sequence, live task progress and tasking updates. Contact reports go on the plot as wide datums to investigate; they are never firing solutions."
+    "Press F1 during play to review the operation sequence, task progress and changes to your orders."
   ],
   "objectives": {
     "text": "Put Jack H. Lucas and Gettysburg between the group and the Kola and get airborne warning up. Keep the carrier and Maud farther back. Ballistic and low-altitude threats require different interceptors. The second Kinzhal element comes when Monchegorsk is ready, sooner if its ships are hit or its picture finds the carrier. Complete the four-hour watch and recover an aircraft. Launch reserve sections as the ready deck empties.",
@@ -22151,7 +22151,7 @@
     ]
   },
   "forces": "NATO: 1 carrier (fictional 59-aircraft wing), 1 BMD cruiser, 2 destroyers, 1 frigate, 1 replenishment ship, 1 submarine  ·  Russia: 1 frigate, 1 corvette, 1 submarine, Monchegorsk fighter regiment",
-  "force_note": "Fictional operation. Modern US carriers carry 59 represented aircraft with a limited ready deck; 1990 carriers carry a 28-aircraft fleet-defence detachment with a four-aircraft A-6E Harpoon element, not a complete historical air wing. Other wings remain scenario detachments. Aircraft already carry their first load; each base has two additional wing reloads, shared by weapon type. Readiness, stores and all combat performance are game estimates.",
+  "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates. USS Dwight D. Eisenhower (CVN 69) carries 59 aircraft. Some begin in reserve.",
   "recognition_affiliations": {
     "BLUE": {
       "deu_uas_skeldar": "FRIENDLY",
@@ -22213,6 +22213,7 @@
       "deu_fsg_braunschweig": "FRIENDLY",
       "dnk_ffg_iver_huitfeldt": "FRIENDLY",
       "esp_lhd_juan_carlos_i": "FRIENDLY",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "FRIENDLY",
       "fra_ffg_fremm": "FRIENDLY",
       "fra_lhd_mistral": "FRIENDLY",
@@ -22310,6 +22311,7 @@
       "deu_fsg_braunschweig": "HOSTILE",
       "dnk_ffg_iver_huitfeldt": "HOSTILE",
       "esp_lhd_juan_carlos_i": "HOSTILE",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "HOSTILE",
       "fra_ffg_fremm": "HOSTILE",
       "fra_lhd_mistral": "HOSTILE",

@@ -17,6 +17,9 @@ const LABEL_TRIES := 3
 var scenario: Dictionary = {}
 var _font: Font
 var _coasts: Array = []
+## Only enabled on an author's freshly generated draft. The operations
+## desk and all briefings keep the own-side preview.
+var author_view := false
 
 
 func _ready() -> void:
@@ -85,7 +88,8 @@ func _draw() -> void:
 			var op := mid + Vector2((float(oc[0]) - center.x) * ppn, -(float(oc[1]) - center.y) * ppn)
 			draw_arc(op, float(o.get("radius_nm", 5.0)) * ppn, 0.0, TAU, 40, Color.WHITE, 1.0, true)
 	for unit: Dictionary in layout["force"]:
-		MapSymbols.draw_symbol(self, unit["point"], TacticalMap.COL_FRIENDLY, MapSymbols.Frame.FRIENDLY, unit["domain"], unit["heading"], true, unit["glyph"], _font, SYMBOL_SCALE)
+		var rival := bool(unit["rival"])
+		MapSymbols.draw_symbol(self, unit["point"], TacticalMap.COL_HOSTILE if rival else TacticalMap.COL_FRIENDLY, MapSymbols.Frame.HOSTILE if rival else MapSymbols.Frame.FRIENDLY, unit["domain"], unit["heading"], true, unit["glyph"], _font, SYMBOL_SCALE)
 	_text(Vector2(size.x - 20, 22), "N", 12, Color.WHITE)
 	draw_line(Vector2(size.x - 16, 42), Vector2(size.x - 16, 28), Color.WHITE, 1.5, true)
 	draw_line(Vector2(size.x - 16, 28), Vector2(size.x - 20, 34), Color.WHITE, 1.5, true)
@@ -99,7 +103,7 @@ func _draw() -> void:
 	# Short training shelves can reduce the pane to 160 px. Keep the legend clear of the ruler.
 	var legend_y := size.y - 11 if size.x >= 200.0 else 18.0
 	var legend_x := size.x - 77 if size.x >= 200.0 else 10.0
-	_text(Vector2(legend_x, legend_y), "OWN FORCE", 10, TacticalMap.COL_FRIENDLY)
+	_text(Vector2(legend_x, legend_y), "BOTH SIDES" if author_view else "OWN FORCE", 10, TacticalMap.COL_FRIENDLY)
 	UITheme.draw_bevel_frame(self, Rect2(Vector2.ZERO, size))
 
 
@@ -127,13 +131,14 @@ func label_layout() -> Dictionary:
 			var op := mid + Vector2((float(oc[0]) - center.x) * ppn, -(float(oc[1]) - center.y) * ppn)
 			occupied.append(Rect2(op, Vector2.ZERO).grow(float(o.get("radius_nm", 5.0)) * ppn))
 	for ud in scenario.get("units", []):
-		if ud.get("faction", "BLUE") != player or not ud.has("position_nm"):
+		var rival: bool = ud.get("faction", "BLUE") != player
+		if (rival and not author_view) or not ud.has("position_nm"):
 			continue
 		var p: Array = ud["position_nm"]
 		var sp := mid + Vector2((float(p[0]) - center.x) * ppn, -(float(p[1]) - center.y) * ppn)
 		var spec := DataDB.platform(ud.get("platform", ""))
 		out["force"].append({"point": sp, "domain": spec.domain if spec != null else "surface",
-			"heading": float(ud.get("heading_deg", 0.0)),
+			"heading": float(ud.get("heading_deg", 0.0)), "rival": rival,
 			"glyph": MapSymbols.category_glyph(spec.category, spec.domain) if spec != null else ""})
 		var symbol := Rect2(sp - Vector2.ONE * SYMBOL_CLEAR_PX, Vector2.ONE * SYMBOL_CLEAR_PX * 2.0)
 		out["symbols"].append(symbol)

@@ -474,3 +474,7 @@ No source was consulted. A radar's detection range goes as the fourth root of it
 ## Flight School exercise equipment
 
 The Swiftwing, Petrel, Kestrel Bay, Lantern, Signal Dart, Beacon Burst and Prism Guard are original fictional designs. Their silhouettes, capacities and game effects were authored for the Kite Sound flight exercise. The first-hit survival rule and turnaround repairs are game-balance choices.
+
+## Storm Watch and fleet competitions
+
+Bell Sound, Glass Atoll and Lumen Strait are invented settings. The Breakwater cutter, Tideway tug, Solace hospital ship, Meridian flagship, Raptor skiff, Comet and Manta aircraft are original designs. Their dimensions, draft, speeds and capabilities are authored game values. The competitions use area scoring. The rescue represents passenger recovery, transfer and securing a tow with timed station work.

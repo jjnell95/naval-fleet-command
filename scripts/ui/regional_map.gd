@@ -24,7 +24,7 @@ const MAX_COVERAGE := 16
 ## so the magenta rectangle always sits inside it: the regional display is the wider picture.
 const THEATRE_MARGIN := 1.8
 const VIEW_MARGIN := 1.15
-const MIN_EXTENT_NM := 240.0
+const MIN_EXTENT_NM := 1.0  # harbour exercises can occupy only a few nautical miles
 const MAX_EXTENT_NM := 2400.0
 
 var map: TacticalMap
@@ -36,6 +36,7 @@ var _land: ChartLand
 var _press_position := Vector2.INF
 var _dragging := false
 var _extent := 0.0  # eased toward wanted_extent_nm(), so zooming the chart does not jolt the pane
+var _terrain_generation := -1
 var _layer_view: Array = []
 var _points := PackedVector2Array()
 var _colors := PackedColorArray()
@@ -69,6 +70,11 @@ func _sync_visibility() -> void:
 
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
+	# A new chart can exchange a whole ocean for one harbour. Start at its own
+	# scale immediately, then keep easing as the player zooms within the mission.
+	if _terrain_generation != Terrain.generation:
+		_terrain_generation = Terrain.generation
+		_extent = 0.0
 	# Keep the grabbed point under the pointer until release, even at the edge of the theatre.
 	if _press_position == Vector2.INF or _extent <= 0.0:
 		var wanted := wanted_extent_nm()

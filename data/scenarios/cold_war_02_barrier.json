@@ -14,10 +14,10 @@
     "Select Dallas to view its local sonar picture. Keep it slow and passive; build a solution before committing a Mk 48.",
     "Launch a Spruance SH-60B up the transit lanes north-east of the barrier and drop sonobuoys. It has no dipping sonar.",
     "Use Keflavik's P-3C to extend the search. Protect Spruance and prevent the submarine reaching the southern gate.",
-    "F1 lists the operation sequence, live task progress and tasking updates. Contact reports go on the plot as wide datums to investigate; they are never firing solutions."
+    "Press F1 during play to review the operation sequence, task progress and changes to your orders."
   ],
   "historical_note": "Alternate history, 1990. Real geography and period platform families; the conflict, deployments and named civilian traffic are fictional. See the period notes in the platform library.",
-  "description": "16 September 1990, Iceland-Faroe Ridge. An unidentified Soviet Victor III is attempting an Atlantic breakout down one of the lanes across the ridge's southern flank. USS Dallas and USS Spruance hold a barrier more than twenty miles wide, with a P-3C detachment at Keflavik. The boat is somewhere up the lanes, beyond either ship's hearing. A seasonal acoustic layer complicates the search; below-layer listening and deliberate localization matter more than speed. This is a submarine search, not a radar duel. This operation reacts to what each side sees: raid timing, enemy readiness, contact reports and tasking change from one engagement to the next. Consult the operation sequence before deployment.",
+  "description": "16 September 1990, Iceland-Faroe Ridge. An unidentified Soviet Victor III is attempting an Atlantic breakout down one of the lanes across the ridge's southern flank. USS Dallas and USS Spruance hold a barrier more than twenty miles wide, with a P-3C detachment at Keflavik. The boat is somewhere up the lanes, beyond either ship's hearing. A seasonal acoustic layer complicates the search; below-layer listening and deliberate localization matter more than speed. This is a submarine search, not a radar duel.",
   "start_time_utc": "1990-09-16T01:10:00",
   "player_faction": "BLUE",
   "neutral_factions": [
@@ -374,7 +374,7 @@
     }
   ],
   "victory_mode": "any",
-  "force_note": "Fictional operation. Modern US carriers carry 59 represented aircraft with a limited ready deck; 1990 carriers carry a 28-aircraft fleet-defence detachment with a four-aircraft A-6E Harpoon element, not a complete historical air wing. Other wings remain scenario detachments. Aircraft already carry their first load; each base has two additional wing reloads, shared by weapon type. Readiness, stores and all combat performance are game estimates.",
+  "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates.",
   "objectives": {
     "text": "Put Dallas and the helicopters across the likely lanes. A loud Spruance can turn the boat from a transit into an attack. Fixed-array cues arrive as wide datums. Use passive bearings and spaced sonobuoys; a bearing or a cue is not a torpedo solution. Stop the Victor III or maintain the barrier until the watch ends; a breakout still means defeat, and there may be more than one boat.",
     "victory": [
@@ -23232,6 +23232,7 @@
       "deu_fsg_braunschweig": "FRIENDLY",
       "dnk_ffg_iver_huitfeldt": "FRIENDLY",
       "esp_lhd_juan_carlos_i": "FRIENDLY",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "FRIENDLY",
       "fra_ffg_fremm": "FRIENDLY",
       "fra_lhd_mistral": "FRIENDLY",
@@ -23314,6 +23315,7 @@
       "deu_fsg_braunschweig": "HOSTILE",
       "dnk_ffg_iver_huitfeldt": "HOSTILE",
       "esp_lhd_juan_carlos_i": "HOSTILE",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "HOSTILE",
       "fra_ffg_fremm": "HOSTILE",
       "fra_lhd_mistral": "HOSTILE",

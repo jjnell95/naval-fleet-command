@@ -14,10 +14,10 @@
     "Select Elrod and inspect the track list; keep its air-search radar radiating.",
     "Keep Nicholas between the convoy and the eastern threat axis; identify contacts before a Harpoon salvo.",
     "MV North Star already steers for the handover box at 14 kn. Keep it alive; use time compression between contacts.",
-    "F1 lists the operation sequence, live task progress and tasking updates. Contact reports go on the plot as wide datums to investigate; they are never firing solutions."
+    "Press F1 during play to review the operation sequence, task progress and changes to your orders."
   ],
   "historical_note": "Alternate history, 1990. Real geography and period platform families; the conflict, deployments and named civilian traffic are fictional. See the period notes in the platform library.",
-  "description": "14 September 1990, northern North Sea. A Soviet missile corvette has slipped past the outer screen. Two long-hull Perry frigates cover one final reinforcement ship on the leg toward Norway. A neutral merchant crosses the operating area. The corvette has six heavy anti-ship missiles; your Mk 13 launchers share their magazines between Standard and Harpoon. This operation reacts to what each side sees: raid timing, enemy readiness, contact reports and tasking change from one engagement to the next. Consult the operation sequence before deployment.",
+  "description": "14 September 1990, northern North Sea. A Soviet missile corvette has slipped past the outer screen. Two long-hull Perry frigates cover one final reinforcement ship on the leg toward Norway. A neutral merchant crosses the operating area. The corvette has six heavy anti-ship missiles; your Mk 13 launchers share their magazines between Standard and Harpoon.",
   "start_time_utc": "1990-09-14T05:30:00",
   "player_faction": "BLUE",
   "neutral_factions": [
@@ -343,7 +343,7 @@
     }
   ],
   "victory_mode": "all",
-  "force_note": "Fictional operation. Modern US carriers carry 59 represented aircraft with a limited ready deck; 1990 carriers carry a 28-aircraft fleet-defence detachment with a four-aircraft A-6E Harpoon element, not a complete historical air wing. Other wings remain scenario detachments. Aircraft already carry their first load; each base has two additional wing reloads, shared by weapon type. Readiness, stores and all combat performance are game estimates.",
+  "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates.",
   "objectives": {
     "text": "Decide where the frigates go: both close around North Star, or Elrod and its Seahawk ahead to find the corvette while Nicholas stays with the cargo. Classify every surface contact before firing. Coastal radar reports arrive as wide datums, not solutions, and not every contact on this route is hostile. Keep the shared Mk 13 magazines for missile defence. Escort North Star into the handover box, then hold her there for five minutes. Watch for a change of box.",
     "victory": [
@@ -360,12 +360,13 @@
         ],
         "radius_nm": 3,
         "count": 1,
-        "phase_only": true
+        "phase_only": true,
+        "chart_label": "North Star handover"
       },
       {
         "id": "handover_handover",
         "type": "hold_area",
-        "text": "Hold the required vessels in the destination box for five continuous minutes",
+        "text": "Keep MV North Star inside the marked area for five continuous minutes",
         "callsigns": [
           "MV North Star"
         ],
@@ -376,6 +377,7 @@
         "radius_nm": 3,
         "count": 1,
         "phase_only": false,
+        "chart_label": "North Star handover",
         "seconds": 300,
         "after": [
           "handover"
@@ -10175,6 +10177,7 @@
       "deu_fsg_braunschweig": "FRIENDLY",
       "dnk_ffg_iver_huitfeldt": "FRIENDLY",
       "esp_lhd_juan_carlos_i": "FRIENDLY",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "FRIENDLY",
       "fra_ffg_fremm": "FRIENDLY",
       "fra_lhd_mistral": "FRIENDLY",
@@ -10257,6 +10260,7 @@
       "deu_fsg_braunschweig": "HOSTILE",
       "dnk_ffg_iver_huitfeldt": "HOSTILE",
       "esp_lhd_juan_carlos_i": "HOSTILE",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "HOSTILE",
       "fra_ffg_fremm": "HOSTILE",
       "fra_lhd_mistral": "HOSTILE",

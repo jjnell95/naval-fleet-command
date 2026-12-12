@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_hospital_solace"
+display_name = "Solace-class hospital ship"
+short_name = "Solace hospital ship"
+nation = "Exercise Fleet"
+category = "hospital ship"
+domain = "surface"
+role = "Medical support and helicopter reception"
+recognition_note = "A sea-blue band wraps the tall white wards beneath a projecting bridge. Six enclosed launches flank the upper deck. A single circular landing mark fills the stern platform."
+service_note = "One visiting helicopter can operate from the aft deck. The ship carries no aircraft by default. Start turns early and leave room for the long hull to slow at a stop."
+source_status = "FICTIONAL. Original exercise vessel. Deck capacity, dimensions and performance values are GAMEPLAY_ESTIMATE."
+length_m = 164.0
+draft_m = 6.6
+displacement_t = 16100.0
+max_speed_kn = 22.0
+cruise_speed_kn = 16.0
+turn_rate_deg_s = 1.3
+accel_kn_s = 0.105
+health = 138.0
+signature_factor = 1.45
+acoustic_signature = 0.35
+mast_height_m = 38.0
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 1
+aviation_facility = "helicopter"
+launch_spots = 1
+recovery_spots = 1
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

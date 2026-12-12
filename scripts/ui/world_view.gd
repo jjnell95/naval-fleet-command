@@ -495,6 +495,7 @@ func _process(delta: float) -> void:
 	var unix := float(SimClock.start_unix_time if SimClock.start_unix_time > 0 else _default_unix) + SimClock.sim_time + sun_offset_s
 	_update_sun(unix, chart)
 	_scene.update(delta, _entries, subject_key if subject_key != "" else _focus_key)
+	_scene.update_liferafts(simulation.mission_manager)
 	for e: Dictionary in _scene.take_events():
 		_witnessed(e["kind"], e["at"], e.get("key", ""), e)
 	_update_camera(delta)

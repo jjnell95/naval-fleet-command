@@ -16,7 +16,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SEQUENCE = ["build_scenarios.py", "build_northern_passage.py", "build_cold_war.py", "build_theatres.py",
-            "operation_design.py", "build_command_training.py"]
+            "operation_design.py", "build_command_training.py", "build_fleet_battles.py"]
 
 
 def main():

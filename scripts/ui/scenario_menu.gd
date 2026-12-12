@@ -8,6 +8,8 @@ extends PanelContainer
 signal scenario_chosen(path: String)
 signal dismissed()
 signal editor_requested()
+signal edit_copy_requested(path: String)
+signal battle_plans_requested()
 signal library_requested()
 signal saves_requested()
 ## The commander chose a preset or changed one option in the GAMEPLAY row; Main applies and saves
@@ -29,6 +31,12 @@ var _preview: ScenarioPreview
 var _play: Button
 var _close: Button
 var _saves: Button
+var _new_battle: Button
+var _edit_copy: Button
+var _search: LineEdit
+var _year: OptionButton
+var _difficulty: OptionButton
+var _reset: Button
 ## Beside ACCEPT, why it cannot be pressed; empty while it can.
 var _play_reason: Label
 ## The GAMEPLAY summary's width on a wide and a compact desk, and the lines it may take.
@@ -40,6 +48,11 @@ const MAP_MIN_SIDE := 180.0
 const MAP_MIN_SIDE_COMPACT := 160.0
 
 var _entries: Array = []
+## Filters narrow these indexed summaries without rescanning the library or rebuilding
+## the campaign sequence on each keystroke.
+var _shelf_entries: Array = []
+var _log: Dictionary = {}
+var _campaign_progress := ""
 var _all_entries: Array = []
 ## The shelf on view. The authored operations are the front door, as the mission list was in
 ## the late-1990s fleet-command games; the player's own missions have their own shelf.
@@ -185,7 +198,13 @@ func _ready() -> void:
 	var filter_row := HBoxContainer.new()
 	filter_row.add_theme_constant_override("separation", 10)
 	v.add_child(filter_row)
-	for entry in [["operations", "OPERATIONS", "Seven authored operations, one 2027 operation in each of four theatres and three from 1990, with stars for difficulty and your best result"], ["campaigns", "CAMPAIGNS", "The same operations as two campaigns, 1990 and 2027, taken in order: win each at 60% or better to open the next"], ["training", "TRAINING", "Flight School, Northern Passage, Carrier Qualification and two guided command exercises"], ["custom", "MY MISSIONS", "Missions you built or imported"]]:
+	for entry in [
+		["operations", "OPERATIONS", "Individual operations from the 2027 and 1990 campaigns"],
+		["battles", "BATTLES", "Standalone scenarios with their own objectives and difficulty ratings"],
+		["campaigns", "CAMPAIGNS", "Win each operation at 60% or better to open the next one"],
+		["training", "TRAINING", "Storm Watch, Flight School, Northern Passage, Carrier Qualification and two guided command exercises"],
+		["custom", "MY MISSIONS", "Missions you built, copied or imported"],
+	]:
 		var key: String = entry[0]
 		var button := _button(entry[1])
 		button.theme_type_variation = "MenuBigButton"
@@ -207,11 +226,38 @@ func _ready() -> void:
 	_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_top.add_child(_left)
 	var list_head := HBoxContainer.new()
+	list_head.add_theme_constant_override("separation", 6)
 	_left.add_child(list_head)
 	_list_caption = UITheme.caption("Operations")
-	_list_caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	list_head.add_child(_list_caption)
-	_count = _label("", 12, UITheme.MENU_INK)
+	_search = LineEdit.new()
+	_search.placeholder_text = "Name or theatre"
+	_search.accessibility_name = "Find missions on this shelf"
+	_search.tooltip_text = "Search this shelf by mission name, theatre or campaign. Enter moves to the results."
+	_search.clear_button_enabled = true
+	_search.add_theme_font_size_override("font_size", 12)
+	_search.custom_minimum_size.x = 140
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search.text_changed.connect(func(_value: String) -> void: _filter_shelf())
+	_search.text_submitted.connect(func(_value: String) -> void:
+		if not _entries.is_empty():
+			_list.grab_focus())
+	list_head.add_child(_search)
+	_year = _filter_picker("Mission year", 106)
+	_difficulty = _filter_picker("Difficulty", 146)
+	list_head.add_child(_year)
+	list_head.add_child(_difficulty)
+	_reset = _button("RESET")
+	_reset.custom_minimum_size = Vector2(62, 26)
+	_reset.add_theme_font_size_override("font_size", 12)
+	_reset.tooltip_text = "Clear this shelf's search, year and difficulty"
+	_reset.pressed.connect(func() -> void:
+		_clear_filters()
+		_filter_shelf()
+		_search.grab_focus())
+	list_head.add_child(_reset)
+	_count = _label("", 11, UITheme.MENU_INK)
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	list_head.add_child(_count)
 	_list = RowList.new()
@@ -277,12 +323,23 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)
 	v.add_child(buttons)
+	_new_battle = _button("NEW BATTLE")
+	_new_battle.theme_type_variation = "MenuBigButton"
+	_new_battle.add_theme_font_size_override("font_size", 18)
+	_new_battle.tooltip_text = "Set up a new battle to play or edit"
+	_new_battle.pressed.connect(func() -> void: battle_plans_requested.emit())
+	buttons.add_child(_new_battle)
 	var edit := _button("BUILD A FLEET / EDIT MISSION")
 	edit.theme_type_variation = "MenuBigButton"
 	edit.add_theme_font_size_override("font_size", 18)
 	edit.tooltip_text = "Build or modify a mission  [Ctrl+E]"
 	edit.pressed.connect(func() -> void: editor_requested.emit())
 	buttons.add_child(edit)
+	_edit_copy = _button("EDIT COPY")
+	_edit_copy.theme_type_variation = "MenuBigButton"
+	_edit_copy.add_theme_font_size_override("font_size", 18)
+	_edit_copy.pressed.connect(_on_edit_copy)
+	buttons.add_child(_edit_copy)
 	var library := _button("REFERENCE")
 	library.theme_type_variation = "MenuBigButton"
 	library.add_theme_font_size_override("font_size", 18)
@@ -331,13 +388,18 @@ func _apply_layout() -> void:
 	if _margin == null:
 		return
 	var viewport_size := get_viewport_rect().size
-	var compact := viewport_size.x < 1300.0 or viewport_size.y < 850.0
+	var compact := viewport_size.x < 1400.0 or viewport_size.y < 850.0
 	var side := 24 if compact else maxi(int((viewport_size.x - 1320.0) * 0.5), 40)
 	var edge := 16 if compact else 26
 	for key in ["left", "right"]:
 		_margin.add_theme_constant_override("margin_" + key, side)
 	for key in ["top", "bottom"]:
 		_margin.add_theme_constant_override("margin_" + key, edge)
+	# At 125% the gameplay summary can wrap. Keep the orders readable below the list.
+	_intro.custom_minimum_size.y = 36 if compact else 44
+	_campaign_1990.custom_minimum_size.y = _intro.custom_minimum_size.y
+	for button: Button in _filters.values():
+		button.custom_minimum_size.y = _intro.custom_minimum_size.y
 	_map_side = 200.0 if compact else 262.0
 	_map_min_side = MAP_MIN_SIDE_COMPACT if compact else MAP_MIN_SIDE
 	_fit_list()
@@ -375,7 +437,7 @@ func _fit_list() -> void:
 ## coming back from it, the desk opens on the shelf that holds it. Otherwise the front door
 ## stays the authored operations.
 func refresh(current_path := "", played := false) -> void:
-	_all_entries = ScenarioIndex.list_all()
+	_all_entries = ScenarioIndex.menu_entries()
 	if current_path != "" and not _initial_refresh:
 		for entry: Dictionary in _all_entries:
 			if entry["path"] == current_path:
@@ -383,7 +445,7 @@ func refresh(current_path := "", played := false) -> void:
 				# one moves the desk only once it was actually commanded.
 				var in_campaign: bool = not entry["custom"] and not CampaignBook.find(str(entry["id"])).is_empty()
 				var keep_campaigns: bool = _era == "campaigns" and in_campaign
-				if _era in ["operations", "training", "custom", "campaigns"] and (played or entry["custom"]) and not keep_campaigns:
+				if _filters.has(_era) and (played or entry["custom"]) and not keep_campaigns:
 					_era = shelf_for(entry)
 				break
 	_initial_refresh = false
@@ -490,11 +552,14 @@ func show_saved(path: String) -> void:
 	_populate(path)
 
 
-## Which of the three front shelves an entry lives on.
+## Editing a copy never promotes a user file into a shipped collection.
 static func shelf_for(entry: Dictionary) -> String:
 	if entry["custom"]:
 		return "custom"
-	return "training" if str(entry.get("collection", "operations")) == "exercises" else "operations"
+	match str(entry.get("collection", "operations")):
+		"exercises": return "training"
+		"battles": return "battles"
+	return "operations"
 
 
 func _set_era(era: String) -> void:
@@ -503,48 +568,115 @@ func _set_era(era: String) -> void:
 
 
 func _populate(current_path := "") -> void:
-	_entries.clear()
-	_list.clear_rows()
+	_shelf_entries.clear()
+	_new_battle.visible = _era in ["battles", "custom"]
 	for key: String in _filters:
 		var button: Button = _filters[key]
 		button.set_pressed_no_signal(key == _era)
 	_list_caption.text = _filters[_era].text if _filters.has(_era) else "OPERATIONS"
-	var log := CommanderLog.load_all()
-	_refresh_campaign_button(log)
+	_log = CommanderLog.load_all()
+	_refresh_campaign_button(_log)
 	if _era == "campaigns":
-		_entries = _campaign_entries(log)
+		_shelf_entries = _campaign_entries(_log)
+		var parts := PackedStringArray()
+		for c: Dictionary in CampaignBook.load_all():
+			var done := CampaignBook.progress(c, _log)
+			parts.append("%s  %d OF %d WON" % [str(c.get("short_name", c.get("name", ""))), int(done["won"]), int(done["total"])])
+		_campaign_progress = " · ".join(parts)
 	for entry: Dictionary in ([] if _era == "campaigns" else _all_entries):
-		if _era == "custom":
-			if not entry["custom"]:
-				continue
-		elif _era in ["operations", "training"]:
-			if entry["custom"] or shelf_for(entry) != _era:
+		if _filters.has(_era):
+			if shelf_for(entry) != _era:
 				continue
 		elif _era == "templates":
 			if entry["custom"]:
 				continue
 		elif _era == "modern":
-			if _is_cold_war(entry) or entry["custom"]:
+			if _is_cold_war(entry) or entry["custom"] or shelf_for(entry) == "battles":
 				continue
 		elif _era != "all" and (entry["custom"] or _shelf_of(entry) != _era):
 			continue
-		_entries.append(entry)
-	if _era == "operations":
+		_shelf_entries.append(entry)
+	if _era == "custom":
+		# A copied mission can inherit a source's order. Keep the player's own titles
+		# together, including numbered versions such as Exercise 2 and Exercise 10.
+		_shelf_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return str(a["name"]).naturalnocasecmp_to(str(b["name"])) < 0)
+	elif _era == "operations":
 		# The contemporary operations first, as the headlines of the day; the 1990 pack after.
-		_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		_shelf_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			if int(a["year"]) != int(b["year"]):
 				return int(a["year"]) > int(b["year"])
 			return int(a["order"]) < int(b["order"]))
+	_fill_picker(_year, "year", "Any year")
+	_fill_picker(_difficulty, "difficulty", "Any difficulty")
+	_clear_filters()
+	_filter_shelf(current_path, true)
+
+
+func _filter_picker(title: String, width: int) -> OptionButton:
+	var picker := OptionButton.new()
+	picker.accessibility_name = title
+	picker.tooltip_text = title
+	picker.focus_mode = Control.FOCUS_ALL
+	picker.custom_minimum_size.x = width
+	picker.fit_to_longest_item = false
+	picker.clip_text = true
+	picker.add_theme_font_size_override("font_size", 12)
+	picker.item_selected.connect(func(_index: int) -> void: _filter_shelf())
+	return picker
+
+
+func _fill_picker(picker: OptionButton, key: String, title: String) -> void:
+	var values := []
+	for entry: Dictionary in _shelf_entries:
+		var value: Variant = entry[key]
+		if not values.has(value):
+			values.append(value)
+	if key == "year":
+		values.sort()
+		values.reverse()
+	else:
+		values.sort_custom(func(a: String, b: String) -> bool: return stars(a).length() < stars(b).length())
+	picker.clear()
+	if values.size() != 1:
+		picker.add_item(title)
+	for value in values:
+		picker.add_item("Undated" if key == "year" and value == 0 else str(value))
+		picker.set_item_metadata(picker.item_count - 1, value)
+	picker.disabled = values.size() <= 1
+
+
+func _clear_filters() -> void:
+	_search.text = ""
+	_year.select(0)
+	_difficulty.select(0)
+
+
+func _filter_shelf(current_path := "", fresh := false) -> void:
+	var previous := _selected_path() if not fresh else ""
+	var terms := _search.text.to_lower().split(" ", false)
+	var filtered := not terms.is_empty() or _year.selected > 0 or _difficulty.selected > 0
+	_reset.disabled = not filtered
+	_entries.clear()
+	_list.clear_rows()
+	for entry: Dictionary in _shelf_entries:
+		if _year.selected > 0 and entry["year"] != _year.get_selected_metadata():
+			continue
+		if _difficulty.selected > 0 and entry["difficulty"] != _difficulty.get_selected_metadata():
+			continue
+		if not terms.is_empty() and not _matches_search(entry, terms):
+			continue
+		_entries.append(entry)
 	var selected := -1
 	var remembered := -1
 	var first_open := -1
 	for i in _entries.size():
 		var e: Dictionary = _entries[i]
-		var period := "CUSTOM" if e["custom"] else (str(e["year"]) if int(e["year"]) > 0 else "MODERN")
+		var period := str(e["year"]) if int(e["year"]) > 0 else "UNDATED"
 		var mission_name := str(e["name"]).replace(" — ", " / ")
-		if not e["custom"] and str(e.get("theatre", "")) != "" and not mission_name.to_upper().contains(str(e["theatre"]).to_upper()):
+		if str(e.get("theatre", "")) != "" and not mission_name.to_upper().contains(str(e["theatre"]).to_upper()):
 			mission_name += "  ·  " + str(e["theatre"])
-		var record = log.get(str(e["id"]), {})
+		var record = _log.get(str(e["id"]), {})
 		if typeof(record) == TYPE_DICTIONARY and not record.is_empty():
 			period = "%d%%" % int(record.get("best_percent", 0))
 		if e.has("campaign_state"):
@@ -561,30 +693,46 @@ func _populate(current_path := "") -> void:
 			remembered = i
 		if first_open < 0 and e.get("campaign_state") == CampaignBook.OPEN:
 			first_open = i
-	_count.text = "%d OPERATIONS  /  %s" % [_entries.size(), SHELF_NAMES.get(_era, "ALL ERAS + CUSTOM")]
-	if _era == "campaigns":
-		var parts := PackedStringArray()
-		for c: Dictionary in CampaignBook.load_all():
-			var done := CampaignBook.progress(c, log)
-			parts.append("%s  %d OF %d WON" % [str(c.get("short_name", c.get("name", ""))), int(done["won"]), int(done["total"])])
-		_count.text = "   ·   ".join(parts)
+	_count.text = "%d OF %d" % [_entries.size(), _shelf_entries.size()] if filtered else "%d MISSION%s" % [_entries.size(), "" if _entries.size() == 1 else "S"]
+	if _era == "campaigns" and not filtered:
+		_count.text = _campaign_progress
 	_fit_list()
-	_set_play(not _entries.is_empty(), "" if not _entries.is_empty() else "NO MISSION ON THIS SHELF")
 	if not _entries.is_empty():
 		if selected < 0:
 			selected = remembered if remembered >= 0 else maxi(first_open, 0)
 		_list.select(selected)
 		_list.ensure_current_is_visible()
-		_on_selected(selected)
+		# Don't re-read the scenario JSON and triangulate the coast on each keystroke.
+		if previous != str(_entries[selected]["path"]):
+			_on_selected(selected)
 	else:
-		_mission_title.text = "CREATE YOUR FIRST MISSION"
-		_mission_meta.text = "Choose BUILD A FLEET / EDIT MISSION to begin."
+		_set_play(false, "NO MATCHES" if filtered else "NO MISSION ON THIS SHELF")
+		if filtered:
+			_mission_title.text = "NO MATCHING MISSIONS"
+			_mission_meta.text = "Change the search or choose RESET to see this shelf again."
+			_detail.text = ""
+		elif _era == "custom":
+			_mission_title.text = "CREATE YOUR FIRST MISSION"
+			_mission_meta.text = "Choose NEW BATTLE for a quick setup or BUILD A FLEET / EDIT MISSION for the full editor."
+			_detail.text = "To start from an existing mission, select it on another shelf and choose EDIT COPY. Save your draft in the editor to list it here."
+		else:
+			_mission_title.text = "NO MISSIONS ON THIS SHELF"
+			_mission_meta.text = "Choose another shelf."
+			_detail.text = ""
 		_intent.text = ""
-		_detail.text = "Generate both fleets from a seed, then edit platforms, weapons, air wings, routes, objectives and reinforcement waves. Saved missions appear here. Optional templates are available on the other shelf."
 		_preview.set_scenario({})
 		_portrait.spec_override = null
 		_rail.visible = false
 		_ship_caption.text = ""
+
+
+static func _matches_search(entry: Dictionary, terms: PackedStringArray) -> bool:
+	# A chart's fallback region is not necessarily the mission's actual theatre.
+	var words := ("%s %s %s" % [entry["name"], entry["theatre"], entry.get("campaign_name", "")]).to_lower()
+	for term in terms:
+		if not words.contains(term):
+			return false
+	return true
 
 
 ## The campaign shelf: every campaign's operations in order, each a copy of its desk entry with
@@ -652,11 +800,10 @@ static func _is_cold_war(entry: Dictionary) -> bool:
 	return int(entry.get("year", 0)) == 1990
 
 
-const SHELF_NAMES := {"operations": "2027, THEN 1990", "campaigns": "IN ORDER", "training": "TRAINING & SHORT ENGAGEMENTS", "custom": "YOUR MISSIONS", "templates": "EVERY AUTHORED MISSION", "cold_war": "1990", "atlantic": "NORTH ATLANTIC 2027", "pacific": "WESTERN PACIFIC 2027", "gulf_med": "GULF & MEDITERRANEAN 2027", "modern": "CONTEMPORARY", "exercises": "TRAINING & SHORT ENGAGEMENTS"}
-
-
 ## Which shelf a built-in operation sits on: the 1990 pack, or a modern theatre by chart region.
 static func _shelf_of(entry: Dictionary) -> String:
+	if entry.get("collection") == "battles":
+		return "battles"
 	if entry.get("collection", "operations") == "exercises":
 		return "exercises"
 	if _is_cold_war(entry):
@@ -780,6 +927,8 @@ func _on_selected(i: int) -> void:
 ## ACCEPT on or off, and when off, the reason shown beside it and in its tooltip.
 func _set_play(enabled: bool, reason: String) -> void:
 	_play.disabled = not enabled
+	_edit_copy.disabled = not enabled
+	_edit_copy.tooltip_text = "Open a separate draft in the mission editor. The original stays unchanged." if enabled else reason
 	_play_reason.text = reason
 	_play.tooltip_text = "Read the briefing for the selected operation  [Enter]" if enabled else reason
 
@@ -792,14 +941,28 @@ static func locked_reason(e: Dictionary) -> String:
 	return "LOCKED: WIN %s AT %d%% FIRST" % [previous.to_upper(), int(e.get("campaign_gate", 60))]
 
 
-func _on_play() -> void:
+func _selected_path(require_unlocked := false) -> String:
 	var selected := _list.get_selected_items()
 	if selected.is_empty() or selected[0] >= _entries.size():
-		return
-	if str(_entries[selected[0]].get("campaign_state", "")) == CampaignBook.LOCKED:
+		return ""
+	if require_unlocked and _entries[selected[0]].get("campaign_state") == CampaignBook.LOCKED:
+		return ""
+	return str(_entries[selected[0]]["path"])
+
+
+func _on_edit_copy() -> void:
+	var path := _selected_path(true)
+	if path != "" and not _edit_copy.disabled:
+		SoundFx.play("click")
+		edit_copy_requested.emit(path)
+
+
+func _on_play() -> void:
+	var path := _selected_path(true)
+	if path == "" or _play.disabled:
 		return
 	SoundFx.play("click")
-	scenario_chosen.emit(_entries[selected[0]]["path"])
+	scenario_chosen.emit(path)
 
 
 static func _safe(value: String) -> String:

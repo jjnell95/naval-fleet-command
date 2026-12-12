@@ -653,21 +653,26 @@ def enhance(d):
         original = [o for o in original if o['type'] == 'time_elapsed']
         d['victory_mode'] = 'all'
     d['objectives']['victory'] = original
-    # Arrival is followed by a real on-station task, not a drive-through victory.
+    # Arrival and the following hold share a chart label, even if a tasking update moves the box.
+    handovers = {
+        'cold_war_01_convoy': ('North Star handover', 'MV North Star'),
+        'gulf_01_hormuz': ('Tanker handover', 'at least two tankers'),
+        'med_01_tartus': ('Mistral holding area', 'FS Mistral'),
+    }
     for o in list(original):
         if o['type'] == 'reach_area':
             o['phase_only'] = True
+            o['chart_label'], vessels = handovers.get(sid, ('Handover', 'the required vessels'))
             hold = deepcopy(o)
             hold.update(id=o['id']+'_handover', type='hold_area', seconds=300, phase_only=False,
-                        after=[o['id']], text='Hold the required vessels in the destination box for five continuous minutes')
+                        after=[o['id']], text=f'Keep {vessels} inside the marked area for five continuous minutes')
             d['objectives']['victory'].append(hold)
     if sid in RECOVER:
         d['objectives']['victory'].append(dict(id='recover_air_plan', type='aircraft_recovered', faction='BLUE',
             count=1, text='Recover at least one aircraft after a sortie'))
     d['objectives']['text'] = ' '.join(task for _, task in PLANS[sid])
     d['commander_intent'] = PLANS[sid][-1][1]
-    d['first_orders'].append('F1 lists the operation sequence, live task progress and tasking updates. Contact reports go on the '
-                             'plot as wide datums to investigate; they are never firing solutions.')
+    d['first_orders'].append('Press F1 during play to review the operation sequence, task progress and changes to your orders.')
     for host in d['units']:
         host['aviation_reload_cycles'] = 2
         if host['faction'] == 'BLUE' and host['platform'] in ('usn_cvn_nimitz', 'usn_cvn_ford'):
@@ -719,13 +724,13 @@ def enhance(d):
         d['forces'] = d['forces'].replace('F-14A+, E-2C, S-3A', 'F-14A+, E-2C, A-6E, S-3A').replace('2 Backfire-C', 'Backfire-C raid elements')
         d['first_orders'][-2] = ('Reserve SM-2 for leakers and recall aircraft before fuel exhaustion. The Intruders can strike Slava '
                                  'from outside her SA-N-6 once she is located and classified; that is a bonus, not the task.')
-    d['force_note'] = ('Fictional operation. Modern US carriers carry 59 represented aircraft with a limited ready deck; '
-                       '1990 carriers carry a 28-aircraft fleet-defence detachment with a four-aircraft A-6E Harpoon element, '
-                       'not a complete historical air wing. '
-                       'Other wings remain scenario detachments. Aircraft already carry their first load; each base has two additional '
-                       'wing reloads, shared by weapon type. Readiness, stores and all combat performance are game estimates.')
-    d['description'] += (' This operation reacts to what each side sees: raid timing, enemy readiness, contact reports and '
-                         'tasking change from one engagement to the next. Consult the operation sequence before deployment.')
+    d['force_note'] = ('This operation uses real geography and fictional deployments. '
+                       'Readiness, stores and performance are game estimates.')
+    for host in d['units']:
+        if host['faction'] == 'BLUE' and host['platform'] in ('cw90_nimitz', 'usn_cvn_nimitz', 'usn_cvn_ford'):
+            count = sum(section['count'] for section in host['air_wing'])
+            d['force_note'] += f" {host['callsign']} carries {count} aircraft. Some begin in reserve."
+            break
     return d
 
 

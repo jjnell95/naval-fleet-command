@@ -385,6 +385,16 @@
     "triangles": 1424
   },
   {
+    "id": "ex_air_comet",
+    "kind": "platform",
+    "triangles": 5032
+  },
+  {
+    "id": "ex_air_manta",
+    "kind": "platform",
+    "triangles": 5616
+  },
+  {
     "id": "ex_air_petrel",
     "kind": "platform",
     "triangles": 5940
@@ -400,9 +410,24 @@
     "triangles": 920
   },
   {
+    "id": "ex_cutter_breakwater",
+    "kind": "platform",
+    "triangles": 8888
+  },
+  {
     "id": "ex_ferry_kestrel_bay",
     "kind": "platform",
     "triangles": 6224
+  },
+  {
+    "id": "ex_flagship_meridian",
+    "kind": "platform",
+    "triangles": 14504
+  },
+  {
+    "id": "ex_hospital_solace",
+    "kind": "platform",
+    "triangles": 15180
   },
   {
     "id": "ex_prism_guard",
@@ -415,9 +440,19 @@
     "triangles": 984
   },
   {
+    "id": "ex_skiff_raptor",
+    "kind": "platform",
+    "triangles": 4100
+  },
+  {
     "id": "ex_tender_lantern",
     "kind": "platform",
     "triangles": 5500
+  },
+  {
+    "id": "ex_tug_tideway",
+    "kind": "platform",
+    "triangles": 9084
   },
   {
     "id": "f21_torpedo",

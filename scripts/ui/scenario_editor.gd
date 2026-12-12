@@ -5,11 +5,13 @@ extends PanelContainer
 ## Produces the same JSON the built-in missions use, so anything the loader accepts can be built.
 
 signal play_requested(path: String)
+signal battle_plans_requested()
 signal closed()
 
 enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
 
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
+const RadioEditor := preload("res://scripts/ui/scenario_radio.gd")
 const EMPTY_PALETTE_HINT := "No platforms match. Change the search or equipment era to place a unit."
 const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft"]
 const OBJECTIVE_TYPES := ["time_elapsed", "force_destroyed", "reach_area", "hold_area", "aircraft_recovered"]
@@ -36,9 +38,25 @@ var _name: LineEdit
 var _description: TextEdit
 var _extent: SpinBox
 var _sea: SpinBox
+var _weather_button: Button
+var _weather: VBoxContainer
+var _start_hour: SpinBox
+var _start_minute: SpinBox
+var _sunlight: Label
+var _wind_speed: SpinBox
+var _wind_from: SpinBox
+var _visibility: SpinBox
+var _cloud_cover: SpinBox
+var _rain: SpinBox
 var _layer: SpinBox
 var _cz: SpinBox
 var _minutes: SpinBox
+var _hold_seconds: SpinBox
+var _limit_speed: CheckBox
+var _hold_speed: SpinBox
+var _contest: CheckBox
+var _advantage: SpinBox
+var _task_properties: VBoxContainer
 var _objective_kind: OptionButton
 var _objective_text: LineEdit
 var _unit_box: VBoxContainer
@@ -66,6 +84,7 @@ var _palette_search: LineEdit
 var _palette_era: OptionButton
 var _place_count: SpinBox
 var _roster_popup: PopupPanel
+var _radio_popup: RadioEditor
 var _roster_search: LineEdit
 var _roster_units: ItemList
 var _roster_count: Label
@@ -131,7 +150,9 @@ func _ready() -> void:
 	tools.add_theme_constant_override("separation", 6)
 	v.add_child(tools)
 	_button(tools, "FLEET BUILDER", _open_recipe)
+	_button(tools, "BATTLE PLANS", battle_plans_requested.emit).name = "BattlePlans"
 	_button(tools, "UNIT ROSTER", _open_roster)
+	_button(tools, "RADIO", func() -> void: _radio_popup.open_for(scenario)).tooltip_text = "Add radio messages by time or completed task."
 	_button(tools, "NEW", _ask_new)
 	_button(tools, "UNDO", undo)
 	_button(tools, "REDO", redo)
@@ -230,23 +251,18 @@ func _ready() -> void:
 	_description.placeholder_text = "Situation and intent, shown in the briefing"
 	_description.text_changed.connect(func() -> void: scenario["description"] = _description.text)
 	props.add_child(_description)
-	_extent = _spin(props, "Chart width (nm)", 40, 1200, 10, func(v: float) -> void:
+	_extent = _spin(props, "Chart width (nm)", 1, 1200, 1, func(v: float) -> void:
 		scenario["map"]["extent_nm"] = v
 		_chart.queue_redraw())
-	_sea = _spin(props, "Sea state (0 calm – 6 high)", 0, 6, 1, func(v: float) -> void: scenario["environment"]["sea_state"] = int(v))
-	# The water column. A layer hides a boat below it from hull sonars; convergence zones need a
-	# charted deep basin as well as a range here. Zero turns either off.
-	_layer = _spin(props, "Thermal layer depth (m, 0 none)", 0, 600, 10, func(v: float) -> void:
-		scenario["environment"]["layer_depth_m"] = int(v)
-		if v > 0.0 and float(scenario["environment"].get("layer_strength", 0.0)) <= 0.0:
-			scenario["environment"]["layer_strength"] = 0.7)
-	_cz = _spin(props, "Convergence zone range (nm, 0 none)", 0, 40, 1, func(v: float) -> void: scenario["environment"]["cz_range_nm"] = int(v))
+	_sea = _spin(props, "Sea state (0 calm – 6 high)", 0, 6, 1, func(v: float) -> void: _edit_weather("sea_state", int(v)))
+	_build_weather(props)
 	_section(props, "OBJECTIVE")
 	_tasks = ItemList.new()
 	_tasks.custom_minimum_size.y = 90
 	_tasks.item_selected.connect(func(i: int) -> void:
 		_task_index = i
-		_sync_task())
+		_sync_task()
+		_chart.queue_redraw())
 	props.add_child(_tasks)
 	var tasks_row := HBoxContainer.new()
 	props.add_child(tasks_row)
@@ -259,38 +275,10 @@ func _ready() -> void:
 		if not _syncing:
 			scenario["victory_mode"] = "all" if i == 0 else "any")
 	props.add_child(_victory_mode)
-	_objective_kind = OptionButton.new()
-	_objective_kind.focus_mode = Control.FOCUS_ALL
-	for k in OBJECTIVE_KINDS:
-		_objective_kind.add_item(k)
-	_objective_kind.item_selected.connect(func(_i: int) -> void: _apply_objective())
-	props.add_child(_objective_kind)
-	_minutes = _spin(props, "Minutes to hold", 5, 240, 5, func(v: float) -> void: _edit_task_field("seconds", int(v) * 60))
-	_scope = OptionButton.new()
-	_scope.item_selected.connect(func(i: int) -> void: _edit_task_field("callsigns", [_scope.get_item_text(i)] if i > 0 else []))
-	props.add_child(_scope)
-	_objective_radius = _spin(props, "Area radius (nm)", 0.1, 100, 0.01, func(v: float) -> void: _edit_task_field("radius_nm", v))
-	# Fine steps keep authored sub-mile areas such as 0.65 nm; the arrows move half a mile.
-	_objective_radius.custom_arrow_step = 0.5
-	_area_label = LineEdit.new()
-	_area_label.placeholder_text = "Area name on chart"
-	_area_label.tooltip_text = "Name this area on the editor and command charts."
-	_area_label.max_length = 48
-	_area_label.text_submitted.connect(func(_text: String) -> void: _area_label.release_focus())
-	_area_label.focus_exited.connect(func() -> void:
-		if _area_label.visible:
-			_edit_task_field("chart_label", _area_label.text.strip_edges()))
-	props.add_child(_area_label)
-	_objective_count = _spin(props, "Platforms / sorties required", 1, 96, 1, func(v: float) -> void: _edit_task_field("count", int(v)))
-	_max_opponents = _spin(props, "Opponents allowed to remain", 0, 300, 1, func(v: float) -> void: _edit_task_field("max_alive", int(v)))
-	_max_opponents.allow_greater = true
-	_sequence = CheckBox.new()
-	_sequence.text = "After the preceding task"
-	_sequence.toggled.connect(func(on: bool) -> void:
-		if not _syncing and _task_index > 0:
-			var previous: Dictionary = scenario["objectives"]["victory"][_task_index - 1]
-			_edit_task_field("after", [previous["id"]] if on else []))
-	props.add_child(_sequence)
+	_task_properties = VBoxContainer.new()
+	_task_properties.add_theme_constant_override("separation", 5)
+	props.add_child(_task_properties)
+	_build_task_properties(_task_properties)
 	_objective_text = _line(props, "Mission statement", func(t: String) -> void: scenario["objectives"]["text"] = t)
 	var area_hint := Label.new()
 	area_hint.text = "Choose AREA and click the chart to position a reach or hold task. Tick PROTECT on a unit to make its loss end the mission."
@@ -415,6 +403,9 @@ func _ready() -> void:
 	add_child(_json_popup)
 	_build_recipe_popup()
 	_build_roster_popup()
+	_radio_popup = RadioEditor.new()
+	_radio_popup.changing.connect(_checkpoint)
+	add_child(_radio_popup)
 
 	_fill_palette()
 	new_scenario()
@@ -435,6 +426,166 @@ func _button(parent: Node, text: String, on_pressed: Callable) -> Button:
 	b.pressed.connect(on_pressed)
 	parent.add_child(b)
 	return b
+
+
+func _build_weather(props: VBoxContainer) -> void:
+	_weather_button = _button(props, "WEATHER & TIME", func() -> void:
+		_weather.visible = _weather_button.button_pressed)
+	_weather_button.toggle_mode = true
+	_weather_button.tooltip_text = "Set the start time, wind, visibility, clouds, rain and water conditions."
+	_weather = VBoxContainer.new()
+	_weather.hide()
+	props.add_child(_weather)
+	var clock := HBoxContainer.new()
+	_weather.add_child(clock)
+	_start_hour = _spin(clock, "UTC hour", 0, 23, 1, func(_v: float) -> void: _edit_time())
+	_start_minute = _spin(clock, "Minute", 0, 59, 1, func(_v: float) -> void: _edit_time())
+	for spin in [_start_hour, _start_minute]:
+		spin.custom_minimum_size.x = 70
+		spin.get_parent().size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_sunlight = Label.new()
+	_sunlight.theme_type_variation = "DimLabel"
+	_weather.add_child(_sunlight)
+	_wind_speed = _spin(_weather, "Wind (kt)", 0, 120, 1, func(v: float) -> void: _edit_weather("wind_kn", v))
+	_wind_from = _spin(_weather, "Wind from (° true)", 0, 359, 1, func(v: float) -> void: _edit_weather("wind_from_deg", v))
+	_visibility = _spin(_weather, "Visibility (nm)", 0.1, 100, 0.1, func(v: float) -> void: _edit_weather("visibility_nm", v))
+	_visibility.custom_arrow_step = 1.0
+	_cloud_cover = _spin(_weather, "Cloud cover (%)", 0, 100, 1, func(v: float) -> void: _edit_weather("cloud_cover", v / 100.0))
+	_rain = _spin(_weather, "Rain intensity (%)", 0, 100, 1, func(v: float) -> void: _edit_weather("rain_intensity", v / 100.0))
+	_cloud_cover.custom_arrow_step = 5
+	_rain.custom_arrow_step = 5
+	_layer = _spin(_weather, "Thermal layer depth (m, 0 none)", 0, 600, 1, func(v: float) -> void: _edit_weather("layer_depth_m", int(v)))
+	_layer.custom_arrow_step = 10
+	_cz = _spin(_weather, "Convergence zone (nm, 0 none)", 0, 40, 1, func(v: float) -> void: _edit_weather("cz_range_nm", int(v)))
+
+
+func _edit_weather(field: String, value: Variant) -> void:
+	var env: Dictionary = scenario.environment
+	if env.get(field) == value:
+		return
+	_checkpoint()
+	env[field] = value
+	if field == "layer_depth_m" and value > 0 and float(env.get("layer_strength", 0.0)) <= 0.0:
+		env["layer_strength"] = 0.7
+	if field == "sea_state" and not env.has("wind_kn"):
+		_wind_speed.set_value_no_signal(8 + 4 * value)
+	_chart.queue_redraw()
+
+
+func _edit_time() -> void:
+	# Preserve the authored date, seconds and UTC suffix when editing hours or minutes.
+	var stamp := str(scenario.get("start_time_utc", ""))
+	if stamp.length() < 16:
+		stamp = "%04d-06-01T06:00:00" % int(scenario.get("year", 2027))
+	_checkpoint()
+	scenario["start_time_utc"] = stamp.left(11) + "%02d:%02d" % [int(_start_hour.value), int(_start_minute.value)] + stamp.substr(16)
+	_sync_sunlight()
+
+
+func _sync_sunlight() -> void:
+	var stamp := str(scenario.get("start_time_utc", ""))
+	var known := stamp.length() >= 16 and stamp[4] == "-" and stamp[7] == "-" and stamp[13] == ":"
+	_start_hour.set_value_no_signal(int(stamp.substr(11, 2)) if known else 6)
+	_start_minute.set_value_no_signal(int(stamp.substr(14, 2)) if known else 0)
+	_weather_button.text = "WEATHER & TIME  ·  %s UTC" % stamp.substr(11, 5) if known else "WEATHER & TIME"
+	if not known:
+		_sunlight.text = "Choose a start time to preview daylight"
+		return
+	var chart: Dictionary = scenario.map
+	var ll := WorldPresentation.latlon_of(_pair(chart.get("center_nm", [0, 0])), chart)
+	var sun := WorldPresentation.sun_angles(ScenarioLoader.start_unix_time(scenario), ll.x, ll.y)
+	var light := "Daylight" if sun.x >= 0 else ("Twilight" if sun.x >= -6 else "Night")
+	_sunlight.text = "%s  ·  %s  ·  Sun %+.1f°" % [stamp.left(10), light, sun.x]
+
+
+func _build_task_properties(props: VBoxContainer) -> void:
+	_objective_kind = OptionButton.new()
+	_objective_kind.focus_mode = Control.FOCUS_ALL
+	for k in OBJECTIVE_KINDS:
+		_objective_kind.add_item(k)
+	_objective_kind.item_selected.connect(func(_i: int) -> void: _apply_objective())
+	props.add_child(_objective_kind)
+	_minutes = _spin(props, "Minutes to survive", 1, 240, 1, func(v: float) -> void: _edit_task_field("seconds", int(v) * 60))
+	_minutes.custom_arrow_step = 5
+	# Short docking tasks need seconds. A disabled limit means any speed, while
+	# a limit of zero requires the ship to come to a complete stop.
+	_hold_seconds = _spin(props, "Hold for (seconds)", 1, 14400, 1, func(v: float) -> void: _edit_task_field("seconds", int(v)))
+	_hold_seconds.custom_arrow_step = 15
+	_hold_seconds.allow_greater = true
+	var speed_row := HBoxContainer.new()
+	props.add_child(speed_row)
+	_limit_speed = CheckBox.new()
+	_limit_speed.text = "Limit speed (kt)"
+	_limit_speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_limit_speed.tooltip_text = "Exceeding the limit restarts the hold. Use 0 for a full stop or uncheck for any speed."
+	speed_row.add_child(_limit_speed)
+	_hold_speed = SpinBox.new()
+	_hold_speed.custom_minimum_size.x = 92
+	_hold_speed.step = 0.1
+	_hold_speed.custom_arrow_step = 0.5
+	_hold_speed.allow_greater = true
+	_hold_speed.tooltip_text = _limit_speed.tooltip_text
+	_hold_speed.accessibility_name = "Maximum speed in knots while holding"
+	_hold_speed.value_changed.connect(func(v: float) -> void:
+		if _limit_speed.button_pressed:
+			_edit_task_field("max_speed_kn", v))
+	_limit_speed.toggled.connect(func(on: bool) -> void:
+		_hold_speed.editable = on
+		_edit_task_field("max_speed_kn", _hold_speed.value if on else null))
+	speed_row.add_child(_hold_speed)
+	_contest = CheckBox.new()
+	_contest.tooltip_text = "Ships and airborne aircraft count. A short lead or tie pauses the timer. Falling behind resets it."
+	_contest.toggled.connect(_toggle_contest)
+	props.add_child(_contest)
+	_advantage = _spin(props, "Minimum lead (units)", 1, ScenarioWorkshop.MAX_AUTHORED_UNITS, 1, func(v: float) -> void:
+		_edit_task_field("advantage", int(v)))
+	_scope = OptionButton.new()
+	_scope.item_selected.connect(func(i: int) -> void: _edit_task_field("callsigns", [_scope.get_item_text(i)] if i > 0 else []))
+	props.add_child(_scope)
+	_objective_radius = _spin(props, "Area radius (nm)", 0.1, 100, 0.01, func(v: float) -> void: _edit_task_field("radius_nm", v))
+	# Fine steps keep authored sub-mile areas such as 0.65 nm; the arrows move half a mile.
+	_objective_radius.custom_arrow_step = 0.5
+	_area_label = LineEdit.new()
+	_area_label.placeholder_text = "Area name on chart"
+	_area_label.tooltip_text = "Name this area on the editor and command charts."
+	_area_label.max_length = 48
+	_area_label.text_submitted.connect(func(_text: String) -> void: _area_label.release_focus())
+	_area_label.focus_exited.connect(func() -> void:
+		if _area_label.visible:
+			_edit_task_field("chart_label", _area_label.text.strip_edges()))
+	props.add_child(_area_label)
+	_objective_count = _spin(props, "Platforms / sorties required", 1, 96, 1, func(v: float) -> void: _edit_task_field("count", int(v)))
+	_max_opponents = _spin(props, "Opponents allowed to remain", 0, 300, 1, func(v: float) -> void: _edit_task_field("max_alive", int(v)))
+	_max_opponents.allow_greater = true
+	_sequence = CheckBox.new()
+	_sequence.text = "After the preceding task"
+	_sequence.toggled.connect(func(on: bool) -> void:
+		if not _syncing and _task_index > 0:
+			var previous: Dictionary = scenario["objectives"]["victory"][_task_index - 1]
+			_edit_task_field("after", [previous["id"]] if on else [])
+			_sync_task())
+	props.add_child(_sequence)
+
+
+func _toggle_contest(enabled: bool) -> void:
+	if _syncing:
+		return
+	_checkpoint()
+	var task: Dictionary = scenario.objectives.victory[_task_index]
+	if enabled:
+		task["opposed_by"] = _opponent(task)
+	else:
+		task.erase("opposed_by")
+		task.erase("advantage")
+	_sync_task()
+	_chart.queue_redraw()
+
+
+func _opponent(task: Dictionary) -> String:
+	var owner := str(task.get("faction", ""))
+	if owner.is_empty():
+		owner = str(scenario.get("player_faction", "BLUE"))
+	return "BLUE" if owner == "RED" else "RED"
 
 
 func _section(parent: Node, text: String) -> void:
@@ -655,6 +806,13 @@ func _sync_from_model() -> void:
 	_description.text = str(scenario.get("description", ""))
 	_extent.value = float(scenario["map"].get("extent_nm", 160))
 	_sea.value = int(scenario["environment"].get("sea_state", 0))
+	var env: Dictionary = scenario.environment
+	_wind_speed.value = float(env.get("wind_kn", 8 + 4 * _sea.value))
+	_wind_from.value = fposmod(float(env.get("wind_from_deg", TacticalMap.DEFAULT_WIND_FROM_DEG)), 360.0)
+	_visibility.value = WorldPresentation.visibility_nm(env)
+	_cloud_cover.value = float(env.get("cloud_cover", 0.28)) * 100
+	_rain.value = float(env.get("rain_intensity", 0)) * 100
+	_sync_sunlight()
 	_layer.value = int(scenario["environment"].get("layer_depth_m", 0))
 	_cz.value = int(scenario["environment"].get("cz_range_nm", 0))
 	_objective_text.text = str(scenario["objectives"].get("text", ""))
@@ -682,7 +840,7 @@ func _edit_task_field(field: String, value: Variant) -> void:
 	elif field == "seconds" and task.get("type") == "time_elapsed":
 		if task.get("text") == "Survive for %d minutes" % int(float(task.get("seconds", 0)) / 60):
 			task["text"] = "Survive for %d minutes" % int(float(value) / 60)
-	if field in ["after", "chart_label"] and value.is_empty():
+	if value == null or (field in ["after", "chart_label"] and value.is_empty()):
 		task.erase(field)
 	else:
 		task[field] = value
@@ -725,7 +883,13 @@ func _apply_objective(record_undo := true) -> void:
 			objective["type"] = "reach_area" if kind == 2 else "hold_area"
 			objective["radius_nm"] = _objective_radius.value
 			objective["count"] = int(_objective_count.value)
-			objective["seconds"] = _minutes.value * 60
+			if kind == 3:
+				objective["seconds"] = int(_hold_seconds.value)
+			else:
+				objective.erase("max_speed_kn")
+				objective.erase("opposed_by")
+				objective.erase("advantage")
+				objective.erase("seconds")
 			objective["text"] = "Reach the objective area" if kind == 2 else "Hold the objective area continuously"
 		4:
 			objective = {"type": "aircraft_recovered", "faction": str(scenario.get("player_faction", "BLUE")), "count": int(_objective_count.value), "text": "Complete %d aircraft recoveries" % int(_objective_count.value)}
@@ -1270,6 +1434,7 @@ func _rename_task_rows() -> void:
 
 func _sync_task() -> void:
 	var victory: Array = scenario.get("objectives", {}).get("victory", [])
+	_task_properties.visible = not victory.is_empty()
 	if victory.is_empty():
 		return
 	_syncing = true
@@ -1278,7 +1443,18 @@ func _sync_task() -> void:
 	var kind := maxi(OBJECTIVE_TYPES.find(o.get("type", "time_elapsed")), 0)
 	_objective_kind.select(kind)
 	_minutes.value = float(o.get("seconds", 1800)) / 60
-	_minutes.get_parent().visible = kind in [0, 3]
+	_minutes.get_parent().visible = kind == 0
+	_hold_seconds.value = float(o.get("seconds", 60)) if kind == 3 else 60
+	_hold_seconds.get_parent().visible = kind == 3
+	_limit_speed.get_parent().visible = kind == 3
+	_limit_speed.set_pressed_no_signal(o.has("max_speed_kn"))
+	_hold_speed.editable = _limit_speed.button_pressed
+	_hold_speed.value = float(o.get("max_speed_kn", 2.0))
+	_contest.visible = kind == 3
+	_contest.text = "Contest against %s" % o.get("opposed_by", _opponent(o))
+	_contest.set_pressed_no_signal(not str(o.get("opposed_by", "")).is_empty())
+	_advantage.get_parent().visible = kind == 3 and _contest.button_pressed
+	_advantage.value = int(o.get("advantage", 1))
 	_objective_radius.value = float(o.get("radius_nm", MissionObjective.DEFAULT_AREA_RADIUS_NM))
 	_objective_radius.get_parent().visible = kind in [2, 3]
 	_area_label.text = str(o.get("chart_label", ""))
@@ -1303,8 +1479,13 @@ func _sync_task() -> void:
 		_scope.set_item_disabled(group_index, true)
 		_scope.select(group_index)
 	_scope.visible = kind in [2, 3, 4]
+	var after: Array = o.get("after", [])
 	_sequence.disabled = _task_index == 0
-	_sequence.set_pressed_no_signal(not o.get("after", []).is_empty())
+	_sequence.text = "After the preceding task"
+	if not after.is_empty() and (_task_index == 0 or after != [victory[_task_index - 1].get("id")]):
+		_sequence.text = "After %d named tasks" % after.size() if after.size() > 1 else "After a named task"
+	_sequence.tooltip_text = ", ".join(after)
+	_sequence.set_pressed_no_signal(not after.is_empty())
 	_syncing = false
 
 
@@ -1330,8 +1511,11 @@ func _remove_task() -> void:
 	var tasks: Array = scenario["objectives"]["victory"]
 	if tasks.is_empty():
 		return
-	_checkpoint()
 	var id: String = tasks[_task_index].get("id", "")
+	if RadioEditor.depends_on(scenario, id):
+		_say("A radio message or event waits for this task. Change its trigger first.", true)
+		return
+	_checkpoint()
 	tasks.remove_at(_task_index)
 	for task in tasks:
 		var after: Array = task.get("after", [])
@@ -1732,7 +1916,7 @@ func _validate_terrain() -> String:
 			if on_land(_pair(leg)):
 				return "%s has a patrol leg on land" % cs
 	for o in scenario["objectives"]["victory"]:
-		if o.get("type", "") == "reach_area" and on_land(_pair(o.get("center_nm", [0, 0]))):
+		if o.get("type", "") in ["reach_area", "hold_area"] and on_land(_pair(o.get("center_nm", [0, 0]))):
 			return "The objective area is on land"
 	return ""
 
@@ -1829,7 +2013,7 @@ func _import_json() -> void:
 func _refresh_load_menu() -> void:
 	_load_menu.clear()
 	_load_menu.add_item("Open a scenario…")
-	for e in ScenarioIndex.list_all():
+	for e in ScenarioIndex.menu_entries():
 		_load_menu.add_item("%s%s" % [e["name"], "  (custom)" if e["custom"] else ""])
 		_load_menu.set_item_metadata(_load_menu.item_count - 1, e["path"])
 	_load_menu.select(0)
@@ -2100,13 +2284,20 @@ class Chart extends Control:
 	## the game plays.
 	func _objective_areas() -> Array[Dictionary]:
 		var areas: Array[Dictionary] = []
-		for o: Dictionary in editor.scenario["objectives"]["victory"]:
+		var tasks: Array = editor.scenario["objectives"]["victory"]
+		for index in tasks.size():
+			var o: Dictionary = tasks[index]
 			if not o.get("type", "") in ["reach_area", "hold_area"]:
 				continue
 			var label := "HOLD AREA" if o["type"] == "hold_area" else "REACH AREA"
 			if not str(o.get("chart_label", "")).is_empty():
 				label = str(o["chart_label"])
+			if index == editor._task_index and o["type"] == "hold_area" and o.has("max_speed_kn"):
+				label += " · %d s · ≤%s kt" % [int(o.get("seconds", 0)), String.num(float(o["max_speed_kn"])).trim_suffix(".0")]
+			if index == editor._task_index and o["type"] == "hold_area" and o.has("opposed_by"):
+				label += " · +%d vs %s" % [int(o.get("advantage", 1)), o["opposed_by"]]
 			areas.append({
+				"selected": index == editor._task_index,
 				"at": w2s(editor._pair(o.get("center_nm", [0, 0]))),
 				"radius_px": float(o.get("radius_nm", MissionObjective.DEFAULT_AREA_RADIUS_NM)) * ppn,
 				"label": label,
@@ -2114,6 +2305,9 @@ class Chart extends Control:
 		return areas
 
 	func _draw() -> void:
+		# A draft can be loaded from the desk before containers finish sizing.
+		if size.x <= 6.0 or size.y <= 46.0:
+			return
 		draw_rect(Rect2(Vector2.ZERO, size), UITheme.CHART_SEA)
 		if editor == null or editor.scenario.is_empty():
 			UITheme.draw_bevel_frame(self, Rect2(Vector2.ZERO, size))
@@ -2145,17 +2339,23 @@ class Chart extends Control:
 		var tlp := w2s(mc + Vector2(-half, half))
 		var brp := w2s(mc + Vector2(half, -half))
 		draw_rect(Rect2(tlp, brp - tlp), Color(UITheme.COL_ACCENT, 0.35), false, 1.0)
+		var label_jobs: Array[Dictionary] = []
+		var station_labels := {}
 		for area: Dictionary in _objective_areas():
 			var op: Vector2 = area["at"]
 			draw_circle(op, area["radius_px"], Color(TacticalMap.COL_WAYPOINT, 0.08))
 			draw_arc(op, area["radius_px"], 0.0, TAU, 48, TacticalMap.COL_WAYPOINT, 1.5, true)
-			draw_string(_font, op + Vector2(8, -8), area["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TacticalMap.COL_WAYPOINT)
+			# Consecutive tasks can share an anchorage. Give the selected task first choice
+			# of label space and keep ship names out of the station instructions.
+			if area["selected"] or not station_labels.has(op):
+				station_labels[op] = {"label": area["label"], "at": op, "color": TacticalMap.COL_WAYPOINT,
+						"priority": 3 if area["selected"] else 1, "gap": clampf(area["radius_px"] + 3, 14, 48)}
+		label_jobs.append_array(station_labels.values())
 		var protected := editor._protected_names()
 		var units: Array = editor.scenario["units"]
 		var host_for := {}
 		_drawn_markers = _marker_positions(host_for)
 		_hover = _nearest_marker(_drawn_markers, _hover_point) if _hover_point.is_finite() else -1
-		var label_jobs: Array[Dictionary] = []
 		var label_blockers: Array[Rect2] = []
 		var linked_hosts := {}
 		for i in units.size():
@@ -2203,7 +2403,14 @@ class Chart extends Control:
 		label_jobs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["priority"] > b["priority"])
 		for job in label_jobs:
 			var label_size := Vector2(_font.get_string_size(job["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 4, 14)
-			for offset: Vector2 in [Vector2(14, -10), Vector2(14, -26), Vector2(14, 8), Vector2(-label_size.x - 14, -10), Vector2(-label_size.x - 14, 8)]:
+			var gap := float(job.get("gap", 14))
+			var offsets := [Vector2(gap, -10), Vector2(gap, -26), Vector2(gap, 8), Vector2(-label_size.x - gap, -10), Vector2(-label_size.x - gap, 8)]
+			if job.has("gap"):
+				# A long station rule may fit only above or below the area at 720p.
+				var left := clampf(-label_size.x * 0.5, 4 - job["at"].x, size.x - job["at"].x - label_size.x - 4)
+				offsets.append(Vector2(left, -gap - label_size.y))
+				offsets.append(Vector2(left, gap))
+			for offset: Vector2 in offsets:
 				var rect := Rect2(job["at"] + offset, label_size)
 				if not Rect2(Vector2(3, 22), size - Vector2(6, 46)).encloses(rect):
 					continue
