@@ -927,8 +927,6 @@ func _finish() -> void:
 		suffix = "-large-workshop"
 	if OS.get_cmdline_user_args().has("--harbor-relief-only"):
 		suffix = "-harbor-relief"
-	if OS.get_cmdline_user_args().has("--flight-school-only"):
-		suffix = "-flight-school"
 	var file := FileAccess.open(output_dir.path_join("fleet-command%s-%d.json" % [suffix, tree.root.size.x]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()

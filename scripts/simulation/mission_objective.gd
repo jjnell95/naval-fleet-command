@@ -38,7 +38,6 @@ var id := ""
 var kind: Kind = Kind.UNKNOWN
 var text := ""
 var chart_label := ""
-var scene_marker := ""
 var faction := ""
 ## Optional responsibility filter on UNIT_LOST. Empty retains the original any-cause behavior.
 ## Damage preserves the firing faction through a later fire/flooding loss.
@@ -55,8 +54,6 @@ var after := PackedStringArray()
 var unlocked := true
 var held_since := -1.0
 var held_seconds := 0.0
-## Optional station speed limit. Unrestricted patrols can hold a circle while underway.
-var max_speed_kn := INF
 ## A contested circle banks earned time. Losing the circle clears that bank.
 var opposed_by := ""
 var advantage := 1
@@ -99,7 +96,6 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 		push_error("MissionObjective: unknown type '%s'" % d.get("type", ""))
 	o.text = d.get("text", "")
 	o.chart_label = str(d.get("chart_label", "")).strip_edges()
-	o.scene_marker = str(d.get("scene_marker", ""))
 	o.faction = d.get("faction", "")
 	o.caused_by = str(d.get("caused_by", ""))
 	for c in d.get("callsigns", []):
@@ -111,7 +107,6 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 	o.max_alive = int(d.get("max_alive", 0))
 	o.seconds = float(d.get("seconds", 0.0))
 	if o.kind == Kind.HOLD_AREA:
-		o.max_speed_kn = float(d.get("max_speed_kn", INF))
 		o.opposed_by = str(d.get("opposed_by", ""))
 		o.advantage = int(d.get("advantage", 1))
 	o.facility = str(d.get("facility", ""))
@@ -167,14 +162,10 @@ static func station_problem(d: Dictionary) -> String:
 	if typeof(d.get("type", "")) != TYPE_STRING:
 		return "Objective type must be a name"
 	if d.get("type", "") != "hold_area":
-		for field in ["max_speed_kn", "opposed_by", "advantage"]:
+		for field in ["opposed_by", "advantage"]:
 			if d.has(field):
 				return "Only a hold area can specify %s" % field
 		return ""
-	if d.has("max_speed_kn"):
-		var limit: Variant = d.max_speed_kn
-		if typeof(limit) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(limit)) or float(limit) < 0.0:
-			return "Objective max_speed_kn needs a non-negative finite number"
 	if d.has("opposed_by"):
 		if d.opposed_by not in ["BLUE", "RED"] or d.get("faction", "") not in ["", "BLUE", "RED"] or d.opposed_by == d.get("faction", ""):
 			return "Objective opposed_by must name the other side, BLUE or RED"
@@ -309,9 +300,6 @@ func _in_contest(u: Unit) -> bool:
 func _hold_area(um: UnitManager, now: float) -> bool:
 	var own := 0
 	for u in _scope(um):
-		# An ordered stop still takes time to reach the required speed.
-		if absf(u.speed_kn) > max_speed_kn:
-			continue
 		if opposed_by.is_empty():
 			if u.is_engageable() and u.position.distance_to(center) <= radius_nm:
 				own += 1
@@ -419,8 +407,7 @@ func progress(um: UnitManager, now: float) -> String:
 			var time := "%d / %s s" % [floori(held_seconds), String.num(seconds).trim_suffix(".0")]
 			if seconds >= 120.0:
 				time = "%s / %s" % [Geo.format_duration(held_seconds).trim_prefix("D+0 "), Geo.format_duration(ceilf(seconds)).trim_prefix("D+0 ")]
-			var limit := " · max %s kn" % String.num(max_speed_kn).trim_suffix(".0") if is_finite(max_speed_kn) else ""
-			return ("Contested · " if contested else "") + "%s on station%s" % [time, limit]
+			return ("Contested · " if contested else "") + "%s on station" % time
 		Kind.TRACK_HELD:
 			return "not yet located"
 		Kind.UNIT_DAMAGED:

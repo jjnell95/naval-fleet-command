@@ -182,16 +182,16 @@ godot --headless --path . --import --quit
 See [audio/README.md](audio/README.md) for the bundled crew performances, authored effects,
 licensing, processing and reproducible build instructions. No model weights are shipped.
 
-The Flight School models use the original builders in `tools/art/build_exercise_planes.py`, `build_exercise_ships.py` and `build_exercise_stores.py`. Run this command to rebuild the seven models.
+The exercise aircraft, ferry, tender and stores use the original builders in `tools/art/build_exercise_planes.py`, `build_exercise_ships.py` and `build_exercise_stores.py`. Run this command to rebuild the seven models.
 
 ```sh
 python3 tools/art/build_models.py ex_air_swiftwing ex_air_petrel ex_ferry_kestrel_bay ex_tender_lantern ex_signal_dart ex_beacon_burst ex_prism_guard
 ```
 
 
-## Storm Watch and Battles
+## Exercise ships
 
-The rescue and competition fleets use original geometry from `tools/art/build_relief_ships.py` and `tools/art/build_competition.py`. Regenerate their recognition models and artwork with the existing art environment.
+The exercise cutter, tug, hospital ship, flagship, skiff and their two aircraft use original geometry from `tools/art/build_relief_ships.py` and `tools/art/build_competition.py`. Regenerate their recognition models and artwork with the existing art environment.
 
 ```sh
 python3 tools/art/build_models.py ex_cutter_breakwater ex_tug_tideway ex_hospital_solace ex_flagship_meridian ex_skiff_raptor ex_air_comet ex_air_manta

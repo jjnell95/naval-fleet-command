@@ -172,8 +172,8 @@ func test_commanded_relief_flights_and_ship_transits_complete_the_watch() -> voi
 	sim.free()
 
 
-## The starter's harbour has a charted floor, as Flight School's island chart does, not the
-## unknown floor the chart paints as 2000 m ocean.
+## The starter's harbour has a charted floor, not the unknown floor the chart paints as 2000 m
+## ocean.
 func test_starter_harbour_has_a_shallow_floor() -> void:
 	var sc: Dictionary = JSON.parse_string(JSON.stringify(ScenarioWorkshop.export_scenario(ScenarioWorkshop.harbor_relief())))
 	Bathymetry.load_for(sc)

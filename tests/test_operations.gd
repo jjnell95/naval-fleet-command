@@ -109,47 +109,41 @@ func _station_crew() -> UnitManager:
 	return um
 
 
-func test_station_service_needs_continuous_presence_at_actual_speed() -> void:
+func test_station_service_needs_continuous_presence_inside_the_circle() -> void:
 	var um := _station_crew()
 	var ferry := um.units[0]
-	var o := MissionObjective.from_dict({"type": "hold_area", "callsigns": ["Ferry"], "radius_nm": 1, "seconds": 45, "max_speed_kn": 2})
-	ferry.ordered_speed_kn = 0
-	ferry.speed_kn = 4
+	var o := MissionObjective.from_dict({"type": "hold_area", "callsigns": ["Ferry"], "radius_nm": 1, "seconds": 45})
+	ferry.position = Vector2(1.01, 0)
 	assert_true(not o.evaluate(um, 0))
-	assert_true(not o.evaluate(um, 50), "a ship slowing to a stop must first reach the service speed")
-	ferry.speed_kn = 2
+	assert_true(not o.evaluate(um, 50), "a ship just outside the circle earns nothing")
+	assert_eq(o.held_since, -1.0)
 	ferry.position = Vector2(1, 0)
 	assert_true(not o.evaluate(um, 51))
 	assert_true(not o.evaluate(um, 95.75))
-	assert_eq(o.progress(um, 95.75), "44 / 45 s on station · max 2 kn")
-	ferry.speed_kn = 2.01
-	assert_true(not o.evaluate(um, 96))
-	assert_eq(o.held_seconds, 0.0)
-	ferry.speed_kn = 0
-	assert_true(not o.evaluate(um, 97))
+	assert_eq(o.progress(um, 95.75), "44 / 45 s on station")
 	ferry.position = Vector2(1.01, 0)
-	assert_true(not o.evaluate(um, 142))
+	assert_true(not o.evaluate(um, 96))
+	assert_eq(o.held_seconds, 0.0, "leaving the circle forfeits the time earned")
 	assert_eq(o.held_since, -1.0)
 	ferry.position = Vector2.ZERO
+	ferry.speed_kn = 12
 	assert_true(not o.evaluate(um, 143))
-	assert_true(o.evaluate(um, 188))
+	assert_true(o.evaluate(um, 188), "a hold is kept under way as well as stopped")
 	um.free()
 
 
-func test_station_distinguishes_unrestricted_and_stopped_and_counts_distinct_ships() -> void:
+func test_station_counts_distinct_ships() -> void:
 	var um := _station_crew()
 	var task := {"type": "hold_area", "count": 2, "faction": "BLUE", "seconds": 5}
 	um.units[1].speed_kn = 0.1
-	var unrestricted := MissionObjective.from_dict(task)
-	unrestricted.evaluate(um, 0)
-	assert_true(unrestricted.evaluate(um, 5))
-	task.max_speed_kn = 0
-	var stopped := MissionObjective.from_dict(task)
-	stopped.evaluate(um, 0)
-	assert_true(not stopped.evaluate(um, 5))
-	um.units[1].speed_kn = 0
-	stopped.evaluate(um, 6)
-	assert_true(stopped.evaluate(um, 11))
+	var both := MissionObjective.from_dict(task)
+	both.evaluate(um, 0)
+	assert_true(both.evaluate(um, 5))
+	um.units[1].position = Vector2(20, 0)
+	var short_handed := MissionObjective.from_dict(task)
+	short_handed.evaluate(um, 0)
+	assert_true(not short_handed.evaluate(um, 5), "one ship cannot hold a station that asks for two")
+	um.units[1].position = Vector2.ZERO
 	task.callsigns = ["Ferry", "Ferry"]
 	var repeated := MissionObjective.from_dict(task)
 	repeated.evaluate(um, 0)
@@ -165,7 +159,7 @@ func test_station_updates_and_reloading_preserve_only_earned_service() -> void:
 	mm.configure(sc)
 	mm.tick(0)
 	mm.tick(30)
-	var update := {"update": {"pier": {"max_speed_kn": 1.5}}}
+	var update := {"update": {"pier": {"radius_nm": 12.5}}}
 	mm.apply_update(update, 30)
 	assert_eq(mm.objective("pier").held_since, -1.0)
 	mm.tick(31)
@@ -179,7 +173,7 @@ func test_station_updates_and_reloading_preserve_only_earned_service() -> void:
 	mm.apply_update(update, 30, "", false)
 	mm.apply_update({"update": {"pier": {"count": 2}}}, 60, "", false)
 	SimSnapshot._restore_objectives(mm.victory_objectives, progress)
-	assert_eq(mm.objective("pier").max_speed_kn, 1.5)
+	assert_eq(mm.objective("pier").radius_nm, 12.5)
 	assert_eq(mm.objective("pier").held_seconds, 30.0)
 	mm.tick(105.75)
 	assert_eq(mm.result, MissionManager.Result.RUNNING)
@@ -189,38 +183,22 @@ func test_station_updates_and_reloading_preserve_only_earned_service() -> void:
 	um.free()
 
 
-func test_workshop_and_events_validate_station_limits_and_keep_zero() -> void:
-	var sc := ScenarioWorkshop.harbor_relief()
-	var task: Dictionary = sc.objectives.victory[0]
-	task.type = "hold_area"
-	task.seconds = 45
-	for bad in [-1, INF, NAN, true, "slow", null]:
-		task.max_speed_kn = bad
-		assert_true(ScenarioWorkshop.validate(sc).contains("max_speed_kn"))
-		assert_true(MissionObjective.problem(task).contains("max_speed_kn"))
-	task.max_speed_kn = 0
-	assert_eq(ScenarioWorkshop.validate(sc), "")
-	assert_eq(ScenarioWorkshop.export_scenario(sc).objectives.victory[0].max_speed_kn, 0)
-	sc.events = [{"id": "patch", "at_s": 30, "objectives": {"update": {"mercy_station": {"max_speed_kn": -1}}}}]
-	assert_true(ScenarioWorkshop.validate(sc).contains("max_speed_kn"))
-
-
 func test_opposed_station_freezes_time_at_parity_and_resets_when_driven_out() -> void:
 	var um := _station_crew()
 	var rival := um.units[1]
 	rival.faction = "RED"
 	rival.speed_kn = 16
 	rival.position = Vector2(2, 0)
-	var task := {"type": "hold_area", "faction": "BLUE", "radius_nm": 1, "seconds": 10, "opposed_by": "RED", "max_speed_kn": 2}
+	var task := {"type": "hold_area", "faction": "BLUE", "radius_nm": 1, "seconds": 10, "opposed_by": "RED"}
 	var o := MissionObjective.from_dict(task)
 	o.evaluate(um, 0)
 	o.evaluate(um, 5)
 	rival.position = Vector2(1, 0)
 	assert_true(not o.evaluate(um, 5.25))
 	assert_true(not o.evaluate(um, 35))
-	assert_true(o.contested, "the other side need not observe our station speed")
+	assert_true(o.contested, "a rival steaming through the circle contests it as well as one stopped in it")
 	assert_eq(o.held_seconds, 5.0)
-	assert_eq(o.progress(um, 35), "Contested · 5 / 10 s on station · max 2 kn")
+	assert_eq(o.progress(um, 35), "Contested · 5 / 10 s on station")
 	var second := Unit.new()
 	second.spec = PlatformSpec.new()
 	second.faction = "RED"
@@ -232,7 +210,8 @@ func test_opposed_station_freezes_time_at_parity_and_resets_when_driven_out() ->
 	rival.position = Vector2(2, 0)
 	o.evaluate(um, 37)
 	o.evaluate(um, 40)
-	um.units[0].speed_kn = 3
+	assert_eq(o.held_seconds, 3.0)
+	um.units[0].position = Vector2(2, 0)
 	o.evaluate(um, 41)
 	assert_eq(o.held_seconds, 0.0, "too few qualifying ships resets a hold")
 	um.free()
@@ -424,15 +403,10 @@ func test_follow_on_force_does_not_reset_existing_airframes_or_duplicate_homes()
 func test_all_operations_have_valid_dependencies_wings_and_finite_stores() -> void:
 	var operations := 0
 	var exercises := 0
-	var battles := 0
 	for entry: Dictionary in ScenarioIndex.list_all():
 		if entry.custom:
 			continue
 		var sc := ScenarioLoader.load_file(entry.path)
-		if entry.collection == "battles":
-			battles += 1
-			assert_eq(ScenarioMenu._shelf_of(entry), "battles")
-			continue
 		if entry.collection == "exercises":
 			exercises += 1
 			assert_eq(ScenarioMenu._shelf_of(entry), "exercises")
@@ -479,9 +453,18 @@ func test_all_operations_have_valid_dependencies_wings_and_finite_stores() -> vo
 			names.merge(arrivals)
 		assert_eq(ScenarioWorkshop.validate(sc), "", "%s passes the authoring checks, events included" % entry.id)
 		um.free()
-	assert_eq(operations, 7, "one 2027 operation per chart region and three from 1990")
-	assert_eq(exercises, 6, "the Training shelf includes Storm Watch")
-	assert_eq(battles, 3, "the Battles shelf contains three independent competitions")
+	# The counts come from the data, so adding or retiring a mission needs no edit here: every
+	# operation is a step of a campaign, and every other shipped mission is a training exercise.
+	var campaign_steps := 0
+	for campaign: Dictionary in CampaignBook.load_all():
+		campaign_steps += (campaign.get("operations", []) as Array).size()
+	var shipped := 0
+	for file: String in DirAccess.get_files_at(ScenarioIndex.ROOT):
+		if file.ends_with(".json"):
+			shipped += 1
+	assert_true(operations > 0 and exercises > 0)
+	assert_eq(operations, campaign_steps, "every operation is fought in a campaign")
+	assert_eq(operations + exercises, shipped, "every shipped mission is an operation or a training exercise")
 
 
 ## Replaying an operation means reading the plot again. Every operation draws part of its shape

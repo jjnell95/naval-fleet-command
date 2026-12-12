@@ -52,8 +52,6 @@ var _layer: SpinBox
 var _cz: SpinBox
 var _minutes: SpinBox
 var _hold_seconds: SpinBox
-var _limit_speed: CheckBox
-var _hold_speed: SpinBox
 var _contest: CheckBox
 var _advantage: SpinBox
 var _task_properties: VBoxContainer
@@ -507,32 +505,10 @@ func _build_task_properties(props: VBoxContainer) -> void:
 	props.add_child(_objective_kind)
 	_minutes = _spin(props, "Minutes to survive", 1, 240, 1, func(v: float) -> void: _edit_task_field("seconds", int(v) * 60))
 	_minutes.custom_arrow_step = 5
-	# Short docking tasks need seconds. A disabled limit means any speed, while
-	# a limit of zero requires the ship to come to a complete stop.
+	# A short hold is set in seconds.
 	_hold_seconds = _spin(props, "Hold for (seconds)", 1, 14400, 1, func(v: float) -> void: _edit_task_field("seconds", int(v)))
 	_hold_seconds.custom_arrow_step = 15
 	_hold_seconds.allow_greater = true
-	var speed_row := HBoxContainer.new()
-	props.add_child(speed_row)
-	_limit_speed = CheckBox.new()
-	_limit_speed.text = "Limit speed (kt)"
-	_limit_speed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_limit_speed.tooltip_text = "Exceeding the limit restarts the hold. Use 0 for a full stop or uncheck for any speed."
-	speed_row.add_child(_limit_speed)
-	_hold_speed = SpinBox.new()
-	_hold_speed.custom_minimum_size.x = 92
-	_hold_speed.step = 0.1
-	_hold_speed.custom_arrow_step = 0.5
-	_hold_speed.allow_greater = true
-	_hold_speed.tooltip_text = _limit_speed.tooltip_text
-	_hold_speed.accessibility_name = "Maximum speed in knots while holding"
-	_hold_speed.value_changed.connect(func(v: float) -> void:
-		if _limit_speed.button_pressed:
-			_edit_task_field("max_speed_kn", v))
-	_limit_speed.toggled.connect(func(on: bool) -> void:
-		_hold_speed.editable = on
-		_edit_task_field("max_speed_kn", _hold_speed.value if on else null))
-	speed_row.add_child(_hold_speed)
 	_contest = CheckBox.new()
 	_contest.tooltip_text = "Ships and airborne aircraft count. A short lead or tie pauses the timer. Falling behind resets it."
 	_contest.toggled.connect(_toggle_contest)
@@ -886,7 +862,6 @@ func _apply_objective(record_undo := true) -> void:
 			if kind == 3:
 				objective["seconds"] = int(_hold_seconds.value)
 			else:
-				objective.erase("max_speed_kn")
 				objective.erase("opposed_by")
 				objective.erase("advantage")
 				objective.erase("seconds")
@@ -1446,10 +1421,6 @@ func _sync_task() -> void:
 	_minutes.get_parent().visible = kind == 0
 	_hold_seconds.value = float(o.get("seconds", 60)) if kind == 3 else 60
 	_hold_seconds.get_parent().visible = kind == 3
-	_limit_speed.get_parent().visible = kind == 3
-	_limit_speed.set_pressed_no_signal(o.has("max_speed_kn"))
-	_hold_speed.editable = _limit_speed.button_pressed
-	_hold_speed.value = float(o.get("max_speed_kn", 2.0))
 	_contest.visible = kind == 3
 	_contest.text = "Contest against %s" % o.get("opposed_by", _opponent(o))
 	_contest.set_pressed_no_signal(not str(o.get("opposed_by", "")).is_empty())
@@ -2292,8 +2263,6 @@ class Chart extends Control:
 			var label := "HOLD AREA" if o["type"] == "hold_area" else "REACH AREA"
 			if not str(o.get("chart_label", "")).is_empty():
 				label = str(o["chart_label"])
-			if index == editor._task_index and o["type"] == "hold_area" and o.has("max_speed_kn"):
-				label += " · %d s · ≤%s kt" % [int(o.get("seconds", 0)), String.num(float(o["max_speed_kn"])).trim_suffix(".0")]
 			if index == editor._task_index and o["type"] == "hold_area" and o.has("opposed_by"):
 				label += " · +%d vs %s" % [int(o.get("advantage", 1)), o["opposed_by"]]
 			areas.append({

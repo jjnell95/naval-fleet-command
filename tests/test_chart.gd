@@ -359,6 +359,56 @@ func test_saved_chart_view_survives_initial_layout_and_clears_previous_scenario_
 	map.free()
 
 
+## A harbour-scale chart: two of the player's ships a mile and a quarter apart in a nine-mile sound.
+const HARBOUR := {"id": "harbour_pane_test", "name": "Harbour watch", "player_faction": "BLUE", "seed": 3,
+	"map": {"center_nm": [0, 0], "extent_nm": 9, "focus_center_nm": [0.18, 0], "focus_extent_nm": 5.5},
+	"units": [
+		{"platform": "usns_ah_mercy", "callsign": "Mercy", "faction": "BLUE", "position_nm": [-2.45, -0.17], "air_wing": []},
+		{"platform": "usn_lpd_san_antonio", "callsign": "San Antonio", "faction": "BLUE", "position_nm": [-2.45, -1.4], "air_wing": []}],
+	"objectives": {"victory": [{"id": "watch", "type": "time_elapsed", "seconds": 600, "text": "Keep the watch"}], "loss": []}}
+
+
+func test_regional_pane_keeps_harbour_units_separately_clickable_after_a_large_chart() -> void:
+	var path := "user://harbour-pane-test-%d.json" % OS.get_process_id()
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(HARBOUR))
+	file.close()
+	var sim := Simulation.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(sim)
+	assert_true(sim.load_scenario(path))
+	SimClock.set_paused(true)
+	var chart := TacticalMap.new()
+	chart.simulation = sim
+	chart.player_faction = sim.player_faction
+	chart.unit_manager = sim.unit_manager
+	chart.track_manager = sim.track_manager
+	chart.size = Vector2(1280, 470)
+	var regional := RegionalMap.new()
+	regional.map = chart
+	regional.size = Vector2(220, 220)
+	# Leave the same pane and simulation in place, just as when returning to the desk.
+	sim.map_extent_nm = 400.0
+	chart.fit_to(Vector2.ZERO, 180.0)
+	regional._process(0.0)
+	assert_near(regional._extent_nm(), RegionalMap.THEATRE_MARGIN * 400.0)
+	assert_true(sim.load_scenario(path))
+	DirAccess.remove_absolute(path)
+	chart.fit_to(Vector2(0.18, 0.0), 5.5)
+	regional._process(0.0)
+	assert_true(Rect2(Vector2.ZERO, regional.size).encloses(regional.view_rect()))
+	var mercy: Unit = sim.unit_manager.units[0]
+	var lpd: Unit = sim.unit_manager.units[1]
+	assert_true(mercy.callsign == "Mercy" and lpd.callsign == "San Antonio")
+	var a := regional.world_to_regional(mercy.position)
+	var b := regional.world_to_regional(lpd.position)
+	assert_true(a.distance_to(b) > 2.0 * RegionalMap.PICK_RADIUS, "the two closest friendly dots must not share a click")
+	assert_eq(regional._nearest_dot(a), mercy.position)
+	assert_eq(regional._nearest_dot(b), lpd.position)
+	regional.free()
+	chart.free()
+	sim.free()
+
+
 func test_regional_view_rectangle_follows_the_chart() -> void:
 	var f := _regional_fixture()
 	var map: TacticalMap = f["map"]
@@ -1108,11 +1158,13 @@ func test_returning_aircraft_have_no_move_preview() -> void:
 	map.free()
 
 
-func test_speed_limited_hold_marks_count_down_only_when_active() -> void:
-	var o := MissionObjective.from_dict({"type": "hold_area", "chart_label": "Pier", "seconds": 90, "max_speed_kn": 1.5})
+func test_contested_hold_marks_count_down_only_when_active() -> void:
+	var o := MissionObjective.from_dict({"type": "hold_area", "chart_label": "Pier", "seconds": 90, "opposed_by": "RED"})
 	o.held_seconds = 29.75
 	var marks := TacticalMap.objective_marks([o], [])
-	assert_eq(marks[0].text, "Pier · 1.5 kn max · 1:01")
+	assert_eq(marks[0].text, "Pier · 1:01")
+	o.contested = true
+	assert_eq(TacticalMap.objective_marks([o], [])[0].text, "Pier · CONTESTED · 1:01")
 	o.unlocked = false
 	assert_eq(TacticalMap.objective_marks([o], [])[0].text, "LATER HOLD AREA · Pier")
 	o.complete = true

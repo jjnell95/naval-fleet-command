@@ -277,9 +277,6 @@ static func _revise(o: MissionObjective, d: Dictionary) -> void:
 	if d.has("count"):
 		reset_hold = reset_hold or o.count != int(d["count"])
 		o.count = int(d["count"])
-	if d.has("max_speed_kn") and o.kind == MissionObjective.Kind.HOLD_AREA:
-		reset_hold = reset_hold or o.max_speed_kn != float(d["max_speed_kn"])
-		o.max_speed_kn = float(d["max_speed_kn"])
 	if d.has("opposed_by") and o.kind == MissionObjective.Kind.HOLD_AREA:
 		reset_hold = reset_hold or o.opposed_by != str(d["opposed_by"])
 		o.opposed_by = str(d["opposed_by"])

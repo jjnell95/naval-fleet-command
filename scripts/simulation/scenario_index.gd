@@ -106,6 +106,8 @@ static func _entry(path: String, name: String, custom: bool) -> Dictionary:
 			"custom": custom,
 			"era": d.get("era", "Modern"),
 			"collection": d.get("collection", "operations"),
+			# The planner's recipe travels with a battle it built; the desk lists those as battles.
+			"battle_plan": d.has("battle_plan"),
 			"year": int(d.get("year", str(d.get("start_time_utc", "0")).substr(0, 4))),
 			"difficulty": d.get("difficulty", "Open command"),
 			"duration_minutes": int(d.get("duration_minutes", 0)),

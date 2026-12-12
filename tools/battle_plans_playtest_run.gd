@@ -11,11 +11,12 @@ func run(scene_tree: SceneTree) -> void:
 		return
 	var desk := main._menu
 	await _click_control(_button_named(desk, "BATTLES"))
-	checks["battles shelf"] = desk._entries.size() >= 3 and desk._new_battle.visible
+	checks["battles shelf"] = desk._era == "battles" and desk._new_battle.visible and desk._entries.all(ScenarioMenu.is_saved_battle)
 	await _move(Vector2(3, 3))
 	await _shot("battles")
-	await _type_in(desk._search, "Twin Gates")
-	checks["search matches title"] = desk._entries.size() == 1 and desk._entries[0].id == "battle_twin_gates"
+	await _click_control(_button_named(desk, "OPERATIONS"))
+	await _type_in(desk._search, "Northern Convoy")
+	checks["search matches title"] = desk._entries.size() == 1 and desk._entries[0].id == "cold_war_01_convoy"
 	await _click_control(desk._edit_copy)
 	var editor := main._editor
 	checks["edit copy creates unsaved draft"] = editor.visible and editor.opened_path() == "" and str(editor.scenario.id).begins_with("custom_copy_")

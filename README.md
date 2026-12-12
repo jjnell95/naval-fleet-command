@@ -27,13 +27,6 @@ Choose **Start Paused** in the briefing to plot your first orders before time ad
 
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
 
-## Try the new missions
-
-- **Battles → Twin Gates** puts you in command of the flagship Meridian, the cutter Crest and two racing skiffs. Split your ships between two gates and keep a lead at both. In **Reef Run**, a Manta flight can score an extra objective. **Night Relay** opens with a Comet checkpoint flight, then calls for the two teams to meet. The rivals vary their flight lane and arrival time.
-- **Training → Storm Watch** gives you 24 minutes to get 26 passengers off a disabled ferry. Start paused. Press **O** and dispatch Breakwater to Rafts, Tideway to Tow Line and Solace to Haven. Keep each ship at 2 knots or less inside its circle. Once the pickup and receiving deck are ready, send Breakwater to Haven for the handover.
-
-![Breakwater crossing Bell Sound at dawn](docs/storm-watch.png)
-
 ## The command loop
 
 The [four-pane command display](docs/command-view.jpg) puts the tactical chart across the top two-thirds of the screen. Below it are the regional map, a 3D view of the selected unit and its data display.
@@ -141,7 +134,7 @@ Choose **Chart Replay** in the report to see the positions and reports available
 
 ## Missions
 
-Sixteen missions ship. Choose **Operations** for the two eras, **Battles** for three standalone contests and the battle planner, **Training** for guided missions, or **My Missions** for your own creations. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
+Eleven missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -152,12 +145,7 @@ Sixteen missions ship. Choose **Operations** for the two eras, **Battles** for t
 | Operations | Northern Convoy | 1990 | North Sea | Introductory |
 | Operations | The Iceland-Faroe Barrier | 1990 | North Atlantic | Intermediate |
 | Operations | Norwegian Sea: Carrier Watch | 1990 | Norwegian Sea | Advanced |
-| Battles | Twin Gates | 2027 | Bell Sound | Introductory |
-| Battles | Reef Run | 2027 | Glass Atoll | Intermediate |
-| Battles | Night Relay | 2027 | Lumen Strait | Advanced |
-| Training | Storm Watch / The Last Ferry | 2027 | Bell Sound | Introductory |
 | Training | Northern Passage | 2027 | Norwegian Sea | Introductory |
-| Training | Flight School / Signal Circuit | 2027 | Kite Sound (fictional) | Introductory |
 | Training | Carrier Qualification / Air Operations | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
@@ -170,8 +158,8 @@ Every mission ends with a **mission effectiveness** from 0 to 100%: the task is 
 
 1. Select **Battles → New Battle** or **Battle Plans** in the editor. Choose Fleet action, Flagship duel, Breakthrough, Sea control or Hold out. The last three use the time limit.
 2. Name the mission or leave the field blank for an automatic title. Choose each side’s fleet, the period, region, weather and UTC start time. Keep the same seed to reuse the roster or choose **Reroll**. Both forces appear in the authoring preview.
-3. **Edit Draft** opens an unsaved copy. **Save & Play** writes a new mission and opens its briefing. Copies with the same title are numbered in **My Missions** and in the editor’s **Open** menu. To start with an existing operation, select **Edit Copy** on the desk. **Undo** can bring back the previous draft.
-4. In the editor, use **Weather & Time** for cloud, rain, visibility, wind and local sunlight. For a timed hold, choose a duration in seconds and optionally limit speed. A contested hold needs the chosen lead over the other side. A tie freezes earned time. Losing control or leaving the area clears it.
+3. **Edit Draft** opens an unsaved copy. **Save & Play** writes a new mission and opens its briefing. A saved battle is listed on **Battles** and in **My Missions**. Copies with the same title are numbered in **My Missions** and in the editor’s **Open** menu. To start with an existing operation, select **Edit Copy** on the desk. **Undo** can bring back the previous draft.
+4. In the editor, use **Weather & Time** for cloud, rain, visibility, wind and local sunlight. For a timed hold, choose a duration in seconds. A contested hold needs the chosen lead over the other side. A tie freezes earned time. Losing control or leaving the area clears it.
 5. Choose **Radio** to write a message for the player. Set the delay in seconds from mission start or choose a task that triggers the message when completed. Use an intermediate task for follow-up instructions, since messages stop when the mission ends. Save the draft to keep the messages.
 
 For a task assigned to named units, check the required count against that list. Scheduled arrivals can take part. Contested stations count surface ships and aircraft, and each unit counts once.
@@ -199,8 +187,6 @@ To build your own support fleet, search the modern palette for **San Antonio**, 
 ## What is modelled
 
 The catalogues hold 155 platforms, 151 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
-
-In **Training → Flight School / Signal Circuit**, select the airborne **Swift 1** and open **Orders → Arm Prism Guard** to spend one charge and absorb one incoming hit. Its **Signal Dart** puts a cyan practice mark at its position. The tender **Lantern** can mark its own position with an amber **Beacon Burst**. Fly the circuit and land at Kite Field, or open the exercise in the editor to use the Swiftwing trainer, Petrel utility aircraft, Kestrel Bay ferry and Lantern tender in a custom fleet.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

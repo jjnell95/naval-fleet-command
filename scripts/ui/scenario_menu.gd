@@ -200,9 +200,9 @@ func _ready() -> void:
 	v.add_child(filter_row)
 	for entry in [
 		["operations", "OPERATIONS", "Individual operations from the 2027 and 1990 campaigns"],
-		["battles", "BATTLES", "Standalone scenarios with their own objectives and difficulty ratings"],
+		["battles", "BATTLES", "Set up a new battle, or replay one you saved from Battle Plans"],
 		["campaigns", "CAMPAIGNS", "Win each operation at 60% or better to open the next one"],
-		["training", "TRAINING", "Storm Watch, Flight School, Northern Passage, Carrier Qualification and two guided command exercises"],
+		["training", "TRAINING", "Northern Passage, Carrier Qualification and two guided command exercises"],
 		["custom", "MY MISSIONS", "Missions you built, copied or imported"],
 	]:
 		var key: String = entry[0]
@@ -442,10 +442,12 @@ func refresh(current_path := "", played := false) -> void:
 		for entry: Dictionary in _all_entries:
 			if entry["path"] == current_path:
 				# A custom mission is always shown on My Missions, played or only saved; a shipped
-				# one moves the desk only once it was actually commanded.
+				# one moves the desk only once it was actually commanded. A saved battle opened
+				# from the Battles shelf comes back to it.
 				var in_campaign: bool = not entry["custom"] and not CampaignBook.find(str(entry["id"])).is_empty()
 				var keep_campaigns: bool = _era == "campaigns" and in_campaign
-				if _filters.has(_era) and (played or entry["custom"]) and not keep_campaigns:
+				var keep_battles: bool = _era == "battles" and is_saved_battle(entry)
+				if _filters.has(_era) and (played or entry["custom"]) and not keep_campaigns and not keep_battles:
 					_era = shelf_for(entry)
 				break
 	_initial_refresh = false
@@ -556,10 +558,16 @@ func show_saved(path: String) -> void:
 static func shelf_for(entry: Dictionary) -> String:
 	if entry["custom"]:
 		return "custom"
-	match str(entry.get("collection", "operations")):
-		"exercises": return "training"
-		"battles": return "battles"
+	if str(entry.get("collection", "operations")) == "exercises":
+		return "training"
 	return "operations"
+
+
+## A battle the player saved from Battle Plans: one of their own missions that still carries the
+## planner's recipe. The Battles shelf lists these beside NEW BATTLE; My Missions lists them too,
+## with everything else the player built.
+static func is_saved_battle(entry: Dictionary) -> bool:
+	return bool(entry["custom"]) and bool(entry.get("battle_plan", false))
 
 
 func _set_era(era: String) -> void:
@@ -584,19 +592,22 @@ func _populate(current_path := "") -> void:
 			parts.append("%s  %d OF %d WON" % [str(c.get("short_name", c.get("name", ""))), int(done["won"]), int(done["total"])])
 		_campaign_progress = " · ".join(parts)
 	for entry: Dictionary in ([] if _era == "campaigns" else _all_entries):
-		if _filters.has(_era):
+		if _era == "battles":
+			if not is_saved_battle(entry):
+				continue
+		elif _filters.has(_era):
 			if shelf_for(entry) != _era:
 				continue
 		elif _era == "templates":
 			if entry["custom"]:
 				continue
 		elif _era == "modern":
-			if _is_cold_war(entry) or entry["custom"] or shelf_for(entry) == "battles":
+			if _is_cold_war(entry) or entry["custom"]:
 				continue
 		elif _era != "all" and (entry["custom"] or _shelf_of(entry) != _era):
 			continue
 		_shelf_entries.append(entry)
-	if _era == "custom":
+	if _era in ["custom", "battles"]:
 		# A copied mission can inherit a source's order. Keep the player's own titles
 		# together, including numbered versions such as Exercise 2 and Exercise 10.
 		_shelf_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -706,11 +717,16 @@ func _filter_shelf(current_path := "", fresh := false) -> void:
 		if previous != str(_entries[selected]["path"]):
 			_on_selected(selected)
 	else:
-		_set_play(false, "NO MATCHES" if filtered else "NO MISSION ON THIS SHELF")
+		var empty_shelf := "NO SAVED BATTLE YET" if _era == "battles" else "NO MISSION ON THIS SHELF"
+		_set_play(false, "NO MATCHES" if filtered else empty_shelf)
 		if filtered:
 			_mission_title.text = "NO MATCHING MISSIONS"
 			_mission_meta.text = "Change the search or choose RESET to see this shelf again."
 			_detail.text = ""
+		elif _era == "battles":
+			_mission_title.text = "SET UP A BATTLE"
+			_mission_meta.text = "Choose NEW BATTLE to pick the goal, both forces, the region and the weather."
+			_detail.text = "A battle you save from Battle Plans is listed here and on My Missions."
 		elif _era == "custom":
 			_mission_title.text = "CREATE YOUR FIRST MISSION"
 			_mission_meta.text = "Choose NEW BATTLE for a quick setup or BUILD A FLEET / EDIT MISSION for the full editor."
@@ -802,8 +818,6 @@ static func _is_cold_war(entry: Dictionary) -> bool:
 
 ## Which shelf a built-in operation sits on: the 1990 pack, or a modern theatre by chart region.
 static func _shelf_of(entry: Dictionary) -> String:
-	if entry.get("collection") == "battles":
-		return "battles"
 	if entry.get("collection", "operations") == "exercises":
 		return "exercises"
 	if _is_cold_war(entry):

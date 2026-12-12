@@ -419,7 +419,9 @@ func test_the_desk_index_parses_shipped_missions_once_and_rereads_a_changed_cust
 	var first := ScenarioIndex.list_all()
 	var parsed := ScenarioIndex.parses
 	var shipped := first.filter(func(e: Dictionary) -> bool: return not e["custom"])
-	assert_eq(shipped.size(), 16, "seven operations, six training missions and three fleet battles ship")
+	var files := Array(DirAccess.get_files_at(ScenarioIndex.ROOT)).filter(func(f: String) -> bool: return f.ends_with(".json"))
+	assert_true(not files.is_empty())
+	assert_eq(shipped.size(), files.size(), "every mission file that ships is on the desk")
 	first[0]["name"] = "scribbled on by a caller"
 	var again := ScenarioIndex.list_all()
 	assert_eq(ScenarioIndex.parses, parsed, "a second refresh parses nothing it has already read")
