@@ -9,11 +9,11 @@ func _build_scene() -> WorldScene:
 	return scene
 
 
-func test_authored_draft_and_wake_follow_ship_and_speed() -> void:
+func test_waterline_and_wake_follow_ship_and_speed() -> void:
 	var scene := _build_scene()
 	scene.paused = true
 	var ship := Unit.new()
-	ship.spec = DataDB.platform("ex_cutter_breakwater")
+	ship.spec = DataDB.platform("civ_fishing_trawler")
 	ship.speed_kn = 3.0
 	ship.health = ship.spec.health
 	var entry := WorldPresentation.own_entry(ship)
@@ -21,8 +21,8 @@ func test_authored_draft_and_wake_follow_ship_and_speed() -> void:
 	var record: Dictionary = scene._records[entry.key]
 	var model: Node3D = record.root
 	var bounds: AABB = record.bounds
-	assert_near(model.position.y + bounds.position.y * model.scale.y, -ship.spec.draft_m, 0.01)
-	assert_near(WorldScene._hull_lift(bounds, 2.0, -1.0), WorldPresentation.hull_lift_m(bounds.size.y, 2.0))
+	assert_near(model.position.y, WorldPresentation.hull_lift_m(bounds.size.y, model.scale.y), 0.01,
+			"in calm water the hull floats at the standard waterline")
 	var mesh: ImmediateMesh = record.wake.mesh
 	var slow: Color = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR][0]
 	ship.speed_kn = 18.0

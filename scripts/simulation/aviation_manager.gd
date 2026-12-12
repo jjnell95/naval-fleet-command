@@ -346,7 +346,6 @@ func _burn_fuel(a: Unit, dt: float) -> bool:
 
 func _lose_aircraft(a: Unit, reason: String) -> void:
 	a.alive = false
-	a.prism_guard_armed = false
 	a.flight_state = Unit.FlightState.STOWED
 	a.returning = false
 	a.tanking_on = null
@@ -548,7 +547,6 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.position = base.position
 	a.heading_deg = base.heading_deg
 	a.flight_state = Unit.FlightState.TURNAROUND
-	a.prism_guard_armed = false
 	a.state_timer_s = turnaround_for(a, base)
 	a.returning = false
 	a.tanking_on = null
@@ -693,7 +691,6 @@ func _step_off_map_return(a: Unit) -> void:
 	if a.dip_phase == DippingSonar.Phase.STOWED and (absf(local.x) > half + OFF_MAP_MARGIN_NM or absf(local.y) > half + OFF_MAP_MARGIN_NM):
 		a.alive = false
 		a.departed = true
-		a.prism_guard_armed = false
 		a.flight_state = Unit.FlightState.STOWED
 		_set_recovery_base(a, null)
 		a.tanking_on = null

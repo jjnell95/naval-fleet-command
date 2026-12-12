@@ -251,8 +251,8 @@ func test_only_surface_units_and_flying_aircraft_can_contest_a_station() -> void
 
 func test_contested_hold_survives_a_cold_restore_and_resumes_from_earned_time() -> void:
 	var sc := {"id": "station", "player_faction": "BLUE", "units": [
-		{"platform": "ex_ferry_kestrel_bay", "callsign": "Ferry", "faction": "BLUE", "position_nm": [0, 0]},
-		{"platform": "ex_tender_lantern", "callsign": "Tender", "faction": "RED", "position_nm": [3, 0]}],
+		{"platform": "civ_merchant_bulk", "callsign": "Freighter", "faction": "BLUE", "position_nm": [0, 0]},
+		{"platform": "civ_fishing_trawler", "callsign": "Trawler", "faction": "RED", "position_nm": [3, 0]}],
 		"objectives": {"victory": [{"id": "buoy", "type": "hold_area", "radius_nm": 1, "opposed_by": "RED", "seconds": 10}]}}
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var sim := Simulation.new()

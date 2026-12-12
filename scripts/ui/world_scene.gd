@@ -534,14 +534,6 @@ func _render_position(e: Dictionary) -> Vector2:
 	return pos + Geo.heading_to_vector(e["heading_deg"]) * speed_nm_s * lead_s
 
 
-## Keep the keel the authored draft below still water, including on a
-## non-centred model. Older hulls keep their proportional waterline.
-static func _hull_lift(bounds: AABB, scale: float, draft_m: float) -> float:
-	if draft_m >= 0.0 and draft_m < bounds.size.y * scale:
-		return -bounds.position.y * scale - draft_m
-	return WorldPresentation.hull_lift_m(bounds.size.y, scale)
-
-
 func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	var key: String = e["key"]
 	var model_id := _model_for(e)
@@ -555,9 +547,6 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 			_release_model(rec)
 		var acquired := _models.acquire(model_id, _entities)
 		rec["model_id"] = model_id
-		# Only the model already cleared for display can supply a draft.
-		var spec := DataDB.platform(model_id) if e["domain"] == "surface" and not model_id.begins_with("marker:") else null
-		rec["draft_m"] = spec.draft_m if spec != null else -1.0
 		rec["root"] = acquired["node"]
 		rec["bounds"] = acquired["bounds"]
 		rec["meshes"] = acquired["meshes"]
@@ -586,7 +575,7 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	root.scale = Vector3.ONE * scale
 	match domain:
 		"surface":
-			lift = _hull_lift(bounds, scale, rec["draft_m"])
+			lift = WorldPresentation.hull_lift_m(height_units, scale)
 			var motion := _sea_motion(base, heading, length, scale)
 			lift += motion.x
 			pitch = motion.y
@@ -1354,7 +1343,7 @@ func _animate_dying(rec: Dictionary, e: Dictionary, unit: Unit) -> bool:
 	else:
 		var ease := p * p * (3.0 - 2.0 * p)
 		var height: float = rec["height_m"]
-		var lift := _hull_lift(rec["bounds"], root.scale.x, rec["draft_m"]) - height * 0.85 * p * p
+		var lift := WorldPresentation.hull_lift_m(rec["bounds"].size.y, root.scale.x) - height * 0.85 * p * p
 		root.position = base + Vector3(0.0, lift + swell_at(base), 0.0)
 		root.rotation = Vector3(sign * deg_to_rad(38.0) * ease, yaw, deg_to_rad(-11.0) * ease)
 		if rec["fire"] == null:

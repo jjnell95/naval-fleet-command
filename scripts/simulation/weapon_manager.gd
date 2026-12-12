@@ -6,7 +6,6 @@ extends Node
 signal round_fired(shooter: Unit, spec: WeaponSpec, track: Track)
 signal weapon_launched(shooter: Unit, spec: WeaponSpec, track: Track, rounds: int)
 signal weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: bool)
-signal prism_guard_absorbed(aircraft: Unit)
 signal unit_destroyed(unit: Unit, killer_faction: String)
 signal engagement_rejected(shooter: Unit, spec: WeaponSpec, reason: String)
 signal interceptor_launched(shooter: Unit, spec: WeaponSpec, threat: Weapon, rounds: int)
@@ -1072,19 +1071,9 @@ func _resolve_impact(w: Weapon) -> void:
 	var hit := rng.randf() < pk
 	w.dead_reason = "HIT" if hit else "MISS"
 	if hit:
-		var amount := w.spec.damage
-		if amount <= 0.0:
-			weapon_impact.emit(w.faction, w.spec, target, true)
-			return
-		if target.prism_guard_armed and target.in_flight():
-			target.prism_guard_armed = false
-			w.dead_reason = "PRISM GUARD"
-			prism_guard_absorbed.emit(target)
-			return
 		# An aircraft is not a ship that can absorb a hit and fight on: a warhead that reaches it
 		# brings it down, whatever the weapon's rating against a hull.
-		if target.is_aircraft():
-			amount = maxf(amount, target.health)
+		var amount := maxf(w.spec.damage, target.health) if target.is_aircraft() else w.spec.damage
 		var destroyed := Damage.apply(target, amount, w.spec.type, w.faction)
 		if w.spec.is_anti_radiation() and not destroyed:
 			# It flew down the beam into the antenna it was listening to.
