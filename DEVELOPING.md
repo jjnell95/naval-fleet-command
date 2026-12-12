@@ -40,7 +40,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the eleven missions (JSON); data/campaigns.json orders them into campaigns
+data/scenarios/         the sixteen missions (JSON); data/campaigns.json orders them into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -240,3 +240,14 @@ Exporting needs the 4.7.2 web export templates (the `web_*.zip` files and `versi
 7. Say what changed in [CHANGELOG.md](CHANGELOG.md).
 
 Design notes that still describe the game: [the CDS screen](docs/2026-09-27-cds-screen.md) and [the command loop](docs/2026-10-01-fleet-command-command-loop.md). The catalogue's source ledgers are listed in [DATA_SOURCES.md](DATA_SOURCES.md).
+
+## Battle Plans and Storm Watch checks
+
+`scripts/simulation/battle_plans.gd` builds ordinary workshop documents. The author preview shows both forces. The desk and briefing show only the player’s side. The combat exercises in `tools/scenarios/build_fleet_battles.py` use opposed area holds. The optional `max_speed_kn` checks actual speed. A tie banks hold progress until the lead is restored, and being outnumbered resets it. Keep those rules in MissionObjective so the editor, director and save system share one implementation.
+
+Run the two graphical journeys under a desktop or Xvfb. Use a test scenario directory for the save and launch path.
+
+```sh
+godot --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --battle-plans-only --ui-scale=125 --scenario-storage=res://work/plan-saves --seed=31 --capture
+godot --path . --resolution 1600x900 --script tools/fleet_command_playtest.gd -- --storm-watch-only --seed=31 --capture
+```

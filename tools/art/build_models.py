@@ -35,6 +35,8 @@ import build_support_ships as support_ships  # noqa: E402
 import build_transport_planes as transport_planes  # noqa: E402
 import build_exercise_planes as exercise_planes  # noqa: E402
 import build_exercise_ships as exercise_ships  # noqa: E402
+import build_relief_ships as relief_ships  # noqa: E402
+import build_competition as competition  # noqa: E402
 import build_exercise_stores as exercise_stores  # noqa: E402
 
 ROOT = HERE.parent.parent
@@ -78,6 +80,7 @@ def platform_specs():
             "category": str(f.get("category", "")).lower(),
             "domain": str(f.get("domain", "surface")),
             "length_m": float(f.get("length_m", 0.0) or 0.0),
+            "draft_m": float(f.get("draft_m", -1.0)),
             "displacement_t": float(f.get("displacement_t", 0.0) or 0.0),
             "mast_height_m": float(f.get("mast_height_m", 25.0) or 25.0),
             "nation": str(f.get("nation", "")),
@@ -1271,6 +1274,8 @@ BUILDERS.update(support_ships.BUILDERS)
 BUILDERS.update(transport_planes.BUILDERS)
 BUILDERS.update(exercise_planes.BUILDERS)
 BUILDERS.update(exercise_ships.BUILDERS)
+BUILDERS.update(relief_ships.BUILDERS)
+BUILDERS.update(competition.BUILDERS)
 
 
 # --------------------------------------------------------------------------------------------

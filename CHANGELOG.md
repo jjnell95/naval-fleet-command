@@ -2,6 +2,16 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Battle Plans and Storm Watch, December 2026
+
+- Select **Battles → New Battle** to build a match. Choose one of five goals, set both fleets, preview the chart and play or edit the draft. Keep the seed to repeat the same draw.
+- Try Twin Gates, Reef Run and Night Relay against a rival fleet. In Storm Watch, coordinate three ships to rescue 26 passengers before time runs out.
+- Search the mission desk and use **Edit Copy** to make a new scenario from a favorite. All 12 earlier missions keep their original IDs and have revised briefings.
+- Set weather, time of day and wind in the editor. Add a speed limit or a contest between fleets to a station task. Schedule radio messages by time or completion of an earlier objective.
+- Press **O** for Sailing Orders. Check arrival estimates, preview a route and dispatch a ship to a station. Turn on automatic pauses for completed stations during the current watch.
+- Five original ships and two aircraft join the exercise fleet. The 3D view adds life rafts, revised wakes, new water and sky shading and clearer shorelines.
+- Fixed detours on small charts, incorrect chart widths in the editor and a drawing error when opening a copied mission.
+
 ## Classic command and chart replay, December 2026
 
 - New players start with Classic gameplay. Your saved rules and your choice of keyboard layout stay in place.

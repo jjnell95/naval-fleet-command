@@ -55,6 +55,7 @@ enum SymbolMode { NTDS, SMALL, MEDIUM, LARGE }
 ## The quick range circle: off, following the cursor, fixed.
 enum RangeCircle { OFF, ARMED, FIXED }
 
+const Voyage := preload("res://scripts/ui/voyage_plan.gd")
 const MIN_PPN := 0.2
 const MAX_PPN := 6000.0
 const CHART_HISTORY_LIMIT := 16
@@ -220,6 +221,16 @@ var _drag_mission: AirMission
 var _drag_escort: Unit
 var _drag_leg: Dictionary = {}
 var _chaining_route := false
+# Defer the sea router until the cursor rests. A moving hull can reuse its
+# approach for the next few frames if there is still water to the first turn.
+const ROUTE_DELAY_S := 0.18
+var _preview_target := Vector2.INF
+var _preview_since := 0.0
+var _preview_course := PackedVector2Array()
+var _preview_from := Vector2.INF
+var _preview_generation := -1
+var _preview_lines := PackedStringArray()
+var _preview_color := COL_FRIENDLY
 var _mouse := Vector2.ZERO
 var _mouse_inside := false
 var _last_click_ms: int = -1000000
@@ -1154,8 +1165,13 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 					else:
 						var target := screen_to_world(e.position)
 						var acceptance := _move_acceptance(target)
-						if int(acceptance["accepted"]) == 0:
+						var why := ""
+						if selected.size() == 1:
+							why = UnitManager.move_rejection(selected[0], Order.move(target, e.shift_pressed or _chaining_route))
+						if int(acceptance["accepted"]) == 0 or not why.is_empty():
 							add_effect(target, "refused")
+							if not why.is_empty():
+								post_message(why, "alert")
 						else:
 							move_order_requested.emit(target, e.shift_pressed or _chaining_route)
 							_chaining_route = e.shift_pressed
@@ -1705,7 +1721,7 @@ func _begin_leg_drag(e: InputEventMouseButton) -> bool:
 	return true
 
 
-func _leg_rejection(target: Vector2) -> String:
+func _leg_rejection(target: Vector2, committing := false) -> String:
 	var u: Unit = _drag_leg["unit"]
 	if not show_routes or not u.alive or not SubmarineComms.connected(u) or u.order_generation != _drag_leg["generation"] or u.waypoints != _drag_leg["route"]:
 		return "Route changed. Select the waypoint again."
@@ -1718,6 +1734,11 @@ func _leg_rejection(target: Vector2) -> String:
 		var route := u.waypoints.slice(approach)
 		route[int(_drag_leg["index"]) - approach] = target
 		return UnitManager.patrol_rejection(u, route)
+	if committing and u.needs_sea_room() and not Terrain.is_empty():
+		var index := int(_drag_leg["index"])
+		var start := u.waypoints[index - 1] if index > 0 else u.position
+		if not Terrain.reachable_by_sea(start, target) or (index + 1 < u.waypoints.size() and not Terrain.reachable_by_sea(target, u.waypoints[index + 1])):
+			return "No sea route · Route unchanged"
 	return ""
 
 
@@ -1725,7 +1746,7 @@ func _finish_leg_drag(at: Vector2) -> void:
 	var target := screen_to_world(at)
 	var u: Unit = _drag_leg["unit"]
 	var index := int(_drag_leg["index"])
-	var why := _leg_rejection(target) if _chart_accepts_point(at) else "Waypoint edit cancelled"
+	var why := _leg_rejection(target, true) if _chart_accepts_point(at) else "Waypoint edit cancelled"
 	var moved := _drag_moved
 	_end_drag()
 	if not why.is_empty():
@@ -1934,6 +1955,7 @@ func _draw() -> void:
 	_draw_objectives()
 	_draw_chart_marks()
 	_draw_air_missions()
+	_preview_lines.clear()
 	_draw_move_preview()
 	var t3 := Time.get_ticks_usec()
 	if unit_manager != null:
@@ -1972,7 +1994,11 @@ func _draw() -> void:
 		_draw_readout()
 		_draw_key()
 		_draw_air_board()
-		_draw_hover_card()
+		# Routes, track names and layer captions must not overprint the steering card.
+		if not _preview_lines.is_empty():
+			_draw_card(_preview_lines, _preview_color)
+		else:
+			_draw_hover_card()
 	_awaiting_symbol_art = MapSymbols.deferred_graphics_frame == Engine.get_process_frames()
 	if _marks != null:
 		_marks.queue_redraw()  # its rings and flashes sit on what this draw placed
@@ -2009,13 +2035,22 @@ func _draw_move_preview() -> void:
 	var accepted := int(acceptance["accepted"])
 	var total := int(acceptance["total"])
 	var crosses_land := false
+	var course := PackedVector2Array()
+	var order := Order.move(target)
 	for u: Unit in selected:
 		if u.faction != player_faction:
+			continue
+		if not UnitManager.can_accept_order(u, order):
 			continue
 		var start := u.waypoints[-1] if append and u.has_route() and SubmarineComms.connected(u) else SubmarineComms.reported_position(u)
 		var a := world_to_screen(start)
 		var hit := Terrain.first_land_contact(start, target) if u.needs_sea_room() and not Terrain.is_empty() else -1.0
 		if hit >= 0.0:
+			if selected.size() == 1 and accepted > 0 and SubmarineComms.connected(u):
+				course = _preview_detour(start, target)
+				if not course.is_empty():
+					_draw_detour(start, course)
+					continue
 			crosses_land = true
 			var beach := world_to_screen(start.lerp(target, hit))
 			_draw_chart_dashes(a, beach, COL_ROUTE, 1.0, 6.0)
@@ -2027,31 +2062,96 @@ func _draw_move_preview() -> void:
 	draw_arc(m, 7.0, 0.0, TAU, 24, col, 1.0, true)
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		draw_line(m + d * 10.0, m + d * 15.0, col, 1.0)
-	var label := "Choose open water" if accepted == 0 else ("%d of %d can move here" % [accepted, total] if accepted < total else ("Add waypoint" if append else "Set course"))
-	var lines := PackedStringArray([label])
+	var label := "Add waypoint" if append else "Set course"
+	if accepted == 0:
+		label = "Platform unavailable" if total == 0 else "Choose open water"
+	elif accepted < total:
+		label = "%d of %d can move here" % [accepted, total]
+	_preview_lines.append(label)
 	if selected.size() == 1 and accepted > 0:
 		var u := selected[0]
 		var index := u.waypoints.size() if append and SubmarineComms.connected(u) and u.has_route() else 0
-		lines.append(leg_readout(u, index, target))
-	if crosses_land and accepted > 0:
-		lines.append("Land blocks the direct route")
-	_draw_card(lines, COL_RADIO_ALERT if crosses_land or accepted == 0 else COL_FRIENDLY)
+		if not crosses_land or not SubmarineComms.connected(u):
+			_preview_lines.append_array(_passage_lines(u, index, target, course, false))
+		elif _detour_pending():
+			_preview_lines.append("Coast ahead · Hold the pointer to plot a detour")
+		else:
+			_preview_lines[0] = "No sea route · Choose another point"
+	elif crosses_land and accepted > 0:
+		_preview_lines.append("Land blocks the direct route")
+	_preview_color = COL_RADIO_ALERT if crosses_land or accepted == 0 else COL_FRIENDLY
 
 
-## Route preview and hover share the same leg measurement. Estimate transit time
-## at ordered speed without promising an exact arrival after turns or slowdowns.
-static func leg_readout(u: Unit, index: int, target: Vector2) -> String:
+func _detour_pending() -> bool:
+	return _anim - _preview_since < ROUTE_DELAY_S
+
+
+func _preview_detour(start: Vector2, target: Vector2) -> PackedVector2Array:
+	if target != _preview_target or Terrain.generation != _preview_generation:
+		_preview_generation = Terrain.generation
+		_preview_target = target
+		_preview_from = Vector2.INF
+		_preview_since = _anim
+	if _detour_pending():
+		return PackedVector2Array()
+	if start == _preview_from:
+		return _preview_course
+	if start.distance_to(_preview_from) <= 0.05 and (_preview_course.is_empty() or Terrain.sea_leg_clear(start, _preview_course[0])):
+		return _preview_course
+	_preview_course = Terrain.sea_route(start, target)
+	_preview_from = start
+	return _preview_course
+
+
+func _draw_detour(start: Vector2, course: PackedVector2Array) -> void:
+	var a := world_to_screen(start)
+	for point in course:
+		var b := world_to_screen(point)
+		_draw_chart_dashes(a, b, COL_FRIENDLY, 1.5, 6.0)
+		if point != course[-1]:
+			_draw_plus(b, 3.5, COL_FRIENDLY)
+		a = b
+
+
+## Route preview and hover share the same measurement. A turn behind the
+## coast counts toward the ETA even if it is not a named patrol corner.
+static func leg_readout(u: Unit, index: int, target: Vector2, course := PackedVector2Array(), approach := 0, stopped := false) -> String:
 	if not SubmarineComms.connected(u):
 		return "Orders queue until the next check-in"
-	var start := u.waypoints[index - 1] if index > patrol_approach_size(u) else SubmarineComms.reported_position(u)
-	var distance := start.distance_to(target)
-	var speed := minf(u.ordered_speed_kn if u.ordered_speed_kn > 0.0 else u.spec.cruise_speed_kn, u.effective_max_speed())
-	var line := "LEG %d   %s°   %.1f NM" % [index + 1, Geo.format_bearing(Geo.bearing_deg(start, target)), distance]
+	var start := u.waypoints[index - 1] if index > approach else SubmarineComms.reported_position(u)
+	var distance := start.distance_to(target) if course.is_empty() else Terrain.route_length_nm(start, course)
+	var speed := Voyage.passage_speed(u)
+	var heading := Geo.bearing_deg(start, target if course.is_empty() else course[0])
+	var line := "LEG %d   %s°   %.1f NM" % [index - approach + 1, Geo.format_bearing(heading), distance]
+	if stopped:
+		return line + "   STOPPED"
 	if speed > 0.0:
 		var minutes := ceili(distance / speed * 60.0)
 		var duration := "%dh %02dm" % [floori(minutes / 60.0), minutes % 60] if minutes >= 60 else "%d min" % minutes
-		line += "   ~%s at %.0f kn" % [duration, speed]
+		line += "   ~%s at %s kn" % [duration, Geo.format_nm(speed)]
 	return line
+
+
+func _passage_lines(u: Unit, index: int, target: Vector2, course: PackedVector2Array, patrol: bool, existing := false) -> PackedStringArray:
+	if not SubmarineComms.connected(u):
+		return PackedStringArray(["Orders queue until the next check-in"])
+	var approach := patrol_approach_size(u) if patrol else 0
+	var stopped := existing and u.ordered_speed_kn <= 0.0
+	var lines := PackedStringArray([leg_readout(u, index, target, course, approach, stopped)])
+	var at := SubmarineComms.reported_position(u)
+	var total := 0.0
+	# A dragged first patrol corner replaces the old approach entirely.
+	if index > approach:
+		for i in index:
+			total += at.distance_to(u.waypoints[i])
+			at = u.waypoints[i]
+	total += at.distance_to(target) if course.is_empty() else Terrain.route_length_nm(at, course)
+	var speed := Voyage.passage_speed(u)
+	if speed > 0 and not stopped:
+		var eta := Voyage.eta(simulation, 3600.0 * total / speed)
+		var destination := "VIA COAST" if course.size() > 1 else "TO W%d" % (index + 1 - approach)
+		lines.append("%s   %.1f NM   ETA ~%s" % [destination, total, eta])
+	return lines
 
 
 func _draw_leg_preview() -> void:
@@ -2070,19 +2170,31 @@ func _draw_leg_preview() -> void:
 	if index == approach and u.patrol_active:
 		neighbors.append(route[-1])
 	var blocked := false
-	for point in neighbors:
+	var course := PackedVector2Array()
+	for i in neighbors.size():
+		var point := neighbors[i]
 		var hit := u.needs_sea_room() and Terrain.first_land_contact(point, target) >= 0.0
+		if i == 0 and hit and why.is_empty():
+			course = _preview_detour(point, target)
+			if not course.is_empty():
+				_draw_detour(point, course)
+				continue
+			if not _detour_pending():
+				why = "No sea route · Choose another point"
 		blocked = blocked or hit
 		_draw_chart_dashes(world_to_screen(point), _mouse, COL_RADIO_ALERT if hit else color, 2.0, 6.0)
 	draw_arc(_mouse, 8, 0.0, TAU, 24, color, 1.5, true)
 	_draw_plus(_mouse, 5.0, color, 2.0)
-	var lines := PackedStringArray([why if not why.is_empty() else "Move waypoint %d  ·  %s" % [index + 1, u.callsign]])
+	_preview_lines.append(why if not why.is_empty() else "Move waypoint %d  ·  %s" % [index + 1 - approach, u.callsign])
 	if why.is_empty():
-		lines.append(leg_readout(u, index, target))
 		if blocked:
-			lines.append("Land blocks the direct route")
-	lines.append("Release to apply  ·  Esc cancels" if why.is_empty() else "Release to cancel")
-	_draw_card(lines, COL_RADIO_ALERT if blocked else color)
+			_preview_lines.append("Land blocks the direct route")
+		else:
+			_preview_lines.append_array(_passage_lines(u, index, target, course, true))
+			if neighbors.size() > 1:
+				_preview_lines.append("NEXT   %s°   %.1f NM" % [Geo.format_bearing(Geo.bearing_deg(target, neighbors[1])), target.distance_to(neighbors[1])])
+	_preview_lines.append("Release to apply  ·  Esc cancels" if why.is_empty() else "Release to cancel")
+	_preview_color = COL_RADIO_ALERT if blocked else color
 
 
 ## Air Operations' pick: the station's size under the cursor, its range and bearing from the deck,
@@ -2132,7 +2244,8 @@ func _draw_patrol_preview() -> void:
 			_draw_plus(a, 4.0, col)
 		var span := (screen_to_world(_mouse) - _patrol_corner).abs()
 		label = "PATROL %.1f × %.1f NM — click to assign (%d/%d)" % [span.x, span.y, accepted, selected.size()] if accepted > 0 else reason
-	_shadow_text(_mouse + Vector2(17, -10), label, 12, col)
+	_preview_lines.append(label)
+	_preview_color = col
 
 
 ## A transit for the hooked platforms to a world point (`append` adds a leg), on the same signal
@@ -2149,8 +2262,9 @@ func _move_acceptance(target: Vector2) -> Dictionary:
 	var total := 0
 	var accepted := 0
 	var target_is_land := _chart_land_at(target)
+	var order := Order.move(target)
 	for u: Unit in selected:
-		if u.faction != player_faction or not u.alive or not u.is_engageable() or u.spec.max_speed_kn <= 0.0 or (u.is_aircraft() and not u.airborne()):
+		if u.faction != player_faction or not UnitManager.can_accept_order(u, order):
 			continue
 		total += 1
 		if not target_is_land or not u.needs_sea_room():
@@ -2589,6 +2703,19 @@ static func objective_marks(victory: Array, loss: Array) -> Array:
 			rank = 1 if o.unlocked else 3
 		if not o.chart_label.is_empty():
 			text = o.chart_label if rank == 2 else "%s · %s" % [text, o.chart_label]
+		if rank == 1 and is_finite(o.max_speed_kn):
+			var remaining := ceili(maxf(0.0, o.seconds - o.held_seconds))
+			var station := o.chart_label if not o.chart_label.is_empty() else "HOLD STATION"
+			text = "%s · %s kn max · %d:%02d" % [station, Geo.format_nm(o.max_speed_kn), floori(remaining / 60.0), remaining % 60]
+		if o.kind == MissionObjective.Kind.HOLD_AREA and not o.opposed_by.is_empty():
+			# Rival timers can share a gate. Show the player's clock while
+			# the gate is open and never print an opposing force count.
+			if loss.has(o):
+				rank = 4
+				text = "DEFEND · " + o.chart_label
+			elif o.unlocked:
+				var remaining := ceili(maxf(0.0, o.seconds - o.held_seconds))
+				text = "%s · %s%d:%02d" % [o.chart_label if not o.chart_label.is_empty() else "CONTROL", "CONTESTED · " if o.contested else "", floori(remaining / 60.0), remaining % 60]
 		var key := "%.3f,%.3f,%.3f" % [o.center.x, o.center.y, o.radius_nm]
 		if not marks.has(key) or rank < int(marks[key]["rank"]):
 			marks[key] = {"center": o.center, "radius_nm": o.radius_nm, "text": text, "rank": rank}
@@ -3201,7 +3328,7 @@ func _draw_route(u: Unit, sp: Vector2) -> void:
 			var hovered := _mouse_inside and _drag_mode == DragMode.NONE and wsp.distance_to(_mouse) <= WAYPOINT_HIT_PX
 			_draw_plus(wsp, 5.0 if hovered else 3.5, COL_ROUTE, 2.0 if hovered else 1.0)
 		if leg > approach and selected.size() == 1 and selected[0] == u and u.has_route() and u.waypoints.size() > 1 and wsp.distance_to(prev) > 38.0:
-			var waypoint_name := "W%d" % leg
+			var waypoint_name := "W%d" % (leg - approach)
 			_queue_caption(wsp + Vector2(7.0, -7.0), waypoint_name, 11, COL_ROUTE, false, Vector2.INF, _corner_alts(waypoint_name, 11, 7.0))
 		prev = wsp
 		prev_world = wp
@@ -3822,7 +3949,11 @@ func _draw_hover_card() -> void:
 	if t == null and not wp.is_empty() and station_handle_at(_mouse).is_empty():
 		var wu: Unit = wp["unit"]
 		var index := int(wp["index"])
-		var details := PackedStringArray([wu.callsign, leg_readout(wu, index, wu.waypoints[index])])
+		var details := PackedStringArray([wu.callsign])
+		var course := PackedVector2Array()
+		if index > 0 and index == patrol_approach_size(wu):
+			course = PackedVector2Array(wu.waypoints.slice(0, index + 1))
+		details.append_array(_passage_lines(wu, index, wu.waypoints[index], course, true, true))
 		details.append("Right-click for leg options" if _editable_leg(_mouse).is_empty() else "Drag to move  ·  Right-click for leg options")
 		_draw_card(details, COL_FRIENDLY)
 		return
@@ -3885,16 +4016,20 @@ func _draw_card(lines: PackedStringArray, accent := COL_READOUT) -> void:
 	var width := 0.0
 	for l in lines:
 		width = maxf(width, font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+	width = minf(ceilf(width), maxf(1.0, size.x - 16.0))
 	var height := lines.size() * 15.0
 	var pos := _mouse + Vector2(18.0, 16.0)
 	if pos.x + width > size.x - 4.0:
 		pos.x = _mouse.x - width - 12.0
-	if pos.y + height > size.y - 4.0:
+	var bottom := size.y
+	if _radio_layout.has("plate"):
+		bottom = maxf(height + 16.0, (_radio_layout.plate as Rect2).position.y)
+	if pos.y + height > bottom - 8.0:
 		pos.y = _mouse.y - height - 10.0
 	pos.x = clampf(pos.x, 8.0, maxf(8.0, size.x - width - 8.0))
-	pos.y = clampf(pos.y, 8.0, maxf(8.0, size.y - height - 8.0))
+	pos.y = clampf(pos.y, 8.0, maxf(8.0, bottom - height - 8.0))
 	var card := Rect2(pos - Vector2(6.0, 4.0), Vector2(width + 12.0, height + 8.0))
 	draw_rect(card, Color(0.04, 0.07, 0.16, 0.96))
 	draw_rect(card, UITheme.COL_BORDER_LIGHT, false, 1.0)
 	for i in lines.size():
-		_shadow_text(pos + Vector2(0.0, 12.0 + i * 15.0), lines[i], 12, accent if i == 0 else COL_READOUT)
+		_shadow_text(pos + Vector2(0.0, 12.0 + i * 15.0), lines[i], 12, accent if i == 0 else COL_READOUT, HORIZONTAL_ALIGNMENT_LEFT, width)

@@ -15,6 +15,9 @@ extends Resource
 @export var turn_rate_deg_s := 3.0  # GAMEPLAY_ESTIMATE
 @export var accel_kn_s := 0.25  # GAMEPLAY_ESTIMATE
 @export var length_m := 0.0
+## Distance from the waterline to the keel on an authored surface model. Negative uses
+## the standard immersion fraction. This only places artwork in the 3D view.
+@export var draft_m := -1.0
 @export var displacement_t := 0.0
 @export var source_status := ""
 @export var sensor_ids: PackedStringArray = []  # resolved via DataDB.sensor()

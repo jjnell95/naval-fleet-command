@@ -44,6 +44,7 @@ const COMMANDS := [
 	]],
 	["COMMAND", [
 		["J", "Fleet Operations: task groups and fleet orders"],
+		["O", "Sailing Orders, ship routes and mission stations"],
 		["D / V", "Radar countermeasures / evasive maneuver"],
 		["X", "Engage inbound weapons with interceptors (manual missile defence)"],
 		["Ctrl+1..9 / Alt+1..9", "Save / recall a fleet selection group"],

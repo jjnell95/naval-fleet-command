@@ -58,6 +58,14 @@
   "waterline_y": 0.2394,
   "recognition_revision": "2026-10-02"
  },
+ "ex_air_comet": {
+  "kind": "platform",
+  "domain": "air"
+ },
+ "ex_air_manta": {
+  "kind": "platform",
+  "domain": "air"
+ },
  "ex_air_petrel": {
   "kind": "platform",
   "domain": "air"
@@ -69,10 +77,25 @@
  "ex_beacon_burst": {
   "kind": "weapon"
  },
+ "ex_cutter_breakwater": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -1.2065
+ },
  "ex_ferry_kestrel_bay": {
   "kind": "platform",
   "domain": "surface",
   "waterline_y": -1.039
+ },
+ "ex_flagship_meridian": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.8828
+ },
+ "ex_hospital_solace": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.9575
  },
  "ex_prism_guard": {
   "kind": "weapon"
@@ -80,10 +103,20 @@
  "ex_signal_dart": {
   "kind": "weapon"
  },
+ "ex_skiff_raptor": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -1.0297
+ },
  "ex_tender_lantern": {
   "kind": "platform",
   "domain": "surface",
   "waterline_y": -0.8997
+ },
+ "ex_tug_tideway": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -1.4412
  },
  "fra_aew_e2c": {
   "kind": "platform",

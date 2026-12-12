@@ -36,8 +36,8 @@ def build():
     s.meta("Norwegian Sea", "Introductory", 30, "Escort commander",
            "Reconnaissance, emissions, protecting a moving civilian asset, and finite missile defence",
            "Bring Northern Light into the exit box before 08:45Z. Keep neutral traffic alive; enemy destruction is optional.",
-           ["Northern Light is already following an eight-mile dogleg at 15 knots. The escorts are following her; keep that screen together.",
-            "The optional Command guide follows your real orders. While paused, press Air / F3, select Truxtun and the Seahawk, then Launch. Resume time for launch. Once airborne, select the Seahawk, choose Orders > Assign patrol and click two corners near the convoy. Recover early when threats close; right-click water gives a transit order instead.",
+           ["Northern Light is underway at 15 knots on an eight-mile route. The escorts are already in formation. Find the “Northern Light exit” circle on the chart.",
+            "For the optional Command guide, open Air Operations (F3). Select Truxtun and the Seahawk, set the quantity to 1 and press Launch. Close the window and resume time if paused. Once airborne, select the Seahawk, choose Orders > Assign patrol and click two corners near the convoy. Recover early when threats close; right-click water gives a transit order instead.",
             "Click a contact to inspect it without losing your selected ship. Right-click an unknown to investigate it; use the Seahawk so the escorts stay with the convoy. Right-click a hostile to order an attack; Shift+right-click opens investigation, finite salvo and weapon choices. Check the gameplay settings above: in Classic, SAM defence requires your order (X); Normal enables automatic defence."],
            setting_note="Original fictional 2027 operation, not a reconstruction of a real conflict or a 1999 order of battle.")
     s.d["force_note"] = ("Represented families: Arleigh Burke Flight IIA, Fridtjof Nansen, Project 22350, Project 20380, "
@@ -72,7 +72,7 @@ def build():
         "assembly_window_s": 30, "salvo": 4, "budget": 8, "assess_s": 360, "threat_nm": 4}]
     s.objectives("Deliver Northern Light before 08:45Z without sinking a neutral vessel.",
                  [{"id": "deliver_freighter", "type": "reach_area", "callsigns": [cargo],
-                   "center_nm": route[-1], "radius_nm": 0.35, "count": 1,
+                   "center_nm": route[-1], "radius_nm": 0.35, "count": 1, "chart_label": "Northern Light exit",
                    "text": "Escort Northern Light into the exit box"}],
                  [{"id": "freighter_lost", "type": "unit_lost", "callsigns": [cargo], "text": "Northern Light was lost"},
                   {"id": "deadline", "type": "time_elapsed", "seconds": 2700, "text": "The 45-minute passage deadline expired"},

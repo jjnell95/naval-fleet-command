@@ -31,13 +31,14 @@ const KIND_NAMES := {
 ## How well a side's plot must know a contact for TRACK_HELD: Track.Classification by name.
 const CLASSIFICATION_NAMES := {"UNKNOWN": 0, "SURFACE": 1, "CLASS_KNOWN": 2, "IDENTIFIED": 3}
 ## What a saved engagement keeps of an objective's progress; the rest is rebuilt from its dict.
-const PROGRESS_FIELDS := ["complete", "unlocked", "held_since", "held_seconds", "practice_state", "recovery_baseline"]
+const PROGRESS_FIELDS := ["complete", "unlocked", "held_since", "held_seconds", "contested", "practice_state", "recovery_baseline"]
 const TRAINING_TASKS := ["manual_defence", "manual_intercept", "defence_resolved", "dip_listen", "passive_datum", "active_fix", "authorize_attack", "recover_array"]
 
 var id := ""
 var kind: Kind = Kind.UNKNOWN
 var text := ""
 var chart_label := ""
+var scene_marker := ""
 var faction := ""
 ## Optional responsibility filter on UNIT_LOST. Empty retains the original any-cause behavior.
 ## Damage preserves the firing faction through a later fire/flooding loss.
@@ -54,6 +55,12 @@ var after := PackedStringArray()
 var unlocked := true
 var held_since := -1.0
 var held_seconds := 0.0
+## Optional station speed limit. Unrestricted patrols can hold a circle while underway.
+var max_speed_kn := INF
+## A contested circle banks earned time. Losing the circle clears that bank.
+var opposed_by := ""
+var advantage := 1
+var contested := false
 var phase_only := false  # enables later tasks but cannot itself end an any-mode mission
 ## A bonus task: credited by the assessment when done, never needed to win, never blocks a win.
 var optional := false
@@ -92,6 +99,7 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 		push_error("MissionObjective: unknown type '%s'" % d.get("type", ""))
 	o.text = d.get("text", "")
 	o.chart_label = str(d.get("chart_label", "")).strip_edges()
+	o.scene_marker = str(d.get("scene_marker", ""))
 	o.faction = d.get("faction", "")
 	o.caused_by = str(d.get("caused_by", ""))
 	for c in d.get("callsigns", []):
@@ -102,6 +110,10 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 	o.count = int(d.get("count", 1))
 	o.max_alive = int(d.get("max_alive", 0))
 	o.seconds = float(d.get("seconds", 0.0))
+	if o.kind == Kind.HOLD_AREA:
+		o.max_speed_kn = float(d.get("max_speed_kn", INF))
+		o.opposed_by = str(d.get("opposed_by", ""))
+		o.advantage = int(d.get("advantage", 1))
 	o.facility = str(d.get("facility", ""))
 	for prerequisite in d.get("after", []):
 		o.after.append(str(prerequisite))
@@ -129,6 +141,9 @@ static func problem(d: Variant) -> String:
 	var kind: Kind = KIND_NAMES.get(str(d.get("type", "")), Kind.UNKNOWN)
 	if kind == Kind.UNKNOWN:
 		return "unknown condition type '%s'" % d.get("type", "")
+	var station_error := station_problem(d)
+	if station_error != "":
+		return station_error
 	if kind == Kind.TRAINING_TASK and str(d.get("practice", "")) not in TRAINING_TASKS:
 		return "unknown training task '%s'" % d.get("practice", "")
 	if kind in [Kind.ANY, Kind.ALL]:
@@ -144,6 +159,31 @@ static func problem(d: Variant) -> String:
 		return "'%s' needs named units" % d["type"]
 	if kind == Kind.TRACK_HELD and str(d.get("faction", "")) == "":
 		return "'track_held' needs the faction whose plot is asked"
+	return ""
+
+
+## Shared by the workshop, event conditions and revisions to existing tasks.
+static func station_problem(d: Dictionary) -> String:
+	if typeof(d.get("type", "")) != TYPE_STRING:
+		return "Objective type must be a name"
+	if d.get("type", "") != "hold_area":
+		for field in ["max_speed_kn", "opposed_by", "advantage"]:
+			if d.has(field):
+				return "Only a hold area can specify %s" % field
+		return ""
+	if d.has("max_speed_kn"):
+		var limit: Variant = d.max_speed_kn
+		if typeof(limit) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(limit)) or float(limit) < 0.0:
+			return "Objective max_speed_kn needs a non-negative finite number"
+	if d.has("opposed_by"):
+		if d.opposed_by not in ["BLUE", "RED"] or d.get("faction", "") not in ["", "BLUE", "RED"] or d.opposed_by == d.get("faction", ""):
+			return "Objective opposed_by must name the other side, BLUE or RED"
+	if d.has("advantage"):
+		var margin: Variant = d.advantage
+		if not d.has("opposed_by"):
+			return "Objective advantage needs an opposed_by side"
+		if typeof(margin) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(margin)) or int(margin) < 1 or float(margin) != float(int(margin)):
+			return "Objective advantage must be a positive whole number"
 	return ""
 
 
@@ -221,18 +261,7 @@ func _test(um: UnitManager, now: float, tm: TrackManager = null) -> bool:
 		Kind.TIME_ELAPSED:
 			return now >= seconds
 		Kind.HOLD_AREA:
-			var n := 0
-			for u in _scope(um):
-				if u.is_engageable() and u.position.distance_to(center) <= radius_nm:
-					n += 1
-			if n < count:
-				held_since = -1.0
-				held_seconds = 0.0
-				return false
-			if held_since < 0.0:
-				held_since = now
-			held_seconds = maxf(now - held_since, 0.0)
-			return held_seconds >= seconds
+			return _hold_area(um, now)
 		Kind.AIRCRAFT_RECOVERED:
 			return _recovered_count(um) >= maxi(count, 1)
 		Kind.TRACK_HELD:
@@ -265,6 +294,51 @@ func _test(um: UnitManager, now: float, tm: TrackManager = null) -> bool:
 					all_done = false
 			return all_done
 	return false
+
+
+func reset_hold() -> void:
+	contested = false
+	held_since = -1.0
+	held_seconds = 0.0
+
+
+func _in_contest(u: Unit) -> bool:
+	return u.alive and not u.departed and (u.spec.domain == "surface" or u.in_flight()) and u.position.distance_to(center) <= radius_nm
+
+
+func _hold_area(um: UnitManager, now: float) -> bool:
+	var own := 0
+	for u in _scope(um):
+		# An ordered stop still takes time to reach the required speed.
+		if absf(u.speed_kn) > max_speed_kn:
+			continue
+		if opposed_by.is_empty():
+			if u.is_engageable() and u.position.distance_to(center) <= radius_nm:
+				own += 1
+		elif u.faction != opposed_by and u.faction in ["BLUE", "RED"] and _in_contest(u):
+			own += 1
+	if own < maxi(1, count):
+		reset_hold()
+		return false
+	if not opposed_by.is_empty():
+		# Only the referee compares the two sides. The UI gets no roster or tally.
+		var margin := own
+		for u in um.units:
+			if u.faction == opposed_by and _in_contest(u):
+				margin -= 1
+		if margin < 0:
+			reset_hold()
+			return false
+		if margin < advantage:
+			contested = true
+			held_since = -1.0
+			return false
+	contested = false
+	if held_since < 0.0:
+		# A fresh hold has no bank. A resumed hold excludes all time spent contested.
+		held_since = now - held_seconds
+	held_seconds = maxf(now - held_since, 0.0)
+	return held_seconds >= seconds
 
 
 ## Named units this side's own plot holds well enough (and, given an area, puts inside it). The
@@ -341,7 +415,12 @@ func progress(um: UnitManager, now: float) -> String:
 		Kind.AIRCRAFT_RECOVERED:
 			return "%d / %d aircraft recovered" % [_recovered_count(um), maxi(count, 1)]
 		Kind.HOLD_AREA:
-			return "%.0f / %.0f min continuously on station" % [held_seconds / 60.0, seconds / 60.0]
+			# Rounding to minutes could show a short service complete well before it was.
+			var time := "%d / %s s" % [floori(held_seconds), String.num(seconds).trim_suffix(".0")]
+			if seconds >= 120.0:
+				time = "%s / %s" % [Geo.format_duration(held_seconds).trim_prefix("D+0 "), Geo.format_duration(ceilf(seconds)).trim_prefix("D+0 ")]
+			var limit := " · max %s kn" % String.num(max_speed_kn).trim_suffix(".0") if is_finite(max_speed_kn) else ""
+			return ("Contested · " if contested else "") + "%s on station%s" % [time, limit]
 		Kind.TRACK_HELD:
 			return "not yet located"
 		Kind.UNIT_DAMAGED:
@@ -398,11 +477,14 @@ static func _lost(u: Unit) -> bool:
 ## Units this objective is about: named ships if given, otherwise the whole faction.
 func _scope(um: UnitManager) -> Array:
 	if callsigns.is_empty():
+		# Stand-alone event conditions have no mission manager to supply a default side.
+		if faction.is_empty() and not opposed_by.is_empty():
+			return um.get_faction_units("BLUE" if opposed_by == "RED" else "RED")
 		return um.get_faction_units(faction)
 	var out: Array = []
 	for name in callsigns:
 		var u := _find(um, name)
-		if u != null:
+		if u != null and not out.has(u):
 			out.append(u)
 	return out
 

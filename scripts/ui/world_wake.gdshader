@@ -29,19 +29,25 @@ void fragment() {
 	float bubbles = world_noise(eddy_uv * 2.8 + vec2(2.2 * eddy, t * 0.11));
 	// A broad blue-green wash opens from the stern. The drifting eddies carry broken
 	// patches of white foam to its edges as the wake spreads.
-	float wash_width = mix(0.90, 0.42, smoothstep(0.0, 360.0, UV.y));
+	float wash_width = mix(0.93, 0.32, smoothstep(0.0, 260.0, UV.y));
 	float wash = 1.0 - smoothstep(wash_width * 0.25, wash_width, across + (drift - 0.5) * 0.30);
-	float arm_center = 0.78 + (drift - 0.5) * 0.22;
+	float arm_center = 0.76 + (drift - 0.5) * 0.18;
+	// Short bow-shaped wave fronts fan out from the churning central lane.
+	float wave_phase = UV.y * 0.31 - across * across * 5.8 - t * 1.4 + drift * 2.0;
+	float wave_detail = 1.0 - smoothstep(0.5, 2.2, fwidth(wave_phase));
+	float froth = mix(0.22, smoothstep(0.34, 1.0, cos(wave_phase)), wave_detail);
 	float arms = 1.0 - smoothstep(0.02, 0.17, abs(across - arm_center));
-	arms *= smoothstep(0.24, 0.66, eddy);
+	arms *= 0.24 + 0.76 * smoothstep(0.24, 0.66, eddy);
+	arms += (1.0 - smoothstep(0.42, 0.95, across)) * froth * smoothstep(0.08, 0.54, across) * 0.9;
 	float field = 0.66 * eddy + 0.34 * bubbles;
 	float fresh = 1.0 - smoothstep(0.0, 140.0, UV.y);
 	float surface_foam = smoothstep(0.41 - fresh * 0.07, 0.66, field);
 	// A distant pixel covers several patches. Average their light before they flicker.
 	float footprint = max(fwidth(eddy_uv.x), fwidth(eddy_uv.y));
 	surface_foam = mix(surface_foam, 0.45 + fresh * 0.15, smoothstep(0.35, 1.3, footprint));
-	surface_foam += (1.0 - surface_foam) * 0.38 * (1.0 - smoothstep(0.0, 34.0, UV.y));
+	surface_foam += (1.0 - surface_foam) * 0.70 * (1.0 - smoothstep(0.0, 40.0, UV.y));
+	surface_foam += (1.0 - surface_foam) * froth * 0.42;
 	float white = clamp(wash * surface_foam + arms * (0.35 + 0.65 * surface_foam), 0.0, 1.0);
 	ALBEDO = mix(aerated, vec3(1.0), white) * COLOR.rgb;
-	ALPHA = clamp(wash * 0.42 + white * 0.78, 0.0, 1.0) * COLOR.a;
+	ALPHA = clamp(wash * 0.47 + white * 0.92, 0.0, 1.0) * COLOR.a * (1.0 - smoothstep(0.86, 1.0, across));
 }

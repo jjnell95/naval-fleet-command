@@ -18,7 +18,7 @@
   "first_orders": [
     "Select Swift 1. In Orders, choose Arm Prism Guard to spend its shield charge. Open Orders again and choose Release Signal Dart to leave a practice marker at the aircraft\u2019s position.",
     "With Swift 1 selected, right-click the Pennant Gate circle. Select Lantern and use Orders > Release Beacon Burst for a second marker. Resume time to fly the circuit.",
-    "Once Swift 1 passes the gate, select it and press F3. In Airborne, choose Kite Field and Return & Land. For an extra flight, select Kite Field on the chart and launch Petrel 2 from Air Operations."
+    "Once Swift 1 passes the gate, select it and press F3. In Airborne & Recovery, choose Kite Field under Land At and press Return & Land. Close the window and resume time if paused. For an extra flight, select Kite Field on the chart and launch Petrel 2 from Air Operations."
   ],
   "map": {
     "center_nm": [

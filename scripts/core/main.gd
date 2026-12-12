@@ -40,6 +40,9 @@ var regional: RegionalMap
 var _library: PlatformLibrary
 var _report: AfterAction
 var _editor: ScenarioEditor
+const BattlePlanner := preload("res://scripts/ui/battle_planner.gd")
+var _planner: BattlePlanner
+var _planner_from_editor := false
 var _menu: ScenarioMenu
 var _briefing: BriefingPanel
 var _command_guide: CommandGuide
@@ -63,6 +66,8 @@ var _autosaved_at := 0.0
 ## tools, the dev harness) leaves the player's saves alone, as it does their settings.
 var _autosave_enabled := OS.get_cmdline_user_args().is_empty()
 var _fleet_operations: FleetOperations
+const SailingOrders := preload("res://scripts/ui/sailing_orders.gd")
+var _sailing: SailingOrders
 var _weapon_control: WeaponControl
 var _modal_pause_captured := false
 var _modal_was_paused := true
@@ -320,6 +325,8 @@ func _ready() -> void:
 	simulation.mission_manager.objective_completed.connect(func(o: MissionObjective, is_loss: bool) -> void:
 		if not is_loss:
 			radio.flash("OBJECTIVE COMPLETE — %s" % o.text, "good")
+			if _sailing != null and _sailing.requests_pause(o):
+				SimClock.set_paused(true)
 		Debug.event("[Mission] objective %s: %s" % ["failed" if is_loss else "complete", o.text]))
 	_command_guide = CommandGuide.new()
 	_command_guide.name = "CommandGuide"
@@ -542,6 +549,8 @@ func _close_engagement_dialogs() -> void:
 		_weapon_control.hide()
 	if _fleet_operations != null:
 		_fleet_operations.hide()
+	if _sailing != null:
+		_sailing.dismiss(true)
 	if _air_operations != null:
 		_air_operations.hide()
 		_air_operations.clear_selection()
@@ -715,7 +724,7 @@ func load_engagement(path: String) -> String:
 	var why := _install_engagement(payload)
 	if why == "":
 		var own_rules := " under its own gameplay options, %s," % options.label() if _options_from_engagement else ""
-		radio.advise("Engagement restored at %s,%s paused. Space resumes." % [SimClock.datetime_string(), own_rules])
+		radio.advise("Engagement restored at %s,%s paused. %s resumes." % [SimClock.datetime_string(), own_rules, "P" if classic_keys else "Space"])
 		return ""
 	if not kept.is_empty() and _install_engagement(kept) == "":
 		return why + ". The running engagement was kept"
@@ -1009,6 +1018,8 @@ func _build_screens() -> void:
 		ConfirmDiscard.ask(self, "Abandon the engagement", "%s is running at %s. Leave it and open %s? It is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time), chosen], "Abandon it", leave, "Keep commanding"))
 	_menu.dismissed.connect(_hide_screens)
 	_menu.editor_requested.connect(_show_editor)
+	_menu.edit_copy_requested.connect(_edit_copy)
+	_menu.battle_plans_requested.connect(_open_planner)
 	_menu.library_requested.connect(_toggle_library)
 	_menu.saves_requested.connect(_toggle_saved_engagements)
 	_menu.options_requested.connect(_choose_options)
@@ -1017,6 +1028,7 @@ func _build_screens() -> void:
 
 	_editor = ScenarioEditor.new()
 	_editor.name = "ScenarioEditor"
+	_editor.battle_plans_requested.connect(_open_planner)
 	# SAVE AND PLAY while an engagement runs asks as the desk does, and autosaves it first.
 	_editor.play_requested.connect(func(path: String) -> void:
 		var play := func() -> void:
@@ -1035,6 +1047,11 @@ func _build_screens() -> void:
 			_menu.show_saved(saved))
 	add_child(_editor)
 	_editor.hide()
+	_planner = BattlePlanner.new()
+	_planner.cancelled.connect(_close_planner)
+	_planner.chosen.connect(_open_draft)
+	add_child(_planner)
+	_planner.hide()
 
 	_briefing = BriefingPanel.new()
 	_briefing.name = "BriefingPanel"
@@ -1120,6 +1137,15 @@ func _build_screens() -> void:
 		_fleet_operations.refresh(radio.latest_text))
 	add_child(_fleet_operations)
 	_fleet_operations.hide()
+	_sailing = SailingOrders.new()
+	_sailing.simulation = simulation
+	_sailing.closed.connect(_close_sailing)
+	_sailing.order_requested.connect(_issue_sailing_order)
+	_sailing.focus_requested.connect(func(ship: Unit) -> void:
+		_close_sailing()
+		map.reveal_platform(ship))
+	add_child(_sailing)
+	_sailing.hide()
 	_weapon_control = WeaponControl.new()
 	_weapon_control.simulation = simulation
 	_weapon_control.closed.connect(_close_weapon_control)
@@ -1203,6 +1229,43 @@ func _edit_chart_mark(world: Vector2) -> void:
 	_mark_dialog.popup_centered()
 	_mark_label.grab_focus()
 	_mark_label.select_all()
+
+
+func _open_planner() -> void:
+	_planner_from_editor = _editor.visible
+	_editor.hide()
+	_menu.hide()
+	_planner.open()
+
+
+func _close_planner() -> void:
+	_planner.hide()
+	var previous := _editor as Control if _planner_from_editor else _menu as Control
+	previous.show()
+	previous.call_deferred("focus_default")
+
+
+func _edit_copy(path: String) -> void:
+	var draft := ScenarioLoader.load_file(path).duplicate(true)
+	if draft.is_empty():
+		return
+	# A copy needs an independent log and a fresh file even when its source
+	# is a custom mission. Keep event, unit and task identifiers untouched.
+	draft["id"] = "custom_copy_" + path.get_file().get_basename().left(72)
+	draft["name"] = "%s (copy)" % str(draft.get("name", "Mission"))
+	draft["collection"] = "custom"
+	draft.erase("order")
+	_open_draft(draft, false)
+
+
+func _open_draft(draft: Dictionary, play: bool) -> void:
+	_planner.hide()
+	var loaded := _editor.load_dict(draft, true)
+	_show_editor()
+	if loaded:
+		_editor._set_mode(ScenarioEditor.Mode.MOVE)
+	if loaded and play:
+		_editor._play()
 
 
 func _show_editor() -> void:
@@ -1306,11 +1369,13 @@ func _has_visible_modal() -> bool:
 		or (_menu != null and _menu.visible) \
 		or (_briefing != null and _briefing.visible) \
 		or (_editor != null and _editor.visible) \
+		or (_planner != null and _planner.visible) \
 		or (_library != null and _library.visible) \
 		or (_command_palette != null and _command_palette.visible) \
 		or (_air_operations != null and _air_operations.visible) \
 		or (_weapon_control != null and _weapon_control.visible) \
 		or (_fleet_operations != null and _fleet_operations.visible) \
+		or (_sailing != null and _sailing.visible) \
 		or (_key_help != null and _key_help.visible) \
 		or (_saves != null and _saves.visible) \
 		or (_report != null and _report.visible)
@@ -1400,6 +1465,40 @@ func _toggle_fleet_operations() -> void:
 func _close_fleet_operations() -> void:
 	_fleet_operations.hide()
 	_restore_modal_pause_if_clear()
+
+
+func _open_sailing() -> void:
+	if _has_visible_modal() or _mission_over():
+		return
+	_begin_modal_pause()
+	_sailing.open_for(map.selected)
+
+
+func _close_sailing() -> void:
+	_sailing.dismiss()
+	_restore_modal_pause_if_clear()
+	call_deferred("_focus_map_if_clear")
+
+
+func _issue_sailing_order(ship: Unit, order: Order) -> void:
+	if not _sailing.visible or _mission_over() or ship.faction != simulation.player_faction or not simulation.unit_manager.units.has(ship):
+		return
+	if order.type not in [Order.Type.SET_SPEED, Order.Type.STOP, Order.Type.MOVE]:
+		return
+	var accepted := simulation.unit_manager.issue_order(ship, order)
+	if not accepted:
+		var reason := order.receipt if order.receipt != "" else _refusal_reason(ship, order)
+		_sailing.refresh("%s declined the order. %s" % [ship.callsign, reason])
+		return
+	map.select_units([ship])
+	var report := "%s ordered to %.1f kn" % [ship.callsign, ship.ordered_speed_kn]
+	if order.type == Order.Type.MOVE:
+		report = "%s underway to station at %.1f kn" % [ship.callsign, ship.ordered_speed_kn]
+	elif order.type == Order.Type.STOP:
+		report = "%s ordered to stop. Route cancelled." % ship.callsign
+	radio.flash(report, "good", ship)
+	SoundFx.play("click", 0.05)
+	_sailing.refresh(report)
 
 
 ## The dialog steps aside while the commander picks on the chart; the clock stays where the dialog
@@ -1644,6 +1743,7 @@ func _palette_actions() -> Array[Dictionary]:
 	var layers := _cds_state()
 	var actions: Array[Dictionary] = [
 		{"id": "fleet_operations", "label": "Fleet Operations", "description": "Task-group readiness, stations and fleet orders.", "shortcut": "J", "enabled": true},
+		{"id": "sailing", "label": "Sailing Orders", "description": "Review ship routes, compare arrival times and dispatch ships to mission stations.", "shortcut": "O", "enabled": not _mission_over()},
 		{"id": "deploy_radar_decoys", "label": "Deploy chaff / radar countermeasures", "description": "Use one RF pack on each capable selected platform. Timing, stores and seeker type matter.", "shortcut": "D", "enabled": controllable},
 		{"id": "evade", "label": "Evade detected inbound weapons", "description": "Temporary emergency maneuver, then resume the route or formation station.", "shortcut": "V", "enabled": movable},
 		{"id": "resume_plan", "label": "Resume route / station", "description": "End the emergency maneuver without erasing the standing plan.", "shortcut": "", "enabled": movable},
@@ -1808,6 +1908,8 @@ func _run_palette_action(id: String) -> void:
 			map.grab_focus()
 		"fleet_operations":
 			_toggle_fleet_operations()
+		"sailing":
+			_open_sailing()
 		"deploy_radar_decoys":
 			_apply_order_to_selection(Order.deploy_countermeasures("radar"))
 		"evade":
@@ -2022,6 +2124,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_close_weapon_control()
 			get_viewport().set_input_as_handled()
 		return
+	if _sailing.visible:
+		if k.keycode in [KEY_O, KEY_ESCAPE]:
+			_close_sailing()
+			get_viewport().set_input_as_handled()
+		return
 	if _fleet_operations.visible:
 		if k.keycode in [KEY_J, KEY_ESCAPE]:
 			_close_fleet_operations()
@@ -2035,6 +2142,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if _library.visible:
 		if k.keycode in [KEY_F7, KEY_ESCAPE]:
 			_close_library()
+			get_viewport().set_input_as_handled()
+		return
+	if _planner.visible:
+		if k.keycode == KEY_ESCAPE:
+			_close_planner()
 			get_viewport().set_input_as_handled()
 		return
 	if _editor.visible:
@@ -2154,6 +2266,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	match k.keycode:
+		KEY_O:
+			_open_sailing()
 		KEY_J:
 			_toggle_fleet_operations()
 		KEY_D:

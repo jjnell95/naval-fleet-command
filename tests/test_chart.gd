@@ -1043,3 +1043,95 @@ func test_objective_marks_name_a_shared_area_once_by_what_matters_now() -> void:
 	marks = TacticalMap.objective_marks([hold2], [deny])
 	assert_eq(marks.size(), 1, "a station to hold inside a box to deny is one circle")
 	assert_eq(str(marks[0]["text"]), "DENY EXIT", "and the denial is what matters")
+
+
+func test_passage_card_distinguishes_leg_and_total_and_wraps_the_watch() -> void:
+	var map := TacticalMap.new()
+	var u := _unit()
+	var start := SimClock.start_unix_time
+	var elapsed := SimClock.sim_time
+	SimClock.start_unix_time = Time.get_unix_time_from_datetime_string("2027-01-01T23:30:00")
+	SimClock.sim_time = 0.0
+	u.ordered_speed_kn = 20.0
+	u.waypoints.assign([Vector2(0, 20), Vector2(10, 20)])
+	var lines := map._passage_lines(u, 1, u.waypoints[1], PackedVector2Array(), true, true)
+	assert_true(lines[0].contains("10.0 NM") and lines[0].contains("30 min"), lines[0])
+	assert_true(lines[1].contains("30.0 NM") and lines[1].contains("01:00:00Z +1d"), lines[1])
+	u.ordered_speed_kn = 0.0
+	var stopped := map._passage_lines(u, 1, u.waypoints[1], PackedVector2Array(), true, true)
+	assert_true(stopped.size() == 1 and stopped[0].contains("STOPPED"), "a stopped route has no ETA")
+	var change := map._passage_lines(u, 1, u.waypoints[1], PackedVector2Array(), true)
+	assert_true(change.size() == 2 and change[1].contains("ETA"), "replotting starts a stopped ship at cruise")
+	SimClock.start_unix_time = start
+	SimClock.sim_time = elapsed
+	map.free()
+
+
+func test_preview_shows_coastal_approach_after_pointer_rests_and_keeps_w1() -> void:
+	var map := TacticalMap.new()
+	Terrain.load_from({"terrain": {"land": [ISLAND]}})
+	var u := _unit("BLUE", Vector2(-20, 0))
+	var target := Vector2(20, 0)
+	var searches := Terrain.sea_route_searches
+	assert_true(map._preview_detour(u.position, target).is_empty())
+	assert_eq(Terrain.sea_route_searches, searches, "no searches while moving the pointer")
+	map._anim += 1.0
+	var path := map._preview_detour(u.position, target)
+	assert_true(path.size() > 1 and path[-1] == target)
+	assert_eq(Terrain.sea_route_searches, searches + 1)
+	map._preview_detour(u.position + Vector2(0.001, 0.0), target)
+	assert_eq(Terrain.sea_route_searches, searches + 1, "a small amount of headway reuses the course")
+	u.patrol_active = true
+	u.station_route.assign([target, Vector2(20, 10), Vector2(30, 0)])
+	u.waypoints.assign(path)
+	u.waypoints.append_array(u.station_route.slice(1))
+	var lines := map._passage_lines(u, path.size() - 1, target, path, true)
+	var length := Terrain.route_length_nm(u.position, path)
+	assert_true(length > 40.0)
+	assert_true(lines[0].begins_with("LEG 1") and lines[0].contains("%.1f NM" % length), lines[0])
+	assert_true(lines[1].contains("VIA COAST") and lines[1].contains("%.1f NM" % length), lines[1])
+	Terrain.clear()
+	assert_true(map._preview_detour(u.position, target).is_empty(), "no old route when changing charts")
+	map.free()
+
+
+func test_returning_aircraft_have_no_move_preview() -> void:
+	var map := TacticalMap.new()
+	var u := _unit()
+	u.spec = DataDB.platform("usn_fighter_f35c")
+	u.flight_state = Unit.FlightState.AIRBORNE
+	map.select_units([u])
+	assert_eq(map._move_acceptance(Vector2(5, 0)).accepted, 1)
+	u.returning = true
+	assert_eq(map._move_acceptance(Vector2(5, 0)).accepted, 0)
+	assert_true(not map.request_move(Vector2(5, 0), false))
+	map.free()
+
+
+func test_speed_limited_hold_marks_count_down_only_when_active() -> void:
+	var o := MissionObjective.from_dict({"type": "hold_area", "chart_label": "Pier", "seconds": 90, "max_speed_kn": 1.5})
+	o.held_seconds = 29.75
+	var marks := TacticalMap.objective_marks([o], [])
+	assert_eq(marks[0].text, "Pier · 1.5 kn max · 1:01")
+	o.unlocked = false
+	assert_eq(TacticalMap.objective_marks([o], [])[0].text, "LATER HOLD AREA · Pier")
+	o.complete = true
+	assert_true(TacticalMap.objective_marks([o], []).is_empty())
+
+
+func test_release_of_waypoint_into_enclosed_water_keeps_the_old_route() -> void:
+	Terrain.load_from({"terrain": {"land": [
+		{"points_nm": [[-8, -8], [8, -8], [8, -6], [-8, -6]]},
+		{"points_nm": [[-8, 6], [8, 6], [8, 8], [-8, 8]]},
+		{"points_nm": [[-8, -8], [-6, -8], [-6, 8], [-8, 8]]},
+		{"points_nm": [[6, -8], [8, -8], [8, 8], [6, 8]]}]}})
+	var map := TacticalMap.new()
+	var u := _unit("BLUE", Vector2(-12, 0))
+	u.waypoints.assign([Vector2(-10, 0)])
+	map._drag_leg = {"unit": u, "index": 0, "generation": u.order_generation, "route": u.waypoints.duplicate()}
+	assert_true(map._leg_rejection(Vector2.ZERO, true).contains("No sea route"))
+	assert_eq(map._leg_rejection(Vector2(-10, 1), true), "")
+	assert_eq(map._leg_rejection(Vector2(7, 0), true), "Choose open water")
+	assert_eq(u.waypoints, [Vector2(-10, 0)])
+	map.free()
+	Terrain.clear()

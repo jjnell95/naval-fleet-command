@@ -14,10 +14,10 @@
     "Launch the E-2C Hawkeye, then a pair of F-14A+ Tomcats from Eisenhower.",
     "Send the Hawkeye and fighters northeast of the group; keep Bunker Hill's radar on.",
     "Reserve SM-2 for leakers and recall aircraft before fuel exhaustion. The Intruders can strike Slava from outside her SA-N-6 once she is located and classified; that is a bonus, not the task.",
-    "F1 lists the operation sequence, live task progress and tasking updates. Contact reports go on the plot as wide datums to investigate; they are never firing solutions."
+    "Press F1 during play to review the operation sequence, task progress and changes to your orders."
   ],
   "historical_note": "Alternate history, 1990. Real geography and period platform families; the conflict, deployments and named civilian traffic are fictional. See the period notes in the platform library.",
-  "description": "18 September 1990, Norwegian Sea. A fictional crisis has brought Eisenhower north and a Soviet cruiser into the Norwegian Sea. Backfire-C aircraft approach in separate raid elements from the northeast with conventional Kh-22 missiles. The carrier has a small playable detachment of Tomcats, Hawkeyes, Vikings, Sea Kings and four Harpoon-armed Intruders. Airborne radar buys warning time; the screen must stop any missiles that get through the fighter patrol. This operation reacts to what each side sees: raid timing, enemy readiness, contact reports and tasking change from one engagement to the next. Consult the operation sequence before deployment.",
+  "description": "18 September 1990, Norwegian Sea. A fictional crisis has brought Eisenhower north and a Soviet cruiser into the Norwegian Sea. Backfire-C aircraft approach in separate raid elements from the northeast with conventional Kh-22 missiles. The carrier has a small playable detachment of Tomcats, Hawkeyes, Vikings, Sea Kings and four Harpoon-armed Intruders. Airborne radar buys warning time; the screen must stop any missiles that get through the fighter patrol.",
   "start_time_utc": "1990-09-18T04:45:00",
   "player_faction": "BLUE",
   "neutral_factions": [
@@ -412,7 +412,7 @@
     }
   ],
   "victory_mode": "all",
-  "force_note": "Fictional operation. Modern US carriers carry 59 represented aircraft with a limited ready deck; 1990 carriers carry a 28-aircraft fleet-defence detachment with a four-aircraft A-6E Harpoon element, not a complete historical air wing. Other wings remain scenario detachments. Aircraft already carry their first load; each base has two additional wing reloads, shared by weapon type. Readiness, stores and all combat performance are game estimates.",
+  "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates. USS Dwight D. Eisenhower (CVN 69) carries 28 aircraft. Some begin in reserve.",
   "objectives": {
     "text": "Get the Hawkeye and a Tomcat section up toward the threat axis. The raids keep no timetable: a second element follows once the enemy holds the group, or when it is provoked. The four Intruders can put Harpoons into Slava from outside her SA-N-6 once she is located and classified. Alert, she shoots down most of a small salvo, so strike with all four; a hit brings the next raid at once, and every catapult and recovery slot the strike uses is one the Tomcats cannot. Complete the two-hour watch and recover at least one aircraft. A carrier or cruiser loss still ends the operation.",
     "victory": [
@@ -25994,6 +25994,7 @@
       "deu_fsg_braunschweig": "FRIENDLY",
       "dnk_ffg_iver_huitfeldt": "FRIENDLY",
       "esp_lhd_juan_carlos_i": "FRIENDLY",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "FRIENDLY",
       "fra_ffg_fremm": "FRIENDLY",
       "fra_lhd_mistral": "FRIENDLY",
@@ -26076,6 +26077,7 @@
       "deu_fsg_braunschweig": "HOSTILE",
       "dnk_ffg_iver_huitfeldt": "HOSTILE",
       "esp_lhd_juan_carlos_i": "HOSTILE",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "HOSTILE",
       "fra_ffg_fremm": "HOSTILE",
       "fra_lhd_mistral": "HOSTILE",

@@ -271,6 +271,9 @@ static func structural_problem(sc: Dictionary) -> String:
 		for objective in sc.get("objectives", {}).get(key, []):
 			if typeof(objective) != TYPE_DICTIONARY:
 				return "Every objective must be an object"
+			var station_error := MissionObjective.station_problem(objective)
+			if station_error != "":
+				return station_error
 			for text_key: String in ["id", "type", "text", "faction", "facility", "caused_by"]:
 				if objective.has(text_key) and typeof(objective[text_key]) != TYPE_STRING:
 					return "Objective %s must be text" % text_key
@@ -636,6 +639,10 @@ static func validate(sc: Dictionary) -> String:
 			for callsign in o.get("callsigns", []):
 				if not names.has(callsign):
 					return "An objective names missing unit %s" % callsign
+				if o.has("opposed_by") and names[callsign].get("faction", "BLUE") != ("BLUE" if o.opposed_by == "RED" else "RED"):
+					return "%s cannot hold this station against %s" % [callsign, o.opposed_by]
+			if o.has("opposed_by") and o.get("callsigns", []).is_empty() and o.get("faction", sc.get("player_faction", "BLUE")) == o.opposed_by:
+				return "Objective opposed_by must differ from the side holding the area"
 			if o.has("center_nm") and not _valid_pair(o["center_nm"]):
 				return "An objective area needs two finite coordinates"
 			if o.has("radius_nm") and float(o["radius_nm"]) <= 0:

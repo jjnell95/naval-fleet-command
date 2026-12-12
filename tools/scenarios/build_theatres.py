@@ -14,9 +14,6 @@ import geography as g
 import theatres_2027 as cat
 from build_scenarios import Scenario, hold, targets, protected, arrival, lost
 
-DISCLAIMER = ("Real geography and real platform families; the conflict, the deployment and the "
-              "tactical situation are fiction.")
-
 
 def cvw5(fighters=6, lightnings=4, growlers=2, hawkeyes=2, asw=3, suw=1):
     """Carrier Air Wing Five, the forward-deployed wing, sized for one scenario."""
@@ -120,7 +117,7 @@ def hormuz():
     s = Scenario("gulf_01_hormuz", "STRAIT OF HORMUZ: TANKER TRANSIT", 26.3, 56.6, 240, 25,
                  layer=(30, 0.3), cz_range_nm=0, sea_state=2, wind_kn=12, visibility_nm=9, start="2027-05-19T02:00:00",
                  neutral_factions=["NEUTRAL"], seed=45,
-                 description=("Three laden tankers must clear the Strait of Hormuz into the Gulf of Oman. A US destroyer, a British "
+                 description=("Escort at least two of the three tankers through the Strait of Hormuz. Keep them in the Gulf of Oman handover area for five minutes before the ten-hour deadline. A US destroyer, a British "
                               "Type 45 and a French frigate escort them past Qeshm and Larak against an IRGC swarm, a midget submarine "
                               "in the lane, a Kilo waiting outside, drones from the coast and two mobile shore batteries in their hides: "
                               "a Qader battery on Qeshm, expected to come out within the first quarter hour, and a ballistic-missile "

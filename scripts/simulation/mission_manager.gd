@@ -153,7 +153,7 @@ func tick(now: float) -> void:
 		return
 	_count_screen(now)
 	for o in loss_objectives:
-		if not o.complete and o.evaluate(unit_manager, now, track_manager):
+		if not o.complete and _evaluate(o, now):
 			objective_completed.emit(o, true)
 			_finish(Result.DEFEAT, o.text)
 			return
@@ -163,18 +163,25 @@ func tick(now: float) -> void:
 		var counts := not o.phase_only and not o.optional
 		if counts:
 			terminal_count += 1
-		var opened := prerequisites_complete(o.after)
-		if opened and not o.unlocked:
-			o.note_unlocked(unit_manager)
-		o.unlocked = opened
 		var was := o.complete
-		if o.evaluate(unit_manager, now, track_manager):
+		if _evaluate(o, now):
 			if counts:
 				done += 1
 			if not was:
 				objective_completed.emit(o, false)
 	if done > 0 and (victory_mode == "any" or done == terminal_count):
 		_finish(Result.VICTORY, briefing)
+
+
+## A prerequisite can gate either side's station. Time while the task is closed earns no credit.
+func _evaluate(o: MissionObjective, now: float) -> bool:
+	var opened := prerequisites_complete(o.after)
+	if opened and not o.unlocked:
+		o.note_unlocked(unit_manager)
+	elif not opened and o.unlocked and not o.complete and o.kind == MissionObjective.Kind.HOLD_AREA:
+		o.reset_hold()
+	o.unlocked = opened
+	return o.evaluate(unit_manager, now, track_manager)
 
 
 func _count_screen(now: float) -> void:
@@ -243,6 +250,7 @@ func apply_update(update: Dictionary, now: float, note := "", announce := true) 
 		var o := objective(str(id))
 		if o != null and victory_objectives.has(o) and not o.complete:
 			o.complete = true
+			o.contested = false
 			o.unlocked = true
 			if announce:
 				objective_completed.emit(o, false)
@@ -254,9 +262,9 @@ func apply_update(update: Dictionary, now: float, note := "", announce := true) 
 		objectives_changed.emit()
 
 
-## A task moved or reworded. A hold whose area or length changes starts its clock again, because
-## time spent in the old box was not time spent in the new one.
+## A revised station needs a fresh continuous hold under its new terms.
 static func _revise(o: MissionObjective, d: Dictionary) -> void:
+	var reset_hold := d.has("center_nm") or d.has("radius_nm") or d.has("seconds")
 	if d.has("text"):
 		o.text = str(d["text"])
 	if d.has("center_nm"):
@@ -267,16 +275,25 @@ static func _revise(o: MissionObjective, d: Dictionary) -> void:
 	if d.has("seconds"):
 		o.seconds = float(d["seconds"])
 	if d.has("count"):
+		reset_hold = reset_hold or o.count != int(d["count"])
 		o.count = int(d["count"])
+	if d.has("max_speed_kn") and o.kind == MissionObjective.Kind.HOLD_AREA:
+		reset_hold = reset_hold or o.max_speed_kn != float(d["max_speed_kn"])
+		o.max_speed_kn = float(d["max_speed_kn"])
+	if d.has("opposed_by") and o.kind == MissionObjective.Kind.HOLD_AREA:
+		reset_hold = reset_hold or o.opposed_by != str(d["opposed_by"])
+		o.opposed_by = str(d["opposed_by"])
+	if d.has("advantage") and o.kind == MissionObjective.Kind.HOLD_AREA:
+		reset_hold = reset_hold or o.advantage != int(d["advantage"])
+		o.advantage = int(d["advantage"])
 	if d.has("optional"):
 		o.optional = bool(d["optional"])
 	if d.has("callsigns"):
-		o.callsigns = PackedStringArray()
-		for c in d["callsigns"]:
-			o.callsigns.append(str(c))
-	if d.has("center_nm") or d.has("radius_nm") or d.has("seconds"):
-		o.held_since = -1.0
-		o.held_seconds = 0.0
+		var names := PackedStringArray(d["callsigns"])
+		reset_hold = reset_hold or names != o.callsigns
+		o.callsigns = names
+	if reset_hold:
+		o.reset_hold()
 
 
 ## The force's conduct, as the referee sees it: the orders the commander gave, and where the

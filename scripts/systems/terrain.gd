@@ -70,9 +70,12 @@ static var _seen_mark := 0
 ## sea router searches. Built on first use after the coastline changes, because the scenario
 ## editor rewrites the coast far more often than anything asks about it.
 const SEA_GRID_MAX_AXIS := 512
-## Every cell within this much of a coastline is a coast cell (or half a cell on a chart so wide
-## that its cells are larger): open-sea cells are what the router sails through, so this is also
-## the least water a routed leg keeps between a hull and the beach.
+## On local charts, one-mile cells can close a navigable sound and send a hull
+## all the way round an island chain. Use one eighth of a mile for the cell
+## and coastal margin on these charts only, with at most 256 cells across.
+## Actual coastline crossings are still checked against the same polygons.
+const HARBOUR_SPAN_NM := 32.0
+const HARBOUR_CELL_NM := 0.125
 const SEA_CLEARANCE_NM := 0.5
 ## How far from where it lies a hull may be picked up by, or set down from, the routing grid.
 const SEA_SNAP_RINGS := 8
@@ -737,11 +740,13 @@ static func _build_sea_grid() -> void:
 	_sea_generation = generation
 	if landmasses.is_empty():
 		return
-	_sea_cell = maxf(CELL_NM, maxf(bounds.size.x, bounds.size.y) / float(SEA_GRID_MAX_AXIS))
-	_sea_margin = maxf(SEA_CLEARANCE_NM, _sea_cell * 0.25)
-	# Three cells of margin, of which the coast cells can take at most the innermost: the outer
-	# two rings are always open sea, so a route can always get round the outside of the land.
-	var area := bounds.grow(_sea_cell * 3.0)
+	var span := maxf(bounds.size.x, bounds.size.y)
+	var harbour := span <= HARBOUR_SPAN_NM
+	_sea_cell = HARBOUR_CELL_NM if harbour else maxf(CELL_NM, span / float(SEA_GRID_MAX_AXIS))
+	_sea_margin = HARBOUR_CELL_NM if harbour else maxf(SEA_CLEARANCE_NM, _sea_cell * 0.25)
+	# Preserve two outer rings of open sea beyond the coast cells. The local
+	# grid uses a full cell of clearance, so allow one more for sampling.
+	var area := bounds.grow(_sea_cell * (4.0 if harbour else 3.0))
 	_sea_origin = area.position
 	_sea_cols = int(ceilf(area.size.x / _sea_cell))
 	_sea_rows = int(ceilf(area.size.y / _sea_cell))

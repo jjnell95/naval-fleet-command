@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "ex_air_manta"
+display_name = "Manta flying-wing deck trainer"
+short_name = "Manta"
+nation = "Exercise Fleet"
+category = "flying-wing trainer"
+domain = "air"
+role = "Deck qualification and endurance circuits"
+recognition_note = "A broad blue flying wing with two white chevrons and raised gold tips. Two small engine pods sit behind a wide cockpit. There is no conventional tail."
+service_note = "Manta flies from a shore runway or a catapult carrier. Its broad wings need a fixed-wing deck. Two helicopter spots on the Meridian cannot accommodate it."
+source_status = "FICTIONAL. Original competition aircraft. Dimensions and flight performance are GAMEPLAY_ESTIMATE."
+length_m = 10.0
+max_speed_kn = 286.0
+cruise_speed_kn = 175.0
+turn_rate_deg_s = 6.8
+accel_kn_s = 4.5
+health = 24.0
+signature_factor = 0.81
+acoustic_signature = 0.0
+cruise_altitude_m = 1800.0
+max_altitude_m = 6700.0
+altitude_rate_m_s = 15.0
+endurance_s = 11400.0
+launch_time_s = 70.0
+recovery_time_s = 90.0
+launch_requirement = "catobar"
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+decoy_effectiveness = 0.0
+weapon_loadout = {}

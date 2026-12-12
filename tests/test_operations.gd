@@ -98,6 +98,274 @@ func test_hold_station_requires_continuous_presence_and_excludes_stowed_aircraft
 	h[0].free()
 
 
+func _station_crew() -> UnitManager:
+	var um := UnitManager.new()
+	for name: String in ["Ferry", "Tender"]:
+		var u := Unit.new()
+		u.spec = PlatformSpec.new()
+		u.faction = "BLUE"
+		u.callsign = name
+		um.add_unit(u)
+	return um
+
+
+func test_station_service_needs_continuous_presence_at_actual_speed() -> void:
+	var um := _station_crew()
+	var ferry := um.units[0]
+	var o := MissionObjective.from_dict({"type": "hold_area", "callsigns": ["Ferry"], "radius_nm": 1, "seconds": 45, "max_speed_kn": 2})
+	ferry.ordered_speed_kn = 0
+	ferry.speed_kn = 4
+	assert_true(not o.evaluate(um, 0))
+	assert_true(not o.evaluate(um, 50), "a ship slowing to a stop must first reach the service speed")
+	ferry.speed_kn = 2
+	ferry.position = Vector2(1, 0)
+	assert_true(not o.evaluate(um, 51))
+	assert_true(not o.evaluate(um, 95.75))
+	assert_eq(o.progress(um, 95.75), "44 / 45 s on station · max 2 kn")
+	ferry.speed_kn = 2.01
+	assert_true(not o.evaluate(um, 96))
+	assert_eq(o.held_seconds, 0.0)
+	ferry.speed_kn = 0
+	assert_true(not o.evaluate(um, 97))
+	ferry.position = Vector2(1.01, 0)
+	assert_true(not o.evaluate(um, 142))
+	assert_eq(o.held_since, -1.0)
+	ferry.position = Vector2.ZERO
+	assert_true(not o.evaluate(um, 143))
+	assert_true(o.evaluate(um, 188))
+	um.free()
+
+
+func test_station_distinguishes_unrestricted_and_stopped_and_counts_distinct_ships() -> void:
+	var um := _station_crew()
+	var task := {"type": "hold_area", "count": 2, "faction": "BLUE", "seconds": 5}
+	um.units[1].speed_kn = 0.1
+	var unrestricted := MissionObjective.from_dict(task)
+	unrestricted.evaluate(um, 0)
+	assert_true(unrestricted.evaluate(um, 5))
+	task.max_speed_kn = 0
+	var stopped := MissionObjective.from_dict(task)
+	stopped.evaluate(um, 0)
+	assert_true(not stopped.evaluate(um, 5))
+	um.units[1].speed_kn = 0
+	stopped.evaluate(um, 6)
+	assert_true(stopped.evaluate(um, 11))
+	task.callsigns = ["Ferry", "Ferry"]
+	var repeated := MissionObjective.from_dict(task)
+	repeated.evaluate(um, 0)
+	assert_true(not repeated.evaluate(um, 5), "one named vessel cannot fill two stations")
+	um.free()
+
+
+func test_station_updates_and_reloading_preserve_only_earned_service() -> void:
+	var um := _station_crew()
+	var mm := MissionManager.new()
+	mm.unit_manager = um
+	var sc := {"objectives": {"victory": [{"id": "pier", "type": "hold_area", "callsigns": ["Tender", "Ferry"], "seconds": 45}]}}
+	mm.configure(sc)
+	mm.tick(0)
+	mm.tick(30)
+	var update := {"update": {"pier": {"max_speed_kn": 1.5}}}
+	mm.apply_update(update, 30)
+	assert_eq(mm.objective("pier").held_since, -1.0)
+	mm.tick(31)
+	mm.tick(60)
+	mm.apply_update({"update": {"pier": {"count": 2}}}, 60)
+	assert_eq(mm.objective("pier").held_seconds, 0.0)
+	mm.tick(61)
+	mm.tick(91)
+	var progress := SimSnapshot._objective_state(mm.victory_objectives)
+	mm.configure(sc)
+	mm.apply_update(update, 30, "", false)
+	mm.apply_update({"update": {"pier": {"count": 2}}}, 60, "", false)
+	SimSnapshot._restore_objectives(mm.victory_objectives, progress)
+	assert_eq(mm.objective("pier").max_speed_kn, 1.5)
+	assert_eq(mm.objective("pier").held_seconds, 30.0)
+	mm.tick(105.75)
+	assert_eq(mm.result, MissionManager.Result.RUNNING)
+	mm.tick(106)
+	assert_eq(mm.result, MissionManager.Result.VICTORY)
+	mm.free()
+	um.free()
+
+
+func test_workshop_and_events_validate_station_limits_and_keep_zero() -> void:
+	var sc := ScenarioWorkshop.harbor_relief()
+	var task: Dictionary = sc.objectives.victory[0]
+	task.type = "hold_area"
+	task.seconds = 45
+	for bad in [-1, INF, NAN, true, "slow", null]:
+		task.max_speed_kn = bad
+		assert_true(ScenarioWorkshop.validate(sc).contains("max_speed_kn"))
+		assert_true(MissionObjective.problem(task).contains("max_speed_kn"))
+	task.max_speed_kn = 0
+	assert_eq(ScenarioWorkshop.validate(sc), "")
+	assert_eq(ScenarioWorkshop.export_scenario(sc).objectives.victory[0].max_speed_kn, 0)
+	sc.events = [{"id": "patch", "at_s": 30, "objectives": {"update": {"mercy_station": {"max_speed_kn": -1}}}}]
+	assert_true(ScenarioWorkshop.validate(sc).contains("max_speed_kn"))
+
+
+func test_opposed_station_freezes_time_at_parity_and_resets_when_driven_out() -> void:
+	var um := _station_crew()
+	var rival := um.units[1]
+	rival.faction = "RED"
+	rival.speed_kn = 16
+	rival.position = Vector2(2, 0)
+	var task := {"type": "hold_area", "faction": "BLUE", "radius_nm": 1, "seconds": 10, "opposed_by": "RED", "max_speed_kn": 2}
+	var o := MissionObjective.from_dict(task)
+	o.evaluate(um, 0)
+	o.evaluate(um, 5)
+	rival.position = Vector2(1, 0)
+	assert_true(not o.evaluate(um, 5.25))
+	assert_true(not o.evaluate(um, 35))
+	assert_true(o.contested, "the other side need not observe our station speed")
+	assert_eq(o.held_seconds, 5.0)
+	assert_eq(o.progress(um, 35), "Contested · 5 / 10 s on station · max 2 kn")
+	var second := Unit.new()
+	second.spec = PlatformSpec.new()
+	second.faction = "RED"
+	um.add_unit(second)
+	o.evaluate(um, 36)
+	assert_true(not o.contested)
+	assert_eq(o.held_seconds, 0.0)
+	second.alive = false
+	rival.position = Vector2(2, 0)
+	o.evaluate(um, 37)
+	o.evaluate(um, 40)
+	um.units[0].speed_kn = 3
+	o.evaluate(um, 41)
+	assert_eq(o.held_seconds, 0.0, "too few qualifying ships resets a hold")
+	um.free()
+
+
+func test_only_surface_units_and_flying_aircraft_can_contest_a_station() -> void:
+	var um := _station_crew()
+	var a := um.units[0]
+	var b := um.units[1]
+	b.faction = "RED"
+	for u in um.units:
+		u.spec.domain = "air"
+	var task := {"type": "hold_area", "faction": "BLUE", "opposed_by": "RED", "seconds": 5}
+	var o := MissionObjective.from_dict(task)
+	o.evaluate(um, 0)
+	assert_true(not o.contested and o.held_since < 0, "neither grounded aircraft counts")
+	a.flight_state = Unit.FlightState.AIRBORNE
+	o.evaluate(um, 1)
+	assert_eq(o.held_since, 1.0)
+	b.flight_state = Unit.FlightState.RECOVERING
+	o.evaluate(um, 2)
+	assert_true(o.contested, "the arrival is still flying on final approach")
+	b.departed = true
+	o.evaluate(um, 3)
+	assert_true(not o.contested)
+	b.departed = false
+	for domain in ["land", "subsurface"]:
+		b.spec.domain = domain
+		o.evaluate(um, 4)
+		assert_true(not o.contested)
+		a.spec.domain = domain
+		o.evaluate(um, 4.25)
+		assert_eq(o.held_since, -1.0)
+		a.spec.domain = "surface"
+	um.free()
+
+
+func test_contested_hold_survives_a_cold_restore_and_resumes_from_earned_time() -> void:
+	var sc := {"id": "station", "player_faction": "BLUE", "units": [
+		{"platform": "ex_ferry_kestrel_bay", "callsign": "Ferry", "faction": "BLUE", "position_nm": [0, 0]},
+		{"platform": "ex_tender_lantern", "callsign": "Tender", "faction": "RED", "position_nm": [3, 0]}],
+		"objectives": {"victory": [{"id": "buoy", "type": "hold_area", "radius_nm": 1, "opposed_by": "RED", "seconds": 10}]}}
+	var root := (Engine.get_main_loop() as SceneTree).root
+	var sim := Simulation.new()
+	root.add_child(sim)
+	sim._install_scenario(sc, "")
+	sim.mission_manager.configure(sc)
+	ScenarioLoader.populate(sim.unit_manager, sc)
+	SimClock.reset(0)
+	sim.mission_manager.tick(0)
+	SimClock.advance(4)
+	sim.unit_manager.units[1].position = Vector2(0.5, 0)
+	SimClock.advance(15)
+	assert_true(sim.mission_manager.objective("buoy").contested)
+	var snapshot: Dictionary = bytes_to_var(var_to_bytes(sim.capture_snapshot()))
+	sim.free()
+	sim = Simulation.new()
+	root.add_child(sim)
+	assert_eq(sim.restore_snapshot(snapshot), "")
+	var o := sim.mission_manager.objective("buoy")
+	assert_true(o.contested)
+	assert_eq(o.held_seconds, 4.0)
+	sim.unit_manager.units[1].position = Vector2(3, 0)
+	SimClock.advance(6)
+	assert_true(not o.complete and not o.contested)
+	SimClock.advance(0.25)
+	assert_true(o.complete)
+	sim.free()
+
+
+func test_station_advantage_updates_require_a_new_hold_and_apply_on_both_sides() -> void:
+	var um := _station_crew()
+	var mm := MissionManager.new()
+	mm.unit_manager = um
+	var task := {"id": "test", "type": "hold_area", "opposed_by": "RED", "advantage": 2, "seconds": 10}
+	mm.configure({"objectives": {"victory": [task]}})
+	var o := mm.objective("test")
+	mm.tick(0)
+	mm.tick(4)
+	var rival := Unit.new()
+	rival.spec = PlatformSpec.new()
+	rival.faction = "RED"
+	um.add_unit(rival)
+	mm.tick(5)
+	assert_true(o.contested, "a lead of one is below the required margin")
+	assert_eq(o.held_seconds, 4.0)
+	mm.apply_update({"update": {"test": {"advantage": 1}}}, 6)
+	assert_true(not o.contested and o.held_seconds == 0.0)
+	mm.tick(6)
+	mm.tick(15)
+	assert_true(not o.complete)
+	mm.tick(16)
+	assert_true(o.complete)
+	var gate := {"id": "open", "type": "time_elapsed", "phase_only": true, "seconds": 20}
+	var loss := {"type": "hold_area", "faction": "RED", "opposed_by": "BLUE", "seconds": 2, "after": ["open"]}
+	mm.configure({"objectives": {"victory": [task, gate], "loss": [loss]}})
+	um.units[0].departed = true
+	um.units[1].departed = true
+	mm.tick(17)
+	mm.tick(20)
+	assert_eq(mm.result, MissionManager.Result.RUNNING, "time before the contest opens earns no credit")
+	mm.tick(21)
+	mm.tick(23)
+	assert_eq(mm.result, MissionManager.Result.DEFEAT)
+	mm.free()
+	um.free()
+
+
+func test_only_opposed_station_tasks_accept_a_positive_integer_advantage() -> void:
+	var task := {"type": "hold_area", "faction": "BLUE", "opposed_by": "RED", "advantage": 2.0}
+	assert_eq(MissionObjective.problem(task), "")
+	for bad in [-1, 0, 1.5, INF, NAN, "1", true, null]:
+		task.advantage = bad
+		assert_true(MissionObjective.problem(task).contains("advantage"))
+	task.advantage = 1
+	for side in ["", "BLUE", "X", 2, null]:
+		task.opposed_by = side
+		assert_true(MissionObjective.problem(task).contains("opposed_by"))
+	task.erase("opposed_by")
+	assert_true(MissionObjective.problem(task).contains("opposed_by"))
+	task.type = "reach_area"
+	task.opposed_by = "RED"
+	assert_true(not MissionObjective.problem(task).is_empty())
+	var sc := ScenarioWorkshop.harbor_relief()
+	var station: Dictionary = sc.objectives.victory[0]
+	station.type = "hold_area"
+	station.opposed_by = "RED"
+	sc.events = [{"id": "change", "at_s": 5, "objectives": {"update": {"mercy_station": {"advantage": 1.0}}}}]
+	assert_eq(ScenarioWorkshop.validate(sc), "")
+	sc.events[0].objectives.update.mercy_station.advantage = 0
+	assert_true(ScenarioWorkshop.validate(sc).contains("advantage"))
+
+
 func test_phase_prerequisite_cannot_end_any_mode_mission_and_loss_still_wins() -> void:
 	var h := _air_harness()
 	var mm := MissionManager.new()
@@ -156,10 +424,15 @@ func test_follow_on_force_does_not_reset_existing_airframes_or_duplicate_homes()
 func test_all_operations_have_valid_dependencies_wings_and_finite_stores() -> void:
 	var operations := 0
 	var exercises := 0
+	var battles := 0
 	for entry: Dictionary in ScenarioIndex.list_all():
 		if entry.custom:
 			continue
 		var sc := ScenarioLoader.load_file(entry.path)
+		if entry.collection == "battles":
+			battles += 1
+			assert_eq(ScenarioMenu._shelf_of(entry), "battles")
+			continue
 		if entry.collection == "exercises":
 			exercises += 1
 			assert_eq(ScenarioMenu._shelf_of(entry), "exercises")
@@ -207,7 +480,8 @@ func test_all_operations_have_valid_dependencies_wings_and_finite_stores() -> vo
 		assert_eq(ScenarioWorkshop.validate(sc), "", "%s passes the authoring checks, events included" % entry.id)
 		um.free()
 	assert_eq(operations, 7, "one 2027 operation per chart region and three from 1990")
-	assert_eq(exercises, 5, "the Training shelf includes Flight School")
+	assert_eq(exercises, 6, "the Training shelf includes Storm Watch")
+	assert_eq(battles, 3, "the Battles shelf contains three independent competitions")
 
 
 ## Replaying an operation means reading the plot again. Every operation draws part of its shape

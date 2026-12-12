@@ -18,6 +18,7 @@ const KEYS := [
 	["missions", "Mission", "Operations desk [M]"],
 	["chart_menu", "Chart ▾", "Click overlapping symbols to choose one. See H for zoom controls."],
 	["orders_menu", "Orders ▾", "Route, patrol, return to station and platform settings. Status boards [A]"],
+	["sailing", "Sail", "Sailing Orders [O] · Ship routes, arrival times and mission stations"],
 	["weapon_control", "Attack", "Weapon, salvo and target-quality control [Shift+E]"],
 	["open_defence", "Defence", "Countermeasures, evasion, interceptor policy and inbound weapon tracking"],
 	["air_operations", "Air  F3", "Launch, task and recover aircraft"],
@@ -105,8 +106,6 @@ func refresh() -> void:
 		_hint.text = "PATROL: two corners • allow turning room • right-click cancels"
 	elif map.interaction_mode == TacticalMap.InteractionMode.MOVE:
 		_hint.text = "ROUTE  •  Shift-click adds a leg  •  Click to finish  •  Esc exits"
-	elif map.interaction_mode == TacticalMap.InteractionMode.PICK:
-		_hint.text = "%s  •  Esc cancels" % map._pick_prompt
 	elif map.selected.size() == 1:
 		var u: Unit = map.selected[0]
 		if map.inspection_track() != null:

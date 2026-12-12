@@ -11,7 +11,7 @@ extends Node3D
 const ORIGIN_WRAP_M := 65536.0
 const WAKE_SAMPLES := 26
 const WAKE_LIFE_S := 150.0
-const KELVIN_SPREAD := 0.09  # half-width growth per metre astern: the arms of the wake open out
+const KELVIN_SPREAD := 0.18  # half-width growth per metre astern at cruise
 ## A round first seen younger than this (in simulation seconds, per unit of time compression)
 ## was seen leaving its launcher, so it gets a launch cloud and a trail from the launcher.
 const FRESH_LAUNCH_S := 2.0
@@ -53,9 +53,9 @@ const PLINTH_DEPTH_M := 8.0
 ## Sun shadows: the reach around the subject, as a multiple of its length.
 const SHADOW_REACH := 4.0
 ## Sky, sea and light for day, twilight and night: [sky top, horizon, zenith, haze, fog].
-const DAY := [Color("527caa"), Color("b0c2d2"), Color("45698d"), Color("c4ccd3"), Color("96abbc")]
-const TWILIGHT := [Color("2e2a66"), Color("8c6f86"), Color("1d1a48"), Color("a08492"), Color("3a3450")]
-const NIGHT := [Color("05060f"), Color("141626"), Color("020308"), Color("1a1c2c"), Color("0b0c14")]
+const DAY := [Color("396c9f"), Color("afcadf"), Color("285184"), Color("cedbe6"), Color("a2b7c7")]
+const TWILIGHT := [Color("34496c"), Color("c08e7d"), Color("202b52"), Color("edb189"), Color("705f73")]
+const NIGHT := [Color("091227"), Color("24314a"), Color("040918"), Color("2b384e"), Color("172333")]
 
 var origin_nm := Vector2.ZERO
 var camera: Camera3D
@@ -124,6 +124,7 @@ var _lamp_mesh: QuadMesh
 var _lamp_materials: Dictionary = {}
 var _lamps_lit := false
 var _focus_key := ""
+var _rafts: Array[MeshInstance3D] = []
 ## Set for one update after the floating origin has jumped (a new hook, or the Action camera
 ## going to an event far off): records that appear then appear because the view moved, so an
 ## aircraft near its deck is not taken for one that has just launched.
@@ -234,6 +235,69 @@ func set_chart(charted: Rect2) -> void:
 		land.reset()
 
 
+## Public pickup markers are scenery. They never enter selection, contacts or
+## the unit pool. Keep one pair for the closest marked station in visual range.
+func update_liferafts(missions: MissionManager) -> void:
+	var station: MissionObjective
+	var nearest := minf(4.0, _visibility_nm)
+	if missions != null:
+		for task in missions.victory_objectives:
+			if task.scene_marker != "liferafts" or task.complete or not task.unlocked or task.kind != MissionObjective.Kind.HOLD_AREA:
+				continue
+			var distance := origin_nm.distance_to(task.center)
+			if distance <= nearest:
+				nearest = distance
+				station = task
+	if station == null:
+		for raft in _rafts:
+			raft.hide()
+		return
+	if _rafts.is_empty():
+		var mesh := preload("res://scripts/ui/life_raft_mesh.gd").build()
+		for i in 2:
+			var raft := MeshInstance3D.new()
+			raft.mesh = mesh
+			raft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_entities.add_child(raft)
+			_rafts.append(raft)
+	var point := WorldPresentation.to_world(station.center, origin_nm, 0.0)
+	# Draw alongside to port as the assigned ship slows. Use only the rendered
+	# position of a ship of ours, including when the camera is free to orbit.
+	var forward := _wind
+	for rec: Dictionary in _records.values():
+		var entry: Dictionary = rec["entry"]
+		if entry["kind"] != "own" or entry["domain"] != "surface" or not station.callsigns.has(entry["label"]):
+			continue
+		var ship: Vector2 = rec["nm"]
+		if ship.distance_to(station.center) > station.radius_nm:
+			continue
+		var bow := WorldPresentation.heading_vector(entry["heading_deg"])
+		var centre := WorldPresentation.to_world(ship, origin_nm, 0.0)
+		var clearance := maxf(15.0, float(rec.get("bow_beam", 0.0)) * 0.5 + 8.0)
+		var close := 1.0 - smoothstep(55.0, 130.0, point.distance_to(centre))
+		var slow := 1.0 - smoothstep(2.0, 8.0, _speed_kn(entry))
+		var port := Vector3(bow.z, 0.0, -bow.x)
+		var alongside := maxf(close, slow)
+		forward = forward.rotated(forward.angle_to(Vector2(bow.x, bow.z)) * alongside)
+		# Move around the hull instead of interpolating across its deck.
+		# The ellipse leaves the same clearance at the ends as at the beam.
+		var reach := float(entry["length_m"]) * 0.5 + clearance
+		var offset := point - centre
+		var local := Vector2(offset.dot(port) / clearance, offset.dot(bow) / reach)
+		var arc := Vector2.from_angle(lerp_angle(local.angle(), 0.0, alongside))
+		var radius := maxf(1.0, lerpf(local.length(), 1.0, alongside))
+		point = centre + (port * arc.x * clearance + bow * arc.y * reach) * radius
+		break
+	for i in 2:
+		var raft := _rafts[i]
+		var at := point + Vector3(forward.x, 0.0, forward.y) * (-11.0 if i == 0 else 10.0)
+		var heading := 118.0 * i + 9.0 * sin(weather_time * 0.47 + i)
+		var motion := _sea_motion(at, heading, 4.2, 1.0)
+		raft.position = at + Vector3.UP * motion.x
+		raft.rotation = Vector3(-motion.z, WorldPresentation.heading_to_yaw(heading), motion.y)
+		raft.show()
+
+
 ## The pane stopped or started drawing. Nothing to do yet but keep the hook for the shell.
 func set_running(_live: bool) -> void:
 	pass
@@ -258,16 +322,22 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	rain_intensity = weather["rain_intensity"]
 	cloud_base_m = weather["cloud_base_m"]
 	_swell = WorldPresentation.swell_params(state)
+	# Flat water must agree across floating hulls, wakes and the displaced sea.
+	if state <= 0:
+		_swell.x = 0.0
+		_swell.z = 0.0
 	_wind = wind
 	_wind2 = _wind.rotated(0.65)
 	_sky_material.set_shader_parameter("cloud_cover", cloud_cover)
-	_sky_material.set_shader_parameter("cloud_wind", _wind * wind_kn * 0.00018)
+	# Cloud motion is angular. Nearby low banks cross the pane faster.
+	var drift := _wind * maxf(0.0, wind_kn) * 0.5144 / maxf(cloud_base_m, 320.0)
+	_sky_material.set_shader_parameter("cloud_wind", drift)
 	_sky_material.set_shader_parameter("rain_intensity", rain_intensity)
 	_ocean_material.set_shader_parameter("sea_state", float(state))
 	_ocean_material.set_shader_parameter("cloud_cover", cloud_cover)
 	_ocean_material.set_shader_parameter("swell_a", _swell)
 	_ocean_material.set_shader_parameter("swell_dir", Vector4(_wind.x, _wind.y, _wind2.x, _wind2.y))
-	RenderingServer.global_shader_parameter_set("world_swell_a", _swell if state > 0 else Vector4(0.0, _swell.y, 0.0, _swell.w))
+	RenderingServer.global_shader_parameter_set("world_swell_a", _swell)
 	RenderingServer.global_shader_parameter_set("world_swell_dir", Vector4(_wind.x, _wind.y, _wind2.x, _wind2.y))
 	# Thin haze: the sea stays dark to the horizon as the old games drew it, and the weather still
 	# closes it in when the visibility drops. The sea lights itself and keeps the environment's fog
@@ -308,14 +378,19 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	var pal: Array[Color] = []
 	for i in DAY.size():
 		pal.append((NIGHT[i] as Color).lerp(TWILIGHT[i], twilight).lerp(DAY[i], day))
-	var top: Color = pal[0]
-	var horizon: Color = pal[1]
+	var overcast := smoothstep(0.35, 1.0, cloud_cover)
+	var sunrise := twilight * (1.0 - smoothstep(1.0, 14.0, elevation_deg))
+	var top: Color = pal[0].lerp(Color("4c6078"), overcast * day * 0.74)
+	var horizon: Color = pal[1].lerp(Color("929eae"), overcast * 0.55 * twilight)
+	var dawn_light := Color("ffb778") * sunrise * (1.0 - overcast * 0.45)
+	_sky_material.set_shader_parameter("dawn_light", dawn_light)
+	_ocean_material.set_shader_parameter("dawn_light", dawn_light)
 	_sky_material.set_shader_parameter("top_color", top)
 	_sky_material.set_shader_parameter("horizon_color", horizon)
 	_sky_material.set_shader_parameter("zenith_color", pal[2])
 	_sky_material.set_shader_parameter("haze_color", pal[3])
-	_sky_material.set_shader_parameter("cloud_light", horizon.lerp(Color(0.91, 0.93, 0.96), 0.78 * day))
-	_sky_material.set_shader_parameter("cloud_shadow", horizon.lerp(Color(0.37, 0.43, 0.52), 0.7 * day) * (1.0 - rain_intensity * 0.25))
+	_sky_material.set_shader_parameter("cloud_light", horizon.lerp(Color("f5f7fd"), 0.65 * twilight) * (1.0 - 0.18 * rain_intensity))
+	_sky_material.set_shader_parameter("cloud_shadow", Color("111d30").lerp(Color("374359"), twilight).lerp(Color("647a92"), day) * (1.0 - rain_intensity * 0.28))
 	_sky_material.set_shader_parameter("below_color", Color(0.075, 0.094, 0.137) * (0.3 + 0.7 * (0.08 + 0.42 * twilight + 0.5 * day)))
 	_sky_material.set_shader_parameter("sun_dir", sun_dir)
 	var sun_up := smoothstep(-1.0, 6.0, elevation_deg)
@@ -325,7 +400,7 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	_sky_material.set_shader_parameter("sun_glow", lerpf(0.55, 0.22, day))
 	_sky_material.set_shader_parameter("stars", 0.8 * (1.0 - twilight))
 	_sun.light_color = sun_color
-	var direct_light := 1.0 - smoothstep(0.35, 1.0, cloud_cover) * 0.65
+	var direct_light := 1.0 - overcast * 0.79
 	_sun.light_energy = 1.15 * sun_up * direct_light
 	_sun_up = sun_up
 	_apply_shadows()
@@ -344,12 +419,12 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	effects.daylight = daylight
 	# The hull finishes' hemisphere: the sky's light from above, the sea's dark bounce from below,
 	# and the horizon for what a glancing reflection sees. See world_hull.gdshader.
-	RenderingServer.global_shader_parameter_set("world_sky_color", horizon.lerp(top, 0.3).lerp(Color(0.64, 0.68, 0.74), 0.65 * day))
-	RenderingServer.global_shader_parameter_set("world_sea_color", Color(0.09, 0.1, 0.14).lerp(Color(0.2, 0.23, 0.3), day))
+	RenderingServer.global_shader_parameter_set("world_sky_color", horizon.lerp(top, 0.32).lerp(Color("c3d1e5"), 0.18 + 0.27 * twilight))
+	RenderingServer.global_shader_parameter_set("world_sea_color", Color("233554").lerp(Color("384e68"), twilight).lerp(Color("4c677a"), day))
 	RenderingServer.global_shader_parameter_set("world_horizon_color", horizon)
-	RenderingServer.global_shader_parameter_set("world_ambient", 0.1 + 0.2 * twilight + 0.42 * day)
+	RenderingServer.global_shader_parameter_set("world_ambient", 0.40 + 0.23 * twilight + 0.22 * day + overcast * 0.10)
 	# Which quarter of the sky is the bright one: the sun's by day, fading to nothing at night.
-	RenderingServer.global_shader_parameter_set("world_sun_dir", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, twilight))
+	RenderingServer.global_shader_parameter_set("world_sun_dir", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, twilight * direct_light))
 	RenderingServer.global_shader_parameter_set("world_daylight", daylight)
 	_lamps_lit = daylight < LAMPS_BELOW_DAYLIGHT
 	land.set_daylight(daylight)
@@ -523,6 +598,14 @@ func _render_position(e: Dictionary) -> Vector2:
 	return pos + Geo.heading_to_vector(e["heading_deg"]) * speed_nm_s * lead_s
 
 
+## Keep the keel the authored draft below still water, including on a
+## non-centred model. Older hulls keep their proportional waterline.
+static func _hull_lift(bounds: AABB, scale: float, draft_m: float) -> float:
+	if draft_m >= 0.0 and draft_m < bounds.size.y * scale:
+		return -bounds.position.y * scale - draft_m
+	return WorldPresentation.hull_lift_m(bounds.size.y, scale)
+
+
 func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	var key: String = e["key"]
 	var model_id := _model_for(e)
@@ -536,6 +619,9 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 			_release_model(rec)
 		var acquired := _models.acquire(model_id, _entities)
 		rec["model_id"] = model_id
+		# Only the model already cleared for display can supply a draft.
+		var spec := DataDB.platform(model_id) if e["domain"] == "surface" and not model_id.begins_with("marker:") else null
+		rec["draft_m"] = spec.draft_m if spec != null else -1.0
 		rec["root"] = acquired["node"]
 		rec["bounds"] = acquired["bounds"]
 		rec["meshes"] = acquired["meshes"]
@@ -564,7 +650,7 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	root.scale = Vector3.ONE * scale
 	match domain:
 		"surface":
-			lift = WorldPresentation.hull_lift_m(height_units, scale)
+			lift = _hull_lift(bounds, scale, rec["draft_m"])
 			var motion := _sea_motion(base, heading, length, scale)
 			lift += motion.x
 			pitch = motion.y
@@ -1051,12 +1137,14 @@ func _apply_trails(rec: Dictionary, e: Dictionary, base: Vector3, heading: float
 	var beam := 4.0
 	var spread := 0.0
 	var life := WAKE_LIFE_S
+	var churn := 1.0
 	var spacing_nm := maxf(length * 0.35, 12.0) / WorldPresentation.NM_TO_M
 	if unit != null and (kind == "own" or kind == "visual"):
 		if e["domain"] == "surface" and unit.speed_kn > 0.5:
 			moving = true
-			beam = maxf(length * 0.11, 3.0)
-			spread = KELVIN_SPREAD
+			beam = maxf(float(rec.get("bow_beam", length * 0.11)), 3.0)
+			churn = smoothstep(0.5, 13.0, unit.speed_kn)
+			spread = KELVIN_SPREAD * lerpf(0.40, 1.0, smoothstep(1.0, 18.0, unit.speed_kn))
 		elif e["domain"] == "subsurface" and unit.at_periscope_depth() and unit.speed_kn > 1.0:
 			moving = true
 			beam = 1.2
@@ -1076,9 +1164,12 @@ func _apply_trails(rec: Dictionary, e: Dictionary, base: Vector3, heading: float
 		_sample_trail(rec, pos, spacing_nm)
 		var stern := base - WorldPresentation.heading_vector(heading) * length * 0.46
 		stern.y = 0.0
-		_build_wake(rec, stern, -WorldPresentation.heading_vector(heading), beam, spread, life)
+		_build_wake(rec, stern, -WorldPresentation.heading_vector(heading), beam, spread, life, churn)
 	elif rec["wake"] != null:
 		(rec["wake"] as MeshInstance3D).visible = false
+		# A stopped or no longer observed hull must not trail a line back to
+		# a previous position if it is subsequently seen moving elsewhere.
+		_trails.erase(key)
 	if kind == "weapon" and not e.get("torpedo", false) and not e.get("gun", false):
 		effects.trail_extend(key, pos, float(e["height_m"]), _trail_spacing(e))
 	elif kind == "weapon" and e.get("gun", false) and _warm:
@@ -1145,7 +1236,7 @@ func _release_strip(mi: MeshInstance3D) -> void:
 ## A strip from the stern back along the sampled track, widening as a Kelvin wake does and
 ## fading with distance and age. `astern` is the unit vector aft. The foam itself is the wake
 ## shader's business.
-func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, spread: float, life: float) -> void:
+func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, spread: float, life: float, churn: float) -> void:
 	var trail: Array = _trails.get(rec["key"], [])
 	var mi: MeshInstance3D = rec["wake"]
 	if mi == null:
@@ -1154,7 +1245,7 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 	var eye := camera.global_position if camera != null else Vector3.ZERO
 	if paused:
 		# Only horizontal eye position changes wake detail. The shader still animates the foam and swell.
-		var pose := [sim_now, origin_nm, stern, astern, beam, spread, life, daylight, Vector2(eye.x, eye.z)]
+		var pose := [sim_now, origin_nm, stern, astern, beam, spread, life, churn, daylight, Vector2(eye.x, eye.z)]
 		if mi.visible and rec.get("paused_wake") == pose:
 			return
 		rec["paused_wake"] = pose
@@ -1212,7 +1303,7 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 		var hw := beam * 0.6 + d * spread
 		var fade := pow(1.0 - d / total, 1.3) * clampf(1.0 - (sim_now - times[j]) / life, 0.0, 1.0)
 		var y := 0.0
-		var c := Color(0.92 * shade, 0.95 * shade, 0.97 * shade, fade * 0.8)
+		var c := Color(0.92 * shade, 0.95 * shade, 0.97 * shade, fade * churn * 0.92)
 		im.surface_set_color(c)
 		im.surface_set_uv(Vector2(0.0, d))
 		im.surface_set_normal(Vector3.UP)
@@ -1327,7 +1418,7 @@ func _animate_dying(rec: Dictionary, e: Dictionary, unit: Unit) -> bool:
 	else:
 		var ease := p * p * (3.0 - 2.0 * p)
 		var height: float = rec["height_m"]
-		var lift := WorldPresentation.hull_lift_m(rec["bounds"].size.y, root.scale.x) - height * 0.85 * p * p
+		var lift := _hull_lift(rec["bounds"], root.scale.x, rec["draft_m"]) - height * 0.85 * p * p
 		root.position = base + Vector3(0.0, lift + swell_at(base), 0.0)
 		root.rotation = Vector3(sign * deg_to_rad(38.0) * ease, yaw, deg_to_rad(-11.0) * ease)
 		if rec["fire"] == null:
@@ -1518,6 +1609,7 @@ func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0) -> 
 
 
 func reset() -> void:
+	update_liferafts(null)
 	weather_time = 0.0
 	prop_phase = 0.0
 	_prop_seeded = false

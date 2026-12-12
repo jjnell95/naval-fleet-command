@@ -11723,12 +11723,13 @@
   "duration_minutes": 10,
   "force_note": "Fictional controlled exercise; stock platform performance and combat probabilities apply.",
   "setting_note": "Original command practice, not a reconstruction of a real exercise.",
+  "forces": "USS Practice, a single destroyer under your command.",
   "role": "Air-defence commander",
   "learning": "Manual interception, detected threat picture and finite defensive magazines",
   "commander_intent": "Select manual defence, engage the detected inbound, and keep the destroyer afloat.",
   "first_orders": [
     "Select USS Practice. Classic starts in manual missile defence; under Normal, open the Normal / Classic options button and enable Manual missile defence (X). The raid waits for manual defence.",
-    "Resume at 1x. When an inbound is reported, Space pauses. Select USS Practice and press X to authorize interception.",
+    "Resume at 1x. When the report arrives, pause with Space or use P with Classic keys. Select USS Practice and press X to authorize interception.",
     "Defence shows detected threats. Resume and monitor the engagement; the exercise ends when the inbound resolves and the destroyer survives."
   ],
   "units": [
@@ -11881,6 +11882,7 @@
       "deu_fsg_braunschweig": "FRIENDLY",
       "dnk_ffg_iver_huitfeldt": "FRIENDLY",
       "esp_lhd_juan_carlos_i": "FRIENDLY",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "FRIENDLY",
       "fra_ffg_fremm": "FRIENDLY",
       "fra_lhd_mistral": "FRIENDLY",
@@ -11978,6 +11980,7 @@
       "deu_fsg_braunschweig": "HOSTILE",
       "dnk_ffg_iver_huitfeldt": "HOSTILE",
       "esp_lhd_juan_carlos_i": "HOSTILE",
+      "ex_hospital_solace": "NEUTRAL",
       "fra_cvn_charles_de_gaulle": "HOSTILE",
       "fra_ffg_fremm": "HOSTILE",
       "fra_lhd_mistral": "HOSTILE",

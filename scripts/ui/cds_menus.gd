@@ -645,7 +645,7 @@ static func designate_items(target: Track) -> Array:
 
 static func waypoint_items(u: Unit, index: int) -> Array:
 	return [
-		{"text": "%s  waypoint %d" % [u.callsign, index + 1], "disabled": true},
+		{"text": "%s  waypoint %d" % [u.callsign, index + 1 - TacticalMap.patrol_approach_size(u)], "disabled": true},
 		item("Delete this leg", {"kind": "waypoint_delete", "unit": u, "index": index, "route": u.waypoints.duplicate(), "generation": u.order_generation}),
 		item("Clear route", {"kind": "unit_orders", "pairs": [[u, Order.clear_waypoints()]]}),
 	]
@@ -692,6 +692,7 @@ static func cds_items(state: Dictionary) -> Array:
 		item("Status boards  [A]", {"kind": "board", "board": StatusBoards.BOARD_ORDERS}),
 		item("Battle assessment", {"kind": "board", "board": StatusBoards.BOARD_ASSESSMENT}, false, "Mission effectiveness so far, losses on both sides and each task's state."),
 		item("Air operations  [F3]", {"kind": "palette", "id": "air_operations"}),
+		item("Sailing orders  [O]", {"kind": "palette", "id": "sailing"}),
 		item("Orders and briefing  [F1]", {"kind": "palette", "id": "briefing"}),
 		item("Debrief", {"kind": "palette", "id": "debrief"}, not bool(state.get("debrief", false)), "The after-action report again, once the mission has ended. F1 opens it then."),
 		item("Reference  [F7]", {"kind": "palette", "id": "library"}),
