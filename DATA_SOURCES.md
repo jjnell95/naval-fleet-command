@@ -473,7 +473,7 @@ No source was consulted. A radar's detection range goes as the fourth root of it
 
 ## Flight School exercise equipment
 
-The Swiftwing, Petrel, Kestrel Bay, Lantern, Signal Dart, Beacon Burst and Prism Guard are original fictional designs. Their silhouettes, capacities and game effects were authored for the Kite Sound flight exercise. The first-hit survival rule and turnaround repairs are game-balance choices.
+The Swiftwing, Petrel, Kestrel Bay, Lantern, Signal Dart, Beacon Burst and Prism Guard are original fictional designs. Their silhouettes, capacities and game effects were authored for the Kite Sound flight exercise.
 
 ## Storm Watch and fleet competitions
 
