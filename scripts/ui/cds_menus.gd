@@ -184,6 +184,17 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 		var communicating := diving.filter(func(u: Unit) -> bool: return u.comms_enabled)
 		if not communicating.is_empty():
 			var windows: Array = [item("Request check-in now", order_action(Order.request_sub_checkin()), false, "Transmit a brief receive-only summons. The boat comes to communication depth before receiving detailed orders.")]
+			var waiting: Array = []
+			for boat: Unit in communicating:
+				for request in SubmarineComms.pending(boat):
+					var title := "#%d  %s" % [request.comms_ticket, request.label]
+					if communicating.size() > 1:
+						title = boat.callsign + " · " + title
+					var withdrawal := Order.withdraw_sub_order(request.comms_ticket)
+					waiting.append(item(title, {"kind": "unit_orders", "pairs": [[boat, withdrawal]]}, false,
+						"Queued at %s. Withdraw this request before delivery." % SubmarineComms.stamp(request.queued_s)))
+			if not waiting.is_empty():
+				windows.append(submenu("Withdraw pending order", waiting))
 			for seconds: float in SubmarineComms.INTERVALS:
 				var label := "On demand" if seconds == 0.0 else "Every %d hour%s" % [int(seconds / 3600.0), "" if seconds == 3600.0 else "s"]
 				windows.append(item(label, order_action(Order.set_sub_comms_interval(seconds)), false, "New intervals are delivered at the next communication window. The existing task continues while deep.", _all(communicating, func(u: Unit) -> bool: return u.comms_interval_s == seconds)))
@@ -226,6 +237,12 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 		var repairs: Array = []
 		for priority: String in ["balanced"] + Unit.COMPONENTS:
 			var tip := "Repair damaged systems together." if priority == "balanced" else "Repair %s first, then resume work on the other systems." % priority
+			if hulls.size() == 1:
+				var ship: Unit = hulls[0]
+				if SubmarineComms.connected(ship):
+					tip += " " + Damage.repair_forecast(ship, priority)
+				else:
+					tip += " Awaiting the next damage report."
 			repairs.append(item(priority.capitalize(), order_action(Order.set_repair_priority(priority)), false, tip,
 				_all(hulls, func(u: Unit) -> bool: return u.repair_priority == priority)))
 		items.append(submenu("Repair priority", repairs, not controllable, "Crews contain fire and flooding before repairing systems. At-sea repairs can restore a system to 85%."))

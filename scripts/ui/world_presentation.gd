@@ -259,7 +259,7 @@ static func own_entry(u: Unit) -> Dictionary:
 		"kind": "own", "key": "u:%d" % u.id, "model": u.spec.id,
 		"position": position, "heading_deg": heading, "has_heading": true,
 		"height_m": height, "domain": domain, "length_m": length_of(u.spec),
-		"label": u.callsign, "sublabel": "LAST REPORT · " + SubmarineComms.status(u, SimClock.sim_time) if disconnected else motion_text(heading, speed, height, domain),
+		"label": u.callsign, "sublabel": "LAST REPORT  %s  ·  %d queued" % [SubmarineComms.stamp(u.comms_last_report_s), u.comms_pending.size()] if disconnected else motion_text(heading, speed, height, domain),
 		"color": TacticalMap.COL_FRIENDLY, "unit": null if disconnected else u, "track": null,
 	}
 

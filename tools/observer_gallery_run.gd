@@ -1,0 +1,157 @@
+extends RefCounted
+## No studio stage or camera-only art. The same chart, scene, lighting and orbit controls
+## as gameplay, with predictable simulation times for before/after comparisons.
+var tree: SceneTree
+var output := "res://work/observer"
+var view: WorldView
+var chart: TacticalMap
+var simulation: Simulation
+var failures := 0
+
+
+func run(scene_tree: SceneTree) -> void:
+	tree = scene_tree
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--output-dir="):
+			output = argument.trim_prefix("--output-dir=")
+	DirAccess.make_dir_recursive_absolute(output)
+	SimClock.reset(Time.get_unix_time_from_datetime_string("2027-06-19T10:00:00"))
+	SimClock.set_paused(true)
+	simulation = Simulation.new()
+	simulation.unit_manager = UnitManager.new()
+	simulation.track_manager = TrackManager.new()
+	chart = TacticalMap.new()
+	chart.simulation = simulation
+	chart.unit_manager = simulation.unit_manager
+	chart.track_manager = simulation.track_manager
+	view = WorldView.new()
+	view.map = chart
+	view.simulation = simulation
+	tree.root.add_child(view)
+	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Detection.environment = {"sea_state": 3, "cloud_cover": 0.46}
+	Detection.sea_state = 3
+	if OS.get_cmdline_user_args().has("--clip"):
+		await _clip()
+	else:
+		await _stills()
+	view.free()
+	chart.free()
+	simulation.unit_manager.free()
+	simulation.track_manager.free()
+	simulation.free()
+	print("Observer gallery completed with %d failures" % failures)
+	tree.quit(0 if failures == 0 else 1)
+
+
+func _stills() -> void:
+	var sub := _platform("usn_ssn_virginia", "Survey 1", Vector2.ZERO)
+	sub.depth_m = 18.0
+	sub.speed_kn = 10.0
+	await _frame("shallow", sub, 215.0, 9.0, 1.0)
+	_check(view._scene.dive.key != "" and view._scene.camera.position.y < -0.4, "underwater camera")
+	SimClock.sim_time += 1.0
+	sub.depth_m += 1.25
+	await _frame("diving", sub, 228.0, 4.0, 0.98)
+	await _frame("bow", sub, 250.0, 20.0, 0.92)
+	_check((view._scene._records[view._focus_key].root as Node3D).rotation.z < -0.025, "pitch follows descent")
+	SimClock.sim_time += 90.0
+	sub.depth_m = 126.0
+	await _frame("deep", sub, 220.0, 17.0, 1.04)
+	view._dive_button.pressed.emit()
+	await _frame("surface-report", sub, 215.0, 9.0, 1.0)
+	_check(view._scene.dive.key == "" and view._scene.camera.position.y > 0.0, "return to surface")
+	view._dive_button.pressed.emit()
+	var trainer := _aircraft("ex_air_swiftwing", "Swift 1", 1140.0)
+	await _frame("swiftwing", trainer, 222, 12, 1.0)
+	SimClock.set_paused(false)
+	for i in 7:
+		SimClock.sim_time += SimClock.TICK_DT
+		trainer.heading_deg += 1.65
+		trainer.altitude_m += 1.2
+		view._process(0.05)
+	SimClock.set_paused(true)
+	await _frame("turn", trainer, 318, 10, 1.02)
+	_check(absf(view._scene._records[view._focus_key].root.rotation.x) > 0.35, "trainer banks")
+	view.sun_offset_s = -21300.0
+	await _frame("first-light", trainer, 155.0, 13.5, 1.03)
+	view.sun_offset_s = 0.0
+	var jet := _aircraft("cw90_f14a", "Flight 2", 1350.0)
+	await _frame("jet", jet, 319.0, 13.0, 1.0)
+	var helo := _aircraft("usn_helo_mh60r", "Flight 3", 75.0)
+	helo.speed_kn = 12.0
+	await _frame("rotor", helo, 50.0, 7.0, 0.92)
+	_check(view._scene.dive.key == "" and view._scene.camera.environment == null, "flight restores sky")
+
+
+## Fixed-rate capture for inspecting the motion between the stills. The
+## simulation clock advances one filmed frame per draw even on a slow CPU.
+func _clip() -> void:
+	const FPS := 24
+	const N := 4 * FPS
+	SimClock.set_process(false)
+	SimClock.set_paused(false)
+	view.set_process(false)
+	var flight := _aircraft("ex_air_swiftwing", "Swift 1", 890.0)
+	var boat := _platform("usn_ssn_virginia", "Survey 1", Vector2.ZERO)
+	boat.depth_m = 15.0
+	boat.speed_kn = 10.0
+	for i in 2 * N:
+		var t := float(i % N) / float(N - 1)
+		var pan := smoothstep(-0.2, 1.2, t)
+		var u := flight if i < N else boat
+		if i % N == 0:
+			chart.selected = [u] as Array[Unit]
+		if u == flight:
+			view.sun_offset_s = -21300.0
+			view.set_orbit(164.0 - 111.0 * pan, 10.0 + pan * 5.0, 1.10 - pan * 0.10)
+			flight.heading_deg = 62.0 + 20.0 * smoothstep(0.04, 0.90, t)
+			flight.altitude_m = 890.0 + 13.0 * t
+		else:
+			view.sun_offset_s = 0.0
+			view.set_orbit(243.0 - 45.0 * pan, 15.0 - 12.5 * pan, 0.99)
+			boat.depth_m = 15.0 + 6.0 * smoothstep(0.0, 1.1, t)
+		u.position += Geo.heading_to_vector(u.heading_deg) * u.speed_kn / (3600.0 * FPS)
+		SimClock.sim_time = float(i) / FPS
+		view._process(1.0 / FPS)
+		await RenderingServer.frame_post_draw
+		var path := output.path_join("frame-%04d.png" % i)
+		_check(tree.root.get_texture().get_image().save_png(path) == OK, "write " + path)
+
+
+func _platform(id: String, label: String, pos: Vector2) -> Unit:
+	var u := Unit.new()
+	u.spec = DataDB.platform(id)
+	u.callsign = label
+	u.faction = "BLUE"
+	u.health = u.spec.health
+	u.position = pos
+	u.heading_deg = 62.0
+	simulation.unit_manager.add_unit(u)
+	return u
+
+
+func _aircraft(id: String, label: String, altitude: float) -> Unit:
+	var u := _platform(id, label, Vector2(40.0 * simulation.unit_manager.units.size(), 20.0))
+	u.flight_state = Unit.FlightState.AIRBORNE
+	u.altitude_m = altitude
+	u.speed_kn = 115.0
+	return u
+
+
+func _frame(id: String, u: Unit, az: float, pitch: float, zoom: float) -> void:
+	chart.selected = [u] as Array[Unit]
+	view.set_orbit(az, pitch, zoom)
+	for i in 4:
+		await tree.process_frame
+	if view._waterline.visible:
+		await tree.create_timer(0.50).timeout
+	await RenderingServer.frame_post_draw
+	var frame := tree.root.get_texture().get_image()
+	_check(frame.save_png(output.path_join(id + ".png")) == OK, "write " + id)
+
+
+func _check(value: bool, label: String) -> void:
+	if not value:
+		failures += 1
+		push_error("Observer gallery failed " + label)

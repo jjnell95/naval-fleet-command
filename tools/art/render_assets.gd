@@ -4,8 +4,8 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --script tools/art/render_assets.gd -- --all-new
 ##   xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --script tools/art/render_assets.gd -- pla_ddg_type055 pla_yj18
 ##
-## Every id is instantiated from assets/models/<id>.glb into a transparent SubViewport that carries
-## the ModelStage environment and lights, so the pictures match what the inspection stage shows.
+## Each portrait uses the actual assets/models/<id>.glb in a transparent SubViewport.
+## Studio lights reveal the surface finish while the profile uses neutral recognition shading.
 ## The raw passes are rendered at twice the final size and handed to tools/art/compose_renders.py,
 ## which keys out the sea plane, draws the recognition outline on the profile and writes:
 ##   assets/platforms/<id>_beauty.png (1200x640), _thumb.png (240x128), _profile.png (768x224),
@@ -41,6 +41,7 @@ var _env_node: WorldEnvironment
 var _stage_env: Environment
 var _profile_env: Environment
 var _stage_lights: Array[DirectionalLight3D] = []
+var _recognition_lights: Array[DirectionalLight3D] = []
 var _top_lights: Array[DirectionalLight3D] = []  # ModelStage's own, lifted for flat land sites
 var _profile_light: DirectionalLight3D
 var _camera: Camera3D
@@ -111,7 +112,7 @@ func _parse_args() -> bool:
 	return true
 
 
-## The same environment and lights as ModelStage, so a render matches the inspection stage.
+## A reflection environment and studio lights for the colour passes.
 func _build_stage() -> void:
 	_viewport = SubViewport.new()
 	_viewport.transparent_bg = true
@@ -167,6 +168,18 @@ func _build_stage() -> void:
 		light.shadow_enabled = false
 		_world.add_child(light)
 		_stage_lights.append(light)
+	# A broad overhead key brings out airframe markings and dark submarine shells.
+	# A softer light from astern separates fin edges and grazing hull curves.
+	for light_data in [[Vector3(-0.6, -1.0, -0.75), Color("fff2e6"), 0.70],
+			[Vector3(0.35, -0.6, 1.0), Color("bedaff"), 0.46]]:
+		var light := DirectionalLight3D.new()
+		light.look_at_from_position(Vector3.ZERO, light_data[0], Vector3.UP)
+		light.light_color = light_data[1]
+		light.set_meta("base_energy", light_data[2])
+		light.shadow_enabled = false
+		_world.add_child(light)
+		_stage_lights.append(light)
+		_recognition_lights.append(light)
 	# The recognition profile is a flat grey drawing: neutral ambient, one soft key, no sky.
 	_profile_env = Environment.new()
 	_profile_env.background_mode = Environment.BG_COLOR
@@ -294,8 +307,13 @@ func _load_model(id: String) -> bool:
 		return false
 	_model = scene.instantiate() as Node3D
 	_pivot.add_child(_model)
+	# Recognition portraits and silhouettes show fixed-wing aircraft in cruise.
+	for hinge: Node3D in _model.find_children("LandingGearPivot*", "Node3D", true, false):
+		hinge.hide()
 	var first := true
 	for node: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
+		if not node.is_visible_in_tree():
+			continue
 		_meshes.append(node)
 		var xform := node.global_transform
 		var box := xform * node.get_aabb()
@@ -411,6 +429,11 @@ func _render_asset(id: String, raw_global: String) -> bool:
 	# lights come up for land while ships keep the tone of the earlier renders.
 	for light in _top_lights:
 		light.light_energy = light.get_meta("base_energy", light.light_energy) * (LAND_TOP_LIGHT if domain == "land" else 1.0)
+	var overhead := domain == "air" or domain == "subsurface"
+	for light in _recognition_lights:
+		light.light_energy = light.get_meta("base_energy") if overhead else 0.0
+	_stage_env.ambient_light_color = Color("a0afc2") if overhead else ART_AMBIENT
+	_stage_env.ambient_light_energy = 0.33 if overhead else ART_AMBIENT_ENERGY
 	_use_stage(true)
 	_set_override(null)
 	_sea.visible = false

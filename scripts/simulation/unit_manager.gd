@@ -128,6 +128,7 @@ func tick(dt: float, now := -1.0) -> void:
 		# Detach before the next sensor cycle can update the shared picture after diving.
 		if comms:
 			_handoff_submarine_tasks(u)
+			SubmarineComms.observe_navigation(u, now_s)
 
 
 ## A task received over the link continues on the boat's own sensor picture once it dives.
@@ -181,6 +182,9 @@ static func move_rejection(u: Unit, order: Order) -> String:
 ## actual capability rather than merely counting living selections. Dynamic subsystem checks
 ## (deck spots and fire-control channels) remain with their specialist managers.
 func issue_order(u: Unit, order: Order) -> bool:
+	if order != null and order.type == Order.Type.WITHDRAW_SUB_ORDER:
+		# This is a desk operation. A stale menu cannot recall an instruction already aboard.
+		return can_accept_order(u, order) and SubmarineComms.withdraw(u, order, now_s)
 	if not can_accept_order(u, order):
 		# A refused shot says why, so the console can tell the commander rather than just
 		# counting refusals. Each pair on a firing board carries its own Order.
@@ -197,10 +201,12 @@ func issue_order(u: Unit, order: Order) -> bool:
 	order.execution_accepted = true
 	if SubmarineComms.should_queue(u, order):
 		SubmarineComms.initialize(u, now_s)
-		return SubmarineComms.queue_order(u, order)
+		return SubmarineComms.queue_order(u, order, now_s)
 	if not SubmarineComms.on_order(u, order, now_s):
 		u.apply_order(order)
 	order_issued.emit(u, order)
+	if SubmarineComms.restricted(u) and SubmarineComms.connected(u) and order.origin == "player" and order.comms_ticket == 0 and order.type not in SubmarineComms.NEVER_QUEUED:
+		SubmarineComms.delivered(u, order, order.execution_accepted, now_s)
 	return order.execution_accepted
 
 
@@ -215,7 +221,10 @@ func _deliver_submarine_orders(u: Unit, orders: Array[Order]) -> void:
 	if orders.is_empty(): return
 	var accepted := 0
 	for order in orders:
-		if issue_order(u, order): accepted += 1
+		var received := issue_order(u, order)
+		SubmarineComms.delivered(u, order, received, now_s)
+		if received:
+			accepted += 1
 	u.comms_note = "%d orders delivered%s" % [accepted, " · %d no longer executable" % (orders.size() - accepted) if accepted < orders.size() else ""]
 
 
@@ -246,6 +255,8 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			return u.get_weapon(order.weapon_id) != null
 		return u.spec.max_speed_kn > 0.0
 	match order.type:
+		Order.Type.WITHDRAW_SUB_ORDER:
+			return SubmarineComms.restricted(u) and order.origin == "player"
 		Order.Type.SET_SUB_COMMS_INTERVAL:
 			return SubmarineComms.restricted(u) and order.comms_interval_s in SubmarineComms.INTERVALS
 		Order.Type.REQUEST_SUB_CHECKIN:

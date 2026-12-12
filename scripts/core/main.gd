@@ -62,6 +62,8 @@ var _mark_remove: Button
 var _mark_position := Vector2.ZERO
 ## Simulated time of the last autosave in this engagement.
 var _autosaved_at := 0.0
+## Unique to the first accepted mark of this Survey Relay run.
+var _survey_handoff_id := ""
 ## Autosave in play only. Any run with command-line arguments (the test suites, the validation
 ## tools, the dev harness) leaves the player's saves alone, as it does their settings.
 var _autosave_enabled := OS.get_cmdline_user_args().is_empty()
@@ -276,12 +278,18 @@ func _ready() -> void:
 	simulation.aviation_manager.aircraft_launched.connect(func(a: Unit, parent: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			_stats["sorties"] = int(_stats.get("sorties", 0)) + 1
+			_air_operations.record_flight(a, "Departure", parent.callsign if parent != null else "Off-map base")
 			radio.flash("Airborne from %s" % (parent.callsign if parent != null else "base"), "good", a)
 			SoundFx.play("click")
 		Debug.event("[Air] %s launched" % a.callsign))
-	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, _p: Unit) -> void:
+	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, base: Unit) -> void:
 		if a.faction == simulation.player_faction:
-			radio.flash("Recovered", "info", a))
+			_air_operations.record_flight(a, "Landing", base.callsign)
+			radio.flash("Recovered aboard %s" % base.callsign, "info", a))
+	simulation.aviation_manager.recovery_requested.connect(func(a: Unit, base: Unit) -> void:
+		_air_operations.record_flight(a, "Return", base.callsign if base != null else "Off-map base"))
+	simulation.air_mission_manager.relief_requested.connect(func(m: AirMission, a: Unit) -> void:
+		_air_operations.record_flight(a, "Relief requested", m.label()))
 	simulation.aviation_manager.aircraft_returning_damaged.connect(func(a: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			var base := a.recovery_base.callsign if a.recovery_base != null else "off-map base"
@@ -323,6 +331,7 @@ func _ready() -> void:
 			voice.say("order_refused", parent))
 	simulation.mission_manager.mission_ended.connect(_on_mission_ended)
 	simulation.mission_manager.objective_completed.connect(func(o: MissionObjective, is_loss: bool) -> void:
+		_report.mark_replay_event(("Objective failed · " if is_loss else "Objective complete · ") + o.text)
 		if not is_loss:
 			radio.flash("OBJECTIVE COMPLETE — %s" % o.text, "good")
 			if _sailing != null and _sailing.requests_pause(o):
@@ -341,7 +350,7 @@ func _ready() -> void:
 		if u.faction == simulation.player_faction:
 			_set_air_defence(u)
 			if u.is_submarine():
-				SubmarineComms.configure(u, options.submarine_comms and not simulation.ai_plays_player, simulation.unit_manager.now_s))
+				SubmarineComms.configure(u, _use_comms_windows(), simulation.unit_manager.now_s))
 	simulation.track_manager.track_added.connect(_on_track_added)
 	simulation.track_manager.track_classified.connect(_on_track_classified)
 	_connect_private_contact_reports(simulation.track_manager)
@@ -559,6 +568,7 @@ func _close_engagement_dialogs() -> void:
 ## The command screen as a fresh engagement finds it: panels closed and empty, the chart fitted, the
 ## radio and the after-action counters cleared. A new mission and a loaded one both start here.
 func _reset_command_screen(restoring := false) -> void:
+	_survey_handoff_id = ""
 	SimClock.set_paused(true)
 	SimClock.set_speed_index(0)
 	_apply_doctrine()
@@ -678,6 +688,8 @@ func save_engagement(slot: String, kind: String, label: String) -> String:
 		"note": _objective_summary(),
 		"gameplay": options.label(),
 	}
+	if not _survey_handoff_id.is_empty() and slot == "survey-handoff-" + _survey_handoff_id:
+		header["survey_handoff_id"] = _survey_handoff_id
 	var payload := {"simulation": snapshot, "presentation": _capture_presentation()}
 	if slot == "":
 		SaveGame.begin_autosave(header, payload)
@@ -706,11 +718,16 @@ func quickload() -> void:
 ## Replaces the running engagement with a saved one. The simulation refuses a damaged, foreign or
 ## newer save before anything changes; the screen then takes up the saved record: the journal,
 ## the after-action counters, the track numbers, the hooked platforms and the view.
-func load_engagement(path: String) -> String:
+func load_engagement(path: String, expected_handoff := "") -> String:
 	var file := SaveGame.read(path)
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
 	var payload: Dictionary = file["payload"]
+	if not expected_handoff.is_empty():
+		var header: Dictionary = file.header
+		var saved_view: Variant = payload.get("presentation")
+		if header.get("scenario_id") != "survey_relay" or header.get("survey_handoff_id") != expected_handoff or not saved_view is Dictionary or saved_view.get("survey_handoff_id") != expected_handoff:
+			return "The checkpoint belongs to another engagement"
 	var validation := SimSnapshot.validate(payload.get("simulation"))
 	if validation != "":
 		return validation
@@ -790,6 +807,8 @@ func _capture_presentation() -> Dictionary:
 	return {
 		"journal": radio.journal.duplicate(),
 		"journal_omitted": radio.journal_omitted,
+		"flight_history": _air_operations.flight_history.duplicate(true),
+		"survey_handoff_id": _survey_handoff_id,
 		"chart_labels": map.chart_marks.duplicate(),
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),
@@ -822,6 +841,10 @@ func _restore_presentation(d: Dictionary) -> void:
 	var by_id := {}
 	for u in simulation.unit_manager.units:
 		by_id[u.id] = u
+	var handoff: Variant = d.get("survey_handoff_id", "")
+	if handoff is String and handoff.length() == 32 and handoff.is_valid_hex_number(false) and simulation.scenario.get("id") == "survey_relay":
+		_survey_handoff_id = handoff
+	_air_operations.restore_flight_history(d.get("flight_history", []))
 	radio.journal.assign(d.get("journal", []))
 	radio.journal_omitted = int(d.get("journal_omitted", 0))
 	radio.history.assign(d.get("history", []))
@@ -1073,6 +1096,7 @@ func _build_screens() -> void:
 	_report.name = "AfterAction"
 	_report.review_pressed.connect(_close_report)
 	_report.restart_pressed.connect(_request_restart)
+	_report.retry_handoff_pressed.connect(_retry_survey_handoff)
 	_report.menu_pressed.connect(_show_menu)
 	add_child(_report)
 
@@ -1124,6 +1148,14 @@ func _build_screens() -> void:
 		_close_air_operations()
 		map.select_units([a])
 		_show_chart_location(SubmarineComms.reported_position(a)))
+	_air_operations.flight_reported.connect(func(report: Dictionary) -> void:
+		_report.mark_replay_event("%s · %s · %s" % [report.callsign, report.event, report.detail], report.position, true))
+	_air_operations.flight_follow_requested.connect(func(a: Unit) -> void:
+		_close_air_operations()
+		_world_view.follow_aircraft(a))
+	_air_operations.flight_report_located.connect(func(pos: Vector2) -> void:
+		_close_air_operations()
+		_show_chart_location(pos))
 	add_child(_air_operations)
 	_air_operations.hide()
 	_key_help = KeyCommands.new()
@@ -2544,12 +2576,18 @@ func _apply_options(o: GameOptions, persist: bool, sound: bool) -> void:
 	_show_options()
 
 
+## Kite Sound has a dedicated training link for the survey boat. The view still
+## uses ordinary reports, so communication rules in every other mission hold.
+func _use_comms_windows() -> bool:
+	return options.submarine_comms and not simulation.ai_plays_player and simulation.scenario.get("id", "") != "survey_relay"
+
+
 ## The simulation's share of the options, for the side the player commands: engagement after
 ## identification as plain data, and each unit's missile-defence mode by order. The AI's sides keep
 ## automatic defence, and so does the player's when the AI flies it (a dev sweep).
 func _apply_doctrine() -> void:
 	var um := simulation.unit_manager
-	um.configure_submarine_comms(simulation.player_faction, options.submarine_comms and not simulation.ai_plays_player)
+	um.configure_submarine_comms(simulation.player_faction, _use_comms_windows())
 	um.engage_on_hostile_id.clear()
 	um.set_engage_on_hostile_id(simulation.player_faction, options.engage_on_hostile_id and not simulation.ai_plays_player)
 	for u in um.units:
@@ -3168,6 +3206,10 @@ func _on_mission_ended(result: String, summary: String) -> void:
 	var mm := simulation.mission_manager
 	var objectives: Array = []
 	objectives.append_array(mm.victory_objectives)
+	if result != "VICTORY":
+		for objective: MissionObjective in mm.victory_objectives:
+			if not objective.complete and not objective.optional:
+				_report.mark_replay_event("Open at mission end · " + objective.text)
 	radio.flash(result, "good" if result == "VICTORY" else "alert")
 	voice.say("mission_won" if result == "VICTORY" else "mission_lost")
 	var assessment := mm.assessment()
@@ -3176,7 +3218,7 @@ func _on_mission_ended(result: String, summary: String) -> void:
 	# The log records when the commander set the score, as the 1999 log did, not the operation's date.
 	var logged := CommanderLog.record(str(simulation.scenario.get("id", "")), result, int(assessment["percent"]), Time.get_datetime_string_from_system(false, true)) if _command_taken and not simulation.ai_plays_player and not _scripted_session else {}
 	radio.flash("Mission effectiveness %d%%%s" % [int(assessment["percent"]), " — a new best" if bool(logged.get("improved", false)) and int(logged.get("attempts", 1)) > 1 else ""], "good" if int(assessment["percent"]) >= 50 else "warn")
-	_last_report = [result, summary, _stats.duplicate(), objectives, _losses.duplicate(), _kills.duplicate(), SimClock.sim_time, radio.journal.duplicate(), _civilian_incidents.duplicate(), mm.loss_objectives, radio.journal_omitted, assessment, logged, str(simulation.scenario.get("id", ""))]
+	_last_report = [result, summary, _stats.duplicate(), objectives, _losses.duplicate(), _kills.duplicate(), SimClock.sim_time, radio.journal.duplicate(), _civilian_incidents.duplicate(), mm.loss_objectives, radio.journal_omitted, assessment, logged, str(simulation.scenario.get("id", "")), result != "VICTORY" and not _survey_handoff_id.is_empty() and FileAccess.file_exists(_survey_handoff_path())]
 	_report.callv("show_report", _last_report)
 	SoundFx.play("victory" if result == "VICTORY" else "defeat")
 	Debug.event("[Mission] %s — %s" % [result, summary])
@@ -3415,6 +3457,27 @@ func _release_exercise_signal(menu_source: Unit = null) -> void:
 	map.queue_redraw()
 	radio.flash("%s on station. %d signals left." % [label, source.magazine_count(id)], "info", source, source.position)
 	exercise_signal_released.emit(source, id)
+	if id == "ex_signal_dart" and simulation.record_survey_mark(source):
+		_report.mark_replay_event("Survey handoff · %s" % source.callsign, source.position)
+		_survey_handoff_id = Crypto.new().generate_random_bytes(16).hex_encode()
+		var why := save_engagement("survey-handoff-" + _survey_handoff_id, "manual", "Survey handoff")
+		if why.is_empty():
+			radio.advise("Survey handoff saved in Saved Engagements.")
+		else:
+			_survey_handoff_id = ""
+			radio.advise("Float marked. Checkpoint unavailable. " + why)
+
+
+func _survey_handoff_path() -> String:
+	return SaveGame.slot_path("survey-handoff-" + _survey_handoff_id)
+
+
+func _retry_survey_handoff() -> void:
+	if simulation.scenario.get("id") != "survey_relay" or simulation.mission_manager.result != MissionManager.Result.DEFEAT or _survey_handoff_id.is_empty():
+		return
+	var why := load_engagement(_survey_handoff_path(), _survey_handoff_id)
+	if not why.is_empty():
+		_report.show_handoff_error(why)
 
 
 ## Altitude presets: a negative value means each airframe's own cruise altitude, or its ceiling.

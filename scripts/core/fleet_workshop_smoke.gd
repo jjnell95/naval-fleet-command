@@ -15,7 +15,7 @@ static func run(main: Main) -> void:
 	main._menu._set_era("training")
 	var training_ids := main._menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	training_ids.sort()
-	checks["training shelf includes Storm Watch, Flight School and both command drills"] = training_ids == ["carrier_qualification", "flight_school", "northern_passage", "storm_watch", "training_asw", "training_missile_defence"]
+	checks["training shelf includes Storm Watch, Flight School and both command drills"] = training_ids == ["carrier_qualification", "flight_school", "northern_passage", "storm_watch", "survey_relay", "training_asw", "training_missile_defence"]
 	main._menu._set_era("operations")
 	checks["switching shelves restores the mission and orders"] = main._menu._list.is_selected(5) and main._menu._mission_title.text == selected_title
 	var old_saves := SaveGame.root_override

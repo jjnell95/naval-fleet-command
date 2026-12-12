@@ -2,6 +2,15 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Survey Relay, December 2026
+
+- A ten-minute exercise in Kite Sound pairs a trainer with a research submarine. Choose a float, mark the drift, bring the flight home and report the sample. A late crew can retry from the first mark.
+- Swiftwing, Virginia, F-14A and Seahawk have new models and matching reference art. Aircraft bank, pitch and lower their gear. The large observer changes its sound as you move between aircraft and submarines.
+- Follow a connected boat beneath the waves. Select **Surface** to return above the water. The observer switches to the last report if the link drops.
+- Use **Air Operations** to follow a flight while keeping another unit selected. Select a flight report or an objective in the debrief to open that moment in Chart Replay.
+- Review submarine requests by name and time, withdraw pending requests and compare repair estimates before changing priorities.
+- Fixed a WebGL error when expanding or shrinking the 3D view on a chart with islands.
+
 ## Damage control and contact reports, December 2026
 
 - Choose a repair priority for a ship or submarine. Saved engagements keep that choice.

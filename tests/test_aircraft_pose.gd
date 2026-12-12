@@ -1,0 +1,164 @@
+extends TestCase
+
+func _scene() -> WorldScene:
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	return scene
+
+
+func _aircraft(id: String) -> Unit:
+	var u := Unit.new()
+	u.spec = DataDB.platform(id)
+	u.faction = "BLUE"
+	u.health = u.spec.health
+	u.flight_state = Unit.FlightState.AIRBORNE
+	u.altitude_m = 600.0
+	u.heading_deg = 358.0
+	u.speed_kn = 160.0
+	return u
+
+
+func _show(scene: WorldScene, u: Unit, now: float) -> Dictionary:
+	scene.sim_now = now
+	var e := WorldPresentation.own_entry(u)
+	scene.update(1.0 / 60.0, [e], e.key)
+	return scene._records[e.key]
+
+
+func test_roll_and_pitch_follow_the_flight_path_across_north_and_level_out() -> void:
+	var scene := _scene()
+	var u := _aircraft("ex_air_swiftwing")
+	var model: Node3D = _show(scene, u, 0.0).root
+	assert_near(model.basis.z.y, 0.0, 0.0001)
+	u.heading_deg = 2.0
+	u.altitude_m += 10.0
+	_show(scene, u, 1.0)
+	assert_true(model.basis.z.normalized().y < -0.2, "the starboard wing dips on a right turn across north")
+	assert_true(model.basis.x.normalized().y > 0.08, "nose follows the climb")
+	scene.paused = true
+	var frozen := model.transform
+	_show(scene, u, 1.0)
+	assert_eq(model.transform, frozen)
+	scene.paused = false
+	_show(scene, u, 5.0)
+	assert_near(model.basis.z.y, 0.0, 0.001)
+	assert_near(model.basis.x.y, 0.0, 0.001)
+	u.heading_deg = 358.0
+	u.altitude_m -= 10.0
+	_show(scene, u, 6.0)
+	assert_true(model.basis.z.y > 0.0 and model.basis.x.y < 0.0, "opposite signs in a descending left turn")
+	scene.update(0.01, [], "")
+	assert_eq(_show(scene, u, 7.0).root, model, "the pool reuses the airframe")
+	assert_near(model.basis.z.y, 0.0, 0.0001, "no preceding bank is inherited")
+	scene.free()
+
+
+func test_only_modelled_jet_pipes_glow_and_the_lights_follow_the_aircraft() -> void:
+	var scene := _scene()
+	for id: String in ["usn_transport_c2a", "ex_air_swiftwing", "usn_aew_e2d", "usn_helo_mh60r"]:
+		var rec := _show(scene, _aircraft(id), 0.0)
+		assert_true(rec.glow == null, id + " has no jet light")
+	var u := _aircraft("ex_air_manta")
+	scene.camera = Camera3D.new()
+	scene.add_child(scene.camera)
+	scene.camera.position = Vector3(0, 600, 80)
+	var rec := _show(scene, u, 1.0)
+	var first := rec.glow as MeshInstance3D
+	var second := rec.get("second_glow") as MeshInstance3D
+	assert_true(first != null and second != null, "two separate jet lights")
+	if first != null and second != null:
+		var root: Node3D = rec.root
+		var local := root.transform.affine_inverse() * first.position
+		assert_true(local.z > 0.0 and local.x < 0.0, "outlet position %s" % local)
+		u.heading_deg += 5.0
+		_show(scene, u, 2.0)
+		assert_true(first.position.distance_to(root.transform * local) < 0.001, "new position %s wanted %s" % [first.position, root.transform * local])
+		_show(scene, _aircraft("ex_air_petrel"), 3.0)
+		assert_true(not first.visible and not second.visible, "both lights hidden")
+		assert_true(scene.effects._glow_free.has(first) and scene.effects._glow_free.has(second), "both lights pooled")
+	var single := _show(scene, _aircraft("ex_air_comet"), 4.0)
+	assert_true(single.glow != null and single.get("second_glow") == null, "the Comet has a single pipe")
+	scene.free()
+
+
+func test_a_hover_climb_holds_the_cabin_level_and_pauses_rotor_motion() -> void:
+	var scene := _scene()
+	var u := _aircraft("usn_helo_mh60r")
+	u.speed_kn = 0.0
+	u.altitude_m = 10.0
+	var rec := _show(scene, u, 0.0)
+	var root: Node3D = rec.root
+	u.altitude_m = 15.0
+	u.heading_deg += 35.0
+	_show(scene, u, 1.0)
+	assert_near(root.basis.x.y, 0.0, 0.0001)
+	assert_near(root.basis.z.y, 0.0, 0.0001)
+	var phase: float = scene._rotor_material.get_shader_parameter("phase")
+	assert_true(phase > 0.0)
+	var main: Array = root.get_meta("rotors")
+	var tail: Array = root.get_meta("tail_rotors")
+	assert_eq(main.size(), 1)
+	assert_eq(tail.size(), 1)
+	for hub: Node3D in main:
+		assert_near(hub.rotation.y, phase, 0.001)
+	for hub: Node3D in tail:
+		var axis := Vector3.BACK.rotated(Vector3.RIGHT, deg_to_rad(-16.0))
+		assert_true(hub.basis.is_equal_approx(Basis(axis, phase * 2.0)))
+	scene.paused = true
+	_show(scene, u, 1.0)
+	assert_eq(scene._rotor_material.get_shader_parameter("phase"), phase)
+	var mark := WorldPresentation.own_entry(u)
+	mark["unit"] = null
+	mark["kind"] = "plotted"
+	scene.update(0.01, [mark], mark.key)
+	assert_true(not rec.has("pose") and not (root.get_meta("rotor_disc") as Node3D).visible)
+	scene.free()
+
+
+func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
+	var scene := _scene()
+	for id in ["ex_air_swiftwing", "cw90_f14a"]:
+		var u := _aircraft(id)
+		var root: Node3D = _show(scene, u, 0.0).root
+		var legs: Array = root.get_meta("gear")
+		assert_eq(legs.size(), 3, id + " has three gear hinges")
+		for leg: Node3D in legs:
+			assert_true(not leg.visible, "gear stowed in cruise")
+		u.flight_state = Unit.FlightState.RECOVERING
+		_show(scene, u, 1.5)
+		for leg: Node3D in legs:
+			assert_true(leg.visible)
+			assert_near(leg.rotation.z, (-1.0 if leg.name.begins_with("LandingGearPivotNose") else 1.0) * PI * 0.25, 0.001)
+		_show(scene, u, 3.0)
+		for leg: Node3D in legs:
+			assert_near(leg.rotation.z, 0.0, 0.001)
+		u.flight_state = Unit.FlightState.AIRBORNE
+		_show(scene, u, 6.0)
+		for leg: Node3D in legs:
+			assert_true(not leg.visible, "wave-off retracts gear")
+	scene.free()
+
+
+func test_recovery_uses_the_displayed_own_deck_height_without_changing_altitude() -> void:
+	var scene := _scene()
+	var ship := Unit.new()
+	ship.id = 19
+	ship.spec = DataDB.platform("cw90_nimitz")
+	ship.health = ship.spec.health
+	ship.faction = "BLUE"
+	var u := _aircraft("ex_air_swiftwing")
+	u.home = ship
+	u.flight_state = Unit.FlightState.RECOVERING
+	u.altitude_m = 0.5
+	var air := WorldPresentation.own_entry(u)
+	var host := WorldPresentation.own_entry(ship)
+	scene.update(0.01, [host, air], air.key)
+	var deck := (scene._records[host.key].root as Node3D).find_child("flight_deck", true, false) as MeshInstance3D
+	assert_true(deck != null)
+	if deck != null:
+		var record: Dictionary = scene._records[air.key]
+		var bottom: float = record.root.position.y + record.bounds.position.y * record.root.scale.y
+		assert_true(bottom >= (deck.global_transform * deck.get_aabb()).end.y - 0.5, "the aircraft clears the flight deck")
+		assert_eq(u.altitude_m, 0.5)
+	scene.free()

@@ -3,6 +3,7 @@ extends Node
 ## one-second machinery oscillators. Radio speech stays in front of restrained console/sea audio.
 
 const ROOT := "res://assets/audio"
+const ObserverMix := preload("res://scripts/ui/observer_mix.gd")
 const VOICES := 6
 const SILENT_DB := -80.0
 const SEA_DB_CALM := -32.0
@@ -34,6 +35,8 @@ var _ambient_active := false
 var _speech_active := false
 var _sea_state := 0
 var _hum := ""
+var _observer := ObserverMix.new()
+var _observing := false
 
 
 func _ready() -> void:
@@ -61,6 +64,9 @@ func _ready() -> void:
 		add_child(p)
 	_sea_player.stream = _ambient["sea"]
 	ambient_enabled = bool(UserSettings.get_value("audio", AMBIENT_SETTINGS_KEY, true))
+	SimClock.paused_changed.connect(func(paused: bool) -> void:
+		if paused:
+			_stop_ambient())
 
 
 static func launch_cue(spec: WeaponSpec) -> String:
@@ -129,6 +135,8 @@ func toggle() -> bool:
 
 
 func set_ambient(active: bool, sea_state: int, hum: String) -> void:
+	if not active and _ambient_active:
+		_stop_ambient()
 	_ambient_active = active
 	_sea_state = clampi(sea_state, 0, 6)
 	_hum = hum if HUM_DB.has(hum) else ""
@@ -148,12 +156,12 @@ func set_ambient_enabled(on: bool, persist := true) -> void:
 
 
 static func hum_for(u: Unit) -> String:
-	if u == null or u.spec == null:
+	if u == null or u.spec == null or not u.alive or u.departed or not SubmarineComms.connected(u):
 		return ""
 	if u.is_aircraft():
 		if not u.in_flight():
 			return "engine" if u.home != null else ""
-		return "rotor" if u.spec.can_hover else "jet"
+		return ObserverMix.aircraft_motor(u)
 	match u.spec.domain:
 		"surface":
 			return "engine"
@@ -162,10 +170,32 @@ static func hum_for(u: Unit) -> String:
 	return ""
 
 
+## The large observer borrows the ambient pair until the player leaves its
+## live subject. Never let an estimated position keep a motor running.
+func observe(u: Unit, offset: Vector3, span: float, submerged: bool, flyby: bool) -> void:
+	if not enabled or not ambient_enabled or not _ambient_active or SimClock.paused:
+		clear_observer()
+		return
+	if not _observer.follow(u, offset, span, submerged, flyby):
+		clear_observer()
+		return
+	_observing = true
+
+
+func clear_observer() -> void:
+	if _observing:
+		# The chart refreshes its bed twice a second. Its last hook may already
+		# have gone off the link. Wait for a fresh report before resuming it.
+		_hum = ""
+		_stop_ambient()
+
+
 func ambient_targets() -> Vector2:
 	if not enabled or not ambient_enabled or not _ambient_active or SimClock.paused:
 		return Vector2(SILENT_DB, SILENT_DB)
 	var duck := DUCK_DB if _speech_active or _cue_playing() else 0.0
+	if _observing:
+		return _observer.levels - Vector2.ONE * duck
 	var sea := lerpf(SEA_DB_CALM, SEA_DB_HIGH, float(_sea_state) / 6.0) - duck
 	var hum: float = float(HUM_DB[_hum]) - duck if _hum != "" else SILENT_DB
 	return Vector2(sea, hum)
@@ -181,15 +211,29 @@ func _process(delta: float) -> void:
 			p.volume_db = move_toward(p.volume_db, cue_volume(str(p.get_meta("cue", ""))), 80.0 * delta)
 	if _sea_player == null:
 		return
+	if not enabled or not ambient_enabled or not _ambient_active or SimClock.paused:
+		if _observing or ambient_playing():
+			_stop_ambient()
+		return
 	var target := ambient_targets()
-	_slew(_sea_player, target.x, delta)
-	var desired: AudioStream = _ambient.get(_hum)
-	if _hum_player.stream != desired:
-		_slew(_hum_player, SILENT_DB, delta)
-		if not _hum_player.playing:
-			_hum_player.stream = desired
-	else:
-		_slew(_hum_player, target.y, delta)
+	var pitch := _observer.pitch if _observing else Vector2.ONE
+	_mix_voice(_sea_player, _observer.wash if _observing else "sea", target.x, pitch.x, delta)
+	_mix_voice(_hum_player, _observer.motor if _observing else _hum, target.y, pitch.y, delta)
+
+
+func _mix_voice(player: AudioStreamPlayer, name_id: String, db: float, pitch: float, delta: float) -> void:
+	var desired: AudioStream = _ambient.get(name_id)
+	if player.stream != desired:
+		_slew(player, SILENT_DB, delta * 4.0)
+		if player.playing:
+			return
+		player.stream = desired
+	if desired == null:
+		return
+	var next := lerpf(player.pitch_scale, pitch, 1.0 - exp(-6.0 * delta)) if player.playing else pitch
+	if absf(next - player.pitch_scale) >= 0.001:
+		player.pitch_scale = next
+	_slew(player, db, delta * 2.5 if _observing else delta)
 
 
 func _slew(p: AudioStreamPlayer, target_db: float, delta: float) -> void:
@@ -202,10 +246,12 @@ func _slew(p: AudioStreamPlayer, target_db: float, delta: float) -> void:
 
 
 func _stop_ambient() -> void:
+	_observing = false
 	for p: AudioStreamPlayer in [_sea_player, _hum_player]:
 		if p != null:
 			p.stop()
 			p.volume_db = SILENT_DB
+			p.pitch_scale = 1.0
 
 
 func _cue_playing() -> bool:

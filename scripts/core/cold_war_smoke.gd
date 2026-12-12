@@ -15,7 +15,7 @@ static func run(main: Main) -> void:
 	menu._set_era("exercises")
 	var exercise_ids := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	exercise_ids.sort()
-	checks["both command drills and the four training exercises remain available"] = exercise_ids == ["carrier_qualification", "flight_school", "northern_passage", "storm_watch", "training_asw", "training_missile_defence"]
+	checks["both command drills and the five training exercises remain available"] = exercise_ids == ["carrier_qualification", "flight_school", "northern_passage", "storm_watch", "survey_relay", "training_asw", "training_missile_defence"]
 	menu._set_era("battles")
 	var battles := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	checks["battles are separate and ordered by difficulty"] = battles == ["battle_twin_gates", "battle_reef_run", "battle_night_relay"]
@@ -25,7 +25,7 @@ static func run(main: Main) -> void:
 	menu._set_era("modern")
 	var modern_ids := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	modern_ids.sort()
-	checks["modern operations and exercises remain available"] = modern_ids == ["aegis_bastion", "carrier_qualification", "flight_school", "gulf_01_hormuz", "med_01_tartus", "northern_passage", "pacific_02_taiwan_strait", "storm_watch", "training_asw", "training_missile_defence"] and menu._entries.all(func(e: Dictionary) -> bool: return int(e["year"]) != 1990)
+	checks["modern operations and exercises remain available"] = modern_ids == ["aegis_bastion", "carrier_qualification", "flight_school", "gulf_01_hormuz", "med_01_tartus", "northern_passage", "pacific_02_taiwan_strait", "storm_watch", "survey_relay", "training_asw", "training_missile_defence"] and menu._entries.all(func(e: Dictionary) -> bool: return int(e["year"]) != 1990)
 	menu._set_era("all")
 	checks["all operations includes both eras"] = menu._entries.size() >= 16
 	menu._set_era("cold_war")

@@ -26,6 +26,7 @@ class Sample:
 	var message := ""
 
 var frames: Array[Sample] = []
+var events: Array[Dictionary] = []
 var interval_s := INITIAL_INTERVAL_S
 var _mark_count := 0
 
@@ -88,6 +89,29 @@ func capture(chart: TacticalMap, time_s: float, radio: RadioNet = null, final :=
 			return
 	frames.append(sample)
 	_mark_count += sample.plots.size()
+
+
+## Events retain what the player knew at the time. Objectives and handoffs stay in
+## the watch; flight reports share the same bounded history as the air board.
+func add_event(at_s: float, label: String, position: Vector2, flight: bool) -> void:
+	events.append({"time_s": at_s, "label": label, "position": position, "flight": flight})
+	if flight:
+		var flights := 0
+		for i in range(events.size() - 1, -1, -1):
+			if events[i].flight:
+				flights += 1
+				if flights > AirOperations.MAX_FLIGHT_HISTORY:
+					events.remove_at(i)
+					break
+
+
+## A long replay may have thinned older frames. Use its first retained plot at
+## or after the report; the event's timestamp and fix remain exact.
+func frame_for_event(at_s: float) -> int:
+	for i in frames.size():
+		if frames[i].time_s >= at_s:
+			return i
+	return frames.size() - 1
 
 
 ## Use one frame of reference for the whole replay, even when a track drops out.

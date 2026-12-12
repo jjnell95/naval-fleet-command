@@ -200,8 +200,7 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 		rows.append(_kv("LAST DEPTH", "%d FT" % int(round(SubmarineComms.reported_depth(u) * 3.28084))))
 		var reported_health := float(u.comms_report.get("health", u.spec.health))
 		rows.append(_kv("LAST %DAMAGE", str(clampi(int(round(100.0 * (1.0 - reported_health / maxf(u.spec.health, 1.0)))), 0, 100))))
-		rows.append(_kv("ORDERS", "%d queued for next check-in; crew continues its standing task" % u.comms_pending.size()))
-		rows.append(_kv("CHECK-IN", SubmarineComms.detail(u, SimClock.sim_time)))
+		rows.append_array(comms_rows(u))
 		return rows
 	if not u.alive:
 		rows.append(_kv("STATUS", "DESTROYED", ALERT))
@@ -232,7 +231,7 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 	rows.append(_kv("ORDERS", orders_text(u, weapon_manager, group_attacks)))
 	if u.comms_enabled and u.is_submarine():
 		rows.append(_kv("COMMS", SubmarineComms.status(u, SimClock.sim_time)))
-		rows.append(_kv("CHECK-IN", SubmarineComms.detail(u, SimClock.sim_time)))
+		rows.append_array(comms_rows(u))
 	var response := DefensiveResponse.status(u)
 	if response != "":
 		rows.append(_kv("DEFENCE", response, ALERT))
@@ -249,9 +248,25 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 	return rows
 
 
+static func comms_rows(u: Unit) -> Array:
+	var rows: Array = [_kv("LAST REPORT", "%s · %s" % [SubmarineComms.stamp(u.comms_last_report_s), u.comms_report.get("assignment", "Assignment unavailable")])]
+	if not u.comms_confirmed.is_empty():
+		rows.append(_kv("CONFIRMED", "%s · %s" % [SubmarineComms.stamp(u.comms_confirmed.time), u.comms_confirmed.label]))
+	var waiting := SubmarineComms.pending(u)
+	if not waiting.is_empty():
+		var first := waiting[0]
+		var more := " (+%d more)" % (waiting.size() - 1) if waiting.size() > 1 else ""
+		rows.append(_kv("PENDING", "%s · %s%s" % [SubmarineComms.stamp(first.queued_s), first.label, more]))
+	if not u.comms_receipts.is_empty():
+		var last: Dictionary = u.comms_receipts.back()
+		if last.state in ["Withdrawn", "Declined", "Completed"]:
+			rows.append(_kv("RECEIPT", SubmarineComms.receipt_text(last)))
+	return rows
+
+
 static func repair_text(u: Unit) -> String:
 	if u.fire > 0.0 or u.flooding > 0.0:
-		return "On hold until damage is contained"
+		return "On hold during fire or flooding"
 	var systems := PackedStringArray()
 	for name: String in Unit.COMPONENTS:
 		var condition := u.component(name)
@@ -262,7 +277,7 @@ static func repair_text(u: Unit) -> String:
 			systems.insert(0, state + " first")
 		else:
 			systems.append(state)
-	return " · ".join(systems)
+	return " · ".join(systems) + " · " + Damage.repair_forecast(u, u.repair_priority) if not systems.is_empty() else ""
 
 
 ## What a hull can reach, one figure per job, for the head of the weapons block: the farthest missile
@@ -356,6 +371,8 @@ static func damage_percent(u: Unit) -> int:
 
 ## Plain words for what the unit is doing, the way an operator would report it.
 static func orders_text(u: Unit, weapon_manager: WeaponManager = null, group_attacks: GroupAttackManager = null) -> String:
+	if SubmarineComms.restricted(u) and not SubmarineComms.connected(u):
+		return str(u.comms_report.get("assignment", "Assignment unavailable")) + " (last report)"
 	if u.evasion_remaining_s > 0:
 		return "Evade %03d (%ds), then resume plan" % [int(u.evasion_course_deg), int(ceil(u.evasion_remaining_s))]
 	if u.attack_track != null:
@@ -760,7 +777,7 @@ static func _append_span(line: Array, text: String, key: String) -> void:
 static func summary_rows(rows: Array) -> Array:
 	if rows.is_empty(): return []
 	var result: Array = [rows[0]]
-	var priority := ["STATUS: ", "DEFENCE: ", "COMMS: ", "ORDERS: ", "IDENTITY: ", "PLOT: ", "POSITION: ", "%DAMAGE: ", "REPAIRS: "]
+	var priority := ["STATUS: ", "DEFENCE: ", "COMMS: ", "PENDING: ", "CONFIRMED: ", "LAST REPORT: ", "RECEIPT: ", "ORDERS: ", "IDENTITY: ", "PLOT: ", "POSITION: ", "%DAMAGE: ", "REPAIRS: "]
 	for label: String in priority:
 		for index in range(1, rows.size()):
 			if rows[index].size() > 0 and str(rows[index][0][0]) == label:
@@ -851,11 +868,20 @@ func _create_details() -> void:
 
 
 func _refresh_details() -> void:
-	var signature := rows_text(_rows)
+	var details := _rows
+	if map != null and map.selected.size() == 1 and map.inspection_track() == null and details.size() > 0:
+		var boat: Unit = map.selected[0]
+		if SubmarineComms.restricted(boat) and str(details[0][0][0]) == boat.callsign:
+			details = _rows.filter(func(row: Array) -> bool:
+				if row[0][0] == "CONFIRMED: " and boat.comms_receipts.has(boat.comms_confirmed):
+					return false  # the chronology contains this crew receipt
+				return row[0][0] not in ["PENDING: ", "RECEIPT: "])
+			details.append([[SubmarineComms.detail(boat, SimClock.sim_time), VALUE]])
+	var signature := rows_text(details)
 	if signature != _details_signature:
 		var scroll := _details_text.get_v_scroll_bar().value
 		_details_text.clear()
-		for row: Array in _rows:
+		for row: Array in details:
 			for span: Array in row:
 				if str(span[0]) in [CELL, "FLOW"]: continue
 				_details_text.push_color(_color(str(span[1])))

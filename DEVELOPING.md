@@ -40,7 +40,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the sixteen missions (JSON); data/campaigns.json orders them into campaigns
+data/scenarios/         the seventeen missions (JSON); data/campaigns.json orders them into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -144,6 +144,7 @@ godot --path . --resolution 1600x900 -- --cold-war-smoke                        
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/air_mission_playtest.gd -- --output-dir=res://work/ci-air-1280   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_priorities_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-priorities-720   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/readout_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-readout

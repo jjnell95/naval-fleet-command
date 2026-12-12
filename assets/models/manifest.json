@@ -167,7 +167,7 @@
   {
     "id": "cw90_f14a",
     "kind": "platform",
-    "triangles": 2636
+    "triangles": 6288
   },
   {
     "id": "cw90_fort",
@@ -402,7 +402,7 @@
   {
     "id": "ex_air_swiftwing",
     "kind": "platform",
-    "triangles": 4052
+    "triangles": 9864
   },
   {
     "id": "ex_beacon_burst",
@@ -1467,7 +1467,7 @@
   {
     "id": "usn_helo_mh60r",
     "kind": "platform",
-    "triangles": 3964
+    "triangles": 9944
   },
   {
     "id": "usn_helo_mh60s",
@@ -1492,7 +1492,7 @@
   {
     "id": "usn_ssn_virginia",
     "kind": "platform",
-    "triangles": 2872
+    "triangles": 5596
   },
   {
     "id": "usn_transport_c2a",

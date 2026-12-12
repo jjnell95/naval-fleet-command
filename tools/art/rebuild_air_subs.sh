@@ -8,7 +8,8 @@ mapfile -t art_ids < <(python3 - <<'PY'
 import sys
 sys.path.insert(0, 'tools/art')
 from build_air_subs import BUILDERS
-print('\n'.join(sorted(BUILDERS)))
+# Swiftwing is authored alongside the other exercise planes.
+print('\n'.join(sorted(set(BUILDERS) | {"ex_air_swiftwing"})))
 PY
 )
 [[ ${#art_ids[@]} -gt 0 ]] || { echo 'No recognition builders were loaded' >&2; exit 1; }

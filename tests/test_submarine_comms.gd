@@ -130,14 +130,7 @@ func test_disabling_windows_delivers_pending_orders_and_legacy_options_keep_conv
 	um.free()
 
 
-func test_queue_copies_circuits_and_survives_snapshot_encoding_with_reference_identity() -> void:
-	var u := _boat()
-	var um := _manager(u)
-	var route: Array[Vector2] = [Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)]
-	var o := Order.patrol(route)
-	assert_true(um.issue_order(u, o))
-	o.route.clear()
-	assert_eq(u.comms_pending[0]["route"].size(), 3, "submitted orders cannot be mutated through their caller")
+func _round_trip(u: Unit) -> Unit:
 	var refs := SimSnapshot.Refs.new()
 	var data := SimSnapshot.fields_of(u, SimSnapshot.UNIT_SKIP, refs)
 	assert_true(refs.errors.is_empty(), "no unsupported Order object in snapshot")
@@ -151,6 +144,18 @@ func test_queue_copies_circuits_and_survives_snapshot_encoding_with_reference_id
 		if current is Array and value is Array: current.assign(value)
 		else: back.set(key, value)
 	assert_true(decoder.errors.is_empty())
+	return back
+
+
+func test_queue_copies_circuits_and_survives_snapshot_encoding_with_reference_identity() -> void:
+	var u := _boat()
+	var um := _manager(u)
+	var route: Array[Vector2] = [Vector2(10, 0), Vector2(10, 10), Vector2(0, 10)]
+	var o := Order.patrol(route)
+	assert_true(um.issue_order(u, o))
+	o.route.clear()
+	assert_eq(u.comms_pending[0]["route"].size(), 3, "submitted orders cannot be mutated through their caller")
+	var back := _round_trip(u)
 	assert_eq(back.comms_pending.size(), 1)
 	assert_eq(back.comms_next_check_s, u.comms_next_check_s)
 	var restored_um := UnitManager.new()
@@ -375,4 +380,75 @@ func test_new_engagement_starts_communication_schedule_at_zero_not_previous_watc
 	assert_eq(next.comms_next_check_s, 7200.0)
 	um.configure_submarine_comms("BLUE", true)
 	assert_eq(next.comms_next_check_s, 7200.0, "applying doctrine after population keeps the new schedule")
+	um.free()
+
+
+func test_withdraw_one_named_request_without_recalling_a_later_order_or_changing_the_crew() -> void:
+	var u := _boat()
+	var um := _manager(u)
+	um.now_s = 12.0
+	assert_true(um.issue_order(u, Order.set_speed(15.0)))
+	um.now_s = 18.0
+	assert_true(um.issue_order(u, Order.set_speed(20.0)))
+	var early := int(u.comms_pending[0].comms_ticket)
+	var later := int(u.comms_pending[1].comms_ticket)
+	assert_true(later > early)
+	assert_eq(u.comms_receipts[0].source, "Desk")
+	assert_eq(u.comms_receipts[0].time, 12.0)
+	var compact := DataDisplay.rows_text(DataDisplay.unit_rows(u))
+	assert_true(compact.contains("PENDING: D+0 00:00:12 · SPEED 15 kn (+1 more)"), compact)
+	assert_true(not compact.contains("CONFIRMED:"))
+	um.now_s = 24.0
+	assert_true(um.issue_order(u, Order.withdraw_sub_order(early)))
+	assert_eq(u.comms_pending.size(), 1)
+	assert_eq(u.comms_pending[0].comms_ticket, later)
+	assert_eq(u.comms_receipts.back().state, "Withdrawn")
+	assert_eq(u.ordered_speed_kn, 8.0)
+	assert_true(not um.issue_order(u, Order.withdraw_sub_order(early)))
+	u.depth_m = SubmarineComms.DEPTH_M
+	um.tick(0.0)
+	assert_eq(u.ordered_speed_kn, 20.0)
+	assert_eq(u.comms_confirmed.ticket, later)
+	assert_eq(u.comms_confirmed.state, "Received")
+	assert_true(not um.issue_order(u, Order.withdraw_sub_order(later)))
+	assert_eq(u.comms_confirmed.label, "SPEED 20 kn")
+	um.free()
+
+
+func test_completed_speed_reports_at_next_contact_with_both_times() -> void:
+	var u := _boat()
+	var um := _manager(u)
+	u.depth_m = SubmarineComms.DEPTH_M
+	assert_true(um.issue_order(u, Order.set_speed(12.0)))
+	u.depth_m = 120.0
+	u.ordered_depth_m = 120.0
+	um.now_s = 20
+	u.speed_kn = 12.0
+	um.tick(0.0)
+	assert_eq(u.comms_receipts.back().state, "Received")
+	assert_true(not SubmarineComms.detail(u, 20.0).contains("completed"))
+	var restored := _round_trip(u)
+	restored.depth_m = SubmarineComms.DEPTH_M
+	SubmarineComms.step(restored, 50.0)
+	var receipt: Dictionary = restored.comms_receipts.back()
+	assert_eq(receipt.state, "Completed")
+	assert_eq(receipt.source, "Crew")
+	assert_eq(receipt.time, 50.0)
+	assert_eq(receipt.completed, 20.0)
+	assert_true(SubmarineComms.receipt_text(receipt).contains("completed aboard D+0 00:00:20"))
+	assert_eq(restored.comms_receipts[0], u.comms_receipts[0])
+	um.free()
+
+
+func test_legacy_pending_requests_receive_stable_withdrawable_tickets_and_unknown_times() -> void:
+	var u := _boat()
+	var um := _manager(u)
+	u.comms_pending.append({"type": Order.Type.SET_SPEED, "speed_kn": 14.0})
+	u.comms_pending.append({"type": Order.Type.SET_SPEED, "speed_kn": 14.0})
+	var first := SubmarineComms.pending(u)[0]
+	var second := SubmarineComms.pending(u)[1]
+	assert_true(first.comms_ticket != second.comms_ticket)
+	assert_true(SubmarineComms.detail(u, 30.0).contains("Time unavailable · SPEED 14 kn"))
+	assert_true(um.issue_order(u, Order.withdraw_sub_order(second.comms_ticket)))
+	assert_eq(SubmarineComms.pending(u)[0].comms_ticket, first.comms_ticket)
 	um.free()

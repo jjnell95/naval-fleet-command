@@ -6,6 +6,7 @@ extends Control
 
 signal review_pressed()
 signal restart_pressed()
+signal retry_handoff_pressed()
 signal menu_pressed()
 
 const PlotRecord := preload("res://scripts/ui/plot_record.gd")
@@ -16,6 +17,8 @@ var _radio: RadioNet
 var _record := PlotRecord.new()
 var _playback: PlotReplay
 var _replay: Button
+var _handoff: Button
+var _restart: Button
 var _report_page: CenterContainer
 var _title: Label
 var _subtitle: Label
@@ -128,6 +131,10 @@ func _ready() -> void:
 	columns.add_child(UITheme.hairline(true))
 	_timeline = _report_text("Observed event timeline", "What your force saw and did, latest last. Use arrow keys, Page Up, or Page Down while focused.")
 	columns.add_child(_timeline)
+	_timeline.meta_clicked.connect(func(meta: Variant) -> void:
+		var key := str(meta)
+		if key.begins_with("replay_") and key.trim_prefix("replay_").is_valid_int():
+			_open_replay(key.trim_prefix("replay_").to_int()))
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	v.add_child(buttons)
@@ -138,6 +145,13 @@ func _ready() -> void:
 	_replay.focus_mode = Control.FOCUS_ALL
 	_replay.pressed.connect(_open_replay)
 	buttons.add_child(_replay)
+	_handoff = Button.new()
+	_handoff.text = "RETRY FROM HANDOFF"
+	_handoff.tooltip_text = "Restore this flight at its first float mark, with the same weather and remaining time."
+	_handoff.focus_mode = Control.FOCUS_ALL
+	_handoff.pressed.connect(retry_handoff_pressed.emit)
+	buttons.add_child(_handoff)
+	_handoff.hide()
 	var focus_buttons: Array[Button] = [_review, _replay]
 	for entry in [
 		["RESTART", restart_pressed, "Run this operation again  [Ctrl+F10]"],
@@ -145,6 +159,8 @@ func _ready() -> void:
 	]:
 		var b := Button.new()
 		b.text = entry[0]
+		if b.text == "RESTART":
+			_restart = b
 		b.tooltip_text = entry[2]
 		b.focus_mode = Control.FOCUS_ALL
 		b.custom_minimum_size.y = 36
@@ -180,7 +196,12 @@ func _record_tick(_dt: float) -> void:
 	_record.capture(_chart, SimClock.sim_time, _radio)
 
 
-func _open_replay() -> void:
+func mark_replay_event(label: String, position := Vector2.INF, flight := false) -> void:
+	if _chart != null and SimClock.tick.is_connected(_record_tick):
+		_record.add_event(SimClock.sim_time, label, position, flight)
+
+
+func _open_replay(event_index := -1) -> void:
 	if _replay.disabled or _playback != null:
 		return
 	_report_page.hide()
@@ -188,6 +209,13 @@ func _open_replay() -> void:
 	add_child(_playback)
 	_playback.closed.connect(back_to_report)
 	_playback.open(_record, _chart.simulation)
+	if event_index >= 0:
+		_playback.show_event(event_index)
+
+
+func show_handoff_error(reason: String) -> void:
+	_handoff.disabled = true
+	_subtitle.text = "Could not restore the survey handoff. " + reason
 
 
 func back_to_report() -> bool:
@@ -278,7 +306,13 @@ static func campaign_line(scenario_id: String, log: Dictionary) -> String:
 
 ## `assessment` is MissionManager.assessment() at the end; `log_entry` what CommanderLog.record
 ## returned for it. Both optional, so the harness's direct calls keep working.
-func show_report(result: String, summary: String, stats: Dictionary, objectives: Array, losses: Array, kills: Array, elapsed_s: float, timeline: Array[String] = [], civilian_incidents: PackedStringArray = [], loss_objectives: Array = [], omitted_events := 0, assessment: Dictionary = {}, log_entry: Dictionary = {}, scenario_id := "") -> void:
+func show_report(result: String, summary: String, stats: Dictionary, objectives: Array, losses: Array, kills: Array, elapsed_s: float, timeline: Array[String] = [], civilian_incidents: PackedStringArray = [], loss_objectives: Array = [], omitted_events := 0, assessment: Dictionary = {}, log_entry: Dictionary = {}, scenario_id := "", can_retry_handoff := false) -> void:
+	_handoff.visible = can_retry_handoff
+	_handoff.disabled = false
+	_replay.focus_next = _replay.get_path_to(_handoff if can_retry_handoff else _restart)
+	_restart.focus_previous = _restart.get_path_to(_handoff if can_retry_handoff else _replay)
+	_handoff.focus_previous = _handoff.get_path_to(_replay)
+	_handoff.focus_next = _handoff.get_path_to(_restart)
 	if SimClock.tick.is_connected(_record_tick):
 		SimClock.tick.disconnect(_record_tick)
 		_record.capture(_chart, elapsed_s, _radio, true)
@@ -342,6 +376,11 @@ func show_report(result: String, summary: String, stats: Dictionary, objectives:
 	record.append("Hits taken  %d · Hits scored  %d" % [stats.get("hits_taken", 0), stats.get("hits_scored", 0)])
 	record.append("[color=%s]%s[/color]" % [UITheme.HEX_INK_DIM, "No enemy units destroyed" if kills.is_empty() else "Destroyed: " + _safe(", ".join(kills))])
 	record.append("[color=%s]Contacts held %d  ·  classified hostile %d  ·  aircraft sorties %d[/color]" % [UITheme.HEX_INK_FAINT, stats.get("contacts", 0), stats.get("classified", 0), stats.get("sorties", 0)])
+	if not _record.events.is_empty():
+		record.append(GAP + UITheme.section_bb("Replay events", true))
+		for i in _record.events.size():
+			var e := _record.events[i]
+			record.append("[url=replay_%d]%s   %s[/url]" % [i, Geo.format_duration(e.time_s), _safe(e.label)])
 	record.append(GAP + UITheme.section_bb("Observed event timeline", true))
 	if omitted_events > 0:
 		record.append("[color=%s]%d earlier messages omitted; showing the latest %d.[/color]" % [UITheme.HEX_INK_DIM, omitted_events, timeline.size()])

@@ -3,6 +3,8 @@ extends Node
 ## Root of the simulation layer. Hosts managers and forwards SimClock ticks to them.
 ## Contains no UI references.
 
+const SurveyRelay = preload("res://scripts/systems/survey_relay.gd")
+
 var unit_manager: UnitManager
 var track_manager: TrackManager
 var sensor_manager: SensorManager
@@ -190,7 +192,10 @@ func restore_snapshot(snap: Variant) -> String:
 	SimClock.set_paused(true)
 	_install_scenario(data["scenario"].duplicate(true), str(data.get("scenario_path", "")))
 	mission_manager.configure(scenario)
-	return SimSnapshot.restore(self, data)
+	why = SimSnapshot.restore(self, data)
+	if why.is_empty() and scenario.has("survey_relay"):
+		SurveyRelay.restore_weather(self)
+	return why
 
 ## Scenarios stay reproducible when they pin a seed or the session forces one; otherwise every
 ## run of the same scenario plays out differently.
@@ -301,6 +306,8 @@ func _on_order_issued(u: Unit, o: Order) -> void:
 			var result := AirDefence.order_intercept(u, o.threat, unit_manager, threat_manager, weapon_manager, SimClock.sim_time)
 			o.execution_accepted = int(result["cleared"]) > 0
 			o.receipt = str(result["reason"])
+	if scenario.has("survey_relay") and o.type == Order.Type.MOVE:
+		SurveyRelay.receive_assignment(self, u, o)
 	CommandTraining.record_order(self, u, o)
 
 
@@ -389,6 +396,8 @@ func _step(dt: float) -> void:
 		if _crossed_half_second(ai_before, _ai_accum):
 			_tick_ai(1)
 	Debug.time_add("sim/ai", Time.get_ticks_usec() - profile_at)
+	if scenario.has("survey_relay"):
+		SurveyRelay.tick(self, dt)
 	CommandTraining.tick(self)
 	mission_manager.tick(SimClock.sim_time)
 
@@ -396,6 +405,16 @@ func _step(dt: float) -> void:
 ## Whether an accumulator, emptied each time its step runs, has just passed half a second since.
 static func _crossed_half_second(before: float, after: float) -> bool:
 	return before < 0.5 - 1e-6 and after >= 0.5 - 1e-6
+
+
+## Chart annotations for the exercise's research floats.
+func survey_sites() -> Array[Dictionary]:
+	return SurveyRelay.sites(self)
+
+
+## Called when the player has actually released a signal. Only a new handoff sets a checkpoint.
+func record_survey_mark(source: Unit) -> bool:
+	return SurveyRelay.mark(self, source)
 
 
 ## Every side with ships in the engagement but the player's, in the order their units are listed.

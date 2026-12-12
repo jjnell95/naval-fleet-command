@@ -32,7 +32,7 @@ const KIND_NAMES := {
 const CLASSIFICATION_NAMES := {"UNKNOWN": 0, "SURFACE": 1, "CLASS_KNOWN": 2, "IDENTIFIED": 3}
 ## What a saved engagement keeps of an objective's progress; the rest is rebuilt from its dict.
 const PROGRESS_FIELDS := ["complete", "unlocked", "held_since", "held_seconds", "contested", "practice_state", "recovery_baseline"]
-const TRAINING_TASKS := ["manual_defence", "manual_intercept", "defence_resolved", "dip_listen", "passive_datum", "active_fix", "authorize_attack", "recover_array"]
+const TRAINING_TASKS := ["manual_defence", "manual_intercept", "defence_resolved", "dip_listen", "passive_datum", "active_fix", "authorize_attack", "recover_array", "survey_mark", "survey_sample", "survey_outer"]
 
 var id := ""
 var kind: Kind = Kind.UNKNOWN

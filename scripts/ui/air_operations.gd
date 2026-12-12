@@ -7,6 +7,9 @@ extends PanelContainer
 signal closed()
 signal order_requested(unit: Unit, order: Order)
 signal aircraft_selected(aircraft: Unit)
+signal flight_follow_requested(aircraft: Unit)
+signal flight_report_located(position: Vector2)
+signal flight_reported(report: Dictionary)
 ## Hand the chart to the commander to pick a station or search area (false) or a strike target.
 signal chart_pick_requested(contact: bool)
 
@@ -15,6 +18,7 @@ const DIALOG_WIDTH := 1240.0
 const EDGE_MARGIN := 16.0
 ## Each list shows at least this many entries before the dialog asks the page to scroll.
 const MIN_LIST_ROWS := 6
+const MAX_FLIGHT_HISTORY := 32
 const DECK_ROW_GAP := 3
 const DECK_COLUMNS := ["AIRFRAME", "SELECTED", "TIME", "STATE", "FUEL"]
 ## Mission planner choices, in AirMission.Kind order.
@@ -40,6 +44,11 @@ var _aircraft_detail: Label
 var _destination: OptionButton
 var _return: Button
 var _focus: Button
+var _follow: Button
+var flight_history: Array[Dictionary] = []
+var _history: Tree
+var _history_locate: Button
+var _history_follow: Button
 var _receipt: Label
 ## The last order this deck and type accepted, and when, so the hint can say what just happened
 ## instead of why the airframes it just sent cannot be sent again.
@@ -398,6 +407,11 @@ func _ready() -> void:
 	_focus = _button("SHOW ON CHART", _show_aircraft_on_chart)
 	_focus.tooltip_text = "Close this dialog and hook the airframe on the chart"
 	recovery_row.add_child(_focus)
+	_follow = _button("FOLLOW FLIGHT", func() -> void:
+		if _aircraft != null:
+			flight_follow_requested.emit(_aircraft))
+	_follow.tooltip_text = "Watch this aircraft in the 3D observer. Keep the current chart selection."
+	recovery_row.add_child(_follow)
 
 	# Missions in hand: what each deck has been told to keep in the air and what each airframe on
 	# it is doing now, from QUEUED to RECOVERING.
@@ -443,6 +457,37 @@ func _ready() -> void:
 	_cancel_mission.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_cancel_mission.tooltip_text = "Strike off queued launches and bring the mission's airborne aircraft home"
 	mission_foot.add_child(_cancel_mission)
+
+	var history_page := VBoxContainer.new()
+	history_page.name = "FLIGHT HISTORY"
+	_lower_tabs.add_child(history_page)
+	_history = Tree.new()
+	_history.hide_root = true
+	_history.columns = 4
+	_history.column_titles_visible = true
+	_history.select_mode = Tree.SELECT_ROW
+	_history.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_history.accessibility_name = "Recent reported flights, newest first"
+	var history_columns := ["ELAPSED", "AIRFRAME", "EVENT", "DETAIL"]
+	for i in history_columns.size():
+		_history.set_column_title(i, history_columns[i])
+		_history.set_column_title_alignment(i, HORIZONTAL_ALIGNMENT_LEFT)
+	_history.set_column_expand_ratio(1, 2)
+	_history.set_column_expand_ratio(3, 3)
+	history_page.add_child(_history)
+	var history_actions := HBoxContainer.new()
+	history_page.add_child(history_actions)
+	_history_locate = _button("SHOW REPORT ON CHART", _locate_flight_report)
+	_history_locate.tooltip_text = "Center the chart where the flight made this report."
+	history_actions.add_child(_history_locate)
+	_history_follow = _button("FOLLOW FLIGHT", func() -> void:
+		var a := _reported_flight(_selected_flight_report())
+		if a != null:
+			flight_follow_requested.emit(a))
+	_history_follow.tooltip_text = "Watch this sortie while it is in flight."
+	history_actions.add_child(_history_follow)
+	_history.item_selected.connect(_refresh_history_actions)
+	_history.item_activated.connect(_locate_flight_report)
 
 	# The footer never scrolls: what became of the last order stays in sight beside the clock.
 	_footer = HBoxContainer.new()
@@ -523,7 +568,7 @@ func _fit() -> void:
 	deck_height = floorf(deck_height)
 	tree_height = floorf(tree_height)
 	_deck_frame.custom_minimum_size.y = deck_height
-	for t: Tree in [_roster, _missions]:
+	for t: Tree in [_roster, _missions, _history]:
 		t.custom_minimum_size.y = tree_height if t == tree else 0.0
 	var page_height := fixed + _upper_height(stacked, plan_height, deck_height, gap) + (lower_chrome + tree_height if tree != null else 0.0)
 	_body.custom_minimum_size.y = minf(page_height, maxf(room, 0.0))
@@ -541,7 +586,11 @@ func _deck_row_height() -> float:
 func _current_tree() -> Tree:
 	if _lower_tabs == null or not _lower_tabs.visible:
 		return null
-	return _roster if _lower_tabs.current_tab == 0 else _missions
+	match _lower_tabs.current_tab:
+		0: return _roster
+		1: return _missions
+		2: return _history
+	return null
 
 
 ## How many rows a tree shows when nothing is folded.
@@ -600,7 +649,7 @@ func open_for(selection: Array) -> void:
 		if u.faction != simulation.player_faction or not u.alive:
 			continue
 		if u.is_aircraft():
-			_aircraft = u if u.in_flight() else null
+			_aircraft = u if u.in_flight() or u.flight_state == Unit.FlightState.LAUNCHING else null
 			_base = u.home
 			_type_id = u.spec.id
 			break
@@ -721,6 +770,7 @@ func apply_target(t: Track) -> void:
 
 
 func clear_selection() -> void:
+	flight_history.clear()
 	_base = null
 	_aircraft = null
 	_destination_aircraft = null
@@ -780,6 +830,7 @@ func refresh() -> void:
 	_summary.text = "%02d READY  ·  %02d IN FLIGHT  ·  %02d IN DECK CYCLE  ·  %02d MISSIONS  ·  PAUSED" % [ready, flying, cycling, on_mission]
 	_refresh_anchors()
 	_refresh_types()
+	_refresh_history()
 	_refresh_roster()
 	_refresh_recovery()
 	_refresh_missions()
@@ -1049,11 +1100,82 @@ static func status_text(a: Unit) -> String:
 	return "AIRBORNE"
 
 
+## Keep the fix and callsign as they were reported, even after a diversion or loss.
+func record_flight(a: Unit, event: String, detail: String) -> void:
+	if a.faction != simulation.player_faction:
+		return
+	flight_history.append({"time_s": SimClock.sim_time, "aircraft_id": a.id, "callsign": a.callsign,
+		"sortie": a.completed_sorties, "position": a.position, "event": event, "detail": detail})
+	if flight_history.size() > MAX_FLIGHT_HISTORY:
+		flight_history.pop_front()
+	flight_reported.emit(flight_history.back())
+
+
+func restore_flight_history(saved: Variant) -> void:
+	flight_history.clear()
+	if not saved is Array:
+		return
+	for row: Variant in saved.slice(-MAX_FLIGHT_HISTORY):
+		if not row is Dictionary or not row.get("position") is Vector2 or not row.position.is_finite():
+			continue
+		if not row.get("time_s") is float or not is_finite(row.time_s) or not row.get("callsign") is String or not row.get("detail") is String:
+			continue
+		if not row.get("aircraft_id") is int or not row.get("sortie") is int:
+			continue
+		if row.get("event") in ["Departure", "Relief requested", "Return", "Landing"]:
+			flight_history.append(row.duplicate())
+
+
+func _refresh_history() -> void:
+	var selected := _selected_flight_report()
+	_history.clear()
+	var root := _history.create_item()
+	for i in range(flight_history.size() - 1, -1, -1):
+		var row := flight_history[i]
+		var item := _history.create_item(root)
+		item.set_metadata(0, row)
+		item.set_text(0, Geo.format_duration(row.time_s))
+		item.set_text(1, row.callsign)
+		item.set_text(2, row.event)
+		item.set_text(3, row.detail)
+		if row == selected:
+			item.select(0)
+	if _history.get_selected() == null and root.get_first_child() != null:
+		root.get_first_child().select(0)
+	_refresh_history_actions()
+
+
+func _selected_flight_report() -> Dictionary:
+	var item := _history.get_selected()
+	return item.get_metadata(0) if item != null else {}
+
+
+func _reported_flight(row: Dictionary) -> Unit:
+	if row.is_empty() or row.event == "Landing":
+		return null
+	for a: Unit in simulation.unit_manager.units:
+		if a.id == row.aircraft_id and a.faction == simulation.player_faction and a.alive and a.in_flight() and a.completed_sorties == row.sortie:
+			return a
+	return null
+
+
+func _refresh_history_actions() -> void:
+	var row := _selected_flight_report()
+	_history_locate.disabled = row.is_empty()
+	_history_follow.disabled = _reported_flight(row) == null
+
+
+func _locate_flight_report() -> void:
+	var row := _selected_flight_report()
+	if not row.is_empty():
+		flight_report_located.emit(row.position)
+
+
 func _refresh_roster() -> void:
 	_roster.clear()
 	var root := _roster.create_item()
 	for a: Unit in simulation.unit_manager.units:
-		if not a.alive or a.faction != simulation.player_faction or not a.is_aircraft() or not a.in_flight():
+		if not a.alive or a.faction != simulation.player_faction or not a.is_aircraft() or (not a.in_flight() and a.flight_state != Unit.FlightState.LAUNCHING):
 			continue
 		var item := _roster.create_item(root)
 		item.set_metadata(0, a)
@@ -1072,12 +1194,15 @@ func _refresh_roster() -> void:
 	var has_airborne := root.get_child_count() > 0
 	var has_missions := not simulation.air_mission_manager.active_missions(simulation.player_faction).is_empty()
 	_lower_tabs.set_tab_hidden(0, not has_airborne)
+	var has_history := not flight_history.is_empty()
+	_lower_tabs.set_tab_hidden(2, not has_history)
 	if not has_airborne:
 		_aircraft = null
-		_lower_tabs.current_tab = 1
-	elif not has_missions:
+		if _lower_tabs.current_tab == 0 or (_lower_tabs.current_tab == 1 and not has_missions):
+			_lower_tabs.current_tab = 2 if has_history else 1
+	elif not has_missions and _lower_tabs.current_tab == 1:
 		_lower_tabs.current_tab = 0
-	_lower_tabs.visible = has_airborne or has_missions
+	_lower_tabs.visible = has_airborne or has_missions or has_history
 
 
 func _refresh_recovery() -> void:
@@ -1086,6 +1211,7 @@ func _refresh_recovery() -> void:
 	_destination.clear()
 	_destinations.clear()
 	_focus.disabled = _aircraft == null or not _aircraft.is_engageable()
+	_follow.disabled = _aircraft == null or not _aircraft.alive
 	if _aircraft == null or not _aircraft.alive:
 		_aircraft_detail.text = "Select an airframe to see fuel, ordnance and landing options."
 		_destination.add_item("Select an airframe above")

@@ -29,7 +29,7 @@
  "cw90_f14a": {
   "kind": "platform",
   "domain": "air",
-  "recognition_revision": "2026-10-02"
+  "recognition_revision": "2026-12-11"
  },
  "cw90_los_angeles": {
   "kind": "platform",
@@ -72,7 +72,8 @@
  },
  "ex_air_swiftwing": {
   "kind": "platform",
-  "domain": "air"
+  "domain": "air",
+  "recognition_revision": "2026-12-11"
  },
  "ex_beacon_burst": {
   "kind": "weapon"
@@ -411,7 +412,7 @@
  "usn_helo_mh60r": {
   "kind": "platform",
   "domain": "air",
-  "recognition_revision": "2026-11-17"
+  "recognition_revision": "2026-12-11"
  },
  "usn_lha_america": {
   "kind": "platform",
@@ -432,8 +433,8 @@
  "usn_ssn_virginia": {
   "kind": "platform",
   "domain": "subsurface",
-  "waterline_y": 0.2476,
-  "recognition_revision": "2026-10-02"
+  "recognition_revision": "2026-12-11",
+  "waterline_y": 0.2463
  },
  "usn_transport_c2a": {
   "kind": "platform",

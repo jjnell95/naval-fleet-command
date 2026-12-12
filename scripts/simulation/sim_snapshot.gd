@@ -80,7 +80,7 @@ const MANAGER_TRANSIENT := {
 	"GroupAttackManager": ["unit_manager", "track_manager", "weapon_manager", "groups"],
 	# The objectives and the briefing are rebuilt from the scenario and the fired events' updates;
 	# their progress is saved under "objectives".
-	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "situation", "victory_objectives", "loss_objectives", "victory_mode", "neutral_factions"],
+	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "situation", "victory_objectives", "loss_objectives", "victory_mode", "objective_points", "neutral_factions"],
 	# The side and the chart come from the scenario; the stream is saved as [seed, state] under
 	# "rng"; the triggers are rebuilt from the saved events and their progress saved under "objectives".
 	"OperationDirector": ["unit_manager", "track_manager", "mission_manager", "player_faction", "anchor", "rng", "_conditions", "_vetoes"],

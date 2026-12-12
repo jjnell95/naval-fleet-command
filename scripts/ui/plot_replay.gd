@@ -11,6 +11,7 @@ var _play: Button
 var _slider: HSlider
 var _clock: Label
 var _counts: Label
+var _events: OptionButton
 var _radio: Label
 var _playing := false
 var _cursor := 0.0
@@ -50,6 +51,19 @@ func open(history: Record, simulation: Simulation) -> void:
 	_counts = UITheme.eyebrow("", true)
 	_counts.size_flags_horizontal = SIZE_EXPAND_FILL
 	status.add_child(_counts)
+	_events = OptionButton.new()
+	_events.text = "Jump to event"
+	_events.accessibility_name = "Jump to recorded event"
+	_events.fit_to_longest_item = false
+	_events.custom_minimum_size.x = 200
+	_events.clip_text = true
+	_events.add_item("Jump to event")
+	_events.set_item_disabled(0, true)
+	for e in record.events:
+		_events.add_item("%s   %s" % [Geo.format_duration(e.time_s), e.label])
+	_events.visible = not record.events.is_empty()
+	_events.item_selected.connect(func(i: int) -> void: show_event(i - 1))
+	status.add_child(_events)
 	var hint := UITheme.eyebrow("Wheel to zoom   ·   Drag to pan")
 	hint.add_theme_color_override("font_color", UITheme.INK_DIM)
 	status.add_child(hint)
@@ -119,7 +133,23 @@ func _set_playing(active: bool) -> void:
 	set_process(active)
 
 
+func show_event(index: int) -> void:
+	if index < 0 or index >= record.events.size():
+		return
+	var event := record.events[index]
+	_set_playing(false)
+	_seek(record.frame_for_event(event.time_s))
+	_events.select(index + 1)
+	_radio.text = "%s   %s" % [Geo.format_duration(event.time_s), event.label]
+	_radio.tooltip_text = _radio.text
+	if event.position.is_finite():
+		chart.event_fix = event.position
+		chart._view(event.position, chart.floor_layer.px_per_nm)
+
+
 func _seek(index: int) -> void:
+	_events.select(0)
+	chart.event_fix = Vector2.INF
 	chart.index = index
 	_cursor = float(index)
 	_slider.set_value_no_signal(index)
@@ -150,6 +180,7 @@ class ReplayChart extends Control:
 	var record: Record
 	var index := 0
 	var extent: Rect2
+	var event_fix := Vector2.INF
 	var floor_layer := ChartFloor.new()
 	var land_layer := ChartLand.new()
 
@@ -254,6 +285,9 @@ class ReplayChart extends Control:
 				var box := ChartLabels.slot_box(label, slot)
 				var plot := sample.plots[label.key]
 				_text(ChartLabels.baseline(box, label.ascent).round(), label.text, plot.color.a)
+		if event_fix.is_finite():
+			var point := floor_layer.world_to_local(event_fix)
+			draw_arc(point, 14.0, 0.0, TAU, 32, Color.WHITE, 1.0, true)
 		var start := Vector2(14, size.y - 12)
 		draw_line(start, start + Vector2(nm * floor_layer.px_per_nm, 0), Color.WHITE, 2.0)
 		_text(start - Vector2(0, 7), ChartReadout.format_nmi(nm))

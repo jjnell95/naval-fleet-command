@@ -188,7 +188,7 @@ func _ready() -> void:
 		["operations", "OPERATIONS", "Individual operations from the 2027 and 1990 campaigns"],
 		["battles", "BATTLES", "Standalone scenarios with their own objectives and difficulty ratings"],
 		["campaigns", "CAMPAIGNS", "Win each operation at 60% or better to open the next one"],
-		["training", "TRAINING", "Storm Watch, Flight School, Northern Passage, Carrier Qualification and two guided command exercises"],
+		["training", "TRAINING", "Survey Relay, Storm Watch, Flight School, Northern Passage, Carrier Qualification and two guided command exercises"],
 		["custom", "MY MISSIONS", "Missions you built, copied or imported"],
 	]:
 		var key: String = entry[0]
