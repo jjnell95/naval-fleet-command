@@ -406,6 +406,7 @@ func test_a_boat_out_of_touch_turns_away_from_a_torpedo_she_hears_and_reports_it
 	assert_true(boat.comms_initiative_report.contains("torpedo"), "she reports it at the check-in: '%s'" % boat.comms_initiative_report)
 	var events := SubmarineComms.take_events()
 	assert_true(events.size() == 1 and events[0]["event"] == "initiative_report")
+	tm.free()
 	um.free()
 
 
@@ -434,6 +435,7 @@ func test_a_diesel_boat_out_of_touch_snorkels_by_herself_at_critical_battery() -
 	_run(um, 1200.0, 1.0)
 	assert_true(SubmarinePower.on_diesels(boat), "and charges")
 	assert_true(boat.comms_initiative_report.contains("snorkel"), "which she reports once she is up: '%s'" % boat.comms_initiative_report)
+	tm.free()
 	um.free()
 
 

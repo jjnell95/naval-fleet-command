@@ -596,6 +596,15 @@ func test_tether_horizon_stays_in_frame_when_the_pane_is_wide() -> void:
 	assert_eq(WorldCamera.framed_pitch(85.0, 2.6), 85.0, "a deliberate overhead orbit still reaches overhead")
 
 
+func test_tether_can_zoom_in_on_a_small_airframe() -> void:
+	var cam := WorldCamera.new()
+	var subject := _frame(Vector3.ZERO, 0.0, 16.0)
+	var first := cam.update(0.016, Vector2.ZERO, subject, Callable())
+	cam.zoom_by(0.87)
+	var closer := cam.update(0.016, Vector2.ZERO, subject, Callable())
+	assert_true((closer["eye"] as Vector3).length() < (first["eye"] as Vector3).length(), "the first wheel notch brings even a small aircraft closer")
+
+
 func test_aircraft_tether_clears_its_own_deck_then_returns_to_airframe_scale() -> void:
 	var aircraft := _frame(Vector3(0, 8, 0), 90.0, 16.0, 1.0)
 	aircraft["domain"] = "air"
@@ -1323,6 +1332,100 @@ func test_contact_pick_cannot_pass_through_a_model_or_land_or_pick_behind_the_ca
 	_free_view(f)
 
 
+func test_overhead_tether_keeps_the_hull_in_frame_and_does_not_roll_over() -> void:
+	var ship := _unit("cw90_ticonderoga", "BLUE", Vector2.ZERO)
+	var f := _live_view([ship])
+	var view: WorldView = f["view"]
+	(f["map"] as TacticalMap).select_units([ship])
+	view.size = Vector2(780, 300)
+	var camera := view._scene.camera
+	for azimuth in [0.0, 90.0, 180.0]:
+		view.set_orbit(azimuth, 84.0)
+		view._process(0.016)
+		var right := camera.global_basis.x
+		view.set_orbit(azimuth, 85.0)
+		view._process(0.016)
+		assert_true(camera.global_basis.x.dot(right) > 0.999, "the view keeps its orientation through the last degree of orbit")
+		var hull: Dictionary = view._scene._records[view._focus_key]
+		var bounds: AABB = hull["bounds"]
+		for end in [-0.5, 0.5]:
+			var point: Vector3 = (hull["root"] as Node3D).to_global(bounds.get_center() + Vector3.RIGHT * bounds.size.x * end)
+			assert_true(camera.is_position_in_frustum(point), "the default zoom fits both ends of the hull in the short, wide pane")
+	_free_view(f)
+
+
+func _camera_press(view: WorldView, button: MouseButton) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = button
+	event.pressed = true
+	view._gui_input(event)
+
+
+func test_camera_gestures_change_the_visible_mode_without_disturbing_the_tether() -> void:
+	var ship := _unit("cw90_ticonderoga", "BLUE", Vector2.ZERO)
+	var f := _live_view([ship])
+	var view: WorldView = f["view"]
+	(f["map"] as TacticalMap).select_units([ship])
+	view.set_orbit(135.0, 21.0, 1.2)
+	view._process(0.016)
+	var camera := view._scene.camera
+	for mode in [WorldView.CAM_FLYBY, WorldView.CAM_DETACHED, WorldView.CAM_ACTION]:
+		view.set_camera_mode(mode)
+		if mode == WorldView.CAM_ACTION:
+			view.rig.notify("recovery", Vector3(0, 0, 8))
+		view._process(0.016)
+		var eye := camera.global_position
+		_camera_press(view, MOUSE_BUTTON_WHEEL_UP)
+		_camera_press(view, MOUSE_BUTTON_LEFT)
+		var move := InputEventMouseMotion.new()
+		move.relative = Vector2(80, 40)
+		move.button_mask = MOUSE_BUTTON_MASK_LEFT
+		view._gui_input(move)
+		view._process(0.016)
+		assert_true(camera.fov < WorldCamera.FOV_DEG, "the wheel zooms the current %s shot" % view.camera_mode_name())
+		assert_true(eye.distance_to(camera.global_position) < 0.05, "the camera keeps its station while zooming")
+		assert_eq(view.rig.zoom, 1.2, "wheel gestures leave the saved tether alone")
+		assert_eq(view.rig.orbit_az, 135.0, "dragging a stationary view does not spin the hidden tether")
+		_camera_press(view, MOUSE_BUTTON_MIDDLE)
+		view._process(0.016)
+		assert_near(camera.fov, WorldCamera.FOV_DEG, 0.001, "middle click resets the lens")
+	view.set_camera_mode(WorldView.CAM_TETHER)
+	assert_eq(view.rig.zoom, 1.2)
+	_camera_press(view, MOUSE_BUTTON_MIDDLE)
+	assert_eq(view.rig.zoom, 1.0)
+	assert_eq(view.rig.orbit_az, WorldCamera.DEFAULT_AZ)
+	assert_eq(view.rig.orbit_pitch, WorldCamera.DEFAULT_PITCH)
+	_free_view(f)
+
+
+func test_double_click_hooks_the_whole_hull_but_never_a_sinking_one() -> void:
+	Terrain.clear()
+	Bathymetry.clear()
+	var ship := _unit("cw90_ticonderoga", "BLUE", Vector2.ZERO)
+	var f := _live_view([ship])
+	var view: WorldView = f["view"]
+	(f["map"] as TacticalMap).select_units([ship])
+	view.set_orbit(90.0, 12.0)
+	view._process(0.016)
+	var scene := view._scene
+	var hull: Dictionary = scene._records[view._focus_key]
+	var bounds: AABB = hull["bounds"]
+	var model: Node3D = hull["root"]
+	var bow := scene.camera.unproject_position(model.to_global(bounds.get_center() + Vector3.RIGHT * bounds.size.x * 0.37))
+	var centre := scene.camera.unproject_position(model.global_position)
+	assert_true(bow.distance_to(centre) > 30.0, "the bow lies outside the old centre-only picking radius")
+	view.map.select_units([])
+	_double_click_world(view, bow)
+	assert_eq(view.map.selected, [ship], "a click on the bow counts")
+	view.map.select_units([])
+	ship.alive = false
+	scene.update(0.016, [], "")
+	assert_true(scene.is_dying(view._focus_key))
+	_double_click_world(view, centre)
+	assert_true(view.map.selected.is_empty(), "a sinking hull cannot be hooked again")
+	_free_view(f)
+
+
 func test_paused_world_updates_detected_and_forgotten_missiles() -> void:
 	var saved_paused := SimClock.paused
 	SimClock.paused = true
@@ -2033,18 +2136,22 @@ func test_saved_engagement_restores_the_observer_and_underlying_swapped_layout()
 	view.size = Vector2(640, 360)
 	view.set_orbit(127.0, 34.0, 0.65)
 	view.set_camera_mode(WorldCamera.DETACHED)
+	view.rig.zoom_by(0.5)
 	view._process(0.016)
 	var saved := view.capture_camera_view()
+	var saved_fov := view._scene.camera.fov
 	assert_true(saved.has("eye_chart"), "the detached observer has taken its station")
 	assert_eq(main.save_engagement("camera", "manual", "Observer"), "")
 	var path := SaveGame.slot_path("camera")
 	main._toggle_world_full()
 	main._swap_views()
+	view.rig.reset_framing()
 	view.set_camera_mode(WorldCamera.TETHER)
 	view.set_orbit(240.0, 15.0, 2.0)
 	assert_eq(main.load_engagement(path), "")
 	view._process(0.016)
 	assert_eq(view.capture_camera_view(), saved, "mode, orbit, zoom and fixed chart eye survive a real save")
+	assert_near(view._scene.camera.fov, saved_fov, 0.001, "the detached lens returns with the saved observer")
 	assert_eq(view._camera_select.selected, WorldCamera.DETACHED)
 	assert_true(main._world_full and main._views_swapped and not main.map.visible, "full observer layout restored")
 	main._toggle_world_full()

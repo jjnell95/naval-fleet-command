@@ -16,7 +16,7 @@ var _refresh := 0.0
 
 const KEYS := [
 	["missions", "Mission", "Operations desk [M]"],
-	["chart_menu", "Chart ▾", "Graphic symbols, readable labels, sensor ranges and chart navigation"],
+	["chart_menu", "Chart ▾", "Click overlapping symbols to choose one. See H for zoom controls."],
 	["orders_menu", "Orders ▾", "Route, patrol, return to station and platform settings. Status boards [A]"],
 	["weapon_control", "Attack", "Weapon, salvo and target-quality control [Shift+E]"],
 	["open_defence", "Defence", "Countermeasures, evasion, interceptor policy and inbound weapon tracking"],
@@ -104,7 +104,9 @@ func refresh() -> void:
 	elif map.interaction_mode == TacticalMap.InteractionMode.PATROL:
 		_hint.text = "PATROL: two corners • allow turning room • right-click cancels"
 	elif map.interaction_mode == TacticalMap.InteractionMode.MOVE:
-		_hint.text = "ROUTE: click destination • Shift adds a leg • right-click cancels"
+		_hint.text = "ROUTE  •  Shift-click adds a leg  •  Click to finish  •  Esc exits"
+	elif map.interaction_mode == TacticalMap.InteractionMode.PICK:
+		_hint.text = "%s  •  Esc cancels" % map._pick_prompt
 	elif map.selected.size() == 1:
 		var u: Unit = map.selected[0]
 		if map.inspection_track() != null:

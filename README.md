@@ -1,10 +1,10 @@
 # Naval Fleet Command
 
-Naval Fleet Command is a single-player naval command game built in Godot 4.7.2, in which you command a task force from a combat direction screen rather than steer one ship. Every contact starts as an uncertain report from radar, sonar, ESM or a lookout, and you decide what it is, where to put your ships and aircraft, and when a salvo is worth the missiles. The operations are fiction on real charts of the North Atlantic, the Western Pacific, the Gulf and the Mediterranean, set in 2027 and in 1990.
+Command a task force from a four-pane display in this single-player naval game built with Godot 4.7.2. Every contact starts as an uncertain report from radar, sonar, ESM or a lookout, and you decide what it is, where to put your ships and aircraft, and when a salvo is worth the missiles. The operations are fiction on real charts of the North Atlantic, the Western Pacific, the Gulf and the Mediterranean, set in 2027 and in 1990.
 
 It is in the tradition of the late-1990s fleet-command games. The art and code are original, with no assets from any commercial game and no affiliation with one.
 
-![The command screen off the North Cape: the relief chart with depth contours along the Norwegian coast and the fleet's tracks, with the regional map, the 3D view of the hooked destroyer and the data display below](docs/command-view.jpg)
+![North Cape in Classic, with the tactical chart above the regional map, 3D ship view and data display](docs/2026-12-11-classic-command.png)
 
 Click a ship or positioned contact on the regional map to center its report on the chart. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
 
@@ -21,7 +21,11 @@ godot --path .
 
 The screen is laid out for 1600 × 900 or larger. The operations desk's **Options** menu scales text, labels and controls to 100%, 110% or 125%.
 
-**First mission:** choose **Start Northern Passage** on the operations desk, read the paused briefing, then **Take Command**.
+For your first mission, choose **Start Northern Passage** at the operations desk. For the Cold War campaign, **Northern Flank 1990** shows your next mission. **Saved Games** opens your saved engagements and autosaves.
+
+Choose **Start Paused** in the briefing to plot your first orders before time advances. Press **Space** to start the clock, or choose **Take Command** in the briefing to start immediately at 1×.
+
+New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
 
 ## The command loop
 
@@ -36,27 +40,31 @@ The screen follows the old combat direction layout: the relief-shaded tactical c
 
 ## Controls
 
-**H** shows this list in the game. The board is built from the same table the command screen's bindings are tested against.
+These are the default controls. Press **H** to see the bindings for the layout in use.
 
 **Time**
 
 | Keys | What it does |
 |---|---|
 | Space | Pause or resume |
-| 1 - 6 | Time scale 1x, 2x, 5x, 10x, 30x, 60x (under Classic, 1 - 4 gives 1x, 2x, 4x, 8x) |
+| 1–4 in Classic | 1×, 2×, 4× or 8× |
+| 1–6 in Normal | 1×, 2×, 5×, 10×, 30× or 60× |
 
 **Chart**
 
 | Keys | What it does |
 |---|---|
-| Left-click | Hook a platform or contact; Shift adds |
+| Left-click | Hook a platform or contact. Shift-click adds a friendly platform to the group |
+| Ctrl-click | Choose from a list of overlapping symbols |
+| Ctrl-drag | Zoom into a rectangle on the chart |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
 | Shift+right-click | Contact menu: weapons, salvos, investigate, cancel fire |
 | Right-drag, arrows | Pan |
 | Wheel, + / - | Zoom |
 | Home / C / F | Fit force / centre / follow |
 | [ / ] | Previous / next chart view |
-| W | Plot a route; Shift chains waypoints |
+| W | Plot a route. Shift-click each turn, then click the destination |
+| Drag a waypoint or patrol corner | Move it and review the revised leg. Esc cancels the edit |
 | Shift+W | Patrol area: click two opposite corners |
 | S | Return to station after a task or refuelling |
 | N / Shift+N | Next / previous priority contact |
@@ -73,6 +81,9 @@ The screen follows the old combat direction layout: the relief-shaded tactical c
 
 | Keys | What it does |
 |---|---|
+| Double-click a friendly hull | Select it on the chart |
+| Drag in Tether | Orbit the selected platform |
+| Wheel / middle-click | Zoom / reset the current camera |
 | G | Swap the chart and the 3D view |
 | F10 | 3D view full screen |
 | T | Cycle cameras |
@@ -90,7 +101,7 @@ The screen follows the old combat direction layout: the relief-shaded tactical c
 | R / P / E | Radar / active sonar / emission control |
 | A | Status boards: orders, task group, track file, comms |
 | F3 | Air operations |
-| F1 | Orders and briefing; the debrief once the mission has ended |
+| F1 | Orders and briefing during play, or the report and replay from the final chart |
 | F7 | Reference for the selected platform or inspected contact |
 | Ctrl+K | Actions, a searchable list of every command |
 | M / Ctrl+E | Missions / scenario editor |
@@ -113,6 +124,12 @@ The screen follows the old combat direction layout: the relief-shaded tactical c
 **Gameplay presets.** **NORMAL** has the full time ladder to 60x, automatic missile defence and ships that attack only when ordered. **CLASSIC** has an 8x ceiling, missile defence on your orders (**X**), attacks on orders, submarine communication windows, and crew voice and ambient sound on. **OPTIONS** sets each rule on its own. A saved engagement keeps the rules it was saved under.
 
 **Saves.** The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back.
+
+## After-action review
+
+Choose **Chart Replay** in the report to see the positions and reports available to you at the time. Press **Play** or drag the time slider, use the wheel to zoom and drag the chart to pan. **Fit** shows the whole route. **Esc** returns to the report. The recording starts at mission launch or the most recent load and stays in memory for that engagement.
+
+![Northern Passage replay showing the reported positions, latest crew message and time slider](docs/2026-12-11-chart-replay.png)
 
 ## Missions
 

@@ -2,6 +2,15 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Classic command and chart replay, December 2026
+
+- New players start with Classic gameplay. Your saved rules and your choice of keyboard layout stay in place.
+- Start Paused opens the chart for planning. The operations desk offers Saved Games and shows your next Northern Flank mission.
+- Drag a waypoint or patrol corner to revise a route. Press Esc to abandon the edit. Completing a route keeps earlier turns, and ships and helicopters slow before their final stop.
+- With the standard controls, Ctrl-drag frames an area of the chart. Place names and range captions leave room for track numbers.
+- Each 3D camera keeps its own zoom. Middle-click resets the active camera.
+- Chart Replay lets you play or scrub through the reports you had during a mission. Loading a save starts a new recording. Long watches use wider sampling intervals to limit memory use.
+
 ## Aircraft survival and Flight School, November 2026
 
 - Healthy airborne aircraft survive their first heavy hit. Light hits do their ordinary game damage, and a crew at half health or less calls for a return. Finishing turnaround repairs the airframe and its systems.

@@ -636,6 +636,12 @@ func apply_order(order: Order) -> void:
 	TowedArray.on_order(self, order)
 	SubmarinePower.on_order(self, order)
 	if order.type in NAVIGATION_ORDERS:
+		# A new route replaces the generated hold even on Shift-append. Temporary
+		# tasks release it in take_steering() only if they actually take the helm.
+		if order.type not in [Order.Type.ATTACK, Order.Type.INVESTIGATE]:
+			if holding():
+				waypoints.clear()
+			hold_active = false
 		order_generation += 1
 		if order.origin != "crew":
 			player_order_generation += 1

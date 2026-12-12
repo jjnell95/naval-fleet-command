@@ -117,7 +117,47 @@ func test_a_hit_on_a_track_held_neutral_is_an_alert_and_never_a_good_hit() -> vo
 	_close(main)
 
 
-# --- The pre-mission briefing has one way into the mission ------------------------------------
+func test_patrol_edits_keep_the_approach_out_of_the_circuit() -> void:
+	var main := _open("northern_passage.json")
+	var ship := _own(main, "Northern Light")
+	Terrain.load_from({"terrain": {"land": [{"id": "island", "points_nm": [[-2, -20], [2, -20], [2, 20], [-2, 20]]}]}})
+	ship.position = Vector2(-10, 0)
+	var box := Order.patrol_box(Vector2(8, -4), Vector2(16, 4))
+	assert_true(main.simulation.unit_manager.issue_order(ship, box))
+	var offset := TacticalMap.patrol_approach_size(ship)
+	assert_true(offset > 0, "the island adds intermediate turns before the circuit")
+	var revised := box.route.duplicate()
+	revised[1] += Vector2(0, 1)
+	main._on_waypoint_move_requested(ship, offset + 1, revised[1])
+	assert_eq(ship.station_route, revised)
+	main._on_waypoint_delete_requested(ship, TacticalMap.patrol_approach_size(ship) + 2)
+	revised.remove_at(2)
+	assert_eq(ship.station_route, revised)
+	Terrain.clear()
+	_close(main)
+
+
+func test_a_blocked_later_leg_leaves_the_existing_route_intact() -> void:
+	var main := _open("northern_passage.json")
+	var ship := _own(main, "Northern Light")
+	Terrain.load_from({"terrain": {"land": [
+		{"id": "south", "points_nm": [[-30, -30], [30, -30], [30, -20], [-30, -20]]},
+		{"id": "north", "points_nm": [[-30, 20], [30, 20], [30, 30], [-30, 30]]},
+		{"id": "west", "points_nm": [[-30, -30], [-20, -30], [-20, 30], [-30, 30]]},
+		{"id": "east", "points_nm": [[20, -30], [30, -30], [30, 30], [20, 30]]}
+	]}})
+	ship.position = Vector2(-60, 0)
+	var original := ship.waypoints.duplicate()
+	var generation := ship.order_generation
+	main._replot(ship, [Vector2(-50, 10), Vector2.ZERO])
+	assert_eq(ship.waypoints, original)
+	assert_eq(ship.order_generation, generation, "no order issued for the first leg")
+	assert_true(main.radio.last_advice.contains("No sea route"))
+	Terrain.clear()
+	_close(main)
+
+
+# --- Before command, dismissing the briefing returns to the desk ------------------------------
 
 func test_escape_or_f1_on_the_first_briefing_returns_to_the_desk() -> void:
 	for keycode: Key in [KEY_ESCAPE, KEY_F1]:

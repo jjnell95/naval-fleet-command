@@ -520,6 +520,174 @@ func test_right_click_on_a_waypoint_offers_the_leg_instead_of_deleting_it() -> v
 	_free_fixture(f)
 
 
+func _left_button(map: TacticalMap, at: Vector2, down: bool, shift := false, ctrl := false) -> void:
+	var e := InputEventMouseButton.new()
+	e.position = at
+	e.pressed = down
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.ctrl_pressed = ctrl
+	e.shift_pressed = shift
+	map._gui_input(e)
+
+
+func test_hidden_waypoints_do_not_intercept_a_transit_order() -> void:
+	var f := _right_click_fixture()
+	var map: TacticalMap = f["map"]
+	map.select_units([f["ship"]])
+	map.toggle_layer("routes")
+	_right_click(map, Vector2(500, 270))
+	assert_eq(f.events.move, [[Vector2(0, 20), false]])
+	assert_true(f.events.context.is_empty())
+	_free_fixture(f)
+
+
+func test_finish_a_multi_leg_route_without_erasing_the_first_turn() -> void:
+	var f := _right_click_fixture()
+	var map: TacticalMap = f["map"]
+	map.select_units([f["ship"]])
+	map.set_move_mode(true)
+	_left_button(map, Vector2(420, 270), true, true)
+	_left_button(map, Vector2(420, 270), false)
+	_left_button(map, Vector2(420, 230), true)
+	_left_button(map, Vector2(420, 230), false)
+	assert_eq(f.events.move, [[Vector2(-20, 20), true], [Vector2(-20, 30), true]])
+	assert_eq(map.interaction_mode, TacticalMap.InteractionMode.SELECT)
+	map.set_move_mode(true)
+	_left_button(map, Vector2(540, 230), true)
+	assert_eq(f.events.move.back(), [Vector2(10, 30), false], "a new W command starts a fresh route")
+	_free_fixture(f)
+
+
+func test_waypoint_drag_has_a_single_commit_and_handles_cancellation_and_route_changes() -> void:
+	var f := _right_click_fixture()
+	var map: TacticalMap = f["map"]
+	var u: Unit = f["ship"]
+	var edits := []
+	map.waypoint_move_requested.connect(func(unit: Unit, i: int, pos: Vector2) -> void: edits.append([unit, i, pos]))
+	var start := Vector2(500, 270)
+	var end := Vector2(500, 230)
+	_left_button(map, start, true)
+	assert_eq(map._drag_mode, TacticalMap.DragMode.WAYPOINT)
+	assert_true(map.cancel_interaction_mode())
+	_left_button(map, end, false)
+	_left_button(map, start, true)
+	_left_button(map, Vector2(500, -10), false)
+	_left_button(map, start, true)
+	_right_click(map, end)
+	_left_button(map, end, false)
+	Terrain.load_from({"terrain": {"land": [{"id": "cape", "points_nm": [[-5, 25], [5, 25], [5, 35], [-5, 35]]}]}})
+	_left_button(map, start, true)
+	_left_button(map, end, false)
+	Terrain.clear()
+	assert_true(edits.is_empty(), "Esc, outside, right-click and land all preserve the route")
+	_left_button(map, start, true)
+	_left_button(map, end, false)
+	assert_eq(edits, [[u, 0, Vector2(0, 30)]])
+	assert_eq(u.waypoints, [Vector2(0, 20)], "the chart never mutates the simulation")
+	_left_button(map, start, true)
+	u.waypoints.assign([Vector2(15, 5)])
+	_left_button(map, end, false)
+	assert_eq(edits.size(), 1, "never edit a different waypoint that took the same slot")
+	assert_true(f.events.move.is_empty() and f.events.context.is_empty())
+	_free_fixture(f)
+
+
+func test_one_time_approach_points_are_not_patrol_corners() -> void:
+	var f := _right_click_fixture()
+	var map: TacticalMap = f.map
+	var u: Unit = f.ship
+	u.patrol_active = true
+	u.station_route.assign([Vector2(0, 20), Vector2(0, 40), Vector2(-20, 40), Vector2(-20, 20)])
+	u.waypoints.assign(u.station_route)
+	u.waypoints.push_front(Vector2(-10, 10))
+	assert_eq(TacticalMap.patrol_approach_size(u), 1)
+	assert_true(map._waypoint_at(map.world_to_screen(u.waypoints[0])).is_empty(), "a charted detour has no draggable corner")
+	var edits := []
+	map.waypoint_move_requested.connect(func(_unit: Unit, index: int, point: Vector2) -> void: edits.append([index, point]))
+	_left_button(map, map.world_to_screen(u.waypoints[1]), true)
+	assert_eq(map._drag_mode, TacticalMap.DragMode.WAYPOINT)
+	_left_button(map, map.world_to_screen(Vector2(5, 20)), false)
+	assert_eq(edits, [[1, Vector2(5, 20)]], "the shell receives the original index, including the approach")
+	u.waypoints.pop_front()
+	u.waypoints.append(u.waypoints.pop_front())
+	assert_eq(TacticalMap.patrol_approach_size(u), 0, "a rotated circuit still has all its corners")
+	u.patrol_active = false
+	u.waypoints.push_front(Vector2(-10, 10))
+	assert_eq(TacticalMap.patrol_approach_size(u), 0, "ordinary transit routes keep all their legs")
+	_free_fixture(f)
+
+
+func test_changing_chart_tools_releases_interrupted_drags() -> void:
+	var f := _right_click_fixture()
+	var map: TacticalMap = f["map"]
+	map.select_units([f.ship])
+	_left_button(map, Vector2(500, 270), true)
+	assert_eq(map._drag_mode, TacticalMap.DragMode.WAYPOINT)
+	map.set_patrol_mode(true)
+	assert_eq(map._drag_mode, TacticalMap.DragMode.NONE)
+	assert_eq(map.interaction_mode, TacticalMap.InteractionMode.PATROL)
+	map.cancel_interaction_mode()
+	_left_button(map, Vector2(630, 455), true, false, true)
+	assert_eq(map._drag_mode, TacticalMap.DragMode.ZOOM)
+	map.set_pick_mode(false, "Choose a station")
+	assert_eq(map._drag_mode, TacticalMap.DragMode.NONE)
+	assert_eq(map.interaction_mode, TacticalMap.InteractionMode.PICK)
+	_free_fixture(f)
+
+
+func test_choose_a_stacked_symbol_or_zoom_a_box_without_disturbing_the_hook() -> void:
+	var f := _right_click_fixture()
+	var map: TacticalMap = f["map"]
+	var u: Unit = f["ship"]
+	var second := _unit("usn_ddg_burke_iii", "BLUE", u.position)
+	(f["manager"] as UnitManager).add_unit(second)
+	f.hostile.position = u.position
+	map.select_units([u])
+	var at := map.world_to_screen(u.position)
+	_left_button(map, at, true, false, true)
+	_left_button(map, at, false)
+	assert_eq(f.events.context[0][1].kind, "symbol_stack")
+	assert_eq(f.events.context[0][1].symbols, [u, second, f.hostile])
+	map.show_hostiles = false
+	assert_eq(map._symbols_at_click(at, true), [u, second], "a filtered contact stays out of the list")
+	map.set_follow_selection(true)
+	var original := map.chart_view()
+	_left_button(map, Vector2(700, 450), true, false, true)
+	_left_button(map, Vector2(200, 100), false)
+	assert_near(map.ppn, 8.0)
+	assert_eq(map.center_nm, Vector2(-12.5, 18.75))
+	assert_true(not map.follow_selection)
+	map.revisit_chart_view()
+	assert_eq(map.chart_view(), original, "back restores both position and zoom after box zoom")
+	assert_eq(map.selected, [u])
+	assert_true(f.events.move.is_empty() and f.events.attack.is_empty())
+	_free_fixture(f)
+
+
+func test_leg_readout_uses_leg_start_and_ordered_speed() -> void:
+	var f := _right_click_fixture()
+	var u: Unit = f["ship"]
+	u.ordered_speed_kn = 20.0
+	var line := TacticalMap.leg_readout(u, 1, Vector2(10, 20))
+	assert_true(line.contains("090°") and line.contains("10.0 NM") and line.contains("30 min"), line)
+	_free_fixture(f)
+
+
+func test_release_outside_the_map_cannot_issue_a_right_click_order() -> void:
+	var f := _right_click_fixture()
+	var map: TacticalMap = f["map"]
+	map.select_units([f.ship])
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.position = Vector2(999 if down else 1001, 350)
+		e.pressed = down
+		e.button_index = MOUSE_BUTTON_RIGHT
+		map._gui_input(e)
+	assert_true(f.events.move.is_empty())
+	assert_eq(map._drag_mode, TacticalMap.DragMode.NONE)
+	_free_fixture(f)
+
+
 func test_right_click_with_nothing_hooked_or_on_land_asks_for_a_menu() -> void:
 	var f := _right_click_fixture()
 	var map: TacticalMap = f["map"]

@@ -157,7 +157,7 @@ static func can_join(u: Unit, leader: Unit) -> bool:
 		return false
 	if u.faction != leader.faction or u.spec.domain != leader.spec.domain or u.spec.max_speed_kn <= 0:
 		return false
-	if u.is_aircraft() and (not u.airborne() or not leader.airborne()):
+	if u.is_aircraft() and (not u.airborne() or u.returning or u.tanking_on != null or not leader.airborne()):
 		return false
 	var seen: Dictionary = {}
 	var ancestor := leader
@@ -248,9 +248,10 @@ static func _inherit_plan(successor: Unit, old: Unit) -> void:
 		successor.set_station("patrol", old.station_label)
 		successor.station_route.assign(old.station_route)
 		successor.station_speed_kn = old.station_speed_kn
-	if not old.waypoints.is_empty() or old.ordered_speed_kn > 0.0:
-		successor.ordered_speed_kn = minf(old.ordered_speed_kn, successor.effective_max_speed())
-		successor.ordered_heading_deg = old.ordered_heading_deg
+	# A stopped guide's order is just as important. A consort might still be closing its
+	# station at flank speed, on a course that no longer makes sense without the guide.
+	successor.ordered_speed_kn = minf(old.ordered_speed_kn, successor.effective_max_speed())
+	successor.ordered_heading_deg = old.ordered_heading_deg if old.ordered_speed_kn > 0.0 else successor.heading_deg
 
 
 ## A consort that inherits the guide has no station of its own any longer: the group forms on it.

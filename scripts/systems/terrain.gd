@@ -587,6 +587,13 @@ static func constrain_step(from: Vector2, to: Vector2) -> Vector2:
 	if landmasses.is_empty():
 		return to
 	var blocker := land_at(to)
+	# The point test can read water just inside a shoreline. A hull that slides
+	# into that strip can then be blocked even when it turns back out to sea.
+	# Confirm a crossing just beyond the edge, in the direction of travel.
+	if blocker == null and bounds.has_point(to):
+		var cell := int((to.y - _sea_origin.y) / _sea_cell) * _sea_cols + int((to.x - _sea_origin.x) / _sea_cell)
+		if _sea_ref[cell] >= 0 and first_land_contact(from, to) >= 0.0:
+			blocker = land_at(to + (to - from).normalized() * SEA_HAIR_NM)
 	if blocker == null:
 		return to
 	if blocker.contains(from):

@@ -8,6 +8,15 @@ signal review_pressed()
 signal restart_pressed()
 signal menu_pressed()
 
+const PlotRecord := preload("res://scripts/ui/plot_record.gd")
+const PlotReplay := preload("res://scripts/ui/plot_replay.gd")
+
+var _chart: TacticalMap
+var _radio: RadioNet
+var _record := PlotRecord.new()
+var _playback: PlotReplay
+var _replay: Button
+var _report_page: CenterContainer
 var _title: Label
 var _subtitle: Label
 var _time: Label
@@ -38,15 +47,15 @@ func _ready() -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
+	_report_page = CenterContainer.new()
+	_report_page.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_report_page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_report_page)
 	var card := PanelContainer.new()
 	_card = card
 	card.theme_type_variation = "JfcDialog"
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	center.add_child(card)
+	_report_page.add_child(card)
 	var margin := MarginContainer.new()
 	for side in ["left", "right"]:
 		margin.add_theme_constant_override("margin_" + side, 22)
@@ -122,11 +131,21 @@ func _ready() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	v.add_child(buttons)
-	var focus_buttons: Array[Button] = [_review]
-	for entry in [["RESTART", restart_pressed, false, "restart", "Run this operation again  [Ctrl+F10]"], ["ALL OPERATIONS", menu_pressed, false, "menu", "Choose another operation  [M]"]]:
+	_replay = Button.new()
+	_replay.text = "CHART REPLAY"
+	_replay.theme_type_variation = "PrimaryButton"
+	_replay.tooltip_text = "Replay the plotted positions held on your chart since start or load"
+	_replay.focus_mode = Control.FOCUS_ALL
+	_replay.pressed.connect(_open_replay)
+	buttons.add_child(_replay)
+	var focus_buttons: Array[Button] = [_review, _replay]
+	for entry in [
+		["RESTART", restart_pressed, "Run this operation again  [Ctrl+F10]"],
+		["ALL OPERATIONS", menu_pressed, "Choose another operation  [M]"],
+	]:
 		var b := Button.new()
 		b.text = entry[0]
-		b.tooltip_text = entry[4]
+		b.tooltip_text = entry[2]
 		b.focus_mode = Control.FOCUS_ALL
 		b.custom_minimum_size.y = 36
 		var sig: Signal = entry[1]
@@ -141,6 +160,46 @@ func _ready() -> void:
 	resized.connect(_fit_to_screen)
 	_fit_to_screen()
 	hide()
+	visibility_changed.connect(func() -> void:
+		if not visible:
+			back_to_report())
+
+
+## Tick-driven sampling also covers compressed time. Reset when loading a save
+## so a restored engagement never inherits another battle's history.
+func begin_recording(chart: TacticalMap, radio: RadioNet = null) -> void:
+	_chart = chart
+	_radio = radio
+	_record = PlotRecord.new()
+	_record.capture(_chart, SimClock.sim_time, _radio)
+	if not SimClock.tick.is_connected(_record_tick):
+		SimClock.tick.connect(_record_tick)
+
+
+func _record_tick(_dt: float) -> void:
+	_record.capture(_chart, SimClock.sim_time, _radio)
+
+
+func _open_replay() -> void:
+	if _replay.disabled or _playback != null:
+		return
+	_report_page.hide()
+	_playback = PlotReplay.new()
+	add_child(_playback)
+	_playback.closed.connect(back_to_report)
+	_playback.open(_record, _chart.simulation)
+
+
+func back_to_report() -> bool:
+	if _playback == null:
+		return false
+	_playback.hide()
+	_playback.queue_free()
+	_playback = null
+	_report_page.show()
+	if visible:
+		_replay.grab_focus()
+	return true
 
 
 ## The card takes most of the screen rather than a fixed 800 x 580, so the results read whole.
@@ -220,6 +279,10 @@ static func campaign_line(scenario_id: String, log: Dictionary) -> String:
 ## `assessment` is MissionManager.assessment() at the end; `log_entry` what CommanderLog.record
 ## returned for it. Both optional, so the harness's direct calls keep working.
 func show_report(result: String, summary: String, stats: Dictionary, objectives: Array, losses: Array, kills: Array, elapsed_s: float, timeline: Array[String] = [], civilian_incidents: PackedStringArray = [], loss_objectives: Array = [], omitted_events := 0, assessment: Dictionary = {}, log_entry: Dictionary = {}, scenario_id := "") -> void:
+	if SimClock.tick.is_connected(_record_tick):
+		SimClock.tick.disconnect(_record_tick)
+		_record.capture(_chart, elapsed_s, _radio, true)
+	_replay.disabled = _record.frames.size() < 2
 	var victory := result == "VICTORY"
 	_title.text = result
 	_title.add_theme_color_override("font_color", UITheme.INK_GREEN if victory else UITheme.INK_RED)
@@ -287,6 +350,8 @@ func show_report(result: String, summary: String, stats: Dictionary, objectives:
 	for event: String in timeline:
 		record.append("[font_size=12]%s[/font_size]" % _safe(event))
 	_timeline.text = "\n".join(record)
+	_body.scroll_to_line(0)
+	_timeline.scroll_to_line(0)
 	_fit_to_screen()
 	show()
 	# The results take the focus, not a button: a stray Space or Enter must not close the debrief

@@ -15,15 +15,15 @@ const COMMANDS := [
 		["1 - 6", "Time scale 1x, 2x, 5x, 10x, 30x, 60x"],
 	]],
 	["CHART", [
-		["Left-click", "Hook a platform or contact; Shift adds"],
+		["Left-click", "Hook a symbol · Shift adds · Ctrl-click lists overlaps"],
 		["Right-click", "Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept"],
 		["Shift+right-click", "Contact menu: weapons, salvos, investigate, cancel fire"],
 		["Right-drag, arrows", "Pan"],
-		["Wheel, + / -", "Zoom"],
+		["Wheel, + / -", "Zoom · Ctrl-drag to zoom into a box"],
 		["Home / C / F", "Fit force / centre / follow"],
 		["[ / ]", "Previous / next chart view"],
 		["Insert", "Click to label a chart position or edit a mark"],
-		["W", "Plot a route; Shift chains waypoints"],
+		["W", "Plot a route · Shift adds legs · Drag a waypoint to move it"],
 		["Shift+W", "Patrol area: click two opposite corners"],
 		["S", "Return to station after a task or refuelling"],
 		["N / Shift+N", "Next / previous priority contact"],
@@ -51,7 +51,7 @@ const COMMANDS := [
 		["R / P / E", "Radar / active sonar / emission control"],
 		["A", "Status boards: orders, task group, track file, comms"],
 		["F3", "Air operations"],
-		["F1", "Orders and briefing; the debrief once the mission has ended"],
+		["F1", "Briefing or final report and chart replay"],
 		["F7", "Reference for the selected platform or inspected contact"],
 		["Ctrl+K", "Actions"],
 		["M / Ctrl+E", "Missions / scenario editor"],
@@ -122,6 +122,8 @@ func _fill() -> void:
 ## "" to add it]. A default row whose key the layout takes for something else and gives no other
 ## key is listed in CLASSIC_DROPPED; the number row's time scales give way to the groups.
 const CLASSIC_ROWS := [
+	["Left-click", "Hook a symbol · Shift adds · Click a stack to choose", "Left-click"],
+	["Wheel, + / -", "Zoom", "Wheel, + / -"],
 	["P", "Pause or resume", "Space"],
 	["T", "Next time scale", ""],
 	["Space", "Hook the platform heard last on the radio", ""],

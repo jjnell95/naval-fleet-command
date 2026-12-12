@@ -226,6 +226,7 @@ func _ready() -> void:
 	map.intercept_requested.connect(func(w: Weapon) -> void: _apply_order_to_selection(Order.intercept(w)))
 	map.investigate_requested.connect(func(t: Track) -> void: _apply_order_to_selection(Order.investigate(t)))
 	map.waypoint_delete_requested.connect(_on_waypoint_delete_requested)
+	map.waypoint_move_requested.connect(_on_waypoint_move_requested)
 	map.interaction_mode_changed.connect(orders_panel.set_move_mode)
 	orders_panel.order_requested.connect(_apply_order_to_selection)
 	command_bar = CommandBar.new()
@@ -528,6 +529,13 @@ func _close_engagement_dialogs() -> void:
 	_control_groups.clear()
 	if _mark_dialog != null:
 		_mark_dialog.hide()
+	# Clear pending picks before cancellation can reopen the previous dialog.
+	_quick_air.clear()
+	_air_picking = false
+	_engage_picking = false
+	_mark_picking = false
+	map.cancel_drag()
+	map.cancel_interaction_mode()
 	if data_display != null:
 		data_display.close_details()
 	if _weapon_control != null:
@@ -537,15 +545,11 @@ func _close_engagement_dialogs() -> void:
 	if _air_operations != null:
 		_air_operations.hide()
 		_air_operations.clear_selection()
-	if _air_picking:
-		# Cleared first, so the map's cancellation does not reopen Air Operations.
-		_air_picking = false
-		map.cancel_interaction_mode()
 
 
 ## The command screen as a fresh engagement finds it: panels closed and empty, the chart fitted, the
 ## radio and the after-action counters cleared. A new mission and a loaded one both start here.
-func _reset_command_screen() -> void:
+func _reset_command_screen(restoring := false) -> void:
 	SimClock.set_paused(true)
 	SimClock.set_speed_index(0)
 	_apply_doctrine()
@@ -556,7 +560,6 @@ func _reset_command_screen() -> void:
 	_modal_pause_captured = true
 	_modal_was_paused = true
 	_set_background_input_enabled(false)
-	map.cancel_drag()
 	map.cancel_interaction_mode()
 	map.clear_selection()
 	map.weapon_ring = null
@@ -572,7 +575,6 @@ func _reset_command_screen() -> void:
 	var opening := _opening_view()
 	map.fit_initial_view(Vector2(opening.x, opening.y), opening.z)
 	radio.clear()
-	_engage_picking = false
 	voice.stop()
 	radio.set_scenario_name(simulation.scenario_name)
 	status_boards.close_boards()
@@ -601,6 +603,8 @@ func _reset_command_screen() -> void:
 	_engagements.clear()
 	_round_reports.clear()
 	_cancelled_rounds.clear()
+	if not restoring:
+		_report.begin_recording(map, radio)
 	_autosaved_at = SimClock.sim_time
 
 
@@ -732,10 +736,11 @@ func _install_engagement(payload: Dictionary) -> String:
 	var presentation: Dictionary = payload["presentation"] if payload.get("presentation") is Dictionary else {}
 	var saved_options: Variant = presentation.get("options", {})
 	apply_engagement_options(saved_options if typeof(saved_options) == TYPE_DICTIONARY else {}, false)
-	_reset_command_screen()
+	_reset_command_screen(true)
 	_briefing.configure(simulation.scenario_name, simulation.scenario.get("forces", ""), simulation.scenario.get("description", ""), simulation.scenario.get("environment", {}), simulation.scenario)
 	_briefing.set_mode(false)
 	_restore_presentation(presentation)
+	_report.begin_recording(map, radio)
 	_command_taken = true
 	_modal_pause_captured = false
 	_set_background_input_enabled(true)
@@ -883,7 +888,10 @@ func _toggle_saved_engagements() -> void:
 func _close_saved_engagements() -> void:
 	_saves.hide()
 	_restore_modal_pause_if_clear()
-	call_deferred("_focus_map_if_clear")
+	if _menu.visible:
+		_menu.call_deferred("focus_default")
+	else:
+		call_deferred("_focus_map_if_clear")
 
 
 ## Restarting throws away the whole engagement, so while one runs every way of asking for it (the
@@ -1002,6 +1010,7 @@ func _build_screens() -> void:
 	_menu.dismissed.connect(_hide_screens)
 	_menu.editor_requested.connect(_show_editor)
 	_menu.library_requested.connect(_toggle_library)
+	_menu.saves_requested.connect(_toggle_saved_engagements)
 	_menu.options_requested.connect(_choose_options)
 	add_child(_menu)
 	_menu.hide()
@@ -1032,6 +1041,7 @@ func _build_screens() -> void:
 	_briefing.mission_manager = simulation.mission_manager
 	_briefing.unit_manager = simulation.unit_manager
 	_briefing.start_pressed.connect(_on_briefing_start)
+	_briefing.plan_pressed.connect(_on_briefing_start.bind(true))
 	# RESTART on the orders board, mid-mission, asks first and autosaves the engagement it ends.
 	_briefing.restart_pressed.connect(_request_restart)
 	_briefing.menu_pressed.connect(_show_menu)
@@ -1218,6 +1228,9 @@ func _show_menu() -> void:
 
 
 func _show_briefing() -> void:
+	if not _last_report.is_empty():
+		_show_debrief()
+		return
 	_begin_modal_pause()
 	_menu.hide()
 	_report.hide()
@@ -1240,14 +1253,13 @@ func _hide_screens(restore_pause := true) -> void:
 		call_deferred("_focus_map_if_clear")
 
 
-func _on_briefing_start() -> void:
-	# TAKE COMMAND / RESUME is explicit intent to run the clock, even when the board was opened
-	# from an already-paused picture. Clear the modal snapshot before resuming.
+func _on_briefing_start(paused := false) -> void:
+	# The commander explicitly chose the clock state. Discard the modal snapshot.
 	_hide_screens(false)
 	_command_taken = true
 	_modal_pause_captured = false
 	_set_background_input_enabled(true)
-	SimClock.set_paused(false)
+	SimClock.set_paused(paused)
 	call_deferred("_focus_map_if_clear")
 
 
@@ -1261,6 +1273,9 @@ func _begin_modal_pause(keep_world_visible := false) -> void:
 
 func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -> void:
 	map.keyboard_navigation_enabled = enabled
+	if not enabled:
+		map.cancel_drag()
+		regional.cancel_drag()
 	# The 3D pane stops rendering behind a full-screen surface; nobody can see it there.
 	if _world_view != null:
 		_world_view.set_suspended(not enabled and not keep_world_visible)
@@ -1319,6 +1334,8 @@ func _toggle_air_operations() -> void:
 		return
 	if _has_visible_modal():
 		return
+	if not _quick_air.is_empty():
+		map.cancel_interaction_mode()
 	_begin_modal_pause()
 	_air_operations.open_for(map.selected)
 	_air_operations.set_clock_context(_modal_was_paused)
@@ -1442,6 +1459,9 @@ func _return_selected_aircraft() -> void:
 func _begin_quick_air_pick(base: Unit, kind: int) -> void:
 	if base == null or not base.alive:
 		return
+	# Cancel the old pick before assigning the replacement. The cancellation signal
+	# clears the pending mission synchronously.
+	map.cancel_interaction_mode()
 	_quick_air = {"base": base, "mission": kind}
 	var prompt := "Click the %s station" % AirMission.KIND_LABELS[kind].to_lower()
 	map.set_pick_mode(false, prompt, base.position, float(AirMissionManager.QUICK_RADIUS_NM[kind]))
@@ -1671,7 +1691,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "toggle_key", "label": "Symbol key", "description": "The NTDS symbol key.", "shortcut": "F2", "enabled": true, "state": _on_off(layers, "key")},
 		{"id": "range_circle", "label": "Range circle", "description": "A range ring from the hooked platform through the cursor; B again fixes it, then clears it.", "shortcut": "B", "enabled": true},
 		{"id": "toggle_pause", "label": "Pause or resume time", "description": "Stop or resume simulation time without changing acceleration.", "shortcut": "P" if classic_keys else "Space", "enabled": true, "state": "paused" if SimClock.paused else "running"},
-		{"id": "debrief", "label": "Debrief", "description": "The after-action report again, once the mission has ended.", "shortcut": "F1", "enabled": not _last_report.is_empty(), "reason": "The mission is still running."},
+		{"id": "debrief", "label": "Debrief", "description": "Review the after-action report and replay the chart once the mission ends.", "shortcut": "F1", "enabled": not _last_report.is_empty(), "reason": "The mission is still running."},
 		{"id": "briefing", "label": "Orders and briefing", "description": "Objectives, failure conditions, environment and controls.", "shortcut": "F1", "enabled": true},
 		{"id": "library", "label": "Reference", "description": "Platforms and weapons, with models; opens on a hooked contact's class once it is classified.", "shortcut": "F7", "enabled": true},
 		{"id": "air_operations", "label": "Air operations: launch and recover", "description": "Select aircraft types, manage sorties, and choose a carrier or airfield for landing.", "shortcut": "F3", "enabled": true},
@@ -2044,19 +2064,24 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if _briefing.visible:
 		if k.keycode in [KEY_F1, KEY_ESCAPE]:
-			# Only the in-mission board closes to the chart. Before command is taken the way out
-			# of the briefing is back to the desk: TAKE COMMAND is the one way into the mission.
 			if _command_taken:
 				_hide_screens()
 			else:
 				_show_menu()
-			get_viewport().set_input_as_handled()
+		elif k.keycode == KEY_M and not (k.ctrl_pressed or k.meta_pressed):
+			_show_menu()
+		elif k.keycode == KEY_F10 and (k.ctrl_pressed or k.meta_pressed):
+			_request_restart()
+		else:
+			return
+		get_viewport().set_input_as_handled()
 		return
 	if _report.visible:
 		if k.keycode in [KEY_ESCAPE, KEY_F1]:
-			_close_report()
+			if not _report.back_to_report():
+				_close_report()
 		elif k.keycode == KEY_F10 and (k.ctrl_pressed or k.meta_pressed):
-			restart_scenario()
+			_request_restart()
 		elif k.keycode == KEY_M:
 			_show_menu()
 		else:
@@ -3047,24 +3072,54 @@ func _on_engage_requested(t: Track) -> void:
 		radio.advise("Engagement refused for %s — check weapon solution and weapons posture" % t.id)
 
 
-## Right-click on a waypoint marker drops just that leg. Order objects only carry "set a new
-## route" or "append one more leg", so the remaining route is rebuilt as a fresh sequence of
-## those two rather than needing a new order type.
-func _on_waypoint_delete_requested(u: Unit, index: int) -> void:
-	if u.faction != simulation.player_faction or index < 0 or index >= u.waypoints.size():
+func _on_waypoint_move_requested(u: Unit, index: int, at: Vector2) -> void:
+	var approach := TacticalMap.patrol_approach_size(u)
+	if index < approach or index >= u.waypoints.size() or not at.is_finite():
 		return
-	var remaining := u.waypoints.duplicate()
-	remaining.remove_at(index)
-	if remaining.is_empty():
-		simulation.unit_manager.issue_order(u, Order.clear_waypoints())
-	elif u.patrol_active and remaining.size() >= 3:
-		if not simulation.unit_manager.issue_order(u, Order.patrol(remaining)):
-			radio.flash(UnitManager.patrol_rejection(u, remaining), "warn", u)
-			if _receives_report(u): voice.say("order_refused", u)
+	var route := u.waypoints.slice(approach)
+	route[index - approach] = at
+	_replot(u, route)
+
+
+func _on_waypoint_delete_requested(u: Unit, index: int) -> void:
+	var approach := TacticalMap.patrol_approach_size(u)
+	if index < approach or index >= u.waypoints.size():
+		return
+	var remaining := u.waypoints.slice(approach)
+	remaining.remove_at(index - approach)
+	_replot(u, remaining)
+
+
+## Reuse ordinary patrol and move orders, checking every leg before replacing any.
+func _replot(u: Unit, points: Array[Vector2]) -> void:
+	var manager := simulation.unit_manager
+	if u.faction != simulation.player_faction or not manager.units.has(u) or not SubmarineComms.connected(u):
+		radio.advise("Route unavailable. Wait for a current report.")
+		return
+	var orders: Array[Order] = []
+	if points.is_empty():
+		orders.append(Order.clear_waypoints())
+	elif u.patrol_active and points.size() >= 3:
+		orders.append(Order.patrol(points))
 	else:
-		simulation.unit_manager.issue_order(u, Order.move(remaining[0], false))
-		for i in range(1, remaining.size()):
-			simulation.unit_manager.issue_order(u, Order.move(remaining[i], true))
+		var from := u.position
+		for i in points.size():
+			# The move order checks reachability against the live route. Check
+			# the proposed legs here before the first order replaces that route.
+			if u.needs_sea_room() and (Terrain.is_land(points[i]) or not Terrain.reachable_by_sea(from, points[i])):
+				radio.advise("No sea route to waypoint %d. Route unchanged." % (i + 1))
+				return
+			orders.append(Order.move(points[i], i > 0))
+			from = points[i]
+	for o in orders:
+		if not UnitManager.can_accept_order(u, o):
+			radio.advise(UnitManager.patrol_rejection(u, points) if o.type == Order.Type.PATROL else "Platform unavailable. Route unchanged.")
+			return
+	for o in orders:
+		if not manager.issue_order(u, o):
+			radio.advise("Unable to complete route change")
+			return
+	radio.flash("Route cleared" if points.is_empty() else "%s revised · %d waypoints" % ["Patrol" if u.patrol_active else "Route", points.size()], "good", u)
 	SoundFx.play("click", 0.05)
 
 
@@ -3184,7 +3239,11 @@ func _run_cds_action(action: Dictionary) -> void:
 		"group_attack":
 			_open_group_attack(action["track"], int(action.get("budget", 0)))
 		"waypoint_delete":
-			_on_waypoint_delete_requested(action["unit"], int(action["index"]))
+			var u: Unit = action["unit"]
+			if u.waypoints == action["route"] and u.order_generation == action["generation"]:
+				_on_waypoint_delete_requested(u, int(action["index"]))
+			else:
+				radio.advise("Route changed. Select the waypoint again.")
 		"layer":
 			var shown := map.toggle_layer(str(action["name"]))
 			# A filter takes symbols off the chart: say so, since nothing else on the chart does.

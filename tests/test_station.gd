@@ -426,13 +426,21 @@ func test_steering_a_returning_or_tanking_aircraft_is_refused_not_overwritten() 
 	var um := UnitManager.new()
 	um.add_unit(ship)
 	um.add_unit(jet)
+	var guide := _airborne(_air_spec(), ship, Vector2(0, 20), "Guide")
+	um.add_unit(guide)
+	var form := Order.form_up(guide, Vector2.ONE)
+	jet.waypoints.assign([ship.position])
 	jet.returning = true
-	for o: Order in [Order.move(Vector2(40, 40)), Order.set_course(90), Order.set_speed(200), Order.stop()]:
+	for o: Order in [Order.move(Vector2(40, 40)), Order.set_course(90), Order.set_speed(200), Order.stop(), form]:
 		assert_true(not um.issue_order(jet, o), o.describe())
 	jet.returning = false
 	jet.tanking_on = ship
 	assert_true(not um.issue_order(jet, Order.move(Vector2(40, 40))), "the tanker join is the aviation layer's")
+	assert_true(not um.issue_order(jet, form), "formation steering would overwrite the tanker join")
+	assert_eq(jet.waypoints, [ship.position])
+	assert_true(not jet.has_station())
 	jet.tanking_on = null
+	assert_true(um.issue_order(jet, form))
 	um.free()
 
 
@@ -536,6 +544,24 @@ func test_a_new_guide_carries_on_with_the_lost_guides_route() -> void:
 	assert_eq(escort.formation_leader, null)
 	assert_eq(escort.waypoints, [Vector2(0, 60)], "the convoy keeps steaming for the gate")
 	assert_eq(escort.ordered_speed_kn, 14.0)
+	um.free()
+
+
+func test_a_new_guide_inherits_a_stop_instead_of_its_old_catch_up_course() -> void:
+	Terrain.clear()
+	var um := UnitManager.new()
+	var guide := _ship(Vector2.ZERO, "Guide")
+	var escort := _ship(Vector2(-10, 0), "Escort")
+	um.add_unit(guide)
+	um.add_unit(escort)
+	um.issue_order(escort, Order.form_up(guide, Vector2(4, 0)))
+	_run(um, 10)
+	assert_true(escort.ordered_speed_kn > 0)
+	guide.alive = false
+	_run(um, DT)
+	assert_eq(escort.formation_leader, null)
+	assert_eq(escort.ordered_speed_kn, 0.0, "the group was at a stop")
+	assert_near(escort.ordered_heading_deg, escort.heading_deg)
 	um.free()
 
 

@@ -31,9 +31,11 @@ const MAX_PITCH := 85.0
 const MIN_ZOOM := 0.3
 const MAX_ZOOM := 30.0
 const TETHER_LENGTHS := 1.9
-const TETHER_MIN_M := 40.0
+const TETHER_MIN_HOME_M := 40.0
 const TETHER_MAX_M := 90000.0
 const FOV_DEG := 58.0  # horizontal: the pane is wide, and the frame should not widen with it
+const MIN_LENS_FACTOR := 0.1
+const MAX_LENS_FACTOR := 2.0
 const FOLLOW_RATE := 3.0
 ## Fly-by: how far ahead of the subject the camera waits, in seconds of its run and in lengths,
 ## and how far past it the subject goes before the camera moves on.
@@ -72,6 +74,8 @@ var mode := TETHER
 var orbit_az := DEFAULT_AZ
 var orbit_pitch := DEFAULT_PITCH
 var zoom := 1.0
+## Fly-by, Action and Detached keep their station and zoom optically, each with its own lens.
+var _lens := {FLYBY: 1.0, ACTION: 1.0, DETACHED: 1.0}
 ## Keep the default horizon composition when this same camera moves between a wide lower pane
 ## and the full screen. Orbit and zoom remain the player's, in the reference 4:3 frame.
 var viewport_aspect := 4.0 / 3.0
@@ -137,13 +141,26 @@ func cut() -> void:
 
 ## Drag: `dx`, `dy` in screen pixels.
 func orbit(dx: float, dy: float) -> void:
+	if mode != TETHER:
+		return
 	orbit_az = wrapf(orbit_az - dx * 0.35, 0.0, 360.0)
 	orbit_pitch = clampf(orbit_pitch + dy * 0.25, MIN_PITCH, MAX_PITCH)
 
 
 ## Wheel: a factor above one pulls back.
 func zoom_by(factor: float) -> void:
-	zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	if mode == TETHER:
+		zoom = clampf(zoom * factor, MIN_ZOOM, MAX_ZOOM)
+	else:
+		_lens[mode] = clampf(float(_lens[mode]) * factor, MIN_LENS_FACTOR, MAX_LENS_FACTOR)
+
+
+func reset_framing() -> void:
+	if mode == TETHER:
+		reset_orbit()
+		cut()
+	else:
+		_lens[mode] = 1.0
 
 
 ## A new scenario: forget events, stations and the detached eye. The mode, orbit and zoom are the
@@ -169,7 +186,7 @@ func reset_orbit() -> void:
 ## Fixed eyes are chart coordinates (nm east, nm north, metres up), independent of the
 ## floating origin and viewport size. They belong to the subject that established them.
 func capture_view(subject_key: String) -> Dictionary:
-	var saved := {"mode": mode, "azimuth": orbit_az, "pitch": orbit_pitch, "zoom": zoom}
+	var saved := {"mode": mode, "azimuth": orbit_az, "pitch": orbit_pitch, "zoom": zoom, "lenses": _lens.duplicate()}
 	if mode == DETACHED and _detached_valid:
 		saved["eye_chart"] = _detached
 	elif mode == FLYBY and _station_valid:
@@ -178,6 +195,14 @@ func capture_view(subject_key: String) -> Dictionary:
 	if saved.has("eye_chart"):
 		saved["subject"] = subject_key
 	return saved
+
+
+## Earlier camera snapshots used a fixed field of view outside the tether.
+func restore_lenses(saved: Dictionary) -> void:
+	var lenses: Variant = saved.get("lenses")
+	for camera_mode in _lens:
+		var factor: Variant = lenses.get(camera_mode) if lenses is Dictionary else null
+		_lens[camera_mode] = clampf(factor, MIN_LENS_FACTOR, MAX_LENS_FACTOR) if factor is float and is_finite(factor) else 1.0
 
 
 func restore_station(saved: Dictionary, subject_key: String) -> void:
@@ -320,6 +345,8 @@ func frame_shot(delta: float, origin_nm: Vector2, subject: Dictionary, lookup: C
 				shot = _detached_shot(origin_nm, subject)
 			_:
 				shot = _tether_shot(delta, subject)
+	var factor := float(_lens.get(mode, 1.0))
+	shot["fov"] = FOV_DEG if factor == 1.0 else rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV_DEG * 0.5)) * factor))
 	shot["cut"] = _cut
 	_cut = false
 	_last_eye = to_chart(shot["eye"], origin_nm)
@@ -330,22 +357,23 @@ func frame_shot(delta: float, origin_nm: Vector2, subject: Dictionary, lookup: C
 func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	var target: Vector3 = subject["position"]
 	var want_az := wrapf(float(subject.get("heading", 0.0)) + orbit_az, 0.0, 360.0)
-	var want_dist := tether_distance(framing_length(subject), zoom)
+	var want_pitch := framed_pitch(orbit_pitch, viewport_aspect)
+	var want_dist := tether_distance(framing_length(subject), zoom, want_pitch, viewport_aspect)
 	if _cut or not _valid:
 		_az = want_az
-		_pitch = framed_pitch(orbit_pitch, viewport_aspect)
+		_pitch = want_pitch
 		_dist = want_dist
 		_valid = true
 	else:
 		var rate := 1.0 - exp(-FOLLOW_RATE * delta)
 		_az = wrapf(_az + Geo.heading_delta(_az, want_az) * rate, 0.0, 360.0)
-		_pitch = lerpf(_pitch, framed_pitch(orbit_pitch, viewport_aspect), minf(rate * 2.0, 1.0))
+		_pitch = lerpf(_pitch, want_pitch, minf(rate * 2.0, 1.0))
 		_dist = lerpf(_dist, want_dist, minf(rate * 2.0, 1.0))
 	# Only the aircraft's own visible deck participates in this composition guard. Preserve the
 	# chosen orbit ray, but do not leave the eye inside that hull as the normal tether closes in.
 	var direction := orbit_offset(_az, _pitch, 1.0)
 	var distance := deck_clearance_distance(subject, direction, _dist)
-	return {"eye": target + direction * distance, "look": target, "fov": FOV_DEG}
+	return {"eye": target + direction * distance, "look": target}
 
 
 func _flyby_shot(origin_nm: Vector2, subject: Dictionary) -> Dictionary:
@@ -359,16 +387,16 @@ func _flyby_shot(origin_nm: Vector2, subject: Dictionary) -> Dictionary:
 		_station_range_m = ((Vector2(_station.x, _station.y) - here_nm) * WorldPresentation.NM_TO_M).length()
 		_station_valid = true
 		_cut = true
-	return {"eye": to_world(_station, origin_nm), "look": target, "fov": FOV_DEG}
+	return {"eye": to_world(_station, origin_nm), "look": target}
 
 
 func _detached_shot(origin_nm: Vector2, subject: Dictionary) -> Dictionary:
 	var target: Vector3 = subject["position"]
 	if not _detached_valid:
-		var start := target + orbit_offset(wrapf(float(subject.get("heading", 0.0)) + orbit_az, 0.0, 360.0), orbit_pitch, tether_distance(float(subject.get("length", 150.0)), zoom))
-		_detached = to_chart(start, origin_nm)
+		# A fresh hook has no station yet. Use the same deck clearance and framing as Tether.
+		_detached = to_chart(_tether_shot(0.0, subject)["eye"], origin_nm)
 		_detached_valid = true
-	return {"eye": to_world(_detached, origin_nm), "look": target, "fov": FOV_DEG}
+	return {"eye": to_world(_detached, origin_nm), "look": target}
 
 
 func _action_shot(delta: float, origin_nm: Vector2, lookup: Callable) -> Dictionary:
@@ -385,7 +413,7 @@ func _action_shot(delta: float, origin_nm: Vector2, lookup: Callable) -> Diction
 				a["az"] = az
 			else:
 				a["az"] = wrapf(float(a["az"]) + Geo.heading_delta(float(a["az"]), az) * (1.0 - exp(-4.0 * delta)), 0.0, 360.0)
-			return {"eye": target + orbit_offset(float(a["az"]), 9.0, dist), "look": target, "fov": FOV_DEG}
+			return {"eye": target + orbit_offset(float(a["az"]), 9.0, dist), "look": target}
 		a["follow"] = false
 		_serial += 1
 		if a["pursue"]:
@@ -398,7 +426,7 @@ func _action_shot(delta: float, origin_nm: Vector2, lookup: Callable) -> Diction
 	if not a["eye_valid"]:
 		a["eye"] = watch_station(at, _last_eye if _last_eye_valid else at + Vector3(0.0, -0.5, 200.0), String(a["kind"]))
 		a["eye_valid"] = true
-	return {"eye": to_world(a["eye"], origin_nm), "look": look, "fov": FOV_DEG}
+	return {"eye": to_world(a["eye"], origin_nm), "look": look}
 
 
 # --- Geometry (pure) ---------------------------------------------------------------------
@@ -441,9 +469,15 @@ static func framed_pitch(pitch_deg: float, aspect: float) -> float:
 	var framed := rad_to_deg(atan(tan(deg_to_rad(pitch_deg)) * ratio))
 	return lerpf(framed, pitch_deg, smoothstep(25.0, 70.0, pitch_deg))
 
-## Tether range for a subject `length_m` long at a zoom factor.
-static func tether_distance(length_m: float, zoom_factor: float) -> float:
-	return clampf(maxf(length_m, 12.0) * TETHER_LENGTHS * zoom_factor, TETHER_MIN_M, TETHER_MAX_M)
+## At steep pitches the bow and stern can run off the short edge of a wide pane. Allow for
+## the nearer end being half a length closer along the horizontal, and leave a little margin.
+## Apply zoom after fitting so even a small airframe at the minimum home range can be enlarged.
+static func tether_distance(length_m: float, zoom_factor: float, pitch_deg := 0.0, aspect := 4.0 / 3.0) -> float:
+	var pitch := deg_to_rad(pitch_deg)
+	var half_height_at_one_m := tan(deg_to_rad(FOV_DEG * 0.5)) / maxf(aspect, 0.1)
+	var fit_lengths := 0.5 * cos(pitch) + (0.55 * sin(pitch) + 0.1) / half_height_at_one_m
+	var home := maxf(TETHER_MIN_HOME_M, length_m * maxf(TETHER_LENGTHS, fit_lengths))
+	return clampf(home * zoom_factor, TETHER_MIN_HOME_M * MIN_ZOOM, TETHER_MAX_M)
 
 
 ## Offset from a target to a camera on bearing `az_deg` (true, target to camera), `pitch_deg`

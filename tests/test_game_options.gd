@@ -133,7 +133,9 @@ func test_options_round_trip_and_tolerate_damaged_data() -> void:
 
 func test_the_preference_persists_in_the_gameplay_section_and_only_where_writable() -> void:
 	_with_scratch_settings(func() -> void:
-		assert_eq(GameOptions.load_preferred().preset(), GameOptions.NORMAL, "a fresh player starts on Normal")
+		assert_eq(GameOptions.load_preferred().preset(), GameOptions.CLASSIC, "a new commander starts in Classic")
+		assert_true(GameOptions.save_preferred(GameOptions.normal()))
+		assert_eq(GameOptions.load_preferred().preset(), GameOptions.NORMAL, "an explicit Normal preference wins on restart")
 		assert_true(GameOptions.save_preferred(GameOptions.classic()))
 		var back := GameOptions.load_preferred()
 		assert_eq(back.preset(), GameOptions.CLASSIC, "Classic survives a restart")
@@ -154,6 +156,15 @@ func test_the_preference_persists_in_the_gameplay_section_and_only_where_writabl
 		assert_true(not GameOptions.save_preferred(GameOptions.normal()), "a scripted run never saves")
 		assert_eq(GameOptions.load_preferred().preset(), GameOptions.CUSTOM, "and the stored preference is untouched")
 		UserSettings.writable = true)
+
+
+func test_earlier_preferences_survive_the_new_default() -> void:
+	_with_scratch_settings(func() -> void:
+		UserSettings.set_value("audio", "voice", false)
+		var initial := GameOptions.load_preferred()
+		assert_true(not initial.voice and initial.ceiling() == 8.0)
+		UserSettings.set_value("gameplay", "submarine_comms", false)
+		assert_eq(GameOptions.load_preferred().preset(), GameOptions.NORMAL, "a partial legacy profile keeps the old fallback"))
 
 
 func test_choosing_normal_does_not_make_a_platform_voice_default_explicit() -> void:

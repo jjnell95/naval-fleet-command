@@ -131,6 +131,10 @@ func _save_and_reload(m: AirMission) -> void:
 	var tomcat: Unit = m.aircraft[0]
 	var tomcat_at := tomcat.position
 	var number := main.map.track_number_text(tomcat)
+	main.map.center_on(tomcat_at)
+	main.map.zoom_at_center(1.5)
+	var saved_center := main.map.center_nm
+	var saved_zoom := main.map.ppn
 	await _key(KEY_S, true, true)
 	checks["Ctrl+Shift+S writes the quicksave"] = FileAccess.file_exists(SaveGame.slot_path(SaveGame.QUICKSAVE))
 	SimClock.advance(180.0)
@@ -139,6 +143,7 @@ func _save_and_reload(m: AirMission) -> void:
 	var missions := main.simulation.air_mission_manager.active_missions("BLUE")
 	var restored: AirMission = missions[0] if not missions.is_empty() else null
 	checks["Ctrl+Shift+L returns to the saved tick"] = SimClock.sim_time == saved_at and SimClock.paused
+	checks["the saved chart survives the next layout pass"] = main.map.center_nm.is_equal_approx(saved_center) and is_equal_approx(main.map.ppn, saved_zoom)
 	checks["the CAP comes back with its airframes"] = restored != null and restored.summary() == summary
 	var tomcat_back: Unit = null
 	for u in main.simulation.unit_manager.units:

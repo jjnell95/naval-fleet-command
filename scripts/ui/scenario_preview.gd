@@ -63,6 +63,19 @@ func _draw() -> void:
 		if _coasts[i]["mesh"] != null:
 			draw_mesh(_coasts[i]["mesh"], null, transform, UITheme.CHART_LAND)
 		draw_polyline(outlines[i], UITheme.CHART_COAST, 1.0, true)
+	# One grid square is exactly one scale bar. Leave room for both labels even in
+	# a compact pane, using the tactical chart's round nautical-mile increments.
+	var step_nm := ChartReadout.scale_step_nm(ppn * (2.5 if size.x < 240.0 else 2.0))
+	var grid_px := step_nm * ppn
+	if grid_px >= 8.0:
+		var grid := Color(0.72, 0.86, 1.0, 0.16)
+		var origin := transform.origin.posmod(grid_px)
+		for i in ceili(size.x / grid_px):
+			var x := origin.x + grid_px * i
+			draw_line(Vector2(x, 0), Vector2(x, size.y), grid)
+		for i in ceili(size.y / grid_px):
+			var y := origin.y + grid_px * i
+			draw_line(Vector2(0, y), Vector2(size.x, y), grid)
 	var layout := label_layout()
 	for placed: Dictionary in layout["labels"]:
 		_text(placed["point"], placed["text"], 10, Color(1, 1, 1, 0.85))
@@ -77,7 +90,16 @@ func _draw() -> void:
 	draw_line(Vector2(size.x - 16, 42), Vector2(size.x - 16, 28), Color.WHITE, 1.5, true)
 	draw_line(Vector2(size.x - 16, 28), Vector2(size.x - 20, 34), Color.WHITE, 1.5, true)
 	draw_line(Vector2(size.x - 16, 28), Vector2(size.x - 12, 34), Color.WHITE, 1.5, true)
-	_text(Vector2(10, size.y - 10), "%.0f nmi  ·  own force only" % (size.x / ppn), 11, Color.WHITE)
+	var start := Vector2(10, size.y - 15)
+	var end := start + Vector2(grid_px, 0)
+	draw_line(start, end, Color.WHITE, 1.5)
+	for tip: Vector2 in [start, end]:
+		draw_line(tip - Vector2(0, 3), tip + Vector2(0, 3), Color.WHITE, 1.5)
+	_text(end + Vector2(6, 4), ChartReadout.format_nmi(step_nm), 10, Color.WHITE)
+	# Short training shelves can reduce the pane to 160 px. Keep the legend clear of the ruler.
+	var legend_y := size.y - 11 if size.x >= 200.0 else 18.0
+	var legend_x := size.x - 77 if size.x >= 200.0 else 10.0
+	_text(Vector2(legend_x, legend_y), "OWN FORCE", 10, TacticalMap.COL_FRIENDLY)
 	UITheme.draw_bevel_frame(self, Rect2(Vector2.ZERO, size))
 
 
@@ -96,9 +118,16 @@ func label_layout() -> Dictionary:
 	var ppn := minf(size.x, size.y) / maxf(float(m.get("extent_nm", 200.0)), 1.0) * 0.9
 	var mid := size * 0.5
 	var player: String = scenario.get("player_faction", "BLUE")
-	var occupied: Array[Rect2] = []
+	var occupied: Array[Rect2] = [Rect2(size.x - 25, 0, 25, 45)]
+	if size.x < 200.0:
+		occupied.append(Rect2(7, 6, 78, 16))
+	for o in scenario.get("objectives", {}).get("victory", []):
+		if o.get("type", "") in ["reach_area", "hold_area"]:
+			var oc: Array = o.get("center_nm", [0, 0])
+			var op := mid + Vector2((float(oc[0]) - center.x) * ppn, -(float(oc[1]) - center.y) * ppn)
+			occupied.append(Rect2(op, Vector2.ZERO).grow(float(o.get("radius_nm", 5.0)) * ppn))
 	for ud in scenario.get("units", []):
-		if ud.get("faction", "") != player or not ud.has("position_nm"):
+		if ud.get("faction", "BLUE") != player or not ud.has("position_nm"):
 			continue
 		var p: Array = ud["position_nm"]
 		var sp := mid + Vector2((float(p[0]) - center.x) * ppn, -(float(p[1]) - center.y) * ppn)
@@ -109,7 +138,7 @@ func label_layout() -> Dictionary:
 		var symbol := Rect2(sp - Vector2.ONE * SYMBOL_CLEAR_PX, Vector2.ONE * SYMBOL_CLEAR_PX * 2.0)
 		out["symbols"].append(symbol)
 		occupied.append(symbol)
-	var label_rect := Rect2(Vector2(8, 24), size - Vector2(60, 50))
+	var label_rect := Rect2(Vector2(7, 7), size - Vector2(14, 32))
 	for label: Dictionary in m.get("labels", []):
 		var position: Array = label.get("position_nm", [0, 0])
 		var anchor := mid + Vector2((float(position[0]) - center.x) * ppn, -(float(position[1]) - center.y) * ppn)
@@ -125,9 +154,9 @@ func label_layout() -> Dictionary:
 			# 0, one line down, one line up, two down, two up...
 			var dy := LABEL_STEP_PX * floorf((attempt + 1) * 0.5) * (1.0 if attempt % 2 == 1 else -1.0)
 			var point := anchor + Vector2(0.0, dy)
-			if not label_rect.has_point(point):
+			var rect := Rect2(point.x, point.y - 9.0, width, 12.0)
+			if not label_rect.encloses(rect):
 				continue
-			var rect := Rect2(point.x, point.y - 9.0, minf(width, size.x - point.x - 8.0), 12.0)
 			var collides := false
 			for other in occupied:
 				if other.grow(4.0).intersects(rect):
@@ -143,6 +172,5 @@ func label_layout() -> Dictionary:
 
 ## White bold text with a one-pixel black shadow, the chart's text style.
 func _text(at: Vector2, text: String, font_size: int, color: Color) -> void:
-	var width := int(size.x - at.x - 8)
-	draw_string(_font, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, Color(0, 0, 0, 0.85 * color.a))
-	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, width, font_size, color)
+	draw_string(_font, at + Vector2(1, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.85 * color.a))
+	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)

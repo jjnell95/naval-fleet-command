@@ -156,10 +156,25 @@ func test_a_stop_order_puts_a_jet_into_a_hold_where_it_is() -> void:
 
 func test_a_helicopter_still_stops_at_its_point() -> void:
 	var helo := _airborne(_helo_spec(), Vector2.ZERO)
+	helo.speed_kn = 20.0  # slow enough to stop within the waypoint's arrival circle
 	helo.waypoints.assign([Vector2(0, 0.05)])
 	Movement.step(helo, DT)
 	assert_true(helo.waypoints.is_empty())
 	assert_eq(helo.ordered_speed_kn, 0.0, "a helicopter can hover")
+
+
+func test_an_aircraft_sent_to_a_hover_inside_its_stopping_distance_returns_to_the_point() -> void:
+	var helo := _airborne(_helo_spec(), Vector2.ZERO)
+	var point := Vector2(0, 0.05)
+	helo.apply_order(Order.move(point))
+	Movement.step(helo, DT)
+	assert_true(helo.speed_kn >= helo.spec.flight_speed("transit") - helo.spec.accel_kn_s * DT, "no instant stop")
+	assert_eq(helo.waypoints, [point], "a pass at transit speed is not an arrival")
+	for i in 1200:
+		Movement.step(helo, DT)
+	assert_true(helo.waypoints.is_empty())
+	assert_eq(helo.speed_kn, 0.0)
+	assert_true(helo.position.distance_to(point) <= Movement.ARRIVAL_MIN_NM, "hovers at the point")
 
 
 func test_an_aircraft_launched_without_orders_holds_ahead_of_its_ship() -> void:
@@ -245,3 +260,14 @@ func test_a_hold_laid_for_want_of_orders_is_not_a_route() -> void:
 	jet.apply_order(Order.move(Vector2(20, 20)))
 	assert_true(not jet.holding(), "a new destination ends the hold")
 	assert_true(jet.has_route())
+
+
+func test_append_starts_a_fresh_route_during_an_automatic_hold() -> void:
+	var jet := _airborne(_jet_spec(), Vector2.ZERO)
+	var center := Vector2(0, 4)
+	Movement.enter_hold(jet, center)
+	jet.apply_order(Order.move(Vector2(12, 8), true))
+	assert_eq(jet.waypoints, [Vector2(12, 8)], "fly directly to the first point")
+	jet.apply_order(Order.move(center, true))
+	assert_eq(jet.waypoints, [Vector2(12, 8), center])
+	assert_true(jet.has_route(), "returning to the old hold point is a deliberate route")
