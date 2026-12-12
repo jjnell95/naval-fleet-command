@@ -29,14 +29,14 @@ New players start with the **Classic** gameplay preset and the default controls.
 
 ## Try the new missions
 
-- **Battles → Twin Gates** puts you in command of Meridian and three racing skiffs. Split your ships between two gates and keep a lead at both. In **Reef Run**, a Manta flight can score an extra objective. **Night Relay** opens with a Comet checkpoint flight, then calls for the two teams to meet. The rivals vary their flight lane and arrival time.
+- **Battles → Twin Gates** puts you in command of the flagship Meridian, the cutter Crest and two racing skiffs. Split your ships between two gates and keep a lead at both. In **Reef Run**, a Manta flight can score an extra objective. **Night Relay** opens with a Comet checkpoint flight, then calls for the two teams to meet. The rivals vary their flight lane and arrival time.
 - **Training → Storm Watch** gives you 24 minutes to get 26 passengers off a disabled ferry. Start paused. Press **O** and dispatch Breakwater to Rafts, Tideway to Tow Line and Solace to Haven. Keep each ship at 2 knots or less inside its circle. Once the pickup and receiving deck are ready, send Breakwater to Haven for the handover.
 
 ![Breakwater crossing Bell Sound at dawn](docs/storm-watch.png)
 
 ## The command loop
 
-The screen follows the old combat direction layout: the relief-shaded tactical chart across the top two-thirds, and along the bottom the regional map, a 3D view of whatever is hooked, and the data display.
+The [four-pane command display](docs/command-view.jpg) puts the tactical chart across the top two-thirds of the screen. Below it are the regional map, a 3D view of the selected unit and its data display.
 
 1. **Build the picture.** Contacts arrive as uncertain plots or bare bearings. Radar gives a position and a domain; ESM and sonar library matches suggest a class; a visual sighting or the operation's recognition brief gives an identity. A passive bearing has no measured range: manoeuvre, or cross it with another bearing.
 2. **Decide what it is.** Right-click a contact of unknown allegiance and the hooked platforms close it until it is classified or lost. A reconnaissance aircraft can do the looking while the escorts keep station. **Designate** in a contact's menu enters it as hostile, neutral, friendly or unknown on your own judgement, and the call stands until you change it.
@@ -186,7 +186,7 @@ Arrival times assume ordered speed, so allow time for acceleration, turns and th
 
 ### Build a custom fleet
 
-Open the **Scenario Editor** with **Ctrl+E**, then choose **Fleet Builder**. Both sides share a budget of **300 authored units**, including reinforcements. Carriers count toward their side’s surface total. Aircraft embarked through a ship’s air wing use its hangar capacity and can take the live fleet above 300.
+Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**, then choose **Fleet Builder**. Both sides share a budget of **300 authored units**, including reinforcements. Carriers count toward their side’s surface total. Aircraft embarked through a ship’s air wing use its hangar capacity and can take the live fleet above 300.
 
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
 
