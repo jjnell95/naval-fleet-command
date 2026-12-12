@@ -125,12 +125,51 @@ func test_flooding_runs_away_when_damage_control_has_collapsed() -> void:
 func test_systems_wait_until_the_ship_is_safe() -> void:
 	var u := _ship()
 	u.components["sensors"] = 0.2
+	u.repair_priority = "sensors"
 	u.fire = 0.3
 	Damage.tick([u], 60.0)
 	assert_true(u.component("sensors") <= 0.2, "no repair while burning")
 	u.fire = 0.0
 	Damage.tick([u], 60.0)
 	assert_true(u.component("sensors") > 0.2, "repair resumes once the fire is out")
+
+
+func test_focused_repairs_reassign_available_work_until_the_cap() -> void:
+	var u := _ship()
+	u.components["propulsion"] = 0.75
+	u.components["sensors"] = 0.2
+	u.repair_priority = "propulsion"
+	Damage.tick([u], 30.0)
+	assert_near(u.component("propulsion"), 0.79, 0.00001, "two repair shares go to propulsion")
+	assert_near(u.component("sensors"), 0.2, 0.00001, "other repairs wait")
+	Damage.tick([u], 75.0)
+	assert_near(u.component("propulsion"), Damage.REPAIR_CAP, 0.00001)
+	assert_near(u.component("sensors"), 0.22, 0.00001, "other repairs resume within the tick")
+	assert_near(u.component("weapons"), 1.0, 0.00001, "a healthy system is untouched")
+	u.components["propulsion"] = 0.5
+	u.repair_priority = "balanced"
+	Damage.tick([u], 30.0)
+	assert_near(u.component("propulsion"), 0.52, 0.00001)
+	assert_near(u.component("sensors"), 0.24, 0.00001)
+
+
+func test_queued_repairs_from_the_preview_keep_their_meaning_after_reload() -> void:
+	var boat := _ship()
+	boat.spec.domain = "subsurface"
+	# Both builds stored order 43. Preview saves had repair_priority on every order,
+	# while main already stored designation on every order.
+	boat.comms_pending.append({"type": 43, "repair_priority": "propulsion"})
+	boat.comms_pending.append({"type": 43, "designation": "", "automatic": false})
+	SubmarineComms.queue_order(boat, Order.snorkel(true))
+	SubmarineComms.queue_order(boat, Order.set_repair_priority("sensors"))
+	var orders := SubmarineComms.take_pending(boat)
+	assert_eq(orders[0].type, Order.Type.SET_REPAIR_PRIORITY)
+	assert_eq(orders[0].repair_priority, "propulsion")
+	assert_eq(orders[1].type, Order.Type.SNORKEL)
+	assert_eq(orders[1].automatic, false)
+	assert_eq(orders[2].type, Order.Type.SNORKEL)
+	assert_eq(orders[3].type, Order.Type.SET_REPAIR_PRIORITY)
+	assert_eq(orders[3].repair_priority, "sensors")
 
 
 # --- Decoys move a missile -------------------------------------------------------------

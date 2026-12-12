@@ -841,6 +841,10 @@ func test_land_follows_the_chart_coast_and_heights() -> void:
 	root.add_child(land)
 	land.build()
 	land.update(Vector2(2, 2))
+	var coast: WorldLand.CoastPatch = land._polygons.get_child(0)
+	assert_eq(coast.outline[2], Vector2(4, -4), "north points up on the coast mask")
+	assert_near(coast.relief.r, 1.0)
+	assert_near(coast.relief.g * coast.relief.g * WorldLand.HEIGHT_SCALE_M, 200.0, 0.001)
 	assert_true(land.is_land(Vector2(2, 2)), "inside the coastline is land")
 	assert_true(not land.is_land(Vector2(-3, 2)), "outside it is sea, whatever the raster says")
 	assert_eq(land.height_at(Vector2(-3, 2)), 0.0, "and has no ground")
@@ -1042,6 +1046,7 @@ func test_poor_visibility_closes_in_the_sea_and_the_sky_but_a_clear_day_does_not
 	assert_eq(scene._env.fog_sky_affect, 0.0)
 	scene.set_time_of_day(Vector3(0.3, 0.6, 0.7).normalized(), 35.0)
 	assert_eq(scene._ocean_material.get_shader_parameter("fog_color"), scene._env.fog_light_color, "the sea fades into the fog's own colour")
+	assert_eq(scene._ocean_material.get_shader_parameter("far_color"), scene._sky_material.get_shader_parameter("below_color"), "sea and sky meet at the same horizon colour")
 	root.remove_child(scene)
 	scene.free()
 
@@ -1049,13 +1054,17 @@ func test_poor_visibility_closes_in_the_sea_and_the_sky_but_a_clear_day_does_not
 func test_ocean_shader_compiles_takes_its_fog_and_hashes_its_noise_in_integers() -> void:
 	var shader: Shader = load("res://scripts/ui/world_ocean.gdshader")
 	var names: Array = shader.get_shader_uniform_list().map(func(p: Dictionary) -> String: return p["name"])
-	assert_true(names.has("fog_density") and names.has("fog_color") and names.has("origin_offset"), "the shader compiles, with its own fog")
+	assert_true(names.has("fog_density") and names.has("fog_color"), "the shader compiles, with its own fog")
 	var code := shader.code
-	var at := code.find("float hash21(")
+	assert_true(code.contains("world_sea_height(w, CAMERA_POSITION_WORLD)"), "sea, wakes and waterlines share their surface height")
+	var water: ShaderInclude = load("res://scripts/ui/world_swell.gdshaderinc")
+	var at := water.code.find("float world_hash(")
 	assert_true(at >= 0, "the lattice hash is there")
-	var body := code.substr(at, code.find("}", at) - at)
+	var body := water.code.substr(at, water.code.find("}", at) - at)
 	assert_true(body.contains("uvec2") and not body.contains("fract("), "and hashes in integers: a float fract of a large product goes flat tens of kilometres from the origin")
 	assert_true(code.contains("fog_density") and code.substr(code.find("void fragment()")).contains("fog_density"), "the sea applies its fog in the fragment")
+	var calm := WorldPresentation.swell_params(0)
+	assert_true(calm.x == 0.0 and calm.z == 0.0, "a calm sea has the same flat surface as its hulls and wakes")
 
 
 func test_weather_follows_explicit_rain_and_wind_changes_without_a_sea_state_change() -> void:
@@ -1101,8 +1110,10 @@ func test_water_hull_and_sky_use_the_same_mission_time_after_pause_and_restore()
 	SimClock._accum = 0.125
 	view._process(0.016)
 	var scene := view._scene
+	var position := Vector3(13.0, 0.0, 27.0)
 	assert_eq(scene.weather_time, 512.125, "the rendered sea includes the fractional time between ticks")
-	assert_eq(scene._ocean_material.get_shader_parameter("swell_time"), scene.weather_time)
+	var expected := WorldPresentation.swell_height(Vector2(position.x, position.z), scene.weather_time, scene._swell, scene._wind, scene._wind2)
+	assert_near(scene.swell_at(position), expected, 0.00001, "the water surface follows fractional time")
 	assert_eq(scene._sky_material.get_shader_parameter("weather_time"), scene.weather_time)
 	assert_eq(view._rain_material.get_shader_parameter("weather_time"), scene.weather_time)
 	assert_true((scene._sky_material.get_shader_parameter("cloud_wind") as Vector2).x > 0.0, "wind from the west travels east in the sky")
@@ -1110,9 +1121,8 @@ func test_water_hull_and_sky_use_the_same_mission_time_after_pause_and_restore()
 	SimClock._accum = 0.0
 	SimClock.paused = true
 	view._process(1.0)
-	var position := Vector3(13.0, 0.0, 27.0)
 	var frozen := scene.swell_at(position)
-	var expected := WorldPresentation.swell_height(Vector2(position.x, position.z), 520.0, scene._swell, scene._wind, scene._wind2)
+	expected = WorldPresentation.swell_height(Vector2(position.x, position.z), 520.0, scene._swell, scene._wind, scene._wind2)
 	assert_near(frozen, expected, 0.00001, "the hull rides the water at elapsed mission time")
 	view._process(3.0)
 	assert_near(scene.swell_at(position), frozen, 0.00001, "paused render time cannot move the hull")
@@ -1120,7 +1130,6 @@ func test_water_hull_and_sky_use_the_same_mission_time_after_pause_and_restore()
 	view._process(0.016)
 	assert_eq(scene.weather_time, 520.0, "reopening the scene at the restored time rebuilds the same weather")
 	assert_eq(scene._sky_material.get_shader_parameter("weather_time"), 520.0)
-	assert_eq(scene._ocean_material.get_shader_parameter("swell_time"), 520.0)
 	assert_near(scene.swell_at(position), frozen, 0.00001)
 	_free_view(f)
 	Detection.environment = environment
@@ -1158,6 +1167,7 @@ func test_suspended_observer_builds_once_when_command_is_taken() -> void:
 	view.set_suspended(true)
 	var root := (Engine.get_main_loop() as SceneTree).root
 	root.add_child(view)
+	view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	view.size = Vector2(702, 282)
 	assert_true(view.find_children("*", "SubViewport", true, false).is_empty(), "the desk and briefing need no observer render targets")
 	view.set_camera_mode(WorldView.CAM_DETACHED)
@@ -1197,6 +1207,7 @@ func test_world_view_fills_its_slot_names_its_cameras_and_stops_behind_a_modal()
 	assert_eq(view.anchor_right, 1.0, "the pane fills its parent")
 	assert_eq(view.anchor_bottom, 1.0)
 	# A slot of the bottom strip's size: pin the anchors to the corner so the size is the pane's own.
+	view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	view.size = Vector2(702, 282)
 	assert_true(view.visible and view.is_processing(), "in the tree, it renders")
@@ -2022,7 +2033,12 @@ func test_the_rotor_disc_sits_at_the_blades() -> void:
 	var bounds := AABB()
 	var first := true
 	for mi: MeshInstance3D in meshes:
-		bounds = mi.get_aabb() if first else bounds.merge(mi.get_aabb())
+		var box := mi.get_aabb()
+		var part: Node3D = mi
+		while part != node:
+			box = part.transform * box
+			part = part.get_parent_node_3d()
+		bounds = box if first else bounds.merge(box)
 		first = false
 	var plane := WorldModels.rotor_plane("usn_helo_mh60r", meshes, bounds)
 	assert_true(plane.y > bounds.get_center().y, "the blades are above the cabin")
@@ -2191,3 +2207,90 @@ func test_fixed_flyby_station_requires_the_same_subject_in_the_restored_picture(
 	assert_true(not rig.capture_view("force").has("eye_chart"), "a fallback subject receives a fresh camera station")
 	rig.update(0.016, Vector2(-60.0, 23.0), frame, Callable())
 	assert_true(rig.capture_view("force").get("eye_chart") != saved.get("eye_chart"))
+
+
+func test_dive_is_only_for_the_connected_boat_even_when_the_clock_stops() -> void:
+	var boat := _unit("usn_ssn_virginia", "BLUE", Vector2(15, 0))
+	boat.depth_m = 82.0
+	boat.speed_kn = 10.0
+	var f := _live_view([boat])
+	var map: TacticalMap = f.map
+	var view: WorldView = f.view
+	var scene := view._scene
+	var mask := scene.camera.cull_mask
+	var near := scene.camera.near
+	map.selected = [boat] as Array[Unit]
+	view._process(0.016)
+	var key := "u:%d" % boat.id
+	assert_eq(scene.dive.key, key)
+	assert_eq(scene.camera.cull_mask, WorldScene.DiveObserver.LAYER)
+	assert_true(scene.camera.position.y < -1.0)
+	assert_true(view._dive_button.visible)
+	var first := scene.camera.transform
+	view._process(0.25)
+	assert_true(first.is_equal_approx(scene.camera.transform))
+	# Same hook, reference and simulation time, but the desk lost the link.
+	map.unit_manager.configure_submarine_comms("BLUE", true)
+	boat.position = Vector2(40, 10)
+	boat.depth_m = 202.0
+	view._process(0.016)
+	assert_eq(scene.dive.key, "")
+	assert_eq(scene.camera.cull_mask, mask)
+	assert_near(scene.camera.near, near)
+	assert_true(scene.camera.environment == null and scene.camera.position.y > 0.0)
+	assert_true(not view._dive_button.visible and not view._waterline.visible)
+	assert_true(view._motion_label.text.begins_with("LAST REPORT"))
+	assert_eq(view._origin_nm, Vector2(15, 0))
+	assert_true(scene._records[key].entry.unit == null)
+	assert_true(not scene._records[key].has("dive"))
+	assert_near(scene._records[key].entry.height_m, -82.0)
+	map.unit_manager.configure_submarine_comms("BLUE", false)
+	view._process(0.016)
+	assert_eq(view._origin_nm, boat.position)
+	assert_eq(scene.dive.key, key)
+	assert_near(scene._records[key].root.rotation.z, 0.0)
+	view.reset_presentation()
+	assert_eq(scene.camera.cull_mask, mask)
+	assert_eq(scene.dive.key, "")
+	_free_view(f)
+
+
+func test_waterline_toggle_roundtrips_and_survives_close_orbits() -> void:
+	var boat := _unit("usn_ssn_virginia", "BLUE", Vector2.ZERO)
+	boat.depth_m = 8.0
+	var f := _live_view([boat])
+	var view: WorldView = f.view
+	f.map.selected = [boat] as Array[Unit]
+	view.set_orbit(90, 85, 0.3)
+	view._process(0.016)
+	var scene := view._scene
+	var subject := scene.focus_frame(view._focus_key)
+	assert_true(scene.camera.position.distance_to(subject.position) >= subject.length * 0.58)
+	assert_true(scene.camera.position.y <= -WorldScene.DiveObserver.MIN_CLEARANCE)
+	var underwater := view.capture_camera_view()
+	view._dive_button.pressed.emit()
+	view._process(0.016)
+	assert_eq(scene.dive.key, "")
+	var surface := view.capture_camera_view()
+	view.restore_camera_view(underwater)
+	view._process(0.016)
+	assert_true(scene.dive.key != "")
+	view.restore_camera_view(surface)
+	view._process(0.016)
+	assert_eq(scene.dive.key, "")
+	assert_eq(view._dive_button.text, "Dive")
+	_free_view(f)
+
+
+func test_dive_attitude_levels_after_a_change_and_cuts_across_gaps() -> void:
+	var rec := {}
+	var dive := WorldScene.DiveObserver
+	assert_eq(dive.attitude(rec, 0, 1, 10, Vector3.ONE), Vector3.ONE)
+	dive.attitude(rec, 18, 20, 10, Vector3.ONE)
+	var diving := dive.attitude(rec, 20, 21, 10, Vector3.ONE)
+	assert_true(diving.y < -0.02 and diving.x == 0.0 and diving.z == 0.0)
+	assert_eq(dive.attitude(rec, 20, 21, 10, Vector3.ONE), diving)
+	assert_near(dive.attitude(rec, 20, 24, 10, Vector3.ONE).y, 0.0, 0.003)
+	assert_true(dive.attitude(rec, 18, 25, 10, Vector3.ONE).y > 0.02)
+	assert_eq(dive.attitude(rec, 102, 120, 10, Vector3.ONE), Vector3.ZERO)
+	assert_eq(dive.attitude(rec, 30, 18, 10, Vector3.ONE), Vector3.ZERO)

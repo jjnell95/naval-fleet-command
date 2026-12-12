@@ -21,11 +21,21 @@ godot --path .
 
 The screen is laid out for 1600 × 900 or larger. The operations desk's **Options** menu scales text, labels and controls to 100%, 110% or 125%.
 
-For your first mission, choose **Start Northern Passage** at the operations desk. For the Cold War campaign, **Northern Flank 1990** shows your next mission. **Saved Games** opens your saved engagements and autosaves.
+For your first mission, choose **First Mission · Northern Passage** at the operations desk. For the Cold War campaign, **Northern Flank 1990** shows your next mission. **Saved Engagements** opens your saved engagements and autosaves.
 
 Choose **Start Paused** in the briefing to plot your first orders before time advances. Press **Space** to start the clock, or choose **Take Command** in the briefing to start immediately at 1×.
 
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
+
+## Below the surface and in the air
+
+Select one of your submarines and choose **Full** in the 3D pane to watch the boat under water. In the **Tether** camera the view follows a connected boat beneath the waves. Drag to orbit and scroll to zoom. Select **Surface** to watch from above the water, and **Dive** to go back under.
+
+![USS North Dakota running at 140 metres under shafts of sunlight in the full-screen 3D view, in North Cape: Ballistic Missile Defence](docs/2026-12-12-underwater-view.png)
+
+In missions with communication windows, the observer switches to the last report when the link drops. The crew log separates requests at the desk from orders the boat has acknowledged.
+
+Aircraft bank, pitch and lower their gear in the 3D view. Open **Air Operations** (**F3**) and choose **Follow Flight** to watch an aircraft while another unit stays selected on the chart.
 
 ## The command loop
 
@@ -39,6 +49,12 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 6. **Assess and reposition.** A kill is reported only on a plot with a current fix. Radio traffic runs along the bottom of the chart, and **A** opens the boards: orders, task group, track file, comms history and the battle assessment.
 
 ![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](docs/2026-12-12-carrier-watch.png)
+
+### Reports and damage control
+
+When reports stop, the chart shows the age of the last report. Select a contact to check whether the plot is a last bearing, a last position or an estimate based on its previous movement.
+
+Right-click a ship or submarine and choose **Repair priority**. **Balanced** splits work across damaged systems. Pick a system to repair it first. Crews contain fires and flooding before repairs begin. The data display shows progress, and the crew resumes work on the other systems once the priority system reaches 85%.
 
 ## Controls
 

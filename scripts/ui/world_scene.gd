@@ -8,6 +8,7 @@ extends Node3D
 ## long white missile trails, black smoke over a burning ship) drawn with what a modern renderer
 ## can afford in the browser: shader sky, hand-lit sea, height-field land and pooled particles.
 
+const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
 const ORIGIN_WRAP_M := 65536.0
 const WAKE_SAMPLES := 26
 const WAKE_LIFE_S := 150.0
@@ -57,7 +58,12 @@ const DAY := [Color("396c9f"), Color("afcadf"), Color("285184"), Color("cedbe6")
 const TWILIGHT := [Color("34496c"), Color("c08e7d"), Color("202b52"), Color("edb189"), Color("705f73")]
 const NIGHT := [Color("091227"), Color("24314a"), Color("040918"), Color("2b384e"), Color("172333")]
 
+const SEA_HORIZON := Color("193449")
+
 var origin_nm := Vector2.ZERO
+const DiveObserver := preload("res://scripts/ui/world_dive.gd")
+var dive := DiveObserver.new()
+var allow_dive := false
 var camera: Camera3D
 var effects: WorldEffects
 var land: WorldLand
@@ -94,7 +100,6 @@ var _wake_material: ShaderMaterial
 var _entities: Node3D
 var _records: Dictionary = {}
 var _trails: Dictionary = {}  # key -> Array[Vector3] (nm x, nm y, sim time), oldest first
-var _headings: Dictionary = {}  # key -> Vector3 (heading, sim time, bank)
 var _models := WorldModels.new()
 ## Asset availability is fixed during play. Missing missile models use a marker, and checking
 ## the resource filesystem again for every missile on every frame costs more than the lookup.
@@ -258,10 +263,6 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	rain_intensity = weather["rain_intensity"]
 	cloud_base_m = weather["cloud_base_m"]
 	_swell = WorldPresentation.swell_params(state)
-	# Flat water must agree across floating hulls, wakes and the displaced sea.
-	if state <= 0:
-		_swell.x = 0.0
-		_swell.z = 0.0
 	_wind = wind
 	_wind2 = _wind.rotated(0.65)
 	_sky_material.set_shader_parameter("cloud_cover", cloud_cover)
@@ -271,8 +272,6 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	_sky_material.set_shader_parameter("rain_intensity", rain_intensity)
 	_ocean_material.set_shader_parameter("sea_state", float(state))
 	_ocean_material.set_shader_parameter("cloud_cover", cloud_cover)
-	_ocean_material.set_shader_parameter("swell_a", _swell)
-	_ocean_material.set_shader_parameter("swell_dir", Vector4(_wind.x, _wind.y, _wind2.x, _wind2.y))
 	RenderingServer.global_shader_parameter_set("world_swell_a", _swell)
 	RenderingServer.global_shader_parameter_set("world_swell_dir", Vector4(_wind.x, _wind.y, _wind2.x, _wind2.y))
 	# Thin haze: the sea stays dark to the horizon as the old games drew it, and the weather still
@@ -327,7 +326,10 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	_sky_material.set_shader_parameter("haze_color", pal[3])
 	_sky_material.set_shader_parameter("cloud_light", horizon.lerp(Color("f5f7fd"), 0.65 * twilight) * (1.0 - 0.18 * rain_intensity))
 	_sky_material.set_shader_parameter("cloud_shadow", Color("111d30").lerp(Color("374359"), twilight).lerp(Color("647a92"), day) * (1.0 - rain_intensity * 0.28))
-	_sky_material.set_shader_parameter("below_color", Color(0.075, 0.094, 0.137) * (0.3 + 0.7 * (0.08 + 0.42 * twilight + 0.5 * day)))
+	daylight = 0.08 + 0.42 * twilight + 0.5 * day
+	var sea_horizon := SEA_HORIZON.darkened(0.7 * (1.0 - daylight))
+	_sky_material.set_shader_parameter("below_color", sea_horizon)
+	_ocean_material.set_shader_parameter("far_color", sea_horizon)
 	_sky_material.set_shader_parameter("sun_dir", sun_dir)
 	var sun_up := smoothstep(-1.0, 6.0, elevation_deg)
 	var sun_color := Color(1.0, 0.76, 0.56).lerp(Color(1.0, 0.97, 0.92), clampf(elevation_deg / 14.0, 0.0, 1.0))
@@ -351,7 +353,6 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	_env.fog_light_color = pal[4]
 	_env.fog_light_energy = 1.0
 	_ocean_material.set_shader_parameter("fog_color", pal[4])
-	daylight = 0.08 + 0.42 * twilight + 0.5 * day
 	effects.daylight = daylight
 	# The hull finishes' hemisphere: the sky's light from above, the sea's dark bounce from below,
 	# and the horizon for what a glancing reflection sees. See world_hull.gdshader.
@@ -434,8 +435,11 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 		_prop_seeded = true
 	elif not paused:
 		prop_phase = fmod(prop_phase + delta * clampf(time_rate, 0.0, 1.0) * PROPELLER_RAD_S, TAU)
+	_rotor_material.set_shader_parameter("phase", prop_phase)
 	_sky_material.set_shader_parameter("weather_time", weather_time)
 	_focus_key = focus_key
+	if not allow_dive or dive.key != focus_key:
+		dive.leave(camera)
 	effects.origin_nm = origin_nm
 	effects.rate = 0.0 if paused else clampf(time_rate, 1.0, WorldEffects.MAX_RATE)
 	land.update(origin_nm)
@@ -466,8 +470,6 @@ func camera_moved() -> void:
 		return
 	var eye := camera.global_position
 	_ocean.position = Vector3(eye.x, 0.0, eye.z)
-	_ocean_material.set_shader_parameter("origin_offset", _origin_offset())
-	_ocean_material.set_shader_parameter("swell_time", weather_time)
 	_ocean_material.set_shader_parameter("coast_window", land.coast_window())
 	RenderingServer.global_shader_parameter_set("world_origin_offset", _origin_offset())
 	RenderingServer.global_shader_parameter_set("world_swell_time", weather_time)
@@ -588,14 +590,32 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 		"land":
 			lift = -bounds.position.y * scale + _ground_under(key, pos, _footprint_m(bounds, scale))
 		"air":
-			roll = _bank_for(key, heading)
-			var pivots: Array = root.get_meta("propellers", [])
-			if not pivots.is_empty():
-				var angle := prop_phase if unit != null and unit.in_flight() else 0.0
-				for pivot: Node3D in pivots:
-					pivot.rotation.x = angle
+			var flying: bool = unit != null and unit.in_flight() and e["kind"] in ["own", "visual"]
+			var pose: AircraftPose = rec.get("pose")
+			if flying:
+				if pose == null:
+					pose = AircraftPose.new()
+					rec["pose"] = pose
+				pose.sample(unit, heading, base.y, sim_now, lead_s, paused, e["kind"] == "own")
+				roll = pose.bank
+				pitch = pose.pitch
+				base.y = maxf(0.0, base.y + pose.climb * lead_s)
+				if e["kind"] == "own" and base.y < 300.0:
+					var clearance := -bounds.position.y * scale
+					base.y = AircraftPose.landing_height(unit, _records, base, clearance)
+			else:
+				rec.erase("pose")
+			AircraftPose.animate(root, prop_phase, pose.gear if flying else 0.0, flying)
 		"subsurface":
-			lift = 0.0
+			if e["kind"] == "own" and unit != null:
+				var depth := -float(e["height_m"])
+				var sea := _sea_motion(base, heading, length, scale) if depth < 12.0 else Vector3.ZERO
+				var motion := DiveObserver.attitude(rec, depth, sim_now, unit.speed_kn, sea)
+				lift = motion.x
+				pitch = motion.y
+				roll = motion.z
+			else:
+				rec.erase("dive")
 		"buoy":
 			lift = swell_at(base) - 0.2 * scale
 		"weapon":
@@ -606,10 +626,15 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	root.position = base + Vector3(0.0, lift, 0.0)
 	root.rotation = Vector3(roll, yaw, pitch)
 	rec["anchor"] = root.position + Vector3(0.0, rec["height_m"] * 0.5 + 2.0, 0.0)
+	WorldFittings.apply(root, e, bounds, scale)
+	if key == focus_key:
+		if allow_dive and DiveObserver.eligible(e):
+			dive.enter(camera, rec)
+		else:
+			dive.leave(camera)
 	_apply_look(rec, e, focus_key)
 	_apply_way(rec, e, root, yaw, length, scale)
 	_apply_lamps(rec, e)
-	WorldFittings.apply(root, e, bounds, scale)
 	if fresh and e["kind"] == "weapon":
 		_on_new_round(rec, e)
 	_apply_trails(rec, e, base, heading, length)
@@ -643,7 +668,9 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 		plinth.scale = Vector3(bounds.size.x * 1.02, PLINTH_DEPTH_M / scale, bounds.size.z * 1.02)
 		root.add_child(plinth)
 	if domain == "air" and not root.has_meta("propellers"):
-		root.set_meta("propellers", root.find_children("PropellerPivot*", "Node3D", true, false))
+		root.rotation_order = EULER_ORDER_YZX
+		AircraftPose.prepare(root)
+		root.set_meta("jet_outlets", WorldModels.jet_outlets(rec["model_id"], rec["meshes"]))
 		var spec := DataDB.platform(rec["model_id"])
 		if spec != null and spec.can_hover:
 			var disc := MeshInstance3D.new()
@@ -655,6 +682,7 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 			disc.position = Vector3(plane.x, plane.y + 0.02, plane.z)
 			disc.scale = Vector3.ONE * plane.w
 			root.add_child(disc)
+			root.set_meta("rotor_disc", disc)
 	if domain in ["surface", "air"] and not root.has_meta("lamps"):
 		root.set_meta("lamps", _lamps_for(root, bounds, domain))
 
@@ -820,19 +848,6 @@ func _sea_motion(base: Vector3, heading: float, length: float, _scale: float) ->
 	return Vector3(h_c, pitch, roll)
 
 
-## Aircraft bank into their turns. The heading rate comes from the last frame's heading.
-func _bank_for(key: String, heading: float) -> float:
-	var prev: Vector3 = _headings.get(key, Vector3(heading, sim_now, 0.0))
-	var dt := sim_now - prev.y
-	var bank: float = prev.z
-	if dt > 0.05:
-		var rate := Geo.heading_delta(prev.x, heading) / dt
-		var target := clampf(-rate * 9.0, -50.0, 50.0)
-		bank = lerpf(bank, target, clampf(dt * 1.5, 0.0, 1.0))
-		_headings[key] = Vector3(heading, sim_now, bank)
-	return deg_to_rad(bank)
-
-
 func _ballistic_climbing(e: Dictionary) -> bool:
 	var w: Weapon = e.get("weapon")
 	return w != null and w.distance_flown_nm < w.spec.max_range_nm * 0.5
@@ -844,7 +859,7 @@ func _apply_look(rec: Dictionary, e: Dictionary, _focus_key: String) -> void:
 	var color: Color = e["color"]
 	var under := float(e["height_m"]) < -0.5
 	var tint := ""
-	if kind == "own" and under:
+	if kind == "own" and under and dive.key != rec["key"]:
 		tint = "ghost:%s" % Color(0.55, 0.75, 0.95).to_html(false)
 	elif kind == "plotted" and under:
 		tint = "ghost:%s" % color.to_html(false)
@@ -1231,10 +1246,12 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 		var c := Color(0.92 * shade, 0.95 * shade, 0.97 * shade, fade * churn * 0.92)
 		im.surface_set_color(c)
 		im.surface_set_uv(Vector2(0.0, d))
+		im.surface_set_uv2(Vector2(-hw, beam))
 		im.surface_set_normal(Vector3.UP)
 		im.surface_add_vertex(Vector3(p.x - side.x * hw, y, p.z - side.z * hw))
 		im.surface_set_color(c)
 		im.surface_set_uv(Vector2(1.0, d))
+		im.surface_set_uv2(Vector2(hw, beam))
 		im.surface_set_normal(Vector3.UP)
 		im.surface_add_vertex(Vector3(p.x + side.x * hw, y, p.z + side.z * hw))
 	im.surface_end()
@@ -1273,16 +1290,22 @@ func _apply_emitters(rec: Dictionary, e: Dictionary, at: Vector3, heading: float
 	elif rec["plume"] != null:
 		effects.release_plume(rec["plume"])
 		rec["plume"] = null
-	var jet: bool = unit != null and e["domain"] == "air" and (kind == "own" or kind == "visual") and not unit.spec.can_hover and not rec["model_id"].begins_with("marker:")
-	if jet:
-		if rec["glow"] == null:
-			rec["glow"] = effects.acquire_glow()
-		var tail := at - fwd * length * 0.5
-		# A jet pipe is a faint warm glow by day and a bright one at night.
-		effects.drive_glow(rec["glow"], tail, maxf(length * 0.045, 0.6) * lerpf(1.6, 0.7, daylight), eye.distance_to(tail))
+	if rec.has("pose"):
+		var root: Node3D = rec["root"]
+		var outlets: PackedVector3Array = root.get_meta("jet_outlets", PackedVector3Array())
+		for i in outlets.size():
+			var field := "glow" if i == 0 else "second_glow"
+			if rec.get(field) == null:
+				rec[field] = effects.acquire_glow()
+			var tail := root.transform * outlets[i]
+			var glow: MeshInstance3D = rec[field]
+			var aft := -root.basis.x.normalized().dot(tail.direction_to(eye))
+			glow.visible = aft > 0.0
+			if glow.visible:
+				var size := length * 0.047 * lerpf(1.25, 0.52, daylight) * smoothstep(0.0, 0.65, aft)
+				effects.drive_glow(glow, tail, size, eye.distance_to(tail))
 	elif rec["glow"] != null:
-		effects.release_glow(rec["glow"])
-		rec["glow"] = null
+		_release_jet_lights(rec)
 	var disc: MeshInstance3D = rec["disc"]
 	if unit != null and unit.is_hovering():
 		if disc == null:
@@ -1294,7 +1317,7 @@ func _apply_emitters(rec: Dictionary, e: Dictionary, at: Vector3, heading: float
 			rec["disc"] = disc
 		var sea := Vector3(at.x, 0.0, at.z)
 		disc.position = Vector3(sea.x, swell_at(sea) + 0.4, sea.z)
-		var pulse := 1.0 + 0.08 * sin(anim * 5.0)
+		var pulse := 1.0 + 0.08 * sin(weather_time * 5.0)
 		disc.scale = Vector3.ONE * maxf(length * 1.6, 10.0) * pulse
 		disc.visible = true
 	elif disc != null:
@@ -1306,6 +1329,8 @@ func _apply_emitters(rec: Dictionary, e: Dictionary, at: Vector3, heading: float
 ## An entry that has gone. A unit that died on screen sinks or falls first; everything else,
 ## including a track that dropped and a round that hit, goes at once, a round leaving its smoke.
 func _retire(key: String) -> void:
+	if key == dive.key:
+		dive.leave(camera)
 	var rec: Dictionary = _records[key]
 	var e: Dictionary = rec["entry"]
 	var unit: Unit = e.get("unit")
@@ -1357,9 +1382,7 @@ func _animate_dying(rec: Dictionary, e: Dictionary, unit: Unit) -> bool:
 		(rec["bow"] as MeshInstance3D).visible = false
 	if rec["lamps_on"]:
 		_apply_lamps(rec, e)
-	if rec["glow"] != null:
-		effects.release_glow(rec["glow"])
-		rec["glow"] = null
+	_release_jet_lights(rec)
 	return true
 
 
@@ -1375,17 +1398,25 @@ func _release(key: String) -> void:
 		effects.release_fire(rec["fire"])
 	if rec["plume"] != null:
 		effects.release_plume(rec["plume"])
-	if rec["glow"] != null:
-		effects.release_glow(rec["glow"])
 	effects.trail_release(key)
 	_records.erase(key)
 	_trails.erase(key)
-	_headings.erase(key)
 	_ground.erase(key)
+
+
+func _release_jet_lights(rec: Dictionary) -> void:
+	if rec["glow"] != null:
+		effects.release_glow(rec["glow"])
+		rec["glow"] = null
+	if rec.get("second_glow") != null:
+		effects.release_glow(rec["second_glow"])
+		rec.erase("second_glow")
 
 
 ## Hands a record's model back to the pool, untinted.
 func _release_model(rec: Dictionary) -> void:
+	if rec["key"] == dive.key:
+		dive.leave(camera)
 	var node: Node3D = rec.get("root")
 	if node == null:
 		return
@@ -1393,6 +1424,8 @@ func _release_model(rec: Dictionary) -> void:
 		_set_tint(rec, "")
 	for lamp: MeshInstance3D in node.get_meta("lamps", []):
 		lamp.visible = false
+	rec.erase("pose")
+	_release_jet_lights(rec)
 	_models.release(rec["model_id"], node)
 	rec["root"] = null
 
@@ -1403,6 +1436,8 @@ func _release_model(rec: Dictionary) -> void:
 func anchors() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for key in _records:
+		if dive.key != "" and key != dive.key:
+			continue
 		var rec: Dictionary = _records[key]
 		if rec["dying_since"] >= 0.0 or rec.get("root") == null:
 			continue
@@ -1434,7 +1469,14 @@ func focus_frame(key: String) -> Dictionary:
 	var e: Dictionary = rec["entry"]
 	var root: Node3D = rec["root"]
 	var height: float = rec["height_m"]
-	var frame := {"position": root.position + Vector3(0.0, height * 0.22, 0.0), "length": float(e["length_m"]), "height": height, "heading": float(e["heading_deg"]) if e["has_heading"] else 0.0, "domain": e["domain"], "speed_mps": _speed_kn(e) * 0.5144}
+	var frame := {"position": root.position + Vector3(0.0, height * (0.08 if key == dive.key else 0.22), 0.0), "length": float(e["length_m"]), "height": height, "heading": float(e["heading_deg"]) if e["has_heading"] else 0.0, "domain": e["domain"], "speed_mps": _speed_kn(e) * 0.5144}
+	if e["kind"] == "own" and e["domain"] in ["air", "subsurface"]:
+		frame["live"] = e.get("unit") != null
+		frame["detail"] = e["sublabel"]
+		if frame["live"] and key == dive.key:
+			var angle := root.rotation.z
+			if absf(angle) > 0.024:
+				frame["detail"] += "  ·  Descending" if angle < 0.0 else "  ·  Ascending"
 	if e["domain"] == "air":
 		var bounds: AABB = rec["bounds"]
 		frame["length"] = maxf(float(e["length_m"]), bounds.size.z * root.scale.x)
@@ -1463,6 +1505,8 @@ func pick_entry(screen: Vector2) -> Dictionary:
 	var best_depth := INF
 	var best_point := Vector3.ZERO
 	for rec: Dictionary in _records.values():
+		if dive.key != "" and rec["key"] != dive.key:
+			continue
 		var root: Node3D = rec.get("root")
 		if root == null or not root.is_visible_in_tree():
 			continue
@@ -1487,7 +1531,7 @@ func pick_entry(screen: Vector2) -> Dictionary:
 			best_gap = gap
 			best_depth = depth
 			best_point = point
-	if best.is_empty() or float(best["dying_since"]) >= 0 or _land_hides_pick(eye, best_point):
+	if best.is_empty() or float(best["dying_since"]) >= 0 or (dive.key == "" and _land_hides_pick(eye, best_point)):
 		return {}
 	return best["entry"]
 
@@ -1541,7 +1585,6 @@ func reset() -> void:
 		_release(key)
 	effects.reset()
 	_trails.clear()
-	_headings.clear()
 	_ground.clear()
 	_events.clear()
 	_launch_clock.clear()

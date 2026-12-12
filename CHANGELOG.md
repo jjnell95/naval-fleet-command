@@ -4,11 +4,12 @@ Most recent first. The earlier history is compressed to a line or two per milest
 
 ## Filler content removed, December 2026
 
-The no-opponent missions, toy equipment and invented craft that arrived over the last few releases are cut. They were not fleet command: nothing in them fought back, and one rule written for them had changed air combat everywhere.
+The no-opponent missions, toy equipment and invented craft that arrived over the last few releases are cut, Survey Relay among them. They were not fleet command: nothing in them fought back, and one rule written for them had changed air combat everywhere.
 
-- **Five missions are gone:** Twin Gates (`battle_twin_gates`), Reef Run (`battle_reef_run`), Night Relay (`battle_night_relay`), Storm Watch (`storm_watch`) and Flight School (`flight_school`). They were skiff races, a rescue and a signal circuit with no enemy. Eleven missions ship: the seven operations and four training missions. The Battles shelf stays as the home of the battle planner and lists the battles you save from it.
+- **Six missions are gone:** Twin Gates (`battle_twin_gates`), Reef Run (`battle_reef_run`), Night Relay (`battle_night_relay`), Storm Watch (`storm_watch`), Flight School (`flight_school`) and Survey Relay (`survey_relay`). They were skiff races, a rescue, a signal circuit and a float survey with no enemy. Eleven missions ship: the seven operations and four training missions. The Battles shelf stays as the home of the battle planner and lists the battles you save from it.
 - **Eleven invented craft are gone** from the editor and Reference: the Meridian flagship (`ex_flagship_meridian`), Breakwater cutter (`ex_cutter_breakwater`), Raptor racing catamaran (`ex_skiff_raptor`), Kestrel Bay ferry (`ex_ferry_kestrel_bay`), Lantern tender (`ex_tender_lantern`), Tideway tug (`ex_tug_tideway`), Solace hospital ship (`ex_hospital_solace`), and the Comet, Manta, Petrel and Swiftwing aircraft (`ex_air_comet`, `ex_air_manta`, `ex_air_petrel`, `ex_air_swiftwing`). The catalogue is 144 platforms and 148 weapons. The real support platforms stay: San Antonio, USNS Mercy, the C-2A and the HC-130J.
 - **Three pieces of exercise equipment are gone:** Prism Guard (`ex_prism_guard`), a shield that absorbed one hit, and the Signal Dart (`ex_signal_dart`) and Beacon Burst (`ex_beacon_burst`) chart markers, with the **Arm Prism Guard** order, the two menu items that released a marker and the signal marks they left on the chart.
+- **Survey Relay’s own rules are gone with it:** the float rings on the chart, the wind shift that moved them, the checkpoint saved at the first mark and **Retry from Handoff** in the debrief, the briefing that opened on **Start Paused**, the training link that kept its boat in contact, and the points-per-objective score (`objective_points`). Every mission is scored by mission effectiveness again.
 - **Two station-task options are gone,** both used only by Storm Watch: the speed limit inside a hold area (`max_speed_kn`) and the life rafts drawn in the 3D view (`scene_marker`). Timed, counted and contested holds, named areas and Sailing Orders are unchanged.
 - **Fleet Builder no longer offers Start with empty magazines,** which stripped every magazine and replaced the victory condition with a 30-minute wait. Emptying one unit’s magazines, editing its rounds and restoring its **Standard fit** are unchanged.
 - Every hull sits at the standard waterline in the 3D view again. The per-class draught existed only for five of the removed hulls.
@@ -16,16 +17,32 @@ The no-opponent missions, toy equipment and invented craft that arrived over the
 
 Saved engagements and your own missions:
 
-- A saved engagement from any of the five removed missions, or from a mission of your own that used a removed craft, is refused when you load it, and the reason is given (“Saved engagement uses platform 'ex_…', which this build does not have”). Nothing else is affected.
+- A saved engagement from any of the six removed missions, a Survey Relay handoff checkpoint included, or from a mission of your own that used a removed craft, is refused when you load it, and the reason is given (“Saved engagement uses platform 'ex_…', which this build does not have”). Nothing else is affected.
 - Every other saved engagement loads and continues. A shield flag on an aircraft, a signal mark on the chart and a speed limit or scene marker on a station task are dropped on loading and the rest is kept. An aircraft saved damaged stays damaged.
 - The commander’s log keeps its entries for the removed missions. The desk and the campaigns ignore them.
 - A mission of your own that places a removed craft opens in the editor, which names the unit (“Unknown platform on …”) when you save until it is replaced or deleted. One built with **Start with empty magazines** keeps its empty magazines and its 30-minute objective, and is still playable and editable.
 
 Not changed in this pass:
 
+- Everything else that arrived with Survey Relay stays and is described in the next two entries: the underwater view, aircraft that bank and lower their gear, the observer’s sound, the new Virginia, F-14A and Seahawk models, following a flight, replay links in the debrief, submarine request review, repair priorities and stale-report ages.
 - The Battle Plans generator is untouched, including its Sea control and Breakthrough goals. It has a known problem: a generated battle can pass without either side identifying the other, so no shot is fired.
 - The Harbor Relief starter remains in Fleet Builder.
 - The browser build under `docs/play` has not been rebuilt. It still contains the removed missions, craft, equipment and rules until `tools/web/build_web.sh` is run.
+
+## Underwater views and animated aircraft, December 2026
+
+- Virginia, F-14A and Seahawk have new models and matching reference art. Aircraft bank, pitch and lower their gear. The large observer changes its sound as you move between aircraft and submarines.
+- Follow a connected boat beneath the waves. Select **Surface** to return above the water. The observer switches to the last report if the link drops.
+- Use **Air Operations** to follow a flight while keeping another unit selected. Select a flight report or an objective in the debrief to open that moment in Chart Replay.
+- Review submarine requests by name and time, withdraw pending requests and compare repair estimates before changing priorities.
+- Fixed a WebGL error when expanding or shrinking the 3D view on a chart with islands.
+
+## Damage control and contact reports, December 2026
+
+- Choose a repair priority for a ship or submarine. Saved engagements keep that choice.
+- Check the age of a stale report and compare its last measured position with the estimate on the chart.
+- Hulls follow the same swell as the sea surface. Wakes scale with ship width.
+- The operations desk now groups the first mission, campaign and saved engagements together. Switching from Air Operations to another chart tool releases the planning pause.
 
 ## Battle Plans and Storm Watch, December 2026
 

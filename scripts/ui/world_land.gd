@@ -61,6 +61,27 @@ static var _depth_textures: Dictionary = {}
 static var _height_data: Dictionary = {}
 
 
+## One static patch per island keeps offscreen islands eligible for culling.
+## Polygon2D in Godot 4.7.2 updates its index buffer as an array buffer on
+## redraw, which WebGL rejects when the player expands or swaps the observer.
+## A canvas polygon uses the same triangulation without that mesh update.
+class CoastPatch extends Node2D:
+	var outline: PackedVector2Array
+	var relief: Color
+
+	func _init(land: Landmass) -> void:
+		# North is up. Flip the points because a mirrored canvas culls items.
+		outline.resize(land.points.size())
+		for i in land.points.size():
+			outline[i] = Vector2(land.points[i].x, -land.points[i].y)
+		# Red marks land. Square-root encoding in green gives finer height
+		# steps near sea level on charts without a raster.
+		relief = Color(1.0, sqrt(clampf(land.elevation_m / HEIGHT_SCALE_M, 0.0, 1.0)), 0.0)
+
+	func _draw() -> void:
+		draw_colored_polygon(outline, relief)
+
+
 func build() -> void:
 	name = "Land"
 	_near = _mask_viewport(NEAR_PX)
@@ -160,21 +181,8 @@ func _rebuild_sources() -> void:
 	# Draw the first island last, matching Terrain.land_at where polygons overlap.
 	for index in range(Terrain.landmasses.size() - 1, -1, -1):
 		var l: Landmass = Terrain.landmasses[index]
-		if not l.valid():
-			continue
-		# Drawn with north up by flipping the points, not the canvas: a mirrored canvas transform
-		# gets its items culled.
-		var flipped := PackedVector2Array()
-		flipped.resize(l.points.size())
-		for i in l.points.size():
-			flipped[i] = Vector2(l.points[i].x, -l.points[i].y)
-		var poly := Polygon2D.new()
-		poly.polygon = flipped
-		# Red is coastline coverage. Green holds island relief on charts without
-		# a raster. Square-root encoding gives finer height steps near sea level.
-		poly.color = Color(1.0, sqrt(clampf(l.elevation_m / HEIGHT_SCALE_M, 0.0, 1.0)), 0.0)
-		poly.antialiased = true
-		_polygons.add_child(poly)
+		if l.valid():
+			_polygons.add_child(CoastPatch.new(l))
 	_region = Bathymetry.region if Bathymetry.active else ""
 	var has_raster := _region != "" and _ensure_region(_region)
 	_material.set_shader_parameter("use_raster", 1.0 if has_raster else 0.0)

@@ -57,10 +57,8 @@ func _ready() -> void:
 	_subtitle.clip_text = true
 	v.add_child(_subtitle)
 	_portrait = PlatformPortrait.new()
-	_portrait.panel = self
 	_portrait.custom_minimum_size.y = 108
 	v.add_child(_portrait)
-	_portrait.set_process(false) # The portrait changes with the selection.
 	var inspect := Button.new()
 	inspect.text = "INSPECT IN 3D"
 	inspect.tooltip_text = "Open this class in the fleet recognition library"
@@ -113,7 +111,6 @@ func _sync_visibility() -> void:
 	set_process(is_visible_in_tree())
 	if is_processing():
 		_accum = 0.0
-		_portrait.queue_redraw()
 		_refresh()
 
 
@@ -127,9 +124,10 @@ func _units_near(u: Unit) -> Array:
 
 func set_units(units: Array) -> void:
 	_units = units.duplicate()
+	if _portrait != null:
+		_portrait.spec_override = null if _units.is_empty() or _units[0] == null else _units[0].spec
 	if is_visible_in_tree():
 		roster.sync_selection(units)
-		_portrait.queue_redraw()
 		_refresh()
 
 
@@ -245,10 +243,20 @@ func _refresh() -> void:
 		var u: Unit = _units[0]
 		_header.text = u.callsign
 		_subtitle.text = "%s  ·  %s" % [u.spec.display_name, u.spec.nation]
+		if SubmarineComms.restricted(u) and not SubmarineComms.connected(u):
+			_bars.unit = null
+			_bars.custom_minimum_size.y = 0
+			var reported := DataDisplay.unit_rows(u).filter(func(row: Array) -> bool:
+				return row[0][0] in ["LAST COURSE: ", "LAST DEPTH: ", "LAST %DAMAGE: ", "LAST REPORT: "])
+			_body.text = DataDisplay.rows_text(reported).replace("[", "[lb]") + "\n\n" + SubmarineComms.detail(u, SimClock.sim_time).replace("[", "[lb]")
+			return
 		_bars.unit = u
 		_bars.custom_minimum_size.y = _bars.preferred_height(u)
 		var lines := PackedStringArray()
 		var chips := PackedStringArray()
+		if SubmarineComms.restricted(u):
+			lines.append(_h("COMMUNICATIONS"))
+			lines.append(SubmarineComms.detail(u, SimClock.sim_time).replace("[", "[lb]"))
 		var cond := Damage.condition_text(u)
 		chips.append(_chip(cond, UITheme.HEX_GREEN if cond == "OPERATIONAL" else (UITheme.HEX_AMBER if cond == "LIGHT DAMAGE" else UITheme.HEX_RED)))
 		var emitting := u.radar_emitting() or u.active_sonar_on
@@ -375,6 +383,9 @@ func _refresh() -> void:
 	_bars.custom_minimum_size.y = 0
 	var lines := PackedStringArray()
 	for u: Unit in _units:
+		if SubmarineComms.restricted(u) and not SubmarineComms.connected(u):
+			lines.append("%s · %s" % [u.callsign, SubmarineComms.status(u, SimClock.sim_time)])
+			continue
 		var cond := Damage.condition_text(u)
 		lines.append("[b]%s[/b]  [color=%s]%s[/color]" % [u.callsign, UITheme.HEX_DIM, u.spec.short_name])
 		lines.append("   %s   [color=%s]%s[/color]" % [u.status_line(), UITheme.HEX_GREEN if cond == "OPERATIONAL" else UITheme.HEX_AMBER, cond])

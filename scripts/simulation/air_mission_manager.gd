@@ -16,6 +16,7 @@ extends Node
 
 signal mission_report(mission: AirMission, message: String, good: bool)
 signal mission_ended(mission: AirMission, reason: String)
+signal relief_requested(mission: AirMission, aircraft: Unit)
 
 const CYCLE_DT := 1.0
 ## A CAP commits on air contacts this far beyond its station, by default. However short the
@@ -1139,6 +1140,7 @@ func _call_relief(m: AirMission, a: Unit, task: Dictionary, message: String) -> 
 			holding += 1
 	if holding + m.pending_launches < m.requested:
 		m.pending_launches += 1
+		relief_requested.emit(m, a)
 		_report(m, "%s: %s" % [m.label(), message], true)
 
 

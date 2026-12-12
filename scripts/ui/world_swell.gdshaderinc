@@ -1,7 +1,5 @@
-// The two long swell trains of the world view's sea, shared by everything that has to ride the same
-// water as the ocean shader: hull finishes (where the waterline falls), wakes and bow waves. The
-// ocean itself carries the same function with per-material uniforms; WorldScene sets both from one
-// place, WorldPresentation.swell_params, so they agree. Globals are declared in project.godot.
+// One water surface for the ocean mesh, hull finishes, wakes and bow waves.
+// WorldScene supplies the same wave parameters to hull motion on the CPU.
 
 global uniform vec4 world_swell_a;         // amplitude, wavelength of two trains (m)
 global uniform vec4 world_swell_dir;       // unit xz directions of the two trains
@@ -28,6 +26,9 @@ float world_sea_height(vec3 world, vec3 eye) {
 float world_hash(vec2 p) {
 	uvec2 q = uvec2(ivec2(p)) * uvec2(1597334673u, 3812015801u);
 	uint n = (q.x ^ q.y) * 1597334673u;
+	n ^= n >> 16u;
+	n *= 2246822519u;
+	n ^= n >> 13u;
 	return float(n >> 8u) * (1.0 / 16777216.0);
 }
 

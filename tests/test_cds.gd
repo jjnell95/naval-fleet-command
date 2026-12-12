@@ -307,6 +307,30 @@ func test_orders_menu_offers_what_the_selection_can_do() -> void:
 	assert_eq(int(free["checked"]), 1, "the current weapons state is ticked")
 
 
+func test_repair_menu_routes_a_ship_order_and_the_readout_tracks_progress() -> void:
+	var u := _unit()
+	u.components["propulsion"] = 0.25
+	u.components["sensors"] = 0.3
+	var menu := _find(CdsMenus.orders_items([u], null, true, true), "Repair priority")
+	var order: Order = _find(menu.children, "Propulsion").action.order
+	var units := UnitManager.new()
+	assert_true(units.issue_order(u, order))
+	assert_eq(u.repair_priority, "propulsion")
+	assert_true(order.describe().contains("PROPULSION"))
+	menu = _find(CdsMenus.orders_items([u], null, true, true), "Repair priority")
+	assert_eq(_find(menu.children, "Propulsion").checked, 1)
+	assert_true(_text(DataDisplay.unit_rows(u)).contains("REPAIRS: Propulsion 25% first · Sensors 30%"))
+	u.fire = 0.5
+	assert_true(_text(DataDisplay.unit_rows(u)).contains("REPAIRS: On hold"))
+	assert_true(not units.issue_order(u, Order.set_repair_priority("invalid")))
+	var aircraft := _unit()
+	aircraft.spec = PlatformSpec.new()
+	aircraft.spec.domain = "air"
+	assert_true(_find(CdsMenus.orders_items([aircraft], null, true, true), "Repair priority").is_empty())
+	assert_true(not units.issue_order(aircraft, order))
+	units.free()
+
+
 func test_orders_menu_is_disabled_for_platforms_not_under_command() -> void:
 	var u := _unit()
 	var items := CdsMenus.orders_items([u], null, false, false)
@@ -665,3 +689,46 @@ func test_debrief_replay_controls_leave_the_engagement_frozen_and_reset_on_load(
 	report.free()
 	chart.simulation.free()
 	chart.free()
+
+
+func test_submarine_communications_menu_withdraws_only_the_chosen_boats_request() -> void:
+	var a := _unit("usn_ssn_virginia")
+	var b := _unit("usn_ssn_virginia")
+	var um := UnitManager.new()
+	for boat: Unit in [a, b]:
+		boat.depth_m = 120.0
+		um.add_unit(boat)
+		SubmarineComms.configure(boat, true, 0.0)
+		assert_true(um.issue_order(boat, Order.set_speed(12.0)))
+	var menu := _find(CdsMenus.orders_items([a, b], null, true, true), "Withdraw pending order")
+	assert_eq(menu.children.size(), 2)
+	var pair: Array = menu.children[1].action.pairs[0]
+	assert_eq(pair[0], b)
+	assert_true(um.issue_order(pair[0], pair[1]))
+	assert_eq(a.comms_pending.size(), 1)
+	assert_eq(b.comms_pending.size(), 0)
+	um.free()
+
+
+func test_repair_forecast_matches_simulated_work_and_hides_an_offline_boats_damage() -> void:
+	var u := _unit()
+	u.components["propulsion"] = 0.25
+	u.components["sensors"] = 0.45
+	var items := CdsMenus.orders_items([u], null, true, true)
+	var menu := _find(items, "Repair priority")
+	var focused := _find(menu.children, "Propulsion")
+	assert_true(focused.tooltip.contains("Propulsion ~8 min (balanced ~15 min). All repairs ~18 min."), focused.tooltip)
+	assert_true(_find(menu.children, "Balanced").tooltip.contains("All repairs ~15 min."))
+	u.repair_priority = "propulsion"
+	Damage.tick([u], 450.0)
+	assert_near(u.component("propulsion"), Damage.REPAIR_CAP)
+	Damage.tick([u], 600.0)
+	assert_near(u.component("sensors"), Damage.REPAIR_CAP)
+	u.fire = 0.1
+	assert_true(Damage.repair_forecast(u, "propulsion").contains("paused"))
+	var boat := _unit("usn_ssn_virginia")
+	boat.depth_m = 120.0
+	SubmarineComms.configure(boat, true, 0.0)
+	boat.components["sensors"] = 0.45
+	var waiting := _find(CdsMenus.orders_items([boat], null, true, true), "Repair priority")
+	assert_true(_find(waiting.children, "Sensors").tooltip.contains("Awaiting the next damage report"))

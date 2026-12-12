@@ -31,6 +31,7 @@ const int MARKING = 7;
 const int FITTING = 8;
 const int ORDNANCE = 9;
 const int GROUND = 10;
+const int CANOPY = 11;
 const float SUN_RESPONSE = 0.78;
 const float SKY_AZIMUTH_CONTRAST = 0.42;
 
@@ -43,6 +44,7 @@ uniform float weathering : hint_range(0.0, 1.0) = 0.4;
 global uniform vec4 world_sky_color;      // ambient from above
 global uniform vec4 world_sea_color;      // ambient from below: the sea's dark bounce
 global uniform vec4 world_horizon_color;  // what a grazing reflection sees
+global uniform float world_daylight;
 global uniform float world_ambient;       // the hemisphere's strength for the time of day
 global uniform vec4 world_sun_dir;        // xyz toward the sun (or the moon at night), w how far it is up
 
@@ -51,16 +53,19 @@ global uniform vec4 world_sun_dir;        // xyz toward the sun (or the moon at 
 // (see WAY_BANDS), because each instance with instance uniforms takes sixteen slots of a buffer
 // that WebGL holds to 4096, and a carrier group's meshes, lights and bow waves would exhaust it.
 uniform float at_sea = 0.0;
+uniform bool submarine_finish = false;
 // Metres per second through the water, for the bow's spray.
 uniform float hull_speed = 0.0;
 
 varying vec3 v_local;   // model space in metres: +X to the bow, +Y up, +Z to starboard
 varying vec3 v_world;
+varying vec3 v_body_normal;
 varying float v_half_length;
 
 void vertex() {
 	float s = length(MODEL_MATRIX[0].xyz);
 	v_local = VERTEX * s;
+	v_body_normal = NORMAL;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_half_length = 5.0 * s;  // every model is normalised to ten units along its longest axis
 }
@@ -79,7 +84,6 @@ void fragment() {
 	vec3 base = albedo;
 	float rough = roughness;
 	float metal = metallic;
-	float gloss_boost = 0.0;
 	float vertical = 1.0 - smoothstep(0.35, 0.75, abs(nw.y));
 	float side = v_local.x + v_local.z;
 
@@ -103,16 +107,27 @@ void fragment() {
 		float lane = 1.0 - smoothstep(0.0, v_half_length * 0.09, abs(v_local.z));
 		base *= 1.0 - 0.18 * lane * world_noise(vec2(v_local.x * 0.08, v_local.z * 0.6)) * smoothstep(80.0, 120.0, v_half_length);
 	} else if (finish == AIRFRAME) {
-		float panels = max(seam(v_local.x, 1.35, 0.012), seam(v_local.z + v_local.y, 0.95, 0.012));
-		base *= 1.0 - 0.1 * panels;
-		// Counter-shading: the undersides of naval aircraft are painted lighter.
-		base *= mix(1.22, 0.94, smoothstep(-0.6, 0.6, nw.y));
-		// Exhaust soot toward the tail.
-		base *= 1.0 - 0.2 * (1.0 - smoothstep(-0.48, -0.25, v_local.x / max(v_half_length * 2.0, 1.0))) * world_noise(v_local.xz * 2.0);
-	} else if (finish == ANECHOIC) {
-		float tiles = max(seam(v_local.x, 0.62, 0.02), seam(v_local.y + v_local.z, 0.62, 0.02));
-		base = mix(base, base * 1.8 + vec3(0.01), tiles * 0.5);
-		base *= 0.85 + 0.3 * world_noise(v_local.xy * vec2(0.4, 1.2));
+		// The paint and removable panels follow the aircraft through a bank.
+		float upper = smoothstep(-0.55, 0.48, normalize(v_body_normal).y);
+		float across = mix(v_local.y, abs(v_local.z), smoothstep(0.15, 0.8, abs(v_body_normal.y)));
+		vec2 panel = vec2(v_local.x + across * 0.28, across) / vec2(1.42, 0.93);
+		float lines = max(seam(panel.x, 1.0, 0.012), seam(panel.y, 1.0, 0.014));
+		float resolved = 1.0 - smoothstep(0.12, 0.55, max(fwidth(panel.x), fwidth(panel.y)));
+		float repaint = (world_hash(floor(panel + 0.5)) - 0.5) * resolved;
+		base *= mix(1.22, 0.93, upper) * (1.0 + 0.06 * repaint - 0.095 * lines * resolved);
+		base *= 1.0 - 0.13 * (1.0 - smoothstep(-0.48, -0.25, v_local.x / max(v_half_length * 2.0, 1.0))) * world_noise(v_local.xz * 1.4);
+		rough = clamp(rough + 0.10 * repaint, 0.0, 1.0);
+	} else if (finish == ANECHOIC && submarine_finish) {
+		// Stagger the transverse joints. Running the second coordinate around the hull
+		// keeps the courses continuous as the camera travels from the flank to the crown.
+		float around = atan(v_local.y, v_local.z + 0.0001) * max(0.8, v_half_length * 0.082);
+		float course = floor(around / 0.64 + 0.5);
+		vec2 tile = vec2(v_local.x / 0.94 + mod(course, 2.0) * 0.5, around / 0.64);
+		float joints = max(seam(tile.x, 1.0, 0.024), seam(tile.y, 1.0, 0.022));
+		float resolved = 1.0 - smoothstep(0.16, 0.6, max(fwidth(v_local.x / 0.94), fwidth(tile.y)));
+		float tile_value = (world_hash(floor(tile + 0.5)) - 0.5) * resolved;
+		base *= 1.0 + tile_value * 0.17 - joints * 0.22;
+		rough = clamp(rough + 0.12 * tile_value + 0.08 * joints, 0.0, 1.0);
 	} else if (finish == MARKING) {
 		// Sample along the painted face. A deck projection on a vertical hospital hull
 		// stretched each fleck into a full-height stripe, especially on white paint.
@@ -122,12 +137,11 @@ void fragment() {
 		base *= 0.98 + 0.06 * grain;
 	} else if (finish == GROUND) {
 		base *= 0.8 + 0.4 * world_noise(v_local.xz * 0.05) * world_noise(v_local.xz * 0.6 + 5.0);
-	} else if (finish == GLASS) {
-		gloss_boost = 0.8;
 	}
 
 	// Where the hull meets the sea: wet and dark above it, foam lapping along it, spray at the bow.
-	if (at_sea > 0.5) {
+	bool underwater = submarine_finish && CAMERA_POSITION_WORLD.y < -0.4;
+	if (at_sea > 0.5 && !underwater) {
 		float h = v_world.y - world_sea_height(v_world, CAMERA_POSITION_WORLD);
 		float fore = smoothstep(0.55, 0.98, v_local.x / max(v_half_length, 1.0));
 		float speed = clamp(hull_speed / 14.0, 0.0, 1.0);
@@ -169,6 +183,40 @@ void fragment() {
 	float fresnel = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
 	float gloss = (1.0 - rough) * (1.0 - rough);
 	vec3 tint = mix(vec3(1.0), base, metal);
-	float strength = mix(fresnel, 0.6 + 0.4 * fresnel, metal) * (gloss + gloss_boost);
+	float strength = mix(fresnel, 0.6 + 0.4 * fresnel, metal) * gloss;
+	if (finish == GLASS) {
+		// A forward-facing window still picks up some horizon light at normal incidence.
+		strength = mix(0.105, 0.82, pow(1.0 - ndv, 3.5));
+		tint = vec3(0.78, 0.94, 1.0);
+	} else if (finish == CANOPY) {
+		// A curved dielectric presents a dark view into the cockpit head-on. Off-axis
+		// it picks up the bright cloud deck, a thin horizon, then the blue sky overhead.
+		float grazing = pow(1.0 - ndv, 2.3);
+		float bright_band = exp(-abs(r.y - 0.11) * 6.0);
+		float skyward = smoothstep(-0.08, 0.48, r.y);
+		vec3 overhead = mix(world_horizon_color.rgb, world_sky_color.rgb, skyward);
+		seen = mix(world_sea_color.rgb * 0.28, overhead, smoothstep(-0.075, 0.12, r.y));
+		seen *= 0.78 + 0.52 * bright_band;
+		strength = mix(0.22, 0.39, skyward) + 0.48 * grazing;
+		vec3 coating = base / max(max(base.r, base.g), max(base.b, 0.001));
+		tint = mix(mix(vec3(1.0), coating, 0.57), vec3(0.82, 0.94, 1.0), grazing);
+	}
 	EMISSION = lit + seen * tint * strength * world_ambient * 1.25;
+	if (underwater) {
+		// Light enters from above. At increasing depth the moving surface pattern
+		// dies away, while diffuse blue light still describes the sail and shoulders.
+		vec2 light_uv = v_world.xz + world_origin_offset + vec2(v_world.y * 0.42, 0.18 * v_world.y);
+		float broad = world_noise(light_uv * 0.074 + world_swell_time * vec2(0.023, -0.018));
+		float caustic = 1.0 - smoothstep(0.02, 0.125, abs(broad - 0.52));
+		float surface_light = exp(-max(-v_world.y, 0.0) * 0.024);
+		float upper_light = max(dot(nw, normalize(vec3(0.35, 0.88, -0.29))), 0.0);
+		float edge = pow(1.0 - ndv, 2.8);
+		float dome = smoothstep(-0.7, 0.85, nw.y);
+		vec3 water_light = mix(vec3(0.28, 0.45, 0.51), vec3(0.75, 1.03, 1.06), upper_light);
+		ALBEDO = base * vec3(0.26, 0.48, 0.55);
+		EMISSION = base * water_light * (0.64 + upper_light * (0.62 + 0.95 * surface_light * caustic));
+		EMISSION += vec3(0.038, 0.105, 0.132) * (0.25 + dome * 0.75);
+		EMISSION += vec3(0.065, 0.17, 0.19) * (edge * (0.3 + 0.7 * upper_light) + smoothstep(0.1, 0.85, r.y) * upper_light);
+		EMISSION *= mix(0.66, 1.0, world_daylight);
+	}
 }

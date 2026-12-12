@@ -101,6 +101,10 @@ func test_the_chart_layer_is_off_until_asked_for_and_toggles() -> void:
 	assert_true(not map.show_coverage, "a force's overlapping reach does not bury the formation at the start")
 	assert_true(map.toggle_layer("coverage"))
 	assert_true(not map.toggle_layer("coverage"))
+	(Engine.get_main_loop() as SceneTree).root.add_child(map)
+	map.coverage_discs.append(Vector4(1, 2, 3, 0))
+	map._process(0.0)
+	assert_true(map.coverage_discs.is_empty(), "the next visible frame clears previous coverage discs")
 	map.free()
 
 

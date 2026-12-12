@@ -41,6 +41,7 @@ var _layer_view: Array = []
 var _points := PackedVector2Array()
 var _colors := PackedColorArray()
 var _hooked := PackedByteArray()
+var _held := PackedByteArray()  # solid dots have a current observation
 var _view_box := Rect2()
 
 
@@ -296,6 +297,7 @@ func _update_dots(own: Array[Unit]) -> void:
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
 	var hooked := PackedByteArray()
+	var held := PackedByteArray()
 	var pane := Rect2(Vector2.ZERO, size)
 	var projection := _world_to_pane()
 	var tracks: Array = _positioned_tracks() if map != null else []
@@ -303,27 +305,27 @@ func _update_dots(own: Array[Unit]) -> void:
 		var p := projection * t.position
 		if pane.has_point(p):
 			points.append(p)
-			var col := map.track_color(t)
-			if t.status == Track.Status.STALE:
-				col.a = 0.55
-			colors.append(col)
+			colors.append(map.track_color(t))
+			held.append(int(t.status == Track.Status.ACTIVE and not t.reported))
 			hooked.append(int(t == map.selected_track))
 	for u: Unit in own:
 		var p := projection * SubmarineComms.reported_position(u)
 		if pane.has_point(p):
 			points.append(p)
 			colors.append(TacticalMap.COL_FRIENDLY)
+			held.append(int(SubmarineComms.connected(u)))
 			hooked.append(int(map.selected.has(u)))
 	var view := view_rect()
 	if view.has_area():
 		view = Rect2(view.position.round(), view.end.round() - view.position.round())
 	else:
 		view = Rect2()
-	if points == _points and colors == _colors and hooked == _hooked and view == _view_box:
+	if points == _points and colors == _colors and hooked == _hooked and held == _held and view == _view_box:
 		return
 	_points = points
 	_colors = colors
 	_hooked = hooked
+	_held = held
 	_view_box = view
 	queue_redraw()
 
@@ -331,7 +333,10 @@ func _update_dots(own: Array[Unit]) -> void:
 func _draw() -> void:
 	var t0 := Time.get_ticks_usec()
 	for i in _points.size():
-		draw_circle(_points[i], DOT_RADIUS, _colors[i])
+		if _held[i]:
+			draw_circle(_points[i], DOT_RADIUS, _colors[i])
+		else:
+			draw_circle(_points[i], DOT_RADIUS + 0.5, Color(_colors[i], 0.75), false, 1.0, true)
 		if _hooked[i]:
 			draw_arc(_points[i], DOT_RADIUS + 2.5, 0.0, TAU, 16, COL_HOOK, 1.0, true)
 	if _view_box != Rect2():

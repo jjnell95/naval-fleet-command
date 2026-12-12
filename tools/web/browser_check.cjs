@@ -49,7 +49,10 @@ page.on('requestfailed', r => report.console_errors.push('request failed: ' + r.
 page.on('response', r => { if (r.status() >= 400) report.console_errors.push(r.status() + ' ' + r.url()); });
 page.on('console', m => {
   if (m.type() === 'error') report.console_errors.push(m.text());
-  else if (m.type() === 'warning') report.console_warnings += 1;
+  else if (m.type() === 'warning') {
+    report.console_warnings += 1;
+    if (/WebGL: INVALID_OPERATION/.test(m.text())) report.errors.push(m.text());
+  }
 });
 const t0 = Date.now();
 await page.goto(url);
@@ -120,6 +123,14 @@ async function playAndSave(page, report, out) {
   await page.waitForTimeout(5000);
   await page.keyboard.press('Space');
   await shot(page, report, out, 'browser-command.png');
+  // Resizing the observer redraws the coastline masks. Wait for real
+  // frames on both sides of the transition, including on software WebGL.
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press('F10');
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())))));
+    if (i === 0) await shot(page, report, out, 'browser-observer.png');
+  }
   await page.keyboard.press('Control+Shift+S');
   // The engine syncs IDBFS shortly after a file closes.
   await page.waitForTimeout(4000);

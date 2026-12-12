@@ -72,11 +72,57 @@ static func tick(units: Array, dt: float) -> Array:
 				continue
 		if u.fire > 0.0 or u.flooding > 0.0:
 			continue  # every hand is on the fire or the pumps; systems wait
-		for name in Unit.COMPONENTS:
-			var v := u.component(name)
-			if v < REPAIR_CAP:
-				u.components[name] = minf(v + REPAIR_RATE_PER_S * dt, REPAIR_CAP)
+		_repair_systems(u, dt)
 	return events
+
+
+## Each damaged system normally gets one share of repair work. A priority pools those
+## shares until the chosen system reaches the repair cap, then parallel work resumes.
+static func _repair_systems(u: Unit, dt: float) -> void:
+	var priority := u.repair_priority
+	var work := REPAIR_RATE_PER_S * dt
+	if priority != "balanced" and u.component(priority) < REPAIR_CAP:
+		var shares := _repair_shares(u)
+		var needed := REPAIR_CAP - u.component(priority)
+		if work * shares < needed:
+			u.components[priority] = u.component(priority) + work * shares
+			return
+		u.components[priority] = REPAIR_CAP
+		work -= needed / shares
+	for name in Unit.COMPONENTS:
+		var condition := u.component(name)
+		if condition < REPAIR_CAP:
+			u.components[name] = minf(condition + work, REPAIR_CAP)
+
+
+static func _repair_shares(u: Unit) -> int:
+	var count := 0
+	for name in Unit.COMPONENTS:
+		if u.component(name) < REPAIR_CAP:
+			count += 1
+	return count
+
+
+## Forecast the first focused repair and the last system to reach the at-sea cap.
+## Every time is simulation time under current conditions.
+static func repair_forecast(u: Unit, priority: String) -> String:
+	if u.fire > 0.0 or u.flooding > 0.0:
+		return "Estimate paused during fire or flooding."
+	var shares := _repair_shares(u)
+	if shares == 0:
+		return "All systems are at or above the at-sea repair limit."
+	var first := 0.0
+	if priority in Unit.COMPONENTS:
+		first = maxf(REPAIR_CAP - u.component(priority), 0.0) / (shares * REPAIR_RATE_PER_S)
+	var rest := 0.0
+	for name: String in Unit.COMPONENTS:
+		if name != priority:
+			rest = maxf(rest, (REPAIR_CAP - u.component(name)) / REPAIR_RATE_PER_S)
+	var total := "All repairs ~%d min." % ceili((first + rest) / 60.0)
+	if first <= 0.0:
+		return total
+	var balanced := ceili(first * shares / 60.0)
+	return "%s ~%d min (balanced ~%d min). %s" % [priority.capitalize(), ceili(first / 60.0), balanced, total]
 
 
 static func _fight_casualties(u: Unit, units: Array, dt: float, events: Array) -> void:

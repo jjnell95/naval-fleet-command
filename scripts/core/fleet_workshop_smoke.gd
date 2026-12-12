@@ -156,7 +156,7 @@ static func run(main: Main) -> void:
 	await _shot(main, "workshop-editor")
 	editor.closed.emit()
 	await main.get_tree().process_frame
-	checks["closing the editor after a save lands on the saved mission"] = main._menu.visible and main._menu._era == "custom" and main._menu._entries.any(func(e: Dictionary) -> bool: return e["path"] == first_path) and main._menu._mission_title.text != "CREATE YOUR FIRST MISSION"
+	checks["closing the editor after a save lands on the saved mission"] = main._menu.visible and main._menu._era == "custom" and main._menu._entries.any(func(e: Dictionary) -> bool: return e["path"] == first_path) and main._menu._preview.scenario.get("id") == editor.scenario["id"]
 	main._menu._set_era("campaigns")
 	main._menu.refresh(first_path, true)
 	checks["a custom mission played from the Campaigns shelf returns to My Missions"] = main._menu._era == "custom"

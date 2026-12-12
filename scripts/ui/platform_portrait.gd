@@ -6,8 +6,7 @@ var show_captions := true:
 	set(value):
 		show_captions = value
 		refresh()
-var panel: UnitPanel
-var spec_override: PlatformSpec:  # shown instead of the panel's selection (editor palette preview)
+var spec_override: PlatformSpec:
 	set(value):
 		spec_override = value
 		refresh()
@@ -27,11 +26,6 @@ func _ready() -> void:
 	_font = UITheme.body_font()
 
 
-## The selection lives on the panel, which may change it without telling the card.
-func _process(_delta: float) -> void:
-	refresh()
-
-
 ## Asks for a redraw only when the platform shown or the way it is shown has changed. A new size
 ## redraws a Control by itself. Returns whether it asked.
 func refresh() -> bool:
@@ -43,13 +37,8 @@ func refresh() -> bool:
 	return true
 
 
-## The platform on the card: the override, else the panel's first selected unit's.
 func shown_spec() -> PlatformSpec:
-	if spec_override != null:
-		return spec_override
-	if panel != null and not panel._units.is_empty() and panel._units[0] != null:
-		return (panel._units[0] as Unit).spec
-	return null
+	return spec_override
 
 
 func _draw() -> void:

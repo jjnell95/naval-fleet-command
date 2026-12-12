@@ -64,11 +64,61 @@ func test_the_retired_craft_and_stores_are_in_no_catalogue_scenario_or_order() -
 		for id: String in RETIRED_PLATFORMS + RETIRED_STORES:
 			assert_true(not text.contains(id), "%s names %s" % [entry["id"], id])
 	assert_true(not Order.Type.has("ARM_PRISM_GUARD"))
-	assert_eq(Order.Type.size(), Order.Type.DESIGNATE + 1, "the retired order was the last one: no other order changed its number")
 	var unit := Unit.new()
 	assert_true(not ("prism_guard_armed" in unit))
 	assert_true(not ("signal_color" in WeaponSpec.new()))
 	assert_true(not ("draft_m" in PlatformSpec.new()))
+
+
+## A submarine's queued requests are saved with each order's type as a number, so retiring the
+## shield order must not renumber the two orders that were added after it. Its number stays as a
+## placeholder nothing can issue, and a request saved under any of the three numbers keeps its
+## meaning.
+func test_retiring_the_shield_order_leaves_every_saved_order_number_as_it_was() -> void:
+	assert_eq(int(Order.Type.DESIGNATE), 44)
+	assert_eq(int(Order.Type.RETIRED_45), 45, "the retired order's number is held, not reused")
+	assert_eq(int(Order.Type.SET_REPAIR_PRIORITY), 46)
+	assert_eq(int(Order.Type.WITHDRAW_SUB_ORDER), 47)
+	assert_eq(Order.set_repair_priority("sensors").type, Order.Type.SET_REPAIR_PRIORITY)
+	assert_eq(Order.withdraw_sub_order(3).type, Order.Type.WITHDRAW_SUB_ORDER)
+	# Nothing builds the placeholder: every factory on Order returns a live order.
+	for method: Dictionary in (Order as Script).get_script_method_list():
+		assert_true(not str(method["name"]).to_lower().contains("prism"), str(method["name"]))
+	var spec := PlatformSpec.new()
+	spec.short_name = "SSN Test"
+	spec.domain = "subsurface"
+	spec.max_speed_kn = 30.0
+	spec.max_depth_m = 400.0
+	spec.health = 100.0
+	var boat := Unit.new()
+	boat.spec = spec
+	boat.faction = "BLUE"
+	boat.callsign = "Boat"
+	boat.health = 100.0
+	boat.depth_m = 150.0
+	boat.comms_enabled = true
+	# As a save made before this build wrote them: the bare numbers, no ticket and no label.
+	boat.comms_pending.append({"type": 46, "repair_priority": "propulsion", "designation": "", "origin": "player"})
+	boat.comms_pending.append({"type": 45, "designation": "", "origin": "player"})
+	var orders := SubmarineComms.take_pending(boat)
+	assert_eq(orders.size(), 2)
+	assert_eq(orders[0].type, Order.Type.SET_REPAIR_PRIORITY, "a queued repair priority is still a repair priority")
+	assert_eq(orders[0].repair_priority, "propulsion")
+	assert_eq(orders[0].describe(), "REPAIR PRIORITY PROPULSION")
+	assert_eq(orders[1].type, Order.Type.RETIRED_45)
+	assert_eq(orders[1].describe(), "UNKNOWN")
+	assert_true(UnitManager.can_accept_order(boat, orders[0]))
+	assert_true(not UnitManager.can_accept_order(boat, orders[1]), "a queued shield order is declined on delivery")
+	# The boat comes up to listen: the repair priority is delivered and the retired order refused,
+	# without an error and without touching the boat.
+	var um := UnitManager.new()
+	_root().add_child(um)
+	um.add_unit(boat)
+	boat.depth_m = SubmarineComms.DEPTH_M
+	um._deliver_submarine_orders(boat, orders)
+	assert_eq(boat.repair_priority, "propulsion")
+	assert_eq(boat.comms_note, "1 orders delivered · 1 no longer executable")
+	um.free()
 
 
 func test_a_saved_engagement_that_carries_the_shield_flag_loads_and_plays_on() -> void:

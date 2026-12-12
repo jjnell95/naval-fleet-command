@@ -45,6 +45,51 @@ def foil(m, stations, name="wing", material="airframe", side=1):
     return m.add(name, verts, faces, material, smooth=48)
 
 
+def wing_panel(m, stations, corners, side, material, name):
+    """Paint a convex marking in span/chord coordinates, following the upper airfoil."""
+    rows = np.asarray(stations)
+    section_u = [0, .06, .22, .48, .78, 1]
+    section_h = [0, .32, .50, .39, .19, .01]
+    n = 5
+    points, faces = [], []
+    corners = np.asarray(corners)
+    for v in np.linspace(0, 1, n):
+        for u in np.linspace(0, 1, n):
+            span, chord = ((1-u)*(1-v)*corners[0] + u*(1-v)*corners[1]
+                           + u*v*corners[2] + (1-u)*v*corners[3])
+            le, width, z, thick = [np.interp(span, rows[:, 0], rows[:, i]) for i in range(1, 5)]
+            points.append((le - chord * width, side * span,
+                           z + thick * np.interp(chord, section_u, section_h) + .009))
+    for j in range(n - 1):
+        for i in range(n - 1):
+            k = j*n+i
+            face = [k, k+1, k+n+1, k+n]
+            a, b, c = (np.asarray(points[idx]) for idx in face[:3])
+            faces.append(face if np.cross(b-a, c-a)[2] >= 0 else list(reversed(face)))
+    return m.add(name, points, faces, material, smooth=80)
+
+
+def landing_leg(m, hinge, axle, radius, nose=False):
+    """A hinged oleo, fork, wheel and recessed hub, authored in the down position."""
+    mark = m.mark()
+    upper, lower = np.asarray(hinge), np.asarray(axle)
+    delta = upper - lower
+    side = 1 if axle[1] >= 0 else -1
+    offset = np.array((0, side * radius * .33, 0))
+    knee = lower + delta * .27 + offset
+    m.rod(upper, lower + delta * .48 + offset * .6, radius * .22, "oleo sleeve", "titanium", 12)
+    m.rod(lower + delta * .56 + offset * .6, knee, radius * .14, "oleo ram", "titanium", 12)
+    m.rod(knee, lower + offset, radius * .15, "wheel fork", "titanium", 12)
+    # A revolved tyre section gives the sidewall a shoulder and a central hub recess.
+    profile = [(-.32, .47), (-.33, .69), (-.23, .93), (-.10, 1),
+               (.10, 1), (.23, .93), (.33, .69), (.32, .47)]
+    tyre = m.revolve([(width * radius, r * radius) for width, r in profile], 24, "tyre", "rubber")
+    tyre.rotate((0, 0, 1), math.pi / 2).translate(axle)
+    x, y, z = axle
+    m.cylinder(x, z, y - radius*.34, y + radius*.34, radius*.47, 18, "wheel hub", "y", m="titanium")
+    m.add_pivot("LandingGearPivotNose" if nose else "LandingGearPivotMain", hinge, m.since(mark))
+
+
 def duct(m, x0, x1, radius, thickness, y=0, z=0, material="titanium", name="nozzle"):
     """Open annular duct with a visible inner wall; never a capped solid cylinder."""
     n = 32
@@ -97,8 +142,10 @@ def jet_body(m, L, width=.046, height=.043, broad=.075, material="airframe", blu
                 (.50, .001, .001, -.006)]
     if blunt:
         sections[-3] = (.40, width * .85, height * .52, -.002)
-    p = loft(m, [(x * L, y * L, z * L, c * L) for x, y, z, c in sections], "fuselage", material)
+    metres = [(x * L, y * L, z * L, c * L) for x, y, z, c in sections]
+    p = loft(m, metres, "fuselage", material)
     p.face_materials = ["array_face" if p.verts[list(f), 0].mean() > L * .325 else material for f in p.faces]
+    return metres
 
 
 def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
@@ -106,7 +153,7 @@ def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
     tomcat, flanker = kind == "tomcat", kind == "flanker"
     span = 17.0 if tomcat else (14.7 if flanker else 13.62)
     body_mat = "airframe_blue" if flanker else "airframe"
-    jet_body(m, L, broad=.085 if tomcat or flanker else .065, material=body_mat)
+    body = jet_body(m, L, broad=.085 if tomcat or flanker else .065, material=body_mat)
     for s in (-1, 1):
         if tomcat:
             foil(m, [(.5, L * .25, L * .52, 0, .7), (L * .16, L * .07, L * .31, 0, .32)], "glove", body_mat, s)
@@ -124,6 +171,31 @@ def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
         m.fin(-L * .23, L * .22, L * .075, L * .16, L * .14,
               y=s * L * (.095 if tomcat or flanker else .065), cant=-s * (.08 if tomcat or flanker else .35),
               thickness=L * .007, z0=L * .014, m=body_mat)
+        if tomcat:
+            # A pair of swept flashes follows the outer face of each canted fin.
+            fin_y = s*L*.095
+            for bottom, height, paint in ((.48,.044,"marking_white"),(.53,.30,"insignia_blue"),
+                                          (.835,.087,"marking_yellow")):
+                corners = []
+                for z, u in [(bottom,.08),(bottom,.90),(bottom+height,.90),(bottom+height,.08)]:
+                    leading = -L*(.23+.14*z)
+                    chord = L*(.22*(1-z)+.075*z)
+                    corners.append((leading-chord*u, L*(.014+.16*z)))
+                flash = m.vplate(corners, -L*.00358, L*.00358, "fin flash", paint)
+                flash.rotate((1,0,0), -s*.08, (0,0,L*.014)).translate((0,fin_y,0))
+            # A dark antiglare eyebrow narrows from the windscreen onto the radome.
+            body_panel(m, L, body, [(.285,0),(.455,0),(.416,16),(.310,34)], s,
+                       "airframe_blue", "antiglare panel")
+            wing_panel(m, wing, [(4.58,.24),(5.18,.24),(5.37,.30),(4.74,.30)],
+                       s, "airframe_blue", "recognition bar")
+            wing_panel(m, wing, [(4.54,.336),(5.35,.336),(5.46,.382),(4.67,.382)],
+                       s, "airframe_blue", "recognition bar")
+            tip = span*.5
+            wing_panel(m, wing, [(tip-.52,.03),(tip-.035,.03),(tip-.035,.92),(tip-.52,.88)],
+                       s, "airframe_blue", "tip panel")
+            wing_panel(m, wing, [(L*.18,.15),(tip-.64,.15),(tip-.68,.163),(L*.18,.163)],
+                       s, "airframe_light", "leading panel seam")
+            landing_leg(m, (L*.004,s*L*.091,-.56), (-.36,s*L*.114,-1.98), .41)
         jet_engine(m, L, s * L * (.078 if tomcat or flanker else .039), -L * .021, L * .033)
         if canards:
             foil(m, [(L * .035, L * .26, L * .105, .30, .14),
@@ -139,6 +211,13 @@ def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
     intake(m, L, .075 if tomcat else .06, L * (.083 if tomcat or flanker else .062),
            -L * .024, L * .052, L * .055)
     cockpit(m, L, x=.22, length=.245 if twin or tomcat else .19, twin=twin or tomcat)
+    if tomcat:
+        landing_leg(m, (L*.255, 0, -.51), (L*.242, 0, -2.08), .31, nose=True)
+        for s in (-1, 1):
+            # Longitudinal walkways lie over the inner shoulder of the two engine fairings.
+            for x in (-.18,-.10,-.02):
+                m.ellipsoid(L*x, s*L*.073, L*.012, L*.034, .21, .037, 20, 6,
+                            "shoulder walkway", "airframe_blue")
     if flanker:
         m.fuselage(L * .14, L * .019, nose=.15, tail=.25, segs=20,
                    name="tail_stinger", m=body_mat).translate((-L * .44, 0, -.10))
@@ -218,12 +297,12 @@ def falcon(m, spec, f2=False):
     cockpit(m, L, x=.25, length=.23, width=.074, base=.044, height=.047)
 
 
-def glazed_panel(m, L, body_sections, corners, side):
-    """Inset framed panes conform to the curved body instead of sitting above the nose."""
+def body_panel(m, L, body_sections, corners, side, material, name, samples=7):
+    """Tessellate a thin panel against the loft to follow curved glazing or conformal paint."""
     sections = np.asarray(body_sections)
     # Tessellate the curved patch: a single flat quad cuts through the loft.
     points, faces = [], []
-    n = 7
+    n = samples
     corners = np.asarray(corners)
     for inset in (-.012, .025):
         for v in np.linspace(0, 1, n):
@@ -246,7 +325,11 @@ def glazed_panel(m, L, body_sections, corners, side):
     perimeter += [i * n for i in range(n - 2, 0, -1)]
     for a, b in zip(perimeter, perimeter[1:] + perimeter[:1]):
         faces.append((a, b, b + n * n, a + n * n))
-    m.add("cockpit_windows", points, faces, "glazing", smooth=65)
+    return m.add(name, points, faces, material, smooth=65)
+
+
+def glazed_panel(m, L, body_sections, corners, side):
+    return body_panel(m, L, body_sections, corners, side, "glazing", "cockpit_windows")
 
 
 def patrol(m, spec, kind="poseidon", advanced=False):
@@ -365,8 +448,14 @@ def seahawk_romeo(m, spec):
         (.272, 1.08, 1.06, .00), (.312, .86, .66, -.23), (.347, .53, .37, -.33),
         (.364, .12, .14, -.35)]]
     loft(m, body, "cabin", skin)
-    loft(m, [(-L*.44, .19, .19, .99), (-L*.33, .32, .30, .86),
-             (-L*.21, .45, .41, .59), (-L*.13, .63, .60, .35)], "tail_boom", skin, 20)
+    boom = [(-L*.44, .19, .19, .99), (-L*.33, .32, .30, .86),
+            (-L*.21, .45, .41, .59), (-L*.13, .63, .60, .35)]
+    loft(m, boom, "tail boom", skin, 28)
+    for side in (-1, 1):
+        for x, width, paint in ((-.336,.006,"airframe_light"),(-.329,.032,"rescue_orange"),
+                                (-.296,.006,"airframe_light")):
+            body_panel(m, L, boom, [(x,0),(x+width,0),(x+width,180),(x,180)],
+                       side, paint, "rescue band", samples=12)
     loft(m, [(-2.28, .30, .21, 1.01), (-1.71, .68, .43, 1.15),
              (1.85, .72, .45, 1.23), (2.96, .49, .26, 1.13)], "rotor_fairing", skin, 20)
     for side in (-1, 1):
@@ -389,18 +478,49 @@ def seahawk_romeo(m, spec):
                    "main_wheel", "y", m="rubber")
         m.cylinder(wheel_x-.17, -1.16, side*1.55-.13, side*1.55+.13, .14, 14,
                    "wheel_hub", "y", m=skin)
+        body_panel(m, L, body, [(-.148,94),(.188,96),(.153,105),(-.156,100)],
+                     side, "airframe_blue", "cabin stripe")
+        for x in (-.033, .070, .154):
+            body_panel(m, L, body, [(x,84),(x+.0019,84),(x+.0019,124),(x,124)],
+                         side, "airframe_blue", "door joint", samples=4)
+        for x in (.040, .128):
+            m.cbox(L*x, side*1.32, .01, .24,.04,.055, "door latch", "titanium")
+        m.rod((-.46,side*1.19,-.70), (1.83,side*1.19,-.70), .042, "boarding step", "titanium", 10)
     # Naval tailwheel is forward of the stabilator, below the joint of the cabin and tail.
     m.rod((-L*.152, 0, -.21), (-L*.166, 0, -.93), .105, "tail_gear", "titanium", 10)
     for y in (-.135, .135):
         m.cylinder(-L*.166, -.96, y-.083, y+.083, .24, 18, "tail_wheel", "y", m="rubber")
     m.ellipsoid(2.72, 0, -1.12, 1.02, .69, .33, 24, 8, "belly_fairing", skin)
     m.fin(-L*.40, 1.04, .62, 2.13, .47, z0=.83, thickness=.28, m=skin)
+    # Original rescue detachment tail flashes, repeated on both sides of the fin.
+    for z, width, paint in ((1.61,.11,"airframe_light"),(1.75,.51,"rescue_orange")):
+        corners = []
+        for h, u in ((z,.07),(z,.95),(z+width,.95),(z+width,.07)):
+            t = (h-.83)/2.13
+            corners.append((-L*.40 - .47*t - u*(1.04*(1-t)+.62*t), h))
+        m.vplate(corners,-.146,.146,"tail flash",paint)
+    tail_center = (-L*.429, -.28, 2.68)
     mark = m.mark()
-    m.tail_rotor(-L*.429, -.28, 2.68, 1.68, 4)
-    for part in m.since(mark):
-        part.rotate((1, 0, 0), math.radians(-16), (-L*.429, -.28, 2.68))
-    m.cylinder(L*.049, 0, 1.40, 2.48, .17, 16, "rotor_mast", m="titanium")
-    m.rotor(L*.049, 0, 2.48, 8.17, 4, .47, .28)
+    for i in range(4):
+        rows = [(.12,.095,.17,0,.06),(.34,.12,.25,0,.058),(1.35,.15,.26,0,.044),
+                (1.47,.15,.26,0,.041),(1.68,.12,.19,0,.032)]
+        for subset, paint in ((rows[:3],"rubber"),(rows[2:4],"marking_white"),(rows[3:],"rescue_orange")):
+            blade = foil(m, subset, "tail blade", paint)
+            blade.rotate((0,0,1),i*math.pi/2+.35).rotate((1,0,0), math.radians(74)).translate(tail_center)
+    m.add_pivot("TailRotorPivot", tail_center, m.since(mark))
+    center = (L*.049, 0, 2.48)
+    m.cylinder(center[0],0,1.40,center[2],.17,20,"rotor mast",m="titanium")
+    mark = m.mark()
+    m.ellipsoid(*center,.45,.45,.17,24,8,"articulated head","titanium")
+    for i in range(4):
+        rows = [(.24,.10,.18,0,.10), (.64,.13,.24,.04,.13),(1.01,.20,.47,.08,.10),
+                (5.78,.23,.48,.09,.081),(7.66,.20,.46,.06,.063),
+                (7.87,.13,.42,.04,.051),(8.17,-.07,.29,.025,.036)]
+        for subset, paint in ((rows[:3],"titanium"),(rows[2:5],"rubber"),(rows[4:6],"airframe_light"),
+                              (rows[5:],"rubber")):
+            blade = foil(m, subset, "swept rotor blade", paint)
+            blade.rotate((0,0,1),i*math.pi/2+.28).translate(center)
+    m.add_pivot("MainRotorPivot", center, m.since(mark))
 
 
 # Hull beam, sail centre/length/height (fractions of L or radius), plane location,
@@ -422,24 +542,7 @@ SUBS = {
 }
 
 
-def submarine(m, spec):
-    sid, L = spec["id"], spec["length_m"]
-    beam, sx, sl, sh, planes, tail, propulsor = SUBS[sid]
-    R = beam / 2
-    diesel = any(k in sid for k in ("kilo", "gotland", "type039", "taigei", "ghadir"))
-    # A tangent-rounded sonar bow and tapered afterbody, not a spindle with a pointed bow.
-    stations = [(-.485, .13), (-.46, .21), (-.42, .43), (-.36, .72),
-                (-.28, .94), (-.19, 1), (.20, 1), (.30, 1), (.36, .97),
-                (.41, .88), (.45, .72), (.48, .46), (.497, .17), (.5, .005)]
-    hull = loft(m, [(x * L, r * R, r * R * (1.04 if diesel else 1), 0) for x, r in stations],
-                "outer_hull", "rubber", 48)
-    # Subtle bow-cap boundary in the same dark family, never a bright metal ring.
-    hull.face_materials = ["boot_topping" if hull.verts[list(f), 0].mean() > L * .39 else "rubber" for f in hull.faces]
-    if diesel or sid == "rn_ssn_astute":
-        # Faired casing merges into the circular pressure-hull envelope.
-        loft(m, [(-L * .32, .08, .05, R * .90), (-L * .22, R * .42, R * .14, R * .93),
-                 (L * .25, R * .40, R * .14, R * .93), (L * .38, .06, .04, R * .92)],
-             "upper_casing", "rubber", 24)
+def submarine_sail(m, L, R, sx, sl, sh):
     # Loft the sail vertically with an oval plan and a smaller rounded crown.
     n = 32
     verts = []
@@ -454,6 +557,107 @@ def submarine(m, spec):
               (i + 1) * n + j) for i in range(3) for j in range(n)]
     faces.extend([tuple(range(n - 1, -1, -1)), tuple(range(3 * n, 4 * n))])
     m.add("sail", verts, faces, "rubber", smooth=60)
+
+
+def virginia_finish(m, L, R, stations, sx, sl, sh):
+    """Faired sail, rounded flat crown, nonskid paths and flush deck furniture."""
+    top = R * (1 + sh)
+    n = 48
+    # The sail foot flares into the casing. Its forward face stands nearly upright
+    # while the longer after end tapers into a narrow fairing.
+    sections = [(R*.86, .00, 1.20, 1.72), (R*.998, -.001, 1.15, 1.34),
+                (R*1.11, .002, 1.025, 1.04), (R*1.35, .002, .99, 1),
+                (top-R*.14, .003, .94, .99), (top-R*.045, .003, .915, .94),
+                (top, .003, .885, .81)]
+    points = []
+    for z, shift, length, width in sections:
+        for a in np.linspace(0, math.tau, n, endpoint=False):
+            f = (math.cos(a) + 1)*.5
+            # Full forward shoulder and pinched trailing edge, as seen in plan.
+            y = math.copysign(abs(math.sin(a))**.65, math.sin(a)) * (.47+.60*f)
+            points.append((L*(sx+shift) + L*sl*length*(f-.5), R*.33*width*y, z))
+    faces = [(n*i+j, n*i+(j+1)%n, n*(i+1)+(j+1)%n, n*(i+1)+j)
+             for i in range(len(sections)-1) for j in range(n)]
+    last = (len(sections)-1)*n
+    faces.extend([tuple(reversed(range(n))), tuple(range(last, last+n))])
+    sail = m.add("faired sail", points, faces, "submarine_coating", smooth=55)
+    sail.face_materials = ["submarine_coating"]*(len(faces)-1) + ["sub_walkway"]
+    # A beveled coaming surrounds a dark, closed bridge lid on the sail crown.
+    x = L*(sx+.030)
+    m.ellipsoid(x, 0, top+.025, 1.18, .63, .17, 32, 8, "bridge coaming", "sub_walkway")
+    m.ellipsoid(x, 0, top+.125, .92, .43, .089, 28, 8, "closed bridge lid", "boot_topping")
+
+    # Paint follows the curved hull, even on the taper aft. The deck remains flush.
+    hull = [(x*L, r*R, r*R, 0) for x,r in stations]
+    # Include every intersected hull ring so the long strip cannot cut through a change in taper.
+    deck_ends = [-.32, -.23, .27, .345]
+    span_at = [5, 13, 13, 7]
+    rings = sorted(set(deck_ends + [x for x, _ in stations if deck_ends[0] < x < deck_ends[-1]]))
+    fractions, radii = zip(*stations)
+    deck_vertices, deck_faces = [], []
+    columns = 9
+    for row, x in enumerate(rings):
+        radius = R * np.interp(x, fractions, radii) + .035
+        width = math.radians(np.interp(x, deck_ends, span_at))
+        for angle in np.linspace(-width, width, columns):
+            deck_vertices.append((x*L, radius*math.sin(angle), radius*math.cos(angle)))
+        if row:
+            for j in range(columns-1):
+                k = (row-1)*columns + j
+                deck_faces.append((k, k+columns, k+columns+1, k+1))
+    m.add("dorsal nonskid", deck_vertices, deck_faces, "sub_walkway", smooth=65)
+    for side in (-1, 1):
+        for x in (-.223, -.15, -.07, .004, .244, .276):
+            body_panel(m, L, hull, [(x,13.5),(x+.020,13.5),(x+.020,14.35),(x,14.35)],
+                         side, "sub_stencil", "deck edge dash", samples=2)
+        # Recessed scuppers punctuate the otherwise continuous upper casing, just aft of the sail.
+        for x in (-.253,-.239,-.225,-.211,-.022,-.008,.006):
+            body_panel(m,L,hull,[(x,47),(x+.009,47),(x+.009,49),(x,49)],side,
+                       "boot_topping","casing drain",samples=2)
+        # Two groups of subdued, alternating short and long waterline marks.
+        for x in (-.265, .329):
+            for i in range(6):
+                angle = 43+4.0*i
+                width = .0048 if i % 2 == 0 else .0028
+                body_panel(m, L, hull, [(x,angle),(x+width,angle),(x+width,angle+1),(x,angle+1)],
+                             side, "sub_stencil", "draft marks", samples=2)
+
+    for x in (-L*.21,-L*.075,L*.27):
+        m.cylinder(x, 0, R+.01, R+.071, .78, 28, "hatch rim", m="boot_topping")
+        m.cylinder(x, 0, R+.069, R+.11, .64, 28, "closed deck hatch", m="sub_walkway")
+        m.cbox(x-.26, 0, R+.118, .11, .49, .05, "hatch hinge", "boot_topping")
+    for x in (-L*.167, -L*.035, L*.241):
+        for y in (-.54,.54):
+            m.cbox(x, y, R+.037, .68, .23, .079, "deck fitting", "boot_topping")
+
+
+def submarine(m, spec):
+    sid, L = spec["id"], spec["length_m"]
+    beam, sx, sl, sh, planes, tail, propulsor = SUBS[sid]
+    R = beam / 2
+    diesel = any(k in sid for k in ("kilo", "gotland", "type039", "taigei", "ghadir"))
+    # A tangent-rounded sonar bow and tapered afterbody, not a spindle with a pointed bow.
+    stations = [(-.485, .13), (-.46, .21), (-.42, .43), (-.36, .72),
+                (-.28, .94), (-.19, 1), (.20, 1), (.30, 1), (.36, .97),
+                (.41, .88), (.45, .72), (.48, .46), (.497, .17), (.5, .005)]
+    hull = loft(m, [(x * L, r * R, r * R * (1.04 if diesel else 1), 0) for x, r in stations],
+                "outer_hull", "rubber", 48)
+    # Subtle bow-cap boundary in the same dark family, never a bright metal ring.
+    hull.face_materials = ["boot_topping" if hull.verts[list(f), 0].mean() > L * .39 else "rubber" for f in hull.faces]
+    if sid == "usn_ssn_virginia":
+        # Darker immersion finish follows the rounded bilge below the surfaced waterline.
+        for i, face in enumerate(hull.faces):
+            if hull.verts[list(face), 2].mean() < -.21 * R:
+                hull.face_materials[i] = "boot_topping"
+    if diesel or sid == "rn_ssn_astute":
+        # Faired casing merges into the circular pressure-hull envelope.
+        loft(m, [(-L * .32, .08, .05, R * .90), (-L * .22, R * .42, R * .14, R * .93),
+                 (L * .25, R * .40, R * .14, R * .93), (L * .38, .06, .04, R * .92)],
+             "upper_casing", "rubber", 24)
+    if sid == "usn_ssn_virginia":
+        virginia_finish(m, L, R, stations, sx, sl, sh)
+    else:
+        submarine_sail(m, L, R, sx, sl, sh)
     for a in ([math.pi / 4 + i * math.pi / 2 for i in range(4)] if tail == "x" else
               [i * math.pi / 2 for i in range(4)]):
         foil(m, [(R * .20, -L * .36, L * .10, 0, R * .13),

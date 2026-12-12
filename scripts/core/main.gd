@@ -271,12 +271,18 @@ func _ready() -> void:
 	simulation.aviation_manager.aircraft_launched.connect(func(a: Unit, parent: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			_stats["sorties"] = int(_stats.get("sorties", 0)) + 1
+			_air_operations.record_flight(a, "Departure", parent.callsign if parent != null else "Off-map base")
 			radio.flash("Airborne from %s" % (parent.callsign if parent != null else "base"), "good", a)
 			SoundFx.play("click")
 		Debug.event("[Air] %s launched" % a.callsign))
-	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, _p: Unit) -> void:
+	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, base: Unit) -> void:
 		if a.faction == simulation.player_faction:
-			radio.flash("Recovered", "info", a))
+			_air_operations.record_flight(a, "Landing", base.callsign)
+			radio.flash("Recovered aboard %s" % base.callsign, "info", a))
+	simulation.aviation_manager.recovery_requested.connect(func(a: Unit, base: Unit) -> void:
+		_air_operations.record_flight(a, "Return", base.callsign if base != null else "Off-map base"))
+	simulation.air_mission_manager.relief_requested.connect(func(m: AirMission, a: Unit) -> void:
+		_air_operations.record_flight(a, "Relief requested", m.label()))
 	simulation.aviation_manager.aircraft_bingo.connect(func(a: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			# A mission's airframe going home at bingo is the routine of a standing air task, and
@@ -314,6 +320,7 @@ func _ready() -> void:
 			voice.say("order_refused", parent))
 	simulation.mission_manager.mission_ended.connect(_on_mission_ended)
 	simulation.mission_manager.objective_completed.connect(func(o: MissionObjective, is_loss: bool) -> void:
+		_report.mark_replay_event(("Objective failed · " if is_loss else "Objective complete · ") + o.text)
 		if not is_loss:
 			radio.flash("OBJECTIVE COMPLETE — %s" % o.text, "good")
 			if _sailing != null and _sailing.requests_pause(o):
@@ -781,6 +788,7 @@ func _capture_presentation() -> Dictionary:
 	return {
 		"journal": radio.journal.duplicate(),
 		"journal_omitted": radio.journal_omitted,
+		"flight_history": _air_operations.flight_history.duplicate(true),
 		"chart_labels": map.chart_marks.duplicate(),
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),
@@ -813,6 +821,7 @@ func _restore_presentation(d: Dictionary) -> void:
 	var by_id := {}
 	for u in simulation.unit_manager.units:
 		by_id[u.id] = u
+	_air_operations.restore_flight_history(d.get("flight_history", []))
 	radio.journal.assign(d.get("journal", []))
 	radio.journal_omitted = int(d.get("journal_omitted", 0))
 	radio.history.assign(d.get("history", []))
@@ -1115,6 +1124,14 @@ func _build_screens() -> void:
 		_close_air_operations()
 		map.select_units([a])
 		_show_chart_location(SubmarineComms.reported_position(a)))
+	_air_operations.flight_reported.connect(func(report: Dictionary) -> void:
+		_report.mark_replay_event("%s · %s · %s" % [report.callsign, report.event, report.detail], report.position, true))
+	_air_operations.flight_follow_requested.connect(func(a: Unit) -> void:
+		_close_air_operations()
+		_world_view.follow_aircraft(a))
+	_air_operations.flight_report_located.connect(func(pos: Vector2) -> void:
+		_close_air_operations()
+		_show_chart_location(pos))
 	add_child(_air_operations)
 	_air_operations.hide()
 	_key_help = KeyCommands.new()
@@ -1501,10 +1518,11 @@ func _issue_sailing_order(ship: Unit, order: Order) -> void:
 ## left it, and the dialog comes back with the pick (or without, on a right-click or Escape).
 func _begin_air_pick(contact: bool) -> void:
 	var context := _air_operations.pick_context()
-	_air_picking = true
 	_air_operations.hide()
 	_set_background_input_enabled(true)
+	# set_pick_mode cancels the previous pick synchronously. Claim the new pick afterwards.
 	map.set_pick_mode(contact, str(context["prompt"]), context["origin"], float(context["radius_nm"]))
+	_air_picking = true
 	map.grab_focus()
 	radio.advise(str(context["prompt"]) + ". Right-click or Escape returns to Air Operations.")
 
@@ -1551,15 +1569,20 @@ func _return_selected_aircraft() -> void:
 	radio.flash("%d aircraft returning to deck" % sent, "info", flying[0] if sent == 1 else null)
 
 
+## Switching tools releases the board's pause. Cancelling a pick still returns to the board.
+func _leave_air_pick_for_tool() -> void:
+	if _air_picking:
+		_air_picking = false
+		_close_air_operations()
+
+
 func _begin_quick_air_pick(base: Unit, kind: int) -> void:
 	if base == null or not base.alive:
 		return
-	# Cancel the old pick before assigning the replacement. The cancellation signal
-	# clears the pending mission synchronously.
-	map.cancel_interaction_mode()
-	_quick_air = {"base": base, "mission": kind}
+	_leave_air_pick_for_tool()
 	var prompt := "Click the %s station" % AirMission.KIND_LABELS[kind].to_lower()
 	map.set_pick_mode(false, prompt, base.position, float(AirMissionManager.QUICK_RADIUS_NM[kind]))
+	_quick_air = {"base": base, "mission": kind}
 	map.grab_focus()
 	radio.advise(prompt + ". Right-click or Escape cancels.")
 
@@ -1882,6 +1905,7 @@ func _run_palette_action(id: String) -> void:
 		"chart_zoom_in", "chart_zoom_out":
 			map.zoom_at(map.size * 0.5, TacticalMap.ZOOM_STEP if id == "chart_zoom_in" else 1.0 / TacticalMap.ZOOM_STEP)
 		"chart_mark":
+			_leave_air_pick_for_tool()
 			if _has_visible_modal():
 				return
 			if _world_full:
@@ -1919,9 +1943,11 @@ func _run_palette_action(id: String) -> void:
 		"battle_assessment":
 			_toggle_boards(StatusBoards.BOARD_ASSESSMENT)
 		"plot_move":
+			_leave_air_pick_for_tool()
 			map.set_move_mode(map.interaction_mode != TacticalMap.InteractionMode.MOVE)
 			map.grab_focus()
 		"plot_patrol":
+			_leave_air_pick_for_tool()
 			map.set_patrol_mode(map.interaction_mode != TacticalMap.InteractionMode.PATROL)
 			map.grab_focus()
 		"return_to_station":
@@ -3138,6 +3164,10 @@ func _on_mission_ended(result: String, summary: String) -> void:
 	var mm := simulation.mission_manager
 	var objectives: Array = []
 	objectives.append_array(mm.victory_objectives)
+	if result != "VICTORY":
+		for objective: MissionObjective in mm.victory_objectives:
+			if not objective.complete and not objective.optional:
+				_report.mark_replay_event("Open at mission end · " + objective.text)
 	radio.flash(result, "good" if result == "VICTORY" else "alert")
 	voice.say("mission_won" if result == "VICTORY" else "mission_lost")
 	var assessment := mm.assessment()

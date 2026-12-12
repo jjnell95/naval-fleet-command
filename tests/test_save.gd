@@ -484,6 +484,7 @@ func test_failed_replacement_and_interrupted_publish_preserve_the_previous_save(
 	var surviving := SaveGame.slot_path(SaveGame.QUICKSAVE)
 	assert_true(FileAccess.file_exists(surviving), "the quickload shortcut can still find the slot")
 	assert_eq(SaveGame.read(path).get("payload"), first)
+	assert_eq(SaveGame.read_header(path).get("label"), "first")
 	var listed := SaveGame.list_saves()
 	assert_eq(listed.size(), 1)
 	if not listed.is_empty():
@@ -767,6 +768,20 @@ func test_dipping_sonar_saves_continue_exactly_in_each_handling_phase() -> void:
 		SimClock.advance(97.75)
 		assert_eq(_bytes(), expected, "whole simulation continues identically from sonar phase %d" % phase)
 		_free()
+
+
+func test_repair_priority_survives_reload_and_defaults_in_an_older_save() -> void:
+	_fresh(PASSAGE, 31)
+	var u := _unit("HNoMS Roald Amundsen (F 311)")
+	assert_true(_sim.unit_manager.issue_order(u, Order.set_repair_priority("sensors")))
+	var saved := SimSnapshot.capture(_sim)
+	assert_eq(_sim.restore_snapshot(saved), "")
+	assert_eq(_unit("HNoMS Roald Amundsen (F 311)").repair_priority, "sensors")
+	for record: Dictionary in saved["units"]:
+		record.erase("repair_priority")
+	assert_eq(_sim.restore_snapshot(saved), "")
+	assert_eq(_unit("HNoMS Roald Amundsen (F 311)").repair_priority, "balanced")
+	_free()
 
 
 func test_older_save_without_dipping_fields_defaults_to_stowed() -> void:

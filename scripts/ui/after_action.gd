@@ -128,6 +128,10 @@ func _ready() -> void:
 	columns.add_child(UITheme.hairline(true))
 	_timeline = _report_text("Observed event timeline", "What your force saw and did, latest last. Use arrow keys, Page Up, or Page Down while focused.")
 	columns.add_child(_timeline)
+	_timeline.meta_clicked.connect(func(meta: Variant) -> void:
+		var key := str(meta)
+		if key.begins_with("replay_") and key.trim_prefix("replay_").is_valid_int():
+			_open_replay(key.trim_prefix("replay_").to_int()))
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	v.add_child(buttons)
@@ -180,7 +184,12 @@ func _record_tick(_dt: float) -> void:
 	_record.capture(_chart, SimClock.sim_time, _radio)
 
 
-func _open_replay() -> void:
+func mark_replay_event(label: String, position := Vector2.INF, flight := false) -> void:
+	if _chart != null and SimClock.tick.is_connected(_record_tick):
+		_record.add_event(SimClock.sim_time, label, position, flight)
+
+
+func _open_replay(event_index := -1) -> void:
 	if _replay.disabled or _playback != null:
 		return
 	_report_page.hide()
@@ -188,6 +197,8 @@ func _open_replay() -> void:
 	add_child(_playback)
 	_playback.closed.connect(back_to_report)
 	_playback.open(_record, _chart.simulation)
+	if event_index >= 0:
+		_playback.show_event(event_index)
 
 
 func back_to_report() -> bool:
@@ -342,6 +353,11 @@ func show_report(result: String, summary: String, stats: Dictionary, objectives:
 	record.append("Hits taken  %d · Hits scored  %d" % [stats.get("hits_taken", 0), stats.get("hits_scored", 0)])
 	record.append("[color=%s]%s[/color]" % [UITheme.HEX_INK_DIM, "No enemy units destroyed" if kills.is_empty() else "Destroyed: " + _safe(", ".join(kills))])
 	record.append("[color=%s]Contacts held %d  ·  classified hostile %d  ·  aircraft sorties %d[/color]" % [UITheme.HEX_INK_FAINT, stats.get("contacts", 0), stats.get("classified", 0), stats.get("sorties", 0)])
+	if not _record.events.is_empty():
+		record.append(GAP + UITheme.section_bb("Replay events", true))
+		for i in _record.events.size():
+			var e := _record.events[i]
+			record.append("[url=replay_%d]%s   %s[/url]" % [i, Geo.format_duration(e.time_s), _safe(e.label)])
 	record.append(GAP + UITheme.section_bb("Observed event timeline", true))
 	if omitted_events > 0:
 		record.append("[color=%s]%d earlier messages omitted; showing the latest %d.[/color]" % [UITheme.HEX_INK_DIM, omitted_events, timeline.size()])
