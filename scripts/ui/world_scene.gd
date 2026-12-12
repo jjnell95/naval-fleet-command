@@ -57,6 +57,8 @@ const DAY := [Color("396c9f"), Color("afcadf"), Color("285184"), Color("cedbe6")
 const TWILIGHT := [Color("34496c"), Color("c08e7d"), Color("202b52"), Color("edb189"), Color("705f73")]
 const NIGHT := [Color("091227"), Color("24314a"), Color("040918"), Color("2b384e"), Color("172333")]
 
+const SEA_HORIZON := Color("193449")
+
 var origin_nm := Vector2.ZERO
 var camera: Camera3D
 var effects: WorldEffects
@@ -322,10 +324,6 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	rain_intensity = weather["rain_intensity"]
 	cloud_base_m = weather["cloud_base_m"]
 	_swell = WorldPresentation.swell_params(state)
-	# Flat water must agree across floating hulls, wakes and the displaced sea.
-	if state <= 0:
-		_swell.x = 0.0
-		_swell.z = 0.0
 	_wind = wind
 	_wind2 = _wind.rotated(0.65)
 	_sky_material.set_shader_parameter("cloud_cover", cloud_cover)
@@ -335,8 +333,6 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	_sky_material.set_shader_parameter("rain_intensity", rain_intensity)
 	_ocean_material.set_shader_parameter("sea_state", float(state))
 	_ocean_material.set_shader_parameter("cloud_cover", cloud_cover)
-	_ocean_material.set_shader_parameter("swell_a", _swell)
-	_ocean_material.set_shader_parameter("swell_dir", Vector4(_wind.x, _wind.y, _wind2.x, _wind2.y))
 	RenderingServer.global_shader_parameter_set("world_swell_a", _swell)
 	RenderingServer.global_shader_parameter_set("world_swell_dir", Vector4(_wind.x, _wind.y, _wind2.x, _wind2.y))
 	# Thin haze: the sea stays dark to the horizon as the old games drew it, and the weather still
@@ -391,7 +387,10 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	_sky_material.set_shader_parameter("haze_color", pal[3])
 	_sky_material.set_shader_parameter("cloud_light", horizon.lerp(Color("f5f7fd"), 0.65 * twilight) * (1.0 - 0.18 * rain_intensity))
 	_sky_material.set_shader_parameter("cloud_shadow", Color("111d30").lerp(Color("374359"), twilight).lerp(Color("647a92"), day) * (1.0 - rain_intensity * 0.28))
-	_sky_material.set_shader_parameter("below_color", Color(0.075, 0.094, 0.137) * (0.3 + 0.7 * (0.08 + 0.42 * twilight + 0.5 * day)))
+	daylight = 0.08 + 0.42 * twilight + 0.5 * day
+	var sea_horizon := SEA_HORIZON.darkened(0.7 * (1.0 - daylight))
+	_sky_material.set_shader_parameter("below_color", sea_horizon)
+	_ocean_material.set_shader_parameter("far_color", sea_horizon)
 	_sky_material.set_shader_parameter("sun_dir", sun_dir)
 	var sun_up := smoothstep(-1.0, 6.0, elevation_deg)
 	var sun_color := Color(1.0, 0.76, 0.56).lerp(Color(1.0, 0.97, 0.92), clampf(elevation_deg / 14.0, 0.0, 1.0))
@@ -415,7 +414,6 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	_env.fog_light_color = pal[4]
 	_env.fog_light_energy = 1.0
 	_ocean_material.set_shader_parameter("fog_color", pal[4])
-	daylight = 0.08 + 0.42 * twilight + 0.5 * day
 	effects.daylight = daylight
 	# The hull finishes' hemisphere: the sky's light from above, the sea's dark bounce from below,
 	# and the horizon for what a glancing reflection sees. See world_hull.gdshader.
@@ -530,8 +528,6 @@ func camera_moved() -> void:
 		return
 	var eye := camera.global_position
 	_ocean.position = Vector3(eye.x, 0.0, eye.z)
-	_ocean_material.set_shader_parameter("origin_offset", _origin_offset())
-	_ocean_material.set_shader_parameter("swell_time", weather_time)
 	_ocean_material.set_shader_parameter("coast_window", land.coast_window())
 	RenderingServer.global_shader_parameter_set("world_origin_offset", _origin_offset())
 	RenderingServer.global_shader_parameter_set("world_swell_time", weather_time)
@@ -1306,10 +1302,12 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 		var c := Color(0.92 * shade, 0.95 * shade, 0.97 * shade, fade * churn * 0.92)
 		im.surface_set_color(c)
 		im.surface_set_uv(Vector2(0.0, d))
+		im.surface_set_uv2(Vector2(-hw, beam))
 		im.surface_set_normal(Vector3.UP)
 		im.surface_add_vertex(Vector3(p.x - side.x * hw, y, p.z - side.z * hw))
 		im.surface_set_color(c)
 		im.surface_set_uv(Vector2(1.0, d))
+		im.surface_set_uv2(Vector2(hw, beam))
 		im.surface_set_normal(Vector3.UP)
 		im.surface_add_vertex(Vector3(p.x + side.x * hw, y, p.z + side.z * hw))
 	im.surface_end()

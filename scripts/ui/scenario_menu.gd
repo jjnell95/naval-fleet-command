@@ -1,9 +1,7 @@
 class_name ScenarioMenu
 extends PanelContainer
 ## Operations desk. Scenario files supply the briefing and period, including custom missions.
-## Drawn as a late-1990s front end: the dusk backdrop, one translucent grey-metal panel, the
-## wordmark, big bevelled shelf buttons, a starred mission list beside its map, the orders in a
-## text box below, and ACCEPT / CANCEL as big buttons, with the reason beside ACCEPT when it is out.
+## The desk previews the assignment. Opening a briefing gives the player the detailed orders.
 
 signal scenario_chosen(path: String)
 signal dismissed()
@@ -73,9 +71,6 @@ var _rail: VBoxContainer
 var _title: TitleMark
 var _initial_refresh := true
 var _layout: VBoxContainer
-var _subtitle: Label
-var _mast_note: Label
-var _panel: PanelContainer
 var _top: HBoxContainer
 ## The map's side for the screen size, and its least; the list's row count sets it in between.
 var _map_side := 262.0
@@ -87,7 +82,6 @@ var _options := GameOptions.normal()
 var _style_buttons: Dictionary = {}  # preset name -> Button
 var _options_menu: MenuButton
 var _options_summary: Label
-var _options_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -97,44 +91,35 @@ func _ready() -> void:
 	add_child(UITheme.backdrop())
 	_margin = MarginContainer.new()
 	add_child(_margin)
-	_panel = PanelContainer.new()
-	_panel.theme_type_variation = "MenuPanel"
-	_margin.add_child(_panel)
+	var panel := PanelContainer.new()
+	panel.theme_type_variation = "MenuPanel"
+	_margin.add_child(panel)
 	var v := VBoxContainer.new()
 	_layout = v
 	v.add_theme_constant_override("separation", 12)
-	_panel.add_child(v)
+	panel.add_child(v)
 
 	var masthead := HBoxContainer.new()
 	masthead.add_theme_constant_override("separation", 18)
 	v.add_child(masthead)
-	var brand := VBoxContainer.new()
-	brand.add_theme_constant_override("separation", -4)
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	masthead.add_child(brand)
-	_title = TitleMark.new("NAVAL FLEET COMMAND", 54)
-	brand.add_child(_title)
-	_subtitle = _label("Build the picture. Protect the force. Control the sea.", 14, UITheme.MENU_INK)
-	brand.add_child(_subtitle)
-	# GAMEPLAY: the preset and its options, chosen here once and kept between sessions.
-	_options_box = VBoxContainer.new()
-	_options_box.add_theme_constant_override("separation", 2)
-	_options_box.size_flags_vertical = Control.SIZE_SHRINK_END
-	masthead.add_child(_options_box)
-	_mast_note = _label("Choose an operation. The briefing opens paused.", 13, UITheme.MENU_INK)
-	_mast_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_options_box.add_child(_mast_note)
+	_title = TitleMark.new("NAVAL FLEET COMMAND", 42)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	masthead.add_child(_title)
+	var options_box := VBoxContainer.new()
+	options_box.add_theme_constant_override("separation", 2)
+	options_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	masthead.add_child(options_box)
 	var style_row := HBoxContainer.new()
 	style_row.add_theme_constant_override("separation", 6)
 	style_row.alignment = BoxContainer.ALIGNMENT_END
-	_options_box.add_child(style_row)
+	options_box.add_child(style_row)
 	var style_caption := UITheme.caption("Gameplay")
 	style_caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	style_row.add_child(style_caption)
 	for entry in [[GameOptions.NORMAL, "NORMAL", GameOptions.preset_description(GameOptions.NORMAL)], [GameOptions.CLASSIC, "CLASSIC", "The late-1990s way of playing: " + GameOptions.preset_description(GameOptions.CLASSIC)]]:
 		var preset: String = entry[0]
 		var b := _button(entry[1])
-		b.theme_type_variation = "MenuBigButton"
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(96, 32)
 		b.add_theme_font_size_override("font_size", 15)
@@ -173,30 +158,31 @@ func _ready() -> void:
 	_options_summary.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_options_summary.custom_minimum_size.x = SUMMARY_WIDTH
 	_options_summary.mouse_filter = Control.MOUSE_FILTER_STOP
-	_options_box.add_child(_options_summary)
+	options_box.add_child(_options_summary)
 
-	# Two front doors: the training operation that teaches the screen, and the period campaign.
 	var start_row := HBoxContainer.new()
 	start_row.add_theme_constant_override("separation", 10)
 	v.add_child(start_row)
-	_intro = _button("START NORTHERN PASSAGE")
-	_intro.theme_type_variation = "MenuBigButton"
+	_intro = _button("FIRST MISSION  ·  NORTHERN PASSAGE")
 	_intro.custom_minimum_size = Vector2(0, 44)
 	_intro.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_intro.add_theme_font_size_override("font_size", 19)
-	_intro.tooltip_text = "Start here: protect a freighter, launch reconnaissance and identify contacts. Opens the briefing with time paused."
+	_intro.tooltip_text = "Open the Northern Passage escort briefing. An optional guide is available."
 	_intro.pressed.connect(func() -> void: _open_briefing("training", INTRO_PATH))
 	start_row.add_child(_intro)
 	_campaign_1990 = _button(CAMPAIGN_1990_TEXT)
-	_campaign_1990.theme_type_variation = "MenuBigButton"
 	_campaign_1990.custom_minimum_size = Vector2(0, 44)
 	_campaign_1990.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_campaign_1990.add_theme_font_size_override("font_size", 19)
 	_campaign_1990.pressed.connect(_start_campaign_1990)
 	start_row.add_child(_campaign_1990)
-	# The shelves, as the big bevelled menu buttons; the open shelf is pressed in.
+	_saves = _button("SAVED ENGAGEMENTS")
+	_saves.tooltip_text = "Load a saved game or manage saves  [Ctrl+Shift+O]"
+	_saves.pressed.connect(func() -> void: saves_requested.emit())
+	start_row.add_child(_saves)
+	# The selected tab matches the collection in the mission list.
 	var filter_row := HBoxContainer.new()
-	filter_row.add_theme_constant_override("separation", 10)
+	filter_row.add_theme_constant_override("separation", 3)
 	v.add_child(filter_row)
 	for entry in [
 		["operations", "OPERATIONS", "Individual operations from the 2027 and 1990 campaigns"],
@@ -207,10 +193,10 @@ func _ready() -> void:
 	]:
 		var key: String = entry[0]
 		var button := _button(entry[1])
-		button.theme_type_variation = "MenuBigButton"
-		button.custom_minimum_size = Vector2(0, 44)
+		button.theme_type_variation = "TabButton"
+		button.custom_minimum_size.y = 32
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 19)
+		button.add_theme_font_size_override("font_size", 14)
 		button.toggle_mode = true
 		button.tooltip_text = entry[2]
 		button.pressed.connect(func() -> void: _set_era(key))
@@ -248,7 +234,9 @@ func _ready() -> void:
 	_difficulty = _filter_picker("Difficulty", 146)
 	list_head.add_child(_year)
 	list_head.add_child(_difficulty)
-	_reset = _button("RESET")
+	_reset = Button.new()
+	_reset.text = "RESET"
+	_reset.focus_mode = Control.FOCUS_ALL
 	_reset.custom_minimum_size = Vector2(62, 26)
 	_reset.add_theme_font_size_override("font_size", 12)
 	_reset.tooltip_text = "Clear this shelf's search, year and difficulty"
@@ -263,14 +251,14 @@ func _ready() -> void:
 	_list = RowList.new()
 	_list.theme_type_variation = "MenuList"
 	_list.single_line = true
-	_list.badge_width = 46.0
+	_list.badge_width = 52.0
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.focus_mode = Control.FOCUS_ALL
 	_list.accessibility_name = "Available operations"
-	_list.accessibility_description = "Choose a mission to read its task and first orders. Enter opens the briefing."
+	_list.accessibility_description = "Select a mission to preview its assignment. Enter opens its briefing."
 	_list.max_columns = 1
-	_list.configure_rows(14, 12, 20)
+	_list.configure_rows(16, 13, 20)
 	_list.add_theme_constant_override("v_separation", 3)
 	_list.item_selected.connect(_on_selected)
 	_list.item_activated.connect(func(_i: int) -> void: _on_play())
@@ -289,8 +277,8 @@ func _ready() -> void:
 	_ship_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rail.add_child(_ship_caption)
 
-	# The orders, in a text box below the list and the map.
-	var detail_card := _card()
+	var detail_card := PanelContainer.new()
+	detail_card.theme_type_variation = "CardPanel"
 	detail_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(detail_card)
 	var operation := VBoxContainer.new()
@@ -315,8 +303,10 @@ func _ready() -> void:
 	_detail.scroll_active = true
 	_detail.focus_mode = Control.FOCUS_ALL
 	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail.accessibility_name = "Selected operation plan"
+	_detail.accessibility_name = "Mission summary"
 	_detail.add_theme_color_override("default_color", UITheme.MENU_INK)
+	_detail.add_theme_font_size_override("normal_font_size", 16)
+	_detail.add_theme_font_size_override("bold_font_size", 15)
 	_detail.add_theme_constant_override("line_separation", 4)
 	operation.add_child(_detail)
 
@@ -324,34 +314,24 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 12)
 	v.add_child(buttons)
 	_new_battle = _button("NEW BATTLE")
-	_new_battle.theme_type_variation = "MenuBigButton"
 	_new_battle.add_theme_font_size_override("font_size", 18)
 	_new_battle.tooltip_text = "Set up a new battle to play or edit"
 	_new_battle.pressed.connect(func() -> void: battle_plans_requested.emit())
 	buttons.add_child(_new_battle)
 	var edit := _button("BUILD A FLEET / EDIT MISSION")
-	edit.theme_type_variation = "MenuBigButton"
 	edit.add_theme_font_size_override("font_size", 18)
 	edit.tooltip_text = "Build or modify a mission  [Ctrl+E]"
 	edit.pressed.connect(func() -> void: editor_requested.emit())
 	buttons.add_child(edit)
 	_edit_copy = _button("EDIT COPY")
-	_edit_copy.theme_type_variation = "MenuBigButton"
 	_edit_copy.add_theme_font_size_override("font_size", 18)
 	_edit_copy.pressed.connect(_on_edit_copy)
 	buttons.add_child(_edit_copy)
 	var library := _button("REFERENCE")
-	library.theme_type_variation = "MenuBigButton"
 	library.add_theme_font_size_override("font_size", 18)
 	library.tooltip_text = "Reference library of every platform and weapon  [F7]"
 	library.pressed.connect(func() -> void: library_requested.emit())
 	buttons.add_child(library)
-	_saves = _button("SAVED GAMES")
-	_saves.theme_type_variation = "MenuBigButton"
-	_saves.add_theme_font_size_override("font_size", 18)
-	_saves.tooltip_text = "Open saved engagements and autosaves  [Ctrl+Shift+O]"
-	_saves.pressed.connect(func() -> void: saves_requested.emit())
-	buttons.add_child(_saves)
 	# Why ACCEPT is out, beside it, so a locked campaign step says which win opens it.
 	_play_reason = _label("", 14, UITheme.MENU_INK)
 	_play_reason.add_theme_font_override("font", UITheme.caption_font())
@@ -362,23 +342,20 @@ func _ready() -> void:
 	_play_reason.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	buttons.add_child(_play_reason)
 	_play = _button("ACCEPT")
-	_play.theme_type_variation = "MenuBigButton"
 	_play.add_theme_font_size_override("font_size", 18)
 	_play.custom_minimum_size.x = 120
-	_play.tooltip_text = "Read the briefing for the selected operation  [Enter]"
+	_play.accessibility_name = "Open briefing"
+	_play.tooltip_text = "Open the briefing for the selected mission  [Enter]"
 	_play.pressed.connect(_on_play)
 	buttons.add_child(_play)
 	_close = _button("CANCEL")
-	_close.theme_type_variation = "MenuBigButton"
 	_close.add_theme_font_size_override("font_size", 18)
 	_close.custom_minimum_size.x = 120
-	_close.tooltip_text = "Close this desk and return to the operation already loaded  [Esc]"
+	_close.accessibility_name = "Return to chart"
+	_close.tooltip_text = "Return to the current engagement  [Esc]"
 	_close.pressed.connect(func() -> void: dismissed.emit())
 	buttons.add_child(_close)
 	allow_back(false)
-	var note := _label("Historical equipment, fictional operations. Performance and detection values are simulation estimates.", 11, Color(UITheme.MENU_INK, 0.75))
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(note)
 	resized.connect(_apply_layout)
 	_apply_layout()
 	refresh()
@@ -389,7 +366,8 @@ func _apply_layout() -> void:
 		return
 	var viewport_size := get_viewport_rect().size
 	var compact := viewport_size.x < 1400.0 or viewport_size.y < 850.0
-	var side := 24 if compact else maxi(int((viewport_size.x - 1320.0) * 0.5), 40)
+	var small_window := get_window().size.x <= 1366
+	var side := 24 if compact or small_window else maxi(int((viewport_size.x - 1320.0) * 0.5), 40)
 	var edge := 16 if compact else 26
 	for key in ["left", "right"]:
 		_margin.add_theme_constant_override("margin_" + key, side)
@@ -398,20 +376,16 @@ func _apply_layout() -> void:
 	# At 125% the gameplay summary can wrap. Keep the orders readable below the list.
 	_intro.custom_minimum_size.y = 36 if compact else 44
 	_campaign_1990.custom_minimum_size.y = _intro.custom_minimum_size.y
-	for button: Button in _filters.values():
-		button.custom_minimum_size.y = _intro.custom_minimum_size.y
 	_map_side = 200.0 if compact else 262.0
 	_map_min_side = MAP_MIN_SIDE_COMPACT if compact else MAP_MIN_SIDE
 	_fit_list()
 	_rail.custom_minimum_size.x = 0.0 if compact else 250.0
 	_rail.visible = not compact and _portrait.spec_override != null
-	_subtitle.visible = not compact
-	_mast_note.visible = not compact
 	_options_summary.custom_minimum_size.x = SUMMARY_WIDTH_COMPACT if compact else SUMMARY_WIDTH
 	_layout.add_theme_constant_override("separation", 8 if compact else 12)
 	_intent.max_lines_visible = 2
 	_mission_title.add_theme_font_size_override("font_size", 22 if compact else 26)
-	_title.set_font_size(38 if compact else 54)
+	_title.set_font_size(34 if compact else 42)
 
 
 ## The list stands as tall as its rows and no taller, up to the map's full side (beyond that it
@@ -720,6 +694,7 @@ func _filter_shelf(current_path := "", fresh := false) -> void:
 			_mission_meta.text = "Choose another shelf."
 			_detail.text = ""
 		_intent.text = ""
+		_intent.tooltip_text = ""
 		_preview.set_scenario({})
 		_portrait.spec_override = null
 		_rail.visible = false
@@ -750,7 +725,6 @@ func _campaign_entries(log: Dictionary) -> Array:
 			var e: Dictionary = by_id[step["id"]].duplicate()
 			e["campaign_name"] = str(c.get("name", ""))
 			e["campaign_short"] = str(c.get("short_name", c.get("name", "")))
-			e["campaign_summary"] = str(c.get("summary", ""))
 			e["campaign_step"] = step["step"]
 			e["campaign_total"] = step["total"]
 			e["campaign_state"] = step["state"]
@@ -788,7 +762,7 @@ static func campaign_note(e: Dictionary) -> String:
 			text = "Win at %d%% or better %s." % [gate, then]
 			if not best.is_empty():
 				text = "Best so far %d%%, %s. " % [int(best.get("best_percent", 0)), str(best.get("result", "")).to_lower()] + text
-	return "%s\n[color=%s]%s Nothing carries between operations: each is a different force in a different sea.[/color]\n" % [text, UITheme.HEX_INK_DIM, _safe(str(e["campaign_summary"]))]
+	return text
 
 
 ## Green stars for a mission's difficulty: one for an introduction, three for the hardest.
@@ -853,72 +827,35 @@ func _on_selected(i: int) -> void:
 	var locked := str(e.get("campaign_state", "")) == CampaignBook.LOCKED
 	_set_play(not locked, locked_reason(e) if locked else "")
 	var objective: Dictionary = sc.get("objectives", {})
-	_intent.text = sc.get("commander_intent", objective.get("text", "Read the situation and establish your command priorities."))
+	_intent.text = sc.get("commander_intent", objective.get("text", e["description"]))
+	_intent.tooltip_text = _intent.text
 	var lines := PackedStringArray()
 	if e.has("campaign_state"):
 		lines.append(_section("CAMPAIGN"))
 		lines.append(campaign_note(e))
-	var first_orders: Array = sc.get("first_orders", [])
-	if not first_orders.is_empty():
-		lines.append(_section("YOUR FIRST ORDERS"))
-		for n in first_orders.size():
-			lines.append("[color=%s][b]%02d[/b][/color]   %s" % [UITheme.HEX_INK_BLUE, n + 1, _safe(str(first_orders[n]))])
-		lines.append("")
-	lines.append(_section("FORCE UNDER YOUR COMMAND"))
-	lines.append(_safe(str(e["forces"])) + "\n")
-	var own_surface := 0
-	var air := 0
-	var subs := 0
-	var representative: PlatformSpec = null
-	var ship_name := ""
+	if str(e["forces"]) != "":
+		lines.append(_section("Briefed forces"))
+		lines.append(_safe(str(e["forces"])) + "\n")
+	var risks := PackedStringArray()
+	for condition: Dictionary in objective.get("loss", []):
+		var description := str(condition.get("text", ""))
+		if description != "":
+			risks.append("•  " + _safe(description))
+	if not risks.is_empty():
+		lines.append(_section("Failure conditions"))
+		lines.append_array(risks)
+	# The recognition portrait shows the first surface platform under the player's command.
+	_portrait.spec_override = null
+	_ship_caption.text = ""
 	var player: String = sc.get("player_faction", "BLUE")
-	for ud: Dictionary in sc.get("units", []):
-		if ud.get("faction", "BLUE") != player:
+	for placement: Dictionary in sc.get("units", []):
+		if placement.get("faction", "BLUE") != player:
 			continue
-		var spec := DataDB.platform(ud.get("platform", ""))
-		if spec == null:
-			continue
-		if spec.domain == "air":
-			air += 1
-		elif spec.domain == "subsurface":
-			subs += 1
-		elif spec.domain == "surface":
-			own_surface += 1
-			if representative == null:
-				representative = spec
-				ship_name = ud.get("callsign", spec.short_name)
-		if spec.aircraft_capacity > 0:
-			var capacity := spec.aircraft_capacity
-			for placed: Dictionary in sc.get("units", []):
-				if placed.get("home", "") == ud.get("callsign", spec.short_name):
-					capacity -= 1
-			var wing: Array = ud.get("air_wing", ScenarioLoader._default_wing(spec))
-			for entry: Dictionary in wing:
-				var aircraft := DataDB.platform(str(entry.get("platform", "")))
-				if aircraft != null and spec.can_operate(aircraft):
-					var added := mini(maxi(int(entry.get("count", 1)), 0), maxi(capacity, 0))
-					air += added
-					capacity -= added
-	_portrait.spec_override = representative
-	_ship_caption.text = "%s\n%s" % [ship_name, representative.short_name] if representative != null else ""
-	lines.append("[color=%s]%d surface  ·  %d submarine%s  ·  %d aircraft[/color]\n" % [UITheme.HEX_INK_FAINT, own_surface, subs, "" if subs == 1 else "s", air])
-	lines.append(_section("SITUATION"))
-	lines.append(_safe(str(e["description"])) + "\n")
-	if not sc.get("operation_plan", []).is_empty():
-		lines.append(_section("OPERATION SEQUENCE"))
-		for phase: Dictionary in sc["operation_plan"]:
-			lines.append("[b]%s[/b]  %s\n" % [_safe(str(phase["title"])), _safe(str(phase["task"]))])
-	if sc.has("learning"):
-		lines.append(_section("COMMAND CHALLENGE"))
-		lines.append(_safe(str(sc["learning"])) + "\n")
-	if sc.has("historical_note"):
-		lines.append(_section("HISTORICAL CONTEXT"))
-		lines.append("[color=%s]%s[/color]" % [UITheme.HEX_INK_DIM, _safe(str(sc["historical_note"]))])
-	elif sc.has("setting_note"):
-		lines.append(_section("SETTING"))
-		lines.append("[color=%s]%s[/color]" % [UITheme.HEX_INK_DIM, _safe(str(sc["setting_note"]))])
-	elif sc.has("force_note"):
-		lines.append("[color=%s]%s[/color]" % [UITheme.HEX_INK_DIM, _safe(str(sc["force_note"]))])
+		var spec := DataDB.platform(placement.get("platform", ""))
+		if spec != null and spec.domain == "surface":
+			_portrait.spec_override = spec
+			_ship_caption.text = "%s\n%s" % [placement.get("callsign", spec.short_name), spec.short_name]
+			break
 	_detail.text = "\n".join(lines)
 	_detail.scroll_to_line(0)
 	_apply_layout()
@@ -981,17 +918,11 @@ static func _label(value: String, font_size: int, color: Color) -> Label:
 	return result
 
 
-static func _button(value: String, primary := false) -> Button:
+static func _button(value: String) -> Button:
 	var result := Button.new()
 	result.text = value
 	result.focus_mode = Control.FOCUS_ALL
-	result.custom_minimum_size.y = 40
-	if primary:
-		result.theme_type_variation = "PrimaryButton"
-	return result
-
-
-static func _card() -> PanelContainer:
-	var result := PanelContainer.new()
-	result.theme_type_variation = "CardPanel"
+	result.theme_type_variation = "MenuBigButton"
+	result.add_theme_font_size_override("font_size", 17)
+	result.custom_minimum_size.y = 38
 	return result

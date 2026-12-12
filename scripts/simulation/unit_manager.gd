@@ -282,6 +282,8 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 		Order.Type.INTERCEPT:
 			# The round itself is checked by Simulation, which holds the threat picture.
 			return AirDefence.intercept_rejection(u) == ""
+		Order.Type.SET_REPAIR_PRIORITY:
+			return u.needs_sea_room() and (order.repair_priority == "balanced" or order.repair_priority in Unit.COMPONENTS)
 		Order.Type.SET_DEFENCE_POLICY:
 			return u.is_engageable() and order.defence_policy in ["balanced", "conserve", "saturation"]
 		Order.Type.SET_SPEED:

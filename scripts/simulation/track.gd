@@ -175,6 +175,14 @@ func age_s(now: float) -> float:
 	return maxf(now - last_seen_time, 0.0)
 
 
+## The most recent sensor position with measured range. The chart can contrast this
+## observation with a coasted estimate without consulting the associated unit.
+func last_measured_position() -> Vector2:
+	if reported or bearing_only or _obs_pos.is_empty():
+		return Vector2.INF
+	return _obs_pos[-1]
+
+
 func class_short() -> String:
 	match classification:
 		Classification.UNKNOWN:
@@ -369,6 +377,10 @@ func class_confidence_text() -> String:
 func solution_text() -> String:
 	if reported:
 		return "REPORTED DATUM"
+	if status == Status.STALE:
+		if is_bearing_only():
+			return "LAST BEARING"
+		return "COASTED ESTIMATE" if has_kinematics else "LAST PLOT"
 	if is_bearing_only():
 		return "BEARING ONLY"
 	return "ESTIMATED FIX" if bearing_only else "MEASURED FIX"

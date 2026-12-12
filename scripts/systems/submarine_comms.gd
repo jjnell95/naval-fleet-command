@@ -67,6 +67,10 @@ static func take_pending(u: Unit) -> Array[Order]:
 				current.assign(data[key])
 			else:
 				o.set(key, data[key])
+		# Repair-preview saves used ID 43 for repair priority. Main's order of that ID
+		# includes the designation field, which the preview did not serialize.
+		if o.type == Order.Type.SNORKEL and data.has("repair_priority") and not data.has("designation"):
+			o.type = Order.Type.SET_REPAIR_PRIORITY
 		# It remains a player order when delivered, so a new route replaces its old station.
 		o.receipt = ""
 		out.append(o)

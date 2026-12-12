@@ -3,7 +3,7 @@ extends RefCounted
 ## Command object issued to a Unit. Pure data; UI and AI both create these and hand them to
 ## UnitManager.issue_order(). Never mutate a unit from UI code directly.
 
-enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, ARM_PRISM_GUARD }
+enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, ARM_PRISM_GUARD, SET_REPAIR_PRIORITY }
 
 var type: Type = Type.STOP
 var target_pos := Vector2.ZERO
@@ -27,6 +27,7 @@ var offset_nm := Vector2.ZERO
 var countermeasure_kind := "radar"
 var evasion_mode := "auto"
 var defence_policy := "balanced"
+var repair_priority := "balanced"
 var automatic := true
 ## Specialist managers set this during the synchronous order_issued route. UnitManager returns it
 ## to the caller, so a UI receipt can distinguish a command that was merely routed from one that
@@ -120,6 +121,13 @@ static func set_defence_policy(policy: String) -> Order:
 	var o := Order.new()
 	o.type = Type.SET_DEFENCE_POLICY
 	o.defence_policy = policy
+	return o
+
+
+static func set_repair_priority(priority: String) -> Order:
+	var o := Order.new()
+	o.type = Type.SET_REPAIR_PRIORITY
+	o.repair_priority = priority
 	return o
 
 
@@ -479,6 +487,8 @@ func describe() -> String:
 			return "RESUME ROUTE / STATION"
 		Type.SET_DEFENCE_POLICY:
 			return "DEFENCE %s" % defence_policy.to_upper()
+		Type.SET_REPAIR_PRIORITY:
+			return "REPAIR PRIORITY %s" % repair_priority.to_upper()
 		Type.SET_AUTO_COUNTERMEASURES:
 			return "COUNTERMEASURES %s" % ("AUTO" if automatic else "MANUAL")
 		Type.SET_AIR_DEFENCE_MODE:

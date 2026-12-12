@@ -1042,6 +1042,7 @@ func test_poor_visibility_closes_in_the_sea_and_the_sky_but_a_clear_day_does_not
 	assert_eq(scene._env.fog_sky_affect, 0.0)
 	scene.set_time_of_day(Vector3(0.3, 0.6, 0.7).normalized(), 35.0)
 	assert_eq(scene._ocean_material.get_shader_parameter("fog_color"), scene._env.fog_light_color, "the sea fades into the fog's own colour")
+	assert_eq(scene._ocean_material.get_shader_parameter("far_color"), scene._sky_material.get_shader_parameter("below_color"), "sea and sky meet at the same horizon colour")
 	root.remove_child(scene)
 	scene.free()
 
@@ -1049,13 +1050,17 @@ func test_poor_visibility_closes_in_the_sea_and_the_sky_but_a_clear_day_does_not
 func test_ocean_shader_compiles_takes_its_fog_and_hashes_its_noise_in_integers() -> void:
 	var shader: Shader = load("res://scripts/ui/world_ocean.gdshader")
 	var names: Array = shader.get_shader_uniform_list().map(func(p: Dictionary) -> String: return p["name"])
-	assert_true(names.has("fog_density") and names.has("fog_color") and names.has("origin_offset"), "the shader compiles, with its own fog")
+	assert_true(names.has("fog_density") and names.has("fog_color"), "the shader compiles, with its own fog")
 	var code := shader.code
-	var at := code.find("float hash21(")
+	assert_true(code.contains("world_sea_height(w, CAMERA_POSITION_WORLD)"), "sea, wakes and waterlines share their surface height")
+	var water: ShaderInclude = load("res://scripts/ui/world_swell.gdshaderinc")
+	var at := water.code.find("float world_hash(")
 	assert_true(at >= 0, "the lattice hash is there")
-	var body := code.substr(at, code.find("}", at) - at)
+	var body := water.code.substr(at, water.code.find("}", at) - at)
 	assert_true(body.contains("uvec2") and not body.contains("fract("), "and hashes in integers: a float fract of a large product goes flat tens of kilometres from the origin")
 	assert_true(code.contains("fog_density") and code.substr(code.find("void fragment()")).contains("fog_density"), "the sea applies its fog in the fragment")
+	var calm := WorldPresentation.swell_params(0)
+	assert_true(calm.x == 0.0 and calm.z == 0.0, "a calm sea has the same flat surface as its hulls and wakes")
 
 
 func test_weather_follows_explicit_rain_and_wind_changes_without_a_sea_state_change() -> void:
@@ -1101,8 +1106,10 @@ func test_water_hull_and_sky_use_the_same_mission_time_after_pause_and_restore()
 	SimClock._accum = 0.125
 	view._process(0.016)
 	var scene := view._scene
+	var position := Vector3(13.0, 0.0, 27.0)
 	assert_eq(scene.weather_time, 512.125, "the rendered sea includes the fractional time between ticks")
-	assert_eq(scene._ocean_material.get_shader_parameter("swell_time"), scene.weather_time)
+	var expected := WorldPresentation.swell_height(Vector2(position.x, position.z), scene.weather_time, scene._swell, scene._wind, scene._wind2)
+	assert_near(scene.swell_at(position), expected, 0.00001, "the water surface follows fractional time")
 	assert_eq(scene._sky_material.get_shader_parameter("weather_time"), scene.weather_time)
 	assert_eq(view._rain_material.get_shader_parameter("weather_time"), scene.weather_time)
 	assert_true((scene._sky_material.get_shader_parameter("cloud_wind") as Vector2).x > 0.0, "wind from the west travels east in the sky")
@@ -1110,9 +1117,8 @@ func test_water_hull_and_sky_use_the_same_mission_time_after_pause_and_restore()
 	SimClock._accum = 0.0
 	SimClock.paused = true
 	view._process(1.0)
-	var position := Vector3(13.0, 0.0, 27.0)
 	var frozen := scene.swell_at(position)
-	var expected := WorldPresentation.swell_height(Vector2(position.x, position.z), 520.0, scene._swell, scene._wind, scene._wind2)
+	expected = WorldPresentation.swell_height(Vector2(position.x, position.z), 520.0, scene._swell, scene._wind, scene._wind2)
 	assert_near(frozen, expected, 0.00001, "the hull rides the water at elapsed mission time")
 	view._process(3.0)
 	assert_near(scene.swell_at(position), frozen, 0.00001, "paused render time cannot move the hull")
@@ -1120,7 +1126,6 @@ func test_water_hull_and_sky_use_the_same_mission_time_after_pause_and_restore()
 	view._process(0.016)
 	assert_eq(scene.weather_time, 520.0, "reopening the scene at the restored time rebuilds the same weather")
 	assert_eq(scene._sky_material.get_shader_parameter("weather_time"), 520.0)
-	assert_eq(scene._ocean_material.get_shader_parameter("swell_time"), 520.0)
 	assert_near(scene.swell_at(position), frozen, 0.00001)
 	_free_view(f)
 	Detection.environment = environment

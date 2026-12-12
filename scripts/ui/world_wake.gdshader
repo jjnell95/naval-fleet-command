@@ -3,7 +3,8 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 
 // Foam for the strips WorldScene lays behind a hull: a churned lane of aerated water down the
 // middle, pale turquoise under white foam, and the two arms of the wake along the edges. UV.x
-// runs across the strip, UV.y is metres astern, and the vertex colour carries the fade and the
+// runs across the strip, UV.y is metres astern, and UV2 holds signed lateral metres and beam.
+// The vertex colour carries the fade and the
 // daylight. The strip is laid flat and every vertex is lifted onto the swell here, so it rides the
 // same water as the ocean mesh; a strip lifted only at its samples used to dip under every crest
 // between them, and a carrier's wake, sampled about one swell apart, came out in patches.
@@ -22,9 +23,10 @@ void vertex() {
 // float hash of the large cells the foam scrolls through hours in repeats row after row.
 void fragment() {
 	float across = abs(UV.x * 2.0 - 1.0);
+	vec2 p = vec2(UV2.x, UV.y) / max(UV2.y, 1.0);  // beam lengths across and astern
 	float t = world_swell_time;
-	float drift = world_noise(vec2(UV.x * 4.0, UV.y * 0.06 - t * 0.13));
-	vec2 eddy_uv = vec2(UV.x * 12.0, UV.y * 0.23 - t * 0.35);
+	float drift = world_noise(p * vec2(1.8, 0.75) - vec2(0.0, t * 0.13));
+	vec2 eddy_uv = p * vec2(5.5, 3.0) - vec2(0.0, t * 0.35);
 	float eddy = world_noise(eddy_uv + vec2(2.8, -1.5) * drift);
 	float bubbles = world_noise(eddy_uv * 2.8 + vec2(2.2 * eddy, t * 0.11));
 	// A broad blue-green wash opens from the stern. The drifting eddies carry broken
@@ -33,7 +35,7 @@ void fragment() {
 	float wash = 1.0 - smoothstep(wash_width * 0.25, wash_width, across + (drift - 0.5) * 0.30);
 	float arm_center = 0.76 + (drift - 0.5) * 0.18;
 	// Short bow-shaped wave fronts fan out from the churning central lane.
-	float wave_phase = UV.y * 0.31 - across * across * 5.8 - t * 1.4 + drift * 2.0;
+	float wave_phase = p.y * 3.6 - abs(p.x) * 5.8 - t * 1.4 + drift * 2.0;
 	float wave_detail = 1.0 - smoothstep(0.5, 2.2, fwidth(wave_phase));
 	float froth = mix(0.22, smoothstep(0.34, 1.0, cos(wave_phase)), wave_detail);
 	float arms = 1.0 - smoothstep(0.02, 0.17, abs(across - arm_center));

@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Damage control and contact reports, December 2026
+
+- Choose a repair priority for a ship or submarine. Saved engagements keep that choice.
+- Check the age of a stale report and compare its last measured position with the estimate on the chart.
+- Hulls follow the same swell as the sea surface. Wakes scale with ship width.
+- The operations desk now groups the first mission, campaign and saved engagements together. Switching from Air Operations to another chart tool releases the planning pause.
+
 ## Battle Plans and Storm Watch, December 2026
 
 - Select **Battles → New Battle** to build a match. Name it, choose one of five goals, set both fleets, preview the chart and play or edit the draft. Keep the seed to repeat the same draw. My Missions numbers copies that share a title.

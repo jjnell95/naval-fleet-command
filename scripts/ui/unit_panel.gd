@@ -57,10 +57,8 @@ func _ready() -> void:
 	_subtitle.clip_text = true
 	v.add_child(_subtitle)
 	_portrait = PlatformPortrait.new()
-	_portrait.panel = self
 	_portrait.custom_minimum_size.y = 108
 	v.add_child(_portrait)
-	_portrait.set_process(false) # The portrait changes with the selection.
 	var inspect := Button.new()
 	inspect.text = "INSPECT IN 3D"
 	inspect.tooltip_text = "Open this class in the fleet recognition library"
@@ -113,7 +111,6 @@ func _sync_visibility() -> void:
 	set_process(is_visible_in_tree())
 	if is_processing():
 		_accum = 0.0
-		_portrait.queue_redraw()
 		_refresh()
 
 
@@ -127,9 +124,10 @@ func _units_near(u: Unit) -> Array:
 
 func set_units(units: Array) -> void:
 	_units = units.duplicate()
+	if _portrait != null:
+		_portrait.spec_override = null if _units.is_empty() or _units[0] == null else _units[0].spec
 	if is_visible_in_tree():
 		roster.sync_selection(units)
-		_portrait.queue_redraw()
 		_refresh()
 
 

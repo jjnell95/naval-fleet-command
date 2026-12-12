@@ -279,12 +279,21 @@ func test_regional_dots_follow_chart_filters_and_friendly_position_reports() -> 
 	assert_true(not regional._points.has(regional.world_to_regional(neutral.position)), "hiding neutral contacts clears their overview dots")
 	assert_true(regional._points.has(regional.world_to_regional(reported)), "a disconnected boat stays at its last report")
 	assert_true(not regional._points.has(regional.world_to_regional(boat.position)), "the overview cannot follow its private motion")
+	assert_eq(regional._held, PackedByteArray([0, 0]), "outside reports and a silent boat draw as hollow dots")
 	boat.depth_m = 0.0
+	unknown.reported = false
 	map.show_neutrals = true
 	regional._process(0.0)
 	assert_true(regional._points.has(regional.world_to_regional(neutral.position)), "showing neutral contacts restores their dots")
 	assert_true(regional._points.has(regional.world_to_regional(boat.position)), "a check-in moves the dot to the current position")
 	assert_true(not regional._points.has(regional.world_to_regional(reported)), "the old position clears")
+	assert_true(regional._held[regional._points.find(regional.world_to_regional(boat.position))] == 1, "connected boat draws as a solid dot")
+	assert_true(regional._held[regional._points.find(regional.world_to_regional(unknown.position))] == 1, "a current observation replaces a report")
+	map._record_wrecks()
+	boat.depth_m = 120.0
+	boat.alive = false
+	map._record_wrecks()
+	assert_eq(map._wrecks[boat]["pos"], reported, "a private loss is only marked at the reported position")
 	regional.free()
 	map.free()
 	tracks.free()
@@ -889,6 +898,42 @@ func test_long_dashed_legs_are_bounded_to_the_chart_without_shifting_dashes() ->
 
 
 # --- Track numbers and tags -------------------------------------------------------------------
+
+func test_stale_and_reported_labels_share_only_the_held_picture() -> void:
+	var manager := TrackManager.new()
+	var contact := _unit("RED", Vector2(90, 20))
+	var measured := Vector2(8, 4)
+	manager.observe("BLUE", contact, measured, 1.0, 1.0, 10.0, 1.0, 8.0)
+	var t := manager.get_tracks("BLUE")[0] as Track
+	t.has_kinematics = true
+	t.course_deg = 90.0
+	t.speed_kn = 30.0
+	manager.tick(190.0, 180.0)
+	assert_true(t.position.distance_to(measured) > 1.0, "the track has coasted away from its measurement")
+	assert_eq(t.last_measured_position(), measured, "the held fix stays put even when truth and the coasted symbol differ")
+	assert_eq(t.solution_text(), "COASTED ESTIMATE", "a coasted position is not described as a current measured fix")
+	var map := TacticalMap.new()
+	t.last_seen_time = SimClock.sim_time - 180.0
+	map.select_track(t)
+	map._queue_track_label(t, Vector2.ZERO, 8.0, 0.22)
+	var label: Dictionary = map._label_queue.back()
+	assert_eq(label["number"], "1001  STALE 3m", "age is visible with the default number-only settings")
+	assert_true(label["priority"] and float(label["alpha"]) >= 0.75, "the inspected label stays legible")
+	var label_box := ChartLabels.slot_box(label, 0)
+	assert_true(label_box.position.x > MapSymbols.BRACKET_BOX * 0.5, "the selection bracket clears the first digit")
+	t.status = Track.Status.ACTIVE
+	t.reported = true
+	map._queue_track_label(t, Vector2.ZERO, 8.0, 1.0)
+	assert_eq(map._label_queue.back()["number"], "1001  REPORT")
+	assert_eq(t.last_measured_position(), Vector2.INF, "an outside report has no local measured fix")
+	t.reported = false
+	t.bearing_only = true
+	assert_eq(t.last_measured_position(), Vector2.INF, "a bearing cannot supply a last measured range")
+	map._queue_track_label(t, Vector2.ZERO, 8.0, 1.0)
+	assert_eq(map._label_queue.back()["number"], "1001", "live plots return to the plain number")
+	map.free()
+	manager.free()
+
 
 func _label(key: String, at: Vector2, priority := false, extent := MapSymbols.RADIUS, size := Vector2(30.0, 12.0)) -> Dictionary:
 	return {"key": key, "at": at, "extent": extent, "size": size, "ascent": 11.0, "priority": priority}

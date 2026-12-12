@@ -1510,10 +1510,11 @@ func _issue_sailing_order(ship: Unit, order: Order) -> void:
 ## left it, and the dialog comes back with the pick (or without, on a right-click or Escape).
 func _begin_air_pick(contact: bool) -> void:
 	var context := _air_operations.pick_context()
-	_air_picking = true
 	_air_operations.hide()
 	_set_background_input_enabled(true)
+	# set_pick_mode cancels the previous pick synchronously. Claim the new pick afterwards.
 	map.set_pick_mode(contact, str(context["prompt"]), context["origin"], float(context["radius_nm"]))
+	_air_picking = true
 	map.grab_focus()
 	radio.advise(str(context["prompt"]) + ". Right-click or Escape returns to Air Operations.")
 
@@ -1560,15 +1561,20 @@ func _return_selected_aircraft() -> void:
 	radio.flash("%d aircraft returning to deck" % sent, "info", flying[0] if sent == 1 else null)
 
 
+## Switching tools releases the board's pause. Cancelling a pick still returns to the board.
+func _leave_air_pick_for_tool() -> void:
+	if _air_picking:
+		_air_picking = false
+		_close_air_operations()
+
+
 func _begin_quick_air_pick(base: Unit, kind: int) -> void:
 	if base == null or not base.alive:
 		return
-	# Cancel the old pick before assigning the replacement. The cancellation signal
-	# clears the pending mission synchronously.
-	map.cancel_interaction_mode()
-	_quick_air = {"base": base, "mission": kind}
+	_leave_air_pick_for_tool()
 	var prompt := "Click the %s station" % AirMission.KIND_LABELS[kind].to_lower()
 	map.set_pick_mode(false, prompt, base.position, float(AirMissionManager.QUICK_RADIUS_NM[kind]))
+	_quick_air = {"base": base, "mission": kind}
 	map.grab_focus()
 	radio.advise(prompt + ". Right-click or Escape cancels.")
 
@@ -1903,6 +1909,7 @@ func _run_palette_action(id: String) -> void:
 		"exercise_signal":
 			_release_exercise_signal()
 		"chart_mark":
+			_leave_air_pick_for_tool()
 			if _has_visible_modal():
 				return
 			if _world_full:
@@ -1940,9 +1947,11 @@ func _run_palette_action(id: String) -> void:
 		"battle_assessment":
 			_toggle_boards(StatusBoards.BOARD_ASSESSMENT)
 		"plot_move":
+			_leave_air_pick_for_tool()
 			map.set_move_mode(map.interaction_mode != TacticalMap.InteractionMode.MOVE)
 			map.grab_focus()
 		"plot_patrol":
+			_leave_air_pick_for_tool()
 			map.set_patrol_mode(map.interaction_mode != TacticalMap.InteractionMode.PATROL)
 			map.grab_focus()
 		"return_to_station":

@@ -307,6 +307,30 @@ func test_orders_menu_offers_what_the_selection_can_do() -> void:
 	assert_eq(int(free["checked"]), 1, "the current weapons state is ticked")
 
 
+func test_repair_menu_routes_a_ship_order_and_the_readout_tracks_progress() -> void:
+	var u := _unit()
+	u.components["propulsion"] = 0.25
+	u.components["sensors"] = 0.3
+	var menu := _find(CdsMenus.orders_items([u], null, true, true), "Repair priority")
+	var order: Order = _find(menu.children, "Propulsion").action.order
+	var units := UnitManager.new()
+	assert_true(units.issue_order(u, order))
+	assert_eq(u.repair_priority, "propulsion")
+	assert_true(order.describe().contains("PROPULSION"))
+	menu = _find(CdsMenus.orders_items([u], null, true, true), "Repair priority")
+	assert_eq(_find(menu.children, "Propulsion").checked, 1)
+	assert_true(_text(DataDisplay.unit_rows(u)).contains("REPAIRS: Propulsion 25% first · Sensors 30%"))
+	u.fire = 0.5
+	assert_true(_text(DataDisplay.unit_rows(u)).contains("REPAIRS: On hold"))
+	assert_true(not units.issue_order(u, Order.set_repair_priority("invalid")))
+	var aircraft := _unit()
+	aircraft.spec = PlatformSpec.new()
+	aircraft.spec.domain = "air"
+	assert_true(_find(CdsMenus.orders_items([aircraft], null, true, true), "Repair priority").is_empty())
+	assert_true(not units.issue_order(aircraft, order))
+	units.free()
+
+
 func test_orders_menu_is_disabled_for_platforms_not_under_command() -> void:
 	var u := _unit()
 	var items := CdsMenus.orders_items([u], null, false, false)

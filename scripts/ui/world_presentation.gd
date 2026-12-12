@@ -590,6 +590,8 @@ static func hull_lift_m(height_units: float, scale: float) -> float:
 ## the same water. Returns {amplitude1, length1, amplitude2, length2} in metres.
 static func swell_params(sea_state: int) -> Vector4:
 	var s := clampf(float(sea_state), 0.0, 6.0)
+	if s == 0.0:
+		return Vector4(0.0, 45.0, 0.0, 28.0)
 	return Vector4(0.05 + 0.17 * s, 45.0 + 26.0 * s, 0.03 + 0.09 * s, 28.0 + 14.0 * s)
 
 

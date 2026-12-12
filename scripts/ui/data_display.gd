@@ -218,10 +218,14 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 	var damage := damage_percent(u)
 	var damage_row := _kv("%DAMAGE", str(damage), ALERT if damage > 0 else VALUE)
 	if u.fire > 0.0:
-		damage_row.append(["   FIRE", ALERT])
+		damage_row.append(["   FIRE %d%%" % ceili(u.fire * 100.0), ALERT])
 	if u.flooding > 0.0:
-		damage_row.append(["   FLOODING", ALERT])
+		damage_row.append(["   FLOODING %d%%" % ceili(u.flooding * 100.0), ALERT])
 	rows.append(damage_row)
+	if u.needs_sea_room():
+		var repairs := repair_text(u)
+		if repairs != "":
+			rows.append(_kv("REPAIRS", repairs))
 	if u.is_aircraft():
 		var fuel := int(round(u.fuel_fraction() * 100.0))
 		rows.append(_kv("%FUEL", str(fuel), ALERT if fuel <= 20 else VALUE))
@@ -243,6 +247,22 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 	if u.spec.aircraft_capacity > 0 and not u.embarked.is_empty():
 		rows.append(_kv("AIR WING", "%d of %d ready" % [u.stowed_aircraft().size(), u.embarked.size()]))
 	return rows
+
+
+static func repair_text(u: Unit) -> String:
+	if u.fire > 0.0 or u.flooding > 0.0:
+		return "On hold until damage is contained"
+	var systems := PackedStringArray()
+	for name: String in Unit.COMPONENTS:
+		var condition := u.component(name)
+		if condition >= Damage.REPAIR_CAP:
+			continue
+		var state := "%s %d%%" % [name.capitalize(), roundi(100.0 * condition)]
+		if name == u.repair_priority:
+			systems.insert(0, state + " first")
+		else:
+			systems.append(state)
+	return " · ".join(systems)
 
 
 ## What a hull can reach, one figure per job, for the head of the weapons block: the farthest missile
@@ -740,7 +760,7 @@ static func _append_span(line: Array, text: String, key: String) -> void:
 static func summary_rows(rows: Array) -> Array:
 	if rows.is_empty(): return []
 	var result: Array = [rows[0]]
-	var priority := ["STATUS: ", "DEFENCE: ", "COMMS: ", "ORDERS: ", "IDENTITY: ", "PLOT: ", "POSITION: ", "%DAMAGE: "]
+	var priority := ["STATUS: ", "DEFENCE: ", "COMMS: ", "ORDERS: ", "IDENTITY: ", "PLOT: ", "POSITION: ", "%DAMAGE: ", "REPAIRS: "]
 	for label: String in priority:
 		for index in range(1, rows.size()):
 			if rows[index].size() > 0 and str(rows[index][0][0]) == label:
