@@ -9,6 +9,7 @@ Most recent first. The earlier history is compressed to a line or two per milest
 - Follow a connected boat beneath the waves. Select **Surface** to return above the water. The observer switches to the last report if the link drops.
 - Use **Air Operations** to follow a flight while keeping another unit selected. Select a flight report or an objective in the debrief to open that moment in Chart Replay.
 - Review submarine requests by name and time, withdraw pending requests and compare repair estimates before changing priorities.
+- Fixed a WebGL error when expanding or shrinking the 3D view on a chart with islands.
 
 ## Damage control and contact reports, December 2026
 
