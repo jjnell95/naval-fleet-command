@@ -15,6 +15,7 @@ extends Node
 
 signal aircraft_launched(aircraft: Unit, parent: Unit)
 signal aircraft_recovered(aircraft: Unit, parent: Unit)
+signal recovery_requested(aircraft: Unit, destination: Unit)
 signal aircraft_lost(aircraft: Unit, reason: String)
 signal aircraft_bingo(aircraft: Unit)
 signal aircraft_returning_damaged(aircraft: Unit)
@@ -232,6 +233,7 @@ func request_return(a: Unit, destination: Unit = null) -> bool:
 	if destination != null and recovery_rejection_reason(a, destination) != "":
 		return false
 	var base := destination if destination != null else _preferred_base(a)
+	var changed := not a.returning or base != a.recovery_base
 	DippingSonar.recover(a)
 	a.returning = true
 	a.patrol_active = false
@@ -240,6 +242,8 @@ func request_return(a: Unit, destination: Unit = null) -> bool:
 	a.formation_leader = null
 	a.waypoints.clear()
 	_set_recovery_base(a, base)
+	if changed:
+		recovery_requested.emit(a, base)
 	if base != null:
 		_steer_return(a, base)
 	else:

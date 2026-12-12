@@ -129,7 +129,10 @@ void fragment() {
 	float ndv = clamp(dot(n, view_dir), 0.0, 1.0);
 	float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
 	vec3 r = reflect(-view_dir, n);
-	r.y = abs(r.y);
+	// A steep facet can reflect a neighbouring trough. Folding that ray up into
+	// the sky puts a bright outline on the shaded side of each ripple.
+	float sky_visibility = smoothstep(-0.17, 0.045, r.y);
+	r.y = max(r.y, 0.0);
 	float overcast = smoothstep(0.2, 0.95, cloud_cover);
 	vec3 sky = mix(sky_horizon, sky_top, smoothstep(0.0, 0.48, r.y) * (1.0 - 0.7 * overcast));
 	vec3 sd = normalize(sun_dir);
@@ -140,24 +143,36 @@ void fragment() {
 	float peak = crest * 7.0 + (ridges.x - 0.5) * 0.50;
 	float face = clamp(lit * 0.62 - 0.10 + peak + (slick - 0.5) * 0.63, 0.0, 1.0);
 	vec3 water = mix(deep_color, body_color, face) * (0.27 + 0.73 * daylight);
-	vec3 col = mix(water, sky * (0.38 + 0.42 * daylight), clamp(fresnel * reflect_strength * (1.0 - far * 0.55), 0.0, 1.0));
+	// Light passing through the crest colours its face before it breaks. A
+	// backlit sea picks up this diffuse green on steep faces, even between glints.
+	float backlight = max(dot(-view_dir.xz, sd.xz), 0.0);
+	float crest_light = smoothstep(0.08, 0.34, peak) * backlight * (1.0 - far);
+	water += body_color * vec3(0.08, 0.30, 0.19) * crest_light * sun_strength;
+	// Seen from the air, bright lanes of water separate the shadows of
+	// cloud banks. Reuse the wind field and attenuate fine wave contrast.
+	float air_view = smoothstep(150.0, 1050.0, CAMERA_POSITION_WORLD.y);
+	float penumbra = smoothstep(0.38,0.82, 0.78 * broad_patch + 0.22 * local_patch);
+	water = mix(water, mix(deep_color, body_color, 0.42 + 0.2 * slick) * (0.27 + 0.73 * daylight), air_view * 0.32);
+	water *= 1.0 - air_view * penumbra * 0.42 * cloud_cover;
+	vec3 reflection = mix(water * 0.67, sky * (0.42 + 0.47 * daylight), sky_visibility);
+	vec3 col = mix(water, reflection, clamp(fresnel * reflect_strength * (1.0 - far * 0.55), 0.0, 1.0));
 	col = mix(col, far_color, far);
 	// Aerial perspective. At a grazing angle the sea is a mirror of the sky just above the horizon,
 	// and miles of air lie in between: the last few degrees pale toward the horizon's own colour, so
 	// the sea meets the sky in a soft line and not a cut-out edge. It goes by the angle of the sight
 	// line, not by distance, because from a masthead the last thirty miles are a few pixels deep.
 	// The near and middle sea keep their dark.
-	float aerial = pow(1.0 - clamp(view_dir.y, 0.0, 1.0), 24.0);
-	col = mix(col, (sky_horizon + dawn_light * amber) * 0.92, aerial * horizon_haze);
+	float aerial = pow(1.0 - clamp(view_dir.y, 0.0, 1.0), mix(24.0, 16.0, air_view));
+	col = mix(col, (sky_horizon + dawn_light * amber) * 0.92, aerial * mix(horizon_haze, 1.0, air_view));
 	// Sunlight: a broad sheen on the sun's side and hard glints where a facet catches it.
-	float rs = max(dot(r, sd), 0.0);
+	float rs = clamp(dot(r, sd), 0.0, 1.0);
 	float sheen = pow(rs, 24.0) * 0.12 + pow(rs, 180.0) * 0.35;
 	// The specular lobe broadens as fine waves fall below pixel size. Otherwise
 	// flat, distant normals create a second sun just under the horizon.
 	float resolved = 1.0 - smoothstep(1.5, 20.0, footprint);
 	float glint = pow(rs, mix(110.0, 950.0, resolved)) * mix(0.08, 1.55, resolved) * (1.0 - far);
 	float sparkle = smoothstep(0.67, 0.94, chop.x) * pow(rs, 50.0) * 0.65 * chop_fade;
-	col += sun_color * (sheen * (0.4 + 0.6 * resolved) + glint + sparkle) * sun_strength;
+	col += sun_color * (sheen * (0.4 + 0.6 * resolved) + glint + sparkle) * sun_strength * sky_visibility;
 	// Whitecaps on the steep crests, from sea state 2 up, broken into foam that the wind draws out
 	// in streaks rather than round blotches, which is how they looked from a camera above a boat.
 	// Air entrained on a steepening face is brightest just below the crest.

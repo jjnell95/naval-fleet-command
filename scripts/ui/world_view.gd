@@ -57,6 +57,7 @@ var rig := WorldCamera.new()
 var label_font: Font
 ## True while a modal screen covers the pane: nothing renders, nothing is processed.
 var suspended := false
+var _large_observer := false
 ## Dev only: seconds added to the clock for the sun, to look at dusk or night on demand.
 var sun_offset_s := 0.0
 
@@ -65,12 +66,18 @@ var _viewport: SubViewport
 var _scene: WorldScene
 var _hud: Control
 var _camera_select: OptionButton
+var _dive_button: Button
+var _dive_enabled := true
+var _waterline: ColorRect
+var _crossing: Tween
+var _motion_label: Label
 var _swap_button: Button
 var _full_button: Button
 var _subject_label: Label
 var _rain: ColorRect
 var _rain_material: ShaderMaterial
 var _origin_nm := Vector2.ZERO
+var _followed_aircraft: Unit
 var _focus: Dictionary = {}
 var _focus_key := ""
 ## What the hook held on the last frame, to tell a new hook from one that only lost something.
@@ -135,6 +142,12 @@ func _ready() -> void:
 	_rain.material = _rain_material
 	_rain.hide()
 	add_child(_rain)
+	_waterline = ColorRect.new()
+	_waterline.name = "Waterline"
+	_waterline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_waterline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_waterline.hide()
+	add_child(_waterline)
 	_hud = Control.new()
 	_hud.name = "Hud"
 	_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -143,6 +156,7 @@ func _ready() -> void:
 	add_child(_hud)
 	_build_camera_controls()
 	visibility_changed.connect(_sync_visibility)
+	tree_exiting.connect(SoundFx.clear_observer)
 	resized.connect(_sync_visibility)
 	_sync_visibility()
 
@@ -196,8 +210,24 @@ func set_orbit(az_deg: float, pitch_deg := NAN, zoom_factor := NAN) -> void:
 	rig.cut()
 
 
+## Watch an airframe through launch and recovery without giving it the chart hook.
+func follow_aircraft(a: Unit) -> void:
+	if a == null or simulation == null or a.faction != simulation.player_faction or not a.alive or not a.is_aircraft():
+		return
+	if not a.in_flight() and a.flight_state != Unit.FlightState.LAUNCHING:
+		return
+	_followed_aircraft = a
+	set_camera_mode(CAM_TETHER)
+	rig.cut()
+
+
 func capture_camera_view() -> Dictionary:
-	return rig.capture_view(_focus.get("key", ""))
+	var saved := rig.capture_view(_focus.get("key", ""))
+	if not _dive_enabled:
+		saved["surface_only"] = true
+	if _followed_aircraft != null:
+		saved["followed_aircraft"] = _followed_aircraft.id
+	return saved
 
 
 ## Rebuild the focus from the restored player's picture. A lost subject gets the normal
@@ -213,6 +243,14 @@ func restore_camera_view(saved: Dictionary) -> void:
 		return
 	if not is_finite(azimuth) or not is_finite(pitch) or not is_finite(zoom):
 		return
+	_followed_aircraft = null
+	_dive_enabled = not is_same(saved.get("surface_only"), true)
+	var follow_id: Variant = saved.get("followed_aircraft")
+	if follow_id is int:
+		for a: Unit in simulation.unit_manager.get_faction_units(simulation.player_faction):
+			if a.id == follow_id:
+				follow_aircraft(a)
+				break
 	set_camera_mode(mode)
 	set_orbit(azimuth, pitch, zoom)
 	rig.restore_lenses(saved)
@@ -226,6 +264,7 @@ func restore_camera_view(saved: Dictionary) -> void:
 ## eye stays where it is and a fly-by keeps its station. The tether orbit and zoom are the
 ## player's and are always kept. Main calls it whenever the selection changes.
 func refocus() -> void:
+	_followed_aircraft = null
 	if map == null or simulation == null:
 		rig.cut()
 		return
@@ -348,11 +387,16 @@ func _unit_at(pos: Vector2) -> Unit:
 
 ## A new scenario: forget wakes, smoke, sinking hulls and the camera's memory of the last one.
 func reset_presentation() -> void:
+	SoundFx.clear_observer()
+	_followed_aircraft = null
 	if _scene != null:
 		_scene.reset()
 	_focus = {}
 	_focus_key = ""
 	_entries = []
+	_dive_enabled = true
+	if _waterline != null:
+		_waterline.hide()
 	_entries_time = -1.0
 	_entries_reference = null
 	_entries_weapon_revision = -1
@@ -413,6 +457,7 @@ func _sync_visibility() -> void:
 		_scene.set_shadows(live and size.x >= SHADOW_MIN_WIDTH_PX)
 	if not live:
 		_dragging = false
+		SoundFx.clear_observer()
 	if _hud != null:
 		_hud.queue_redraw()
 	if _swap_button != null:
@@ -423,6 +468,7 @@ func _sync_visibility() -> void:
 
 func _process(delta: float) -> void:
 	if map == null or simulation == null or not _live():
+		SoundFx.clear_observer()
 		return
 	var t0 := Time.get_ticks_usec()
 	if _dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -435,7 +481,9 @@ func _process(delta: float) -> void:
 	_hook_units = map.selected.duplicate()
 	_hook_track = map.selected_track
 	_hook_inspection = map.inspection_track()
-	var focus_changed := String(focus.get("key", "")) != String(_focus.get("key", ""))
+	# The subject keeps its key when a live boat becomes a last report, even
+	# if the player changed the reporting rules while time was paused.
+	var focus_changed: bool = String(focus.get("key", "")) != String(_focus.get("key", "")) or focus.get("unit") != _focus.get("unit")
 	if focus_changed:
 		rig.cut()
 	_focus = focus
@@ -494,13 +542,27 @@ func _process(delta: float) -> void:
 	var chart: Dictionary = simulation.scenario.get("map", {})
 	var unix := float(SimClock.start_unix_time if SimClock.start_unix_time > 0 else _default_unix) + SimClock.sim_time + sun_offset_s
 	_update_sun(unix, chart)
+	var under := _scene.dive.key != ""
+	_scene.allow_dive = _dive_enabled and rig.mode == CAM_TETHER
 	_scene.update(delta, _entries, subject_key if subject_key != "" else _focus_key)
+	# Ease across the waterline on the same boat. A different subject or a
+	# lost report must immediately show the new picture, including on pause.
+	if focus_changed or rig.mode != CAM_TETHER:
+		_waterline.hide()
+	elif under != (_scene.dive.key != "") and _focus.get("unit") != null:
+		if _crossing != null:
+			_crossing.kill()
+		_waterline.color = Color(0.08, 0.32, 0.39, 0.68)
+		_waterline.show()
+		_crossing = create_tween()
+		_crossing.tween_property(_waterline, "color:a", 0.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_crossing.tween_callback(_waterline.hide)
 	_scene.update_liferafts(simulation.mission_manager)
 	for e: Dictionary in _scene.take_events():
 		_witnessed(e["kind"], e["at"], e.get("key", ""), e)
 	_update_camera(delta)
 	_update_subject_label()
-	_rain.visible = _scene.rain_intensity > 0.0 and _scene.camera.position.y < _scene.cloud_base_m
+	_rain.visible = _scene.dive.key == "" and _scene.rain_intensity > 0.0 and _scene.camera.position.y < _scene.cloud_base_m
 	if _rain.visible:
 		_rain_material.set_shader_parameter("weather_time", _scene.weather_time)
 		_rain_material.set_shader_parameter("intensity", _scene.rain_intensity)
@@ -572,6 +634,10 @@ func _update_sun(unix: float, chart: Dictionary) -> void:
 ## subject that has just been lost is watched until it has gone down, unless the player has
 ## hooked something new since.
 func _pick_focus(own_units: Array, hooked_anew: bool) -> Dictionary:
+	if _followed_aircraft != null:
+		if _followed_aircraft.alive and (_followed_aircraft.in_flight() or _followed_aircraft.flight_state == Unit.FlightState.LAUNCHING):
+			return WorldPresentation.choose_focus([_followed_aircraft], null, own_units)
+		_followed_aircraft = null
 	var inspected := map.inspection_track()
 	var focus := WorldPresentation.choose_focus([] if inspected != null else map.selected, inspected if inspected != null else map.selected_track, own_units)
 	var lost: Unit = _focus.get("unit")
@@ -599,15 +665,39 @@ func _update_camera(delta: float) -> void:
 	var subject := _scene.focus_frame(_focus_key)
 	if subject.is_empty() and not _focus.is_empty():
 		subject = _point_frame(_focus)
+	var tether := rig.mode == CAM_TETHER
+	var boat: bool = tether and subject.get("domain") == "subsurface" and subject.get("live", false) == true
+	_dive_button.visible = boat and size.x >= 380.0
+	if boat:
+		_dive_button.text = "Surface" if _dive_enabled else "Dive"
+		_dive_button.disabled = _scene.dive.key == "" and _dive_enabled
+		_dive_button.tooltip_text = "Submerge the camera with this boat" if not _dive_enabled else "Watch from above the surface"
+	_motion_label.text = str(subject.get("detail", "")) if tether else ""
+	_motion_label.visible = not _motion_label.text.is_empty()
 	var shot := rig.frame_shot(delta, _origin_nm, subject, _frame_lookup)
 	if shot.is_empty():
+		SoundFx.clear_observer()
 		return
 	var cam := _scene.camera
 	cam.fov = shot["fov"]
-	var eye: Vector3 = shot["eye"]
-	eye.y = maxf(eye.y, MIN_CAMERA_HEIGHT_M + _scene.swell_at(eye))
-	eye.y = maxf(eye.y, _scene.ground_at(eye) + MIN_CAMERA_HEIGHT_M * 4.0)
 	var look: Vector3 = shot["look"]
+	if _scene.dive.key != "":
+		WorldScene.DiveObserver.frame(shot, subject, _origin_nm, rig.viewport_aspect)
+		_scene.dive.place(shot, _scene.weather_time, _scene._origin_offset(), subject)
+	elif tether and subject.get("domain") == "air" and subject.get("live", false) and WorldCamera.framing_length(subject) <= float(subject["length"]):
+		# Small planes otherwise occupy a sliver of the pane. Keep the deck
+		# clearance rule for departures and preserve the player's zoom and orbit.
+		var ray: Vector3 = shot["eye"] - look
+		var span := float(subject["length"])
+		var pitch := WorldCamera.framed_pitch(rig.orbit_pitch, rig.viewport_aspect)
+		var fit := WorldCamera.tether_distance(span, 1.0, pitch, rig.viewport_aspect)
+		var projected := 0.54 * (sin(deg_to_rad(pitch)) + 0.17) * rig.viewport_aspect / tan(deg_to_rad(cam.fov * 0.5))
+		var reach := maxf(span * 0.62, ray.length() * minf(1.0, span * maxf(1.48, projected) / fit))
+		shot["eye"] = look + ray.normalized() * WorldCamera.deck_clearance_distance(subject, ray.normalized(), reach)
+	var eye: Vector3 = shot["eye"]
+	if _scene.dive.key == "":
+		eye.y = maxf(eye.y, MIN_CAMERA_HEIGHT_M + _scene.swell_at(eye))
+		eye.y = maxf(eye.y, _scene.ground_at(eye) + MIN_CAMERA_HEIGHT_M * 4.0)
 	if eye.distance_squared_to(look) < 1.0:
 		look = eye + Vector3(0.0, 0.0, -1.0)
 	# The tether reaches 85 degrees. Only a nearly vertical sight line needs another up
@@ -615,6 +705,10 @@ func _update_camera(delta: float) -> void:
 	var up := Vector3.UP if absf((look - eye).normalized().y) < 0.999999 else Vector3.FORWARD
 	cam.look_at_from_position(eye, look, up)
 	_scene.camera_moved()
+	if _large_observer and subject.get("live", false) and (tether or rig.mode == CAM_FLYBY):
+		SoundFx.observe(_focus.get("unit"), eye - subject["position"], float(subject["length"]), _scene.dive.key != "", not tether)
+	else:
+		SoundFx.clear_observer()
 
 
 ## The chart box the scenario's coastline polygons cover, as the chart floor reads it; empty
@@ -748,6 +842,11 @@ func _build_camera_controls() -> void:
 	for mode in WorldCamera.MODE_NAMES:
 		_camera_select.add_item(mode)
 	_camera_select.item_selected.connect(set_camera_mode)
+	_dive_button = _view_button("Surface", "Switch between the waterline and the boat", func() -> void:
+		_dive_enabled = not _dive_enabled
+		rig.cut())
+	_dive_button.hide()
+	row.add_child(_dive_button)
 	row.add_child(_camera_select)
 	_swap_button = _view_button("Swap", "Swap the chart and 3D view", func() -> void: swap_requested.emit())
 	row.add_child(_swap_button)
@@ -769,6 +868,39 @@ func _build_camera_controls() -> void:
 	_subject_label.add_theme_constant_override("shadow_offset_x", 1)
 	_subject_label.add_theme_constant_override("shadow_offset_y", 1)
 	add_child(_subject_label)
+	_motion_label = Label.new()
+	_motion_label.name = "ObservedMotion"
+	_motion_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_motion_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_motion_label.offset_left = 8
+	_motion_label.offset_bottom = -8
+	_motion_label.offset_top = -30
+	_motion_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_motion_label.add_theme_font_override("font", _default_label_font())
+	_motion_label.add_theme_font_size_override("font_size", 12)
+	_motion_label.add_theme_color_override("font_color", Color("d5f5f4"))
+	_motion_label.add_theme_stylebox_override("normal", _observer_style(Color("071b28cc")))
+	add_child(_motion_label)
+	for button in [_camera_select, _swap_button, _full_button, _dive_button]:
+		button.add_theme_stylebox_override("normal", _observer_style(Color("091d2ade")))
+		button.add_theme_stylebox_override("disabled", _observer_style(Color("091d2a90")))
+		button.add_theme_stylebox_override("hover", _observer_style(Color("154a5cf5")))
+		button.add_theme_stylebox_override("pressed", _observer_style(Color("1a5668")))
+		button.add_theme_stylebox_override("hover_pressed", _observer_style(Color("1a5668")))
+		for item: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+			button.add_theme_color_override(item, Color("f3f9fc"))
+		button.add_theme_color_override("font_disabled_color", Color("b7c7cf"))
+
+
+static func _observer_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.set_corner_radius_all(3)
+	style.content_margin_left = 8.0
+	style.content_margin_right = 8.0
+	style.content_margin_top = 3.0
+	style.content_margin_bottom = 3.0
+	return style
 
 
 ## The caption under the camera controls: the subject, what Action is showing, or in the tether
@@ -823,6 +955,9 @@ func _view_button(text: String, hint: String, action: Callable) -> Button:
 
 
 func set_layout_state(swapped: bool, full: bool) -> void:
+	_large_observer = swapped or full
+	if not _large_observer:
+		SoundFx.clear_observer()
 	if _swap_button == null:
 		return
 	_swap_button.disabled = full
@@ -834,7 +969,11 @@ func set_layout_state(swapped: bool, full: bool) -> void:
 func _draw_hud() -> void:
 	var font := label_font if label_font != null else _default_label_font()
 	var ascent := font.get_ascent(LABEL_SIZE)
-	_hud.draw_string(font, LABEL_PAD + Vector2(0.0, ascent), rig.mode_name(), HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, LABEL_COLOR)
+	var label := rig.mode_name().to_upper()
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).x
+	_hud.draw_rect(Rect2(LABEL_PAD, Vector2(width + 19, 23)), Color("071b28d9"))
+	_hud.draw_rect(Rect2(LABEL_PAD, Vector2(3, 23)), LABEL_COLOR)
+	_hud.draw_string(font, LABEL_PAD + Vector2(10.0, ascent + 2.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE, Color.WHITE)
 
 
 ## The camera label's face when the shell hands in none: the theme's bold data sans.

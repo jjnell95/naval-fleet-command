@@ -16,7 +16,7 @@ extends RefCounted
 
 const HULL_SHADER := "res://scripts/ui/world_hull.gdshader"
 
-enum Finish { PAINT, DECK, BOTTOM, GLASS, AIRFRAME, ANECHOIC, METAL, MARKING, FITTING, ORDNANCE, GROUND }
+enum Finish { PAINT, DECK, BOTTOM, GLASS, AIRFRAME, ANECHOIC, METAL, MARKING, FITTING, ORDNANCE, GROUND, CANOPY }
 
 ## Material name -> [finish, colour (sRGB), roughness, metallic]. A colour of null means the navy's paint.
 const TABLE := {
@@ -30,11 +30,14 @@ const TABLE := {
 	"array_face": [Finish.FITTING, Color("8d9591"), 0.72, 0.0],
 	"radome": [Finish.FITTING, Color("cdd0c8"), 0.55, 0.0],
 	"glazing": [Finish.GLASS, Color("0b1a22"), 0.08, 0.0],
-	"canopy_gold": [Finish.GLASS, Color("383a26"), 0.1, 0.2],
+	"canopy_gold": [Finish.CANOPY, Color("3c3326"), 0.12, 0.0],
+	"trainer_glass": [Finish.CANOPY, Color("163e45"), 0.17, 0.0],
 	"titanium": [Finish.METAL, Color("7b848c"), 0.38, 0.8],
 	"bronze": [Finish.METAL, Color("a1733c"), 0.35, 0.75],
 	"rubber": [Finish.ANECHOIC, Color("1b1c20"), 0.6, 0.0],
-	"submarine_coating": [Finish.ANECHOIC, Color("293139"), 0.73, 0.0],
+	"submarine_coating": [Finish.ANECHOIC, Color("303b44"), 0.77, 0.0],
+	"sub_walkway": [Finish.DECK, Color("263038"), 0.93, 0.0],
+	"sub_stencil": [Finish.MARKING, Color("c4c6b7"), 0.71, 0.0],
 	"marking_white": [Finish.MARKING, Color("d2d6d0"), 0.7, 0.0],
 	"marking_yellow": [Finish.MARKING, Color("c99c2a"), 0.7, 0.0],
 	"hazard_red": [Finish.MARKING, Color("a32e1f"), 0.62, 0.0],
@@ -82,20 +85,22 @@ const WAY_BANDS := [0.0, 2.5, 5.0, 8.0, 12.0]
 const ALOFT := -1
 
 static var _shader: Shader
-static var _cache: Dictionary = {}  # "navy/material/way" -> ShaderMaterial
+static var _cache: Dictionary = {}  # Shared by navy, authored finish, speed band and submarine lighting.
 
 
 ## Swaps every named surface under `root` for the world view's finish, and remembers the result on
 ## each MeshInstance3D (meta "finish") so a tint can be lifted again.
 static func dress(root: Node, model_id: String) -> void:
-	var navy := _navy_for(model_id)
+	var spec := DataDB.platform(model_id)
+	var navy := spec.nation if spec != null else ""
+	var submarine := spec != null and spec.domain == "subsurface"
 	for mi: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
 		if mi.mesh == null:
 			continue
 		var dressed: Array = []
 		for i in mi.mesh.get_surface_count():
 			var original := mi.get_active_material(i)
-			var finish := material_for(original.resource_name if original != null else "", navy)
+			var finish := material_for(original.resource_name if original != null else "", navy, ALOFT, submarine)
 			dressed.append(finish)
 			mi.set_surface_override_material(i, finish)
 		mi.set_meta("finish", dressed)
@@ -115,7 +120,7 @@ static func set_way(mi: MeshInstance3D, way: int, apply := true) -> void:
 	for i in dressed.size():
 		var m: ShaderMaterial = dressed[i]
 		if m != null:
-			dressed[i] = material_for(m.resource_name, m.get_meta("navy", ""), way)
+			dressed[i] = material_for(m.resource_name, m.get_meta("navy", ""), way, m.get_meta("submarine", false))
 	mi.set_meta("finish", dressed)
 	if apply:
 		restore(mi)
@@ -132,11 +137,11 @@ static func way_for(speed_m_s: float) -> int:
 
 ## The shared material for a named surface in a navy's paint at a way, or null to keep the model's
 ## own.
-static func material_for(material_name: String, navy: String, way := ALOFT) -> ShaderMaterial:
+static func material_for(material_name: String, navy: String, way := ALOFT, submarine := false) -> ShaderMaterial:
 	var row: Array = TABLE.get(material_name, [])
 	if row.is_empty():
 		return null
-	var key := "%s/%s/%d" % [navy, material_name, way]
+	var key := "%s/%s/%d/%s" % [navy, material_name, way, submarine]
 	if _cache.has(key):
 		return _cache[key]
 	if _shader == null:
@@ -146,6 +151,8 @@ static func material_for(material_name: String, navy: String, way := ALOFT) -> S
 	m.shader = _shader
 	m.resource_name = material_name
 	m.set_meta("navy", navy)
+	m.set_meta("submarine", submarine)
+	m.set_shader_parameter("submarine_finish", submarine)
 	m.set_shader_parameter("finish", int(row[0]))
 	m.set_shader_parameter("albedo", paint[0] if row[1] == null else row[1])
 	m.set_shader_parameter("roughness", float(row[2]))
@@ -155,8 +162,3 @@ static func material_for(material_name: String, navy: String, way := ALOFT) -> S
 	m.set_shader_parameter("hull_speed", 0.0 if way == ALOFT else float(WAY_BANDS[way]))
 	_cache[key] = m
 	return m
-
-
-static func _navy_for(model_id: String) -> String:
-	var spec := DataDB.platform(model_id)
-	return spec.nation if spec != null else ""

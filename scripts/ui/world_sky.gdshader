@@ -33,27 +33,31 @@ float hash31(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
-float cloud_noise(vec2 p) {
+// Value and horizontal gradient, so the sun lights the actual bank shape.
+vec3 cloud_sample(vec2 p) {
 	vec2 cell = floor(p);
 	vec2 f = fract(p);
+	vec2 df = 6.0 * f * (1.0 - f);
 	f = f * f * (3.0 - 2.0 * f);
 	float a = hash31(vec3(cell, 0.0));
 	float b = hash31(vec3(cell + vec2(1.0, 0.0), 0.0));
 	float c = hash31(vec3(cell + vec2(0.0, 1.0), 0.0));
 	float e = hash31(vec3(cell + vec2(1.0), 0.0));
-	return mix(mix(a, b, f.x), mix(c, e, f.x), f.y);
+	return vec3(mix(mix(a, b, f.x), mix(c, e, f.x), f.y),
+		df * vec2(mix(b - a, e - c, f.y), mix(c - a, e - b, f.x)));
 }
 
-float cloud_field(vec2 p) {
+vec3 cloud_field(vec2 p) {
 	mat2 turn = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8));
-	float broad = cloud_noise(p);
+	vec3 broad = cloud_sample(p);
 	p = turn * p * 2.07 + vec2(19.0, 7.0);
-	float middle = cloud_noise(p);
+	vec3 middle = cloud_sample(p);
 	p = turn * p * 2.13 + vec2(43.0, 13.0);
-	float small = cloud_noise(p);
+	float small = cloud_sample(p).x;
 	p = turn * p * 2.04 + vec2(12.0, 38.0);
-	float billow = cloud_noise(p);
-	return broad * 0.48 + middle * 0.265 + small * 0.145 + billow * 0.075 + cloud_noise(turn * p * 2.1) * 0.035;
+	float billow = cloud_sample(p).x;
+	float density = broad.x * 0.48 + middle.x * 0.265 + small * 0.145 + billow * 0.075 + cloud_sample(turn * p * 2.1).x * 0.035;
+	return vec3(density, broad.yz * 0.48 + transpose(turn) * middle.yz * (0.265 * 2.07));
 }
 
 void sky() {
@@ -65,7 +69,9 @@ void sky() {
 		col = mix(horizon_color, top_color, g);
 		col = mix(col, zenith_color, smoothstep(gradient_top, 1.0, y) * 0.6);
 	} else {
-		col = mix(haze_color, below_color, smoothstep(0.0, 0.06, -y));
+		// The skyline below an aircraft spans several pixels before the far
+		// edge of the ocean mesh. Continue the atmospheric blend across it.
+		col = mix(horizon_color * 0.92, below_color, smoothstep(0.0, 0.07, -y));
 	}
 	col = mix(col, haze_color, exp(-abs(y) * 90.0) * haze_strength);
 	vec3 s = normalize(sun_dir);
@@ -87,10 +93,11 @@ void sky() {
 		vec2 ray = d.xz / (y + sqrt(y * y + 0.048));
 		vec2 drift = cloud_wind * weather_time;
 		vec2 p = ray * 4.8 - 2.4 * drift;
-		float high = cloud_noise(ray * vec2(2.5, 6.2) - drift * 0.6);
+		float high = cloud_sample(ray * vec2(2.5, 6.2) - drift * 0.6).x;
 		float veil = smoothstep(0.35, 0.86, high) * cloud_cover;
 		col = mix(col, cloud_light, veil * smoothstep(0.015, 0.13, y) * 0.37);
-		float field = cloud_field(p + 0.5 * high);
+		vec3 bank = cloud_field(p + 0.5 * high);
+		float field = bank.x;
 		float cover = smoothstep(0.0, 0.18, cloud_cover);
 		float base = 0.755 - cloud_cover * 0.505;
 		float density = smoothstep(base - 0.04, base + 0.074, field);
@@ -99,10 +106,16 @@ void sky() {
 		// and cloud gaps receive the same warm low sun as the water.
 		float depth = smoothstep(base, base + 0.23, field);
 		float rim = 1.0 - depth;
-		float light = clamp(0.65 + rim * 0.39 - 0.53 * cloud_cover + (high - 0.5) * 0.46 - rain_intensity * 0.24, 0.0, 1.0);
+		vec2 toward_sun = s.xz / max(length(s.xz), 0.25);
+		float sunward_face = clamp(-dot(bank.yz, toward_sun) * 1.8, -1.0, 1.0);
+		float light = 0.69 - depth * 0.21 - cloud_cover * 0.28 - rain_intensity * 0.25;
+		light += sunward_face * (0.29 + 0.12 * rim) * sun_visible + (high - 0.5) * 0.23;
+		light = clamp(light, 0.0, 1.0);
 		vec3 cloud = mix(cloud_shadow, cloud_light, light);
 		cloud += sun_color * rim * pow(max(cs, 0.0), 18.0) * 0.18 * sun_visible;
 		cloud += dawn_light * (0.035 + 0.20 * solar_side) * (0.45 + rim) * exp(-y * 4.0);
+		// The most distant banks lose contrast through the long slant path.
+		cloud = mix(cloud, horizon_color, exp(-y * 12.0) * 0.47);
 		col = mix(col, cloud, density * 0.985);
 	}
 	COLOR = col;

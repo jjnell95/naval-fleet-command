@@ -378,7 +378,11 @@ func test_the_height_shortcut_never_changes_a_sight_line() -> void:
 		if Terrain.landmasses.is_empty():
 			continue
 		charts += 1
-		var area := Terrain.bounds.grow(60.0)
+		# A fixed 60 nm margin makes the compact island exercises sample
+		# almost entirely outside their charts. Scale the margin on small
+		# charts and retain the full 1,500 comparisons on every mission.
+		var extent := maxf(Terrain.bounds.size.x, Terrain.bounds.size.y)
+		var area := Terrain.bounds.grow(minf(60.0, 0.5 * extent))
 		var mismatches := 0
 		for i in 1500:
 			var a := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))

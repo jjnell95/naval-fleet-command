@@ -2,7 +2,7 @@
 
 import math
 
-from build_air_subs import foil, glazed_panel, loft
+from build_air_subs import body_panel, foil, glazed_panel, landing_leg, loft, wing_panel
 from build_transport_planes import _propeller, _vertical_foil
 
 
@@ -25,44 +25,83 @@ def swiftwing(model, spec):
     ]
     canopy_x, canopy_length = 1.43, 4.48
     canopy_width, canopy_height, sill = 1.34, .81, .46
-    model.canopy(canopy_x, 0, sill, canopy_length, canopy_width, canopy_height, "glazing")
-    for fraction in (.23, .53, .80):
+    glazing = []
+    for i in range(25):
+        t = i / 24
+        r = max(.012, math.sin(math.pi*t)**.65)
+        glazing.append((canopy_x+(t-.5)*canopy_length, r*canopy_width*.5, r*canopy_height, sill))
+    glass = loft(model, glazing, "tandem canopy", "trainer_glass", 32)
+    # Front and rear windshields have a deeper tint than the two sliding lights.
+    glass.face_materials = ["glazing" if glass.verts[list(f), 0].mean() > canopy_x + .29*canopy_length
+                            or glass.verts[list(f), 0].mean() < canopy_x - .29*canopy_length
+                            else "trainer_glass" for f in glass.faces]
+    for fraction, width in ((.21, .023), (.50, .034), (.79, .033)):
         x = canopy_x + (fraction - .5) * canopy_length
         radius = math.sin(math.pi * fraction) ** .65
-        bow = [(x, .51 * canopy_width * radius * math.cos(angle),
-                sill + 1.01 * canopy_height * radius * math.sin(angle))
-               for angle in [math.pi * i / 16 for i in range(17)]]
+        bow = [(x, .505 * canopy_width * radius * math.cos(angle),
+                sill + 1.005 * canopy_height * radius * math.sin(angle))
+               for angle in [math.pi * i / 20 for i in range(21)]]
         for a, b in zip(bow, bow[1:]):
-            model.rod(a, b, .032, "canopy frame", GOLD, 6)
+            model.rod(a, b, width, "canopy bow", WHITE, 8)
 
     for side in (-1, 1):
-        # Distinctive clipped tips and high-contrast recognition bands run across the wing.
+        # The cream shoulder flash widens around the cabin and disappears into the blue belly.
+        body_panel(model, length, body, [(-.142, 87), (.081, 72), (.430, 91), (.027, 103)],
+                     side, WHITE, "swept shoulder flash")
+        body_panel(model, length, body, [(-.135, 108), (.023, 104), (.408, 95), (.002, 115)],
+                     side, BLUE, "fuselage cheatline")
+        model.ellipsoid(.88, side*.71, .31, .13, .026, .032, 16, 6,
+                        "canopy latch", "titanium")
         wing = [(.34, 1.58, 3.20, -.12, .36), (2.13, 1.18, 2.67, -.09, .29),
                 (4.52, .50, 1.89, .05, .19), (4.79, .41, 1.81, .07, .18),
                 (5.05, .32, 1.73, .10, .17), (6.00, -.03, 1.35, .20, .12),
                 (6.39, -.32, .88, .25, .08)]
-        foil(model, wing[:3], "inner wing", GOLD, side)
-        foil(model, wing[2:4], "white wing band", WHITE, side)
-        foil(model, wing[3:5], "blue wing band", BLUE, side)
-        foil(model, wing[4:], "wingtip", GOLD, side)
+        foil(model, wing[:3], "ivory wing", WHITE, side)
+        foil(model, wing[2:4], "navy recognition band", BLUE, side)
+        foil(model, wing[3:5], "gold tip pinstripe", GOLD, side)
+        foil(model, wing[4:6], "outboard panel", WHITE, side)
+        foil(model, wing[5:], "clipped tip cap", BLUE, side)
+        wing_panel(model, wing, [(.39, .03), (4.51, .03), (4.51, .18), (.39, .56)],
+                   side, GOLD, "tapered leading edge")
+        wing_panel(model, wing, [(2.21, .83), (5.92, .75), (5.92, .765), (2.21, .845)],
+                   side, BLUE, "aileron joint")
+        # A port-wing race number faces aft; starboard carries the school's paired insignia bars.
+        if side == 1:
+            wing_panel(model, wing, [(2.76, .38), (3.63, .38), (3.60, .46), (2.76, .46)],
+                       side, BLUE, "flight school number")
+            wing_panel(model, wing, [(3.42, .46), (3.60, .46), (3.20, .77), (2.98, .77)],
+                       side, BLUE, "flight school number")
+        else:
+            for y in (2.72, 3.10):
+                wing_panel(model, wing, [(y,.38),(y+.21,.38),(y+.39,.72),(y+.18,.72)],
+                           side, BLUE, "flight school insignia")
+        model.ellipsoid(-.72, side*6.38, .25, .14, .047, .042, 16, 8,
+                        "tip navigation lens", "hazard_red" if side == 1 else "signal_cyan")
 
         boom_y = side * 2.03
         boom = [(-.494 * length, .045, .09, .32), (-4.84, .13, .19, .28),
                 (-3.52, .21, .23, .16), (-2.05, .26, .27, .08),
                 (-.74, .39, .40, -.01), (.46, .38, .39, -.05),
                 (1.24, .23, .28, -.06), (1.58, .03, .06, -.10)]
-        loft(model, boom, "tail boom", GOLD, 24).translate((0, boom_y, 0))
-        fin = [(.20, -3.28, 2.05, .26), (.66, -3.72, 1.54, .22),
-               (1.85, -4.53, .78, .12), (2.11, -4.83, .46, .08)]
+        fairing = loft(model, boom, "tail boom", GOLD, 28)
+        fairing.face_materials = [BLUE if fairing.verts[list(f), 2].mean() < -.08 else GOLD
+                                  for f in fairing.faces]
+        fairing.translate((0, boom_y, 0))
+        fin = [(.20, -3.28, 2.05, .26), (.66, -3.72, 1.54, .22), (1.42, -4.26, 1.04, .16),
+               (1.58, -4.37, .93, .15), (1.85, -4.53, .78, .12), (2.11, -4.83, .46, .08)]
         _vertical_foil(model, fin[:3], boom_y, "twin tail", BLUE)
-        _vertical_foil(model, fin[2:], boom_y, "gold fin cap", GOLD)
+        _vertical_foil(model, fin[2:4], boom_y, "ivory fin flash", WHITE)
+        _vertical_foil(model, fin[3:5], boom_y, "upper tail", BLUE)
+        _vertical_foil(model, fin[4:], boom_y, "gold fin cap", GOLD)
         foil(model, [(0, -4.37, .98, 1.62, .14), (2.07, -4.39, .92, 1.62, .12)],
              "raised tail bridge", WHITE, side)
 
     # The open slot behind the pod exposes a single pusher. Its pivot animates in the viewer.
     model.cylinder(0, .04, -2.41, -2.13, .30, 20, "pusher hub", "x", m="titanium")
     _propeller(model, -2.43, 0, .04, 1.07, 4, math.pi / 4, GOLD)
+    landing_leg(model, (3.08, 0, -.47), (3.03, 0, -1.27), .244, nose=True)
     for side in (-1, 1):
+        landing_leg(model, (-.30, side*2.02, -.24), (-.56, side*2.18, -1.21), .30)
         for i in range(4):
             model.cbox(-1.49 + i * .13, side * .60, .02, .073, .10, .34,
                        "engine cooling slot", "rubber")

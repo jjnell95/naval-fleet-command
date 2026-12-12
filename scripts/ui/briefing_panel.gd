@@ -141,7 +141,6 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 10)
 	v.add_child(buttons)
 	_start = _button("TAKE COMMAND", true)
-	_start.custom_minimum_size.x = 260
 	_start.pressed.connect(func() -> void:
 		SoundFx.play("click")
 		start_pressed.emit())
@@ -189,7 +188,7 @@ func _apply_style() -> void:
 	for b: Button in [_start, _plan, _restart, _menu]:
 		b.theme_type_variation = "MenuBigButton" if _pre_mission else ("PrimaryButton" if b == _start else "")
 		if _pre_mission:
-			b.add_theme_font_size_override("font_size", 20 if b == _start else 17)
+			b.add_theme_font_size_override("font_size", 20 if b == _primary_action() else 17)
 		else:
 			b.remove_theme_font_size_override("font_size")
 	_apply_layout()
@@ -214,8 +213,17 @@ func _apply_layout() -> void:
 	_intent.add_theme_font_size_override("font_size", 15 if compact else 17)
 
 
+func _primary_action() -> Button:
+	return _plan if _pre_mission and _scenario.get("id", "") == "survey_relay" else _start
+
+
 func _set_focus_cycle() -> void:
-	var controls: Array[Control] = [_tabs["orders"], _tabs["situation"], _tabs["controls"], _body, _guide, _start, _plan, _restart, _menu]
+	var first := _primary_action()
+	var second := _start if first == _plan else _plan
+	first.get_parent().move_child(first, 0)
+	first.custom_minimum_size.x = 260
+	second.custom_minimum_size.x = 0
+	var controls: Array[Control] = [_tabs["orders"], _tabs["situation"], _tabs["controls"], _body, _guide, first, second, _restart, _menu]
 	for i in controls.size():
 		controls[i].focus_next = controls[i].get_path_to(controls[(i + 1) % controls.size()])
 		controls[i].focus_previous = controls[i].get_path_to(controls[posmod(i - 1, controls.size())])
@@ -420,6 +428,7 @@ func set_mode(pre_mission: bool) -> void:
 	_plan.tooltip_text = "Open the chart with time stopped"
 	_pause_note.text = "P pauses at any time" if KeyCommands.classic else "Space pauses at any time"
 	_eyebrow.text = "MISSION BRIEFING" if pre_mission else "MISSION STATUS"
+	_set_focus_cycle()
 	_apply_style()
 	if pre_mission:
 		_select_section("orders")
@@ -428,7 +437,7 @@ func set_mode(pre_mission: bool) -> void:
 
 func focus_default() -> void:
 	if visible and _start != null:
-		_start.grab_focus()
+		_primary_action().grab_focus()
 
 
 static func _safe(value: String) -> String:

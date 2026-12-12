@@ -480,7 +480,7 @@ func test_all_operations_have_valid_dependencies_wings_and_finite_stores() -> vo
 		assert_eq(ScenarioWorkshop.validate(sc), "", "%s passes the authoring checks, events included" % entry.id)
 		um.free()
 	assert_eq(operations, 7, "one 2027 operation per chart region and three from 1990")
-	assert_eq(exercises, 6, "the Training shelf includes Storm Watch")
+	assert_eq(exercises, 7, "the Training shelf includes Storm Watch and Survey Relay")
 	assert_eq(battles, 3, "the Battles shelf contains three independent competitions")
 
 

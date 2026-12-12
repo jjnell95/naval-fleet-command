@@ -2677,7 +2677,10 @@ func _draw_objectives() -> void:
 	if simulation == null:
 		return
 	var mission := simulation.mission_manager
-	for mark: Dictionary in objective_marks(mission.victory_objectives, mission.loss_objectives):
+	var marks := objective_marks(mission.victory_objectives, mission.loss_objectives)
+	if simulation.scenario.has("survey_relay"):
+		marks.append_array(simulation.survey_sites())
+	for mark: Dictionary in marks:
 		var sp := world_to_screen(mark["center"])
 		var r := float(mark["radius_nm"]) * ppn
 		draw_arc(sp, r, 0.0, TAU, _arc_segments(r), COL_ROUTE, 1.0, true)

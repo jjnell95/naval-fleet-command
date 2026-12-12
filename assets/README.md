@@ -43,6 +43,12 @@ xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets
 godot --headless --path . --import --quit
 ```
 
+## Survey Relay models (December 2026)
+
+Swiftwing comes from `tools/art/build_exercise_planes.py`. The Virginia, F-14A and Seahawk come from `tools/art/build_air_subs.py`. All four are included in `tools/art/rebuild_air_subs.sh`. Keep the original pivot names when editing the moving parts. The game looks them up once when it prepares each model.
+
+Run `tools/observer_gallery.gd` as described in [DEVELOPING.md](../DEVELOPING.md) to check the actual 3D pane. The gallery covers the orbit, dive, return to the surface, banked flight and rotor clearance. It uses the same models, clock and shaders as the player.
+
 ## Aircraft and submarines (2 October 2026)
 
 `tools/art/build_air_subs.py` is the authoritative builder for 22 aircraft entries and all 14

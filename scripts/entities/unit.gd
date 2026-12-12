@@ -139,6 +139,11 @@ var comms_window_until_s := -1.0
 var comms_return_depth_m := -1.0
 var comms_phase := "submerged"
 var comms_pending: Array[Dictionary] = []
+var comms_next_ticket := 1
+var comms_receipts: Array[Dictionary] = []
+var comms_confirmed: Dictionary = {}
+## Navigation milestones aboard the boat. A completion stays private until reported.
+var comms_navigation: Dictionary = {}
 var comms_report: Dictionary = {}
 var comms_note := ""
 ## What the crew did on its own initiative while out of touch, held for the next check-in; and the

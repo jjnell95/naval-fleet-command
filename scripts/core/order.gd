@@ -3,7 +3,7 @@ extends RefCounted
 ## Command object issued to a Unit. Pure data; UI and AI both create these and hand them to
 ## UnitManager.issue_order(). Never mutate a unit from UI code directly.
 
-enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, ARM_PRISM_GUARD, SET_REPAIR_PRIORITY }
+enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, ARM_PRISM_GUARD, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER }
 
 var type: Type = Type.STOP
 var target_pos := Vector2.ZERO
@@ -55,6 +55,9 @@ var protected_unit: Unit
 var pursuit_nm := AirMissionManager.COMMIT_MARGIN_NM
 var formation_axis_deg := -1.0
 var comms_interval_s := 7200.0
+## Identifies one desk request on one boat. Zero identifies a directly issued order.
+var comms_ticket := 0
+var comms_label := ""  # the name transmitted by the desk, even if a reference later expires
 ## What a specialist manager accepted, refused or queued, in words, for the receipt.
 var receipt := ""
 ## Set by Unit.apply_order when a CANCEL_FIRE also ended the unit's standing attack, so the
@@ -242,6 +245,13 @@ static func revise_air_mission(mission: AirMission, station: Vector2, radius: fl
 	o.cap_intent = intent
 	o.protected_unit = anchor
 	o.pursuit_nm = pursuit if pursuit >= 0.0 else mission.pursuit_nm
+	return o
+
+
+static func withdraw_sub_order(ticket: int) -> Order:
+	var o := Order.new()
+	o.type = Type.WITHDRAW_SUB_ORDER
+	o.comms_ticket = ticket
 	return o
 
 
@@ -469,6 +479,8 @@ static func arm_prism_guard() -> Order:
 
 func describe() -> String:
 	match type:
+		Type.WITHDRAW_SUB_ORDER:
+			return "WITHDRAW PENDING ORDER #%d" % comms_ticket
 		Type.SET_SUB_COMMS_INTERVAL:
 			return "SUB CHECK-IN %s" % ("ON DEMAND" if comms_interval_s <= 0.0 else "EVERY %dh" % int(comms_interval_s / 3600.0))
 		Type.REQUEST_SUB_CHECKIN:

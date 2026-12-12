@@ -294,3 +294,110 @@ func test_silent_submarine_hover_and_escort_handle_use_reported_state() -> void:
 	assert_true(TacticalMap.escort_station_point(escort).distance_to(Vector2(2, 5)) < 0.001, "relative station follows reported guide position/course")
 	escort.station_axis_deg = 90
 	assert_true(TacticalMap.escort_station_point(escort).distance_to(Vector2(5, -2)) < 0.001, "fixed threat axis stays fixed even when the guide turns")
+
+
+func test_a_flight_report_keeps_its_fix_and_the_observer_leaves_the_command_hook_in_place() -> void:
+	var main: Main = preload("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	main.start_scenario("res://data/scenarios/northern_passage.json")
+	main._on_briefing_start(true)
+	var sim := main.simulation
+	var base := sim.unit_manager.units[0]
+	main.map.select_units([base])
+	var panel := main._air_operations
+	var a := sim.aviation_manager.launch(base)
+	assert_true(a != null)
+	if a == null:
+		main.free()
+		return
+	for was_paused in [false, true]:
+		SimClock.set_paused(was_paused)
+		var now := SimClock.sim_time
+		main._toggle_air_operations()
+		assert_true(SimClock.paused and panel.visible)
+		panel._roster.get_root().get_first_child().select(0)
+		panel._follow.pressed.emit()
+		assert_eq(SimClock.paused, was_paused, "following a flight restores the watch's previous pause state")
+		assert_eq(SimClock.sim_time, now, "opening the observer never advances the mission")
+		assert_true(not panel.visible)
+	assert_eq(main.map.selected, [base])
+	assert_eq(main._world_view._pick_focus([base, a], false).get("unit"), base, "watch the launch deck until departure")
+	SimClock.advance(a.spec.launch_time_s + 1.0)
+	assert_eq(panel.flight_history.size(), 1)
+	var departure: Dictionary = panel.flight_history.front()
+	assert_eq(departure.event, "Departure")
+	assert_eq(main._world_view._pick_focus([base, a], false).get("unit"), a)
+	assert_eq(main.map.selected, [base])
+	var saved := main._capture_presentation()
+	main._world_view.refocus()
+	assert_eq(main._world_view._pick_focus([base, a], false).get("unit"), base)
+	panel.clear_selection()
+	main._restore_presentation(saved)
+	assert_eq(panel.flight_history, [departure])
+	assert_eq(main._world_view._pick_focus([base, a], false).get("unit"), a, "loading restores the independent observer")
+	a.position += Vector2(3, 0)
+	assert_true(sim.aviation_manager.request_return(a, base))
+	assert_true(sim.aviation_manager.request_return(a, base))
+	assert_eq(panel.flight_history.size(), 2, "repeating the same return order adds no second report")
+	assert_eq(panel.flight_history.back().event, "Return")
+	assert_true(departure.position != a.position)
+	var enemy := _unit("usn_fighter_fa18e", "RED")
+	panel.record_flight(enemy, "Return", "Unobserved deck")
+	assert_eq(panel.flight_history.size(), 2)
+	for minute in 25:
+		SimClock.advance(60.0)
+		if a.completed_sorties > 0:
+			break
+	assert_eq(panel.flight_history.back().event, "Landing")
+	assert_eq(main._world_view._pick_focus([base, a], false).get("unit"), base, "touchdown returns the observer to the hook")
+	assert_eq(panel._reported_flight(departure), null, "a previous sortie cannot be followed")
+	panel.open_for([base])
+	panel._lower_tabs.current_tab = 2
+	var oldest := panel._history.get_root().get_child(-1)
+	oldest.select(0)
+	var fixes: Array[Vector2] = []
+	panel.flight_report_located.connect(func(at: Vector2) -> void: fixes.append(at))
+	panel._history_locate.pressed.emit()
+	assert_eq(fixes, [departure.position])
+	assert_eq(main.map.selected, [base])
+	var rec := main._report._record
+	var event_index := -1
+	for i in rec.events.size():
+		if str(rec.events[i].label).contains("Departure"):
+			event_index = i
+	assert_true(event_index >= 0)
+	main._report.show_report("VICTORY", "Done", {}, [], [], [], SimClock.sim_time)
+	if event_index >= 0:
+		main._report._timeline.meta_clicked.emit("replay_%d" % event_index)
+		var playback := main._report._playback
+		assert_true(playback != null)
+		if playback != null:
+			assert_true(not playback._playing)
+			assert_eq(playback.chart.event_fix, departure.position)
+			assert_eq(playback.chart.index, rec.frame_for_event(departure.time_s))
+			assert_true(playback._radio.text.contains("Departure"))
+			assert_true(SimClock.sim_time > departure.time_s, "a replay jump must not rewind the engagement")
+	main._report.begin_recording(main.map)
+	assert_true(main._report._record.events.is_empty(), "a new recording has no links to earlier frames")
+	main.free()
+	SimClock.set_paused(true)
+
+
+func test_relief_is_recorded_only_when_a_reserve_is_actually_requested() -> void:
+	var manager := AirMissionManager.new()
+	var plane := _unit("usn_fighter_fa18e")
+	var mission := AirMission.new()
+	mission.relief = true
+	mission.requested = 1
+	mission.aircraft.append(plane)
+	mission.tasks[plane] = {"relieved": false}
+	var reports: Array[Unit] = []
+	manager.relief_requested.connect(func(_m: AirMission, airframe: Unit) -> void: reports.append(airframe))
+	manager._call_relief(mission, plane, mission.tasks[plane], "Relief requested")
+	manager._call_relief(mission, plane, mission.tasks[plane], "Relief requested")
+	assert_eq(reports, [plane])
+	assert_eq(mission.pending_launches, 1)
+	mission.tasks[plane].relieved = false
+	manager._call_relief(mission, plane, mission.tasks[plane], "A relief is already pending")
+	assert_eq(reports, [plane])
+	manager.free()

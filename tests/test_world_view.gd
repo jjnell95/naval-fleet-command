@@ -1163,6 +1163,7 @@ func test_suspended_observer_builds_once_when_command_is_taken() -> void:
 	view.set_suspended(true)
 	var root := (Engine.get_main_loop() as SceneTree).root
 	root.add_child(view)
+	view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	view.size = Vector2(702, 282)
 	assert_true(view.find_children("*", "SubViewport", true, false).is_empty(), "the desk and briefing need no observer render targets")
 	view.set_camera_mode(WorldView.CAM_DETACHED)
@@ -1202,6 +1203,7 @@ func test_world_view_fills_its_slot_names_its_cameras_and_stops_behind_a_modal()
 	assert_eq(view.anchor_right, 1.0, "the pane fills its parent")
 	assert_eq(view.anchor_bottom, 1.0)
 	# A slot of the bottom strip's size: pin the anchors to the corner so the size is the pane's own.
+	view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	view.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	view.size = Vector2(702, 282)
 	assert_true(view.visible and view.is_processing(), "in the tree, it renders")
@@ -2027,7 +2029,12 @@ func test_the_rotor_disc_sits_at_the_blades() -> void:
 	var bounds := AABB()
 	var first := true
 	for mi: MeshInstance3D in meshes:
-		bounds = mi.get_aabb() if first else bounds.merge(mi.get_aabb())
+		var box := mi.get_aabb()
+		var part: Node3D = mi
+		while part != node:
+			box = part.transform * box
+			part = part.get_parent_node_3d()
+		bounds = box if first else bounds.merge(box)
 		first = false
 	var plane := WorldModels.rotor_plane("usn_helo_mh60r", meshes, bounds)
 	assert_true(plane.y > bounds.get_center().y, "the blades are above the cabin")
@@ -2196,3 +2203,90 @@ func test_fixed_flyby_station_requires_the_same_subject_in_the_restored_picture(
 	assert_true(not rig.capture_view("force").has("eye_chart"), "a fallback subject receives a fresh camera station")
 	rig.update(0.016, Vector2(-60.0, 23.0), frame, Callable())
 	assert_true(rig.capture_view("force").get("eye_chart") != saved.get("eye_chart"))
+
+
+func test_dive_is_only_for_the_connected_boat_even_when_the_clock_stops() -> void:
+	var boat := _unit("usn_ssn_virginia", "BLUE", Vector2(15, 0))
+	boat.depth_m = 82.0
+	boat.speed_kn = 10.0
+	var f := _live_view([boat])
+	var map: TacticalMap = f.map
+	var view: WorldView = f.view
+	var scene := view._scene
+	var mask := scene.camera.cull_mask
+	var near := scene.camera.near
+	map.selected = [boat] as Array[Unit]
+	view._process(0.016)
+	var key := "u:%d" % boat.id
+	assert_eq(scene.dive.key, key)
+	assert_eq(scene.camera.cull_mask, WorldScene.DiveObserver.LAYER)
+	assert_true(scene.camera.position.y < -1.0)
+	assert_true(view._dive_button.visible)
+	var first := scene.camera.transform
+	view._process(0.25)
+	assert_true(first.is_equal_approx(scene.camera.transform))
+	# Same hook, reference and simulation time, but the desk lost the link.
+	map.unit_manager.configure_submarine_comms("BLUE", true)
+	boat.position = Vector2(40, 10)
+	boat.depth_m = 202.0
+	view._process(0.016)
+	assert_eq(scene.dive.key, "")
+	assert_eq(scene.camera.cull_mask, mask)
+	assert_near(scene.camera.near, near)
+	assert_true(scene.camera.environment == null and scene.camera.position.y > 0.0)
+	assert_true(not view._dive_button.visible and not view._waterline.visible)
+	assert_true(view._motion_label.text.begins_with("LAST REPORT"))
+	assert_eq(view._origin_nm, Vector2(15, 0))
+	assert_true(scene._records[key].entry.unit == null)
+	assert_true(not scene._records[key].has("dive"))
+	assert_near(scene._records[key].entry.height_m, -82.0)
+	map.unit_manager.configure_submarine_comms("BLUE", false)
+	view._process(0.016)
+	assert_eq(view._origin_nm, boat.position)
+	assert_eq(scene.dive.key, key)
+	assert_near(scene._records[key].root.rotation.z, 0.0)
+	view.reset_presentation()
+	assert_eq(scene.camera.cull_mask, mask)
+	assert_eq(scene.dive.key, "")
+	_free_view(f)
+
+
+func test_waterline_toggle_roundtrips_and_survives_close_orbits() -> void:
+	var boat := _unit("usn_ssn_virginia", "BLUE", Vector2.ZERO)
+	boat.depth_m = 8.0
+	var f := _live_view([boat])
+	var view: WorldView = f.view
+	f.map.selected = [boat] as Array[Unit]
+	view.set_orbit(90, 85, 0.3)
+	view._process(0.016)
+	var scene := view._scene
+	var subject := scene.focus_frame(view._focus_key)
+	assert_true(scene.camera.position.distance_to(subject.position) >= subject.length * 0.58)
+	assert_true(scene.camera.position.y <= -WorldScene.DiveObserver.MIN_CLEARANCE)
+	var underwater := view.capture_camera_view()
+	view._dive_button.pressed.emit()
+	view._process(0.016)
+	assert_eq(scene.dive.key, "")
+	var surface := view.capture_camera_view()
+	view.restore_camera_view(underwater)
+	view._process(0.016)
+	assert_true(scene.dive.key != "")
+	view.restore_camera_view(surface)
+	view._process(0.016)
+	assert_eq(scene.dive.key, "")
+	assert_eq(view._dive_button.text, "Dive")
+	_free_view(f)
+
+
+func test_dive_attitude_levels_after_a_change_and_cuts_across_gaps() -> void:
+	var rec := {}
+	var dive := WorldScene.DiveObserver
+	assert_eq(dive.attitude(rec, 0, 1, 10, Vector3.ONE), Vector3.ONE)
+	dive.attitude(rec, 18, 20, 10, Vector3.ONE)
+	var diving := dive.attitude(rec, 20, 21, 10, Vector3.ONE)
+	assert_true(diving.y < -0.02 and diving.x == 0.0 and diving.z == 0.0)
+	assert_eq(dive.attitude(rec, 20, 21, 10, Vector3.ONE), diving)
+	assert_near(dive.attitude(rec, 20, 24, 10, Vector3.ONE).y, 0.0, 0.003)
+	assert_true(dive.attitude(rec, 18, 25, 10, Vector3.ONE).y > 0.02)
+	assert_eq(dive.attitude(rec, 102, 120, 10, Vector3.ONE), Vector3.ZERO)
+	assert_eq(dive.attitude(rec, 30, 18, 10, Vector3.ONE), Vector3.ZERO)

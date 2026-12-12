@@ -1317,9 +1317,11 @@ def build_one(sid, spec, is_weapon):
     entry = {"kind": "weapon" if is_weapon else "platform"}
     if not is_weapon:
         entry["domain"] = spec["domain"]
-        if sid in support_ships.BUILDERS or sid in transport_planes.BUILDERS:
+        if sid in ("ex_air_swiftwing", "usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
+            entry["recognition_revision"] = "2026-12-11"
+        elif sid in support_ships.BUILDERS or sid in transport_planes.BUILDERS:
             entry["recognition_revision"] = "2026-11-29"
-        elif sid in ("rfn_mpa_tu142", "usn_helo_mh60r", "civ_fishing_trawler", "rnon_aux_maud"):
+        elif sid in ("rfn_mpa_tu142", "civ_fishing_trawler", "rnon_aux_maud"):
             entry["recognition_revision"] = "2026-11-17"
         elif sid in air_subs.BUILDERS:
             entry["recognition_revision"] = "2026-10-02"

@@ -110,6 +110,61 @@ def flight_school():
     }
 
 
+def survey_relay():
+    field = "Kite Field"
+    return {
+        "id": "survey_relay", "name": "Survey Relay / The Drift Floats", "order": 93,
+        "collection": "exercises", "theatre": "Kite Sound", "year": 2027, "era": "Modern",
+        "difficulty": "Introductory", "duration_minutes": 10, "role": "Research coordinator",
+        "player_faction": "BLUE", "seed": 53, "start_time_utc": "2027-06-19T10:00:00",
+        "forces": "Swift 1 (Swiftwing trainer), Survey 1 (Virginia-class research exercise boat), Kite Field",
+        "description": "Two research floats broke free in the night. A gap in the rain gives Swift 1 ten minutes to mark a float and return to Kite Field. Survey 1 has room for one sample. All three crews are yours.",
+        "commander_intent": "Choose one float, confirm its sample at check-in and land Swift 1 before the field closes at 10:10Z. The Outer float is worth ten extra points.",
+        "first_orders": [
+            "Hook Swift 1 and right-click the Inner or Outer float ring. Pause when the aircraft is inside and choose Orders → Release Signal Dart. Swift carries two darts. The first valid mark assigns that float. Inner offers the shorter recovery circuit.",
+            "Hook Survey 1, right-click the center of the marked ring and choose Navigation → Depth → Patrol. A training link keeps the camera and orders live. Allow time to reach the float and search submerged.",
+            "Swift 1 can return as soon as it has marked the float. In F3, choose Kite Field under Land at, then Return & Land. A second pass after the wind shifts shortens the boat’s search if you mark again inside the drift ring. Keep time for the flight home.",
+            "When Survey 1 reports the sample aboard, choose Navigation → Depth → Periscope to transmit the record. Both the report and the landing are required.",
+        ],
+        "learning": "One safe landing earns 40 points and a confirmed sample earns 50. An Outer sample adds 10.",
+        "map": {"center_nm": [5, 0], "extent_nm": 29, "focus_center_nm": [5.5, 0], "focus_extent_nm": 16},
+        "terrain": flight_school()["terrain"],
+        "environment": {"sea_state": 2, "wind_kn": 6, "visibility_nm": 24, "cloud_cover": 0.25, "bottom_m": 210},
+        "survey_relay": {
+            "aircraft": "Swift 1", "boat": "Survey 1",
+            "floats": [
+                {"id": "near", "name": "Inner float", "center_nm": [3.9, 0.65], "radius_nm": 0.85, "drift_nm": [0.23, -0.15]},
+                {"id": "far", "name": "Outer float", "center_nm": [2.2, -0.92], "radius_nm": 1.25, "drift_nm": [0.15, -0.26]},
+            ],
+            "squall": {"wind_kn": 15, "rain_intensity": 0.40, "cloud_cover": 0.78, "visibility_nm": 13, "sea_state": 3},
+        },
+        "units": [
+            {"platform": "ex_air_swiftwing", "callsign": "Swift 1", "faction": "BLUE", "position_nm": [7.3, 1.5],
+             "heading_deg": 259, "speed_kn": 150, "loadout": {"ex_signal_dart": 2}},
+            {"platform": "usn_ssn_virginia", "callsign": "Survey 1", "faction": "BLUE", "position_nm": [3.3, -0.2],
+             "heading_deg": 270, "speed_kn": 0, "depth_m": 18, "loadout": {}, "torpedo_decoys": 0},
+            {"platform": "shore_air_station", "callsign": field, "faction": "BLUE", "position_nm": [10, 1],
+             "heading_deg": 255, "air_wing": [], "loadout": {}},
+        ],
+        "objective_points": {"survey_sample": 50, "survey_landing": 40, "far_bonus": 10},
+        "objectives": {
+            "text": "Confirm the chosen float’s sample and recover the Swiftwing at Kite Field before 10:10Z.",
+            "victory": [
+                {"id": "survey_mark", "type": "training_task", "practice": "survey_mark", "phase_only": True,
+                 "text": "Mark one float with a Signal Dart"},
+                {"id": "survey_sample", "type": "training_task", "practice": "survey_sample", "after": ["survey_mark"],
+                 "text": "Confirmed research sample"},
+                {"id": "survey_landing", "type": "aircraft_recovered", "callsigns": ["Swift 1"], "facility": "airfield",
+                 "after": ["survey_mark"], "text": "Safe return to Kite Field"},
+                {"id": "far_bonus", "type": "training_task", "practice": "survey_outer", "optional": True,
+                 "after": ["survey_sample"], "text": "Outer float bonus"},
+            ],
+            "loss": [{"id": "deadline", "type": "time_elapsed", "seconds": 600, "text": "Kite Field closed before the relay finished"},
+                     {"id": "crew_lost", "type": "unit_lost", "callsigns": ["Swift 1", "Survey 1"], "text": "A survey crew was lost"}],
+        },
+    }
+
+
 def storm_watch():
     """Three service stations in one inlet. The hospital ship can prepare before the cutter arrives."""
     def shore(key, name, elevation, points):
@@ -248,7 +303,7 @@ def storm_watch():
 
 
 if __name__ == "__main__":
-    for scenario in [missile_defence(), asw(), flight_school(), storm_watch()]:
+    for scenario in [missile_defence(), asw(), flight_school(), storm_watch(), survey_relay()]:
         path = OUT / f"{scenario['id']}.json"
         path.write_text(json.dumps(scenario, indent=2) + "\n")
         print(path.relative_to(ROOT))

@@ -27,6 +27,21 @@ Choose **Start Paused** in the briefing to plot your first orders before time ad
 
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
 
+## Survey Relay
+
+Open **Training → Survey Relay / The Drift Floats**. Choose **Start Paused** to pick a route. You have ten minutes to recover a sample and land Swift 1. The Inner float is closer. The Outer float adds ten points.
+
+1. Select **Swift 1**, right-click the float and resume. Inside the ring, choose **Orders → Release Signal Dart**. Your first valid mark saves a checkpoint.
+2. Select **Survey 1**, right-click the marked ring and choose **Navigation → Depth → Patrol**. Use **Full** in the 3D pane to watch the dive. Drag to orbit and scroll to zoom.
+3. Send Swift 1 to **Kite Field** using **Air → Return & Land**. Or stay out for another pass after the wind shifts to shorten the search.
+4. Once the sample is aboard, choose **Navigation → Depth → Periscope** for Survey 1 to report it. If the flight misses its deadline, choose **Retry from Handoff** in the debrief.
+
+[See the command screen](docs/survey-command.png) · [Follow Swift 1](docs/swiftwing.png)
+
+![Survey 1 descending below the sunlit surface in the full-screen observer](docs/survey-dive.png)
+
+Survey Relay gives the boat a dedicated training link. In missions with communication windows, the observer switches to the last report when the link drops. The crew log separates requests at the desk from orders the boat has acknowledged.
+
 ## Try the new missions
 
 - **Battles → Twin Gates** puts you in command of the flagship Meridian, the cutter Crest and two racing skiffs. Split your ships between two gates and keep a lead at both. In **Reef Run**, a Manta flight can score an extra objective. **Night Relay** opens with a Comet checkpoint flight, then calls for the two teams to meet. The rivals vary their flight lane and arrival time.
@@ -147,7 +162,7 @@ Choose **Chart Replay** in the report to see the positions and reports available
 
 ## Missions
 
-Sixteen missions ship. Choose **Operations** for the two eras, **Battles** for three standalone contests and the battle planner, **Training** for guided missions, or **My Missions** for your own creations. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
+Seventeen missions ship. Choose **Operations** for the two eras, **Battles** for three standalone contests and the battle planner, **Training** for guided missions, or **My Missions** for your own creations. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -161,6 +176,7 @@ Sixteen missions ship. Choose **Operations** for the two eras, **Battles** for t
 | Battles | Twin Gates | 2027 | Bell Sound | Introductory |
 | Battles | Reef Run | 2027 | Glass Atoll | Intermediate |
 | Battles | Night Relay | 2027 | Lumen Strait | Advanced |
+| Training | Survey Relay / The Drift Floats | 2027 | Kite Sound (fictional) | Introductory |
 | Training | Storm Watch / The Last Ferry | 2027 | Bell Sound | Introductory |
 | Training | Northern Passage | 2027 | Norwegian Sea | Introductory |
 | Training | Flight School / Signal Circuit | 2027 | Kite Sound (fictional) | Introductory |
@@ -170,7 +186,9 @@ Sixteen missions ship. Choose **Operations** for the two eras, **Battles** for t
 
 The **Campaigns** shelf takes the seven operations in order as two campaigns, **Northern Flank, September 1990** and **Four Crises, 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Nothing carries between operations.
 
-Every mission ends with a **mission effectiveness** from 0 to 100%: the task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. The commander's log keeps each mission's best result.
+Survey Relay awards 50 points for a confirmed sample and 40 for a safe landing. The Outer float bonus brings the total to 100. Both primary goals are required to win.
+
+In regular operations, **mission effectiveness** runs from 0 to 100%. The task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. The commander's log keeps each mission's best result.
 
 ### Create a battle
 

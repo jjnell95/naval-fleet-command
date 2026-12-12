@@ -90,6 +90,7 @@ var victory_objectives: Array[MissionObjective] = []
 var loss_objectives: Array[MissionObjective] = []
 var result: Result = Result.RUNNING
 var victory_mode := "all"
+var objective_points: Dictionary = {}
 var neutral_factions := PackedStringArray()
 ## Tasking updates received during this engagement, oldest first, as {"time_s", "text"}: the
 ## briefing lists them under the original orders.
@@ -124,6 +125,7 @@ func configure(scenario: Dictionary) -> void:
 	screen_short_s = 0.0
 	screen_last_s = -1.0
 	victory_mode = str(scenario.get("victory_mode", "all"))
+	objective_points = scenario.get("objective_points", {})
 	neutral_factions = PackedStringArray()
 	for f in scenario.get("neutral_factions", []):
 		neutral_factions.append(str(f))
@@ -369,6 +371,16 @@ func assessment() -> Dictionary:
 		out["task_total"] += 1
 		if o.complete:
 			out["task_done"] += 1
+	if not objective_points.is_empty():
+		var scores: Array[Dictionary] = []
+		for o in victory_objectives:
+			if objective_points.has(o.id):
+				var possible := int(objective_points[o.id])
+				var earned := possible if o.complete else 0
+				scores.append({"text": o.text, "earned": earned, "possible": possible})
+				out["percent"] += earned
+		out["objective_scores"] = scores
+		return out
 	if result == Result.DEFEAT:
 		out["task"] = 0.0  # the task failed, whatever share of it was done
 	elif result == Result.VICTORY and (victory_mode == "any" or out["task_total"] == 0):
@@ -434,6 +446,10 @@ func effectiveness() -> int:
 ## reads without them.
 static func assessment_text(a: Dictionary) -> String:
 	var parts := PackedStringArray()
+	if a.has("objective_scores"):
+		for score: Dictionary in a.objective_scores:
+			parts.append("%s %d/%d" % [score.text, score.earned, score.possible])
+		return "%s = %d%%" % [" · ".join(parts), int(a.percent)]
 	parts.append("Task %d/%d%s" % [int(round(float(a["task"]))), int(TASK_WEIGHT), "" if bool(a.get("commanded", true)) else " (no orders)"])
 	parts.append("Force %d/%d" % [int(round(float(a["force"]))), int(FORCE_WEIGHT)])
 	parts.append("Attrition %d/%d" % [int(round(float(a["attrition"]))), int(ATTRITION_WEIGHT)])

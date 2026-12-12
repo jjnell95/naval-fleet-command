@@ -124,6 +124,46 @@ static func _marker(kind: String) -> Node3D:
 	return root
 
 
+## These models use the art builder's open titanium tailpipes. Find the centres
+## of the exit rims once, in model coordinates, so the glow follows a bank or climb.
+## Other craft (including turboprops) get no speculative point of light.
+const SINGLE_PIPE := ["ex_air_comet", "usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b",
+	"swe_fighter_gripen_c", "usaf_fighter_f16c", "jasdf_fighter_f2"]
+const TWIN_PIPE := ["ex_air_manta", "usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
+	"cw90_f14a", "rfn_fighter_su35s", "rfn_strike_su30sm", "pla_fighter_j15", "pla_fighter_j16",
+	"fra_fighter_rafale_m", "raf_fighter_typhoon"]
+static var _outlet_cache: Dictionary = {}
+
+
+static func jet_outlets(model_id: String, meshes: Array) -> PackedVector3Array:
+	if _outlet_cache.has(model_id):
+		return _outlet_cache[model_id]
+	var outlets := PackedVector3Array()
+	var twin := model_id in TWIN_PIPE
+	if not twin and model_id not in SINGLE_PIPE:
+		return outlets
+	for mi: MeshInstance3D in meshes:
+		if mi.mesh == null or mi.name != &"titanium":
+			continue
+		var x := mi.get_aabb().position.x
+		var rim := AABB()
+		var first := true
+		var vertices: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for v in vertices:
+			if v.x > x + 0.001 or (twin and v.z < 0.0):
+				continue
+			rim = AABB(v, Vector3.ZERO) if first else rim.expand(v)
+			first = false
+		if not first:
+			var centre := mi.transform * rim.get_center()
+			outlets.append(centre)
+			if twin:
+				outlets.append(Vector3(centre.x, centre.y, -centre.z))
+		break
+	_outlet_cache[model_id] = outlets
+	return outlets
+
+
 ## Where a helicopter's main rotor turns, in model units: Vector4(hub x, blade height, hub z,
 ## radius). The blades are thin and span wider than anything else high on the airframe, so the
 ## blade plane is the height band, in the upper half, whose vertices cover the widest area; the
@@ -133,6 +173,20 @@ static var _rotor_cache: Dictionary = {}
 static func rotor_plane(model_id: String, meshes: Array, bounds: AABB) -> Vector4:
 	if _rotor_cache.has(model_id):
 		return _rotor_cache[model_id]
+	# A pivoted rotor is already authored about its hub. Its vertices are in
+	# the hinge frame and cannot be binned with the cabin's coordinates.
+	for mi: MeshInstance3D in meshes:
+		var parent := mi.get_parent() as Node3D
+		if parent != null and parent.name.begins_with("MainRotorPivot"):
+			var hub := parent.position
+			var radius := 0.0
+			for blade: MeshInstance3D in parent.find_children("*", "MeshInstance3D", true, false):
+				var verts: PackedVector3Array = blade.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+				for v in verts:
+					radius = maxf(radius, Vector2(v.x, v.z).length())
+			var disc := Vector4(hub.x, hub.y, hub.z, radius)
+			_rotor_cache[model_id] = disc
+			return disc
 	const BINS := 48
 	var lo := bounds.position.y
 	var span := maxf(bounds.size.y, 1e-3)
