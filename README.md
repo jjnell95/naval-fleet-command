@@ -169,10 +169,12 @@ Every mission ends with a **mission effectiveness** from 0 to 100%: the task is 
 ### Create a battle
 
 1. Select **Battles → New Battle** or **Battle Plans** in the editor. Choose Fleet action, Flagship duel, Breakthrough, Sea control or Hold out. The last three use the time limit.
-2. Choose each side’s fleet, the period, region, weather and UTC start time. Keep the same seed to reuse the roster or choose **Reroll**. Both forces appear in the authoring preview.
-3. **Edit Draft** opens an unsaved copy. **Save & Play** writes a new mission and opens its briefing. To start with an existing operation, select **Edit Copy** on the desk. **Undo** can bring back the previous draft.
+2. Name the mission or leave the field blank for an automatic title. Choose each side’s fleet, the period, region, weather and UTC start time. Keep the same seed to reuse the roster or choose **Reroll**. Both forces appear in the authoring preview.
+3. **Edit Draft** opens an unsaved copy. **Save & Play** writes a new mission and opens its briefing. Copies with the same title are numbered in **My Missions** and in the editor’s **Open** menu. To start with an existing operation, select **Edit Copy** on the desk. **Undo** can bring back the previous draft.
 4. In the editor, use **Weather & Time** for cloud, rain, visibility, wind and local sunlight. For a timed hold, choose a duration in seconds and optionally limit speed. A contested hold needs the chosen lead over the other side. A tie freezes earned time. Losing control or leaving the area clears it.
 5. Choose **Radio** to write a message for the player. Set the delay in seconds from mission start or choose a task that triggers the message when completed. Use an intermediate task for follow-up instructions, since messages stop when the mission ends. Save the draft to keep the messages.
+
+For a task assigned to named units, check the required count against that list. Scheduled arrivals can take part. Contested stations count surface ships and aircraft, and each unit counts once.
 
 ![Building a battle from the mission desk](docs/battle-planner.png)
 
@@ -180,7 +182,7 @@ Every mission ends with a **mission effectiveness** from 0 to 100%: the task is 
 
 **Sail** or **O** pauses the watch. Select a surface ship to see its route and speed. A solid course shows the current plan. The dashed course previews the new route to a mission station. **Dispatch** replaces the selected ship’s route and releases it from formation. Use **Locate** to return to the ship on the chart. Closing the board restores the clock.
 
-Arrival times assume ordered speed, so allow time for acceleration, turns and the final stop. For a mission with station tasks you can ask the game to pause each time one is complete.
+Arrival times assume ordered speed, so allow time for acceleration, turns and the final stop. For a mission with station tasks you can ask the game to pause each time one is complete. This setting stays with your saved watch. Opening Sailing Orders cancels unfinished chart commands and keeps the route you already plotted.
 
 ### Build a custom fleet
 

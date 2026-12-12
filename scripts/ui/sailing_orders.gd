@@ -27,6 +27,12 @@ var _course: Label
 var _machinery: Label
 var _speed_keys: Array[Button] = []
 var _loading := false
+## This choice belongs to the current watch, including when it is reloaded.
+var pause_at_station: bool:
+	get:
+		return _pause_at_station.button_pressed
+	set(enabled):
+		_pause_at_station.set_pressed_no_signal(enabled)
 
 
 func _ready() -> void:
@@ -176,7 +182,7 @@ func open_for(selected: Array) -> void:
 func dismiss(end_watch := false) -> void:
 	hide()
 	if end_watch:
-		_pause_at_station.button_pressed = false
+		pause_at_station = false
 	_ship = null
 	_station = null
 	_portrait.spec_override = null
@@ -186,7 +192,7 @@ func dismiss(end_watch := false) -> void:
 
 
 func requests_pause(o: MissionObjective) -> bool:
-	if not _pause_at_station.button_pressed or o.kind not in [MissionObjective.Kind.HOLD_AREA, MissionObjective.Kind.REACH_AREA]:
+	if not pause_at_station or o.kind not in [MissionObjective.Kind.HOLD_AREA, MissionObjective.Kind.REACH_AREA]:
 		return false
 	for u in _ships():
 		if _matches(o, u):

@@ -353,6 +353,17 @@ static func structural_problem(sc: Dictionary) -> String:
 				problem = structural_problem({"units": variant.get("reinforcements", [])})
 				if problem != "":
 					return "Event variant: " + problem
+		for branch: Dictionary in [event] + event.get("variants", []):
+			if not branch.has("objectives"):
+				continue
+			var changes: Variant = branch.objectives
+			if not changes is Dictionary:
+				return "Event objectives must be an object"
+			if not changes.get("update", {}) is Dictionary:
+				return "Event objectives.update must be an object"
+			for key: String in ["add", "add_loss", "complete", "remove"]:
+				if not changes.get(key, []) is Array:
+					return "Event objectives.%s must be an array" % key
 	# Opposing-force mission plans (AIPlan). The loader skips a malformed one with a warning; the
 	# editor refuses it, so an author finds out before the plan silently does nothing.
 	if typeof(sc.get("ai_plans", [])) != TYPE_ARRAY:
@@ -643,6 +654,9 @@ static func validate(sc: Dictionary) -> String:
 					return "%s cannot hold this station against %s" % [callsign, o.opposed_by]
 			if o.has("opposed_by") and o.get("callsigns", []).is_empty() and o.get("faction", sc.get("player_faction", "BLUE")) == o.opposed_by:
 				return "Objective opposed_by must differ from the side holding the area"
+			var named_problem := _named_task_problem(o, names, sc.get("events", []))
+			if named_problem != "":
+				return named_problem
 			if o.has("center_nm") and not _valid_pair(o["center_nm"]):
 				return "An objective area needs two finite coordinates"
 			if o.has("radius_nm") and float(o["radius_nm"]) <= 0:
@@ -657,6 +671,52 @@ static func validate(sc: Dictionary) -> String:
 	if plans_problem != "":
 		return plans_problem
 	return OperationDirector.event_problem(sc)
+
+
+## A named task can count each unit only once. The roster includes scheduled arrivals.
+## Leave whole-faction tasks to the referee, since launches can add eligible units.
+static func _named_task_problem(task: Dictionary, names: Dictionary, events: Array) -> String:
+	var selected: Array = task.get("callsigns", [])
+	if selected.is_empty() or task.type not in ["reach_area", "hold_area", "aircraft_recovered"]:
+		return ""
+	var contest := task.has("opposed_by")
+	var recovery: bool = task.type == "aircraft_recovered"
+	var allowed_domains := ["air"] if recovery else (["surface", "air"] if contest else [])
+	var eligible := {}
+	for callsign: String in selected:
+		var domain := DataDB.platform(names[callsign].platform).domain
+		if allowed_domains.is_empty() or domain in allowed_domains:
+			eligible[callsign] = true
+	var count := int(task.get("count", 1))
+	var lead := int(task.get("advantage", 1))
+	if eligible.size() >= maxi(count, lead):
+		return ""
+	# A scripted order may replace the named group, lower the requirement or resolve the task.
+	var id := str(task.get("id", ""))
+	for event: Dictionary in events:
+		for branch: Dictionary in [event] + event.get("variants", []):
+			var changes: Dictionary = branch.get("objectives", {})
+			if id in changes.get("complete", []) or id in changes.get("remove", []):
+				return ""
+			var patch: Variant = changes.get("update", {}).get(id)
+			if patch is Dictionary and (patch.has("callsigns") or patch.has("count") or patch.has("advantage")):
+				return ""
+		# A variant may send a different class under the same callsign.
+		for variant: Dictionary in event.get("variants", []):
+			for unit: Dictionary in variant.get("reinforcements", []):
+				if not selected.has(unit.get("callsign", "")):
+					continue
+				var spec := DataDB.platform(unit.get("platform", ""))
+				if spec != null and spec.domain in allowed_domains:
+					eligible[unit.callsign] = true
+	if eligible.size() >= maxi(count, lead):
+		return ""
+	if eligible.is_empty():
+		return "Task '%s' needs %s. Change the selected unit." % [id, "an aircraft to recover" if recovery else "a ship or aircraft to contest this area"]
+	var group := "aircraft" if recovery else ("ships or aircraft" if contest else "platforms")
+	var need := "a minimum lead of %d" % lead if lead > count else "%d %s" % [count, group]
+	var hint := "Only one selected unit qualifies." if eligible.size() == 1 else "Only %d selected units qualify." % eligible.size()
+	return "Task '%s' needs %s. %s" % [id, need, hint]
 
 
 ## Every opposing-force plan names units that exist and are on its side and has what its kind needs;

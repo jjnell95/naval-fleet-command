@@ -103,6 +103,21 @@ func test_my_missions_orders_numbered_titles_and_reveals_a_new_copy_after_search
 	_close(menu)
 
 
+func test_copies_with_the_same_name_are_numbered_by_filename_and_keep_their_paths() -> void:
+	var entries := [
+		{"name": "North", "custom": false},
+		{"name": "North", "custom": true, "path": "custom_10.json"},
+		{"name": "North", "custom": true, "path": "custom_2.json"},
+		{"name": "River", "custom": true, "path": "custom_1.json"},
+	]
+	ScenarioIndex._label_copies(entries)
+	assert_eq(entries[0].name, "North")
+	assert_eq(entries[1].name, "North  [2]")
+	assert_eq(entries[1].path, "custom_10.json")
+	assert_eq(entries[2].name, "North  [1]")
+	assert_eq(entries[3].name, "River")
+
+
 func test_search_preserves_campaign_locks_and_shortcuts_clear_incompatible_filters() -> void:
 	var menu := _open()
 	var requests := []

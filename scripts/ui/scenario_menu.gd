@@ -437,7 +437,7 @@ func _fit_list() -> void:
 ## coming back from it, the desk opens on the shelf that holds it. Otherwise the front door
 ## stays the authored operations.
 func refresh(current_path := "", played := false) -> void:
-	_all_entries = ScenarioIndex.list_all()
+	_all_entries = ScenarioIndex.menu_entries()
 	if current_path != "" and not _initial_refresh:
 		for entry: Dictionary in _all_entries:
 			if entry["path"] == current_path:

@@ -52,3 +52,22 @@ func test_copy_and_battle_plan_cancel_preserve_the_active_mission() -> void:
 	assert_eq(main._editor.scenario, draft)
 	assert_eq(main.simulation.scenario_path, original)
 	main.free()
+
+
+func test_every_shipped_mission_can_be_copied_and_exported_without_touching_the_source() -> void:
+	var main: Main = load("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	var editor := main._editor
+	for entry: Dictionary in ScenarioIndex.list_all():
+		if entry.custom:
+			continue
+		var source := ScenarioLoader.load_file(entry.path)
+		main._edit_copy(entry.path)
+		assert_eq(editor.opened_path(), "", entry.id)
+		var exported: Dictionary = JSON.parse_string(editor.to_json())
+		assert_eq(exported.id, "custom_copy_" + str(entry.path).get_file().get_basename())
+		assert_eq(editor.validate(exported), "", entry.id)
+		assert_eq(exported.units.size(), source.units.size(), entry.id)
+		assert_eq(exported.events.size(), source.get("events", []).size(), entry.id)
+		assert_eq(ScenarioLoader.load_file(entry.path).id, entry.id)
+	main.free()

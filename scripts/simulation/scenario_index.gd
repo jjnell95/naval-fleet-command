@@ -31,6 +31,32 @@ static func list_all() -> Array:
 	return out
 
 
+## Number same-titled copies consistently on the desk and in the editor's Open
+## menu. Work on fresh summaries only. Keep the authored names in the files.
+static func menu_entries() -> Array:
+	var entries := list_all()
+	_label_copies(entries)
+	return entries
+
+
+static func _label_copies(entries: Array) -> void:
+	var groups := {}
+	for entry: Dictionary in entries:
+		if not entry.custom:
+			continue
+		var title := str(entry.name).strip_edges().to_lower()
+		if not groups.has(title):
+			groups[title] = []
+		groups[title].append(entry)
+	for group: Array in groups.values():
+		if group.size() < 2:
+			continue
+		group.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return str(a.path).naturalnocasecmp_to(str(b.path)) < 0)
+		for i in group.size():
+			group[i].name = "%s  [%d]" % [group[i].name, i + 1]
+
+
 ## Desk summaries by path, so returning to the desk does not re-parse megabytes of coastline.
 ## Shipped missions cannot change while the game runs. A custom one is read again when its
 ## modified time or length changes, or when the editor saves it (see forget()).

@@ -9,6 +9,7 @@ const Plans := preload("res://scripts/simulation/battle_plans.gd")
 const REGIONS := ["North Atlantic", "Western Pacific", "Arabian Sea", "Mediterranean"]
 var _controls := {}
 var _roll: SpinBox
+var _title: LineEdit
 var _window: SpinBox
 var _coasts: CheckBox
 var _preview: ScenarioPreview
@@ -53,6 +54,14 @@ func _ready() -> void:
 	grid.add_theme_constant_override("h_separation", 16)
 	grid.add_theme_constant_override("v_separation", 7)
 	left.add_child(grid)
+	grid.add_child(_label("Mission name"))
+	_title = LineEdit.new()
+	_title.accessibility_name = "Mission name"
+	_title.tooltip_text = "Leave blank to use the objective, year and seed."
+	_title.clear_button_enabled = true
+	_title.max_length = 96
+	_title.size_flags_horizontal = SIZE_EXPAND_FILL
+	grid.add_child(_title)
 	_choice(grid, "Objective", "goal", Plans.GOALS)
 	_choice(grid, "Your fleet", "blue", Plans.GROUPS)
 	_choice(grid, "Opponent", "red", Plans.GROUPS)
@@ -159,6 +168,7 @@ func _number(parent: Control, label: String, minimum: int, maximum: int, start: 
 
 
 func open() -> void:
+	_title.clear()
 	show()
 	_generate()
 	_controls.goal.call_deferred("grab_focus")
@@ -192,7 +202,8 @@ func _generate() -> void:
 		framing["center_nm"] = [bounds.get_center().x, bounds.get_center().y]
 		preview["map"] = framing
 	_preview.set_scenario(preview)
-	_name.text = _draft.get("name", "No passage")
+	_title.placeholder_text = _draft.get("name", "")
+	_name.text = "Chart preview" if not _draft.is_empty() else "No passage"
 	_description.text = _draft.get("commander_intent", "")
 	for side: String in ["BLUE", "RED"]:
 		var ships := 0
@@ -220,4 +231,8 @@ func _choose(play: bool) -> void:
 	if _dirty:
 		_generate()
 	if not _edit.disabled and not _draft.is_empty():
-		chosen.emit(_draft.duplicate(true), play)
+		var document := _draft.duplicate(true)
+		var title := _title.text.strip_edges()
+		if not title.is_empty():
+			document["name"] = title
+		chosen.emit(document, play)

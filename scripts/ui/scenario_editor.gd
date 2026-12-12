@@ -2013,7 +2013,7 @@ func _import_json() -> void:
 func _refresh_load_menu() -> void:
 	_load_menu.clear()
 	_load_menu.add_item("Open a scenario…")
-	for e in ScenarioIndex.list_all():
+	for e in ScenarioIndex.menu_entries():
 		_load_menu.add_item("%s%s" % [e["name"], "  (custom)" if e["custom"] else ""])
 		_load_menu.set_item_metadata(_load_menu.item_count - 1, e["path"])
 	_load_menu.select(0)

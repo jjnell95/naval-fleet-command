@@ -45,18 +45,23 @@ func run(scene_tree: SceneTree) -> void:
 		option.select(index[field])
 		option.item_selected.emit(option.selected)
 	await _click_control(plans._coasts)
+	await _type_in(plans._title, "Morning Watch")
 	await _move(Vector2(3, 3))
 	await _shot("planner")
 	checks["controls fit"] = _fits(plans._play) and _fits(plans._edit) and _fits(plans._preview) and _fits(plans._coasts)
 	checks["preview includes new contested rules"] = plans._draft.objectives.victory[0].get("opposed_by") == "RED" and plans._draft.year == 1990
 	await _click_control(plans._edit)
 	checks["generated mission can be edited"] = editor.visible and editor.scenario.has("battle_plan")
+	checks["author's mission name opens in editor"] = editor.scenario.name == "Morning Watch"
 	await _click_control(_button_named(editor, "UNDO"))
 	checks["undo restores the independent copy"] = editor.scenario == draft
 	await _click_control(_button_named(editor, "BATTLE PLANS"))
+	checks["next draft offers a fresh automatic name"] = plans._title.text == "" and plans._title.placeholder_text == plans._draft.name
+	await _type_in(plans._title, "  Second Watch  ")
 	await _click_control(plans._play)
 	var path := editor.opened_path()
 	checks["saved only to test storage"] = path.begins_with(ScenarioIndex.user_root()) and FileAccess.file_exists(path)
+	checks["save and play uses the chosen title"] = ScenarioLoader.load_file(path).get("name") == "Second Watch"
 	checks["play opens the new briefing"] = main._briefing.visible and main.simulation.scenario_path == path
 	if main._briefing.visible:
 		await _click_control(main._briefing._plan)

@@ -809,6 +809,7 @@ func _capture_presentation() -> Dictionary:
 		"inspecting_track": map.inspection_track() != null,
 		"follow_selection": map.follow_selection,
 		"time_rate": SimClock.multiplier(),
+		"pause_at_station": _sailing.pause_at_station,
 		"autosaved_at": _autosaved_at,
 		# The rules the engagement is fought under; a load continues under them (_install_engagement).
 		"options": engagement_options(),
@@ -877,6 +878,7 @@ func _restore_presentation(d: Dictionary) -> void:
 			if ladder[i] <= float(d["time_rate"]):
 				index = i
 	SimClock.set_speed_index(index)
+	_sailing.pause_at_station = bool(d.get("pause_at_station", false))
 	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
@@ -1471,6 +1473,9 @@ func _open_sailing() -> void:
 	if _has_visible_modal() or _mission_over():
 		return
 	_begin_modal_pause()
+	# Locate and Dispatch can select a different ship. A pending patrol corner
+	# or Shift-click route must never carry over to that ship's next chart click.
+	map.cancel_interaction_mode()
 	_sailing.open_for(map.selected)
 
 
