@@ -142,6 +142,7 @@ godot --path . --resolution 1280x720 --script tools/passage_playtest.gd -- --pol
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_watch_playtest.gd -- --seed=31 --capture   # also at 1920x1080
 godot --path . --resolution 1600x900 -- --cold-war-smoke                                                                # command deck
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture   # also at 1920x1080
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --harbor-relief-only --seed=31 --capture --scenario-storage=res://work/ci-harbor-saves --output-dir=res://work/ci-harbor   # the Harbor Relief starter, from the editor to the chart
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/air_mission_playtest.gd -- --output-dir=res://work/ci-air-1280   # also at 1920x1080
@@ -152,6 +153,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fidelit
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/operational_fittings_playtest.gd -- --output-dir=res://work/ci-operational-fittings
 godot --path . --resolution 1600x1000 -- --aviation-smoke                                                               # air operations
 godot --path . --resolution 1600x900 -- --fleet-workshop-smoke --scenario-storage=res://work/ci-workshop-1600           # also at 1280x720
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --large-workshop-only --seed=31 --scenario-storage=res://work/ci-large-missions --output-dir=res://work/ci-large-workshop   # a 262-hull fleet: build, roster, save, play
 godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storage=res://work/ci-weapons-1600            # also at 1280x720
 ```
 

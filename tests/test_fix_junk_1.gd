@@ -152,6 +152,46 @@ func test_docs_holds_only_what_a_page_or_the_catalogue_reaches() -> void:
 	assert_true(listed > 3, "docs/ is found")
 
 
+## The pages quote how many missions ship and how large the catalogue is. The numbers are counted
+## from the data directories here, so adding or cutting content cannot leave a page out of date.
+func test_the_pages_quote_the_mission_and_catalogue_counts_the_data_holds() -> void:
+	const WORDS := ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
+		"thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"]
+	var platforms := 0
+	for dir: String in DirAccess.get_directories_at("res://data/platforms"):
+		platforms += _files("res://data/platforms/" + dir, "tres").size()
+	var weapons := _files("res://data/weapons", "tres").size()
+	var sensors := _files("res://data/sensors", "tres").size()
+	var missions := _files("res://data/scenarios", "json").size()
+	var training := 0
+	for name: String in _files("res://data/scenarios", "json"):
+		training += int(ScenarioLoader.load_file("res://data/scenarios/" + name).get("collection", "operations") == "exercises")
+	var operations := missions - training
+	var campaigns: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/campaigns.json"))["campaigns"]
+	var in_campaigns := 0
+	for campaign: Dictionary in campaigns:
+		in_campaigns += (campaign["operations"] as Array).size()
+	assert_eq(in_campaigns, operations, "every operation is in a campaign, as the pages say")
+	assert_true(platforms > 100 and weapons > 100 and sensors > 100, "the catalogue is found")
+	assert_true(operations > 0 and training > 0 and missions < WORDS.size(), "the missions are found, and few enough to spell out")
+	var readme := FileAccess.get_file_as_string("res://README.md")
+	assert_true(readme.contains("The catalogues hold %d platforms, %d weapons and %d sensors" % [platforms, weapons, sensors]),
+		"README.md states %d platforms, %d weapons and %d sensors" % [platforms, weapons, sensors])
+	assert_true(readme.contains("%s missions ship" % WORDS[missions].capitalize()), "README.md says %s missions ship" % WORDS[missions])
+	assert_eq(readme.count("\n| Operations | "), operations, "README.md lists every operation")
+	assert_eq(readme.count("\n| Training | "), training, "README.md lists every training mission")
+	assert_true(readme.contains("takes the %s operations in order as %s campaigns" % [WORDS[operations], WORDS[campaigns.size()]]),
+		"README.md says %s operations make %s campaigns" % [WORDS[operations], WORDS[campaigns.size()]])
+	var page := FileAccess.get_file_as_string("res://docs/index.html")
+	assert_true(page.contains("Explore %d platforms and %d weapons" % [platforms, weapons]), "the landing page states %d platforms and %d weapons" % [platforms, weapons])
+	assert_true(page.contains("%s operations across %s campaigns" % [WORDS[operations], WORDS[campaigns.size()]]),
+		"the landing page says %s operations across %s campaigns" % [WORDS[operations], WORDS[campaigns.size()]])
+	assert_true(page.contains("Training includes %s exercises" % WORDS[training]), "the landing page says training has %s exercises" % WORDS[training])
+	assert_true(FileAccess.get_file_as_string("res://assets/README.md").contains("contains %d platform and %d weapon models" % [platforms, weapons]),
+		"assets/README.md states %d platform and %d weapon models" % [platforms, weapons])
+	assert_true(FileAccess.get_file_as_string("res://DEVELOPING.md").contains("the %s missions (JSON)" % WORDS[missions]), "DEVELOPING.md says %s missions" % WORDS[missions])
+
+
 func _export_excludes() -> PackedStringArray:
 	var config := ConfigFile.new()
 	assert_eq(config.load("res://export_presets.cfg"), OK, "the export presets load")

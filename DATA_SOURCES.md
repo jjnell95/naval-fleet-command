@@ -12,7 +12,7 @@ tuning parameters, not claimed real-world measurements.
 
 San Antonio’s twin enclosed masts and aft flight deck represent the early ships of the class. Mercy’s tanker hull, white paint and hospital markings follow the Navy’s photographs. [San Antonio-class transport docks](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2222713/amphibious-transport-dock-lpd/) · [USNS Mercy](https://www.msc.usff.navy.mil/ships/mercy/)
 
-The C-2A’s high wing and four tail fins and the HC-130J’s four propellers and Coast Guard livery are visual recognition features. All four models use original geometry. The editor offers these unarmed fits for fictional modern exercises. Deck capacity, flight times and movement are game estimates. [C-2A Greyhound](https://www.usna.edu/NavalAviation/FixedWingAircraft/C2A_Greyhound.php) · [Coast Guard HC-130J](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Air-Programs/LRS-HC-130J/)
+The C-2A’s high wing and four tail fins and the HC-130J’s four propellers and Coast Guard livery are visual recognition features. All four models use original geometry. All four are modelled unarmed. No operation uses them; the editor’s modern palette and its Harbor Relief starter do. Deck capacity, flight times and movement are game estimates. [C-2A Greyhound](https://www.usna.edu/NavalAviation/FixedWingAircraft/C2A_Greyhound.php) · [Coast Guard HC-130J](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Air-Programs/LRS-HC-130J/)
 
 ## Command Watch presentation and patrols — 30 September 2026
 

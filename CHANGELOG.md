@@ -2,6 +2,31 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Filler content removed, December 2026
+
+The no-opponent missions, toy equipment and invented craft that arrived over the last few releases are cut. They were not fleet command: nothing in them fought back, and one rule written for them had changed air combat everywhere.
+
+- **Five missions are gone:** Twin Gates (`battle_twin_gates`), Reef Run (`battle_reef_run`), Night Relay (`battle_night_relay`), Storm Watch (`storm_watch`) and Flight School (`flight_school`). They were skiff races, a rescue and a signal circuit with no enemy. Eleven missions ship: the seven operations and four training missions. The Battles shelf stays as the home of the battle planner and lists the battles you save from it.
+- **Eleven invented craft are gone** from the editor and Reference: the Meridian flagship (`ex_flagship_meridian`), Breakwater cutter (`ex_cutter_breakwater`), Raptor racing catamaran (`ex_skiff_raptor`), Kestrel Bay ferry (`ex_ferry_kestrel_bay`), Lantern tender (`ex_tender_lantern`), Tideway tug (`ex_tug_tideway`), Solace hospital ship (`ex_hospital_solace`), and the Comet, Manta, Petrel and Swiftwing aircraft (`ex_air_comet`, `ex_air_manta`, `ex_air_petrel`, `ex_air_swiftwing`). The catalogue is 144 platforms and 148 weapons. The real support platforms stay: San Antonio, USNS Mercy, the C-2A and the HC-130J.
+- **Three pieces of exercise equipment are gone:** Prism Guard (`ex_prism_guard`), a shield that absorbed one hit, and the Signal Dart (`ex_signal_dart`) and Beacon Burst (`ex_beacon_burst`) chart markers, with the **Arm Prism Guard** order, the two menu items that released a marker and the signal marks they left on the chart.
+- **Two station-task options are gone,** both used only by Storm Watch: the speed limit inside a hold area (`max_speed_kn`) and the life rafts drawn in the 3D view (`scene_marker`). Timed, counted and contested holds, named areas and Sailing Orders are unchanged.
+- **Fleet Builder no longer offers Start with empty magazines,** which stripped every magazine and replaced the victory condition with a 30-minute wait. Emptying one unit’s magazines, editing its rounds and restoring its **Standard fit** are unchanged.
+- Every hull sits at the standard waterline in the 3D view again. The per-class draught existed only for five of the removed hulls.
+- **Restored: one hit brings an aircraft down.** Since November an airborne aircraft above half health kept 30% of its health after any hit, a damaged crew turned for home by itself and finishing turnaround repaired the airframe. The rule was written for Flight School but applied to every operation, so every surface-to-air and air-to-air engagement needed two hits and magazines and salvo sizes were out. The earlier rule is back: a warhead that reaches an aircraft destroys it, whatever its rating against a hull. Aircraft no longer return for repairs by themselves, and turnaround refuels and rearms without repairing.
+
+Saved engagements and your own missions:
+
+- A saved engagement from any of the five removed missions, or from a mission of your own that used a removed craft, is refused when you load it, and the reason is given (“Saved engagement uses platform 'ex_…', which this build does not have”). Nothing else is affected.
+- Every other saved engagement loads and continues. A shield flag on an aircraft, a signal mark on the chart and a speed limit or scene marker on a station task are dropped on loading and the rest is kept. An aircraft saved damaged stays damaged.
+- The commander’s log keeps its entries for the removed missions. The desk and the campaigns ignore them.
+- A mission of your own that places a removed craft opens in the editor, which names the unit (“Unknown platform on …”) when you save until it is replaced or deleted. One built with **Start with empty magazines** keeps its empty magazines and its 30-minute objective, and is still playable and editable.
+
+Not changed in this pass:
+
+- The Battle Plans generator is untouched, including its Sea control and Breakthrough goals. It has a known problem: a generated battle can pass without either side identifying the other, so no shot is fired.
+- The Harbor Relief starter remains in Fleet Builder.
+- The browser build under `docs/play` has not been rebuilt. It still contains the removed missions, craft, equipment and rules until `tools/web/build_web.sh` is run.
+
 ## Battle Plans and Storm Watch, December 2026
 
 - Select **Battles → New Battle** to build a match. Name it, choose one of five goals, set both fleets, preview the chart and play or edit the draft. Keep the seed to repeat the same draw. My Missions numbers copies that share a title.

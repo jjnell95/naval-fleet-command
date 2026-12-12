@@ -38,6 +38,8 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 5. **Defend.** Detected inbound rounds are drawn on the chart. Interceptors fire by themselves under Normal rules; under manual missile defence the area SAMs wait for **X**, while point-defence missiles and close-in guns still fire by themselves. Chaff, flares, acoustic decoys and evasion are under **Defence** in a platform's menu.
 6. **Assess and reposition.** A kill is reported only on a plot with a current fix. Radio traffic runs along the bottom of the chart, and **A** opens the boards: orders, task group, track file, comms history and the battle assessment.
 
+![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](docs/2026-12-12-carrier-watch.png)
+
 ## Controls
 
 These are the default controls. Press **H** to see the bindings for the layout in use.
@@ -178,7 +180,7 @@ Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**,
 
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
 
-Choose **Start with empty magazines** for a 30-minute watch with empty hull and aircraft magazines. Select an individual unit to edit its opening ammunition or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
+Select an individual unit to edit its opening ammunition, empty its magazines or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
 
 Choose **Open Harbor Relief Starter** in Fleet Builder for a six-unit mission at dawn. Send Mercy and San Antonio to their marked anchorages, launch the Greyhound and Coast Guard HC-130J from Gull Harbor Field with **F3**, and bring them home. A helicopter can visit either ship for a bonus. Choose **Save and Play** to fly the mission as written, or move ships, change tasks and add units first. **Undo** restores the draft you had open before the starter.
 
