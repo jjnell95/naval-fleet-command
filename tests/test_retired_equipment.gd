@@ -194,6 +194,10 @@ func test_an_engagement_file_from_before_the_removal_loads_on_the_command_screen
 	(chart["items"] as Array).append({"kind": "exercise_signal", "at": Vector2(0, 0), "signal_id": "ex_beacon_burst",
 		"color": Color(1.0, 0.65, 0.13), "label": "S1 Beacon Burst"})
 	chart["counters"]["exercise_signal"] = 1
+	# As a build that had Survey Relay wrote it: every engagement's screen record named a checkpoint
+	# (empty outside that mission), and a checkpoint file named it in its header too.
+	payload["presentation"]["survey_handoff_id"] = "0123456789abcdef0123456789abcdef"
+	file["header"]["survey_handoff_id"] = "0123456789abcdef0123456789abcdef"
 	assert_eq(SaveGame.write(path, file["header"], payload), "")
 	main.map.annotations.clear()
 	var units := main.simulation.unit_manager.units.size()
@@ -204,4 +208,8 @@ func test_an_engagement_file_from_before_the_removal_loads_on_the_command_screen
 	assert_eq(main.map.annotations.add_mark(Vector2(6, 6)), "M2")
 	SimClock.advance(5.0)
 	assert_eq(main.save_engagement("newer", "manual", "This build"), "", "and the engagement saves again")
+	var newer := SaveGame.read(SaveGame.slot_path("newer"))
+	assert_eq(newer.get("error", "?"), "")
+	assert_true(not (newer["header"] as Dictionary).has("survey_handoff_id"), "the next save names no checkpoint")
+	assert_true(not (newer["payload"]["presentation"] as Dictionary).has("survey_handoff_id"))
 	_close_main(main)
