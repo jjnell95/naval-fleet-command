@@ -28,7 +28,6 @@ Not changed in this pass:
 - Everything else that arrived with Survey Relay stays and is described in the next two entries: the underwater view, aircraft that bank and lower their gear, the observer’s sound, the new Virginia, F-14A and Seahawk models, following a flight, replay links in the debrief, submarine request review, repair priorities and stale-report ages.
 - The Battle Plans generator is untouched, including its Sea control and Breakthrough goals. It has a known problem: a generated battle can pass without either side identifying the other, so no shot is fired.
 - The Harbor Relief starter remains in Fleet Builder.
-- The browser build under `docs/play` has not been rebuilt. It still contains the removed missions, craft, equipment and rules until `tools/web/build_web.sh` is run.
 
 ## Underwater views and animated aircraft, December 2026
 
