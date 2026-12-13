@@ -174,7 +174,7 @@ Every mission ends with a **mission effectiveness** from 0 to 100%: the task is 
 
 ### Create a battle
 
-1. Select **Battles → New Battle** or **Battle Plans** in the editor. Choose Fleet action, Flagship duel, Breakthrough, Sea control or Hold out. The last three use the time limit.
+1. Select **Battles → New Battle** or **Battle Plans** in the editor. Choose Fleet action, Flagship duel, Breakthrough or Hold out. In Breakthrough, take BLUE 01 to Passage, 80 nm away, within four to six hours. In Hold out, keep BLUE 01 afloat for 15 to 120 minutes after your first fix on a hostile surface ship.
 2. Name the mission or leave the field blank for an automatic title. Choose each side’s fleet, the period, region, weather and UTC start time. Keep the same seed to reuse the roster or choose **Reroll**. Both forces appear in the authoring preview.
 3. **Edit Draft** opens an unsaved copy. **Save & Play** writes a new mission and opens its briefing. A saved battle is listed on **Battles** and in **My Missions**. Copies with the same title are numbered in **My Missions** and in the editor’s **Open** menu. To start with an existing operation, select **Edit Copy** on the desk. **Undo** can bring back the previous draft.
 4. In the editor, use **Weather & Time** for cloud, rain, visibility, wind and local sunlight. For a timed hold, choose a duration in seconds. A contested hold needs the chosen lead over the other side. A tie freezes earned time. Losing control or leaving the area clears it.
@@ -197,8 +197,6 @@ Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**,
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
 
 Select an individual unit to edit its opening ammunition, empty its magazines or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
-
-Choose **Open Harbor Relief Starter** in Fleet Builder for a six-unit mission at dawn. Send Mercy and San Antonio to their marked anchorages, launch the Greyhound and Coast Guard HC-130J from Gull Harbor Field with **F3**, and bring them home. A helicopter can visit either ship for a bonus. Choose **Save and Play** to fly the mission as written, or move ships, change tasks and add units first. **Undo** restores the draft you had open before the starter.
 
 To build your own support fleet, search the modern palette for **San Antonio**, **Mercy**, **Greyhound** or **HC-130J**. The aircraft’s home selector shows free berths on compatible ships and airfields available by its arrival time. Click an aircraft beside its host on the editor chart to inspect it. Dragging a ship in **Move** mode takes one undo step. For a reach or hold task, enter an **Area name on chart** and use **Area** to place it. The name follows the objective onto the command chart.
 

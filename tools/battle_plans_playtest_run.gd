@@ -42,7 +42,7 @@ func run(scene_tree: SceneTree) -> void:
 		return
 	for field: String in ["goal", "blue", "red", "weather", "year", "region"]:
 		var option: OptionButton = plans._controls[field]
-		var index := {"goal": 3, "blue": 2, "red": 1, "weather": 1, "year": 1, "region": 0}
+		var index := {"goal": 2, "blue": 2, "red": 1, "weather": 1, "year": 1, "region": 0}
 		option.select(index[field])
 		option.item_selected.emit(option.selected)
 	await _click_control(plans._coasts)
@@ -50,7 +50,8 @@ func run(scene_tree: SceneTree) -> void:
 	await _move(Vector2(3, 3))
 	await _shot("planner")
 	checks["controls fit"] = _fits(plans._play) and _fits(plans._edit) and _fits(plans._preview) and _fits(plans._coasts)
-	checks["preview includes new contested rules"] = plans._draft.objectives.victory[0].get("opposed_by") == "RED" and plans._draft.year == 1990
+	checks["preview includes a named transit and a viable clock"] = plans._draft.objectives.victory[0].get("callsigns") == ["BLUE 01"] and plans._draft.year == 1990 and plans._window.value == 300
+	checks["both forces have recognition briefs"] = plans._draft.recognition_affiliations.size() == 2
 	await _click_control(plans._edit)
 	checks["generated mission can be edited"] = editor.visible and editor.scenario.has("battle_plan")
 	checks["author's mission name opens in editor"] = editor.scenario.name == "Morning Watch"

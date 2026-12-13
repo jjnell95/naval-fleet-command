@@ -48,6 +48,8 @@ var radius_nm := 15.0
 var count := 1
 var max_alive := 0
 var seconds := 0.0
+## An optional survival clock. Its origin is held_since, already part of saved progress.
+var from_contact := false
 var complete := false
 var facility := ""  # optional airfield or deck filter for aviation training
 var after := PackedStringArray()
@@ -106,6 +108,7 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 	o.count = int(d.get("count", 1))
 	o.max_alive = int(d.get("max_alive", 0))
 	o.seconds = float(d.get("seconds", 0.0))
+	o.from_contact = o.kind == Kind.TIME_ELAPSED and bool(d.get("from_contact", false))
 	if o.kind == Kind.HOLD_AREA:
 		o.opposed_by = str(d.get("opposed_by", ""))
 		o.advantage = int(d.get("advantage", 1))
@@ -161,6 +164,11 @@ static func problem(d: Variant) -> String:
 static func station_problem(d: Dictionary) -> String:
 	if typeof(d.get("type", "")) != TYPE_STRING:
 		return "Objective type must be a name"
+	if d.has("from_contact"):
+		if typeof(d.from_contact) != TYPE_BOOL or d.get("type", "") != "time_elapsed":
+			return "Only a timer can specify from_contact as true or false"
+		if d.from_contact and str(d.get("faction", "")).is_empty():
+			return "A contact timer needs the side whose plot starts the clock"
 	if d.get("type", "") != "hold_area":
 		for field in ["opposed_by", "advantage"]:
 			if d.has(field):
@@ -250,7 +258,12 @@ func _test(um: UnitManager, now: float, tm: TrackManager = null) -> bool:
 					n += 1
 			return n >= count
 		Kind.TIME_ELAPSED:
-			return now >= seconds
+			if from_contact and held_since < 0 and tm != null:
+				for t: Track in tm.get_tracks(faction):
+					if t.status == Track.Status.ACTIVE and not t.reported and not t.is_bearing_only() and t.domain == "surface" and t.identity == "HOSTILE":
+						held_since = now
+						break
+			return now >= deadline()
 		Kind.HOLD_AREA:
 			return _hold_area(um, now)
 		Kind.AIRCRAFT_RECOVERED:
@@ -285,6 +298,12 @@ func _test(um: UnitManager, now: float, tm: TrackManager = null) -> bool:
 					all_done = false
 			return all_done
 	return false
+
+
+func deadline() -> float:
+	if not from_contact:
+		return seconds
+	return INF if held_since < 0.0 else held_since + seconds
 
 
 func reset_hold() -> void:
@@ -399,7 +418,9 @@ func progress(um: UnitManager, now: float) -> String:
 					best = minf(best, u.position.distance_to(center) - radius_nm)
 			return "---" if best == INF else "%.0f nm to go" % maxf(best, 0.0)
 		Kind.TIME_ELAPSED:
-			return "%s left" % Geo.format_duration(maxf(seconds - now, 0.0)).trim_prefix("D+0 ")
+			if not is_finite(deadline()):
+				return "awaiting hostile surface contact"
+			return "%s left" % Geo.format_duration(maxf(deadline() - now, 0.0)).trim_prefix("D+0 ")
 		Kind.AIRCRAFT_RECOVERED:
 			return "%d / %d aircraft recovered" % [_recovered_count(um), maxi(count, 1)]
 		Kind.HOLD_AREA:

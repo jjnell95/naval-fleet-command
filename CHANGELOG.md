@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Opposed Battle Plans, December 2026
+
+- The two computer commanders in a generated battle now have a recognition brief and routes that bring the fleets together. They still need their own sightings. A class that either side might use in 1990 has no automatic allegiance.
+- Breakthrough sends BLUE 01 past the opposing column to an exit 80 nm away. Choose a four to six hour deadline. Hold out starts its countdown at the first hostile surface fix and saves that start time.
+- Sea control leaves the generator. Contested holds remain available in the editor and in saved missions. The largest fleet size is now Task force.
+- Fleet Builder no longer offers Harbor Relief. Missions you saved or edited continue to open. The coastal chart used by the editor tests is a private fixture outside the game.
+
 ## Filler content removed, December 2026
 
 The no-opponent missions, toy equipment and invented craft that arrived over the last few releases are cut, Survey Relay among them. They were not fleet command: nothing in them fought back, and one rule written for them had changed air combat everywhere.

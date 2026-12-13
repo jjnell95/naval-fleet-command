@@ -23,3 +23,8 @@ func assert_eq(a, b, msg := "") -> void:
 func assert_near(a: float, b: float, tol := 1e-4, msg := "") -> void:
 	if absf(a - b) > tol:
 		failures.append("assert_near: %s vs %s (tol %s) %s" % [a, b, tol, msg])
+
+
+## A private, editable chart with an airfield, three aircraft and named stations.
+static func coastal_mission() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/coastal_mission.json"))

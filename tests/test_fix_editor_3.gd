@@ -62,7 +62,7 @@ func test_a_click_on_another_task_commits_the_area_name_and_selects_that_task() 
 func test_a_row_whose_text_follows_an_edit_is_renamed_after_the_edit() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
-	var d := ScenarioWorkshop.harbor_relief()
+	var d := coastal_mission()
 	d["objectives"]["victory"] = [{"id": "r", "type": "aircraft_recovered", "faction": "BLUE", "count": 1,
 		"text": "Complete 1 aircraft recoveries"}]
 	assert_true(editor.load_dict(d))
@@ -85,7 +85,7 @@ func test_a_hold_accepts_short_durations_and_its_controls_fit_at_720p() -> void:
 	editor.theme = UITheme.build()
 	root.add_child(editor)
 	editor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	assert_true(editor.load_dict(ScenarioWorkshop.harbor_relief()))
+	assert_true(editor.load_dict(coastal_mission()))
 	editor._objective_kind.select(3)
 	editor._objective_kind.item_selected.emit(3)
 	var task: Dictionary = editor.scenario.objectives.victory[0]
@@ -120,7 +120,7 @@ func test_a_hold_accepts_short_durations_and_its_controls_fit_at_720p() -> void:
 func test_editing_a_joint_hold_keeps_the_station_and_prerequisites() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
-	var d := ScenarioWorkshop.harbor_relief()
+	var d := coastal_mission()
 	var task := {"id": "transfer", "type": "hold_area", "chart_label": "Haven", "center_nm": [1.0, 2.0],
 		"radius_nm": 0.35, "seconds": 75, "count": 2, "callsigns": ["USNS Mercy", "San Antonio"],
 		"after": ["a", "b"], "text": "Prepare for the transfer"}
@@ -154,7 +154,7 @@ func test_editing_a_joint_hold_keeps_the_station_and_prerequisites() -> void:
 func test_contest_authoring_makes_the_other_side_explicit_and_removes_hidden_limits() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
-	var mission := ScenarioWorkshop.harbor_relief()
+	var mission := coastal_mission()
 	var task := {"id": "h", "type": "hold_area", "center_nm": [1.5, -2.0], "radius_nm": 3, "seconds": 60}
 	mission.objectives.victory = [task]
 	assert_true(editor.load_dict(mission))
@@ -184,7 +184,7 @@ func test_contest_authoring_makes_the_other_side_explicit_and_removes_hidden_lim
 func test_weather_and_time_edits_preserve_the_date_seconds_and_unrelated_fields() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
-	var mission := ScenarioWorkshop.harbor_relief()
+	var mission := coastal_mission()
 	mission.start_time_utc = "1990-03-24T17:07:42"
 	mission.environment = {"sea_state": 1, "cloud_cover": 0.67, "bottom_m": 145, "cloud_base_m": 980}
 	assert_true(editor.load_dict(mission))
@@ -223,7 +223,7 @@ func test_weather_and_time_edits_preserve_the_date_seconds_and_unrelated_fields(
 func test_player_radio_cues_keep_ids_and_fire_once_after_time_or_a_task() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
-	var d := ScenarioWorkshop.harbor_relief()
+	var d := coastal_mission()
 	d.objectives.victory = [{"id": "radio_1", "type": "time_elapsed", "seconds": 60, "text": "First minute"},
 		{"id": "finish", "type": "time_elapsed", "seconds": 180}]
 	var complex := {"id": "radio_2", "at_s": 90, "message": "Special weather bulletin", "chance": 0.5}
@@ -280,7 +280,7 @@ func test_player_radio_cues_keep_ids_and_fire_once_after_time_or_a_task() -> voi
 func test_radio_editor_does_not_break_scripted_dependencies_or_add_blank_messages() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
-	var d := ScenarioWorkshop.harbor_relief()
+	var d := coastal_mission()
 	d.events = [{"id": "one", "message": "Harbour open", "at_s": 30},
 		{"id": "two", "after": ["one"], "message": "Staff confirmation"}]
 	editor.load_dict(d)

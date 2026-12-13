@@ -142,7 +142,7 @@ godot --path . --resolution 1280x720 --script tools/passage_playtest.gd -- --pol
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_watch_playtest.gd -- --seed=31 --capture   # also at 1920x1080
 godot --path . --resolution 1600x900 -- --cold-war-smoke                                                                # command deck
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture   # also at 1920x1080
-godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --harbor-relief-only --seed=31 --capture --scenario-storage=res://work/ci-harbor-saves --output-dir=res://work/ci-harbor   # the Harbor Relief starter, from the editor to the chart
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --coastal-editor-only --seed=31 --capture --scenario-storage=res://work/ci-coastal-saves --output-dir=res://work/ci-coastal   # the coastal test fixture, from import to the chart
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
@@ -247,7 +247,7 @@ Design notes that still describe the game: [the CDS screen](docs/2026-09-27-cds-
 
 ## Battle Plans checks
 
-`scripts/simulation/battle_plans.gd` builds ordinary workshop documents. The author preview shows both forces. The desk and briefing show only the player’s side. A battle saved from the planner keeps its `battle_plan` recipe, which is how the desk knows to list it on the Battles shelf as well as on My Missions. The Sea control goal is an opposed area hold (`opposed_by`, `advantage`): a tie banks hold progress until the lead is restored, and being outnumbered resets it. Keep those rules in MissionObjective so the editor, director and save system share one implementation.
+`scripts/simulation/battle_plans.gd` builds ordinary workshop documents. The author preview shows both forces. The desk and briefing show only the player’s side. A battle saved from the planner keeps its `battle_plan` recipe, which is how the desk knows to list it on the Battles shelf as well as on My Missions. The editor still supports contested holds (`opposed_by`, `advantage`). A tie banks hold progress until the lead is restored, and being outnumbered resets it. Keep those rules in MissionObjective so the editor, director and save system share one implementation.
 
 Run the graphical journey under a desktop or Xvfb. Use a test scenario directory for the save and launch path.
 

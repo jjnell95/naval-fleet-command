@@ -32,8 +32,8 @@ func _start_scene(scene_tree: SceneTree) -> void:
 
 func run(scene_tree: SceneTree) -> void:
 	await _start_scene(scene_tree)
-	if OS.get_cmdline_user_args().has("--harbor-relief-only"):
-		await _harbor_relief()
+	if OS.get_cmdline_user_args().has("--coastal-editor-only"):
+		await _coastal_editor()
 		_finish()
 		return
 	if OS.get_cmdline_user_args().has("--large-workshop-only"):
@@ -201,8 +201,8 @@ func _button_named(root: Node, label: String) -> Button:
 	return null
 
 
-func _harbor_relief() -> void:
-	checks["Harbor Relief uses an isolated mission library"] = ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT
+func _coastal_editor() -> void:
+	checks["Coastal editor uses an isolated mission library"] = ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT
 	if ScenarioIndex.user_root() == ScenarioIndex.USER_ROOT: return
 	await _click_control(_button_named(main._menu, "BUILD A FLEET / EDIT MISSION"))
 	var editor := main._editor
@@ -212,26 +212,32 @@ func _harbor_relief() -> void:
 	await _click_control(_button_named(editor, "SAVE"))
 	var old_path := editor.opened_path()
 	var old_draft := editor.scenario.duplicate(true)
-	checks["the earlier draft is saved before opening the starter"] = old_draft.units.size() == 1 and FileAccess.file_exists(old_path)
+	checks["the earlier draft is saved before generating a fleet"] = old_draft.units.size() == 1 and FileAccess.file_exists(old_path)
 	if not FileAccess.file_exists(old_path): return
 	var old_bytes := FileAccess.get_file_as_bytes(old_path)
 	await _click_control(_button_named(editor, "FLEET BUILDER"))
 	var popup := editor._recipe_popup
-	var starter := popup.find_child("OpenHarborRelief", true, false) as Button
-	checks["Fleet Builder shows the Harbor Relief starter"] = popup.visible and starter != null and starter.is_visible_in_tree()
-	if starter == null: return
-	await _window_click(popup, starter.get_global_rect().get_center())
-	var relief := editor.scenario.duplicate(true)
-	var opened: bool = relief.name == "Harbor Relief" and editor.opened_path().is_empty() and not popup.visible
-	checks["the starter opens as a new editable document"] = opened and editor.mode == ScenarioEditor.Mode.MOVE
-	if not opened: return
-	checks["the first task exposes its editable chart name"] = editor._area_label.text == "Medical Anchorage"
+	var generate := popup.find_child("GenerateFleets", true, false) as Button
+	checks["Fleet Builder opens with the generator and no starter"] = popup.visible and generate != null and popup.find_child("OpenHarborRelief", true, false) == null
+	if generate == null: return
+	await _window_click(popup, generate.get_global_rect().get_center())
+	var generated := editor.scenario.duplicate(true)
+	checks["the generated fleet opens as an unsaved document"] = generated.has("recipe") and editor.opened_path().is_empty() and not popup.visible
 	await _click_control(_button_named(editor, "UNDO"))
 	checks["Undo restores the previous draft and its save path"] = editor.scenario == old_draft and editor.opened_path() == old_path
 	await _click_control(_button_named(editor, "REDO"))
-	checks["Redo restores the full unsaved starter"] = editor.scenario == relief and editor.opened_path().is_empty()
-	if editor.scenario != relief or not editor.opened_path().is_empty(): return
-	const MISSION_NAME := "Harbor Relief - Day Watch"
+	checks["Redo restores the full unsaved fleet"] = editor.scenario == generated and editor.opened_path().is_empty()
+	await _click_control(_button_named(editor, "IMPORT JSON"))
+	var source := FileAccess.get_file_as_string("res://tests/fixtures/coastal_mission.json")
+	editor._json_text.text = source
+	var load_text := _button_named(editor._json_popup, "LOAD FROM TEXT")
+	await _window_click(editor._json_popup, load_text.get_global_rect().get_center())
+	var relief := editor.scenario.duplicate(true)
+	var opened: bool = relief.name == "Coastal test chart" and editor.opened_path().is_empty() and not editor._json_popup.visible
+	checks["an imported coastal chart opens as a new editable document"] = opened
+	if not opened: return
+	checks["the first task exposes its editable chart name"] = editor._area_label.text == "Medical Anchorage"
+	const MISSION_NAME := "Coastal Chart - Day Watch"
 	await _type_in(editor._name, MISSION_NAME)
 	await _click_control(_button_named(editor, "SAVE"))
 	var path := editor.opened_path()
@@ -239,7 +245,7 @@ func _harbor_relief() -> void:
 	checks["the edited relief mission saves separately and preserves the prior file"] = saved and FileAccess.get_file_as_bytes(old_path) == old_bytes
 	if not saved: return
 	var document := ScenarioLoader.load_file(path)
-	checks["the saved relief copy has the edited name and the starter's objectives"] = document.name == MISSION_NAME and document.objectives.victory.size() == relief.objectives.victory.size()
+	checks["the saved relief copy has the edited name and the imported objectives"] = document.name == MISSION_NAME and document.objectives.victory.size() == relief.objectives.victory.size()
 	await _click_control(_button_named(editor, "CLOSE"))
 	var desk := main._menu
 	var selected := desk._list.get_selected_items()
@@ -318,7 +324,7 @@ func _play_harbor_watch() -> void:
 	await _click_control(main.command_bar.buttons["toggle_pause"])
 	checks["Resume runs the relief watch with Mercy under way and Coast Guard 14 airborne"] = not SimClock.paused and mercy.speed_kn > 0.0 and survey.flight_state == Unit.FlightState.AIRBORNE
 	await _move(Vector2(3, 3))
-	await _shot("harbor-relief-chart")
+	await _shot("coastal-editor-chart")
 
 
 func _find_intro_units() -> void:
@@ -923,8 +929,8 @@ func _finish() -> void:
 		suffix = "-chart-marks"
 	if OS.get_cmdline_user_args().has("--large-workshop-only"):
 		suffix = "-large-workshop"
-	if OS.get_cmdline_user_args().has("--harbor-relief-only"):
-		suffix = "-harbor-relief"
+	if OS.get_cmdline_user_args().has("--coastal-editor-only"):
+		suffix = "-coastal-editor"
 	var file := FileAccess.open(output_dir.path_join("fleet-command%s-%d.json" % [suffix, tree.root.size.x]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()

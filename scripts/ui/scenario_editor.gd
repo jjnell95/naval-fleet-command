@@ -814,8 +814,9 @@ func _edit_task_field(field: String, value: Variant) -> void:
 		if task.get("text") == "Complete %d aircraft recoveries" % int(task.get("count", 1)):
 			task["text"] = "Complete %d aircraft recoveries" % int(value)
 	elif field == "seconds" and task.get("type") == "time_elapsed":
-		if task.get("text") == "Survive for %d minutes" % int(float(task.get("seconds", 0)) / 60):
-			task["text"] = "Survive for %d minutes" % int(float(value) / 60)
+		var template := "Survive for %d minutes after contact" if task.get("from_contact", false) else "Survive for %d minutes"
+		if task.get("text") == template % int(float(task.get("seconds", 0)) / 60):
+			task["text"] = template % int(float(value) / 60)
 	if value == null or (field in ["after", "chart_label"] and value.is_empty()):
 		task.erase(field)
 	else:
@@ -1616,13 +1617,7 @@ func _build_recipe_popup() -> void:
 	box.custom_minimum_size.x = 700
 	box.add_theme_constant_override("separation", 10)
 	margin.add_child(box)
-	var header := HBoxContainer.new()
-	box.add_child(header)
-	_section(header, "FLEET BUILDER")
-	header.add_spacer(false)
-	var starter := _button(header, "OPEN HARBOR RELIEF STARTER", _open_harbor_relief)
-	starter.name = "OpenHarborRelief"
-	starter.tooltip_text = "Open an editable relief mission. Undo brings back your current mission."
+	_section(box, "FLEET BUILDER")
 	var hint := Label.new()
 	hint.text = "The seed sets the fleet mix. Carriers count as surface ships. Embarked aircraft use their host’s hangar capacity."
 	hint.custom_minimum_size.x = 700
@@ -1682,7 +1677,7 @@ func _build_recipe_popup() -> void:
 	aircraft_spin.set_value_no_signal(24)
 	var coast := CheckBox.new()
 	coast.text = "Use charted coastlines"
-	coast.tooltip_text = "Leave unchecked for an open-water exercise."
+	coast.tooltip_text = "Leave unchecked for an open-water battle."
 	coast.toggled.connect(func(on: bool) -> void: _recipe["coastlines"] = on)
 	box.add_child(coast)
 	_recipe_total = Label.new()
@@ -1810,16 +1805,6 @@ func _refresh_recipe_total() -> void:
 func _open_recipe() -> void:
 	_refresh_recipe_total()
 	_recipe_popup.popup_centered(Vector2i(760, 420))
-
-
-func _open_harbor_relief() -> void:
-	if not load_dict(ScenarioWorkshop.harbor_relief(), true):
-		return
-	_recipe_popup.hide()
-	_palette_era.select(1)
-	_fill_palette()
-	_set_mode(Mode.MOVE)
-	_say("Harbor Relief is ready to edit. Click a unit to inspect it. UNDO returns to your previous mission.", false)
 
 
 func _refresh_home_options() -> void:

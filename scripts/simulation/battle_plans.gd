@@ -2,16 +2,19 @@ extends RefCounted
 ## Templates for the existing workshop. Every plan is a regular editable mission.
 ## The scenario owns the rolled roster, geography and rules, including after export.
 
-enum Goal { FLEET_ACTION, FLAGSHIPS, PASSAGE, CONTROL, ENDURANCE }
-const GOALS := ["Fleet action", "Flagship duel", "Breakthrough", "Sea control", "Hold out"]
+enum Goal { FLEET_ACTION, FLAGSHIPS, PASSAGE, ENDURANCE }
+const GOALS := ["Fleet action", "Flagship duel", "Breakthrough", "Hold out"]
 const OBJECTIVES := [
 	"Defeat the opposing force while keeping your flagship afloat.",
 	"Win if the opposing flagship is lost. Lose if your own flagship is lost.",
-	"Bring BLUE 01 through the marked gate before the deadline.",
-	"Keep a numerical lead inside the circle for two minutes. A tie freezes the timer. Falling behind resets it.",
-	"Keep BLUE 01 afloat until the clock runs out.",
+	"Take BLUE 01 through the opposing fleet to Passage before time runs out.",
+	"Keep BLUE 01 afloat. The clock starts at your first fix on a hostile ship.",
 ]
-const GROUPS := ["Surface patrol", "Mixed squadron", "Carrier group", "Fleet exercise"]
+## The passage is 80 nm. The shortest clock needs 20 kn, the default needs 16.
+const PASSAGE_MIN := 240
+const PASSAGE_DEFAULT := 300
+const PASSAGE_MAX := 360
+const GROUPS := ["Surface patrol", "Mixed squadron", "Carrier group", "Task force"]
 const FLEETS := [
 	{"ships": 3, "subs": 0, "carriers": 0},
 	{"ships": 6, "subs": 1, "carriers": 0},
@@ -34,14 +37,15 @@ static func build(settings: Dictionary) -> Dictionary:
 	var hour := clampi(int(settings.get("hour", 0)), 0, HOURS.size() - 1)
 	var roll := clampi(int(settings.get("seed", 31)), 1, 999999)
 	var window := clampi(int(settings.get("minutes", 45)), 15, 120)
+	if goal == Goal.PASSAGE:
+		window = clampi(int(settings.get("minutes", PASSAGE_DEFAULT)), PASSAGE_MIN, PASSAGE_MAX)
 	var year := 1990 if settings.get("year", 2027) == 1990 else 2027
-	var race := goal == Goal.PASSAGE or goal == Goal.CONTROL
 	var recipe := {
 		"name": "%s · %d / %06d" % [GOALS[goal], year, roll],
 		"year": year, "seed": roll, "region": int(settings.get("region", 0)),
 		"formation": "transit", "coastlines": bool(settings.get("coasts", false)),
-		"aircraft_per_carrier": 16, "opening_separation_nm": 24 if race else 64,
-		"extent_nm": 90 if race else 155,
+		"aircraft_per_carrier": 16, "opening_separation_nm": 64,
+		"extent_nm": 155, "transit_extension_nm": 16,
 	}
 	for side: String in ["blue", "red"]:
 		var force: Dictionary = FLEETS[clampi(int(settings.get(side, 0)), 0, FLEETS.size() - 1)]
@@ -50,6 +54,7 @@ static func build(settings: Dictionary) -> Dictionary:
 	var sc := ScenarioWorkshop.generate(recipe)
 	if sc.is_empty():
 		return {}
+	ScenarioWorkshop.brief_opposing_fleets(sc)
 	sc["id"] = "custom_battle_%d_%d" % [goal, roll]
 	sc["environment"].merge(SKIES[weather], true)
 	sc["start_time_utc"] = "%d-06-01T%02d:00:00" % [year, TIMES[hour]]
@@ -66,51 +71,21 @@ static func build(settings: Dictionary) -> Dictionary:
 	match goal:
 		Goal.FLAGSHIPS:
 			victory.append({"id": "opposing_flag", "type": "unit_lost", "callsigns": ["RED 01"], "text": "Defeat the opposing flagship"})
-		Goal.PASSAGE, Goal.CONTROL:
-			var start := Vector2(sc.units[0].position_nm[0], sc.units[0].position_nm[1])
-			var land: Array[Landmass] = []
-			for entry in sc.terrain.get("land", []):
-				land.append(Landmass.from_dict(entry))
-			# Keep the gate within a normal passage even on the shortest clock.
-			# Prefer open water on the centre line. Check the whole straight leg
-			# on the draft's coast, never the Terrain of another game behind it.
-			var destination := _gate(start, minf(11.0, window * 0.22), land)
-			if not destination.is_finite():
-				return {}
-			var task := {"id": "gate", "center_nm": [destination.x, destination.y], "radius_nm": 1.5, "count": 1, "text": OBJECTIVES[goal]}
-			if goal == Goal.CONTROL:
-				task.merge({"type": "hold_area", "chart_label": "Crown", "seconds": 120, "faction": "BLUE", "opposed_by": "RED", "advantage": 1})
-			else:
-				task.merge({"type": "reach_area", "callsigns": ["BLUE 01"], "chart_label": "Passage"})
-			victory.append(task)
-			sc.first_orders.append("Choose the marked station on the Sailing Orders board to preview the voyage.")
+		Goal.PASSAGE:
+			# The outbound leg extends past the entire opposing column. Only BLUE 01 counts.
+			var exit: Array = sc.units[0].patrol_nm[0]
+			victory.append({"id": "gate", "type": "reach_area", "callsigns": ["BLUE 01"],
+				"center_nm": exit.duplicate(), "radius_nm": 1.5, "count": 1,
+				"chart_label": "Passage", "text": OBJECTIVES[goal]})
+			sc.first_orders.append("In Sailing Orders (O), select BLUE 01 and Passage. Check the speed and arrival time before dispatch.")
 			objectives.loss.append({"id": "deadline", "type": "time_elapsed", "seconds": 60 * window, "text": "The %d-minute window closed" % window})
 			sc["duration_minutes"] = window
+			sc["commander_intent"] += " You have %d minutes." % window
 		Goal.ENDURANCE:
-			victory.append({"id": "endurance", "type": "time_elapsed", "seconds": 60 * window, "text": "Survive for %d minutes" % window})
+			victory.append({"id": "endurance", "type": "time_elapsed", "seconds": 60 * window,
+				"from_contact": true, "faction": "BLUE", "text": "Survive for %d minutes after contact" % window})
 			sc["duration_minutes"] = window
+			sc["commander_intent"] += " Survive for %d minutes after contact." % window
 	if sc.has("duration_minutes"):
-		sc["commander_intent"] += " You have %d minutes." % window
+		sc.battle_plan["minutes"] = window
 	return sc
-
-
-static func _gate(start: Vector2, distance: float, land: Array[Landmass]) -> Vector2:
-	for offset: int in [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180]:
-		var goal := start + Geo.heading_to_vector(81.0 + offset) * distance
-		var clear := true
-		for island in land:
-			if island.contains(goal) or _crosses(island, start, goal):
-				clear = false
-				break
-		if clear:
-			return goal
-	return Vector2.INF
-
-
-static func _crosses(island: Landmass, a: Vector2, b: Vector2) -> bool:
-	if not island.bounds.intersects(Rect2(a, b - a).abs(), true):
-		return false
-	for i in island.points.size():
-		if Geometry2D.segment_intersects_segment(a, b, island.points[i - 1], island.points[i]) != null:
-			return true
-	return false

@@ -335,7 +335,7 @@ func test_only_opposed_station_tasks_accept_a_positive_integer_advantage() -> vo
 	task.type = "reach_area"
 	task.opposed_by = "RED"
 	assert_true(not MissionObjective.problem(task).is_empty())
-	var sc := ScenarioWorkshop.harbor_relief()
+	var sc := coastal_mission()
 	var station: Dictionary = sc.objectives.victory[0]
 	station.type = "hold_area"
 	station.opposed_by = "RED"

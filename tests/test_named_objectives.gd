@@ -18,8 +18,16 @@ func test_passage_counts_distinct_named_units_including_late_arrivals() -> void:
 	assert_true(ScenarioWorkshop.validate(saved).contains("gate"))
 
 
+# A player-authored contested station, independent of the Battle Plans goal list.
+func _contest() -> Dictionary:
+	var sc := Plans.build({"blue": 1})
+	sc.objectives.victory = [{"id": "gate", "type": "hold_area", "faction": "BLUE", "opposed_by": "RED",
+		"center_nm": [0, 0], "radius_nm": 1.5, "seconds": 120, "advantage": 1}]
+	return sc
+
+
 func test_contests_require_a_possible_lead_among_eligible_named_units() -> void:
-	var sc := Plans.build({"goal": Plans.Goal.CONTROL, "blue": 1})
+	var sc := _contest()
 	var task: Dictionary = sc.objectives.victory[0]
 	task.callsigns = ["BLUE 01"]
 	task.advantage = 2
@@ -37,7 +45,7 @@ func test_contests_require_a_possible_lead_among_eligible_named_units() -> void:
 
 
 func test_recovery_counts_only_distinct_named_aircraft() -> void:
-	var sc := ScenarioWorkshop.harbor_relief()
+	var sc := coastal_mission()
 	var landing: Dictionary = sc.objectives.victory[3]
 	landing.count = 2
 	landing.callsigns.append_array(["USNS Mercy", "Coast Guard 14"])
@@ -57,7 +65,7 @@ func test_scripted_changes_can_revise_a_named_requirement() -> void:
 
 
 func test_an_arrival_variant_can_supply_an_eligible_platform() -> void:
-	var sc := Plans.build({"goal": Plans.Goal.CONTROL})
+	var sc := _contest()
 	sc.objectives.victory[0].callsigns = ["Relief"]
 	var base := {"callsign": "Relief", "platform": "usn_ssn_virginia", "faction": "BLUE", "position_nm": [0, 1]}
 	var alternative := base.merged({"platform": "usns_ah_mercy"}, true)

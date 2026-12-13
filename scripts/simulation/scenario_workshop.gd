@@ -20,67 +20,6 @@ static func recipe_unit_count(recipe: Dictionary) -> int:
 	return count
 
 
-## A fresh workshop document each time. Named aircraft can be hooked individually in the
-## editor and in the air operations panel, including the visiting helicopter.
-static func harbor_relief() -> Dictionary:
-	return {
-		"id": "custom_harbor_relief", "name": "Harbor Relief", "seed": 419,
-		"year": 2027, "era": "Modern", "theatre": "Gull Harbor",
-		"start_time_utc": "2027-03-21T06:10:00", "player_faction": "BLUE",
-		"description": "At first light the weather has cleared over Gull Harbor, a fictional island port. Mercy is taking up a patient receiving station while San Antonio opens the northern supply anchorage. The airfield has a Greyhound, a Coast Guard Hercules and a visiting helicopter ready to fly.",
-		"commander_intent": "Bring both ships to their marked stations, check the seaward approach and recover both transports at Gull Harbor Field.",
-		"first_orders": [
-			"Select USNS Mercy and right-click Medical Anchorage. Send USS San Antonio to Supply Anchorage, northwest of the field.",
-			"In Air Operations (F3), launch Greyhound 21 and Coast Guard 14 from Gull Harbor Field. Once airborne, send Coast Guard 14 to Approach Buoy.",
-			"Use RETURN & LAND for each transport at Gull Harbor Field after its flight. For an optional deck visit, launch Lifeguard 6 and select Mercy or San Antonio as its landing destination.",
-		],
-		"environment": {"sea_state": 1, "wind_kn": 4, "visibility_nm": 25, "cloud_cover": 0.18, "bottom_m": 40},
-		"map": {"center_nm": [2, 0], "extent_nm": 40, "focus_center_nm": [2, 0], "focus_extent_nm": 24},
-		"terrain": {"land": [
-			{"id": "gull_island", "name": "Gull Island", "elevation_m": 55,
-				"points_nm": [[6, 8], [9, 11], [15, 9], [17, 4], [16, -3], [12, -7], [7, -6], [5, -4], [8, -2], [8, 1], [5, 3]]},
-			{"id": "north_rock", "name": "North Rock", "elevation_m": 12,
-				"points_nm": [[-3, 7], [-2, 8], [0, 7.5], [-1, 6.5]]},
-		]},
-		"units": [
-			{"platform": "usns_ah_mercy", "callsign": "USNS Mercy", "faction": "BLUE",
-				"position_nm": [-3, -1], "heading_deg": 90, "air_wing": []},
-			{"platform": "usn_lpd_san_antonio", "callsign": "USS San Antonio", "faction": "BLUE",
-				"position_nm": [-4, 4], "heading_deg": 90, "air_wing": []},
-			{"platform": "shore_air_station", "callsign": "Gull Harbor Field", "faction": "BLUE",
-				"position_nm": [10, 0], "heading_deg": 250, "air_wing": []},
-			{"platform": "usn_transport_c2a", "callsign": "Greyhound 21", "faction": "BLUE",
-				"home": "Gull Harbor Field", "loadout": {}},
-			{"platform": "uscg_hc130j", "callsign": "Coast Guard 14", "faction": "BLUE",
-				"home": "Gull Harbor Field", "loadout": {}},
-			{"platform": "usn_helo_mh60s", "callsign": "Lifeguard 6", "faction": "BLUE",
-				"home": "Gull Harbor Field", "loadout": {}},
-		],
-		"victory_mode": "all",
-		"objectives": {
-			"text": "Station both ships, fly Coast Guard 14 over Approach Buoy, and land both transports back at Gull Harbor Field.",
-			"victory": [
-				{"id": "mercy_station", "type": "reach_area", "callsigns": ["USNS Mercy"],
-					"center_nm": [3, -1], "radius_nm": 0.65, "chart_label": "Medical Anchorage", "text": "Bring Mercy to Medical Anchorage"},
-				{"id": "san_antonio_station", "type": "reach_area", "callsigns": ["USS San Antonio"],
-					"center_nm": [0, 4], "radius_nm": 0.65, "chart_label": "Supply Anchorage", "text": "Bring San Antonio to Supply Anchorage"},
-				{"id": "coast_survey", "type": "reach_area", "callsigns": ["Coast Guard 14"],
-					"center_nm": [-3, -4], "radius_nm": 1.5, "chart_label": "Approach Buoy", "text": "Fly Coast Guard 14 over Approach Buoy"},
-				{"id": "coast_landing", "type": "aircraft_recovered", "callsigns": ["Coast Guard 14"],
-					"facility": "airfield", "after": ["coast_survey"], "text": "Recover Coast Guard 14 at Gull Harbor Field"},
-				{"id": "greyhound_landing", "type": "aircraft_recovered", "callsigns": ["Greyhound 21"],
-					"facility": "airfield", "text": "Fly Greyhound 21 and recover it at Gull Harbor Field"},
-				{"id": "deck_visit", "type": "aircraft_recovered", "callsigns": ["Lifeguard 6"],
-					"facility": "deck", "optional": true, "text": "Land Lifeguard 6 aboard either ship"},
-			],
-			"loss": [
-				{"id": "relief_unit_lost", "type": "unit_lost", "callsigns": ["USNS Mercy", "USS San Antonio", "Coast Guard 14", "Greyhound 21"],
-					"text": "Keep both ships and both transports safe"},
-			],
-		},
-	}
-
-
 static func generate(recipe: Dictionary) -> Dictionary:
 	if recipe_unit_count(recipe) > MAX_AUTHORED_UNITS:
 		return {}
@@ -100,14 +39,14 @@ static func generate(recipe: Dictionary) -> Dictionary:
 	if not bool(recipe.get("coastlines", false)):
 		map_data["labels"] = []
 		map_data["open_water"] = true
-	var name := str(recipe.get("name", "Fleet exercise %d" % seed_value))
+	var name := str(recipe.get("name", "Fleet action %d" % seed_value))
 	var sc := {
 		"id": "custom_fleet_%d" % seed_value, "name": name, "seed": seed_value,
 		"year": 1990 if cold else 2027, "era": "Cold War" if cold else "Modern",
 		"start_time_utc": "%d-06-01T06:00:00" % (1990 if cold else 2027),
 		"player_faction": "BLUE", "neutral_factions": ["NEUTRAL"],
 		"theatre": REGIONS[region].replace("_", " ").capitalize(),
-		"description": "A custom fleet exercise. You set the forces, plan and victory conditions. All combat performance is a game estimate.",
+		"description": "A custom fleet action. You set the forces, plan and victory conditions. All combat performance is a game estimate.",
 		"commander_intent": "Keep the force coherent, build the contact picture and protect the flagship.",
 		"first_orders": ["Review the force in Fleet Operations (J).", "Set emissions and defensive policy before accelerating time.", "Save selection groups with Ctrl+1 to 9; recall with Alt+1 to 9."],
 		"environment": {"sea_state": clampi(int(recipe.get("sea_state", 2)), 0, 6)},
@@ -123,6 +62,13 @@ static func generate(recipe: Dictionary) -> Dictionary:
 	if recipe.has("opening_separation_nm"):
 		var distance_nm := clampf(float(recipe["opening_separation_nm"]), CLOSE_SEPARATION_NM, WIDE_SEPARATION_NM)
 		opening_offset = opening_offset.normalized() * distance_nm * 0.5
+	# Only a Battle Plan asks for a through route. Rotate the whole opening together
+	# on coastal charts, before placing the columns, to keep the full transit at sea.
+	var extension := float(recipe.get("transit_extension_nm", 0.0))
+	if extension > 0.0:
+		opening_offset = _transit_offset(opening_offset, extension, land)
+		if not opening_offset.is_finite():
+			return {}
 	for faction: String in ["BLUE", "RED"]:
 		var prefix := faction.to_lower()
 		var count := maxi(1, int(recipe.get(prefix + "_ships", 6)))
@@ -138,6 +84,8 @@ static func generate(recipe: Dictionary) -> Dictionary:
 		var origin := -opening_offset if faction == "BLUE" else opening_offset
 		origin = _water_point(origin, land)
 		var heading := 90.0 if faction == "BLUE" else 270.0
+		if extension > 0.0:
+			heading = Geo.vector_to_heading(-origin)
 		var leader_name := "%s 01" % faction
 		for i in count:
 			var pid: String = carrier_id if i < carriers else choices[rng.randi_range(0, choices.size() - 1)]
@@ -151,6 +99,11 @@ static func generate(recipe: Dictionary) -> Dictionary:
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": minf(spec.cruise_speed_kn, 16),
 				"radar_on": true, "defence_policy": str(recipe.get("defence_policy", "balanced")),
 				"defence_priority": 2 if i < carriers else 0}
+			if i == 0 and extension > 0.0:
+				# The computer follows these legs both ways. A player still gives their own orders.
+				var exit := -origin - origin.normalized() * extension
+				unit["patrol_nm"] = [[exit.x, exit.y], [origin.x, origin.y]]
+				unit["ai_posture"] = "breakout"
 			if i > 0:
 				unit["formation_leader"] = leader_name
 				unit["formation_offset_nm"] = [offset.x, offset.y]
@@ -170,6 +123,53 @@ static func generate(recipe: Dictionary) -> Dictionary:
 			sc["units"].append({"platform": pid, "callsign": "%s SUB %02d" % [faction, i + 1], "faction": faction,
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": 8, "depth_m": spec.patrol_depth_m, "radar_on": false})
 	return sc
+
+
+## Work only from the draft coast. The running game's Terrain may be a different ocean.
+static func _transit_offset(offset: Vector2, extension: float, land: Array[Landmass]) -> Vector2:
+	for step in 12:
+		var axis := offset.rotated(deg_to_rad(15.0 * step))
+		var end := axis + axis.normalized() * extension
+		var clear := true
+		var corridor := Rect2(-end, end * 2).abs().grow(2.0)
+		for island in land:
+			if not island.bounds.intersects(corridor, true):
+				continue
+			if island.contains(end) or island.contains(-end):
+				clear = false
+				break
+			for i in island.points.size():
+				var closest := Geometry2D.get_closest_points_between_segments(-end, end, island.points[i - 1], island.points[i])
+				if closest[0].distance_squared_to(closest[1]) < 4.0:
+					clear = false
+					break
+			if not clear:
+				break
+		if clear:
+			return axis
+	return Vector2.INF
+
+
+## A library for these fictional forces, independent of the roll. A class match still
+## requires evidence. Both sides can field the same 1990 carrier and its air wing.
+static func brief_opposing_fleets(sc: Dictionary) -> void:
+	var blue := {}
+	var red := {}
+	var shared := DataDB.platform("cw90_nimitz")
+	for spec: PlatformSpec in DataDB.all_platforms():
+		if spec.id == shared.id or shared.default_air_wing.has(spec.id):
+			continue
+		if spec.category == "hospital ship":
+			blue[spec.id] = "NEUTRAL"
+			red[spec.id] = "NEUTRAL"
+		elif spec.nation in ["Russia", "USSR", "China"]:
+			blue[spec.id] = "HOSTILE"
+			red[spec.id] = "FRIENDLY"
+		elif spec.nation == "USA":
+			blue[spec.id] = "FRIENDLY"
+			red[spec.id] = "HOSTILE"
+	sc["recognition_affiliations"] = {"BLUE": blue, "RED": red}
+	sc["recognition_note"] = "Recognized opposing military classes are hostile. Shared classes require independent identification."
 
 
 static func scaled_wing(host: PlatformSpec, total: int, callsign: String) -> Array:
