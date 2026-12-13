@@ -40,6 +40,9 @@ func run(scene_tree: SceneTree) -> void:
 		await _click(bar.global_position + bar.get_tab_rect(1).get_center())
 		checks["mission plan fits at %d" % percent] = _fits(air._mission_picker) and _fits(air._station_button) and _fits(air._back) and _fits(air._launch)
 		await _shot("mission-plan-%d" % percent)
+		await _click(bar.global_position + bar.get_tab_rect(2).get_center())
+		checks["rearm fits at %d" % percent] = _fits(air._role_picker) and _fits(air._launch_hint) and _fits(air._back) and air._launch.text.begins_with("REARM")
+		await _shot("rearm-%d" % percent)
 		await _click_control(air._back)
 		checks["Close preserves pause and sends no launch %d" % percent] = SimClock.paused and not air.visible and main.simulation.unit_manager.units.filter(func(u: Unit) -> bool: return u.flight_state == Unit.FlightState.LAUNCHING).is_empty()
 	# Preserve a running clock and its chosen compression across the modal.

@@ -25,7 +25,7 @@ const DECK_COLUMNS := ["AIRFRAME", "SELECTED", "TIME", "STATE", "FUEL"]
 const MISSION_CHOICES := ["Combat air patrol", "Reconnaissance / identification", "ASW search", "Strike"]
 ## How long the hint keeps showing an accepted launch before it goes back to the deck state.
 const ACCEPTED_HINT_S := 120.0
-const RECEIPT_PROMPT := "Choose a quantity, then Launch or Assign mission. Closing this window sends no orders."
+const RECEIPT_PROMPT := "Choose a quantity, then Launch, Assign mission or Rearm. Closing this window sends no orders."
 
 var simulation: Simulation
 var _base_picker: OptionButton
@@ -58,6 +58,8 @@ var _accepted_at_s := -INF
 var _summary: Label
 var _back: Button
 var _plan_tabs: TabContainer
+var _rearming := false
+var _role_picker: OptionButton
 var _clock_hint: Label
 var _bases: Array[Unit] = []
 var _destinations: Array[Unit] = []
@@ -218,8 +220,25 @@ func _ready() -> void:
 	var mission_page := VBoxContainer.new()
 	mission_page.name = "MISSION PLAN"
 	_plan_tabs.add_child(mission_page)
+	var rearm_page := VBoxContainer.new()
+	rearm_page.name = "REARM"
+	_plan_tabs.add_child(rearm_page)
+	var role_row := HBoxContainer.new()
+	rearm_page.add_child(role_row)
+	role_row.add_child(_label("LOADOUT", 12))
+	_role_picker = OptionButton.new()
+	_role_picker.custom_minimum_size = Vector2(220, 28)
+	_role_picker.accessibility_name = "Sortie loadout"
+	for role: String in SortieFit.ROLES:
+		_role_picker.add_item(SortieFit.ROLES[role])
+		_role_picker.set_item_metadata(_role_picker.item_count - 1, role)
+	_role_picker.item_selected.connect(func(_i: int) -> void: _refresh_launch())
+	role_row.add_child(_role_picker)
+	var help := _label("Rearm the marked aircraft without launching them. Standard restores their original loadout.", 13, UITheme.INK_DIM)
+	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rearm_page.add_child(help)
 	_plan_tabs.tab_changed.connect(func(i: int) -> void:
-		set_mission_kind(-1 if i == 0 else _default_mission_kind()))
+		set_mission_kind(_default_mission_kind() if i == 1 else -1, i == 2))
 	# Mission planning shares the quantity and explicit primary action with a simple launch.
 	var mission_row := HBoxContainer.new()
 	mission_row.add_theme_constant_override("separation", 10)
@@ -315,8 +334,8 @@ func _ready() -> void:
 	_count.max_value = 4
 	_count.value = 0
 	_count.custom_minimum_size = Vector2(72, 28)
-	_count.accessibility_name = "Number of aircraft to launch"
-	_count.tooltip_text = "How many aircraft to send; the table previews the ready airframes in deck order"
+	_count.accessibility_name = "Number of aircraft"
+	_count.tooltip_text = "How many aircraft to select in deck order"
 	_count.value_changed.connect(func(_v: float) -> void: _refresh_launch())
 	launch_row.add_child(_count)
 	_launch = _button("LAUNCH NOW", _launch_selected)
@@ -634,6 +653,7 @@ func _label(text: String, font_size: int, color := UITheme.INK) -> Label:
 
 
 func open_for(selection: Array) -> void:
+	_role_picker.select(0)
 	_editing_mission = null
 	_cancel_edit.hide()
 	_mission_picker.disabled = false
@@ -700,7 +720,8 @@ func _default_mission_kind() -> int:
 
 
 ## -1 launches with no mission; otherwise an AirMission.Kind. Quantity remains explicit.
-func set_mission_kind(kind: int) -> void:
+func set_mission_kind(kind: int, rearming := false) -> void:
+	_rearming = rearming
 	if _editing_mission != null and kind != _editing_mission.kind:
 		_finish_edit()
 	_mission_kind = kind
@@ -713,7 +734,7 @@ func set_mission_kind(kind: int) -> void:
 			_type_id = suited
 			_count.set_value_no_signal(1)
 	_plan_tabs.set_block_signals(true)
-	_plan_tabs.set_current_tab(0 if kind < 0 else 1)
+	_plan_tabs.set_current_tab(2 if _rearming else 0 if kind < 0 else 1)
 	_plan_tabs.set_block_signals(false)
 	if kind >= 0:
 		_mission_picker.select(kind)
@@ -730,7 +751,7 @@ func set_mission_kind(kind: int) -> void:
 	_station_button.text = "PICK TARGET" if kind == AirMission.Kind.STRIKE else "PICK ON CHART"
 	if kind >= 0 and kind != AirMission.Kind.STRIKE:
 		_radius.set_value_no_signal(AirMissionManager.default_radius(kind))
-	if kind >= 0 and int(_count.value) == 0:
+	if (kind >= 0 or _rearming) and int(_count.value) == 0:
 		_count.set_value_no_signal(1)
 	_refresh_launch()
 	_queue_fit()
@@ -923,7 +944,9 @@ func _refresh_launch() -> void:
 		_count.editable = false
 		_count.max_value = 0
 		_type_detail.text = "No embarked aircraft. Choose another host, or load the Carrier Qualification exercise."
+		_launch.text = "REARM" if _rearming else "LAUNCH"
 		_launch_hint.text = "No aircraft type selected."
+		_launch.tooltip_text = _launch_hint.text
 		_rebuild_deck([])
 		return
 	_type_detail.text = deck_status(_base) + "  ·  %s  ·  %s  ·  %s operations  ·  %d kn cruise  ·  %.0f min endurance" % [spec.display_name, spec.role, spec.flight_requirement().to_upper(), int(spec.cruise_speed_kn), spec.endurance_s / 60.0]
@@ -939,6 +962,10 @@ func _refresh_launch() -> void:
 		if a.spec.id == _type_id:
 			ready += 1
 	var spots := maxi(_base.spec.launch_capacity() - _base.launch_spots_busy(), 0)
+	if _rearming:
+		_refresh_rearm(spec, ready)
+		_rebuild_deck(deck_rows(_base, _type_id))
+		return
 	var maximum := mini(ready, spots) if reason == "" else 0
 	if _mission_kind >= 0:
 		_refresh_mission_plan(spec, ready, spots, reason)
@@ -961,6 +988,21 @@ func _refresh_launch() -> void:
 		_launch_hint.text = "Launch %d × %s; airborne about %.0f s after resuming." % [count, spec.short_name, ceilf(AviationManager.launch_eta(spec, _base, count))]
 	_launch.tooltip_text = _launch_hint.text
 	_rebuild_deck(deck_rows(_base, _type_id))
+
+
+func _role() -> String:
+	return str(_role_picker.get_item_metadata(_role_picker.selected))
+
+
+func _refresh_rearm(spec: PlatformSpec, ready: int) -> void:
+	_count.max_value = ready
+	_count.editable = ready > 0
+	var count := int(_count.value)
+	var quote := SortieFit.preview(_base, _type_id, count, _role(), simulation.air_mission_manager)
+	_launch.text = "REARM %d × %s" % [count, spec.short_name] if count > 0 else "REARM %s" % spec.short_name
+	_launch.disabled = quote.reason != ""
+	_launch_hint.text = quote.summary() if ready > 0 else "No ready aircraft of this type."
+	_launch.tooltip_text = _launch_hint.text
 
 
 ## A mission may ask for more airframes than are ready: the deck queues the rest, launching each as
@@ -1059,9 +1101,15 @@ func _rebuild_deck(rows: Array[Unit]) -> void:
 		if ready:
 			spot += 1
 		var time_s := ceilf(AviationManager.launch_eta(a.spec, _base, spot) if ready else a.state_timer_s)
+		if ready and _rearming:
+			time_s = SortieFit.duration(a, _base) if selected[i] and not _launch.disabled else 0.0
 		(_deck.get_child(base_cell + 2) as Label).text = "%02d:%02d" % [int(time_s) / 60, int(time_s) % 60] if time_s > 0.0 else "--:--"
 		var state := _deck.get_child(base_cell + 3) as Label
 		state.text = status_text(a)
+		if ready and (_rearming or a.sortie_role != "standard"):
+			state.text = str(SortieFit.ROLES.get(a.sortie_role, "Standard")).to_upper()
+		state.tooltip_text = "%s · %s" % [status_text(a), SortieFit.ROLES.get(a.sortie_role, "Standard")]
+		state.mouse_filter = Control.MOUSE_FILTER_PASS
 		state.add_theme_color_override("font_color", UITheme.INK_GREEN if ready else UITheme.INK_AMBER if a.returning else UITheme.INK)
 		(_deck.get_child(base_cell + 4) as Label).text = "%d%%" % int(a.fuel_fraction() * 100.0)
 
@@ -1078,6 +1126,13 @@ func _position_text(p: Vector2) -> String:
 
 func _launch_selected() -> void:
 	if _base == null or _type_id == "" or _launch.disabled or int(_count.value) <= 0:
+		return
+	if _rearming:
+		var prepare := Order.prepare_aircraft(_type_id, int(_count.value), _role())
+		order_requested.emit(_base, prepare)
+		if prepare.execution_accepted:
+			_count.set_value_no_signal(0)
+		refresh()
 		return
 	if _mission_kind >= 0:
 		var order := _planned_order()
@@ -1355,7 +1410,7 @@ func show_receipt(message: String, accepted: bool) -> void:
 
 
 func _launch_key() -> String:
-	return "%d|%s" % [_base.id if _base != null else -1, _type_id]
+	return "%d|%s|%s" % [_base.id if _base != null else -1, _type_id, "rearm" if _rearming else "launch"]
 
 
 func _refresh_anchors() -> void:

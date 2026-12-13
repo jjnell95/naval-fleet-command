@@ -152,6 +152,10 @@ Open **Air Operations** with **F3**. The board shows deck condition and extra cy
 
 Fire or a badly damaged deck can close flight operations. Departures and turnaround work pause. An aircraft on approach goes around and diverts when possible. If its only landing site is temporarily closed, **Return & Hold** keeps it nearby while it waits. It still burns fuel. A ship can give **Flight Deck** priority in the repair menu. These timings and damage rules are estimates for play.
 
+On **Rearm**, choose a role and a quantity. The rows marked **NEXT** show which ready aircraft will change. Check the completion time and how much stock goes into or comes back from the group. Rearming takes half a normal turnaround by default. A closed deck pauses the work.
+
+Each role uses only part or all of the aircraft’s original mission loadout. **Standard** restores that loadout. The next landing keeps the chosen role. A shortage refuses the whole group, and aircraft needed for a queued launch keep their assignment. The computer can use the same order when supplies become available for an empty aircraft.
+
 ## After-action review
 
 Choose **Chart Replay** in the report to see the positions and reports available to you at the time. Press **Play** or drag the time slider, use the wheel to zoom and drag the chart to pan. **Fit** shows the whole route. **Esc** returns to the report. The recording starts at mission launch or the most recent load and stays in memory for that engagement.

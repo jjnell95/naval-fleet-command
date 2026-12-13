@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Sortie loadouts, December 2026
+
+- **Air Operations → Rearm** changes the role of a ready group without launching it. The preview shows the time and stock required. Standard restores the original mission loadout.
+- The whole group must fit the available stock. Its aircraft stay unavailable during service. An engagement saved during rearming keeps the chosen roles, remaining time and stock already reserved.
+
 ## Flight deck conditions, December 2026
 
 - Rough seas, rain, restricted visibility and night change deck times on both sides. The air board reports the delay and includes the existing queue in launch estimates.

@@ -305,3 +305,37 @@ func test_the_air_board_matches_work_in_progress_and_offers_a_hold_when_every_de
 	ui.free()
 	_done()
 	Detection.set_environment({})
+
+
+func test_air_operations_offers_deck_rearming_without_launching() -> void:
+	_load("res://data/scenarios/carrier_qualification.json")
+	var base := _unit("Charles de Gaulle (R 91)")
+	var ui := _dialog(Vector2(1280, 720))
+	ui.open_for([base])
+	assert_eq(ui._plan_tabs.get_tab_count(), 3, "F3 should let the player change the next sortie before committing to a launch")
+	if ui._plan_tabs.get_tab_count() == 3:
+		ui._plan_tabs.current_tab = 2
+		_layout(ui)
+		assert_eq(ui._plan_tabs.get_tab_title(2), "REARM")
+		assert_true(ui._launch.text.begins_with("REARM"))
+		assert_true(ui._launch.disabled, "already carrying the standard fit")
+		ui._role_picker.select(1)
+		ui._role_picker.item_selected.emit(1)
+		ui._count.value = 2
+		_layout(ui)
+		var quote := SortieFit.preview(base, ui._type_id, 2, "air", _sim.air_mission_manager)
+		assert_true(not ui._launch.disabled, ui._launch_hint.text)
+		assert_true(_inside(ui._dialog.get_global_rect(), ui._role_picker))
+		assert_eq(ui._launch_hint.text, quote.summary())
+		ui._launch_selected()
+		assert_true(ui._receipt.text.contains(quote.summary()))
+		assert_eq(ui._count.value, 0.0)
+		assert_eq(base.embarked[0].sortie_role, "air")
+		assert_eq(base.embarked[1].sortie_role, "air")
+		assert_eq(base.embarked[2].sortie_role, "standard")
+		assert_eq(base.launch_spots_busy(), 0)
+		assert_true(ui._launch.disabled)
+		ui.open_for([base])
+		assert_eq(ui._plan_tabs.current_tab, 0)
+		assert_true(ui._launch.text.begins_with("LAUNCH"))
+	_done()

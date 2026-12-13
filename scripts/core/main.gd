@@ -1652,6 +1652,8 @@ func _issue_air_order(u: Unit, order: Order) -> void:
 			message = "Mission refused: " + message
 	elif order.type == Order.Type.CANCEL_AIR_MISSION:
 		message = "Mission %d cancelled: queued launches struck off, its aircraft returning." % order.mission_id if accepted else "That mission has already ended."
+	elif order.type == Order.Type.PREPARE_AIRCRAFT:
+		message = order.receipt if order.receipt != "" else "This host cannot rearm aircraft."
 	elif order.type == Order.Type.LAUNCH_AIRCRAFT:
 		var launched := u.launch_spots_busy() - before
 		var spec := DataDB.platform(order.aircraft_id)

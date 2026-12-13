@@ -199,7 +199,9 @@ var health := 100.0
 var opening_hull := 1.0
 var weapons: Array[WeaponSpec] = []  # resolved from spec.weapon_loadout at spawn
 var magazines: Dictionary = {}  # weapon id -> rounds remaining
-var sortie_loadout: Dictionary = {}  # authored aircraft fit, retained on every turnaround
+var sortie_loadout: Dictionary = {}  # current fit, retained on every turnaround
+var sortie_original: Dictionary = {}  # authored fit before the first change
+var sortie_role := "standard"
 var aviation_stores: Dictionary = {}  # host reload rounds, separate from its own launchers
 var aviation_buoys := 0
 var decoys := 0
@@ -839,7 +841,7 @@ func apply_order(order: Order) -> void:
 				radar_on = has_radar()
 		Order.Type.SET_ALTITUDE:
 			ordered_altitude_m = clampf(order.altitude_m, minf(min_altitude_m(), spec.max_altitude_m), spec.max_altitude_m)
-		Order.Type.LAUNCH_AIRCRAFT, Order.Type.RETURN_TO_BASE, Order.Type.DEPLOY_SONOBUOY:
+		Order.Type.PREPARE_AIRCRAFT, Order.Type.LAUNCH_AIRCRAFT, Order.Type.RETURN_TO_BASE, Order.Type.DEPLOY_SONOBUOY:
 			pass  # routed to AviationManager by Simulation
 		Order.Type.AIR_MISSION, Order.Type.CANCEL_AIR_MISSION:
 			pass  # routed to AirMissionManager by Simulation

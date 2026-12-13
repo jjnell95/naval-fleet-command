@@ -174,6 +174,30 @@ func _launch_candidate(parent: Unit, which: String) -> Unit:
 	return null
 
 
+## Reserve stores at acceptance, so the next order cannot spend them again.
+## A subsequent landing still uses the chosen role until Standard is ordered.
+func prepare_aircraft(base: Unit, order: Order, missions: AirMissionManager) -> bool:
+	var quote := SortieFit.preview(base, order.aircraft_id, order.aircraft_count, order.sortie_role, missions)
+	if quote.reason != "":
+		order.receipt = quote.reason
+		return false
+	base.aviation_stores = quote.stock
+	for i in quote.aircraft.size():
+		var a := quote.aircraft[i]
+		if a.sortie_original.is_empty():
+			a.sortie_original = a.sortie_loadout.duplicate()
+		a.sortie_role = order.sortie_role
+		a.sortie_loadout = quote.fits[i]
+		a.magazines = a.sortie_loadout.duplicate()
+		a.weapons.clear()
+		for id: String in a.sortie_loadout:
+			a.weapons.append(DataDB.weapon(id))
+		a.flight_state = Unit.FlightState.TURNAROUND
+		a.state_timer_s = quote.duration_s
+	order.receipt = "Rearming %d × %s for %s. %s" % [order.aircraft_count, quote.aircraft[0].spec.short_name, SortieFit.ROLES[order.sortie_role], quote.summary()]
+	return true
+
+
 ## Sends one requested airframe off the deck. Returns null with a reason on rejection.
 func launch(parent: Unit, which := "") -> Unit:
 	var reason := launch_rejection_reason(parent, which)
@@ -650,7 +674,7 @@ func _step_turnaround(a: Unit, dt: float) -> void:
 	a.state_timer_s = 0.0
 	a.fuel_s = a.spec.endurance_s
 	a.tanker_offload_s = a.spec.tanker_offload_s
-	# Keep the authored mission fit. A diversion cannot conjure weapons its alternate lacks.
+	# Keep the selected mission fit. A diversion cannot conjure weapons its alternate lacks.
 	var fit: Dictionary = a.sortie_loadout
 	if a.home != null:
 		for wid: String in fit:
