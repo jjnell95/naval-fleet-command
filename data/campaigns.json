@@ -1,5 +1,5 @@
 {
-  "note": "Original fictional campaigns. Each lists shipped operations in their in-game date order. An operation opens when the one before it has been won at the gate percentage or better in the commander's log. Nothing carries between operations: each is a different force in a different sea.",
+  "note": "Original fictional campaigns. Each lists shipped operations in their in-game date order. An operation opens when the one before it has been won at the gate percentage or better in the commander's log. The optional Carry losses rule remembers returning ships from qualifying campaign victories.",
   "campaigns": [
     {
       "id": "northern_flank_1990",
@@ -15,6 +15,15 @@
       "short_name": "2027",
       "summary": "A fictional year in four seas: a missile-defence picket off the North Cape in March, the Taiwan Strait in April, a tanker transit through Hormuz in May and the Tartus line in October.",
       "gate_percent": 60,
+      "without_ship": {
+        "pacific_02_taiwan_strait": {
+          "USS Jack H. Lucas (DDG 125)": {
+            "description": "One escort was lost off the North Cape. The remaining carrier group meets two Japanese destroyers east of Taiwan for a five-hour watch. The carrier and cruiser must both survive.",
+            "forces": "US and Japanese group with one fewer escort. Ronald Reagan, Robert Smalls, Rafael Peralta, Maya, Akizuki, Vermont and Kadena Air Base remain available.",
+            "first_orders": ["Check the revised roster and the five-hour watch in the operation sequence.", "Use F1 to review changes to the task and check progress during play."]
+          }
+        }
+      },
       "operations": ["aegis_bastion", "pacific_02_taiwan_strait", "gulf_01_hormuz", "med_01_tartus"]
     }
   ]

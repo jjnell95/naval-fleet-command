@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Campaign losses and Force scoring, December 2026
+
+- Select **Carry losses** on Campaigns to retain losses and serious damage on returning ships. It starts off. The desk, briefing and debrief show the effects. A save or restart keeps the accepted roster.
+- The most recent campaign win at 60% or better sets that operation's returning ships. Score records still keep the best result. Single operations always start fresh.
+- Each aircraft lost costs double its usual value in Force. The 20-point total and enemy Attrition are unchanged. The assessment only charges damage suffered on this watch.
+
 ## Mission files and restarts, December 2026
 
 - A mission that names unknown equipment now tells you which entry needs attention. The check includes embarked aircraft, stock and alternate arrivals. An unavailable mission leaves the current game untouched.

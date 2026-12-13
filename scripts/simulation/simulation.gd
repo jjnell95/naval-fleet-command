@@ -132,6 +132,7 @@ func load_scenario(path: String, document: Dictionary = {}) -> bool:
 	# preset gives each arriving unit (Classic's manual missile defence) is a recorded order.
 	mission_manager.configure(scenario)
 	ScenarioLoader.populate(unit_manager, scenario)
+	CampaignForce.apply(path, scenario, unit_manager.units)
 	director.configure(scenario, variation_seed if variation_seed >= 0 else base_seed)
 	_build_ai()
 	SimClock.reset(ScenarioLoader.start_unix_time(scenario))
@@ -210,6 +211,8 @@ func _resolve_seed(sc: Dictionary) -> int:
 ## Prefer the author's latest saved mission. When the source is gone, the
 ## original document inside the engagement still describes its opening state.
 func restart_document() -> Dictionary:
+	if scenario.has("campaign_start"):
+		return scenario
 	if scenario_path != "" and FileAccess.file_exists(ScenarioLoader.StagedFile.readable_path(scenario_path)):
 		return {}
 	return scenario

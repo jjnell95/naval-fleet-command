@@ -302,6 +302,9 @@ func refresh(reset_scroll := false) -> void:
 
 
 func _append_orders(out: PackedStringArray) -> void:
+	if _scenario.get("campaign_start") is Dictionary:
+		out.append(_section("CAMPAIGN ROSTER"))
+		out.append(_safe(CampaignForce.summary(CampaignForce.clean(_scenario.campaign_start.get("changes")))) + "\n")
 	if not _scenario.get("operation_plan", []).is_empty():
 		out.append(_section("OPERATION SEQUENCE"))
 		for phase: Dictionary in _scenario["operation_plan"]:

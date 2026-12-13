@@ -110,7 +110,7 @@ Units are in nautical miles on a flat plane with y north; speeds in knots, beari
 | `scripts/simulation/sim_snapshot.gd`, `scripts/core/save_game.gd` | saved engagements: the whole simulation state, and the files on disk |
 | `scripts/simulation/scenario_workshop.gd` | seeded custom fleets, authoring validation and reinforcement export |
 | `scripts/systems/ai_controller.gd`, `ai_plan.gd` | the opposing commander: it works from its own tracks and follows the scenario's plan |
-| `scripts/core/commander_log.gd`, `campaign_book.gd` | best results per mission, and the campaigns over `data/campaigns.json` |
+| `scripts/core/commander_log.gd`, `campaign_book.gd`, `campaign_force.gd` | best results per mission, campaign gates and optional returning ship condition over `data/campaigns.json` |
 
 ## Run the game
 

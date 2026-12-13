@@ -189,6 +189,8 @@ var bottom_depth_m := -1.0
 var bottom_sampled_at := Vector2.INF
 var bottom_generation := -1
 var health := 100.0
+## Fraction available at the start. Pre-existing damage has already been graded.
+var opening_hull := 1.0
 var weapons: Array[WeaponSpec] = []  # resolved from spec.weapon_loadout at spawn
 var magazines: Dictionary = {}  # weapon id -> rounds remaining
 var sortie_loadout: Dictionary = {}  # authored aircraft fit, retained on every turnaround

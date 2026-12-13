@@ -23,6 +23,7 @@ enum Result { RUNNING, VICTORY, DEFEAT }
 ## it. All of it is GAMEPLAY tuning.
 const TASK_WEIGHT := 60.0
 const FORCE_WEIGHT := 20.0
+const AIR_LOSS_WEIGHT := 2.0
 const ATTRITION_WEIGHT := 20.0
 const CIVILIAN_PENALTY := 25.0  # per neutral vessel sunk by the player's weapons, pro rata for damage
 ## Each hit the player's weapons land on a neutral is a civilian incident, and each on the
@@ -373,6 +374,8 @@ func assessment() -> Dictionary:
 	elif out["task_total"] > 0:
 		out["task"] = TASK_WEIGHT * float(out["task_done"]) / float(out["task_total"])
 	var allowance := {}
+	var available := 0.0
+	var force_cost := 0.0
 	if unit_manager != null:
 		for u in unit_manager.units:
 			var pts := platform_points(u.spec, u.points)
@@ -386,8 +389,15 @@ func assessment() -> Dictionary:
 			if u.alive and u.is_aircraft() and not u.in_flight() and u.home != null and not u.home.alive:
 				harm = 1.0
 			if u.faction == player_faction:
+				# Grade only the loss since this opening. Keep raw platform
+				# totals, enemy attrition and the ammunition budget comparable.
+				var lost := pts * maxf(0.0, harm - (1.0 - u.opening_hull))
 				out["friendly_points"] += pts
-				out["friendly_lost"] += pts * harm
+				out["friendly_lost"] += lost
+				available += pts * u.opening_hull
+				force_cost += lost * (AIR_LOSS_WEIGHT if u.is_aircraft() else 1.0)
+				if u.is_aircraft() and lost > 0.0:
+					out["air_loss_weight"] = AIR_LOSS_WEIGHT
 			elif neutral_factions.has(u.faction):
 				if u.last_attacker == player_faction and harm > 0.0:
 					out["civilian"] += CIVILIAN_PENALTY * harm
@@ -409,7 +419,7 @@ func assessment() -> Dictionary:
 	if screen_s > 0.0:
 		out["screen_short"] = clampf(screen_short_s / screen_s, 0.0, 1.0)
 		out["screen"] = SCREEN_WEIGHT * float(out["screen_short"])
-	out["force"] = FORCE_WEIGHT * (1.0 - float(out["friendly_lost"]) / float(out["friendly_points"])) if out["friendly_points"] > 0 else FORCE_WEIGHT
+	out["force"] = FORCE_WEIGHT * clampf(1.0 - force_cost / available, 0.0, 1.0) if available > 0.0 else FORCE_WEIGHT
 	out["attrition"] = ATTRITION_WEIGHT * clampf(float(out["hostile_earned"]) / float(out["hostile_points"]), 0.0, 1.0) if out["hostile_points"] > 0 else ATTRITION_WEIGHT
 	# A bonus taken on the way to a defeat bought nothing.
 	if out["bonus_total"] > 0 and result != Result.DEFEAT:
@@ -432,7 +442,8 @@ func effectiveness() -> int:
 static func assessment_text(a: Dictionary) -> String:
 	var parts := PackedStringArray()
 	parts.append("Task %d/%d%s" % [int(round(float(a["task"]))), int(TASK_WEIGHT), "" if bool(a.get("commanded", true)) else " (no orders)"])
-	parts.append("Force %d/%d" % [int(round(float(a["force"]))), int(FORCE_WEIGHT)])
+	var air := " (air losses ×%d)" % int(a.air_loss_weight) if a.has("air_loss_weight") else ""
+	parts.append("Force %d/%d%s" % [int(round(float(a["force"]))), int(FORCE_WEIGHT), air])
 	parts.append("Attrition %d/%d" % [int(round(float(a["attrition"]))), int(ATTRITION_WEIGHT)])
 	if int(a.get("bonus_total", 0)) > 0:
 		parts.append("Bonus %d/%d" % [int(round(float(a.get("bonus", 0.0)))), int(BONUS_WEIGHT)])

@@ -1031,9 +1031,10 @@ func _build_screens() -> void:
 	_menu.scenario_chosen.connect(func(path: String) -> void:
 		if _refused(path):
 			return
+		var document := _menu.campaign_document(path)
 		var leave := func() -> void:
 			_autosave_if_due(true)
-			if start_scenario(path):
+			if start_scenario(path, document):
 				_show_briefing()
 		if save_refusal() != "":
 			leave.call()
@@ -3198,7 +3199,11 @@ func _on_mission_ended(result: String, summary: String) -> void:
 	# The log is the commander's record: a mission the AI fought for the player, or one ended
 	# before anyone took command (a harness), is graded on the debrief but not entered.
 	# The log records when the commander set the score, as the 1999 log did, not the operation's date.
-	var logged := CommanderLog.record(str(simulation.scenario.get("id", "")), result, int(assessment["percent"]), Time.get_datetime_string_from_system(false, true)) if _command_taken and not simulation.ai_plays_player and not _scripted_session else {}
+	var logged := {}
+	if _command_taken and not simulation.ai_plays_player and not _scripted_session:
+		var percent := int(assessment["percent"])
+		var fleet: Variant = CampaignForce.outgoing(simulation.scenario_path, simulation.scenario, simulation.unit_manager.units, result, percent)
+		logged = CommanderLog.record(str(simulation.scenario.get("id", "")), result, percent, Time.get_datetime_string_from_system(false, true), fleet)
 	radio.flash("Mission effectiveness %d%%%s" % [int(assessment["percent"]), " — a new best" if bool(logged.get("improved", false)) and int(logged.get("attempts", 1)) > 1 else ""], "good" if int(assessment["percent"]) >= 50 else "warn")
 	_last_report = [result, summary, _stats.duplicate(), objectives, _losses.duplicate(), _kills.duplicate(), SimClock.sim_time, radio.journal.duplicate(), _civilian_incidents.duplicate(), mm.loss_objectives, radio.journal_omitted, assessment, logged, str(simulation.scenario.get("id", ""))]
 	_report.callv("show_report", _last_report)
