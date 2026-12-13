@@ -165,6 +165,44 @@ func test_visby_carries_her_anti_ship_missiles() -> void:
 		assert_true(_reach(p, "asm") >= 60.0, "a corvette that can strike further than its gun")
 
 
+func test_san_antonio_carries_the_class_self_defence_fit() -> void:
+	# She arrived as a relief ship with an empty fit: no mounts, a civil navigation radar, no
+	# channels and no decoys. The class's public fit is two 21-round RAM launchers, an AN/SPS-48
+	# air-search radar, AN/SLQ-32, decoy launchers and a towed Nixie, and it is recorded the way
+	# the America class records the same systems. Her two 30 mm guns have no entry in the
+	# catalogue, so nothing stands in for them.
+	var p := _platform("usn_lpd_san_antonio")
+	var america := _platform("usn_lha_america")
+	if p == null or america == null:
+		return
+	assert_eq(p.weapon_loadout, {"ram_block2": 42}, "two 21-round RAM launchers, and no mount the class lacks")
+	assert_eq(int(america.weapon_loadout.get("ram_block2", 0)), 42, "the same two launchers the America class carries")
+	assert_eq(Array(p.sensor_ids), ["an_sps_48", "an_slq_32"], "air-search radar and electronic support, as America lists them")
+	for sid in p.sensor_ids:
+		assert_true(DataDB.sensor(sid) != null, "%s is in the catalogue" % sid)
+	assert_eq(p.fire_control_channels, 2, "an engagement for each launcher")
+	assert_eq(p.decoy_count, america.decoy_count, "the amphibious ships' decoy outfit")
+	assert_near(p.decoy_effectiveness, america.decoy_effectiveness, 1e-6, "and it works as well as hers")
+	assert_true(p.torpedo_decoy == america.torpedo_decoy and p.towed_torpedo_decoy, "she streams Nixie")
+	assert_near(p.torpedo_decoy_effectiveness, america.torpedo_decoy_effectiveness, 1e-6)
+	assert_true(p.source_status.contains("GAMEPLAY_ESTIMATE") and not p.source_status.contains("unarmed"), "the entry no longer calls its fit unarmed")
+	# The helicopter deck she was added for is unchanged.
+	assert_eq(p.aircraft_capacity, 4)
+	assert_true(p.can_operate(_platform("usn_helo_mh60r")))
+
+
+func test_the_hc130j_keeps_its_navigation_radar_until_the_catalogue_has_its_search_radar() -> void:
+	# Reviewed and left: the Coast Guard aircraft's belly-mounted surface-search radar is not in
+	# the catalogue, and every airborne maritime radar that is belongs to another aircraft by
+	# name. Fitting one of those would put the wrong set on its unit panel.
+	var p := _platform("uscg_hc130j")
+	if p == null:
+		return
+	assert_eq(Array(p.sensor_ids), ["civil_nav_radar"])
+	assert_true(p.source_status.contains("GAMEPLAY_ESTIMATE for the sensor fit"), "the entry says its sensor fit is an estimate")
+	assert_true(p.weapon_loadout.is_empty(), "a search aircraft carries no weapons")
+
+
 # --- Thin in service, thin here ------------------------------------------------------------
 
 func test_hulls_that_are_thin_in_service_are_not_given_hardware_they_lack() -> void:
@@ -239,6 +277,41 @@ func test_the_new_close_in_mount_engages_a_sea_skimmer_but_not_a_torpedo() -> vo
 	var torpedo := Weapon.new()
 	torpedo.spec = DataDB.weapon("mu90")
 	assert_true(not AirDefence._can_intercept(mount, torpedo), "a torpedo cannot be shot down")
+
+
+func test_san_antonio_answers_a_missile_coming_at_her_with_ram() -> void:
+	Terrain.clear()
+	var ship := _shooter("usn_lpd_san_antonio")
+	for sid in ship.spec.sensor_ids:
+		ship.sensors.append(DataDB.sensor(sid))
+	var um := UnitManager.new()
+	um.add_unit(ship)
+	var tm := ThreatManager.new()
+	var wm := WeaponManager.new()
+	wm.unit_manager = um
+	wm.rng.seed = 17
+	var ram := DataDB.weapon("ram_block2")
+	var layers := ship.defensive_weapons()
+	assert_true(layers.size() == 1 and layers[0] == ram, "RAM is her one defensive layer")
+	var inbound := Weapon.new()
+	inbound.id = 900
+	inbound.spec = DataDB.weapon("rgm_84_harpoon")
+	inbound.faction = "RED"
+	inbound.position = Vector2(0.0, 4.0)
+	inbound.acquired = ship
+	inbound.aim_point = ship.position
+	inbound.heading_deg = 180.0
+	inbound.phase = Weapon.Phase.TERMINAL
+	wm.in_flight.append(inbound)
+	assert_true(AirDefence._can_intercept(ram, inbound), "RAM engages an anti-ship missile")
+	tm.mark_detected("BLUE", inbound, 0.0)
+	var launched := AirDefence.run_cycle(um, tm, wm, 0.0)
+	assert_true(launched >= 1, "her automatic defence launches at it")
+	assert_eq(ship.magazine_count("ram_block2"), 42 - launched, "and the rounds come out of her own magazine")
+	wm.clear()
+	wm.free()
+	tm.free()
+	um.free()
 
 
 func test_the_new_weapons_are_labelled_estimates_and_have_a_usable_envelope() -> void:
