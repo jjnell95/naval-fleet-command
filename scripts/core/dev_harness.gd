@@ -14,6 +14,7 @@ extends RefCounted
 ##                               missile defence, attack on orders); any driven run is Normal
 ##                               otherwise, and never reads or saves the player's own options
 ##   --fastforward=S             advance S seconds of simulation immediately
+##   --stop-at-result            end a fast-forward at the exact mission result tick
 ##   --autoplay=S                crude stand-in player: engage, advance, repeat, for S seconds
 ##   --combat / --defence        scripted engagement sequences from Milestones 3 and 4
 ##   --defence-once / --engage-once   fire one salvo and stop with rounds still in the air
@@ -153,8 +154,15 @@ func handle_flags() -> void:
 					main.simulation.unit_manager.issue_order(u, o)
 				break
 	if fast_forward > 0.0:
-		SimClock.advance(fast_forward)
-		print("[Dev] fast-forwarded %.0f s" % fast_forward)
+		var started := SimClock.sim_time
+		if args.has("--stop-at-result"):
+			for tick in int(fast_forward / SimClock.TICK_DT):
+				if main.simulation.mission_manager.result != MissionManager.Result.RUNNING:
+					break
+				SimClock.advance(SimClock.TICK_DT)
+		else:
+			SimClock.advance(fast_forward)
+		print("[Dev] fast-forwarded %.2f s" % (SimClock.sim_time - started))
 	for a in args:
 		if a.begins_with("--silence="):
 			var names := a.get_slice("=", 1).split(",")

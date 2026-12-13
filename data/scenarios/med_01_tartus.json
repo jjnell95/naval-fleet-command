@@ -7174,6 +7174,19 @@
           "source": "Akrotiri ELINT"
         }
       ],
+      "ai": [
+        {
+          "units": [
+            "FS Mistral (L 9013)"
+          ],
+          "patrol_nm": [
+            [
+              -24.9014,
+              -33.0
+            ]
+          ]
+        }
+      ],
       "objectives": {
         "update": {
           "holding_box": {

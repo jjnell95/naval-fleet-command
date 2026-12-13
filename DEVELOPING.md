@@ -163,7 +163,8 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 Slower checks that CI does not run:
 
 ```sh
-python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # every operation on two seeds, the AI on both sides
+python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all eleven missions to 6,000 s, AI on both sides
+python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # seven operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave

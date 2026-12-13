@@ -201,6 +201,7 @@ def _convoy(d):
              message='Coastal radar: a second surface contact near {pos}, accuracy about 6 nm, closing the convoy route '
                      'from the north-east. Classify it before engaging.'),
         dict(id='handover_moved', chance=0.5, when=reach([cargo], [-1.2, -0.8], 5),
+             ai=[dict(units=[cargo], patrol_nm=[new_box])],
              objectives=dict(update={'handover': dict(center_nm=new_box, text='North Star reached the new handover box'),
                                      'handover_handover': dict(center_nm=new_box)}),
              message='TASKING UPDATE: the Norwegian escort group is delayed. The handover box moves about 8 nm north-west, '
@@ -382,6 +383,7 @@ def _tartus(d):
         # Whether and when Akrotiri fixes the battery is drawn; it needs the battery to have radiated.
         dict(id='bastion_located', chance=0.65, at_s_window=[600, 2400], when=dict(type='emitting', callsigns=[battery]),
              intel=[report(battery, 4, 'Akrotiri ELINT')],
+             ai=[dict(units=[mistral], patrol_nm=[moved])],
              objectives=dict(update={'holding_box': dict(center_nm=moved, text='Mistral reached the moved holding box'),
                                      'holding_box_handover': dict(center_nm=moved)}),
              message='TASKING UPDATE: ELINT has the Bastion battery radiating near {pos}, accuracy about 4 nm. Mistral\'s '

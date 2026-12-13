@@ -10506,6 +10506,19 @@
         "radius_nm": 5,
         "count": 1
       },
+      "ai": [
+        {
+          "units": [
+            "MV North Star"
+          ],
+          "patrol_nm": [
+            [
+              4.5,
+              22.5
+            ]
+          ]
+        }
+      ],
       "objectives": {
         "update": {
           "handover": {

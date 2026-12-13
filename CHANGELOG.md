@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Moved stations, December 2026
+
+- In Northern Convoy and Tartus a revised handover also updates the computer commander's route. Your own course remains yours to plot.
+- The scenario smoke tool now offers a full watch check in addition to its short sample.
+
 ## Campaign losses and Force scoring, December 2026
 
 - Select **Carry losses** on Campaigns to retain losses and serious damage on returning ships. It starts off. The desk, briefing and debrief show the effects. A save or restart keeps the accepted roster.
