@@ -3,7 +3,11 @@ extends RefCounted
 ## Command object issued to a Unit. Pure data; UI and AI both create these and hand them to
 ## UnitManager.issue_order(). Never mutate a unit from UI code directly.
 
-enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, ARM_PRISM_GUARD, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER }
+## A submarine's queued requests are saved with the type as its number (SubmarineComms.queue_order),
+## so members are only ever appended and none is removed. RETIRED_45 holds the number of an order
+## for exercise equipment the game no longer has: nothing creates it and no unit acts on it, and it
+## stays so that SET_REPAIR_PRIORITY and WITHDRAW_SUB_ORDER keep the numbers saved engagements hold.
+enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, RETIRED_45, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER }
 
 var type: Type = Type.STOP
 var target_pos := Vector2.ZERO
@@ -471,12 +475,6 @@ static func break_formation() -> Order:
 	return o
 
 
-static func arm_prism_guard() -> Order:
-	var order := Order.new()
-	order.type = Type.ARM_PRISM_GUARD
-	return order
-
-
 func describe() -> String:
 	match type:
 		Type.WITHDRAW_SUB_ORDER:
@@ -565,8 +563,6 @@ func describe() -> String:
 			return "RETURN TO %s" % (recovery_base.callsign if recovery_base != null else "BASE")
 		Type.DEPLOY_SONOBUOY:
 			return "DEPLOY SONOBUOY"
-		Type.ARM_PRISM_GUARD:
-			return "ARM PRISM GUARD"
 		Type.SET_EMCON:
 			return "EMCON %s" % ("SILENT" if emcon_silent else "FREE")
 		Type.SET_ROE:

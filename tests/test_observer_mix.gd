@@ -17,28 +17,28 @@ func _unit(id: String) -> Unit:
 
 func test_motors_and_wash_follow_the_observed_motion_and_camera() -> void:
 	var mix := Mix.new()
-	var swift := _unit("ex_air_swiftwing")
-	var jet := _unit("ex_air_comet")
+	var prop := _unit("usn_transport_c2a")
+	var jet := _unit("usn_fighter_fa18e")
 	var helo := _unit("usn_helo_mh60r")
 	var boat := _unit("usn_ssn_virginia")
 	boat.depth_m = 90.0
-	for u: Unit in [swift, jet, helo, boat]:
+	for u: Unit in [prop, jet, helo, boat]:
 		assert_true(mix.follow(u, Vector3.FORWARD * 20.0, 15.0, u == boat, false))
-		assert_eq(mix.motor, {swift: "engine", jet: "jet", helo: "rotor", boat: "boat"}[u])
+		assert_eq(mix.motor, {prop: "engine", jet: "jet", helo: "rotor", boat: "boat"}[u])
 		var before := mix.pitch.y
 		var close := mix.levels
 		u.speed_kn *= 0.5
 		mix.follow(u, Vector3.FORWARD * 200.0, 15.0, u == boat, false)
 		assert_true(mix.pitch.y < before and mix.levels.y < close.y)
-	mix.follow(swift, Vector3.FORWARD, 10.0, false, true)
+	mix.follow(prop, Vector3.FORWARD, 10.0, false, true)
 	var approach := mix.pitch
-	mix.follow(swift, Vector3.BACK, 10.0, false, true)
+	mix.follow(prop, Vector3.BACK, 10.0, false, true)
 	assert_true(mix.pitch.y < approach.y, "a pass drops in pitch")
 	boat.comms_enabled = true
 	assert_true(not mix.follow(boat, Vector3.ZERO, 80.0, true, false))
 	assert_eq(SoundFx.hum_for(boat), "")
-	swift.flight_state = Unit.FlightState.TURNAROUND
-	assert_true(not mix.follow(swift, Vector3.ZERO, 10.0, false, false))
+	prop.flight_state = Unit.FlightState.TURNAROUND
+	assert_true(not mix.follow(prop, Vector3.ZERO, 10.0, false, false))
 
 
 func test_only_the_large_live_camera_drives_the_ambient_pair() -> void:
@@ -52,10 +52,10 @@ func test_only_the_large_live_camera_drives_the_ambient_pair() -> void:
 	var sim := Simulation.new()
 	sim.unit_manager = UnitManager.new()
 	sim.track_manager = TrackManager.new()
-	var swift := _unit("ex_air_swiftwing")
+	var prop := _unit("usn_transport_c2a")
 	var boat := _unit("usn_ssn_virginia")
 	boat.depth_m = 90.0
-	sim.unit_manager.add_unit(swift)
+	sim.unit_manager.add_unit(prop)
 	sim.unit_manager.add_unit(boat)
 	var map := TacticalMap.new()
 	map.simulation = sim
@@ -67,7 +67,7 @@ func test_only_the_large_live_camera_drives_the_ambient_pair() -> void:
 	view.size = Vector2(900, 520)
 	view.simulation = sim
 	view.map = map
-	map.select_units([swift])
+	map.select_units([prop])
 	view._process(0.02)
 	assert_true(not fx._observing, "the chart retains its ordinary mix in the small layout")
 	view.set_layout_state(false, true)
@@ -97,7 +97,7 @@ func test_only_the_large_live_camera_drives_the_ambient_pair() -> void:
 	boat.comms_enabled = true
 	view._process(0.02)
 	assert_true(not fx._observing and not fx.ambient_playing(), "loss of a report stops the live sound")
-	map.select_units([swift])
+	map.select_units([prop])
 	view._process(0.02)
 	fx.set_ambient(false, 2, "")
 	view._process(0.02)

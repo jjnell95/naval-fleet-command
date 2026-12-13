@@ -33,11 +33,6 @@ import build_flattops as flattops  # noqa: E402
 import build_air_subs as air_subs  # noqa: E402
 import build_support_ships as support_ships  # noqa: E402
 import build_transport_planes as transport_planes  # noqa: E402
-import build_exercise_planes as exercise_planes  # noqa: E402
-import build_exercise_ships as exercise_ships  # noqa: E402
-import build_relief_ships as relief_ships  # noqa: E402
-import build_competition as competition  # noqa: E402
-import build_exercise_stores as exercise_stores  # noqa: E402
 
 ROOT = HERE.parent.parent
 DATA = ROOT / "data"
@@ -80,7 +75,6 @@ def platform_specs():
             "category": str(f.get("category", "")).lower(),
             "domain": str(f.get("domain", "surface")),
             "length_m": float(f.get("length_m", 0.0) or 0.0),
-            "draft_m": float(f.get("draft_m", -1.0)),
             "displacement_t": float(f.get("displacement_t", 0.0) or 0.0),
             "mast_height_m": float(f.get("mast_height_m", 25.0) or 25.0),
             "nation": str(f.get("nation", "")),
@@ -1272,10 +1266,6 @@ BUILDERS.update(flattops.BUILDERS)
 BUILDERS.update(air_subs.BUILDERS)
 BUILDERS.update(support_ships.BUILDERS)
 BUILDERS.update(transport_planes.BUILDERS)
-BUILDERS.update(exercise_planes.BUILDERS)
-BUILDERS.update(exercise_ships.BUILDERS)
-BUILDERS.update(relief_ships.BUILDERS)
-BUILDERS.update(competition.BUILDERS)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1299,9 +1289,7 @@ def write_manifest(rows):
 
 def build_one(sid, spec, is_weapon):
     m = Model("missile_body" if is_weapon else "naval_paint")
-    if sid in exercise_stores.BUILDERS:
-        exercise_stores.BUILDERS[sid](m, spec)
-    elif is_weapon:
+    if is_weapon:
         aw.weapon_model(m, spec)
     else:
         builder = BUILDERS.get(sid)
@@ -1317,7 +1305,7 @@ def build_one(sid, spec, is_weapon):
     entry = {"kind": "weapon" if is_weapon else "platform"}
     if not is_weapon:
         entry["domain"] = spec["domain"]
-        if sid in ("ex_air_swiftwing", "usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
+        if sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"
         elif sid in support_ships.BUILDERS or sid in transport_planes.BUILDERS:
             entry["recognition_revision"] = "2026-11-29"

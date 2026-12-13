@@ -31,7 +31,6 @@ const TABLE := {
 	"radome": [Finish.FITTING, Color("cdd0c8"), 0.55, 0.0],
 	"glazing": [Finish.GLASS, Color("0b1a22"), 0.08, 0.0],
 	"canopy_gold": [Finish.CANOPY, Color("3c3326"), 0.12, 0.0],
-	"trainer_glass": [Finish.CANOPY, Color("163e45"), 0.17, 0.0],
 	"titanium": [Finish.METAL, Color("7b848c"), 0.38, 0.8],
 	"bronze": [Finish.METAL, Color("a1733c"), 0.35, 0.75],
 	"rubber": [Finish.ANECHOIC, Color("1b1c20"), 0.6, 0.0],
@@ -42,9 +41,6 @@ const TABLE := {
 	"marking_yellow": [Finish.MARKING, Color("c99c2a"), 0.7, 0.0],
 	"hazard_red": [Finish.MARKING, Color("a32e1f"), 0.62, 0.0],
 	"rescue_orange": [Finish.MARKING, Color("e85128"), 0.60, 0.0],
-	"signal_cyan": [Finish.MARKING, Color("28d8f3"), 0.21, 0.22],
-	"signal_amber": [Finish.MARKING, Color("ffa622"), 0.28, 0.18],
-	"prism_violet": [Finish.MARKING, Color("a14ff2"), 0.18, 0.34],
 	"insignia_blue": [Finish.MARKING, Color("17456d"), 0.64, 0.0],
 	"airframe": [Finish.AIRFRAME, Color("89939c"), 0.55, 0.0],  # the tactical ghost greys, lighter underneath
 	"airframe_light": [Finish.AIRFRAME, Color("a2abb1"), 0.58, 0.0],

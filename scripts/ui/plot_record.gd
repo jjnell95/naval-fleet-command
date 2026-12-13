@@ -91,7 +91,7 @@ func capture(chart: TacticalMap, time_s: float, radio: RadioNet = null, final :=
 	_mark_count += sample.plots.size()
 
 
-## Events retain what the player knew at the time. Objectives and handoffs stay in
+## Events retain what the player knew at the time. Objectives stay in
 ## the watch; flight reports share the same bounded history as the air board.
 func add_event(at_s: float, label: String, position: Vector2, flight: bool) -> void:
 	events.append({"time_s": at_s, "label": label, "position": position, "flight": flight})

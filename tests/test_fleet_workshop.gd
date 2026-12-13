@@ -322,21 +322,29 @@ func test_generator_uses_the_whole_shared_budget_and_rejects_overflow() -> void:
 		assert_true(ScenarioWorkshop.generate(recipe).is_empty())
 
 
-func test_empty_magazine_exercise_keeps_airframes_and_their_authored_fits() -> void:
+## The fit an author empties unit by unit in the editor ("loadout": {} on a hull or on a wing
+## entry) takes the rounds and nothing else: the airframes, their names and the countermeasures
+## are those of the standard fleet.
+func test_authored_empty_fits_keep_airframes_names_and_countermeasures() -> void:
 	Terrain.clear()
-	var recipe := {"blue_ships": 4, "red_ships": 4, "aircraft_per_carrier": 6}
-	var standard := ScenarioWorkshop.generate(recipe)
-	recipe.empty_magazines = true
-	var exercise := ScenarioWorkshop.generate(recipe)
-	assert_eq(ScenarioWorkshop.validate(exercise), "")
-	assert_eq(exercise.objectives.victory[0].type, "time_elapsed")
-	assert_eq(exercise.objectives.victory[0].seconds, 1800)
+	var standard := ScenarioWorkshop.generate({"blue_ships": 4, "red_ships": 4, "aircraft_per_carrier": 6})
+	var emptied: Dictionary = standard.duplicate(true)
+	for unit: Dictionary in emptied.units:
+		unit["loadout"] = {}
+		var spec := DataDB.platform(unit.platform)
+		if spec.aircraft_capacity > 0:
+			var wing: Array = unit.get("air_wing", ScenarioLoader._default_wing(spec))
+			for flight: Dictionary in wing:
+				flight["loadout"] = {}
+			unit["air_wing"] = wing
+	assert_eq(ScenarioWorkshop.validate(emptied), "")
+	assert_eq(emptied.objectives, standard.objectives, "emptying magazines is not a change of mission")
 	var regular := UnitManager.new()
 	var empty := UnitManager.new()
 	ScenarioLoader.populate(regular, standard)
-	ScenarioLoader.populate(empty, JSON.parse_string(JSON.stringify(exercise)))
+	ScenarioLoader.populate(empty, JSON.parse_string(JSON.stringify(emptied)))
 	assert_eq(empty.units.size(), regular.units.size())
-	assert_true(empty.units.size() > exercise.units.size(), "carriers and escorts retain their aircraft")
+	assert_true(empty.units.size() > emptied.units.size(), "carriers and escorts retain their aircraft")
 	var names := {}
 	for i in empty.units.size():
 		var unit: Unit = empty.units[i]
@@ -348,6 +356,20 @@ func test_empty_magazine_exercise_keeps_airframes_and_their_authored_fits() -> v
 		assert_eq(unit.decoys, regular.units[i].decoys)
 	empty.free()
 	regular.free()
+
+
+## The builder once had a "Start with empty magazines" option that stripped every magazine and
+## swapped the victory condition for a 30-minute wait. A recipe that still carries its key builds
+## the ordinary armed fleet with the ordinary objectives.
+func test_a_recipe_that_still_asks_for_empty_magazines_builds_the_standard_fleet() -> void:
+	Terrain.clear()
+	var recipe := {"blue_ships": 4, "red_ships": 4, "aircraft_per_carrier": 6}
+	var standard := ScenarioWorkshop.generate(recipe)
+	recipe["empty_magazines"] = true
+	var old := ScenarioWorkshop.generate(recipe)
+	assert_eq(old.units, standard.units)
+	assert_eq(old.objectives, standard.objectives)
+	assert_eq(ScenarioWorkshop.validate(old), "")
 
 
 func test_magazine_presets_and_multi_squadron_counts_round_trip() -> void:

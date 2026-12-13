@@ -199,8 +199,24 @@ func test_an_airframe_that_lands_is_not_immediately_a_sortie_again() -> void:
 	assert_eq(cvn.turnaround_aircraft().size(), 1)
 	assert_true(cvn.spec.turnaround_time_s() > 0.0, "a big deck takes real time to turn a jet")
 
+## The .tres files under a data directory, subdirectories included.
+func _resource_files(dir: String) -> int:
+	var count := 0
+	for file in DirAccess.get_files_at(dir):
+		if file.ends_with(".tres"):
+			count += 1
+	for sub in DirAccess.get_directories_at(dir):
+		count += _resource_files(dir.path_join(sub))
+	return count
+
+
 func test_all_catalogue_resources_resolve_and_cells_fit() -> void:
-	assert_eq(DataDB.all_platforms().size(), 155, "all shipped platform entries are registered")
+	# One entry per file: a file that fails to load, or two that share an id, would come up short.
+	var platform_files := _resource_files("res://data/platforms")
+	var weapon_files := _resource_files("res://data/weapons")
+	assert_true(platform_files > 100 and weapon_files > 100, "the catalogue directories were read")
+	assert_eq(DataDB.all_platforms().size(), platform_files, "all shipped platform entries are registered")
+	assert_eq(DataDB.all_weapons().size(), weapon_files, "all shipped weapon entries are registered")
 	for p: PlatformSpec in DataDB.all_platforms():
 		for sid in p.sensor_ids:
 			assert_true(DataDB.sensor(sid) != null, p.id + " sensor " + sid)

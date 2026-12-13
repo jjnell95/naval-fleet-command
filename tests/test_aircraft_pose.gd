@@ -28,7 +28,7 @@ func _show(scene: WorldScene, u: Unit, now: float) -> Dictionary:
 
 func test_roll_and_pitch_follow_the_flight_path_across_north_and_level_out() -> void:
 	var scene := _scene()
-	var u := _aircraft("ex_air_swiftwing")
+	var u := _aircraft("usn_transport_c2a")
 	var model: Node3D = _show(scene, u, 0.0).root
 	assert_near(model.basis.z.y, 0.0, 0.0001)
 	u.heading_deg = 2.0
@@ -56,10 +56,10 @@ func test_roll_and_pitch_follow_the_flight_path_across_north_and_level_out() -> 
 
 func test_only_modelled_jet_pipes_glow_and_the_lights_follow_the_aircraft() -> void:
 	var scene := _scene()
-	for id: String in ["usn_transport_c2a", "ex_air_swiftwing", "usn_aew_e2d", "usn_helo_mh60r"]:
+	for id: String in ["usn_transport_c2a", "uscg_hc130j", "usn_aew_e2d", "usn_helo_mh60r"]:
 		var rec := _show(scene, _aircraft(id), 0.0)
 		assert_true(rec.glow == null, id + " has no jet light")
-	var u := _aircraft("ex_air_manta")
+	var u := _aircraft("usn_fighter_fa18e")
 	scene.camera = Camera3D.new()
 	scene.add_child(scene.camera)
 	scene.camera.position = Vector3(0, 600, 80)
@@ -74,11 +74,11 @@ func test_only_modelled_jet_pipes_glow_and_the_lights_follow_the_aircraft() -> v
 		u.heading_deg += 5.0
 		_show(scene, u, 2.0)
 		assert_true(first.position.distance_to(root.transform * local) < 0.001, "new position %s wanted %s" % [first.position, root.transform * local])
-		_show(scene, _aircraft("ex_air_petrel"), 3.0)
+		_show(scene, _aircraft("usn_transport_c2a"), 3.0)
 		assert_true(not first.visible and not second.visible, "both lights hidden")
 		assert_true(scene.effects._glow_free.has(first) and scene.effects._glow_free.has(second), "both lights pooled")
-	var single := _show(scene, _aircraft("ex_air_comet"), 4.0)
-	assert_true(single.glow != null and single.get("second_glow") == null, "the Comet has a single pipe")
+	var single := _show(scene, _aircraft("usn_fighter_f35c"), 4.0)
+	assert_true(single.glow != null and single.get("second_glow") == null, "the F-35C has a single pipe")
 	scene.free()
 
 
@@ -118,7 +118,7 @@ func test_a_hover_climb_holds_the_cabin_level_and_pauses_rotor_motion() -> void:
 
 func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 	var scene := _scene()
-	for id in ["ex_air_swiftwing", "cw90_f14a"]:
+	for id in ["cw90_f14a"]:
 		var u := _aircraft(id)
 		var root: Node3D = _show(scene, u, 0.0).root
 		var legs: Array = root.get_meta("gear")
@@ -147,7 +147,7 @@ func test_recovery_uses_the_displayed_own_deck_height_without_changing_altitude(
 	ship.spec = DataDB.platform("cw90_nimitz")
 	ship.health = ship.spec.health
 	ship.faction = "BLUE"
-	var u := _aircraft("ex_air_swiftwing")
+	var u := _aircraft("cw90_f14a")
 	u.home = ship
 	u.flight_state = Unit.FlightState.RECOVERING
 	u.altitude_m = 0.5

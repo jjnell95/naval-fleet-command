@@ -2677,10 +2677,7 @@ func _draw_objectives() -> void:
 	if simulation == null:
 		return
 	var mission := simulation.mission_manager
-	var marks := objective_marks(mission.victory_objectives, mission.loss_objectives)
-	if simulation.scenario.has("survey_relay"):
-		marks.append_array(simulation.survey_sites())
-	for mark: Dictionary in marks:
+	for mark: Dictionary in objective_marks(mission.victory_objectives, mission.loss_objectives):
 		var sp := world_to_screen(mark["center"])
 		var r := float(mark["radius_nm"]) * ppn
 		draw_arc(sp, r, 0.0, TAU, _arc_segments(r), COL_ROUTE, 1.0, true)
@@ -2706,10 +2703,6 @@ static func objective_marks(victory: Array, loss: Array) -> Array:
 			rank = 1 if o.unlocked else 3
 		if not o.chart_label.is_empty():
 			text = o.chart_label if rank == 2 else "%s · %s" % [text, o.chart_label]
-		if rank == 1 and is_finite(o.max_speed_kn):
-			var remaining := ceili(maxf(0.0, o.seconds - o.held_seconds))
-			var station := o.chart_label if not o.chart_label.is_empty() else "HOLD STATION"
-			text = "%s · %s kn max · %d:%02d" % [station, Geo.format_nm(o.max_speed_kn), floori(remaining / 60.0), remaining % 60]
 		if o.kind == MissionObjective.Kind.HOLD_AREA and not o.opposed_by.is_empty():
 			# Rival timers can share a gate. Show the player's clock while
 			# the gate is open and never print an opposing force count.
@@ -2882,7 +2875,7 @@ func _draw_weapon_ring() -> void:
 		var ref := reference_unit()
 		if ref != null and ref.faction == player_faction:
 			var row := 0
-			var specs: Array = ref.weapons.filter(func(spec: WeaponSpec) -> bool: return not spec.is_exercise_equipment() and ref.magazine_count(spec.id) > 0 and WeaponPresentation.matches(spec, weapon_range_role))
+			var specs: Array = ref.weapons.filter(func(spec: WeaponSpec) -> bool: return ref.magazine_count(spec.id) > 0 and WeaponPresentation.matches(spec, weapon_range_role))
 			var legend := Vector2(14.0, 24.0)
 			_shadow_text(legend, "WEAPON ENVELOPES  " + ref.callsign, 11)
 			for spec: WeaponSpec in specs:
@@ -3534,12 +3527,6 @@ func _draw_annotations() -> void:
 	for aid: Dictionary in annotations.items:
 		var c := world_to_screen(aid.at)
 		match str(aid.kind):
-			ChartAnnotations.SIGNAL:
-				if view.grow(12.0).has_point(c):
-					var light: Color = aid.color
-					draw_circle(c, 10.0, Color(light, 0.25), true, -1.0, true)
-					draw_arc(c, 10.0, 0.0, TAU, 32, light, 1.5, true)
-					draw_circle(c, 4.0, light, true, -1.0, true)
 			ChartAnnotations.MARK:
 				if not view.grow(8.0).has_point(c):
 					continue
@@ -3573,9 +3560,9 @@ func _queue_annotation_captions() -> void:
 	for aid: Dictionary in annotations.items:
 		var c := world_to_screen(aid.at)
 		match str(aid.kind):
-			ChartAnnotations.MARK, ChartAnnotations.SIGNAL:
+			ChartAnnotations.MARK:
 				if view.has_point(c):
-					_queue_caption(c + Vector2(8, -6), aid.label, 11, aid.get("color", col), false, Vector2.INF, _corner_alts(aid.label, 11, 8.0))
+					_queue_caption(c + Vector2(8, -6), aid.label, 11, col, false, Vector2.INF, _corner_alts(aid.label, 11, 8.0))
 			ChartAnnotations.CIRCLE:
 				var r := float(aid.radius_nm) * ppn
 				if r >= 2.0 and view.grow(r).has_point(c):

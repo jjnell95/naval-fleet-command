@@ -169,19 +169,6 @@ static func generate(recipe: Dictionary) -> Dictionary:
 			occupied.append(world)
 			sc["units"].append({"platform": pid, "callsign": "%s SUB %02d" % [faction, i + 1], "faction": faction,
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": 8, "depth_m": spec.patrol_depth_m, "radar_on": false})
-	if recipe.get("empty_magazines", false):
-		sc["commander_intent"] = "Keep the flagship afloat through a 30-minute exercise."
-		sc["first_orders"] = ["Review the fleet and its magazines.", "Plot a route for the flagship.", "Use the time controls to advance the watch."]
-		sc["objectives"]["text"] = "Keep the flagship afloat for 30 minutes."
-		sc["objectives"]["victory"] = [{"id": "complete_watch", "type": "time_elapsed", "seconds": 1800, "text": "Complete the 30-minute watch"}]
-		for unit: Dictionary in sc["units"]:
-			unit["loadout"] = {}
-			var spec := DataDB.platform(unit["platform"])
-			if spec.aircraft_capacity > 0:
-				var wing: Array = unit.get("air_wing", ScenarioLoader._default_wing(spec))
-				for flight: Dictionary in wing:
-					flight["loadout"] = {}
-				unit["air_wing"] = wing
 	return sc
 
 

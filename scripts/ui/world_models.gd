@@ -127,9 +127,9 @@ static func _marker(kind: String) -> Node3D:
 ## These models use the art builder's open titanium tailpipes. Find the centres
 ## of the exit rims once, in model coordinates, so the glow follows a bank or climb.
 ## Other craft (including turboprops) get no speculative point of light.
-const SINGLE_PIPE := ["ex_air_comet", "usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b",
+const SINGLE_PIPE := ["usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b",
 	"swe_fighter_gripen_c", "usaf_fighter_f16c", "jasdf_fighter_f2"]
-const TWIN_PIPE := ["ex_air_manta", "usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
+const TWIN_PIPE := ["usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
 	"cw90_f14a", "rfn_fighter_su35s", "rfn_strike_su30sm", "pla_fighter_j15", "pla_fighter_j16",
 	"fra_fighter_rafale_m", "raf_fighter_typhoon"]
 static var _outlet_cache: Dictionary = {}

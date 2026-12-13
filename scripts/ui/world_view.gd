@@ -557,7 +557,6 @@ func _process(delta: float) -> void:
 		_crossing = create_tween()
 		_crossing.tween_property(_waterline, "color:a", 0.0, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_crossing.tween_callback(_waterline.hide)
-	_scene.update_liferafts(simulation.mission_manager)
 	for e: Dictionary in _scene.take_events():
 		_witnessed(e["kind"], e["at"], e.get("key", ""), e)
 	_update_camera(delta)

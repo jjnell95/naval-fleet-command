@@ -53,15 +53,23 @@ func test_search_matches_name_and_theatre_and_combines_with_year_and_difficulty(
 	_close(menu)
 
 
-func test_battles_have_their_own_shelf_and_user_copies_stay_on_my_missions() -> void:
+func test_battles_shelf_offers_a_new_battle_and_lists_only_saved_battles() -> void:
 	var menu := _open()
-	assert_true(menu._entries.all(func(e: Dictionary) -> bool: return e["collection"] != "battles"))
+	assert_true(menu._entries.all(func(e: Dictionary) -> bool: return not e["custom"]), "the desk opens on the shipped operations")
+	# Two real files stand in for the player's own missions, read-only: a battle saved from Battle
+	# Plans carries the planner's recipe, an edited copy of a mission does not.
+	var battle: Dictionary = menu._entries[0].duplicate()
+	var copy: Dictionary = menu._entries[1].duplicate()
+	battle.merge({"custom": true, "name": "Morning Watch", "battle_plan": true}, true)
+	copy.merge({"custom": true, "name": "Convoy (copy)", "collection": "battles", "battle_plan": false}, true)
+	# Only the shipped missions beside them, whatever the developer's own library holds.
+	var shipped := menu._all_entries.filter(func(e: Dictionary) -> bool: return not e["custom"])
+	menu._all_entries = shipped + [battle, copy]
 	_search_for(menu, "none such")
 	menu._filters["battles"].pressed.emit()
 	assert_true(menu._search.text.is_empty(), "a previous query cannot hide the new shelf")
-	assert_true(not menu._entries.is_empty())
-	assert_true(menu._entries.all(func(e: Dictionary) -> bool: return e["collection"] == "battles" and not e["custom"]))
-	assert_true(menu._new_battle.visible)
+	assert_eq(menu._entries.map(func(e: Dictionary) -> String: return e["name"]), ["Morning Watch"], "only the saved battle, no shipped mission and no plain copy")
+	assert_true(menu._new_battle.visible and not menu._play.disabled)
 	var plans := []
 	menu.battle_plans_requested.connect(func() -> void: plans.append(true))
 	menu._new_battle.pressed.emit()
@@ -69,19 +77,62 @@ func test_battles_have_their_own_shelf_and_user_copies_stay_on_my_missions() -> 
 	var paths := []
 	menu.edit_copy_requested.connect(func(path: String) -> void: paths.append(path))
 	var source := menu._selected_path()
+	assert_eq(source, battle["path"])
 	menu._edit_copy.pressed.emit()
 	assert_eq(paths, [source])
 	menu._set_era("operations")
 	assert_true(not menu._new_battle.visible)
-	menu.refresh(source, true)
-	assert_eq(menu._era, "battles")
-	assert_eq(menu._selected_path(), source)
+	assert_true(menu._entries.all(func(e: Dictionary) -> bool: return not e["custom"]))
+	# My Missions lists everything the player owns, the saved battle included.
+	assert_eq(ScenarioMenu.shelf_for(battle), "custom")
 	assert_eq(ScenarioMenu.shelf_for({"collection": "battles", "custom": true}), "custom")
+	assert_true(ScenarioMenu.is_saved_battle(battle) and not ScenarioMenu.is_saved_battle(copy))
+	assert_true(not ScenarioMenu.is_saved_battle({"custom": false, "battle_plan": true}), "a shipped mission is never a saved battle")
 	menu._set_era("custom")
+	assert_eq(menu._entries.map(func(e: Dictionary) -> String: return e["name"]), ["Convoy (copy)", "Morning Watch"])
 	assert_true(menu._new_battle.visible)
 	menu._new_battle.pressed.emit()
 	assert_eq(plans.size(), 2)
+	# With no battle saved the shelf still opens, says what to do and keeps NEW BATTLE in reach.
+	menu._all_entries = shipped
+	menu._set_era("battles")
+	assert_true(menu._entries.is_empty() and menu._play.disabled and menu._new_battle.visible)
+	assert_true(menu._mission_title.text.contains("BATTLE") and menu._mission_meta.text.contains("NEW BATTLE"))
+	assert_eq(menu._play_reason.text, "NO SAVED BATTLE YET")
 	_close(menu)
+
+
+## The index says which of the player's missions the planner built, so the Battles shelf can list
+## them; coming back from one played off that shelf returns to it.
+func test_a_battle_saved_from_battle_plans_is_listed_on_the_battles_shelf() -> void:
+	var doc := preload("res://scripts/simulation/battle_plans.gd").build({"goal": 0, "seed": 412})
+	assert_true(not doc.is_empty() and doc.has("battle_plan"))
+	# Its own file name, so a battle the developer saved is never touched.
+	doc["id"] = "custom_battle_shelf_probe_%d" % OS.get_process_id()
+	ScenarioIndex.ensure_user_dir()
+	var path := ScenarioIndex.custom_path(str(doc.id))
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(ScenarioWorkshop.export_scenario(doc)))
+	file.close()
+	ScenarioIndex.forget(path)
+	var menu := _open()
+	var on_shelf := func() -> bool: return menu._entries.any(func(e: Dictionary) -> bool: return e["path"] == path)
+	assert_true(not on_shelf.call(), "a saved battle is not a shipped operation")
+	menu._set_era("battles")
+	assert_true(on_shelf.call())
+	assert_true(menu._entries.all(ScenarioMenu.is_saved_battle))
+	menu.refresh(path, true)
+	assert_eq(menu._era, "battles", "a battle played from the Battles shelf comes back to it")
+	assert_eq(menu._selected_path(), path)
+	assert_true(not menu._play.disabled)
+	menu._set_era("custom")
+	assert_true(on_shelf.call(), "My Missions lists it too")
+	menu._set_era("operations")
+	menu.refresh(path, true)
+	assert_eq(menu._era, "custom", "from anywhere else a mission of the player's own returns to My Missions")
+	_close(menu)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	ScenarioIndex.forget(path)
 
 
 func test_my_missions_orders_numbered_titles_and_reveals_a_new_copy_after_search() -> void:

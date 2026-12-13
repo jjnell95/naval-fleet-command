@@ -129,7 +129,6 @@ var _lamp_mesh: QuadMesh
 var _lamp_materials: Dictionary = {}
 var _lamps_lit := false
 var _focus_key := ""
-var _rafts: Array[MeshInstance3D] = []
 ## Set for one update after the floating origin has jumped (a new hook, or the Action camera
 ## going to an event far off): records that appear then appear because the view moved, so an
 ## aircraft near its deck is not taken for one that has just launched.
@@ -238,69 +237,6 @@ func set_chart(charted: Rect2) -> void:
 	if land != null and land.charted != charted:
 		land.charted = charted
 		land.reset()
-
-
-## Public pickup markers are scenery. They never enter selection, contacts or
-## the unit pool. Keep one pair for the closest marked station in visual range.
-func update_liferafts(missions: MissionManager) -> void:
-	var station: MissionObjective
-	var nearest := minf(4.0, _visibility_nm)
-	if missions != null:
-		for task in missions.victory_objectives:
-			if task.scene_marker != "liferafts" or task.complete or not task.unlocked or task.kind != MissionObjective.Kind.HOLD_AREA:
-				continue
-			var distance := origin_nm.distance_to(task.center)
-			if distance <= nearest:
-				nearest = distance
-				station = task
-	if station == null:
-		for raft in _rafts:
-			raft.hide()
-		return
-	if _rafts.is_empty():
-		var mesh := preload("res://scripts/ui/life_raft_mesh.gd").build()
-		for i in 2:
-			var raft := MeshInstance3D.new()
-			raft.mesh = mesh
-			raft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			_entities.add_child(raft)
-			_rafts.append(raft)
-	var point := WorldPresentation.to_world(station.center, origin_nm, 0.0)
-	# Draw alongside to port as the assigned ship slows. Use only the rendered
-	# position of a ship of ours, including when the camera is free to orbit.
-	var forward := _wind
-	for rec: Dictionary in _records.values():
-		var entry: Dictionary = rec["entry"]
-		if entry["kind"] != "own" or entry["domain"] != "surface" or not station.callsigns.has(entry["label"]):
-			continue
-		var ship: Vector2 = rec["nm"]
-		if ship.distance_to(station.center) > station.radius_nm:
-			continue
-		var bow := WorldPresentation.heading_vector(entry["heading_deg"])
-		var centre := WorldPresentation.to_world(ship, origin_nm, 0.0)
-		var clearance := maxf(15.0, float(rec.get("bow_beam", 0.0)) * 0.5 + 8.0)
-		var close := 1.0 - smoothstep(55.0, 130.0, point.distance_to(centre))
-		var slow := 1.0 - smoothstep(2.0, 8.0, _speed_kn(entry))
-		var port := Vector3(bow.z, 0.0, -bow.x)
-		var alongside := maxf(close, slow)
-		forward = forward.rotated(forward.angle_to(Vector2(bow.x, bow.z)) * alongside)
-		# Move around the hull instead of interpolating across its deck.
-		# The ellipse leaves the same clearance at the ends as at the beam.
-		var reach := float(entry["length_m"]) * 0.5 + clearance
-		var offset := point - centre
-		var local := Vector2(offset.dot(port) / clearance, offset.dot(bow) / reach)
-		var arc := Vector2.from_angle(lerp_angle(local.angle(), 0.0, alongside))
-		var radius := maxf(1.0, lerpf(local.length(), 1.0, alongside))
-		point = centre + (port * arc.x * clearance + bow * arc.y * reach) * radius
-		break
-	for i in 2:
-		var raft := _rafts[i]
-		var at := point + Vector3(forward.x, 0.0, forward.y) * (-11.0 if i == 0 else 10.0)
-		var heading := 118.0 * i + 9.0 * sin(weather_time * 0.47 + i)
-		var motion := _sea_motion(at, heading, 4.2, 1.0)
-		raft.position = at + Vector3.UP * motion.x
-		raft.rotation = Vector3(-motion.z, WorldPresentation.heading_to_yaw(heading), motion.y)
-		raft.show()
 
 
 ## The pane stopped or started drawing. Nothing to do yet but keep the hook for the shell.
@@ -600,14 +536,6 @@ func _render_position(e: Dictionary) -> Vector2:
 	return pos + Geo.heading_to_vector(e["heading_deg"]) * speed_nm_s * lead_s
 
 
-## Keep the keel the authored draft below still water, including on a
-## non-centred model. Older hulls keep their proportional waterline.
-static func _hull_lift(bounds: AABB, scale: float, draft_m: float) -> float:
-	if draft_m >= 0.0 and draft_m < bounds.size.y * scale:
-		return -bounds.position.y * scale - draft_m
-	return WorldPresentation.hull_lift_m(bounds.size.y, scale)
-
-
 func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	var key: String = e["key"]
 	var model_id := _model_for(e)
@@ -621,9 +549,6 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 			_release_model(rec)
 		var acquired := _models.acquire(model_id, _entities)
 		rec["model_id"] = model_id
-		# Only the model already cleared for display can supply a draft.
-		var spec := DataDB.platform(model_id) if e["domain"] == "surface" and not model_id.begins_with("marker:") else null
-		rec["draft_m"] = spec.draft_m if spec != null else -1.0
 		rec["root"] = acquired["node"]
 		rec["bounds"] = acquired["bounds"]
 		rec["meshes"] = acquired["meshes"]
@@ -652,7 +577,7 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	root.scale = Vector3.ONE * scale
 	match domain:
 		"surface":
-			lift = _hull_lift(bounds, scale, rec["draft_m"])
+			lift = WorldPresentation.hull_lift_m(height_units, scale)
 			var motion := _sea_motion(base, heading, length, scale)
 			lift += motion.x
 			pitch = motion.y
@@ -1443,7 +1368,7 @@ func _animate_dying(rec: Dictionary, e: Dictionary, unit: Unit) -> bool:
 	else:
 		var ease := p * p * (3.0 - 2.0 * p)
 		var height: float = rec["height_m"]
-		var lift := _hull_lift(rec["bounds"], root.scale.x, rec["draft_m"]) - height * 0.85 * p * p
+		var lift := WorldPresentation.hull_lift_m(rec["bounds"].size.y, root.scale.x) - height * 0.85 * p * p
 		root.position = base + Vector3(0.0, lift + swell_at(base), 0.0)
 		root.rotation = Vector3(sign * deg_to_rad(38.0) * ease, yaw, deg_to_rad(-11.0) * ease)
 		if rec["fire"] == null:
@@ -1653,7 +1578,6 @@ func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0) -> 
 
 
 func reset() -> void:
-	update_liferafts(null)
 	weather_time = 0.0
 	prop_phase = 0.0
 	_prop_seeded = false

@@ -116,9 +116,7 @@ func _generate_large_fleet(editor: ScenarioEditor) -> bool:
 	checks["exactly 300 authored hulls fit"] = not generate.disabled and total.text.contains("300 / 300")
 	blue.value = 147
 	red.value = 115
-	var empty := popup.find_child("EmptyStartingMagazines", true, false) as CheckBox
-	await _window_click(popup, empty.get_global_rect().get_center())
-	checks["large unarmed recipe is available to generate"] = empty.button_pressed and not generate.disabled and total.text.contains("262 / 300")
+	checks["large recipe is available to generate"] = not generate.disabled and total.text.contains("262 / 300")
 	await _shot("large-fleet-builder")
 	var start := Time.get_ticks_msec()
 	await _window_click(popup, generate.get_global_rect().get_center())
@@ -927,8 +925,6 @@ func _finish() -> void:
 		suffix = "-large-workshop"
 	if OS.get_cmdline_user_args().has("--harbor-relief-only"):
 		suffix = "-harbor-relief"
-	if OS.get_cmdline_user_args().has("--flight-school-only"):
-		suffix = "-flight-school"
 	var file := FileAccess.open(output_dir.path_join("fleet-command%s-%d.json" % [suffix, tree.root.size.x]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()

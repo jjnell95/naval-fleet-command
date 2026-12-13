@@ -26,6 +26,55 @@ static func load_file(path: String) -> Dictionary:
 	return parsed
 
 
+## Why this scenario cannot be started in this build, or "": the first unit, reinforcement or
+## air-wing entry whose platform the catalogue does not hold. A mission is written against the
+## catalogue of its day, so one the player kept can name a craft that has since been removed.
+## `populate` would sail it with those units missing; whoever starts an engagement asks this first
+## and refuses instead, as SimSnapshot.validate does for a saved engagement.
+static func refusal(scenario: Dictionary) -> String:
+	var groups: Array = [scenario.get("units", [])]
+	var events: Variant = scenario.get("events", [])
+	if events is Array:
+		for event: Variant in events:
+			if not (event is Dictionary):
+				continue
+			groups.append(event.get("reinforcements", []))
+			var variants: Variant = event.get("variants", [])
+			if variants is Array:
+				for variant: Variant in variants:
+					if variant is Dictionary:
+						groups.append(variant.get("reinforcements", []))
+	for group: Variant in groups:
+		if not (group is Array):
+			continue
+		for placed: Variant in group:
+			if not (placed is Dictionary):
+				continue
+			var id := str(placed.get("platform", ""))
+			var callsign := str(placed.get("callsign", "")).strip_edges()
+			if DataDB.platform(id) == null:
+				return "Mission uses platform '%s'%s, which this build does not have" % [id, " (%s)" % callsign if callsign != "" else ""]
+			var wing: Variant = placed.get("air_wing", [])
+			if not (wing is Array):
+				continue
+			for entry: Variant in wing:
+				if entry is Dictionary and DataDB.platform(str(entry.get("platform", ""))) == null:
+					return "Mission uses platform '%s'%s, which this build does not have" % [str(entry.get("platform", "")), " (%s air wing)" % callsign if callsign != "" else ""]
+	return ""
+
+
+## `refusal` for the mission file at `path`, for whoever must decide before loading it. A file that
+## cannot be read gives "" and no error here: loading it is what reports that.
+static func file_refusal(path: String) -> String:
+	var f := FileAccess.open(StagedFile.readable_path(path), FileAccess.READ)
+	if f == null:
+		return ""
+	var json := JSON.new()
+	if json.parse(f.get_as_text()) != OK or not (json.data is Dictionary):
+		return ""
+	return refusal(json.data)
+
+
 static func populate(um: UnitManager, scenario: Dictionary) -> void:
 	var hosts: Array[Dictionary] = []
 	for ud in scenario.get("units", []):

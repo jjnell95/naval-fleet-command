@@ -45,7 +45,7 @@ func run(scene_tree: SceneTree) -> void:
 
 
 func _stills() -> void:
-	var sub := _platform("usn_ssn_virginia", "Survey 1", Vector2.ZERO)
+	var sub := _platform("usn_ssn_virginia", "Boat 1", Vector2.ZERO)
 	sub.depth_m = 18.0
 	sub.speed_kn = 10.0
 	await _frame("shallow", sub, 215.0, 9.0, 1.0)
@@ -62,19 +62,19 @@ func _stills() -> void:
 	await _frame("surface-report", sub, 215.0, 9.0, 1.0)
 	_check(view._scene.dive.key == "" and view._scene.camera.position.y > 0.0, "return to surface")
 	view._dive_button.pressed.emit()
-	var trainer := _aircraft("ex_air_swiftwing", "Swift 1", 1140.0)
-	await _frame("swiftwing", trainer, 222, 12, 1.0)
+	var prop := _aircraft("usn_transport_c2a", "Flight 1", 1140.0)
+	await _frame("prop", prop, 222, 12, 1.0)
 	SimClock.set_paused(false)
 	for i in 7:
 		SimClock.sim_time += SimClock.TICK_DT
-		trainer.heading_deg += 1.65
-		trainer.altitude_m += 1.2
+		prop.heading_deg += 1.65
+		prop.altitude_m += 1.2
 		view._process(0.05)
 	SimClock.set_paused(true)
-	await _frame("turn", trainer, 318, 10, 1.02)
-	_check(absf(view._scene._records[view._focus_key].root.rotation.x) > 0.35, "trainer banks")
+	await _frame("turn", prop, 318, 10, 1.02)
+	_check(absf(view._scene._records[view._focus_key].root.rotation.x) > 0.35, "the transport banks")
 	view.sun_offset_s = -21300.0
-	await _frame("first-light", trainer, 155.0, 13.5, 1.03)
+	await _frame("first-light", prop, 155.0, 13.5, 1.03)
 	view.sun_offset_s = 0.0
 	var jet := _aircraft("cw90_f14a", "Flight 2", 1350.0)
 	await _frame("jet", jet, 319.0, 13.0, 1.0)
@@ -92,8 +92,8 @@ func _clip() -> void:
 	SimClock.set_process(false)
 	SimClock.set_paused(false)
 	view.set_process(false)
-	var flight := _aircraft("ex_air_swiftwing", "Swift 1", 890.0)
-	var boat := _platform("usn_ssn_virginia", "Survey 1", Vector2.ZERO)
+	var flight := _aircraft("usn_transport_c2a", "Flight 1", 890.0)
+	var boat := _platform("usn_ssn_virginia", "Boat 1", Vector2.ZERO)
 	boat.depth_m = 15.0
 	boat.speed_kn = 10.0
 	for i in 2 * N:

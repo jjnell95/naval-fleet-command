@@ -27,27 +27,15 @@ Choose **Start Paused** in the briefing to plot your first orders before time ad
 
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
 
-## Survey Relay
+## Below the surface and in the air
 
-Open **Training → Survey Relay / The Drift Floats**. Choose **Start Paused** to pick a route. You have ten minutes to recover a sample and land Swift 1. The Inner float is closer. The Outer float adds ten points.
+Select one of your submarines and choose **Full** in the 3D pane to watch the boat under water. In the **Tether** camera the view follows a connected boat beneath the waves. Drag to orbit and scroll to zoom. Select **Surface** to watch from above the water, and **Dive** to go back under.
 
-1. Select **Swift 1**, right-click the float and resume. Inside the ring, choose **Orders → Release Signal Dart**. Your first valid mark saves a checkpoint.
-2. Select **Survey 1**, right-click the marked ring and choose **Navigation → Depth → Patrol**. Use **Full** in the 3D pane to watch the dive. Drag to orbit and scroll to zoom.
-3. Send Swift 1 to **Kite Field** using **Air → Return & Land**. Or stay out for another pass after the wind shifts to shorten the search.
-4. Once the sample is aboard, choose **Navigation → Depth → Periscope** for Survey 1 to report it. If the flight misses its deadline, choose **Retry from Handoff** in the debrief.
+![USS North Dakota running at 140 metres under shafts of sunlight in the full-screen 3D view, in North Cape: Ballistic Missile Defence](docs/2026-12-12-underwater-view.png)
 
-[See the command screen](docs/survey-command.png) · [Follow Swift 1](docs/swiftwing.png)
+In missions with communication windows, the observer switches to the last report when the link drops. The crew log separates requests at the desk from orders the boat has acknowledged.
 
-![Survey 1 descending below the sunlit surface in the full-screen observer](docs/survey-dive.png)
-
-Survey Relay gives the boat a dedicated training link. In missions with communication windows, the observer switches to the last report when the link drops. The crew log separates requests at the desk from orders the boat has acknowledged.
-
-## Try the new missions
-
-- **Battles → Twin Gates** puts you in command of the flagship Meridian, the cutter Crest and two racing skiffs. Split your ships between two gates and keep a lead at both. In **Reef Run**, a Manta flight can score an extra objective. **Night Relay** opens with a Comet checkpoint flight, then calls for the two teams to meet. The rivals vary their flight lane and arrival time.
-- **Training → Storm Watch** gives you 24 minutes to get 26 passengers off a disabled ferry. Start paused. Press **O** and dispatch Breakwater to Rafts, Tideway to Tow Line and Solace to Haven. Keep each ship at 2 knots or less inside its circle. Once the pickup and receiving deck are ready, send Breakwater to Haven for the handover.
-
-![Breakwater crossing Bell Sound at dawn](docs/storm-watch.png)
+Aircraft bank, pitch and lower their gear in the 3D view. Open **Air Operations** (**F3**) and choose **Follow Flight** to watch an aircraft while another unit stays selected on the chart.
 
 ## The command loop
 
@@ -59,6 +47,8 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 4. **Engage.** Right-click a hostile and the hooked platforms close to their best weapon's range, fire, wait for the salvo to land and read the plot, and fire again until the contact is destroyed or lost, the magazines are empty or weapons are put on hold. Shift+right-click a contact for a finite salvo, a chosen weapon, a group attack under one round budget or an air strike. No missile or gun is fired on a stale plot (torpedoes, anti-radiation missiles and sites ashore may still use one), and nothing is fired with a held neutral in the seeker's basket.
 5. **Defend.** Detected inbound rounds are drawn on the chart. Interceptors fire by themselves under Normal rules; under manual missile defence the area SAMs wait for **X**, while point-defence missiles and close-in guns still fire by themselves. Chaff, flares, acoustic decoys and evasion are under **Defence** in a platform's menu.
 6. **Assess and reposition.** A kill is reported only on a plot with a current fix. Radio traffic runs along the bottom of the chart, and **A** opens the boards: orders, task group, track file, comms history and the battle assessment.
+
+![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](docs/2026-12-12-carrier-watch.png)
 
 ### Reports and damage control
 
@@ -162,7 +152,7 @@ Choose **Chart Replay** in the report to see the positions and reports available
 
 ## Missions
 
-Seventeen missions ship. Choose **Operations** for the two eras, **Battles** for three standalone contests and the battle planner, **Training** for guided missions, or **My Missions** for your own creations. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
+Eleven missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -173,29 +163,21 @@ Seventeen missions ship. Choose **Operations** for the two eras, **Battles** for
 | Operations | Northern Convoy | 1990 | North Sea | Introductory |
 | Operations | The Iceland-Faroe Barrier | 1990 | North Atlantic | Intermediate |
 | Operations | Norwegian Sea: Carrier Watch | 1990 | Norwegian Sea | Advanced |
-| Battles | Twin Gates | 2027 | Bell Sound | Introductory |
-| Battles | Reef Run | 2027 | Glass Atoll | Intermediate |
-| Battles | Night Relay | 2027 | Lumen Strait | Advanced |
-| Training | Survey Relay / The Drift Floats | 2027 | Kite Sound (fictional) | Introductory |
-| Training | Storm Watch / The Last Ferry | 2027 | Bell Sound | Introductory |
 | Training | Northern Passage | 2027 | Norwegian Sea | Introductory |
-| Training | Flight School / Signal Circuit | 2027 | Kite Sound (fictional) | Introductory |
 | Training | Carrier Qualification / Air Operations | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
 
 The **Campaigns** shelf takes the seven operations in order as two campaigns, **Northern Flank, September 1990** and **Four Crises, 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Nothing carries between operations.
 
-Survey Relay awards 50 points for a confirmed sample and 40 for a safe landing. The Outer float bonus brings the total to 100. Both primary goals are required to win.
-
-In regular operations, **mission effectiveness** runs from 0 to 100%. The task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. The commander's log keeps each mission's best result.
+Every mission ends with a **mission effectiveness** from 0 to 100%: the task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. The commander's log keeps each mission's best result.
 
 ### Create a battle
 
 1. Select **Battles → New Battle** or **Battle Plans** in the editor. Choose Fleet action, Flagship duel, Breakthrough, Sea control or Hold out. The last three use the time limit.
 2. Name the mission or leave the field blank for an automatic title. Choose each side’s fleet, the period, region, weather and UTC start time. Keep the same seed to reuse the roster or choose **Reroll**. Both forces appear in the authoring preview.
-3. **Edit Draft** opens an unsaved copy. **Save & Play** writes a new mission and opens its briefing. Copies with the same title are numbered in **My Missions** and in the editor’s **Open** menu. To start with an existing operation, select **Edit Copy** on the desk. **Undo** can bring back the previous draft.
-4. In the editor, use **Weather & Time** for cloud, rain, visibility, wind and local sunlight. For a timed hold, choose a duration in seconds and optionally limit speed. A contested hold needs the chosen lead over the other side. A tie freezes earned time. Losing control or leaving the area clears it.
+3. **Edit Draft** opens an unsaved copy. **Save & Play** writes a new mission and opens its briefing. A saved battle is listed on **Battles** and in **My Missions**. Copies with the same title are numbered in **My Missions** and in the editor’s **Open** menu. To start with an existing operation, select **Edit Copy** on the desk. **Undo** can bring back the previous draft.
+4. In the editor, use **Weather & Time** for cloud, rain, visibility, wind and local sunlight. For a timed hold, choose a duration in seconds. A contested hold needs the chosen lead over the other side. A tie freezes earned time. Losing control or leaving the area clears it.
 5. Choose **Radio** to write a message for the player. Set the delay in seconds from mission start or choose a task that triggers the message when completed. Use an intermediate task for follow-up instructions, since messages stop when the mission ends. Save the draft to keep the messages.
 
 For a task assigned to named units, check the required count against that list. Scheduled arrivals can take part. Contested stations count surface ships and aircraft, and each unit counts once.
@@ -214,7 +196,7 @@ Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**,
 
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
 
-Choose **Start with empty magazines** for a 30-minute watch with empty hull and aircraft magazines. Select an individual unit to edit its opening ammunition or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
+Select an individual unit to edit its opening ammunition, empty its magazines or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
 
 Choose **Open Harbor Relief Starter** in Fleet Builder for a six-unit mission at dawn. Send Mercy and San Antonio to their marked anchorages, launch the Greyhound and Coast Guard HC-130J from Gull Harbor Field with **F3**, and bring them home. A helicopter can visit either ship for a bonus. Choose **Save and Play** to fly the mission as written, or move ships, change tasks and add units first. **Undo** restores the draft you had open before the starter.
 
@@ -222,11 +204,7 @@ To build your own support fleet, search the modern palette for **San Antonio**, 
 
 ## What is modelled
 
-The catalogues hold 155 platforms, 151 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
-
-An airborne aircraft above half health keeps at least 30% health after a hit. Light hits chip away at its health. At half health or below, the crew returns for repairs, and another heavy hit can bring it down. Finishing turnaround on a friendly ship or runway restores the airframe and its damaged systems. This rule applies to both sides.
-
-In **Training → Flight School / Signal Circuit**, select the airborne **Swift 1** and open **Orders → Arm Prism Guard** to spend one charge and absorb one incoming hit. Its **Signal Dart** puts a cyan practice mark at its position. The tender **Lantern** can mark its own position with an amber **Beacon Burst**. Fly the circuit and land at Kite Field, or open the exercise in the editor to use the Swiftwing trainer, Petrel utility aircraft, Kestrel Bay ferry and Lantern tender in a custom fleet.
+The catalogues hold 144 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

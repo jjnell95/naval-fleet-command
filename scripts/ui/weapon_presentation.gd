@@ -7,8 +7,6 @@ const LABELS := ["ALL SYSTEMS", "AIR DEFENCE", "ANTI-SHIP", "ASW", "LAND STRIKE"
 
 
 static func role_key(spec: WeaponSpec) -> String:
-	if spec.is_exercise_equipment():
-		return "exercise"
 	if spec.type in ["gun", "ciws"]:
 		return "gun"
 	if spec.type in ["torpedo", "asw_rocket"]:
@@ -19,8 +17,6 @@ static func role_key(spec: WeaponSpec) -> String:
 
 
 static func role_name(spec: WeaponSpec) -> String:
-	if spec.is_exercise_equipment():
-		return "EXERCISE SIGNAL" if spec.type == "exercise_signal" else "EXERCISE SHIELD"
 	if spec.type == "bomb":
 		return "BOMB"
 	if spec.type == "asw_rocket":
@@ -31,8 +27,6 @@ static func role_name(spec: WeaponSpec) -> String:
 
 
 static func matches(spec: WeaponSpec, role: String) -> bool:
-	if spec.is_exercise_equipment():
-		return role in ["all", "exercise"]
 	return role == "all" or (role == "gun" and spec.type in ["gun", "ciws"]) or spec.target_types.has(role)
 
 

@@ -410,29 +410,77 @@ func test_the_height_shortcut_never_changes_a_sight_line() -> void:
 	assert_true(settled > lines / 10, "%d of %d lines are settled without a walk" % [settled, lines])
 
 
-func test_a_local_detour_stays_in_the_sound_and_every_leg_clears_land() -> void:
-	Terrain.load_from(ScenarioLoader.load_file("res://data/scenarios/storm_watch.json"))
-	var start := Vector2(-2.45, -0.17)
-	var end := Vector2(3.1, -2.3)
+## A small chart is routed on a fine grid (Terrain.HARBOUR_SPAN_NM), because the one-mile cells and
+## half-mile margin of a regional chart close any channel narrower than about two miles. Two
+## headlands 24 miles from end to end leave a sound eight cables wide: the way from one side to the
+## other is through it, not round the far end of either.
+func test_a_narrow_sound_on_a_small_chart_is_sailed_through_not_round() -> void:
+	_load([
+		{"id": "north_head", "name": "North Head", "elevation_m": 120.0, "points_nm": [[-0.5, 0.4], [0.5, 0.4], [0.7, 6], [0.5, 12], [-0.5, 12], [-0.7, 6]]},
+		{"id": "south_head", "name": "South Head", "elevation_m": 90.0, "points_nm": [[-0.5, -12], [0.5, -12], [0.7, -6], [0.5, -0.4], [-0.5, -0.4], [-0.7, -6]]}])
+	assert_true(maxf(Terrain.bounds.size.x, Terrain.bounds.size.y) <= Terrain.HARBOUR_SPAN_NM, "a chart small enough for the harbour grid")
+	var start := Vector2(-3.0, 1.5)
+	var end := Vector2(3.0, 1.5)
+	var straight := start.distance_to(end)
+	assert_true(Terrain.first_land_contact_exhaustive(start, end) >= 0.0, "North Head is in the way")
+	var course := Terrain.sea_route(start, end)
+	assert_true(course.size() > 1 and course[-1] == end, "a turn through the sound")
+	# Through the sound is under 7 miles; round either head is over 22.
+	assert_true(Terrain.route_length_nm(start, course) < straight + 1.5, "%.1f NM for a %.1f NM crossing" % [Terrain.route_length_nm(start, course), straight])
+	var at := start
+	var through := false
+	for p in course:
+		assert_eq(Terrain.first_land_contact_exhaustive(at, p), -1.0, "clear of both headlands")
+		assert_true(not Terrain.is_land_exhaustive(p))
+		through = through or (absf(p.x) <= 0.7 and absf(p.y) < 0.4)
+		at = p
+	assert_true(through, "a turning point lies in the sound itself")
+	assert_true(Terrain.sea_route(start, Vector2(0.0, 3.0)).is_empty(), "a point ashore is still refused")
+	# The same both ways, and a hull given the order makes the turns and arrives.
+	assert_true(Terrain.route_length_nm(end, Terrain.sea_route(end, start)) < straight + 1.5)
+	var ship := _ship("BLUE", start)
+	ship.heading_deg = 90.0
+	ship.apply_order(Order.move(end))
+	var sailed := 0.0
+	for i in 12000:
+		var was := ship.position
+		Movement.step(ship, 0.25)
+		sailed += was.distance_to(ship.position)
+		assert_true(not Terrain.is_land_exhaustive(ship.position), "the hull stays afloat")
+		if ship.waypoints.is_empty() and ship.speed_kn <= 0.01:
+			break
+	assert_true(ship.position.distance_to(end) < 0.1 and ship.speed_kn <= 0.01, "the hull arrives and stops, at %s" % ship.position)
+	assert_true(sailed < straight + 2.5, "it sailed %.1f NM" % sailed)
+	Terrain.clear()
+
+
+## The large-chart case of the same question, on the regional grid.
+func test_a_local_detour_rounds_the_island_and_every_leg_clears_land() -> void:
+	# The Strait of Hormuz chart: an island four miles across lies between the two points.
+	Terrain.load_from(ScenarioLoader.load_file("res://data/scenarios/gulf_01_hormuz.json"))
+	var start := Vector2(-17.0, 33.5)
+	var end := Vector2(-8.5, 33.5)
 	assert_true(Terrain.first_land_contact_exhaustive(start, end) >= 0.0)
 	var course := Terrain.sea_route(start, end)
 	assert_true(course.size() > 1 and course[-1] == end, "the island still requires a turn")
-	assert_true(Terrain.route_length_nm(start, course) < 8.0, "no 44 NM detour around the entire chart")
+	assert_true(Terrain.route_length_nm(start, course) < 2.0 * start.distance_to(end), "a turn round the island, not a tour of the strait")
 	var at := start
 	for p in course:
 		assert_eq(Terrain.first_land_contact_exhaustive(at, p), -1.0, "clear of every shoreline")
 		assert_true(not Terrain.is_land_exhaustive(p))
 		at = p
-	assert_true(Terrain.sea_route(start, Vector2(1.98, -0.48)).is_empty(), "a point ashore is still refused")
+	assert_true(Terrain.is_land_exhaustive(Vector2(-12.5, 33.6)))
+	assert_true(Terrain.sea_route(start, Vector2(-12.5, 33.6)).is_empty(), "a point ashore is still refused")
 	# There must be room to make the turns as well as a clear path between them.
 	var ship := _ship("BLUE", start)
-	ship.spec = DataDB.platform("ex_cutter_breakwater")
+	ship.spec = DataDB.platform("usn_ddg_arleigh_burke_iia")
 	ship.health = ship.spec.health
 	ship.heading_deg = 66.0
 	ship.apply_order(Order.move(end))
-	for i in 5400:
+	for i in 24000:
 		Movement.step(ship, 0.25)
+		assert_true(not Terrain.is_land_exhaustive(ship.position), "the destroyer stays afloat")
 		if ship.waypoints.is_empty() and ship.speed_kn <= 0.01:
 			break
-	assert_true(ship.position.distance_to(end) < 0.1 and ship.speed_kn <= 0.01, "the cutter arrives and stops")
+	assert_true(ship.position.distance_to(end) < 0.1 and ship.speed_kn <= 0.01, "the destroyer arrives and stops")
 	Terrain.clear()

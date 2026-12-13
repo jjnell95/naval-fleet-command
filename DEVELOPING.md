@@ -40,7 +40,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the seventeen missions (JSON); data/campaigns.json orders them into campaigns
+data/scenarios/         the eleven missions (JSON); data/campaigns.json orders the operations into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -142,6 +142,7 @@ godot --path . --resolution 1280x720 --script tools/passage_playtest.gd -- --pol
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_watch_playtest.gd -- --seed=31 --capture   # also at 1920x1080
 godot --path . --resolution 1600x900 -- --cold-war-smoke                                                                # command deck
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture   # also at 1920x1080
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --harbor-relief-only --seed=31 --capture --scenario-storage=res://work/ci-harbor-saves --output-dir=res://work/ci-harbor   # the Harbor Relief starter, from the editor to the chart
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
@@ -153,6 +154,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fidelit
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/operational_fittings_playtest.gd -- --output-dir=res://work/ci-operational-fittings
 godot --path . --resolution 1600x1000 -- --aviation-smoke                                                               # air operations
 godot --path . --resolution 1600x900 -- --fleet-workshop-smoke --scenario-storage=res://work/ci-workshop-1600           # also at 1280x720
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --large-workshop-only --seed=31 --scenario-storage=res://work/ci-large-missions --output-dir=res://work/ci-large-workshop   # a 262-hull fleet: build, roster, save, play
 godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storage=res://work/ci-weapons-1600            # also at 1280x720
 ```
 
@@ -208,12 +210,13 @@ tools/web/build_web.sh                       # rebuild docs/play/index.pck and r
 GODOT=/path/to/godot tools/web/build_web.sh
 ```
 
-Exporting needs the 4.7.2 web export templates (the `web_*.zip` files and `version.txt` from the official `export_templates.tpz`) in `~/.local/share/godot/export_templates/4.7.2.stable/`. `export_presets.cfg` keeps the tests, tools, docs and the four smoke suites that only their flags load (`cold_war_smoke.gd`, `aviation_smoke.gd`, `fleet_workshop_smoke.gd`, `weapon_control_smoke.gd`) out of the pack, and a test checks that nothing a shipped script names or preloads is left out.
+The script writes only the data pack (`--export-pack`), which needs the Godot 4.7.2 binary and nothing else; it runs on the cloud container. Replacing the engine runtime itself is a full export and needs the 4.7.2 web export templates (the `web_*.zip` files and `version.txt` from the official `export_templates.tpz`) in `~/.local/share/godot/export_templates/4.7.2.stable/`. `export_presets.cfg` keeps the tests, tools, docs and the four smoke suites that only their flags load (`cold_war_smoke.gd`, `aviation_smoke.gd`, `fleet_workshop_smoke.gd`, `weapon_control_smoke.gd`) out of the pack, and a test checks that nothing a shipped script names or preloads is left out.
 
 ## Conventions that bite
 
 - **Order an action, do not perform it.** The presentation never sets a unit's fields; it issues an `Order`.
 - **Every new simulation field is saved, or listed as transient.** `SimSnapshot` saves the whole simulation; a field that is neither saved nor listed in `SimSnapshot.MANAGER_TRANSIENT` fails `tests/test_save.gd`. `tools/verify_save_continuation.py` checks that a save continues byte for byte in a new process.
+- **A mission is checked against the catalogue before it starts.** `ScenarioLoader.refusal()` names the first unit, reinforcement or air-wing entry whose platform `DataDB` lacks; `Simulation.load_scenario()` and `Main.start_scenario()` refuse such a mission before the running engagement is touched, and the desk turns ACCEPT off with the reason. A saved engagement has the same check in `SimSnapshot.validate()`. Removing a platform therefore never starts a player's own mission with units missing.
 - **A kill is `Track.confirmed_destroyed`.** It is set only on an active track with a current fix. Do not infer a kill from `damage_estimate`; hit estimates stop at 99.
 - **Use `Unit.has_route()` to ask whether a unit is idle**, not `waypoints.is_empty()`: a holding pattern or a station has no waypoints.
 - **Every label that shows variable-length text needs `clip_text = true`**, or a long name widens the window and pushes panes off screen.
@@ -242,13 +245,12 @@ Exporting needs the 4.7.2 web export templates (the `web_*.zip` files and `versi
 
 Design notes that still describe the game: [the CDS screen](docs/2026-09-27-cds-screen.md) and [the command loop](docs/2026-10-01-fleet-command-command-loop.md). The catalogue's source ledgers are listed in [DATA_SOURCES.md](DATA_SOURCES.md).
 
-## Battle Plans and Storm Watch checks
+## Battle Plans checks
 
-`scripts/simulation/battle_plans.gd` builds ordinary workshop documents. The author preview shows both forces. The desk and briefing show only the player’s side. The combat exercises in `tools/scenarios/build_fleet_battles.py` use opposed area holds. The optional `max_speed_kn` checks actual speed. A tie banks hold progress until the lead is restored, and being outnumbered resets it. Keep those rules in MissionObjective so the editor, director and save system share one implementation.
+`scripts/simulation/battle_plans.gd` builds ordinary workshop documents. The author preview shows both forces. The desk and briefing show only the player’s side. A battle saved from the planner keeps its `battle_plan` recipe, which is how the desk knows to list it on the Battles shelf as well as on My Missions. The Sea control goal is an opposed area hold (`opposed_by`, `advantage`): a tie banks hold progress until the lead is restored, and being outnumbered resets it. Keep those rules in MissionObjective so the editor, director and save system share one implementation.
 
-Run the two graphical journeys under a desktop or Xvfb. Use a test scenario directory for the save and launch path.
+Run the graphical journey under a desktop or Xvfb. Use a test scenario directory for the save and launch path.
 
 ```sh
 godot --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --battle-plans-only --ui-scale=125 --scenario-storage=res://work/plan-saves --seed=31 --capture
-godot --path . --resolution 1600x900 --script tools/fleet_command_playtest.gd -- --storm-watch-only --seed=31 --capture
 ```

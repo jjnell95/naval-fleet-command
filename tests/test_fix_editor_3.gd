@@ -75,7 +75,7 @@ func test_a_row_whose_text_follows_an_edit_is_renamed_after_the_edit() -> void:
 	editor.free()
 
 
-func test_a_speed_limited_hold_accepts_short_durations_and_a_full_stop_at_720p() -> void:
+func test_a_hold_accepts_short_durations_and_its_controls_fit_at_720p() -> void:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var old_size := root.size
 	var old_scale := root.content_scale_factor
@@ -90,29 +90,28 @@ func test_a_speed_limited_hold_accepts_short_durations_and_a_full_stop_at_720p()
 	editor._objective_kind.item_selected.emit(3)
 	var task: Dictionary = editor.scenario.objectives.victory[0]
 	assert_eq(task.type, "hold_area")
-	assert_true(not task.has("max_speed_kn") and not editor._hold_speed.editable)
+	assert_true(not task.has("opposed_by") and not editor._contest.button_pressed)
 	editor._hold_seconds.value = 45
 	assert_eq(task.seconds, 45)
 	_lay_out(editor)
 	editor._properties_scroll.ensure_control_visible(editor._task_properties)
 	_lay_out(editor)
 	var bounds := editor._properties_scroll.get_global_rect().intersection(root.get_visible_rect())
-	for control: Control in [editor._hold_seconds, editor._limit_speed, editor._hold_speed]:
+	for control: Control in [editor._hold_seconds, editor._contest]:
 		assert_true(control.is_visible_in_tree() and bounds.encloses(control.get_global_rect()), "complete station controls")
-	var point := root.get_final_transform() * editor._limit_speed.get_global_transform_with_canvas() * (editor._limit_speed.size * 0.5)
+	var point := root.get_final_transform() * editor._contest.get_global_transform_with_canvas() * (editor._contest.size * 0.5)
 	_click(root, point)
-	assert_true(editor._hold_speed.editable and task.get("max_speed_kn", -1) == 2)
-	editor._hold_speed.value = 0
+	assert_true(editor._contest.button_pressed and task.get("opposed_by", "") == "RED")
 	var exported: Dictionary = JSON.parse_string(editor.to_json())
-	assert_eq(exported.objectives.victory[0].get("max_speed_kn", -1), 0, "a complete stop travels in the mission file")
+	assert_eq(exported.objectives.victory[0].get("seconds", -1), 45, "a short hold travels in the mission file")
+	assert_eq(exported.objectives.victory[0].get("opposed_by", ""), "RED")
 	_click(root, point)
-	assert_true(not task.has("max_speed_kn") and not editor._hold_speed.editable, "uncapped is distinct from zero")
+	assert_true(not task.has("opposed_by") and not editor._contest.button_pressed, "a second click leaves the hold unopposed")
 	editor.undo()
-	assert_true(editor._limit_speed.button_pressed and editor._hold_speed.editable)
-	assert_eq(editor._hold_speed.value, 0)
+	assert_true(editor._contest.button_pressed)
 	assert_eq(editor._hold_seconds.value, 45)
 	editor.redo()
-	assert_true(not editor._limit_speed.button_pressed)
+	assert_true(not editor._contest.button_pressed)
 	editor.free()
 	root.size = old_size
 	root.content_scale_factor = old_scale
@@ -123,31 +122,32 @@ func test_editing_a_joint_hold_keeps_the_station_and_prerequisites() -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
 	var d := ScenarioWorkshop.harbor_relief()
 	var task := {"id": "transfer", "type": "hold_area", "chart_label": "Haven", "center_nm": [1.0, 2.0],
-		"radius_nm": 0.35, "max_speed_kn": 1.5, "seconds": 75, "count": 2, "callsigns": ["USNS Mercy", "San Antonio"],
+		"radius_nm": 0.35, "seconds": 75, "count": 2, "callsigns": ["USNS Mercy", "San Antonio"],
 		"after": ["a", "b"], "text": "Prepare for the transfer"}
 	d.objectives.victory = [{"id": "a", "type": "time_elapsed", "seconds": 60},
 		{"id": "b", "type": "time_elapsed", "seconds": 75}, task]
 	assert_true(editor.load_dict(d))
 	editor._task_index = 2
 	editor._sync_task()
-	assert_true(editor._limit_speed.button_pressed)
 	assert_eq(editor._hold_seconds.value, 75)
-	assert_eq(editor._hold_speed.value, 1.5)
-	editor._hold_speed.value = 2.5
+	editor._hold_seconds.value = 90
 	var expected := task.duplicate(true)
-	expected.max_speed_kn = 2.5
+	expected.seconds = 90
 	assert_eq(editor.scenario.objectives.victory[2], expected)
-	assert_true(editor._chart._objective_areas()[0].label.contains("2.5 kt"))
+	assert_eq(editor._chart._objective_areas()[0].label, "Haven")
 	editor._objective_kind.select(2)
 	editor._objective_kind.item_selected.emit(2)
 	var reach: Dictionary = editor.scenario.objectives.victory[2]
-	assert_true(not reach.has("max_speed_kn") and not editor._limit_speed.is_visible_in_tree())
+	assert_true(not reach.has("seconds") and not editor._hold_seconds.is_visible_in_tree())
 	assert_eq(reach.callsigns, task.callsigns)
 	assert_eq(reach.after, task.after)
 	assert_eq(reach.center_nm, task.center_nm)
 	editor._objective_kind.select(3)
 	editor._objective_kind.item_selected.emit(3)
-	assert_true(not editor.scenario.objectives.victory[2].has("max_speed_kn"))
+	var hold: Dictionary = editor.scenario.objectives.victory[2]
+	assert_eq(hold.type, "hold_area")
+	assert_eq(hold.callsigns, task.callsigns)
+	assert_eq(hold.after, task.after)
 	editor.free()
 
 

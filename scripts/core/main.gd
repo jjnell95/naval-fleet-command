@@ -3,8 +3,6 @@ extends Control
 ## Main entry point. Wires the simulation layer to the presentation layer and handles
 ## global hotkeys. Dev flags (after `--`) are handled by DevHarness.
 
-signal exercise_signal_released(unit: Unit, signal_id: String)
-
 const GAME_TITLE := "NAVAL FLEET COMMAND"
 const VERSION := "1.0"
 const DEFAULT_SCENARIO := "res://data/scenarios/northern_passage.json"
@@ -62,8 +60,6 @@ var _mark_remove: Button
 var _mark_position := Vector2.ZERO
 ## Simulated time of the last autosave in this engagement.
 var _autosaved_at := 0.0
-## Unique to the first accepted mark of this Survey Relay run.
-var _survey_handoff_id := ""
 ## Autosave in play only. Any run with command-line arguments (the test suites, the validation
 ## tools, the dev harness) leaves the player's saves alone, as it does their settings.
 var _autosave_enabled := OS.get_cmdline_user_args().is_empty()
@@ -253,9 +249,6 @@ func _ready() -> void:
 	simulation.weapon_manager.weapon_launched.connect(_on_weapon_launched)
 	simulation.weapon_manager.round_fired.connect(_on_round_fired)
 	simulation.weapon_manager.weapon_impact.connect(_on_weapon_impact)
-	simulation.weapon_manager.prism_guard_absorbed.connect(func(aircraft: Unit) -> void:
-		if aircraft.faction == simulation.player_faction and _receives_report(aircraft):
-			radio.flash("Prism Guard absorbed a hit. Shield spent.", "good", aircraft))
 	simulation.weapon_manager.weapon_resolved.connect(_on_own_round_resolved)
 	simulation.weapon_manager.unit_destroyed.connect(_on_unit_destroyed)
 	simulation.weapon_manager.engagement_rejected.connect(_on_engagement_rejected)
@@ -290,10 +283,6 @@ func _ready() -> void:
 		_air_operations.record_flight(a, "Return", base.callsign if base != null else "Off-map base"))
 	simulation.air_mission_manager.relief_requested.connect(func(m: AirMission, a: Unit) -> void:
 		_air_operations.record_flight(a, "Relief requested", m.label()))
-	simulation.aviation_manager.aircraft_returning_damaged.connect(func(a: Unit) -> void:
-		if a.faction == simulation.player_faction:
-			var base := a.recovery_base.callsign if a.recovery_base != null else "off-map base"
-			radio.flash("Damaged, returning to %s for repairs" % base, "warn", a))
 	simulation.aviation_manager.aircraft_bingo.connect(func(a: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			# A mission's airframe going home at bingo is the routine of a standing air task, and
@@ -350,7 +339,7 @@ func _ready() -> void:
 		if u.faction == simulation.player_faction:
 			_set_air_defence(u)
 			if u.is_submarine():
-				SubmarineComms.configure(u, _use_comms_windows(), simulation.unit_manager.now_s))
+				SubmarineComms.configure(u, options.submarine_comms and not simulation.ai_plays_player, simulation.unit_manager.now_s))
 	simulation.track_manager.track_added.connect(_on_track_added)
 	simulation.track_manager.track_classified.connect(_on_track_classified)
 	_connect_private_contact_reports(simulation.track_manager)
@@ -520,7 +509,11 @@ func _objective_summary() -> String:
 
 # --- Scenario lifecycle -------------------------------------------------------------------
 
-func start_scenario(path: String) -> void:
+## Starts the mission at `path` behind its briefing, replacing the running engagement. False, with
+## the engagement left exactly as it was, for a mission this build cannot play (see _refused).
+func start_scenario(path: String) -> bool:
+	if _refused(path):
+		return false
 	_close_engagement_dialogs()
 	# A new operation (from the desk, a restart, the editor) is played under the player's own
 	# options, even after a restored engagement brought its own.
@@ -532,13 +525,29 @@ func start_scenario(path: String) -> void:
 	simulation.variation_seed = randi() % 1000000 if _fresh_draws and simulation.seed_override < 0 else -1
 	if not simulation.load_scenario(path):
 		push_error("Main: failed to load scenario %s" % path)
-		return
+		return false
 	_reset_command_screen()
 	_briefing.configure(simulation.scenario_name, simulation.scenario.get("forces", ""), simulation.scenario.get("description", ""), simulation.scenario.get("environment", {}), simulation.scenario)
 	_briefing.set_mode(true)
 	var coast := "" if Terrain.is_empty() else ", %d landmass%s charted" % [Terrain.landmasses.size(), "" if Terrain.landmasses.size() == 1 else "es"]
 	var dark := "" if Detection.light >= 0.999 else ", %s: lookouts identify at %d%% of their daylight range" % [Detection.light_name(), int(round(Detection.visual_light_factor() * 100.0))]
 	radio.flash("%s loaded — sea state %d, %s%s%s" % [simulation.scenario_name, Detection.sea_state, Detection.sea_state_name(), dark, coast])
+	return true
+
+
+## Whether the mission at `path` cannot be played in this build: one of the player's own that
+## places a platform since removed from the catalogue. The reason goes on the radio line and, when
+## the desk is up, beside ACCEPT. Asked before anything is autosaved, closed or replaced, so a
+## refusal leaves the running engagement and the screen in front of it as they were.
+func _refused(path: String) -> bool:
+	var why := ScenarioLoader.file_refusal(path)
+	if why == "":
+		return false
+	why += ". Open it in the editor to replace or delete that unit."
+	radio.advise(why)
+	if _menu != null and _menu.visible:
+		_menu.show_refusal(why)
+	return true
 
 
 func _close_engagement_dialogs() -> void:
@@ -568,7 +577,6 @@ func _close_engagement_dialogs() -> void:
 ## The command screen as a fresh engagement finds it: panels closed and empty, the chart fitted, the
 ## radio and the after-action counters cleared. A new mission and a loaded one both start here.
 func _reset_command_screen(restoring := false) -> void:
-	_survey_handoff_id = ""
 	SimClock.set_paused(true)
 	SimClock.set_speed_index(0)
 	_apply_doctrine()
@@ -688,8 +696,6 @@ func save_engagement(slot: String, kind: String, label: String) -> String:
 		"note": _objective_summary(),
 		"gameplay": options.label(),
 	}
-	if not _survey_handoff_id.is_empty() and slot == "survey-handoff-" + _survey_handoff_id:
-		header["survey_handoff_id"] = _survey_handoff_id
 	var payload := {"simulation": snapshot, "presentation": _capture_presentation()}
 	if slot == "":
 		SaveGame.begin_autosave(header, payload)
@@ -718,16 +724,11 @@ func quickload() -> void:
 ## Replaces the running engagement with a saved one. The simulation refuses a damaged, foreign or
 ## newer save before anything changes; the screen then takes up the saved record: the journal,
 ## the after-action counters, the track numbers, the hooked platforms and the view.
-func load_engagement(path: String, expected_handoff := "") -> String:
+func load_engagement(path: String) -> String:
 	var file := SaveGame.read(path)
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
 	var payload: Dictionary = file["payload"]
-	if not expected_handoff.is_empty():
-		var header: Dictionary = file.header
-		var saved_view: Variant = payload.get("presentation")
-		if header.get("scenario_id") != "survey_relay" or header.get("survey_handoff_id") != expected_handoff or not saved_view is Dictionary or saved_view.get("survey_handoff_id") != expected_handoff:
-			return "The checkpoint belongs to another engagement"
 	var validation := SimSnapshot.validate(payload.get("simulation"))
 	if validation != "":
 		return validation
@@ -808,7 +809,6 @@ func _capture_presentation() -> Dictionary:
 		"journal": radio.journal.duplicate(),
 		"journal_omitted": radio.journal_omitted,
 		"flight_history": _air_operations.flight_history.duplicate(true),
-		"survey_handoff_id": _survey_handoff_id,
 		"chart_labels": map.chart_marks.duplicate(),
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),
@@ -841,9 +841,6 @@ func _restore_presentation(d: Dictionary) -> void:
 	var by_id := {}
 	for u in simulation.unit_manager.units:
 		by_id[u.id] = u
-	var handoff: Variant = d.get("survey_handoff_id", "")
-	if handoff is String and handoff.length() == 32 and handoff.is_valid_hex_number(false) and simulation.scenario.get("id") == "survey_relay":
-		_survey_handoff_id = handoff
 	_air_operations.restore_flight_history(d.get("flight_history", []))
 	radio.journal.assign(d.get("journal", []))
 	radio.journal_omitted = int(d.get("journal_omitted", 0))
@@ -1032,10 +1029,12 @@ func _build_screens() -> void:
 	# Leaving a running engagement for another operation asks first, and autosaves it on the way
 	# out so Saved Engagements can still bring it back.
 	_menu.scenario_chosen.connect(func(path: String) -> void:
+		if _refused(path):
+			return
 		var leave := func() -> void:
 			_autosave_if_due(true)
-			start_scenario(path)
-			_show_briefing()
+			if start_scenario(path):
+				_show_briefing()
 		if save_refusal() != "":
 			leave.call()
 			return
@@ -1056,10 +1055,12 @@ func _build_screens() -> void:
 	_editor.battle_plans_requested.connect(_open_planner)
 	# SAVE AND PLAY while an engagement runs asks as the desk does, and autosaves it first.
 	_editor.play_requested.connect(func(path: String) -> void:
+		if _refused(path):
+			return
 		var play := func() -> void:
 			_autosave_if_due(true)
-			start_scenario(path)
-			_show_briefing()
+			if start_scenario(path):
+				_show_briefing()
 		if save_refusal() != "":
 			play.call()
 			return
@@ -1096,7 +1097,6 @@ func _build_screens() -> void:
 	_report.name = "AfterAction"
 	_report.review_pressed.connect(_close_report)
 	_report.restart_pressed.connect(_request_restart)
-	_report.retry_handoff_pressed.connect(_retry_survey_handoff)
 	_report.menu_pressed.connect(_show_menu)
 	add_child(_report)
 
@@ -1859,14 +1859,6 @@ func _palette_actions() -> Array[Dictionary]:
 	var ladder := SimClock.speeds()
 	for i in ladder.size():
 		actions.append({"id": "speed_%d" % i, "label": "Set time to %d×" % int(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
-	var marker := CdsMenus.exercise_signal_item(map.selected, controllable)
-	var guard := CdsMenus.prism_guard_item(map.selected, controllable)
-	if not guard.is_empty():
-		actions.append({"id": "arm_prism_guard", "label": guard.text, "description": "Protect each selected Swiftwing against its next damaging hit.",
-				"shortcut": "", "enabled": not guard.disabled, "reason": guard.tooltip})
-	if not marker.is_empty():
-		actions.append({"id": "exercise_signal", "label": marker.text, "description": "Place a friendly exercise signal at the selected platform.",
-				"shortcut": "", "enabled": not marker.disabled, "reason": marker.tooltip})
 	return actions
 
 
@@ -1913,8 +1905,6 @@ func _run_palette_action(id: String) -> void:
 		radio.advise("Classic keys %s: H lists them" % ("on" if classic_keys else "off"))
 		return
 	match id:
-		"arm_prism_guard":
-			_apply_order_to_selection(Order.arm_prism_guard())
 		"guide_aircraft":
 			var aircraft := _command_guide.aircraft(simulation.unit_manager)
 			if aircraft != null:
@@ -1938,8 +1928,6 @@ func _run_palette_action(id: String) -> void:
 			_apply_order_to_selection(Order.intercept())
 		"chart_zoom_in", "chart_zoom_out":
 			map.zoom_at(map.size * 0.5, TacticalMap.ZOOM_STEP if id == "chart_zoom_in" else 1.0 / TacticalMap.ZOOM_STEP)
-		"exercise_signal":
-			_release_exercise_signal()
 		"chart_mark":
 			_leave_air_pick_for_tool()
 			if _has_visible_modal():
@@ -2576,18 +2564,12 @@ func _apply_options(o: GameOptions, persist: bool, sound: bool) -> void:
 	_show_options()
 
 
-## Kite Sound has a dedicated training link for the survey boat. The view still
-## uses ordinary reports, so communication rules in every other mission hold.
-func _use_comms_windows() -> bool:
-	return options.submarine_comms and not simulation.ai_plays_player and simulation.scenario.get("id", "") != "survey_relay"
-
-
 ## The simulation's share of the options, for the side the player commands: engagement after
 ## identification as plain data, and each unit's missile-defence mode by order. The AI's sides keep
 ## automatic defence, and so does the player's when the AI flies it (a dev sweep).
 func _apply_doctrine() -> void:
 	var um := simulation.unit_manager
-	um.configure_submarine_comms(simulation.player_faction, _use_comms_windows())
+	um.configure_submarine_comms(simulation.player_faction, options.submarine_comms and not simulation.ai_plays_player)
 	um.engage_on_hostile_id.clear()
 	um.set_engage_on_hostile_id(simulation.player_faction, options.engage_on_hostile_id and not simulation.ai_plays_player)
 	for u in um.units:
@@ -3218,7 +3200,7 @@ func _on_mission_ended(result: String, summary: String) -> void:
 	# The log records when the commander set the score, as the 1999 log did, not the operation's date.
 	var logged := CommanderLog.record(str(simulation.scenario.get("id", "")), result, int(assessment["percent"]), Time.get_datetime_string_from_system(false, true)) if _command_taken and not simulation.ai_plays_player and not _scripted_session else {}
 	radio.flash("Mission effectiveness %d%%%s" % [int(assessment["percent"]), " — a new best" if bool(logged.get("improved", false)) and int(logged.get("attempts", 1)) > 1 else ""], "good" if int(assessment["percent"]) >= 50 else "warn")
-	_last_report = [result, summary, _stats.duplicate(), objectives, _losses.duplicate(), _kills.duplicate(), SimClock.sim_time, radio.journal.duplicate(), _civilian_incidents.duplicate(), mm.loss_objectives, radio.journal_omitted, assessment, logged, str(simulation.scenario.get("id", "")), result != "VICTORY" and not _survey_handoff_id.is_empty() and FileAccess.file_exists(_survey_handoff_path())]
+	_last_report = [result, summary, _stats.duplicate(), objectives, _losses.duplicate(), _kills.duplicate(), SimClock.sim_time, radio.journal.duplicate(), _civilian_incidents.duplicate(), mm.loss_objectives, radio.journal_omitted, assessment, logged, str(simulation.scenario.get("id", ""))]
 	_report.callv("show_report", _last_report)
 	SoundFx.play("victory" if result == "VICTORY" else "defeat")
 	Debug.event("[Mission] %s — %s" % [result, summary])
@@ -3432,52 +3414,6 @@ func _run_cds_action(action: Dictionary) -> void:
 			_run_palette_action(str(action["id"]))
 		"chart_mark":
 			radio.advise(map.chart_mark_action(action))
-		"exercise_signal":
-			_release_exercise_signal(action.get("unit"))
-
-
-func _release_exercise_signal(menu_source: Unit = null) -> void:
-	var marker := CdsMenus.exercise_signal_item(map.selected, _all_controllable(map.selected))
-	if marker.is_empty():
-		radio.advise("Select one platform fitted with an exercise signal.")
-		return
-	var source: Unit = marker.action.unit
-	if (menu_source != null and source != menu_source) or not simulation.unit_manager.units.has(source):
-		radio.advise("Select the signaling platform again.")
-		return
-	if marker.disabled:
-		radio.advise(marker.tooltip)
-		return
-	var id: String = marker.action.signal_id
-	var label := map.annotations.add_signal(source.position, DataDB.weapon(id))
-	if label.is_empty():
-		radio.advise("No signal placed. Clear a chart mark to make room.")
-		return
-	source.consume_magazine(id, 1)
-	map.queue_redraw()
-	radio.flash("%s on station. %d signals left." % [label, source.magazine_count(id)], "info", source, source.position)
-	exercise_signal_released.emit(source, id)
-	if id == "ex_signal_dart" and simulation.record_survey_mark(source):
-		_report.mark_replay_event("Survey handoff · %s" % source.callsign, source.position)
-		_survey_handoff_id = Crypto.new().generate_random_bytes(16).hex_encode()
-		var why := save_engagement("survey-handoff-" + _survey_handoff_id, "manual", "Survey handoff")
-		if why.is_empty():
-			radio.advise("Survey handoff saved in Saved Engagements.")
-		else:
-			_survey_handoff_id = ""
-			radio.advise("Float marked. Checkpoint unavailable. " + why)
-
-
-func _survey_handoff_path() -> String:
-	return SaveGame.slot_path("survey-handoff-" + _survey_handoff_id)
-
-
-func _retry_survey_handoff() -> void:
-	if simulation.scenario.get("id") != "survey_relay" or simulation.mission_manager.result != MissionManager.Result.DEFEAT or _survey_handoff_id.is_empty():
-		return
-	var why := load_engagement(_survey_handoff_path(), _survey_handoff_id)
-	if not why.is_empty():
-		_report.show_handoff_error(why)
 
 
 ## Altitude presets: a negative value means each airframe's own cruise altitude, or its ceiling.
@@ -3579,8 +3515,6 @@ func _report_idle_countermeasures(units: Array[Unit], kind: String) -> void:
 ## Why one platform refused an order, in the words of the rule that refused it. Empty when the
 ## order type has no reason of its own to give.
 static func _refusal_reason(u: Unit, order: Order) -> String:
-	if order.type == Order.Type.ARM_PRISM_GUARD:
-		return u.prism_guard_rejection()
 	if order.receipt != "":
 		return order.receipt
 	if not u.is_engageable():

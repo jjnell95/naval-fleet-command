@@ -88,7 +88,12 @@ func test_opening_places_unarmed_aircraft_on_the_runway_and_leaves_ship_decks_fr
 	assert_eq(field.embarked.size(), 3)
 	for u: Unit in sim.unit_manager.units:
 		assert_eq(u.faction, "BLUE")
-		assert_true(u.magazines.is_empty(), u.callsign)
+		# The starter empties every aircraft's racks and Mercy has no fit. It leaves San Antonio's
+		# fit alone, so she sails with her class's own RAM magazine and nothing else.
+		if u.spec.id == "usn_lpd_san_antonio":
+			assert_eq(u.magazines, {"ram_block2": 42}, u.callsign)
+		else:
+			assert_true(u.magazines.is_empty(), u.callsign)
 		if u.is_aircraft():
 			assert_true(u.home == field and u.ready_to_launch(), u.callsign)
 			assert_eq(u.position, field.position)
@@ -102,6 +107,8 @@ func test_opening_places_unarmed_aircraft_on_the_runway_and_leaves_ship_decks_fr
 	SimClock.advance(60)
 	for task: MissionObjective in tasks.victory_objectives:
 		assert_true(not task.complete, "the opening must wait for an order: " + task.id)
+	assert_eq(roster["USS San Antonio"].magazines, {"ram_block2": 42}, "with nobody to shoot at, nothing is fired")
+	assert_true(sim.weapon_manager.in_flight.is_empty(), "and no round is in the air")
 	sim.free()
 
 
@@ -172,8 +179,8 @@ func test_commanded_relief_flights_and_ship_transits_complete_the_watch() -> voi
 	sim.free()
 
 
-## The starter's harbour has a charted floor, as Flight School's island chart does, not the
-## unknown floor the chart paints as 2000 m ocean.
+## The starter's harbour has a charted floor, not the unknown floor the chart paints as 2000 m
+## ocean.
 func test_starter_harbour_has_a_shallow_floor() -> void:
 	var sc: Dictionary = JSON.parse_string(JSON.stringify(ScenarioWorkshop.export_scenario(ScenarioWorkshop.harbor_relief())))
 	Bathymetry.load_for(sc)

@@ -37,11 +37,11 @@ func test_copy_and_battle_plan_cancel_preserve_the_active_mission() -> void:
 	var main: Main = load("res://scenes/main/Main.tscn").instantiate()
 	(Engine.get_main_loop() as SceneTree).root.add_child(main)
 	var original := main.simulation.scenario_path
-	main._edit_copy("res://data/scenarios/storm_watch.json")
+	main._edit_copy("res://data/scenarios/northern_passage.json")
 	var draft := main._editor.scenario.duplicate(true)
 	assert_true(main._editor.visible and main._editor.opened_path().is_empty())
 	assert_true(str(draft.id).begins_with("custom_copy_"))
-	assert_eq(ScenarioLoader.load_file("res://data/scenarios/storm_watch.json").id, "storm_watch")
+	assert_eq(ScenarioLoader.load_file("res://data/scenarios/northern_passage.json").id, "northern_passage")
 	main._open_planner()
 	assert_true(main._planner.visible and not main._editor.visible)
 	main._close_planner()

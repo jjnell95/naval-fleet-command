@@ -273,7 +273,7 @@ func test_the_decoy_odds_follow_the_torpedos_resistance() -> void:
 
 
 func test_which_navies_fit_what() -> void:
-	for id in ["usn_ddg_arleigh_burke_iia", "usn_ddg_burke_iii", "usn_cg_ticonderoga", "usn_cvn_nimitz", "usn_cvn_ford", "usn_lha_america", "cw90_perry", "cw90_spruance", "cw90_ticonderoga", "cw90_nimitz"]:
+	for id in ["usn_ddg_arleigh_burke_iia", "usn_ddg_burke_iii", "usn_cg_ticonderoga", "usn_cvn_nimitz", "usn_cvn_ford", "usn_lha_america", "usn_lpd_san_antonio", "cw90_perry", "cw90_spruance", "cw90_ticonderoga", "cw90_nimitz"]:
 		var p := DataDB.platform(id)
 		assert_true(p != null and p.torpedo_decoy == "AN/SLQ-25 Nixie" and p.towed_torpedo_decoy, "%s streams Nixie" % id)
 	for id in ["rn_ddg_type45", "rn_ffg_type26"]:
