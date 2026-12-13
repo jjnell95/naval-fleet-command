@@ -81,7 +81,10 @@ jobs:
         run: timeout 360 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --battle-plans-only --ui-scale=125 --scenario-storage=res://work/ci-plan-saves --seed=31 --capture
 
       - name: Build fleets, import a coastal mission and launch it from the workshop
-        run: timeout 360 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --coastal-editor-only --seed=31 --capture --scenario-storage=res://work/ci-coastal-saves --output-dir=res://work/ci-coastal
+        run: |
+          set -o pipefail
+          timeout 360 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --coastal-editor-only --seed=31 --capture --scenario-storage=res://work/ci-coastal-saves --output-dir=res://work/ci-coastal 2>&1 | tee work/ci-coastal.log
+          if grep -E 'resources? still in use at exit|ObjectDB instances? (were |was )?leaked' work/ci-coastal.log; then exit 1; fi
 
       - name: Guided command, uncertain reports and recovery (1280 x 720)
         run: timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
@@ -102,7 +105,10 @@ jobs:
         run: timeout 600 xvfb-run -a -s "-screen 0 1920x1080x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1920x1080 --script tools/command_priorities_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-priorities-1080
 
       - name: Readout wrapping, keyboard and lifecycle (720p, 100 and 125 percent)
-        run: timeout 360 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/readout_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-readout
+        run: |
+          set -o pipefail
+          timeout 360 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/readout_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-readout 2>&1 | tee work/ci-readout.log
+          if grep -E 'resources? still in use at exit|ObjectDB instances? (were |was )?leaked' work/ci-readout.log; then exit 1; fi
 
       - name: Assessed command training controls (720p, 125 percent)
         run: timeout 360 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_training_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-command-training

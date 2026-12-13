@@ -935,5 +935,9 @@ func _finish() -> void:
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()
 	print("[Fleet Command] %d checks, %d failed" % [checks.size(), failures])
+	# A cue may still be mixing when the last check completes. Release the
+	# audio players while the audio server is still running.
+	if SoundFx.enabled:
+		SoundFx.toggle()
 	OS.remove_logger(errors)
 	tree.quit(1 if failures else 0)
