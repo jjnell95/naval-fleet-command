@@ -22,6 +22,9 @@ const INTRO_PATH := "res://data/scenarios/northern_passage.json"
 ## not the Classic option, which is a way of playing any operation.
 const CAMPAIGN_1990_ID := "northern_flank_1990"
 const CAMPAIGN_1990_TEXT := "NORTHERN FLANK 1990"
+## Beside ACCEPT, and in the orders, for a mission that places a platform this build does not have.
+const REFUSED_REASON := "PLATFORM NOT IN THIS BUILD: USE EDIT COPY"
+const REFUSED_REMEDY := "Choose EDIT COPY, or open the mission in the editor, then replace or delete that unit and save."
 
 var _list: RowList
 var _detail: RichTextLabel
@@ -839,11 +842,20 @@ func _on_selected(i: int) -> void:
 		details.insert(0, "%s, operation %d of %d" % [str(e["campaign_name"]), int(e["campaign_step"]), int(e["campaign_total"])])
 	_mission_meta.text = "  ·  ".join(details).to_upper()
 	var locked := str(e.get("campaign_state", "")) == CampaignBook.LOCKED
-	_set_play(not locked, locked_reason(e) if locked else "")
+	# One of the player's own missions can place a craft a later build removed. It is not started
+	# with those units missing: ACCEPT is off and says why, and EDIT COPY stays, to put it right.
+	var refusal := ScenarioLoader.refusal(sc)
+	if refusal != "":
+		_set_play(false, REFUSED_REASON, not locked)
+	else:
+		_set_play(not locked, locked_reason(e) if locked else "")
 	var objective: Dictionary = sc.get("objectives", {})
 	_intent.text = sc.get("commander_intent", objective.get("text", e["description"]))
 	_intent.tooltip_text = _intent.text
 	var lines := PackedStringArray()
+	if refusal != "":
+		lines.append(_section("Cannot be played in this build"))
+		lines.append(_safe(refusal) + ". " + REFUSED_REMEDY + "\n")
 	if e.has("campaign_state"):
 		lines.append(_section("CAMPAIGN"))
 		lines.append(campaign_note(e))
@@ -875,13 +887,22 @@ func _on_selected(i: int) -> void:
 	_apply_layout()
 
 
-## ACCEPT on or off, and when off, the reason shown beside it and in its tooltip.
-func _set_play(enabled: bool, reason: String) -> void:
+## ACCEPT on or off, and when off, the reason shown beside it and in its tooltip. EDIT COPY goes
+## with it unless `can_copy` says the mission can still be opened as a draft.
+func _set_play(enabled: bool, reason: String, can_copy := enabled) -> void:
 	_play.disabled = not enabled
-	_edit_copy.disabled = not enabled
-	_edit_copy.tooltip_text = "Open a separate draft in the mission editor. The original stays unchanged." if enabled else reason
+	_edit_copy.disabled = not can_copy
+	_edit_copy.tooltip_text = "Open a separate draft in the mission editor. The original stays unchanged." if can_copy else reason
 	_play_reason.text = reason
 	_play.tooltip_text = "Read the briefing for the selected operation  [Enter]" if enabled else reason
+
+
+## Main refused to start the selected mission (ScenarioLoader.refusal): the desk stays up, ACCEPT
+## goes off and the reason is beside it. Selecting the mission already says so; this covers a file
+## that changed after it was selected.
+func show_refusal(why: String) -> void:
+	_set_play(false, REFUSED_REASON, _selected_path(true) != "")
+	_play.tooltip_text = why
 
 
 ## What must be won to open a locked campaign step, in the words beside ACCEPT.

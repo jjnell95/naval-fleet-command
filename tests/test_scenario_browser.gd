@@ -62,7 +62,8 @@ func test_battles_shelf_offers_a_new_battle_and_lists_only_saved_battles() -> vo
 	var copy: Dictionary = menu._entries[1].duplicate()
 	battle.merge({"custom": true, "name": "Morning Watch", "battle_plan": true}, true)
 	copy.merge({"custom": true, "name": "Convoy (copy)", "collection": "battles", "battle_plan": false}, true)
-	var shipped := menu._all_entries.duplicate()
+	# Only the shipped missions beside them, whatever the developer's own library holds.
+	var shipped := menu._all_entries.filter(func(e: Dictionary) -> bool: return not e["custom"])
 	menu._all_entries = shipped + [battle, copy]
 	_search_for(menu, "none such")
 	menu._filters["battles"].pressed.emit()

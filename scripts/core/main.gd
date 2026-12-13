@@ -509,7 +509,11 @@ func _objective_summary() -> String:
 
 # --- Scenario lifecycle -------------------------------------------------------------------
 
-func start_scenario(path: String) -> void:
+## Starts the mission at `path` behind its briefing, replacing the running engagement. False, with
+## the engagement left exactly as it was, for a mission this build cannot play (see _refused).
+func start_scenario(path: String) -> bool:
+	if _refused(path):
+		return false
 	_close_engagement_dialogs()
 	# A new operation (from the desk, a restart, the editor) is played under the player's own
 	# options, even after a restored engagement brought its own.
@@ -521,13 +525,29 @@ func start_scenario(path: String) -> void:
 	simulation.variation_seed = randi() % 1000000 if _fresh_draws and simulation.seed_override < 0 else -1
 	if not simulation.load_scenario(path):
 		push_error("Main: failed to load scenario %s" % path)
-		return
+		return false
 	_reset_command_screen()
 	_briefing.configure(simulation.scenario_name, simulation.scenario.get("forces", ""), simulation.scenario.get("description", ""), simulation.scenario.get("environment", {}), simulation.scenario)
 	_briefing.set_mode(true)
 	var coast := "" if Terrain.is_empty() else ", %d landmass%s charted" % [Terrain.landmasses.size(), "" if Terrain.landmasses.size() == 1 else "es"]
 	var dark := "" if Detection.light >= 0.999 else ", %s: lookouts identify at %d%% of their daylight range" % [Detection.light_name(), int(round(Detection.visual_light_factor() * 100.0))]
 	radio.flash("%s loaded — sea state %d, %s%s%s" % [simulation.scenario_name, Detection.sea_state, Detection.sea_state_name(), dark, coast])
+	return true
+
+
+## Whether the mission at `path` cannot be played in this build: one of the player's own that
+## places a platform since removed from the catalogue. The reason goes on the radio line and, when
+## the desk is up, beside ACCEPT. Asked before anything is autosaved, closed or replaced, so a
+## refusal leaves the running engagement and the screen in front of it as they were.
+func _refused(path: String) -> bool:
+	var why := ScenarioLoader.file_refusal(path)
+	if why == "":
+		return false
+	why += ". Open it in the editor to replace or delete that unit."
+	radio.advise(why)
+	if _menu != null and _menu.visible:
+		_menu.show_refusal(why)
+	return true
 
 
 func _close_engagement_dialogs() -> void:
@@ -1009,10 +1029,12 @@ func _build_screens() -> void:
 	# Leaving a running engagement for another operation asks first, and autosaves it on the way
 	# out so Saved Engagements can still bring it back.
 	_menu.scenario_chosen.connect(func(path: String) -> void:
+		if _refused(path):
+			return
 		var leave := func() -> void:
 			_autosave_if_due(true)
-			start_scenario(path)
-			_show_briefing()
+			if start_scenario(path):
+				_show_briefing()
 		if save_refusal() != "":
 			leave.call()
 			return
@@ -1033,10 +1055,12 @@ func _build_screens() -> void:
 	_editor.battle_plans_requested.connect(_open_planner)
 	# SAVE AND PLAY while an engagement runs asks as the desk does, and autosaves it first.
 	_editor.play_requested.connect(func(path: String) -> void:
+		if _refused(path):
+			return
 		var play := func() -> void:
 			_autosave_if_due(true)
-			start_scenario(path)
-			_show_briefing()
+			if start_scenario(path):
+				_show_briefing()
 		if save_refusal() != "":
 			play.call()
 			return

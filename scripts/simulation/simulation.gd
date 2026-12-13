@@ -117,6 +117,12 @@ func load_scenario(path: String) -> bool:
 	var loaded := ScenarioLoader.load_file(path)
 	if loaded.is_empty():
 		return false
+	# Refused before the running engagement is touched: a mission that names a platform this build
+	# does not have would otherwise sail with those units missing.
+	var refusal := ScenarioLoader.refusal(loaded)
+	if refusal != "":
+		push_error("Simulation: %s not loaded. %s" % [path, refusal])
+		return false
 	_install_scenario(loaded, path)
 	base_seed = _resolve_seed(scenario)
 	sensor_manager.rng.seed = base_seed

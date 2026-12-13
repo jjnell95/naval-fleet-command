@@ -181,3 +181,160 @@ func test_a_saved_engagement_of_a_retired_mission_is_listed_and_continues() -> v
 	assert_eq(restored.mission_manager.result, MissionManager.Result.VICTORY, "and the engagement plays to its end")
 	restored.free()
 	_end()
+
+
+## One of the player's own missions as an older build saved it: Harbour Watch with a trainer that
+## no longer ships placed beside the two real hulls.
+func _mission_with_removed_craft() -> Dictionary:
+	var mission := _retired_mission()
+	mission["id"] = "custom_kite_sound"
+	mission["name"] = "Kite Sound"
+	mission["units"].append({"platform": "ex_air_swiftwing", "callsign": "Swift 1", "faction": "BLUE", "position_nm": [-5, 2], "heading_deg": 20, "speed_kn": 145})
+	return mission
+
+
+func _write(name: String, scenario: Dictionary) -> String:
+	var path := _scratch.path_join(name)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify(scenario))
+	file.close()
+	return path
+
+
+## Whatever places the platform, the mission is refused by name: a unit, an air-wing entry, a
+## scheduled arrival or one draw of an event. Nothing else about a mission is a reason.
+func test_a_mission_that_places_a_removed_craft_is_refused_with_the_reason() -> void:
+	_begin()
+	assert_eq(ScenarioLoader.refusal(_retired_mission()), "")
+	assert_eq(ScenarioLoader.refusal({}), "")
+	assert_eq(ScenarioLoader.refusal(_mission_with_removed_craft()), "Mission uses platform 'ex_air_swiftwing' (Swift 1), which this build does not have")
+	var wing := _retired_mission()
+	wing["units"][1]["air_wing"] = [{"platform": "usn_helo_mh60r", "count": 1}, {"platform": "ex_air_petrel", "count": 2}]
+	assert_eq(ScenarioLoader.refusal(wing), "Mission uses platform 'ex_air_petrel' (San Antonio air wing), which this build does not have")
+	wing["units"][1]["air_wing"].remove_at(1)
+	assert_eq(ScenarioLoader.refusal(wing), "", "a real helicopter aboard is no reason")
+	var late := {"platform": "ex_cutter_breakwater", "callsign": "Breakwater", "faction": "BLUE", "position_nm": [4, 4]}
+	var wave := _retired_mission()
+	wave["events"] = [{"id": "relief", "at_s": 600, "reinforcements": [late]}]
+	assert_true(ScenarioLoader.refusal(wave).contains("'ex_cutter_breakwater' (Breakwater)"))
+	var draw := _retired_mission()
+	draw["events"] = [{"id": "relief", "at_s": 600, "variants": [{"weight": 1}, {"weight": 1, "reinforcements": [late]}]}]
+	assert_true(ScenarioLoader.refusal(draw).contains("'ex_cutter_breakwater' (Breakwater)"))
+	# Every mission that ships can be started.
+	for entry: Dictionary in ScenarioIndex.list_all():
+		if not entry["custom"]:
+			assert_eq(ScenarioLoader.file_refusal(str(entry["path"])), "", str(entry["id"]))
+	# A file that is not a mission at all is not this check's to report.
+	assert_eq(ScenarioLoader.refusal({"units": "none", "events": [3, {"reinforcements": 7, "variants": "x"}]}), "")
+	assert_eq(ScenarioLoader.file_refusal(_scratch.path_join("no_such_mission.json")), "")
+	assert_eq(ScenarioLoader.file_refusal(_write("kite_sound.json", _mission_with_removed_craft())), ScenarioLoader.refusal(_mission_with_removed_craft()))
+	# The simulation itself refuses, before it touches the engagement it holds.
+	var sim := _load(_retired_mission())
+	SimClock.advance(5.0)
+	var path := _write("kite_sound.json", _mission_with_removed_craft())
+	expect_engine_error("Mission uses platform 'ex_air_swiftwing' (Swift 1), which this build does not have")
+	assert_true(not sim.load_scenario(path))
+	assert_eq(sim.scenario_name, "Harbour Watch")
+	assert_eq(sim.unit_manager.units.size(), 2)
+	assert_eq(SimClock.sim_time, 5.0)
+	sim.free()
+	_end()
+
+
+## The desk lists the mission, since it is the player's and can be put right, but does not offer to
+## start it: ACCEPT is off with the reason beside it and in the orders, and EDIT COPY still opens it.
+func test_the_desk_will_not_start_a_mission_that_places_a_removed_craft() -> void:
+	_begin()
+	var menu := ScenarioMenu.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(menu)
+	# Two files stand in for the player's library, whatever the developer's own holds.
+	var shipped := menu._all_entries.filter(func(e: Dictionary) -> bool: return not e["custom"])
+	var kept: Dictionary = shipped[0].duplicate()
+	kept.merge({"custom": true, "id": "custom_kite_sound", "name": "Kite Sound", "collection": "custom",
+		"path": _write("kite_sound.json", _mission_with_removed_craft())}, true)
+	var sound: Dictionary = shipped[0].duplicate()
+	sound.merge({"custom": true, "id": RETIRED_ID, "name": "Harbour Watch", "collection": "custom",
+		"path": _write("harbour_watch.json", _retired_mission())}, true)
+	menu._all_entries = shipped + [kept, sound]
+	menu._set_era("custom")
+	assert_eq(menu._entries.map(func(e: Dictionary) -> String: return e["name"]), ["Harbour Watch", "Kite Sound"])
+	var chosen := []
+	var copied := []
+	menu.scenario_chosen.connect(func(path: String) -> void: chosen.append(path))
+	menu.edit_copy_requested.connect(func(path: String) -> void: copied.append(path))
+	menu._list.select(1)
+	menu._on_selected(1)
+	assert_eq(menu._selected_path(), kept["path"])
+	assert_true(menu._play.disabled, "ACCEPT is off")
+	assert_eq(menu._play_reason.text, ScenarioMenu.REFUSED_REASON)
+	assert_eq(menu._play.tooltip_text, ScenarioMenu.REFUSED_REASON)
+	assert_true(menu._detail.text.contains("Mission uses platform 'ex_air_swiftwing' (Swift 1), which this build does not have"), menu._detail.text)
+	assert_true(menu._detail.text.contains("EDIT COPY"))
+	menu._play.pressed.emit()
+	menu._list.item_activated.emit(1)
+	assert_eq(chosen, [], "neither the button nor Enter on the row starts it")
+	assert_true(not menu._edit_copy.disabled, "it can still be opened as a draft")
+	menu._edit_copy.pressed.emit()
+	assert_eq(copied, [kept["path"]])
+	# The mission beside it is unaffected, and going back and forth leaves no reason behind.
+	menu._list.select(0)
+	menu._on_selected(0)
+	assert_true(not menu._play.disabled and not menu._edit_copy.disabled)
+	assert_eq(menu._play_reason.text, "")
+	assert_true(not menu._detail.text.contains("does not have"))
+	menu._play.pressed.emit()
+	assert_eq(chosen, [sound["path"]])
+	menu.free()
+	_end()
+
+
+## Past the desk, Main refuses as well, whoever asks: the engagement that is running is not
+## autosaved, replaced or even paused, no briefing opens, and the reason is said where the
+## commander is looking.
+func test_starting_a_mission_that_places_a_removed_craft_leaves_the_running_engagement_untouched() -> void:
+	_begin()
+	var speeds := SimClock.speeds()
+	var main: Main = preload("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	main._apply_options(GameOptions.normal(), false, false)
+	main.simulation.seed_override = 2
+	var running := _write("harbour_watch.json", _retired_mission())
+	assert_true(main.start_scenario(running), "a mission of real hulls starts")
+	main._on_briefing_start()
+	SimClock.set_paused(false)
+	SimClock.advance(10.0)
+	var units := main.simulation.unit_manager.units.duplicate()
+	assert_eq(units.size(), 2)
+	var path := _write("kite_sound.json", _mission_with_removed_craft())
+	var reason := "Mission uses platform 'ex_air_swiftwing' (Swift 1), which this build does not have"
+	assert_true(not main.start_scenario(path), "refused")
+	assert_eq(main.simulation.scenario_path, running)
+	assert_eq(main.simulation.scenario_name, "Harbour Watch")
+	assert_eq(main.simulation.unit_manager.units, units, "the same two hulls, not a reload")
+	assert_eq(SimClock.sim_time, 10.0)
+	assert_true(not SimClock.paused, "the watch goes on")
+	assert_true(main._command_taken)
+	assert_true(main.radio.last_advice.contains(reason), main.radio.last_advice)
+	assert_true(SaveGame.list_saves().is_empty(), "nothing was autosaved for a mission that never started")
+	# From the desk: the question about abandoning the engagement is not even asked.
+	main._show_menu()
+	main.radio.last_advice = ""
+	main._menu.scenario_chosen.emit(path)
+	assert_true(ConfirmDiscard.asking(main) == null)
+	assert_true(main._menu.visible and not main._briefing.visible, "the desk stays up; no briefing for the old mission")
+	assert_true(main._menu._play.disabled)
+	assert_eq(main._menu._play_reason.text, ScenarioMenu.REFUSED_REASON)
+	assert_true(main._menu._play.tooltip_text.contains(reason))
+	assert_true(main.radio.last_advice.contains(reason))
+	assert_eq(main.simulation.unit_manager.units, units)
+	assert_eq(main.simulation.scenario_path, running)
+	assert_true(SaveGame.list_saves().is_empty())
+	# And from the editor's SAVE AND PLAY, should a draft ever get that far.
+	main._editor.play_requested.emit(path)
+	assert_true(ConfirmDiscard.asking(main) == null and not main._briefing.visible)
+	assert_eq(main.simulation.unit_manager.units, units)
+	main.free()
+	SimClock.set_speeds(speeds)
+	SimClock.set_speed_index(0)
+	SimClock.set_paused(true)
+	_end()

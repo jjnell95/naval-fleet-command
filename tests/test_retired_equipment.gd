@@ -60,6 +60,10 @@ func test_the_retired_craft_and_stores_are_in_no_catalogue_scenario_or_order() -
 		for id: String in RETIRED_STORES:
 			assert_true(not p.weapon_loadout.has(id), "%s carries %s" % [p.id, id])
 	for entry: Dictionary in ScenarioIndex.list_all():
+		# The shipped missions only: a mission of the developer's own may well be a kept copy of
+		# a removed one, which the desk lists and refuses to start (test_retired_missions.gd).
+		if entry["custom"]:
+			continue
 		var text := FileAccess.get_file_as_string(str(entry["path"]))
 		for id: String in RETIRED_PLATFORMS + RETIRED_STORES:
 			assert_true(not text.contains(id), "%s names %s" % [entry["id"], id])

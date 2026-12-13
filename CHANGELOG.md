@@ -20,7 +20,8 @@ Saved engagements and your own missions:
 - A saved engagement from any of the six removed missions, a Survey Relay handoff checkpoint included, or from a mission of your own that used a removed craft, is refused when you load it, and the reason is given (“Saved engagement uses platform 'ex_…', which this build does not have”). Nothing else is affected.
 - Every other saved engagement loads and continues. A shield flag on an aircraft, a signal mark on the chart and a speed limit or scene marker on a station task are dropped on loading and the rest is kept. An aircraft saved damaged stays damaged.
 - The commander’s log keeps its entries for the removed missions. The desk and the campaigns ignore them.
-- A mission of your own that places a removed craft opens in the editor, which names the unit (“Unknown platform on …”) when you save until it is replaced or deleted. One built with **Start with empty magazines** keeps its empty magazines and its 30-minute objective, and is still playable and editable.
+- A mission of your own that places a removed craft stays on **My Missions** but is not started with those units missing. **Accept** is off and the desk names the platform and the unit (“Mission uses platform 'ex_…' (Swift 1), which this build does not have”). **Edit Copy** opens it in the editor, which names the unit (“Unknown platform on …”) when you save until it is replaced or deleted. The engagement you were commanding is left as it was.
+- A mission built with **Start with empty magazines** keeps its empty magazines and its 30-minute objective, and is still playable and editable.
 
 Not changed in this pass:
 

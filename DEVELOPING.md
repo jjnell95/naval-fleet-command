@@ -216,6 +216,7 @@ Exporting needs the 4.7.2 web export templates (the `web_*.zip` files and `versi
 
 - **Order an action, do not perform it.** The presentation never sets a unit's fields; it issues an `Order`.
 - **Every new simulation field is saved, or listed as transient.** `SimSnapshot` saves the whole simulation; a field that is neither saved nor listed in `SimSnapshot.MANAGER_TRANSIENT` fails `tests/test_save.gd`. `tools/verify_save_continuation.py` checks that a save continues byte for byte in a new process.
+- **A mission is checked against the catalogue before it starts.** `ScenarioLoader.refusal()` names the first unit, reinforcement or air-wing entry whose platform `DataDB` lacks; `Simulation.load_scenario()` and `Main.start_scenario()` refuse such a mission before the running engagement is touched, and the desk turns ACCEPT off with the reason. A saved engagement has the same check in `SimSnapshot.validate()`. Removing a platform therefore never starts a player's own mission with units missing.
 - **A kill is `Track.confirmed_destroyed`.** It is set only on an active track with a current fix. Do not infer a kill from `damage_estimate`; hit estimates stop at 99.
 - **Use `Unit.has_route()` to ask whether a unit is idle**, not `waypoints.is_empty()`: a holding pattern or a station has no waypoints.
 - **Every label that shows variable-length text needs `clip_text = true`**, or a long name widens the window and pushes panes off screen.
