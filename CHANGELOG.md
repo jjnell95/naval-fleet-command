@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Flight deck conditions, December 2026
+
+- Rough seas, rain, restricted visibility and night change deck times on both sides. The air board reports the delay and includes the existing queue in launch estimates.
+- A closed flight deck pauses departures and deck work. Aircraft go around and divert, or wait nearby when there is no open alternative. The board offers **Return & Hold** in that case.
+- Flight decks have their own condition and can receive repair priority aboard ship. The condition, aircraft timers and recovery reservations continue through a save.
+
 ## Optional crew actions, December 2026
 
 - **Aircraft initiative** lets idle flights act on identified hostiles in their own current picture. Assigned tasks and return flights keep priority. Cancel Fire pauses the option for that sortie.

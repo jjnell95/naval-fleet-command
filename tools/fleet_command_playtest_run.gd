@@ -301,7 +301,7 @@ func _play_harbor_watch() -> void:
 		await _chart_click(medical.center, MOUSE_BUTTON_RIGHT)
 	checks["a chart order sends Mercy to Medical Anchorage"] = medical != null and mercy.has_route() and mercy.waypoints[-1].distance_to(medical.center) < 0.1
 	var launch_start := SimClock.sim_time
-	for second in ceili(survey.spec.launch_time_s) + 5:
+	for second in ceili(survey.state_timer_s) + 5:
 		if survey.flight_state != Unit.FlightState.LAUNCHING: break
 		SimClock.advance(1.0)
 	facts["survey_launch_seconds"] = SimClock.sim_time - launch_start

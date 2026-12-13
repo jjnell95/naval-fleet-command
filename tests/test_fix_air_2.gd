@@ -273,3 +273,35 @@ func test_an_accepted_launch_shows_the_receipt_not_a_refusal() -> void:
 	assert_true(ui._launch_hint.text.contains("launching"), ui._launch_hint.text)
 	ui.free()
 	_done()
+
+
+func test_the_air_board_matches_work_in_progress_and_offers_a_hold_when_every_deck_closes() -> void:
+	_load(NORTHERN_PASSAGE)
+	var ship := _unit("USS Truxtun (DDG 103)")
+	var ui := _dialog(Vector2(1280, 720))
+	Detection.set_environment({"sea_state": 5, "rain_intensity": 0.6})
+	Detection.set_sun_elevation(-12.0)
+	ui.open_for([ship])
+	var a: Unit = ship.stowed_aircraft()[0]
+	var duration := AviationManager.launch_eta(a.spec, ship)
+	assert_true(duration > a.spec.launch_time_s)
+	assert_true(ui._type_detail.text.contains("cycle time"))
+	assert_true(ui._launch_hint.text.contains("%.0f s" % ceilf(duration)))
+	ui._launch_selected()
+	assert_eq(a.state_timer_s, duration)
+	_sim.aviation_manager._step_launch(a, duration)
+	for u in _sim.unit_manager.units:
+		if u.faction == ship.faction and u.spec.aircraft_capacity > 0:
+			u.components.flight_deck = 0.2
+	ui.open_for([a])
+	assert_true(ui._destinations.is_empty())
+	assert_true(not ui._return.disabled and ui._return.text == "RETURN & HOLD")
+	ui._return_selected()
+	assert_true(a.returning and a.recovery_base == ship)
+	assert_true(ui._type_detail.text.contains("CLOSED"))
+	var snap := _sim.capture_snapshot()
+	assert_eq(_sim.restore_snapshot(snap), "")
+	assert_near(_unit(ship.callsign).component("flight_deck"), 0.2, 0.0001)
+	ui.free()
+	_done()
+	Detection.set_environment({})

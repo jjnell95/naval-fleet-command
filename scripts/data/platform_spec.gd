@@ -68,6 +68,8 @@ extends Resource
 ## not for real cyclic operations, air plans or pilot qualification.
 @export var launch_spots := 0  # airframes that can be on the catapults / spots at once
 @export var recovery_spots := 0  # airframes that can be in the groove at once
+## Scale the extra deck time for weather and darkness. GAMEPLAY_ESTIMATE.
+@export_range(0.0, 2.0) var deck_weather_factor := 1.0
 @export var turnaround_s := 0.0  # deck time to refuel, rearm and respot after a recovery
 
 ## Air-to-air refuelling. `tanker_offload_s` is fuel a tanker can give away, counted in the

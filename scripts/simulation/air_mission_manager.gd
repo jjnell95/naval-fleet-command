@@ -223,10 +223,10 @@ static func airframes_of(base: Unit, platform_id: String) -> Array[Unit]:
 
 ## Seconds an airframe of this type could spend on a station `distance_nm` from its deck, after
 ## the transit out and the fuel the trip home will need. Negative means it cannot get there.
-static func station_time_s(spec: PlatformSpec, distance_nm: float) -> float:
+static func station_time_s(spec: PlatformSpec, distance_nm: float, base: Unit = null) -> float:
 	var cruise := Geo.knots_to_nm_per_s(maxf(spec.flight_speed("transit"), 1.0))
 	var transit := distance_nm / cruise
-	var home_reserve := maxf(spec.endurance_s * AviationManager.BINGO_FRACTION, transit + spec.recovery_time_s + spec.endurance_s * AviationManager.LANDING_RESERVE_FRACTION)
+	var home_reserve := maxf(spec.endurance_s * AviationManager.BINGO_FRACTION, transit + AviationManager.approach_time(spec, base) + spec.endurance_s * AviationManager.LANDING_RESERVE_FRACTION)
 	return (spec.endurance_s - transit - home_reserve) / spec.fuel_burn_rate(spec.flight_speed("patrol"))
 
 
@@ -236,8 +236,9 @@ func mission_rejection(base: Unit, kind: int, platform_id: String, station: Vect
 		return "Base lost"
 	if base.spec.aircraft_capacity <= 0:
 		return "No flight deck"
-	if base.fire >= 0.35 or base.component("weapons") <= 0.15:
-		return "Flight operations suspended by damage"
+	var suspension := AviationManager.launch_suspension(base)
+	if suspension != "":
+		return suspension.capitalize()
 	var spec := DataDB.platform(platform_id)
 	if spec == null or airframes_of(base, platform_id).is_empty():
 		return "No aircraft of that type aboard"
@@ -263,7 +264,7 @@ func mission_rejection(base: Unit, kind: int, platform_id: String, station: Vect
 	var reach_nm := base.position.distance_to(station)
 	if kind == AirMission.Kind.STRIKE:
 		reach_nm = maxf(reach_nm - _best_reach(spec, target), 0.0)
-	if station_time_s(spec, reach_nm) <= 0.0:
+	if station_time_s(spec, reach_nm, base) <= 0.0:
 		return "Beyond the %s's radius (%.0f nm)" % [spec.short_name, reach_nm]
 	return ""
 
@@ -448,7 +449,7 @@ func revision_rejection(base: Unit, order: Order) -> String:
 		return "Choose a station on the chart"
 	var spec := DataDB.platform(m.platform_id)
 	var distance := base.position.distance_to(order.target_pos)
-	if station_time_s(spec, distance) <= 0.0:
+	if station_time_s(spec, distance, base) <= 0.0:
 		return "Beyond the %s's radius (%.0f nm)" % [spec.short_name, distance]
 	var why := _intent_rejection(base, order)
 	if why != "":
@@ -1123,7 +1124,7 @@ func _relief_due(m: AirMission, a: Unit, task: Dictionary) -> void:
 	if not m.relief:
 		return
 	var cruise := Geo.knots_to_nm_per_s(maxf(a.spec.cruise_speed_kn, 1.0))
-	var lead_s := a.spec.launch_time_s + m.base.position.distance_to(m.station) / cruise
+	var lead_s := AviationManager.launch_time(a.spec, m.base) + m.base.position.distance_to(m.station) / cruise
 	if a.fuel_s - aviation_manager.return_fuel_required(a, m.base) <= lead_s:
 		_call_relief(m, a, task, "relief launching for %s" % a.callsign)
 

@@ -146,6 +146,12 @@ Two additional switches in **Options** start off in both presets. **Aircraft ini
 
 **Saves.** The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back.
 
+### Air Operations and the deck
+
+Open **Air Operations** with **F3**. The board shows deck condition and extra cycle time. Rough water affects ship decks. Rain, low visibility and darkness also affect airfields. The board estimates the last departure of the selected group, including the queue. A launch, approach or turnaround keeps the conditions it started under.
+
+Fire or a badly damaged deck can close flight operations. Departures and turnaround work pause. An aircraft on approach goes around and diverts when possible. If its only landing site is temporarily closed, **Return & Hold** keeps it nearby while it waits. It still burns fuel. A ship can give **Flight Deck** priority in the repair menu. These timings and damage rules are estimates for play.
+
 ## After-action review
 
 Choose **Chart Replay** in the report to see the positions and reports available to you at the time. Press **Play** or drag the time slider, use the wheel to zoom and drag the chart to pan. **Fit** shows the whole route. **Esc** returns to the report. The recording starts at mission launch or the most recent load and stays in memory for that engagement.

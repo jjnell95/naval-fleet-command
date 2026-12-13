@@ -752,7 +752,8 @@ func test_dipping_sonar_saves_continue_exactly_in_each_handling_phase() -> void:
 			_free()
 			return
 		assert_true(_sim.unit_manager.issue_order(helo.home, Order.launch_aircraft(helo.spec.id)))
-		SimClock.advance(helo.spec.launch_time_s + 1.0)
+		assert_near(helo.state_timer_s, AviationManager.launch_time(helo.spec, helo.home), 0.001, "the first slot uses the current deck time")
+		SimClock.advance(ceilf(helo.state_timer_s) + 1.0)
 		assert_true(_sim.unit_manager.issue_order(helo, Order.deploy_dipping_sonar(60.0)))
 		for step in 1600:
 			SimClock.advance(0.25)

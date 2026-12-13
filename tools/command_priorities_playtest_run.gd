@@ -59,7 +59,7 @@ func run(scene_tree: SceneTree) -> void:
 	await _click_control(air._back)
 	for u: Unit in main.simulation.unit_manager.get_faction_units("BLUE"):
 		if u.is_aircraft(): helo = u
-	for second in int(helo.spec.launch_time_s) + 1: SimClock.advance(1.0)
+	for second in ceili(helo.state_timer_s) + 1: SimClock.advance(1.0)
 	checks["one explicit launch completes a deck cycle"] = helo.airborne()
 	main.map.select_units([helo])
 	main.map.center_on_selection()

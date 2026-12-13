@@ -268,7 +268,7 @@ static func repair_text(u: Unit) -> String:
 	if u.fire > 0.0 or u.flooding > 0.0:
 		return "On hold during fire or flooding"
 	var systems := PackedStringArray()
-	for name: String in Unit.COMPONENTS:
+	for name: String in u.repairable_systems():
 		var condition := u.component(name)
 		if condition >= Damage.REPAIR_CAP:
 			continue

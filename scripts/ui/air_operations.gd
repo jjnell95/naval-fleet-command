@@ -900,6 +900,17 @@ static func selected_rows(rows: Array[Unit], count: int) -> Array[bool]:
 	return out
 
 
+static func deck_status(base: Unit) -> String:
+	var condition := roundi(100.0 * base.component("flight_deck"))
+	var reason := AviationManager.deck_closure(base)
+	if reason != "":
+		return "%s (%d%%)" % [reason, condition]
+	var extra := roundi(100.0 * (AviationManager.cycle_factor(base) - 1.0))
+	var facility := "FIELD" if base.spec.flight_facility() == "airfield" else "DECK"
+	var delay := "  ·  +%d%% cycle time" % extra if extra > 0 else ""
+	return "%s %d%%%s" % [facility, condition, delay]
+
+
 func _refresh_launch() -> void:
 	if _launch == null or simulation == null:
 		return
@@ -915,12 +926,13 @@ func _refresh_launch() -> void:
 		_launch_hint.text = "No aircraft type selected."
 		_rebuild_deck([])
 		return
-	_type_detail.text = "%s  ·  %s  ·  %s operations  ·  %d kn cruise  ·  %.0f min endurance" % [spec.display_name, spec.role, spec.flight_requirement().to_upper(), int(spec.cruise_speed_kn), spec.endurance_s / 60.0]
+	_type_detail.text = deck_status(_base) + "  ·  %s  ·  %s  ·  %s operations  ·  %d kn cruise  ·  %.0f min endurance" % [spec.display_name, spec.role, spec.flight_requirement().to_upper(), int(spec.cruise_speed_kn), spec.endurance_s / 60.0]
 	var reloads := PackedStringArray()
 	for wid: String in spec.weapon_loadout:
 		var weapon := DataDB.weapon(wid)
 		reloads.append("%s %d" % [weapon.display_name if weapon != null else wid, int(_base.aviation_stores.get(wid, 0))])
 	_type_detail.text += "\nBASE RELOAD STOCK: %s  /  %d sonobuoys" % [", ".join(reloads) if not reloads.is_empty() else "No weapon reloads required", _base.aviation_buoys]
+	_type_detail.tooltip_text = _type_detail.text
 	var reason := simulation.aviation_manager.launch_rejection_reason(_base, _type_id)
 	var ready := 0
 	for a: Unit in _base.stowed_aircraft():
@@ -946,7 +958,7 @@ func _refresh_launch() -> void:
 	elif count <= 0:
 		_launch_hint.text = "%d ready  ·  %d deck spot%s free. Set the aircraft quantity." % [ready, spots, "" if spots == 1 else "s"]
 	else:
-		_launch_hint.text = "Launch %d × %s; airborne about %.0f s after resuming." % [count, spec.short_name, spec.launch_time_s]
+		_launch_hint.text = "Launch %d × %s; airborne about %.0f s after resuming." % [count, spec.short_name, ceilf(AviationManager.launch_eta(spec, _base, count))]
 	_launch.tooltip_text = _launch_hint.text
 	_rebuild_deck(deck_rows(_base, _type_id))
 
@@ -975,7 +987,7 @@ func _refresh_mission_plan(spec: PlatformSpec, ready: int, spots: int, deck_reas
 		else:
 			where = "TARGET: none — PICK TARGET, or open Air strike from a contact's menu"
 	elif _station.is_finite():
-		var on_station := AirMissionManager.station_time_s(spec, _base.position.distance_to(_station))
+		var on_station := AirMissionManager.station_time_s(spec, _base.position.distance_to(_station), _base)
 		where = "STATION: %s  ·  %.0f nm %s  ·  radius %.0f nm  ·  about %d min on station each" % [_position_text(_station), _base.position.distance_to(_station), Geo.format_bearing(Geo.bearing_deg(_base.position, _station)), _radius.value, maxi(int(on_station / 60.0), 0)]
 	else:
 		where = "STATION: none — PICK ON CHART to place it"
@@ -1037,13 +1049,16 @@ func _rebuild_deck(rows: Array[Unit]) -> void:
 			_deck.add_child(_label("No airframes of this type aboard.", 12, UITheme.INK_DIM))
 		_queue_fit()
 	var selected := selected_rows(_deck_rows, int(_count.value))
+	var spot := 0
 	for i in _deck_rows.size():
 		var a := _deck_rows[i]
 		var ready := a.ready_to_launch()
 		_selection_labels[i].text = "NEXT" if selected[i] else "—"
 		_selection_labels[i].add_theme_color_override("font_color", UITheme.INK_GREEN if selected[i] else UITheme.INK_DIM)
 		var base_cell := DECK_COLUMNS.size() * (i + 1)
-		var time_s := a.spec.launch_time_s if ready else a.state_timer_s
+		if ready:
+			spot += 1
+		var time_s := ceilf(AviationManager.launch_eta(a.spec, _base, spot) if ready else a.state_timer_s)
 		(_deck.get_child(base_cell + 2) as Label).text = "%02d:%02d" % [int(time_s) / 60, int(time_s) % 60] if time_s > 0.0 else "--:--"
 		var state := _deck.get_child(base_cell + 3) as Label
 		state.text = status_text(a)
@@ -1206,6 +1221,7 @@ func _refresh_roster() -> void:
 
 
 func _refresh_recovery() -> void:
+	_return.text = "RETURN & LAND"
 	var previous: Unit = _destinations[_destination.selected] if _destination_aircraft == _aircraft and _destination.selected >= 0 and _destination.selected < _destinations.size() else null
 	_destination_aircraft = _aircraft
 	_destination.clear()
@@ -1239,6 +1255,15 @@ func _refresh_recovery() -> void:
 	var preferred := previous if _destinations.has(previous) else a.recovery_base if a.recovery_base != null else a.home
 	if _destinations.has(preferred):
 		_destination.select(_destinations.find(preferred))
+	if _destinations.is_empty() and a.airborne():
+		var waiting := AviationManager.waiting_base(a)
+		if waiting != null:
+			_destination.add_item("%s / CLOSED" % waiting.callsign)
+			_destination.disabled = true
+			_return.text = "RETURN & HOLD"
+			_return.disabled = false
+			_return.tooltip_text = "Wait for this deck to reopen. Divert if a compatible landing site opens first."
+			return
 	if _destinations.is_empty():
 		_destination.add_item("No compatible destination" if a.airborne() else "Available when airborne")
 	_destination.disabled = _destinations.is_empty()
@@ -1264,7 +1289,8 @@ func _show_aircraft_on_chart() -> void:
 func _return_selected() -> void:
 	if _return.disabled:
 		return
-	order_requested.emit(_aircraft, Order.return_to_base(_destinations[_destination.selected]))
+	var base := _destinations[_destination.selected] if not _destinations.is_empty() else null
+	order_requested.emit(_aircraft, Order.return_to_base(base))
 	refresh()
 
 

@@ -196,8 +196,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 	var hulls := units.filter(func(u: Unit) -> bool: return u.alive and u.needs_sea_room())
 	if not hulls.is_empty():
 		var repairs: Array = []
-		for priority: String in ["balanced"] + Unit.COMPONENTS:
-			var tip := "Repair damaged systems together." if priority == "balanced" else "Repair %s first, then resume work on the other systems." % priority
+		var common := Unit.DECK_COMPONENTS if _all(hulls, func(u: Unit) -> bool: return u.spec.aircraft_capacity > 0) else Unit.COMPONENTS
+		for priority: String in ["balanced"] + common:
+			var tip := "Repair damaged systems together." if priority == "balanced" else "Repair %s first, then resume work on the other systems." % priority.replace("_", " ")
 			if hulls.size() == 1:
 				var ship: Unit = hulls[0]
 				if SubmarineComms.connected(ship):

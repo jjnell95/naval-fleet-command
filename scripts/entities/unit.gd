@@ -17,6 +17,7 @@ enum Emcon { FREE, SILENT }
 enum Roe { HOLD, TIGHT, FREE }
 
 const COMPONENTS := ["propulsion", "sensors", "weapons"]
+const DECK_COMPONENTS := ["propulsion", "sensors", "weapons", "flight_deck"]
 ## Weapon choice. A shot inside this fraction of a weapon's reach, and beyond this multiple of its
 ## minimum range, is one it makes with margin. A surface contact whose reported class is no
 ## stronger than SMALL_CRAFT_HEALTH is small craft, for the gun. A missile that strikes ashore from
@@ -364,6 +365,10 @@ func recovery_spots_busy() -> int:
 
 var inbound_aircraft: Array[Unit] = []  # landing reservations from other decks or fields
 var embarked: Array[Unit] = []  # aircraft that call this unit home
+
+
+func repairable_systems() -> Array:
+	return DECK_COMPONENTS if spec != null and spec.aircraft_capacity > 0 else COMPONENTS
 
 
 func component(name: String) -> float:
