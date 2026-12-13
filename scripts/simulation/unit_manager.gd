@@ -261,6 +261,10 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			return SubmarineComms.restricted(u) and order.comms_interval_s in SubmarineComms.INTERVALS
 		Order.Type.REQUEST_SUB_CHECKIN:
 			return SubmarineComms.restricted(u) and u.spec.max_depth_m > 0.0
+		Order.Type.SET_AIR_INITIATIVE:
+			return u.is_aircraft()
+		Order.Type.SET_AUTO_ARRAY:
+			return TowedArray.capable(u)
 		Order.Type.ASW_SEARCH:
 			return TowedArray.rejection(u) == ""
 		Order.Type.RECOVER_TOWED_ARRAY:

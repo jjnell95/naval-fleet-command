@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Optional crew actions, December 2026
+
+- **Aircraft initiative** lets idle flights act on identified hostiles in their own current picture. Assigned tasks and return flights keep priority. Cancel Fire pauses the option for that sortie.
+- **Automatic towed arrays** lets crews handle their arrays at low speed. A manual recovery keeps the array stowed.
+- Both options start off in Normal and Classic. The desk, command menu and action list share these choices. Saved engagements retain them and their manual overrides.
+
 ## Moved stations, December 2026
 
 - In Northern Convoy and Tartus a revised handover also updates the computer commander's route. Your own course remains yours to plot.

@@ -129,6 +129,11 @@ var dip_listen_s := 0.0
 var array_phase: int = 0
 var array_timer_s := 0.0
 var array_search_active := false
+var auto_array := false
+var array_manual_hold := false
+var array_crew_started := false
+var air_initiative := false
+var initiative_paused := false
 ## Optional submarine communications. Pending orders are plain dictionaries for save continuity.
 var comms_enabled := false
 var comms_interval_s := 7200.0
@@ -784,6 +789,9 @@ func apply_order(order: Order) -> void:
 			defence_policy = order.defence_policy
 		Order.Type.SET_AUTO_COUNTERMEASURES:
 			auto_countermeasures = order.automatic
+		Order.Type.SET_AIR_INITIATIVE:
+			air_initiative = order.automatic
+			initiative_paused = false
 		Order.Type.SET_AIR_DEFENCE_MODE:
 			auto_air_defence = order.automatic
 		Order.Type.INTERCEPT:
@@ -791,6 +799,9 @@ func apply_order(order: Order) -> void:
 		Order.Type.RESUME_PLAN:
 			evasion_remaining_s = 0.0
 		Order.Type.CANCEL_FIRE:
+			if air_initiative and not initiative_paused and order.origin == "player" and airborne():
+				initiative_paused = true
+				order.stopped_attack = true
 			# Cancelling fire on the contact under attack ends the attack too; otherwise the task
 			# would simply fire again after its assessment. Rounds already away continue.
 			if attack_track != null and (order.track == null or order.track == attack_track):

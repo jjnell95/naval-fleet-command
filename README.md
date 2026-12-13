@@ -142,6 +142,8 @@ These are the default controls. Press **H** to see the bindings for the layout i
 
 **Gameplay presets.** **NORMAL** has the full time ladder to 60x, automatic missile defence and ships that attack only when ordered. **CLASSIC** has an 8x ceiling, missile defence on your orders (**X**), attacks on orders, submarine communication windows, and crew voice and ambient sound on. **OPTIONS** sets each rule on its own. A saved engagement keeps the rules it was saved under.
 
+Two additional switches in **Options** start off in both presets. **Aircraft initiative** lets an idle flight act on an identified hostile in its own current picture. It leaves assigned flights, routes and returns alone. Cancel Fire pauses initiative for that sortie. **Automatic towed arrays** lets crews handle their arrays at low speed. A manual recovery keeps that array stowed until you order a new search or turn the option off and on. Turning the option off preserves searches you started yourself.
+
 **Saves.** The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back.
 
 ## After-action review

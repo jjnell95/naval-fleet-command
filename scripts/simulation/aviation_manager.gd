@@ -143,6 +143,7 @@ func launch(parent: Unit, which := "") -> Unit:
 	chosen.heading_deg = parent.heading_deg
 	chosen.ordered_heading_deg = parent.heading_deg
 	chosen.returning = false
+	chosen.initiative_paused = false
 	chosen.patrol_active = false
 	chosen.clear_station()  # a new sortie starts with no station until it is given one
 	chosen.clear_investigation()

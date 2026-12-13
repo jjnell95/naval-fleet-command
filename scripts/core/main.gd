@@ -337,7 +337,7 @@ func _ready() -> void:
 	# queue its arrival doctrine as an order awaiting the next check-in.
 	simulation.unit_manager.unit_added.connect(func(u: Unit) -> void:
 		if u.faction == simulation.player_faction:
-			_set_air_defence(u)
+			_set_arrival_doctrine(u)
 			if u.is_submarine():
 				SubmarineComms.configure(u, options.submarine_comms and not simulation.ai_plays_player, simulation.unit_manager.now_s))
 	simulation.track_manager.track_added.connect(_on_track_added)
@@ -1853,7 +1853,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "preset_normal", "label": "Gameplay: Normal", "description": GameOptions.preset_description(GameOptions.NORMAL) + ".", "shortcut": "", "enabled": true, "state": "selected" if options.preset() == GameOptions.NORMAL else ""},
 		{"id": "preset_classic", "label": "Gameplay: Classic", "description": GameOptions.preset_description(GameOptions.CLASSIC) + ".", "shortcut": "", "enabled": true, "state": "selected" if options.preset() == GameOptions.CLASSIC else ""},
 	]
-	for key: String in ["ceiling", "manual_defence", "engage_on_id"]:
+	for key: String in ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array"]:
 		actions.append({"id": "option_" + key, "label": GameOptions.option_text(key), "description": GameOptions.option_tooltip(key), "shortcut": "", "enabled": true, "state": "on" if options.option_on(key) else "off"})
 	for percent: int in InterfaceScale.PERCENTAGES:
 		actions.append({"id": "ui_scale_%d" % percent, "label": "Interface size: %d%%" % percent, "description": "Scale text, chart labels and controls together.", "shortcut": "", "enabled": true, "state": "selected" if InterfaceScale.percent == percent else ""})
@@ -1923,7 +1923,7 @@ func _run_palette_action(id: String) -> void:
 			map.menu_open = true
 		"preset_normal", "preset_classic":
 			_choose_options(GameOptions.preset_named(id.trim_prefix("preset_"), options.voice, options.ambient))
-		"option_ceiling", "option_manual_defence", "option_engage_on_id", "option_submarine_comms":
+		"option_ceiling", "option_manual_defence", "option_engage_on_id", "option_submarine_comms", "option_air_initiative", "option_auto_array":
 			_choose_options(options.toggled(id.trim_prefix("option_")))
 		"intercept_inbound":
 			_apply_order_to_selection(Order.intercept())
@@ -2575,10 +2575,17 @@ func _apply_doctrine() -> void:
 	um.set_engage_on_hostile_id(simulation.player_faction, options.engage_on_hostile_id and not simulation.ai_plays_player)
 	for u in um.units:
 		if u.faction == simulation.player_faction and u.alive:
-			_set_air_defence(u)
+			_set_arrival_doctrine(u)
 
 
-func _set_air_defence(u: Unit) -> void:
+func _set_arrival_doctrine(u: Unit) -> void:
+	var um := simulation.unit_manager
+	var initiative := options.air_initiative and not simulation.ai_plays_player
+	var arrays := options.auto_array and not simulation.ai_plays_player
+	if u.is_aircraft() and u.air_initiative != initiative:
+		um.issue_order(u, Order.set_air_initiative(initiative))
+	if u.auto_array != arrays and TowedArray.capable(u):
+		um.issue_order(u, Order.set_auto_array(arrays))
 	var automatic := not options.manual_missile_defence() or simulation.ai_plays_player
 	var pending_value := u.auto_air_defence
 	for pending: Dictionary in u.comms_pending:

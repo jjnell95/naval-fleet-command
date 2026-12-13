@@ -387,6 +387,7 @@ func _step(dt: float) -> void:
 		# The sides with no AI commander (the player's): their ships on Weapons Free answer hostile
 		# aircraft in their envelope. An AI side does this through its own controller.
 		if not ai_controllers.has(player_faction):
+			_crew_choices()
 			AirDefence.engage_hostile_aircraft(unit_manager, track_manager, weapon_manager, SimClock.sim_time, [player_faction])
 		TorpedoDefence.run_cycle(unit_manager, threat_manager, weapon_manager, SimClock.sim_time)
 		SubmarineInitiative.run_cycle(unit_manager, threat_manager)
@@ -407,6 +408,46 @@ func _step(dt: float) -> void:
 	Debug.time_add("sim/ai", Time.get_ticks_usec() - profile_at)
 	CommandTraining.tick(self)
 	mission_manager.tick(SimClock.sim_time)
+
+
+## The computer already manages its own aircraft and arrays. Player assistance
+## uses the same order path and saved cadence, without taking over navigation.
+func _crew_choices() -> void:
+	for u: Unit in unit_manager.units:
+		if not u.alive or u.faction != player_faction:
+			continue
+		if u.auto_array and not u.array_manual_hold and u.array_phase == TowedArray.Phase.STOWED:
+			if maxf(u.speed_kn, u.ordered_speed_kn) <= TowedArray.QUIET_SPEED_KN and TowedArray.rejection(u) == "":
+				var order := Order.asw_search()
+				order.origin = "crew"
+				unit_manager.issue_order(u, order)
+		if u.air_initiative and not u.initiative_paused and u.airborne():
+			_idle_aircraft(u)
+
+
+## Only idle flights. An existing task, a return or a commander's plot always
+## takes priority. A single action cannot send the aircraft on a pursuit.
+func _idle_aircraft(u: Unit) -> void:
+	if u.returning or u.tanking_on != null or u.evasion_remaining_s > 0.0 or u.roe == Unit.Roe.HOLD:
+		return
+	if u.has_route() or u.has_station() or u.in_formation() or u.station_identify_only or u.patrol_active:
+		return
+	if u.attack_track != null or u.investigation_track != null or u.plan_kept or u.weapons.is_empty():
+		return
+	if air_mission_manager.mission_for(u) != null or group_attack_manager.group_for(u) != null:
+		return
+	for track: Track in track_manager.tracks_for(u):
+		if track.identity != "HOSTILE" or track.status != Track.Status.ACTIVE or track.reported or track.is_bearing_only():
+			continue
+		if track.confirmed_destroyed or not track.visible_to(u) or weapon_manager.faction_commitment(u.faction, track) > 0:
+			continue
+		for spec: WeaponSpec in u.weapons_for_track(track):
+			if not weapon_manager.engagement_check(u, spec, track, SimClock.sim_time).ok:
+				continue
+			var order := Order.engage(track, spec.id, 1)
+			order.origin = "crew"
+			if unit_manager.issue_order(u, order):
+				return
 
 
 ## Whether an accumulator, emptied each time its step runs, has just passed half a second since.
