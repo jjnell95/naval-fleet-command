@@ -129,7 +129,7 @@ godot --headless --path . --script tests/run_tests.gd -- --only=test_attack.gd,t
 python3 tools/test_runner_self_check.py "$(command -v godot)"                         # the runner fails on a runtime error
 ```
 
-The runner discovers every `tests/test_*.gd` file in name order, so a new test file needs no registration. Each file extends `TestCase` (`tests/test_case.gd`) and each `test_*` method is a test. The runner resets the static world state (terrain, sea floor, weather, light, jammers) before each file, so a file starts from open ocean in daylight; within a file, a test that loads a coast or sets the environment should clear it again. An engine error during a test fails it. The full suite takes several minutes. It ends with `N tests, 0 failed`.
+Each run creates a private library under `user://test-run-…` and redirects the default log, saves and settings with it. Tests with their own overrides should restore the previous values when done. The runner discovers every `tests/test_*.gd` file in name order, so a new test file needs no registration. Each file extends `TestCase` (`tests/test_case.gd`) and each `test_*` method is a test. The runner resets the static world state (terrain, sea floor, weather, light, jammers) before each file, so a file starts from open ocean in daylight; within a file, a test that loads a coast or sets the environment should clear it again. An engine error during a test fails it. The full suite takes several minutes. It ends with `N tests, 0 failed`.
 
 ## Interface suites
 

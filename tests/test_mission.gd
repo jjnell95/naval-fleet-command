@@ -441,8 +441,12 @@ func test_the_desk_index_parses_shipped_missions_once_and_rereads_a_changed_cust
 
 
 func test_the_commander_log_lives_beside_the_mission_library_not_in_it() -> void:
+	var isolated := ScenarioIndex.root_override
+	# Exercise the name only. Do not read or write a player's log.
+	ScenarioIndex.root_override = ScenarioIndex.USER_ROOT
 	assert_eq(CommanderLog.path(), "user://commander_log.json", "in play, beside user://scenarios")
 	assert_true(not CommanderLog.path().begins_with(ScenarioIndex.USER_ROOT + "/"), "never inside the library the desk scans")
+	ScenarioIndex.root_override = isolated
 
 func test_every_shipped_scenario_is_playable() -> void:
 	var all := ScenarioIndex.list_all().filter(func(e: Dictionary) -> bool: return not e.custom)
@@ -486,3 +490,10 @@ func test_scenario_objectives_reference_real_callsigns() -> void:
 				assert_true(callsigns.has(str(c)), "%s: objective names ship '%s'" % [entry["id"], c])
 			if d.has("faction"):
 				assert_true(factions.has(str(d["faction"])), "%s: objective names faction '%s'" % [entry["id"], d["faction"]])
+
+
+func test_the_test_runner_never_uses_the_players_library() -> void:
+	assert_true(ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT)
+	assert_true(not ScenarioIndex.custom_path("custom_index_probe").begins_with("user://scenarios/"))
+	assert_true(SaveGame.root() != "user://saves")
+	assert_true(CommanderLog.path() != "user://commander_log.json")

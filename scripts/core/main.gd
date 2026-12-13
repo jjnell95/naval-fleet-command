@@ -511,8 +511,8 @@ func _objective_summary() -> String:
 
 ## Starts the mission at `path` behind its briefing, replacing the running engagement. False, with
 ## the engagement left exactly as it was, for a mission this build cannot play (see _refused).
-func start_scenario(path: String) -> bool:
-	if _refused(path):
+func start_scenario(path: String, document: Dictionary = {}) -> bool:
+	if _refused(path, document):
 		return false
 	_close_engagement_dialogs()
 	# A new operation (from the desk, a restart, the editor) is played under the player's own
@@ -523,7 +523,7 @@ func start_scenario(path: String) -> bool:
 	# A player's start draws the operation's events afresh. A driven run or a pinned --seed plays the
 	# scenario's own draw, even after a restored engagement brought its own variation with it.
 	simulation.variation_seed = randi() % 1000000 if _fresh_draws and simulation.seed_override < 0 else -1
-	if not simulation.load_scenario(path):
+	if not simulation.load_scenario(path, document):
 		push_error("Main: failed to load scenario %s" % path)
 		return false
 	_reset_command_screen()
@@ -539,11 +539,11 @@ func start_scenario(path: String) -> bool:
 ## places a platform since removed from the catalogue. The reason goes on the radio line and, when
 ## the desk is up, beside ACCEPT. Asked before anything is autosaved, closed or replaced, so a
 ## refusal leaves the running engagement and the screen in front of it as they were.
-func _refused(path: String) -> bool:
-	var why := ScenarioLoader.file_refusal(path)
+func _refused(path: String, document: Dictionary = {}) -> bool:
+	var why := ScenarioLoader.file_refusal(path) if document.is_empty() else ScenarioLoader.refusal(document)
 	if why == "":
 		return false
-	why += ". Open it in the editor to replace or delete that unit."
+	why += ". Open it in the editor to correct the unit or its fit."
 	radio.advise(why)
 	if _menu != null and _menu.visible:
 		_menu.show_refusal(why)
@@ -747,7 +747,7 @@ func load_engagement(path: String) -> String:
 	if not kept.is_empty() and _install_engagement(kept) == "":
 		return why + ". The running engagement was kept"
 	# Nothing to go back to: start the operation over rather than leave a half-built one.
-	start_scenario(simulation.scenario_path)
+	start_scenario(simulation.scenario_path, simulation.restart_document())
 	return why
 
 
@@ -938,8 +938,8 @@ func _request_restart() -> void:
 
 
 func restart_scenario() -> void:
-	start_scenario(simulation.scenario_path)
-	_show_briefing()
+	if start_scenario(simulation.scenario_path, simulation.restart_document()):
+		_show_briefing()
 
 
 ## The bottom strip holds a square regional map; the 3D view and the data display share the rest.

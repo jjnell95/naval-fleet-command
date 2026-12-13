@@ -657,7 +657,11 @@ static func validate(sc: Dictionary) -> String:
 	var plans_problem := _plans_problem(sc, names, units)
 	if plans_problem != "":
 		return plans_problem
-	return OperationDirector.event_problem(sc)
+	var events_problem := OperationDirector.event_problem(sc)
+	if events_problem != "":
+		return events_problem
+	# Include reserve stock and every possible reinforcement, even in a variant.
+	return ScenarioLoader.refusal(sc)
 
 
 ## A named task can count each unit only once. The roster includes scheduled arrivals.

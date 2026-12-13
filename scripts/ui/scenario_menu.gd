@@ -23,8 +23,8 @@ const INTRO_PATH := "res://data/scenarios/northern_passage.json"
 const CAMPAIGN_1990_ID := "northern_flank_1990"
 const CAMPAIGN_1990_TEXT := "NORTHERN FLANK 1990"
 ## Beside ACCEPT, and in the orders, for a mission that places a platform this build does not have.
-const REFUSED_REASON := "PLATFORM NOT IN THIS BUILD: USE EDIT COPY"
-const REFUSED_REMEDY := "Choose EDIT COPY, or open the mission in the editor, then replace or delete that unit and save."
+const REFUSED_REASON := "UNAVAILABLE EQUIPMENT · USE EDIT COPY"
+const REFUSED_REMEDY := "Choose EDIT COPY or open the mission in the editor. Correct the unit or its fit and save."
 
 var _list: RowList
 var _detail: RichTextLabel

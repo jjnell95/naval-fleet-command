@@ -34,6 +34,15 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	# The library, saves and log must be private even when no command-line
+	# options were supplied. Never reuse a directory from a previous crash.
+	var scratch := "user://test-run-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	# Load after autoloads register. ScenarioIndex depends on ScenarioLoader and Debug.
+	var index = load("res://scripts/simulation/scenario_index.gd")
+	var library := scratch.path_join("missions")
+	index.root_override = library
+	UserSettings.path = scratch.path_join("settings.cfg")
+	index.ensure_user_dir()
 	var errors = load("res://tests/test_error_log.gd").new()
 	OS.add_logger(errors)
 	# The simulation's running commentary would drown the PASS and FAIL lines. The autoload is
@@ -93,4 +102,10 @@ func _run() -> void:
 					print("      " + f)
 	print("---- %d tests, %d failed ----" % [total, failed])
 	OS.remove_logger(errors)
+	# The runner only owns this fresh directory. No recursion into user content.
+	for folder: String in [library, library + ".saves", scratch]:
+		if DirAccess.dir_exists_absolute(folder):
+			for file in DirAccess.get_files_at(folder):
+				DirAccess.remove_absolute(folder.path_join(file))
+			DirAccess.remove_absolute(folder)
 	quit(1 if failed > 0 else 0)

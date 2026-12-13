@@ -113,8 +113,8 @@ func _ready() -> void:
 	SimClock.tick.connect(_on_tick)
 
 
-func load_scenario(path: String) -> bool:
-	var loaded := ScenarioLoader.load_file(path)
+func load_scenario(path: String, document: Dictionary = {}) -> bool:
+	var loaded := ScenarioLoader.load_file(path) if document.is_empty() else document.duplicate(true)
 	if loaded.is_empty():
 		return false
 	# Refused before the running engagement is touched: a mission that names a platform this build
@@ -207,8 +207,16 @@ func _resolve_seed(sc: Dictionary) -> int:
 	return randi()
 
 
+## Prefer the author's latest saved mission. When the source is gone, the
+## original document inside the engagement still describes its opening state.
+func restart_document() -> Dictionary:
+	if scenario_path != "" and FileAccess.file_exists(ScenarioLoader.StagedFile.readable_path(scenario_path)):
+		return {}
+	return scenario
+
+
 func reload() -> bool:
-	return load_scenario(scenario_path) if scenario_path != "" else false
+	return load_scenario(scenario_path, restart_document()) if not scenario.is_empty() else false
 
 
 ## One controller per faction the player does not command. Each sees only its own picture.

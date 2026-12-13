@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Mission files and restarts, December 2026
+
+- A mission that names unknown equipment now tells you which entry needs attention. The check includes embarked aircraft, stock and alternate arrivals. An unavailable mission leaves the current game untouched.
+- After loading a saved engagement, Restart can use the copy inside the save if its source mission was removed. An available source still takes precedence.
+- Headless tests run with their own library, log, saves and settings.
+
 ## Opposed Battle Plans, December 2026
 
 - The two computer commanders in a generated battle now have a recognition brief and routes that bring the fleets together. They still need their own sightings. A class that either side might use in 1990 has no automatic allegiance.
