@@ -13,6 +13,9 @@ var options_label := "NORMAL"
 var options_tooltip := ""
 var _hint: Label
 var _refresh := 0.0
+var _icons := false
+var _pause_state := -1
+const ICON_THRESHOLD := 1200.0
 
 const KEYS := [
 	["missions", "Mission", "Operations desk [M]"],
@@ -27,7 +30,8 @@ const KEYS := [
 
 func _ready() -> void:
 	custom_minimum_size.y = 30.0
-	var face := UITheme.bevel(UITheme.JFC_GREY, false, 0.0)
+	var face := UITheme.bevel(Color("84909f"), false, 0.0)
+	face.face_top = Color("d6dfeb")
 	face.content_margin_left = 4.0
 	face.content_margin_right = 4.0
 	face.content_margin_top = 2.0
@@ -50,6 +54,14 @@ func _ready() -> void:
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.clip_text = true
 	_hint.add_theme_font_size_override("font_size", 13)
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var well := UITheme.bevel(Color("132439"), true, 0.0, Color("55657b"))
+	well.face_top = Color("0a1729")
+	well.content_margin_left = 8.0
+	well.content_margin_right = 6.0
+	_hint.add_theme_stylebox_override("normal", well)
+	_hint.add_theme_color_override("font_color", Color("d3ecff"))
+	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.add_child(_hint)
 	# The active preset, always in view: the rules this watch is being played under.
 	var chip := Button.new()
@@ -76,7 +88,28 @@ func _ready() -> void:
 	pause.pressed.connect(func() -> void: action_requested.emit("toggle_pause"))
 	row.add_child(pause)
 	buttons["toggle_pause"] = pause
+	var metal := UITheme.bevel(Color("abb9c8"), false, 0.0, Color("536379"))
+	metal.face_top = Color("e2e8ee")
+	metal.content_margin_left = 7
+	metal.content_margin_right = 7
+	metal.content_margin_top = 3
+	metal.content_margin_bottom = 3
+	for button: Button in buttons.values():
+		button.add_theme_stylebox_override("normal", metal)
+	resized.connect(_fit_icons)
+	_fit_icons()
 	refresh()
+
+
+## Keep every command in place on small displays and at higher UI scales.
+## The width threshold is independent of the hint and the current selection.
+func _fit_icons() -> void:
+	var wide := size.x >= ICON_THRESHOLD
+	if _icons == wide:
+		return
+	_icons = wide
+	for key: Array in KEYS:
+		buttons[key[0]].icon = UITheme.command_icon(key[0]) if _icons else null
 
 
 func _process(delta: float) -> void:
@@ -99,6 +132,9 @@ func refresh() -> void:
 	buttons["options_menu"].text = options_label
 	buttons["options_menu"].tooltip_text = "Gameplay options: choose Normal, Classic or single options.\n" + options_tooltip
 	buttons["open_defence"].disabled = map.selected.is_empty()
+	if int(SimClock.paused) != _pause_state:
+		_pause_state = int(SimClock.paused)
+		buttons["toggle_pause"].icon = UITheme.watch_light(SimClock.paused)
 	buttons["toggle_pause"].text = "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
 	if map.interaction_mode == TacticalMap.InteractionMode.PICK:
 		_hint.text = map._pick_prompt + " • right-click or Esc cancels"

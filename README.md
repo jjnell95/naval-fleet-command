@@ -6,6 +6,8 @@ It is in the tradition of the late-1990s fleet-command games. The art and code a
 
 ![North Cape in Classic, with the tactical chart above the regional map, 3D ship view and data display](docs/2026-12-11-classic-command.png)
 
+The main chart is north-up. The longer ticks along its edges are one scale bar apart, with five equal subdivisions. The upper-left compass shows the theatre and the sea state, wind and visibility supplied by the mission. **Ctrl+S** hides these instruments and the scale bar. The compact chart keeps just the bar and position readout. On charts with depth data, thin contours trace the seabed. The data panel shows a side view of a single selected friendly unit whenever it fits beside the text.
+
 Click a ship or positioned contact on the regional map to center its report on the chart. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
 
 ## Play
