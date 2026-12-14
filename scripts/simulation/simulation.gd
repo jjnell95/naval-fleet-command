@@ -189,10 +189,10 @@ func capture_snapshot() -> Dictionary:
 func restore_snapshot(snap: Variant) -> String:
 	if _in_tick:
 		return "Cannot load while the simulation is stepping"
-	var why := SimSnapshot.validate(snap)
-	if why != "":
-		return why
-	var data: Dictionary = SimSnapshot.migrate(snap)
+	var checked: SimSnapshot.Checked = snap if snap is SimSnapshot.Checked else SimSnapshot.Checked.new(snap)
+	if checked.error != "":
+		return checked.error
+	var data: Dictionary = SimSnapshot.migrate(checked.data)
 	SimClock.set_paused(true)
 	_install_scenario(data["scenario"].duplicate(true), str(data.get("scenario_path", "")))
 	mission_manager.configure(scenario)
