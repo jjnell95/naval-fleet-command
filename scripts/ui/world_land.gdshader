@@ -196,7 +196,7 @@ void fragment() {
 	float n1 = vnoise(local * 0.0021);
 	float n2 = vnoise(local * 0.017 + 17.0);
 	float n3 = vnoise(local * 0.09 + 3.0);
-	float mottle = (n1 - 0.5) * 0.06 + ((n2 - 0.5) * 0.07 + (n3 - 0.5) * 0.06) * fine;
+	float mottle = (n1 - 0.5) * 0.18 + ((n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.09) * fine;
 	vec3 col = mix(col_low, col_mid, smoothstep(mid_m * 0.4, mid_m * 1.6, h + (n1 - 0.5) * mid_m));
 	col = mix(col, col_high, smoothstep(high_m * 0.6, high_m * 1.5, h + (n2 - 0.5) * high_m * 0.4));
 	col = mix(col, col_rock, smoothstep(0.28, 0.55, slope + (n2 - 0.5) * 0.15));
@@ -217,7 +217,11 @@ void fragment() {
 	vec3 haze = mix(mix(backdrop, skyline, 0.58), backdrop, limit);
 	float through = exp(-v_dist * haze_density * 1.35) * (1.0 - limit);
 	ALBEDO = col * (0.91 - snow * 0.19) * through;
-	EMISSION = mix(haze, col * (0.27 + 0.52 * col) * ground_glow, through);
+	// Cool skylight keeps a low coast distinct from both the dark sea and
+	// a lit airfield in the foreground at dawn. The horizon stays in haze.
+	vec3 ambient = col * (0.27 + 0.52 * col) * ground_glow;
+	ambient += col * vec3(0.126, 0.157, 0.217) * (1.0 - smoothstep(0.09, 0.31, ground_glow));
+	EMISSION = mix(haze, ambient, through);
 	ROUGHNESS = 0.94 - snow * 0.12;
 	SPECULAR = 0.13 * through;
 	// Detail bumps for the near ground, so a hillside a mile off is not a smooth plastic sheet.

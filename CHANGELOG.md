@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Shore air stations, December 2026
+
+- Modern and Cold War airfields have distinct hangars, aprons, towers and service roads. Painted thresholds, worn paving and rows of lights make the runway easier to see as the sun sets.
+- The ground slopes away near the edge of a site. Large airfields no longer sit on a shelf extending hundreds of meters beyond the runway.
+
 ## Weather and visibility in the 3D view, December 2026
 
 - The coast, sky and water now meet in a common layer of haze from a ship or an aircraft. Distant lights fade without drawing bright rectangles.

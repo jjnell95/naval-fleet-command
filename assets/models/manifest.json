@@ -132,7 +132,7 @@
   {
     "id": "cw90_airfield",
     "kind": "platform",
-    "triangles": 1220
+    "triangles": 6336
   },
   {
     "id": "cw90_ak100",
@@ -1247,7 +1247,7 @@
   {
     "id": "shore_air_station",
     "kind": "platform",
-    "triangles": 1220
+    "triangles": 5792
   },
   {
     "id": "shtil1",

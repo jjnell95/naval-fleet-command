@@ -95,10 +95,13 @@ static func ring() -> ArrayMesh:
 
 ## A unit square platform, top face at y = 0 spanning -0.5..0.5, whose sides slope out and down to
 ## y = -1 like the batters of a cut-and-fill site. Scaled to a footprint and a depth where used.
-static func plinth() -> ArrayMesh:
-	const FLARE := 0.62  # how far out each side reaches at the bottom, beyond the top's half-width
+## Keep a natural slope on longer sites. A fixed percentage around an airfield
+## added hundreds of metres of empty ground at each end of the runway.
+static func plinth(span_m: Vector2) -> ArrayMesh:
+	var x := 0.5 + minf(0.12, 30.0 / maxf(span_m.x, 1.0))
+	var z := 0.5 + minf(0.12, 30.0 / maxf(span_m.y, 1.0))
 	var top := [Vector3(-0.5, 0.0, -0.5), Vector3(0.5, 0.0, -0.5), Vector3(0.5, 0.0, 0.5), Vector3(-0.5, 0.0, 0.5)]
-	var bottom := [Vector3(-FLARE, -1.0, -FLARE), Vector3(FLARE, -1.0, -FLARE), Vector3(FLARE, -1.0, FLARE), Vector3(-FLARE, -1.0, FLARE)]
+	var bottom := [Vector3(-x, -1.0, -z), Vector3(x, -1.0, -z), Vector3(x, -1.0, z), Vector3(-x, -1.0, z)]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_quad(st, top[0], top[1], top[2], top[3])

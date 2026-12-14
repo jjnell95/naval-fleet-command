@@ -111,7 +111,6 @@ var _wind := Vector2.RIGHT
 var _wind2 := Vector2(0.8, 0.6)
 var _visibility_nm := WorldPresentation.DEFAULT_VISIBILITY_NM
 var _ring_mesh: ArrayMesh
-var _plinth_mesh: ArrayMesh
 var _disc_mesh: PlaneMesh
 var _disc_material: StandardMaterial3D
 var _materials: Dictionary = {}
@@ -206,7 +205,6 @@ func build() -> void:
 	effects = WorldEffects.new()
 	add_child(effects)
 	_ring_mesh = WorldMeshes.ring()
-	_plinth_mesh = WorldMeshes.plinth()
 	_bow_mesh = PlaneMesh.new()
 	_bow_mesh.size = Vector2.ONE
 	_bow_mesh.subdivide_width = 23
@@ -678,12 +676,16 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 	if domain == "land" and root.get_node_or_null("Plinth") == null:
 		var plinth := MeshInstance3D.new()
 		plinth.name = "Plinth"
-		plinth.mesh = _plinth_mesh
-		plinth.material_override = WorldMaterials.material_for("earth", "")
 		var scale := WorldPresentation.model_scale(float(e["length_m"]))
+		var span := Vector2(bounds.size.x, bounds.size.z) * scale
+		span += (span * 0.02).min(Vector2(4.0, 4.0))
+		plinth.mesh = WorldMeshes.plinth(span)
+		var site := DataDB.platform(rec["model_id"])
+		var airfield := site != null and site.flight_facility() == "airfield"
+		plinth.material_override = WorldMaterials.material_for("field_turf" if airfield else "earth", "")
 		# Just under the model's lowest face, so a pad modelled as a single sheet does not flicker.
 		plinth.position = Vector3(bounds.get_center().x, bounds.position.y - 0.05 / scale, bounds.get_center().z)
-		plinth.scale = Vector3(bounds.size.x * 1.02, PLINTH_DEPTH_M / scale, bounds.size.z * 1.02)
+		plinth.scale = Vector3(span.x, PLINTH_DEPTH_M, span.y) / scale
 		root.add_child(plinth)
 	if domain == "air" and not root.has_meta("propellers"):
 		root.rotation_order = EULER_ORDER_YZX

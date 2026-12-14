@@ -30,6 +30,18 @@ godot --headless --path . --editor --import --quit
 
 The pipeline was verified with Blender 5.2.1 and Godot 4.7.2. `ModelStage` uses a single visible SubViewport, simple studio lighting and a low-resolution procedural reflection sky. It stops viewport updates when hidden. Lists use thumbnails instead of loading all full-resolution portraits. The largest current model is under 24,000 triangles; the asset test limits each model to 20 material surfaces.
 
+## Shore air stations
+
+`tools/art/build_airfields.py` builds two fictional, reusable layouts for the modern and Cold War rosters. They share a runway footprint and differ in their buildings and aprons. Neither models a particular installation. Lights and paint are part of the model. The live view adds pavement wear and fades the lights in daylight. Terrain under each site is fitted by the viewer at runtime.
+
+```sh
+models="shore_air_station cw90_airfield"
+python3 tools/art/build_models.py $models
+godot --headless --path . --import --quit
+xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- $models
+godot --headless --path . --import --quit
+```
+
 ## Pacific Lifeline
 
 The two submarine classes and five surface ships in `tools/art/build_lifeline_ships.py` include distinct underwater silhouettes, a twin-hull fast transport and a sea base with a raised flight deck. The seven airframes are in `tools/art/build_lifeline_air.py`. Each Osprey wingtip uses two pivots with a shared origin. The pod tilts as the aircraft accelerates and the rotor turns about the tilted axis. The viewer and the recognition cards use the parked pose.

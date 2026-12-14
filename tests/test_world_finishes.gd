@@ -79,3 +79,27 @@ func test_reopening_the_view_reuses_only_the_shared_sea_geometry() -> void:
 	var second := WorldMeshes.ocean()
 	assert_true(first == second, "same disc on every ocean, all weather and motion come from the instance")
 	assert_true(first.surface_get_material(0) == null)
+
+
+func test_the_graded_airfield_verge_ends_near_the_runway() -> void:
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	for id: String in ["shore_air_station", "cw90_airfield"]:
+		var u := Unit.new()
+		u.spec = DataDB.platform(id)
+		u.faction = "BLUE"
+		u.health = u.spec.health
+		var entry := WorldPresentation.own_entry(u)
+		scene.update(0.0, [entry], entry.key)
+		var rec: Dictionary = scene._records[entry.key]
+		var root: Node3D = rec.root
+		var earth := root.get_node("Plinth") as MeshInstance3D
+		var footprint := (earth.transform * earth.get_aabb()).size
+		var shoulder: Vector3 = (footprint - rec.bounds.size) * root.scale * 0.5
+		assert_true(shoulder.x > 0.0 and shoulder.x < 60.0 and shoulder.z > 0.0 and shoulder.z < 60.0,
+				"%s overhang in metres %s" % [id, shoulder])
+		var edge := WorldMaterials.material_for("runway_lights", "")
+		assert_true(edge != null and edge.get_shader_parameter("finish") == WorldMaterials.Finish.FIELD_LIGHT)
+		scene.update(0.0, [], "")
+	scene.free()

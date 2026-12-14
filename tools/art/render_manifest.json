@@ -21,6 +21,11 @@
  "cw90_agm84": {
   "kind": "weapon"
  },
+ "cw90_airfield": {
+  "kind": "platform",
+  "domain": "land",
+  "recognition_revision": "2026-12-14"
+ },
  "cw90_e2c": {
   "kind": "platform",
   "domain": "air",
@@ -280,6 +285,11 @@
   "kind": "platform",
   "domain": "surface",
   "waterline_y": -0.9279
+ },
+ "shore_air_station": {
+  "kind": "platform",
+  "domain": "land",
+  "recognition_revision": "2026-12-14"
  },
  "sm39_exocet": {
   "kind": "weapon"
