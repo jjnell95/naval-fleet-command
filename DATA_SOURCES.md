@@ -8,6 +8,19 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Pacific Lifeline catalogue
+
+The catalogue uses public U.S. class and aircraft names. The art is original. The game does not represent any specific vessel's current configuration or location.
+
+| Group | Names | Representation in the game |
+| --- | --- | --- |
+| Navy submarines | Ohio, Seawolf | Patrol and transit pieces with original underwater models and a shared, simplified movement profile |
+| Navy and Military Sealift Command | Blue Ridge, Lewis B. Puller, Spearhead, Lewis and Clark, John Lewis | Command, aviation, cargo and transport support with playable deck capacity |
+| Naval aviation | C-40A Clipper, CMV-22B Osprey | Shore and shipboard transport |
+| Air Force | C-5M Super Galaxy, C-17A Globemaster III, C-130J-30 Super Hercules, KC-46A Pegasus, KC-135R Stratotanker | Shore-based airlift and tankers with finite fuel |
+
+All 14 additions are unarmed in the game. Movement, scale, capacity and cycle times are gameplay estimates. The ship names in a scenario represent an imagined assignment.
+
 ## Support ships and transports
 
 San Antonio’s twin enclosed masts and aft flight deck represent the early ships of the class. Mercy’s tanker hull, white paint and hospital markings follow the Navy’s photographs. [San Antonio-class transport docks](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2222713/amphibious-transport-dock-lpd/) · [USNS Mercy](https://www.msc.usff.navy.mil/ships/mercy/)

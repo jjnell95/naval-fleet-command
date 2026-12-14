@@ -2,8 +2,8 @@ class_name CampaignBook
 extends RefCounted
 ## The campaigns: shipped operations taken in order, each opened by winning the one before it
 ## well enough. The commander's log is the only state, so a campaign needs no save file and an
-## operation won from the Operations shelf counts here too. Nothing carries between operations:
-## each is a different force in a different sea, so the gate is the whole linkage.
+## operation won from the Operations shelf counts here too. CampaignForce handles the
+## separate, optional record of returning ships.
 
 const PATH := "res://data/campaigns.json"
 

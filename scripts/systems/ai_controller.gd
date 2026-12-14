@@ -261,6 +261,10 @@ func _update_unit(u: Unit, now: float) -> void:
 
 	_note_torpedo_datum(u, b, now)
 	_manage_battery(u, all_hostiles, all_unknowns)
+	if u.spec.aircraft_capacity > 0 and air_mission_manager != null:
+		if u.airlift_to != "":
+			_dispatch_airlift(u)
+		_restock_empty_aircraft(u)
 	# A plan member does its part of the plan; everything else, and every unit of a side without
 	# a plan, decides exactly as it always has.
 	var task: Dictionary = _plan_task(u) if not plans.is_empty() else {}
@@ -294,6 +298,38 @@ func _update_unit(u: Unit, now: float) -> void:
 		_act(u, b, hostiles, unknowns, inbound, now)
 	else:
 		_act_plan(u, b, hostiles, unknowns, inbound, now, task)
+
+
+## Only a base given an explicit destination can commit a transport.
+## Recheck each cycle so a closed or occupied deck can become available later.
+func _dispatch_airlift(base: Unit) -> void:
+	for destination in unit_manager.units:
+		if destination.callsign != base.airlift_to or destination.faction != base.faction or not destination.alive:
+			continue
+		for a in base.stowed_aircraft():
+			if a.airlift_cargo > 0 and Airlift.preview(base, a.spec.id, destination, air_mission_manager).reason == "":
+				unit_manager.issue_order(base, Order.airlift(a.spec.id, destination))
+				return
+		return
+
+
+## A diversion or a shortage can leave a ready aircraft empty. Once stock
+## is available, try Standard first and then affordable roles in menu order.
+## Respect deck order, reservations and time just as for a player command.
+func _restock_empty_aircraft(base: Unit) -> void:
+	var seen := {}
+	for a in base.stowed_aircraft():
+		if seen.has(a.spec.id):
+			continue
+		seen[a.spec.id] = true
+		if a.sortie_loadout.is_empty() or a.magazines.values().any(func(n: int) -> bool: return n > 0):
+			continue
+		if not SortieFit.original(a).keys().any(func(id: String) -> bool: return int(base.aviation_stores.get(id, 0)) > 0):
+			continue
+		for role: String in SortieFit.ROLES:
+			if SortieFit.preview(base, a.spec.id, 1, role, air_mission_manager).reason == "":
+				unit_manager.issue_order(base, Order.prepare_aircraft(a.spec.id, 1, role))
+				return
 
 
 ## What a deck puts up, and when. Four separate reasons, in the order a duty officer would work

@@ -149,6 +149,15 @@ func reset() -> void:
 	_mesh.visible = false
 
 
+## Match the sea and sky at the edge of the chart, including the view from high above.
+func set_atmosphere(skyline: Color, glow: Color, sun_dir: Vector3, haze: float, water: Color) -> void:
+	_material.set_shader_parameter("skyline_color", skyline)
+	_material.set_shader_parameter("skyline_glow", glow)
+	_material.set_shader_parameter("sun_dir", sun_dir)
+	_material.set_shader_parameter("haze_density", haze)
+	_material.set_shader_parameter("rim_water", water)
+
+
 ## Dims the ground's own glow with the light.
 func set_daylight(daylight: float) -> void:
 	if _material != null:

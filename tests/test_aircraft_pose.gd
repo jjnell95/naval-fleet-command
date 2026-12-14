@@ -162,3 +162,43 @@ func test_recovery_uses_the_displayed_own_deck_height_without_changing_altitude(
 		assert_true(bottom >= (deck.global_transform * deck.get_aabb()).end.y - 0.5, "the aircraft clears the flight deck")
 		assert_eq(u.altitude_m, 0.5)
 	scene.free()
+
+
+func test_tiltrotor_converts_from_hover_to_cruise_and_back_on_recovery() -> void:
+	var scene := _scene()
+	var u := _aircraft("usn_cmv22b")
+	u.speed_kn = 0.0
+	var rec := _show(scene, u, 0.0)
+	var root: Node3D = rec.root
+	var rotors: Array = root.get_meta("tilt_rotors", [])
+	var pods: Array = root.get_meta("tilt_pods", [])
+	assert_eq(rotors.size(), 2, "both wingtip rotors present")
+	assert_eq(pods.size(), 2, "both nacelles present")
+	assert_true(not root.has_meta("rotor_disc"), "no helicopter disc above the cabin")
+	if rotors.size() == 2 and pods.size() == 2:
+		for rotor: Node3D in rotors:
+			assert_near(rotor.basis.x.y, 1.0, 0.001, "hover")
+			assert_true(rotor.get_node("Sweep").visible)
+		u.speed_kn = u.spec.cruise_speed_kn
+		_show(scene, u, 1.0)
+		assert_true(pods[0].basis.x.y > 0 and pods[0].basis.x.y < 1, "nacelles move gradually")
+		_show(scene, u, 6.0)
+		assert_near(rotors[0].basis.x.x, 1.0, 0.001, "cruise")
+		assert_near(rotors[0].basis.y.z, -rotors[1].basis.y.z, 0.001, "opposite rotation")
+		scene.paused = true
+		var stopped: Basis = rotors[0].basis
+		_show(scene, u, 6.0)
+		assert_eq(rotors[0].basis, stopped)
+		scene.paused = false
+		u.flight_state = Unit.FlightState.RECOVERING
+		_show(scene, u, 11.0)
+		assert_near(rotors[0].basis.x.y, 1.0, 0.001)
+		assert_near(pods[1].basis.x.y, 1.0, 0.001)
+		var mark := WorldPresentation.own_entry(u)
+		mark["unit"] = null
+		mark["kind"] = "plotted"
+		scene.update(0.01, [mark], mark.key)
+		assert_true(not rotors[0].get_node("Sweep").visible)
+		assert_eq(rotors[1].basis, Basis.IDENTITY)
+		assert_eq(pods[0].basis, Basis.IDENTITY)
+	scene.free()

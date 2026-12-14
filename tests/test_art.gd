@@ -142,3 +142,22 @@ func test_seahawk_and_tu142_cockpit_glazing_spans_both_sides_forward() -> void:
 		assert_true(glass.end.x > 3.0 and glass.position.z < 0.0 and glass.end.z > 0.0,
 				"%s has a glazed forward cockpit across both sides of the normalized model" % id)
 		model.free()
+
+
+func test_the_two_air_station_models_keep_an_open_lit_strip_and_a_separate_apron() -> void:
+	for id: String in ["shore_air_station", "cw90_airfield"]:
+		var model := (load("res://assets/models/%s.glb" % id) as PackedScene).instantiate()
+		var runway := _material_bounds(model, "asphalt")
+		var edges := _material_bounds(model, "runway_lights")
+		var taxi := _material_bounds(model, "taxi_lights")
+		var roof := _material_bounds(model, "hangar_cladding")
+		var tower := _material_bounds(model, "tower_glass")
+		var paint := _material_bounds(model, "marking_white")
+		assert_true(runway.size.x > 8.0 and runway.size.z < 0.45, id + " runway spans most of the site")
+		assert_true(paint.size.x > 7.5 and paint.position.y > runway.end.y, id + " paint clears the runway")
+		assert_true(edges.size.x > 8.0 and edges.position.z < runway.position.z and edges.end.z > runway.end.z,
+				id + " lights sit beyond both edges")
+		assert_true(taxi.size.x > 5.0 and taxi.end.z < runway.position.z, id + " blue lights lead to parking")
+		assert_true(roof.size.x > 1.0 and roof.end.z < runway.position.z and tower.position.y > roof.end.y,
+				id + " the tower overlooks hangars clear of the runway")
+		model.free()

@@ -318,6 +318,11 @@ func test_generator_uses_the_whole_shared_budget_and_rejects_overflow() -> void:
 		var scenario := ScenarioWorkshop.generate(recipe)
 		assert_eq(scenario.units.size(), 300)
 		assert_eq(ScenarioWorkshop.validate(scenario), "")
+		recipe.blue_ships += 700
+		assert_eq(ScenarioWorkshop.recipe_unit_count(recipe), 1000)
+		scenario = ScenarioWorkshop.generate(recipe)
+		assert_eq(scenario.units.size(), 1000)
+		assert_eq(ScenarioWorkshop.validate(scenario), "")
 		recipe.red_ships += 1
 		assert_true(ScenarioWorkshop.generate(recipe).is_empty())
 
@@ -939,7 +944,7 @@ func test_bulk_placement_counts_waves_reserves_names_and_has_one_undo() -> void:
 		assert_true(not names.has(unit.callsign), "the batch reserves names across units and authored waves")
 		names[unit.callsign] = true
 	var complete := editor.scenario.duplicate(true)
-	assert_eq(editor.validate(), "", "the inclusive 300-row limit permits this mission")
+	assert_eq(editor.validate(), "", "the inclusive 1000-row limit permits this mission")
 	editor._place_count.value = 1
 	editor.duplicate_selected()
 	assert_eq(editor.scenario, complete)

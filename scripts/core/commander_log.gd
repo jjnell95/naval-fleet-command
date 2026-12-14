@@ -44,6 +44,8 @@ static func load_all() -> Dictionary:
 			"last_percent": clampi(_number(entry.get("last_percent"), 0), 0, 100),
 			"last_result": str(entry.get("last_result", "")),
 		}
+		if entry.get("campaign_force") is Dictionary:
+			out[str(key)]["campaign_force"] = CampaignForce.clean(entry.campaign_force)
 	return out
 
 
@@ -60,7 +62,7 @@ static func best(scenario_id: String) -> Dictionary:
 ## Records a finished operation. A victory outranks any defeat; among equal results the higher
 ## effectiveness is the best. Returns the stored entry with "improved" set when this attempt
 ## became the best.
-static func record(scenario_id: String, result: String, percent: int, date: String) -> Dictionary:
+static func record(scenario_id: String, result: String, percent: int, date: String, fleet: Variant = null) -> Dictionary:
 	if scenario_id == "":
 		return {}
 	var all := load_all()
@@ -73,10 +75,16 @@ static func record(scenario_id: String, result: String, percent: int, date: Stri
 	entry["attempts"] = int(entry.get("attempts", 0)) + 1
 	entry["last_percent"] = percent
 	entry["last_result"] = result
+	# The last qualifying campaign run determines the roster independently
+	# of the best score. A fresh start on Operations leaves it alone.
+	if fleet is Dictionary:
+		entry["campaign_force"] = CampaignForce.clean(fleet)
 	all[scenario_id] = entry
 	_save(all)
 	var out := entry.duplicate()
 	out["improved"] = improved
+	if fleet is Dictionary and not fleet.is_empty():
+		out["carry_note"] = CampaignForce.summary(entry.campaign_force)
 	return out
 
 

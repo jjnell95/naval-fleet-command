@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Bumped when the pass changes. A file already at or past it is left alone, so running this module
 # on its own only re-encodes the shipped files; regenerate through the five builders.
 REVISION = 30
+LIFELINE = {'lifeline_01_marianas', 'lifeline_02_crossdeck'}
 # Each operation has a distinct command problem: one 2027 operation per chart region and three
 # 1990 operations. M35 cut the overlapping missions; the two exercises stay on the Training shelf.
 PLANS = {
@@ -201,6 +202,7 @@ def _convoy(d):
              message='Coastal radar: a second surface contact near {pos}, accuracy about 6 nm, closing the convoy route '
                      'from the north-east. Classify it before engaging.'),
         dict(id='handover_moved', chance=0.5, when=reach([cargo], [-1.2, -0.8], 5),
+             ai=[dict(units=[cargo], patrol_nm=[new_box])],
              objectives=dict(update={'handover': dict(center_nm=new_box, text='North Star reached the new handover box'),
                                      'handover_handover': dict(center_nm=new_box)}),
              message='TASKING UPDATE: the Norwegian escort group is delayed. The handover box moves about 8 nm north-west, '
@@ -382,6 +384,7 @@ def _tartus(d):
         # Whether and when Akrotiri fixes the battery is drawn; it needs the battery to have radiated.
         dict(id='bastion_located', chance=0.65, at_s_window=[600, 2400], when=dict(type='emitting', callsigns=[battery]),
              intel=[report(battery, 4, 'Akrotiri ELINT')],
+             ai=[dict(units=[mistral], patrol_nm=[moved])],
              objectives=dict(update={'holding_box': dict(center_nm=moved, text='Mistral reached the moved holding box'),
                                      'holding_box_handover': dict(center_nm=moved)}),
              message='TASKING UPDATE: ELINT has the Bastion battery radiating near {pos}, accuracy about 4 nm. Mistral\'s '
@@ -642,6 +645,11 @@ def enhance(d):
         return d
     sid = d['id']
     d['operation_revision'] = REVISION
+    if sid in LIFELINE:
+        # The relay builder supplies its own exercise teams, time trials and tasks.
+        _check_geometry(d)
+        unique_wing_callsigns(d)
+        return d
     d['collection'] = 'operations' if sid in PLANS else 'exercises'
     if sid not in PLANS:
         return d
@@ -739,6 +747,6 @@ if __name__ == '__main__':
         d = json.loads(path.read_text())
         enhance(d)
         path.write_text(json.dumps(d, indent=2, ensure_ascii=False)+'\n')
-    ops = sum(path.stem in PLANS for path in (ROOT/'data/scenarios').glob('*.json'))
+    ops = sum(path.stem in PLANS or path.stem in LIFELINE for path in (ROOT/'data/scenarios').glob('*.json'))
     total = len(list((ROOT/'data/scenarios').glob('*.json')))
     print(f'Updated {ops} operations; retained {total - ops} exercises.')

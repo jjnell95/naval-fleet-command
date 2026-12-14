@@ -109,14 +109,17 @@ func _generate_large_fleet(editor: ScenarioEditor) -> bool:
 	for side: String in ["Blue", "Red"]:
 		for category: String in ["Subs", "Carriers"]:
 			(popup.find_child(side + category, true, false) as SpinBox).value = 0
-	blue.value = 151
-	red.value = 150
-	checks["over-capacity recipe disables Generate and explains how far over"] = generate.disabled and total.text.contains("301 / 300") and total.text.contains("by 1")
+	blue.value = 501
+	red.value = 500
+	checks["over-capacity recipe disables Generate and explains how far over"] = generate.disabled and total.text.contains("1001 / 1000") and total.text.contains("by 1")
+	blue.value = 500
+	checks["exactly 1000 authored hulls fit"] = not generate.disabled and total.text.contains("1000 / 1000")
 	blue.value = 150
-	checks["exactly 300 authored hulls fit"] = not generate.disabled and total.text.contains("300 / 300")
+	red.value = 150
+	checks["exactly 300 authored hulls fit"] = not generate.disabled and total.text.contains("300 / 1000")
 	blue.value = 147
 	red.value = 115
-	checks["large recipe is available to generate"] = not generate.disabled and total.text.contains("262 / 300")
+	checks["large recipe is available to generate"] = not generate.disabled and total.text.contains("262 / 1000")
 	await _shot("large-fleet-builder")
 	var start := Time.get_ticks_msec()
 	await _window_click(popup, generate.get_global_rect().get_center())
@@ -301,7 +304,7 @@ func _play_harbor_watch() -> void:
 		await _chart_click(medical.center, MOUSE_BUTTON_RIGHT)
 	checks["a chart order sends Mercy to Medical Anchorage"] = medical != null and mercy.has_route() and mercy.waypoints[-1].distance_to(medical.center) < 0.1
 	var launch_start := SimClock.sim_time
-	for second in ceili(survey.spec.launch_time_s) + 5:
+	for second in ceili(survey.state_timer_s) + 5:
 		if survey.flight_state != Unit.FlightState.LAUNCHING: break
 		SimClock.advance(1.0)
 	facts["survey_launch_seconds"] = SimClock.sim_time - launch_start
@@ -935,5 +938,9 @@ func _finish() -> void:
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()
 	print("[Fleet Command] %d checks, %d failed" % [checks.size(), failures])
+	# A cue may still be mixing when the last check completes. Release the
+	# audio players while the audio server is still running.
+	if SoundFx.enabled:
+		SoundFx.toggle()
 	OS.remove_logger(errors)
 	tree.quit(1 if failures else 0)

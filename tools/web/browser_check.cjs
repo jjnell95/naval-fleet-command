@@ -43,6 +43,9 @@ function findChromium() {
 const executablePath = process.env.CHROMIUM || findChromium();
 const browser = await chromium.launch({ executablePath, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+// A large WebGL screenshot can take longer than the Playwright default on a
+// machine rendering in software. Keep the same bound as the engine startup.
+page.setDefaultTimeout(180000);
 const report = { url, errors: [], console_errors: [], console_warnings: 0, started: false, screenshots: [] };
 page.on('pageerror', e => report.errors.push(String(e)));
 page.on('requestfailed', r => report.console_errors.push('request failed: ' + r.url()));
@@ -72,30 +75,62 @@ const desk = path.join(out, 'browser-desk.png');
 await page.screenshot({ path: desk });
 report.screenshots.push(desk);
 if (report.started) {
-  await playAndSave(page, report, out);
+  try {
+    await playAndSave(page, report, out);
+  } catch (error) {
+    report.errors.push(error.message);
+    await shot(page, report, out, 'browser-failure.png').catch(() => {});
+  }
 }
 fs.writeFileSync(path.join(out, 'browser-check.json'), JSON.stringify(report, null, 2) + '\n');
 console.log(JSON.stringify(report, null, 2));
 await browser.close();
 server.close();
-const saved = report.save && report.save.after_reload.length > 0 && report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
+const saved = report.save && report.save.after_save.length > 0 &&
+  report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
+  report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
 process.exit(report.started && saved && report.errors.length === 0 ? 0 : 1);
 })();
 
 // Godot's web build keeps user:// in Emscripten's IDBFS: an IndexedDB database named after the
 // mount point, one record per file keyed by its full path.
 async function savedFiles(page, all = false) {
-  return page.evaluate((all) => new Promise(resolve => {
+  return page.evaluate((all) => new Promise((resolve, reject) => {
     const open = indexedDB.open('/userfs');
-    open.onerror = () => resolve([]);
+    open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      if (!db.objectStoreNames.contains('FILE_DATA')) { resolve([]); return; }
+      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve([]); return; }
       const keys = db.transaction('FILE_DATA').objectStore('FILE_DATA').getAllKeys();
+      db.close();
       keys.onsuccess = () => resolve(keys.result.map(String).filter(k => all ? k.includes('/saves') : k.endsWith('.nfcsave')));
-      keys.onerror = () => resolve([]);
+      keys.onerror = () => reject(keys.error);
     };
   }), all);
+}
+
+// A fixed delay may elapse before the input and layout passes on software
+// WebGL. Wait for actual frames before sending input to a newly opened panel.
+async function frames(page) {
+  await page.evaluate(() => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('No rendered frames within 180 seconds')), 180000);
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      clearTimeout(timeout);
+      resolve();
+    })));
+  }));
+}
+
+// The file-system sync is asynchronous. A reload before it finishes will
+// discard the change, however long the previous draw happened to take.
+async function waitForSaveState(page, present) {
+  const until = Date.now() + 60000;
+  do {
+    const files = await savedFiles(page);
+    if (Boolean(files.length) === present) return files;
+    await page.waitForTimeout(250);
+  } while (Date.now() < until);
+  throw new Error('Browser storage did not reflect the ' + (present ? 'save' : 'deletion') + ' in 60 seconds');
 }
 
 async function shot(page, report, out, name) {
@@ -127,14 +162,13 @@ async function playAndSave(page, report, out) {
   // frames on both sides of the transition, including on software WebGL.
   for (let i = 0; i < 2; i++) {
     await page.keyboard.press('F10');
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())))));
+    await frames(page);
     if (i === 0) await shot(page, report, out, 'browser-observer.png');
   }
   await page.keyboard.press('Control+Shift+S');
   // The engine syncs IDBFS shortly after a file closes.
-  await page.waitForTimeout(4000);
-  report.save.after_save = await savedFiles(page);
+  await frames(page);
+  report.save.after_save = await waitForSaveState(page, true);
   await page.reload();
   try {
     await waitForEngine(page);
@@ -158,16 +192,16 @@ async function playAndSave(page, report, out) {
   report.save.loaded = Buffer.compare(before, after) !== 0;
   // Delete it from the list and reload: a deletion has to reach the browser's storage too.
   await page.keyboard.press('Control+Shift+O');
-  await page.waitForTimeout(2500);
+  await frames(page);
   // The dialog is a fixed 760 x 470 panel centred in the 1600 x 900 page; DELETE is its third button.
   await page.mouse.click(728, 655);
-  await page.waitForTimeout(1500);
+  await frames(page);
   await shot(page, report, out, 'browser-delete-question.png');
   // The game asks before a save is thrown away, with KEEP IT focused; the question's DELETE is
   // the right-hand of its two buttons.
   await page.mouse.click(960, 506);
-  // The engine writes its file system back to IndexedDB a few seconds after a change, not at once.
-  await page.waitForTimeout(10000);
+  await frames(page);
+  await waitForSaveState(page, false);
   await shot(page, report, out, 'browser-deleted.png');
   report.save.storage_after_delete = await savedFiles(page, true);
   await page.reload();

@@ -34,12 +34,14 @@ const CLASSIC_SCALES: Array[float] = [1.0, 2.0, 4.0, 8.0]
 const CLASSIC_CEILING: float = CLASSIC_SCALES[-1]
 ## The single options, in menu order; "" is a separator. Shared by the desk's OPTIONS menu, the
 ## chip's menu and the CDS Gameplay submenu; option_text and option_tooltip give their words.
-const OPTION_KEYS := ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "", "voice", "ambient"]
+const OPTION_KEYS := ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array", "", "voice", "ambient"]
 
 var time_scales: Array[float] = NORMAL_SCALES.duplicate()
 var missile_defence := DEFENCE_AUTO
 var engage_on_hostile_id := false
 var submarine_comms := false
+var air_initiative := false
+var auto_array := false
 var voice := false
 var ambient := true
 
@@ -88,6 +90,10 @@ static func option_text(key: String) -> String:
 			return "Auto-attack after investigation"
 		"submarine_comms":
 			return "Submarine communication windows"
+		"air_initiative":
+			return "Aircraft initiative"
+		"auto_array":
+			return "Automatic towed arrays"
 		"voice":
 			return "Crew voice"
 		"ambient":
@@ -106,6 +112,10 @@ static func option_tooltip(key: String) -> String:
 			return "Optional convenience rule: ships and aircraft attack a hostile after investigating it, within their rules of engagement. Off in Classic. Reconnaissance never fires."
 		"submarine_comms":
 			return "Full orders and reports wait until 150 ft / 46 m or shallower (Classic gameplay abstraction). Submarines continue their tasks and check in on schedule."
+		"air_initiative":
+			return "Idle airborne aircraft may act on a confirmed hostile on their own plot. Your orders, missions and return flights take priority. Cancel fire pauses initiative for that sortie."
+		"auto_array":
+			return "The crew handles the array at low speed. Recover manually to keep it stowed until you restart the search or re-enable this option."
 		"voice":
 			return "Short crew reports over the radio."
 		"ambient":
@@ -124,6 +134,10 @@ func option_on(key: String) -> bool:
 			return engage_on_hostile_id
 		"submarine_comms":
 			return submarine_comms
+		"air_initiative":
+			return air_initiative
+		"auto_array":
+			return auto_array
 		"voice":
 			return voice
 		"ambient":
@@ -143,6 +157,10 @@ func toggled(key: String) -> GameOptions:
 			o.engage_on_hostile_id = not engage_on_hostile_id
 		"submarine_comms":
 			o.submarine_comms = not submarine_comms
+		"air_initiative":
+			o.air_initiative = not air_initiative
+		"auto_array":
+			o.auto_array = not auto_array
 		"voice":
 			o.voice = not voice
 		"ambient":
@@ -152,6 +170,8 @@ func toggled(key: String) -> GameOptions:
 
 ## NORMAL, CLASSIC or CUSTOM, from the values.
 func preset() -> String:
+	if air_initiative or auto_array:
+		return CUSTOM
 	var rules_normal := _same_scales(time_scales, NORMAL_SCALES) and missile_defence == DEFENCE_AUTO and not engage_on_hostile_id and not submarine_comms
 	if rules_normal:
 		return NORMAL
@@ -183,10 +203,22 @@ func label() -> String:
 func summary() -> String:
 	var parts := PackedStringArray()
 	parts.append("%s ceiling" % _times(ceiling()))
-	parts.append("manual missile defence" if manual_missile_defence() else "automatic missile defence")
-	parts.append("auto-attack after investigation" if engage_on_hostile_id else "attack on orders")
-	if submarine_comms:
-		parts.append("submarine communication windows")
+	if air_initiative or auto_array:
+		# Leave room for every active rule on the two-line compact desk.
+		parts.append("manual defence" if manual_missile_defence() else "auto defence")
+		if engage_on_hostile_id:
+			parts.append("auto after ID")
+		if air_initiative:
+			parts.append("air initiative")
+		if auto_array:
+			parts.append("auto arrays")
+		if submarine_comms:
+			parts.append("sub comms")
+	else:
+		parts.append("manual missile defence" if manual_missile_defence() else "automatic missile defence")
+		parts.append("auto-attack after investigation" if engage_on_hostile_id else "attack on orders")
+		if submarine_comms:
+			parts.append("submarine communication windows")
 	return " · ".join(parts)
 
 
@@ -197,6 +229,8 @@ func summary_lines() -> PackedStringArray:
 	out.append("Missile defence: %s" % ("manual — area SAMs fire only when ordered (X); close-in guns and point-defence missiles fire by themselves" if manual_missile_defence() else "automatic"))
 	out.append("Auto-attack after investigation: %s" % ("on, within the rules of engagement" if engage_on_hostile_id else "off"))
 	out.append("Submarine communications: %s" % ("150 ft / 46 m communication windows (gameplay abstraction)" if submarine_comms else "immediate orders"))
+	if air_initiative or auto_array:
+		out.append("Aircraft initiative %s · automatic towed arrays %s" % ["on" if air_initiative else "off", "on" if auto_array else "off"])
 	out.append("Crew voice %s · ambient sound %s" % ["on" if voice else "off", "on" if ambient else "off"])
 	return out
 
@@ -217,6 +251,8 @@ func to_dict() -> Dictionary:
 		"missile_defence": missile_defence,
 		"engage_on_hostile_id": engage_on_hostile_id,
 		"submarine_comms": submarine_comms,
+		"air_initiative": air_initiative,
+		"auto_array": auto_array,
 		"voice": voice,
 		"ambient": ambient,
 	}
@@ -239,6 +275,8 @@ static func from_dict(d: Dictionary) -> GameOptions:
 	o.missile_defence = defence if defence in [DEFENCE_AUTO, DEFENCE_MANUAL] else DEFENCE_AUTO
 	o.engage_on_hostile_id = _flag(d, "engage_on_hostile_id", false)
 	o.submarine_comms = _flag(d, "submarine_comms", false)
+	o.air_initiative = _flag(d, "air_initiative", false)
+	o.auto_array = _flag(d, "auto_array", false)
 	o.voice = _flag(d, "voice", false)
 	o.ambient = _flag(d, "ambient", true)
 	return o
@@ -275,6 +313,8 @@ static func load_preferred() -> GameOptions:
 		"missile_defence": UserSettings.get_value(SECTION, "missile_defence", DEFENCE_AUTO),
 		"engage_on_hostile_id": UserSettings.get_value(SECTION, "engage_on_hostile_id", false),
 		"submarine_comms": UserSettings.get_value(SECTION, "submarine_comms", false),
+		"air_initiative": UserSettings.get_value(SECTION, "air_initiative", false),
+		"auto_array": UserSettings.get_value(SECTION, "auto_array", false),
 		"voice": UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on()),
 		"ambient": UserSettings.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true),
 	}
@@ -293,6 +333,8 @@ static func save_preferred(o: GameOptions) -> bool:
 	ok = UserSettings.set_value(SECTION, "time_scales", Array(o.time_scales)) and ok
 	ok = UserSettings.set_value(SECTION, "missile_defence", o.missile_defence) and ok
 	ok = UserSettings.set_value(SECTION, "engage_on_hostile_id", o.engage_on_hostile_id) and ok
+	ok = UserSettings.set_value(SECTION, "air_initiative", o.air_initiative) and ok
+	ok = UserSettings.set_value(SECTION, "auto_array", o.auto_array) and ok
 	ok = UserSettings.set_value(SECTION, "submarine_comms", o.submarine_comms) and ok
 	if bool(UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on())) != o.voice:
 		ok = UserSettings.set_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, o.voice) and ok

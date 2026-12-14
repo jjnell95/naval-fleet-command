@@ -7,9 +7,14 @@ const USER_ROOT := "user://scenarios"
 const StagedFile := preload("res://scripts/core/staged_file.gd")
 
 
+static var root_override := ""
+
+
 ## Test/dev sessions can isolate storage from a player's missions. Release sessions retain the
 ## browser's persistent user:// filesystem; JSON imports cannot change this command-line value.
 static func user_root() -> String:
+	if root_override != "":
+		return root_override
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--scenario-storage="):
 			return arg.trim_prefix("--scenario-storage=")

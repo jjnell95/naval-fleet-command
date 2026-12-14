@@ -460,8 +460,24 @@ func test_damaged_foreign_and_newer_saves_are_refused_and_the_battle_is_untouche
 	var bad_stream := good.duplicate(true)
 	bad_stream["rng"]["damage"] = ["x"]
 	cases["random stream"] = [bad_stream, "Saved engagement is damaged (random stream damage)"]
+	var nested := good.duplicate(true)
+	nested["units"][0]["other"] = [[{"$p": "unknown_in_nested_array"}]]
+	cases["nested reference"] = [nested, "Saved engagement uses platform 'unknown_in_nested_array'"]
+	var object_key := good.duplicate(true)
+	object_key["units"][0]["other"] = [{RefCounted.new(): 5}]
+	cases["object key"] = [object_key, "Saved engagement uses an object reference"]
+	var broken_version := good.duplicate(true)
+	broken_version["version"] = []
+	cases["broken version"] = [broken_version, "Saved engagement is damaged (version)"]
+	var broken_errors := good.duplicate(true)
+	broken_errors["errors"] = {}
+	cases["broken errors"] = [broken_errors, "Saved engagement is damaged (errors)"]
+	var broken_result := good.duplicate(true)
+	broken_result["managers"]["MissionManager"]["result"] = {}
+	cases["broken result"] = [broken_result, "Saved engagement is damaged (mission result)"]
 	for name: String in cases:
 		var why := _sim.restore_snapshot(cases[name][0])
+		assert_eq(_sim.restore_snapshot(SimSnapshot.Checked.new(cases[name][0])), why, name)
 		assert_true(why.begins_with(str(cases[name][1])), "%s: %s" % [name, why])
 		assert_eq(_sim.unit_manager.units.size(), units_before, name)
 		assert_eq(SimClock.sim_time, time_before, name)
@@ -752,7 +768,8 @@ func test_dipping_sonar_saves_continue_exactly_in_each_handling_phase() -> void:
 			_free()
 			return
 		assert_true(_sim.unit_manager.issue_order(helo.home, Order.launch_aircraft(helo.spec.id)))
-		SimClock.advance(helo.spec.launch_time_s + 1.0)
+		assert_near(helo.state_timer_s, AviationManager.launch_time(helo.spec, helo.home), 0.001, "the first slot uses the current deck time")
+		SimClock.advance(ceilf(helo.state_timer_s) + 1.0)
 		assert_true(_sim.unit_manager.issue_order(helo, Order.deploy_dipping_sonar(60.0)))
 		for step in 1600:
 			SimClock.advance(0.25)

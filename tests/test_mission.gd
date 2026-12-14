@@ -349,7 +349,7 @@ func test_a_damaged_commander_log_reads_as_typed_entries_and_can_be_written_agai
 
 func test_campaigns_hold_every_operation_once_in_date_order() -> void:
 	var campaigns := CampaignBook.load_all()
-	assert_eq(campaigns.size(), 2, "1990 and 2027")
+	assert_eq(campaigns.size(), 3, "Northern Flank, Four Crises and Pacific Lifeline")
 	var shipped := {}
 	for e: Dictionary in ScenarioIndex.list_all():
 		if not e["custom"] and e["collection"] == "operations":
@@ -441,8 +441,12 @@ func test_the_desk_index_parses_shipped_missions_once_and_rereads_a_changed_cust
 
 
 func test_the_commander_log_lives_beside_the_mission_library_not_in_it() -> void:
+	var isolated := ScenarioIndex.root_override
+	# Exercise the name only. Do not read or write a player's log.
+	ScenarioIndex.root_override = ScenarioIndex.USER_ROOT
 	assert_eq(CommanderLog.path(), "user://commander_log.json", "in play, beside user://scenarios")
 	assert_true(not CommanderLog.path().begins_with(ScenarioIndex.USER_ROOT + "/"), "never inside the library the desk scans")
+	ScenarioIndex.root_override = isolated
 
 func test_every_shipped_scenario_is_playable() -> void:
 	var all := ScenarioIndex.list_all().filter(func(e: Dictionary) -> bool: return not e.custom)
@@ -486,3 +490,31 @@ func test_scenario_objectives_reference_real_callsigns() -> void:
 				assert_true(callsigns.has(str(c)), "%s: objective names ship '%s'" % [entry["id"], c])
 			if d.has("faction"):
 				assert_true(factions.has(str(d["faction"])), "%s: objective names faction '%s'" % [entry["id"], d["faction"]])
+
+
+func test_the_test_runner_never_uses_the_players_library() -> void:
+	assert_true(ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT)
+	assert_true(not ScenarioIndex.custom_path("custom_index_probe").begins_with("user://scenarios/"))
+	assert_true(SaveGame.root() != "user://saves")
+	assert_true(CommanderLog.path() != "user://commander_log.json")
+
+
+func test_air_losses_count_twice_only_in_force_and_never_make_it_negative() -> void:
+	var escort := _category(_unit("BLUE", "Escort", Vector2.ZERO), "frigate")
+	var fighter := _category(_unit("BLUE", "Flight", Vector2.ZERO), "fighter")
+	fighter.spec.domain = "air"
+	var rival := _category(_unit("RED", "Rival", Vector2.ZERO), "fighter")
+	rival.spec.domain = "air"
+	var h := _mission([escort, fighter, rival], {"victory": [{"type": "time_elapsed", "seconds": 5000}]})
+	var mm: MissionManager = h[1]
+	assert_eq(mm.assessment()["force"], 20.0)
+	fighter.alive = false
+	rival.alive = false
+	var a := mm.assessment()
+	assert_near(float(a["force"]), 20.0 * (1.0 - 120.0 / float(a["friendly_points"])), 0.001)
+	assert_eq(a["friendly_lost"], 60.0, "raw platform losses stay comparable")
+	assert_eq(a["hostile_earned"], 60.0)
+	assert_eq(a["attrition"], 20.0)
+	escort.alive = false
+	assert_eq(mm.assessment()["force"], 0.0)
+	_cleanup(h)

@@ -328,3 +328,30 @@ func test_authoring_checks_name_what_is_wrong() -> void:
 		{"id": "a", "after": ["watch"], "when": {"type": "any", "of": [{"type": "track_held", "faction": "RED", "callsigns": ["Cargo"]}, {"type": "time_elapsed", "seconds": 60}]}},
 		{"id": "b", "after": ["a"], "objectives": {"add": [{"id": "bonus", "type": "unit_lost", "callsigns": ["Corvette"], "optional": true}]}},
 		{"id": "c", "after": ["bonus"]}]}), "")
+
+
+func test_a_moved_station_updates_the_computers_destination_without_overriding_player_orders() -> void:
+	for item: Array in [["med_01_tartus", "bastion_located", "holding_box"], ["cold_war_01_convoy", "handover_moved", "handover"]]:
+		var path := "res://data/scenarios/%s.json" % item[0]
+		var sim := Simulation.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(sim)
+		assert_true(sim.load_scenario(path))
+		var mission := sim.mission_manager
+		var reach := mission.objective(item[2])
+		var ship: Unit
+		for u: Unit in sim.unit_manager.units:
+			if u.callsign in reach.callsigns:
+				ship = u
+		assert_true(ship != null)
+		var original := reach.center
+		var plotted := ship.waypoints.duplicate()
+		assert_true(not plotted.is_empty())
+		for event in sim.scenario.events:
+			if event.id == item[1]:
+				sim.director._fire(event, 1200.0)
+		assert_true(not original.is_equal_approx(reach.center))
+		assert_eq(mission.objective(item[2] + "_handover").center, reach.center)
+		assert_eq(ship.patrol_route, [reach.center], "the computer must sail to the new station in %s" % item[0])
+		assert_eq(ship.waypoints, plotted, "a human still has to respond to the update")
+		sim.free()
+		SimClock.set_paused(true)

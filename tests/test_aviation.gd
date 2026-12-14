@@ -921,3 +921,62 @@ func test_recovery_keeps_clear_of_the_surface_until_touchdown() -> void:
 	assert_eq(helo.position, ship.position)
 	assert_eq(helo.completed_sorties, 1)
 	h.free_all()
+
+
+func test_difficult_conditions_change_deck_times_for_both_commanders() -> void:
+	for side: String in ["BLUE", "RED"]:
+		Detection.set_environment({})
+		var ship := _unit(_ship_spec(), side, Vector2.ZERO)
+		var aircraft := _unit(_helo_spec(), side, Vector2.ZERO)
+		_embark(ship, aircraft)
+		var h := _harness([ship, aircraft])
+		var calm := AviationManager.turnaround_for(aircraft, ship)
+		assert_eq(calm, ship.spec.turnaround_s)
+		Detection.set_environment({"sea_state": 6})
+		var rough := AviationManager.turnaround_for(aircraft, ship)
+		assert_true(rough > calm, "a rough sea slows the ship's deck")
+		Detection.set_environment({"sea_state": 6, "rain_intensity": 1.0, "visibility_nm": 2})
+		var rain := AviationManager.turnaround_for(aircraft, ship)
+		assert_true(rain > rough, "weather changes the cycle independently")
+		Detection.set_sun_elevation(-18)
+		assert_true(AviationManager.turnaround_for(aircraft, ship) > rain, "darkness also changes it")
+		assert_eq(h.av.launch(ship), aircraft)
+		assert_true(aircraft.state_timer_s > aircraft.spec.launch_time_s)
+		h.av._step_launch(aircraft, aircraft.state_timer_s)
+		assert_true(h.av.request_return(aircraft))
+		h.av._step_airborne(aircraft, 1.0)
+		assert_eq(aircraft.flight_state, Unit.FlightState.RECOVERING)
+		assert_true(aircraft.state_timer_s > aircraft.spec.recovery_time_s)
+		h.free_all()
+	Detection.set_environment({})
+
+
+func test_a_closed_flight_deck_suspends_departures_and_diverts_an_approach() -> void:
+	Detection.set_environment({})
+	var home := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	var alternate := _unit(_ship_spec(), "BLUE", Vector2(1, 1))
+	var aircraft := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+	_embark(home, aircraft)
+	var h := _harness([home, alternate, aircraft])
+	assert_eq(h.av.launch(home), aircraft)
+	var initial := aircraft.state_timer_s
+	home.components.flight_deck = 0.0
+	h.av._step_launch(aircraft, 15)
+	assert_eq(aircraft.state_timer_s, initial, "a closure pauses an in-progress launch")
+	home.components.flight_deck = 1.0
+	h.av._step_launch(aircraft, initial)
+	assert_true(h.av.request_return(aircraft))
+	h.av._step_airborne(aircraft, 1.0)
+	assert_eq(aircraft.flight_state, Unit.FlightState.RECOVERING)
+	home.components.flight_deck = 0.0
+	assert_true(not AviationManager.deck_can_recover(home, aircraft))
+	assert_true(h.av.launch_rejection_reason(home).contains("DECK"))
+	assert_true(not h.av.available_recovery_bases(aircraft).has(home))
+	h.av._step_recovery(aircraft, 1.0)
+	assert_eq(aircraft.flight_state, Unit.FlightState.AIRBORNE)
+	assert_eq(aircraft.recovery_base, alternate)
+	assert_true(not home.inbound_aircraft.has(aircraft) and alternate.inbound_aircraft.has(aircraft))
+	assert_true(h.um.issue_order(home, Order.set_repair_priority("flight_deck")))
+	Damage.tick([home], 1200)
+	assert_true(home.component("flight_deck") > 0.0 and AviationManager.deck_can_recover(home))
+	h.free_all()

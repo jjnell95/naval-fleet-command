@@ -1,0 +1,1177 @@
+{
+  "id": "lifeline_02_crossdeck",
+  "name": "CROSSDECK AT DUSK",
+  "description": "A squall has scattered the supply group east of Saipan. The two receiving ships have one spot each. Send a loaded Osprey to each, then bring Spearhead into North Roads. Seawolf is due at the check-in circle before the course closes. Race control will shift that circle once.",
+  "start_time_utc": "2027-09-16T08:10:00",
+  "player_faction": "BLUE",
+  "map": {
+    "center_nm": [
+      27.1,
+      -6.6
+    ],
+    "extent_nm": 130,
+    "anchor_lat": 15.0,
+    "anchor_lon": 146.0,
+    "anchor_note": "World coordinates are nautical miles about this point; one minute of latitude is one mile and longitude is scaled by the cosine of the anchor latitude.",
+    "labels": [
+      {
+        "text": "SEA OF JAPAN",
+        "position_nm": [
+          -666.4888,
+          1500.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "EAST CHINA SEA",
+        "position_nm": [
+          -1217.0665,
+          810.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "PHILIPPINE SEA",
+        "position_nm": [
+          -1043.1999,
+          300.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SOUTH CHINA SEA",
+        "position_nm": [
+          -1825.5998,
+          -60.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "TAIWAN STRAIT",
+        "position_nm": [
+          -1541.6176,
+          570.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "BASHI CHANNEL",
+        "position_nm": [
+          -1431.5021,
+          378.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "LUZON STRAIT",
+        "position_nm": [
+          -1414.1154,
+          318.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "TSUSHIMA STRAIT",
+        "position_nm": [
+          -962.0621,
+          1158.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "LA PÉROUSE STRAIT",
+        "position_nm": [
+          -231.8222,
+          1854.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "YELLOW SEA",
+        "position_nm": [
+          -1332.9776,
+          1230.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "OKINAWA TROUGH",
+        "position_nm": [
+          -1159.111,
+          690.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "MIYAKO STRAIT",
+        "position_nm": [
+          -1159.111,
+          618.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SULU SEA",
+        "position_nm": [
+          -1477.8665,
+          -390.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SPRATLY ISLANDS",
+        "position_nm": [
+          -1825.5998,
+          -324.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "PARACEL ISLANDS",
+        "position_nm": [
+          -1970.4887,
+          90.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "GULF OF TONKIN",
+        "position_nm": [
+          -2231.2887,
+          270.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "JAPAN",
+        "position_nm": [
+          -463.6444,
+          1290.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HOKKAIDO",
+        "position_nm": [
+          -173.8666,
+          1710.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HONSHU",
+        "position_nm": [
+          -376.7111,
+          1350.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "KYUSHU",
+        "position_nm": [
+          -869.3332,
+          1056.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "KOREA",
+        "position_nm": [
+          -1048.9954,
+          1302.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "SAKHALIN",
+        "position_nm": [
+          -173.8666,
+          2130.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "PRIMORYE",
+        "position_nm": [
+          -666.4888,
+          1788.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "TAIWAN",
+        "position_nm": [
+          -1448.8887,
+          522.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "LUZON",
+        "position_nm": [
+          -1437.2976,
+          90.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "PALAWAN",
+        "position_nm": [
+          -1582.1865,
+          -312.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HAINAN",
+        "position_nm": [
+          -2103.7864,
+          252.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "FUJIAN",
+        "position_nm": [
+          -1622.7554,
+          672.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "GUANGDONG",
+        "position_nm": [
+          -1883.5554,
+          510.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "OKINAWA",
+        "position_nm": [
+          -1043.1999,
+          690.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "MINDORO",
+        "position_nm": [
+          -1443.0932,
+          -126.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "VIETNAM",
+        "position_nm": [
+          -2202.3109,
+          30.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "BORNEO",
+        "position_nm": [
+          -1854.5776,
+          -720.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "GUAM",
+        "position_nm": [
+          -69.5467,
+          -93.0
+        ],
+        "kind": "land"
+      }
+    ],
+    "chart_region": "west_pacific",
+    "charted_nm": [
+      -137.9,
+      -171.6,
+      192.1,
+      158.4
+    ],
+    "chart_note": "Natural Earth 1:10m land and bathymetry · local projection · not for navigation",
+    "projection": "local_equirectangular"
+  },
+  "environment": {
+    "sea_state": 5,
+    "wind_kn": 25,
+    "visibility_nm": 7,
+    "layer_depth_m": 0,
+    "layer_strength": 0.0,
+    "cz_range_nm": 0,
+    "rain_intensity": 0.65
+  },
+  "terrain": {
+    "land": [
+      {
+        "id": "ne_0000",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -71.859,
+            -102.8621
+          ],
+          [
+            -73.2786,
+            -105.0497
+          ],
+          [
+            -74.2974,
+            -105.4891
+          ],
+          [
+            -75.4859,
+            -105.538
+          ],
+          [
+            -76.4622,
+            -105.1937
+          ],
+          [
+            -78.0328,
+            -102.7792
+          ],
+          [
+            -78.5705,
+            -100.1034
+          ],
+          [
+            -79.6128,
+            -99.2782
+          ],
+          [
+            -78.6412,
+            -98.0575
+          ],
+          [
+            -78.3865,
+            -96.2264
+          ],
+          [
+            -79.1223,
+            -94.5883
+          ],
+          [
+            -79.7354,
+            -94.1268
+          ],
+          [
+            -79.0233,
+            -93.4139
+          ],
+          [
+            -78.7827,
+            -93.7313
+          ],
+          [
+            -77.9809,
+            -93.6508
+          ],
+          [
+            -70.5054,
+            -88.9999
+          ],
+          [
+            -68.897,
+            -86.783
+          ],
+          [
+            -67.3076,
+            -82.0345
+          ],
+          [
+            -65.6804,
+            -80.8187
+          ],
+          [
+            -64.8739,
+            -80.7528
+          ],
+          [
+            -63.9448,
+            -82.9208
+          ],
+          [
+            -62.9214,
+            -83.6752
+          ],
+          [
+            -60.7423,
+            -84.0853
+          ],
+          [
+            -60.7282,
+            -84.7885
+          ],
+          [
+            -63.3458,
+            -88.9999
+          ],
+          [
+            -65.3833,
+            -90.8895
+          ],
+          [
+            -69.0668,
+            -93.2528
+          ],
+          [
+            -70.5054,
+            -94.7713
+          ],
+          [
+            -71.3213,
+            -97.2518
+          ]
+        ]
+      },
+      {
+        "id": "ne_0001",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -45.7865,
+            -53.3602
+          ],
+          [
+            -48.008,
+            -52.43
+          ],
+          [
+            -50.6398,
+            -52.6058
+          ],
+          [
+            -51.0406,
+            -52.225
+          ],
+          [
+            -50.3804,
+            -51.1849
+          ],
+          [
+            -48.8428,
+            -50.1742
+          ],
+          [
+            -43.3246,
+            -47.9769
+          ],
+          [
+            -41.7304,
+            -47.8328
+          ],
+          [
+            -41.1173,
+            -49.117
+          ],
+          [
+            -41.6078,
+            -50.3377
+          ],
+          [
+            -43.4755,
+            -50.9969
+          ],
+          [
+            -44.6829,
+            -52.8036
+          ]
+        ]
+      },
+      {
+        "id": "ne_0002",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -23.3033,
+            -1.8807
+          ],
+          [
+            -24.3503,
+            -0.0838
+          ],
+          [
+            -24.4305,
+            1.049
+          ],
+          [
+            -22.5392,
+            4.0079
+          ],
+          [
+            -21.2658,
+            4.9259
+          ],
+          [
+            -20.4404,
+            4.3253
+          ],
+          [
+            -20.1338,
+            3.5563
+          ],
+          [
+            -20.4404,
+            1.049
+          ],
+          [
+            -19.2518,
+            -1.036
+          ],
+          [
+            -19.6244,
+            -2.5814
+          ],
+          [
+            -20.53,
+            -4.2147
+          ],
+          [
+            -21.6856,
+            -5.0839
+          ],
+          [
+            -22.8081,
+            -4.3124
+          ]
+        ]
+      },
+      {
+        "id": "ne_0003",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -13.1205,
+            9.2765
+          ],
+          [
+            -14.0732,
+            9.65
+          ],
+          [
+            -15.1391,
+            8.1998
+          ],
+          [
+            -15.1014,
+            7.3624
+          ],
+          [
+            -14.3373,
+            5.7609
+          ],
+          [
+            -16.4409,
+            6.3371
+          ],
+          [
+            -18.2237,
+            6.149
+          ],
+          [
+            -18.3227,
+            7.8776
+          ],
+          [
+            -17.6294,
+            10.0968
+          ],
+          [
+            -17.4879,
+            12.1915
+          ],
+          [
+            -17.0493,
+            12.7409
+          ],
+          [
+            -15.6485,
+            13.3732
+          ],
+          [
+            -15.2948,
+            14.6036
+          ],
+          [
+            -11.5264,
+            16.3297
+          ],
+          [
+            -10.6302,
+            16.2101
+          ],
+          [
+            -10.2152,
+            15.7438
+          ],
+          [
+            -12.0122,
+            13.9347
+          ],
+          [
+            -12.9884,
+            11.3713
+          ],
+          [
+            -12.4885,
+            10.0968
+          ]
+        ]
+      },
+      {
+        "id": "ne_0004",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -20.9969,
+            82.797
+          ],
+          [
+            -17.5068,
+            82.4235
+          ],
+          [
+            -16.8371,
+            82.0499
+          ],
+          [
+            -16.3654,
+            81.1564
+          ],
+          [
+            -16.738,
+            80.6974
+          ],
+          [
+            -19.1764,
+            80.3507
+          ],
+          [
+            -20.6432,
+            80.6779
+          ],
+          [
+            -21.2233,
+            81.193
+          ],
+          [
+            -21.478,
+            82.421
+          ]
+        ]
+      },
+      {
+        "id": "ne_0005",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -12.2149,
+            100.5289
+          ],
+          [
+            -13.3846,
+            101.6862
+          ],
+          [
+            -12.4083,
+            102.006
+          ],
+          [
+            -11.3283,
+            101.5837
+          ]
+        ]
+      },
+      {
+        "id": "ne_0006",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -9.5077,
+            138.3097
+          ],
+          [
+            -8.621,
+            138.5636
+          ],
+          [
+            -7.64,
+            138.1046
+          ],
+          [
+            -8.4041,
+            137.1476
+          ]
+        ]
+      },
+      {
+        "id": "ne_0007",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -7.9419,
+            155.9123
+          ],
+          [
+            -7.5976,
+            155.2042
+          ],
+          [
+            -7.7108,
+            154.5011
+          ],
+          [
+            -8.4465,
+            154.0129
+          ],
+          [
+            -9.7247,
+            154.6476
+          ],
+          [
+            -10.0312,
+            155.5924
+          ],
+          [
+            -9.6068,
+            156.3468
+          ],
+          [
+            -8.6587,
+            156.4127
+          ]
+        ]
+      }
+    ],
+    "source": "Natural Earth 1:10m land 5.1.1; public domain",
+    "generalization_nm": 0.2
+  },
+  "units": [
+    {
+      "platform": "usn_esb_puller",
+      "callsign": "USS Lewis B. Puller",
+      "faction": "BLUE",
+      "position_nm": [
+        18,
+        -18
+      ],
+      "heading_deg": 355,
+      "speed_kn": 0.0,
+      "airlift_to": "USNS Spearhead",
+      "air_wing": [
+        {
+          "platform": "usn_cmv22b",
+          "callsign": "Navy",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "platform": "usns_take_lewis_clark",
+      "callsign": "USNS Lewis and Clark",
+      "faction": "BLUE",
+      "position_nm": [
+        27,
+        -15
+      ],
+      "heading_deg": 10,
+      "speed_kn": 0.0,
+      "airlift_to": "USNS Harvey Milk",
+      "air_wing": [
+        {
+          "platform": "usn_cmv22b",
+          "callsign": "Fleet",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "platform": "usns_epf_spearhead",
+      "callsign": "USNS Spearhead",
+      "faction": "BLUE",
+      "position_nm": [
+        7,
+        9
+      ],
+      "heading_deg": 350,
+      "speed_kn": 9,
+      "air_wing": []
+    },
+    {
+      "platform": "usns_tao_john_lewis",
+      "callsign": "USNS Harvey Milk",
+      "faction": "BLUE",
+      "position_nm": [
+        35,
+        7
+      ],
+      "heading_deg": 12,
+      "speed_kn": 12,
+      "air_wing": []
+    },
+    {
+      "platform": "usn_sub_seawolf",
+      "callsign": "USS Seawolf",
+      "faction": "BLUE",
+      "position_nm": [
+        24,
+        6
+      ],
+      "heading_deg": 0,
+      "speed_kn": 0.0,
+      "depth_m": 45
+    },
+    {
+      "platform": "usn_sub_ohio",
+      "callsign": "USS Ohio",
+      "faction": "BLUE",
+      "position_nm": [
+        -1,
+        -9
+      ],
+      "heading_deg": 45,
+      "speed_kn": 0.0,
+      "depth_m": 60
+    },
+    {
+      "platform": "usn_lcc_blue_ridge",
+      "callsign": "USS Blue Ridge",
+      "faction": "BLUE",
+      "position_nm": [
+        4,
+        -12
+      ],
+      "heading_deg": 0,
+      "speed_kn": 0.0,
+      "air_wing": [
+        {
+          "platform": "usn_cmv22b",
+          "callsign": "Reserve",
+          "count": 1,
+          "ready_after_s": 600
+        }
+      ]
+    },
+    {
+      "platform": "usns_take_lewis_clark",
+      "callsign": "USNS Carl Brashear",
+      "faction": "RED",
+      "position_nm": [
+        55,
+        -31
+      ],
+      "heading_deg": 0,
+      "speed_kn": 0.0,
+      "air_wing": [
+        {
+          "platform": "usn_cmv22b",
+          "callsign": "Red Lift",
+          "count": 1
+        }
+      ],
+      "airlift_to": "USNS Brunswick"
+    },
+    {
+      "platform": "usns_epf_spearhead",
+      "callsign": "USNS Brunswick",
+      "faction": "RED",
+      "position_nm": [
+        55.0578,
+        -15.0
+      ],
+      "heading_deg": 0,
+      "speed_kn": 28,
+      "patrol_nm": [
+        [
+          55.1,
+          17.8
+        ]
+      ],
+      "air_wing": [],
+      "ai_posture": "breakout",
+      "roe": "hold"
+    }
+  ],
+  "order": 32,
+  "neutral_factions": [
+    "NEUTRAL"
+  ],
+  "seed": 9022,
+  "theatre": "Mariana Islands",
+  "year": 2027,
+  "difficulty": "Intermediate",
+  "duration_minutes": 15,
+  "role": "Sea base commander",
+  "learning": "Reserve two moving decks, watch the approaches in poor weather and coordinate a surface arrival with a submarine check-in.",
+  "commander_intent": "Deliver to both ships, bring the loaded Spearhead to North Roads and check in Seawolf before Red finishes or 55 minutes elapse.",
+  "first_orders": [
+    "Plot Seawolf to Sound Gate. Revise the course on the umpire's call.",
+    "In F3 dispatch a CMV-22B to Spearhead and another to Harvey Milk. Either source deck can send a load.",
+    "Increase Spearhead's speed to reach North Roads in time. The crates must be aboard when the ship checks in."
+  ],
+  "setting_note": "A fictional joint exercise on the Marianas chart. Both teams fly unarmed. Ship assignments, aircraft complements and transfer times are game estimates.",
+  "forces": "USS Lewis B. Puller and USNS Lewis and Clark supply the Ospreys. USNS Spearhead and USNS Harvey Milk receive them. USS Seawolf reports at Sound Gate.",
+  "events": [
+    {
+      "id": "opening_courses",
+      "at_s": 0,
+      "ai": [
+        {
+          "units": [
+            "USS Seawolf"
+          ],
+          "patrol_nm": [
+            [
+              24,
+              16
+            ]
+          ]
+        },
+        {
+          "units": [
+            "USNS Spearhead"
+          ],
+          "patrol_nm": [
+            [
+              6,
+              22
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "revised_gate",
+      "at_s_window": [
+        360,
+        605
+      ],
+      "variants": [
+        {
+          "id": "east",
+          "ai": [
+            {
+              "units": [
+                "USS Seawolf"
+              ],
+              "patrol_nm": [
+                [
+                  28,
+                  16
+                ]
+              ]
+            }
+          ],
+          "objectives": {
+            "update": {
+              "relay": {
+                "center_nm": [
+                  28,
+                  16
+                ],
+                "text": "Bring USS Seawolf to the revised Sound Gate"
+              }
+            }
+          },
+          "message": "Race control moved Sound Gate to the east. Plot a new course for USS Seawolf to the revised circle."
+        },
+        {
+          "id": "west",
+          "ai": [
+            {
+              "units": [
+                "USS Seawolf"
+              ],
+              "patrol_nm": [
+                [
+                  20,
+                  16
+                ]
+              ]
+            }
+          ],
+          "objectives": {
+            "update": {
+              "relay": {
+                "center_nm": [
+                  20,
+                  16
+                ],
+                "text": "Bring USS Seawolf to the revised Sound Gate"
+              }
+            }
+          },
+          "message": "Race control moved Sound Gate to the west. Plot a new course for USS Seawolf to the revised circle."
+        }
+      ]
+    },
+    {
+      "id": "spearhead_loaded",
+      "after": [
+        "fast_load"
+      ],
+      "message": "Spearhead has the crates. Bring her inside North Roads for handover."
+    },
+    {
+      "id": "fuel_ship_ready",
+      "after": [
+        "second_load"
+      ],
+      "message": "Harvey Milk confirms receipt. One landing spot is now occupied."
+    },
+    {
+      "id": "race_report",
+      "when": {
+        "type": "reach_area",
+        "callsigns": [
+          "USNS Brunswick"
+        ],
+        "center_nm": [
+          55.1,
+          17.8
+        ],
+        "radius_nm": 15,
+        "count": 1
+      },
+      "message": "Race control reports that Red has 15 miles to go. Check F1 for your remaining tasks."
+    },
+    {
+      "id": "last_call",
+      "at_s": 3000,
+      "message": "Race control closes the course in five minutes."
+    }
+  ],
+  "collection": "operations",
+  "victory_mode": "all",
+  "pace_par_s": 1920,
+  "force_note": "A fictional joint exercise on the Marianas chart. Both teams fly unarmed. Ship assignments, aircraft complements and transfer times are game estimates.",
+  "operation_plan": [
+    {
+      "title": "01 / Book the decks",
+      "task": "Assign two airlifts in F3. Each destination has a single parking space. Check the chosen destination before dispatching."
+    },
+    {
+      "title": "02 / Coordinate arrivals",
+      "task": "The transports follow the receiving ships. Check touchdown in Flight History. A diversion keeps the cargo aboard the aircraft."
+    },
+    {
+      "title": "03 / Finish the run",
+      "task": "Adjust Seawolf's course when Sound Gate moves. Finish in 32 minutes for full pace credit. Red can finish before the 55-minute limit."
+    }
+  ],
+  "ai_plans": [
+    {
+      "id": "red_relay",
+      "faction": "RED",
+      "kind": "protect_breakout",
+      "protect": [
+        "USNS Brunswick"
+      ]
+    }
+  ],
+  "objectives": {
+    "text": "Both crews received their supplies. Spearhead made North Roads and Seawolf checked in.",
+    "victory": [
+      {
+        "type": "supplies_delivered",
+        "callsigns": [
+          "USNS Spearhead"
+        ],
+        "count": 2,
+        "id": "fast_load",
+        "text": "Deliver two crates to Spearhead"
+      },
+      {
+        "type": "supplies_delivered",
+        "callsigns": [
+          "USNS Harvey Milk"
+        ],
+        "count": 2,
+        "id": "second_load",
+        "text": "Deliver two crates to Harvey Milk"
+      },
+      {
+        "type": "reach_area",
+        "callsigns": [
+          "USNS Spearhead"
+        ],
+        "center_nm": [
+          6,
+          22
+        ],
+        "radius_nm": 2,
+        "count": 1,
+        "id": "roads",
+        "chart_label": "North Roads",
+        "after": [
+          "fast_load"
+        ],
+        "text": "Bring the loaded Spearhead to North Roads"
+      },
+      {
+        "type": "reach_area",
+        "callsigns": [
+          "USS Seawolf"
+        ],
+        "center_nm": [
+          24,
+          16
+        ],
+        "radius_nm": 1.7,
+        "count": 1,
+        "id": "relay",
+        "chart_label": "Sound Gate",
+        "text": "Bring USS Seawolf to Sound Gate"
+      }
+    ],
+    "loss": [
+      {
+        "id": "red_finishes",
+        "type": "all",
+        "of": [
+          {
+            "type": "reach_area",
+            "callsigns": [
+              "USNS Brunswick"
+            ],
+            "center_nm": [
+              55.1,
+              17.8
+            ],
+            "radius_nm": 1.5,
+            "count": 1
+          },
+          {
+            "type": "supplies_delivered",
+            "callsigns": [
+              "USNS Brunswick"
+            ],
+            "count": 2
+          }
+        ],
+        "text": "Red delivered its load and crossed the finish first."
+      },
+      {
+        "id": "deadline",
+        "type": "time_elapsed",
+        "seconds": 3300,
+        "text": "The course closed before the relay was complete."
+      }
+    ]
+  },
+  "operation_revision": 30
+}
