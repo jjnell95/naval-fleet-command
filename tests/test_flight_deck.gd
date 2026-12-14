@@ -271,3 +271,48 @@ func test_append_starts_a_fresh_route_during_an_automatic_hold() -> void:
 	jet.apply_order(Order.move(center, true))
 	assert_eq(jet.waypoints, [Vector2(12, 8), center])
 	assert_true(jet.has_route(), "returning to the old hold point is a deliberate route")
+
+
+func test_a_damaged_deck_with_no_alternate_holds_then_reopens() -> void:
+	Detection.set_environment({})
+	var ship := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	var helo := _airborne(_helo_spec(), Vector2(0, -1.0))
+	_embark(ship, helo)
+	var h := _harness([ship, helo])
+	Damage.apply(ship, 0.5 * ship.spec.health)
+	assert_true(ship.component("flight_deck") > 0 and ship.component("flight_deck") < AviationManager.DECK_CLOSED_BELOW)
+	assert_true(Damage.damage_report(ship).contains("flight deck"))
+	assert_true(h.av.request_return(helo))
+	_run(h, 60.0)
+	assert_true(helo.alive and AviationManager.in_marshal(helo))
+	assert_eq(helo.recovery_base, ship, "temporary closure alone must not send a flight off the chart")
+	assert_eq(ship.inbound_aircraft, [helo])
+	assert_true(h.um.issue_order(ship, Order.set_repair_priority("flight_deck")))
+	Damage.tick([ship], 1500)
+	_run(h, 120.0, 60.0)
+	assert_true(helo.flight_state in [Unit.FlightState.RECOVERING, Unit.FlightState.TURNAROUND])
+	h.free_all()
+
+
+func test_shore_fields_ignore_waves_and_pause_work_when_closed() -> void:
+	var spec := _ship_spec()
+	spec.domain = "land"
+	var field := _unit(spec, "RED", Vector2.ZERO)
+	var a := _unit(_helo_spec(), "RED", Vector2.ZERO)
+	_embark(field, a)
+	var h := _harness([field, a])
+	Detection.set_environment({"sea_state": 6})
+	assert_eq(AviationManager.cycle_factor(field), 1.0)
+	Detection.set_sun_elevation(-15.0)
+	assert_true(AviationManager.cycle_factor(field) > 1.0)
+	field.components.flight_deck = 0.0
+	a.flight_state = Unit.FlightState.TURNAROUND
+	a.state_timer_s = 90.0
+	h.av._step_turnaround(a, 180.0)
+	assert_eq(a.flight_state, Unit.FlightState.TURNAROUND)
+	assert_eq(a.state_timer_s, 90.0)
+	field.components.flight_deck = 1.0
+	h.av._step_turnaround(a, 90.0)
+	assert_true(a.ready_to_launch())
+	Detection.set_environment({})
+	h.free_all()

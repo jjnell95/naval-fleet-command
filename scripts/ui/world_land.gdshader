@@ -1,5 +1,7 @@
 shader_type spatial;
-render_mode cull_back, depth_draw_opaque, diffuse_lambert, specular_schlick_ggx;
+render_mode cull_back, depth_draw_opaque, diffuse_lambert, specular_schlick_ggx, fog_disabled;
+
+#include "res://scripts/ui/world_horizon.gdshaderinc"
 
 // Land for the world view: one static grid around the focus, lifted in the vertex stage from the
 // region's presentation height raster and cut in the fragment stage to the chart's own coast.
@@ -35,6 +37,8 @@ uniform float snow_line_m = 4000.0;
 uniform float mid_m = 250.0;
 uniform float high_m = 900.0;
 uniform float ground_glow = 0.3;
+uniform float haze_density = 0.0;
+uniform vec3 rim_water : source_color = vec3(0.12, 0.13, 0.19);
 
 varying vec3 v_local;
 varying float v_height;
@@ -192,7 +196,7 @@ void fragment() {
 	float n1 = vnoise(local * 0.0021);
 	float n2 = vnoise(local * 0.017 + 17.0);
 	float n3 = vnoise(local * 0.09 + 3.0);
-	float mottle = (n1 - 0.5) * 0.06 + ((n2 - 0.5) * 0.07 + (n3 - 0.5) * 0.06) * fine;
+	float mottle = (n1 - 0.5) * 0.18 + ((n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.09) * fine;
 	vec3 col = mix(col_low, col_mid, smoothstep(mid_m * 0.4, mid_m * 1.6, h + (n1 - 0.5) * mid_m));
 	col = mix(col, col_high, smoothstep(high_m * 0.6, high_m * 1.5, h + (n2 - 0.5) * high_m * 0.4));
 	col = mix(col, col_rock, smoothstep(0.28, 0.55, slope + (n2 - 0.5) * 0.15));
@@ -201,12 +205,25 @@ void fragment() {
 	float snow = smoothstep(snow_line_m - 120.0, snow_line_m + 200.0, h + (n1 - 0.5) * 260.0) * (1.0 - smoothstep(0.45, 0.7, slope));
 	col = mix(col, col_snow, snow);
 	col *= 1.0 + mottle;
-	ALBEDO = col;
-	// Some of the ground's own colour whatever the light, so a desert reads as sand under a low
-	// sun and a lavender sky, as the old games drew it, and not as mauve.
-	EMISSION = col * col * ground_glow;
-	ROUGHNESS = 0.95 - snow * 0.4;
-	SPECULAR = 0.2 + snow * 0.3;
+	// The grid stops at the edge of the chart. Gradually lose detail to the
+	// same strip of atmosphere seen behind it. Snow receives less direct sun
+	// and less specular light, so distant islands retain their contours.
+	vec3 ray = normalize((INV_VIEW_MATRIX * vec4(-VIEW, 0.0)).xyz);
+	vec3 skyline = world_skyline(ray);
+	float aloft = smoothstep(150.0, 1050.0, CAMERA_POSITION_WORLD.y);
+	float grazing = world_horizon_weight(-ray.y, aloft);
+	vec3 backdrop = mix(rim_water, skyline, grazing);
+	float limit = smoothstep(0.60, 0.98, max(abs(local.x), abs(local.y)) / far_half_m);
+	vec3 haze = mix(mix(backdrop, skyline, 0.58), backdrop, limit);
+	float through = exp(-v_dist * haze_density * 1.35) * (1.0 - limit);
+	ALBEDO = col * (0.91 - snow * 0.19) * through;
+	// Cool skylight keeps a low coast distinct from both the dark sea and
+	// a lit airfield in the foreground at dawn. The horizon stays in haze.
+	vec3 ambient = col * (0.27 + 0.52 * col) * ground_glow;
+	ambient += col * vec3(0.126, 0.157, 0.217) * (1.0 - smoothstep(0.09, 0.31, ground_glow));
+	EMISSION = mix(haze, ambient, through);
+	ROUGHNESS = 0.94 - snow * 0.12;
+	SPECULAR = 0.13 * through;
 	// Detail bumps for the near ground, so a hillside a mile off is not a smooth plastic sheet.
 	vec2 g = vnoise_d(local * 0.05).yz * 2.6;
 	vec3 bumped = normalize(n_world + vec3(g.x, 0.0, g.y) * 0.06 * fine);

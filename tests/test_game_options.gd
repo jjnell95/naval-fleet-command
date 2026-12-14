@@ -721,3 +721,70 @@ func test_the_briefing_names_the_preset_at_every_screen_size() -> void:
 	assert_true(panel._posture.text.contains("GAMEPLAY: CLASSIC 8×"))
 	panel.free()
 	missions.free()
+
+
+func test_aircraft_and_array_assistance_are_independent_saved_opt_ins() -> void:
+	for key in ["air_initiative", "auto_array"]:
+		assert_true(GameOptions.OPTION_KEYS.has(key))
+		for original: GameOptions in [GameOptions.normal(), GameOptions.classic(), GameOptions.from_dict({})]:
+			assert_true(not original.option_on(key))
+			var changed := original.toggled(key)
+			assert_true(changed.option_on(key))
+			assert_eq(changed.preset(), GameOptions.CUSTOM)
+			assert_true(changed.toggled(key).equals(original))
+			assert_true(GameOptions.from_dict(changed.to_dict()).option_on(key))
+			assert_true(not GameOptions.option_text(key).is_empty())
+			assert_true(not GameOptions.option_tooltip(key).is_empty())
+	_with_scratch_settings(func() -> void:
+		var both := GameOptions.normal().toggled("air_initiative").toggled("auto_array")
+		assert_true(GameOptions.save_preferred(both))
+		assert_true(GameOptions.load_preferred().equals(both)))
+
+
+func test_automatic_arrays_obey_the_helm_manual_recovery_and_restored_orders() -> void:
+	var main: Main = preload("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	var sc := {"id": "crew_test", "name": "Crew test", "seed": 31,
+		"objectives": {"victory": [{"type": "time_elapsed", "seconds": 3600}]}, "units": [
+		{"platform": "fra_ffg_fremm", "callsign": "Escort", "faction": "BLUE", "air_wing": []},
+		{"platform": "fra_ffg_fremm", "callsign": "Other", "faction": "RED", "air_wing": []}]}
+	assert_true(main.start_scenario("user://crew_test.json", sc))
+	var sim := main.simulation
+	var um := sim.unit_manager
+	var ship: Unit = um.units[0]
+	ship.speed_kn = 0.0
+	ship.ordered_speed_kn = 0.0
+	sim._crew_choices()
+	assert_true(not ship.array_search_active)
+	var both := GameOptions.normal().toggled("auto_array").toggled("air_initiative")
+	main._apply_options(both, false, false)
+	assert_true(Order.set_auto_array(true).describe().contains("AUTOMATIC"))
+	assert_true(Order.set_air_initiative(true).describe().contains("INITIATIVE"))
+	assert_true(ship.auto_array and not um.units[1].auto_array)
+	assert_true(um.issue_order(ship, Order.set_speed(TowedArray.QUIET_SPEED_KN + 3.0)))
+	sim._crew_choices()
+	assert_true(not ship.array_search_active, "never pull down an ordered speed")
+	assert_true(um.issue_order(ship, Order.set_speed(0.0)))
+	sim._crew_choices()
+	assert_true(ship.array_search_active and ship.array_crew_started)
+	assert_eq(ship.array_phase, TowedArray.Phase.STREAMING)
+	assert_true(um.issue_order(ship, Order.recover_towed_array()))
+	TowedArray.step(ship, TowedArray.RECOVER_S)
+	sim._crew_choices()
+	assert_true(not ship.array_search_active and ship.array_manual_hold)
+	var snapshot := sim.capture_snapshot()
+	assert_eq(sim.restore_snapshot(snapshot), "")
+	ship = um.units[0]
+	sim._crew_choices()
+	assert_true(ship.auto_array and ship.array_manual_hold and not ship.array_search_active)
+	assert_true(um.issue_order(ship, Order.asw_search()))
+	assert_true(not ship.array_manual_hold)
+	main._apply_options(GameOptions.normal(), false, false)
+	assert_true(ship.array_search_active, "switching off assistance preserves the player's own search")
+	ScenarioLoader.populate(um, {"units": [{"platform": "fra_ffg_fremm", "callsign": "Late", "air_wing": []}]})
+	assert_true(not um.units.back().auto_array)
+	main._apply_options(both, false, false)
+	ScenarioLoader.populate(um, {"units": [{"platform": "fra_ffg_fremm", "callsign": "Relief", "air_wing": []}]})
+	assert_true(um.units.back().auto_array, "an arriving unit takes current orders")
+	main.free()
+	SimClock.set_paused(true)

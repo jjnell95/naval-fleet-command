@@ -349,7 +349,7 @@ func test_a_damaged_commander_log_reads_as_typed_entries_and_can_be_written_agai
 
 func test_campaigns_hold_every_operation_once_in_date_order() -> void:
 	var campaigns := CampaignBook.load_all()
-	assert_eq(campaigns.size(), 2, "1990 and 2027")
+	assert_eq(campaigns.size(), 3, "Northern Flank, Four Crises and Pacific Lifeline")
 	var shipped := {}
 	for e: Dictionary in ScenarioIndex.list_all():
 		if not e["custom"] and e["collection"] == "operations":

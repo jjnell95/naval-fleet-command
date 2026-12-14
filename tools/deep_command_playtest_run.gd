@@ -44,7 +44,7 @@ func run(scene_tree: SceneTree) -> void:
 		if u.spec.id == "usn_ddg_arleigh_burke_iia": host = u
 		if u.spec.id == "rnon_ffg_fridtjof_nansen": frigate = u
 		if u.is_aircraft(): helo = u
-	for second in int(helo.spec.launch_time_s) + 1: SimClock.advance(1.0)
+	for second in ceili(helo.state_timer_s) + 1: SimClock.advance(1.0)
 	await _settle_guide()
 	checks["real deck cycle advances the guide"] = helo.airborne() and guide.step() == 1
 	await _click_control(guide._action)

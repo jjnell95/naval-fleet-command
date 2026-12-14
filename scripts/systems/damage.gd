@@ -89,7 +89,7 @@ static func _repair_systems(u: Unit, dt: float) -> void:
 			return
 		u.components[priority] = REPAIR_CAP
 		work -= needed / shares
-	for name in Unit.COMPONENTS:
+	for name in u.repairable_systems():
 		var condition := u.component(name)
 		if condition < REPAIR_CAP:
 			u.components[name] = minf(condition + work, REPAIR_CAP)
@@ -97,7 +97,7 @@ static func _repair_systems(u: Unit, dt: float) -> void:
 
 static func _repair_shares(u: Unit) -> int:
 	var count := 0
-	for name in Unit.COMPONENTS:
+	for name in u.repairable_systems():
 		if u.component(name) < REPAIR_CAP:
 			count += 1
 	return count
@@ -112,10 +112,10 @@ static func repair_forecast(u: Unit, priority: String) -> String:
 	if shares == 0:
 		return "All systems are at or above the at-sea repair limit."
 	var first := 0.0
-	if priority in Unit.COMPONENTS:
+	if priority in u.repairable_systems():
 		first = maxf(REPAIR_CAP - u.component(priority), 0.0) / (shares * REPAIR_RATE_PER_S)
 	var rest := 0.0
-	for name: String in Unit.COMPONENTS:
+	for name: String in u.repairable_systems():
 		if name != priority:
 			rest = maxf(rest, (REPAIR_CAP - u.component(name)) / REPAIR_RATE_PER_S)
 	var total := "All repairs ~%d min." % ceili((first + rest) / 60.0)
@@ -173,7 +173,7 @@ static func repairing(u: Unit) -> bool:
 		return false
 	if u.fire > 0.0 or u.flooding > 0.0:
 		return true
-	for name in Unit.COMPONENTS:
+	for name in u.repairable_systems():
 		if u.component(name) < REPAIR_CAP:
 			return true
 	return false
@@ -193,6 +193,10 @@ static func apply(target: Unit, amount: float, kind := "", attacker := "") -> bo
 		var which: String = Unit.COMPONENTS[rng.randi() % Unit.COMPONENTS.size()]
 		var loss := clampf(fraction * COMPONENT_LOSS_SCALE * rng.randf_range(0.5, 1.5), 0.0, 1.0)
 		target.components[which] = clampf(target.component(which) - loss, 0.0, 1.0)
+	# Deck condition is separate from the random subsystem hit. Use the
+	# same damage fraction without drawing an extra random number.
+	if target.health > 0.0 and target.spec.aircraft_capacity > 0 and fraction > 0.0:
+		target.components["flight_deck"] = maxf(0.0, target.component("flight_deck") - 1.5 * fraction)
 	if target.health > 0.0 and kind != "" and target.needs_sea_room():
 		_start_casualties(target, fraction, kind)
 	target.ordered_speed_kn = minf(target.ordered_speed_kn, target.effective_max_speed())
@@ -242,10 +246,10 @@ static func damage_report(u: Unit) -> String:
 		parts.append("FIRE %d%%" % int(round(u.fire * 100.0)))
 	if u.flooding > 0.0:
 		parts.append("FLOODING %d%%" % int(round(u.flooding * 100.0)))
-	for name in Unit.COMPONENTS:
+	for name in u.repairable_systems():
 		var v := u.component(name)
 		if v < 0.99:
-			parts.append("%s %d%%" % [name, int(round(v * 100.0))])
+			parts.append("%s %d%%" % [str(name).replace("_", " "), int(round(v * 100.0))])
 	return ", ".join(parts) if not parts.is_empty() else "all systems"
 
 

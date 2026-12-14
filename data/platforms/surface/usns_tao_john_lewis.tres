@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usns_tao_john_lewis"
+display_name = "John Lewis-class fleet oiler"
+short_name = "John Lewis"
+nation = "USA"
+category = "fleet oiler"
+domain = "surface"
+role = "Fleet support and helicopter staging"
+recognition_note = "A narrow walkway connects the forward works to a high stern house. Three pairs of gantries cross the open deck."
+service_note = "The oiler is a convoy objective with a visiting flight deck. The game does not model refuelling ships at sea."
+source_status = "PUBLIC identity and general role. Unarmed support ship in the game. GAMEPLAY_ESTIMATE for scale, speed, endurance and deck capacity."
+length_m = 227.0
+displacement_t = 49000.0
+max_speed_kn = 20.0
+cruise_speed_kn = 16.0
+health = 165.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.6
+acoustic_signature = 0.42
+signature_factor = 1.0
+mast_height_m = 25.0
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 1
+default_air_wing = {}
+aviation_facility = "helicopter"
+has_datalink = true
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}
