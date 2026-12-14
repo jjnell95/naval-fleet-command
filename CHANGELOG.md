@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Arctic Service, December 2026
+
+- Added Ice Edge Relay and Svalbard Soundings. Change flight decks, retrieve four people in a single lift and collect two water samples with HOV Alvin. Each fictional exercise has an independent Red relay and a time limit.
+- Sailing Orders now shows research craft. Dispatch to a sampling station, set its depth and pause on completion. The chart shows the active depth and time remaining. The editor can set sampling depths on named research craft.
+- Both sides use the same flight and sampling rules. Computer crews keep the assigned scientific depth. The player retains manual control of the dive.
+
 ## Polar weather, December 2026
 
 - **Weather & Time** in the mission editor now has separate controls for snowfall and drift ice. Snow falls below the clouds, floes ride the swell and loose ice parts around ships. Both effects follow the mission clock. Existing missions and ship speeds are unchanged.

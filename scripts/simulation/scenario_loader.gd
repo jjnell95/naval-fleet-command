@@ -73,6 +73,7 @@ static func refusal(scenario: Dictionary) -> String:
 	var briefing := briefing_problem(scenario)
 	if briefing != "":
 		return briefing
+	var research := {}
 	var groups: Array = [scenario.get("units", [])]
 	var events: Variant = scenario.get("events", [])
 	if events is Array:
@@ -93,7 +94,10 @@ static func refusal(scenario: Dictionary) -> String:
 				continue
 			var id := str(placed.get("platform", ""))
 			var callsign := str(placed.get("callsign", "")).strip_edges()
-			if DataDB.platform(id) == null:
+			var spec := DataDB.platform(id)
+			if MissionObjective.research_craft(spec):
+				research[callsign] = spec.max_depth_m
+			if spec == null:
 				return "Mission uses platform '%s'%s, which this build does not have" % [id, " (%s)" % callsign if callsign != "" else ""]
 			if placed.has("awaiting_rescue"):
 				var people: Variant = placed.awaiting_rescue
@@ -119,6 +123,75 @@ static func refusal(scenario: Dictionary) -> String:
 				fit = _fit_refusal(entry, "%s air wing" % (callsign if callsign != "" else id))
 				if fit != "":
 					return fit
+	return _sampling_problem(scenario, research)
+
+
+## The desk, imported scenarios and editor all use the same roster check,
+## including named reinforcements and nested tasks.
+static func _sampling_problem(scenario: Dictionary, research: Dictionary) -> String:
+	var goals: Dictionary = scenario.get("objectives", {})
+	var tasks: Array = goals.get("victory", []) + goals.get("loss", [])
+	var events: Array = []
+	if scenario.get("events") is Array:
+		events.append_array(scenario.events)
+	var updates: Array[Dictionary] = []
+	while not events.is_empty():
+		var event: Variant = events.pop_back()
+		if not event is Dictionary:
+			continue
+		if event.get("variants") is Array:
+			events.append_array(event.variants)
+		for key in ["when", "unless"]:
+			if event.has(key):
+				tasks.append(event[key])
+		if event.get("objectives") is Dictionary:
+			for key in ["add", "add_loss"]:
+				if event.objectives.get(key) is Array:
+					tasks.append_array(event.objectives[key])
+			if event.objectives.get("update") is Dictionary:
+				updates.append(event.objectives.update)
+		if event.get("ai") is Array:
+			for order in event.ai:
+				if order is Dictionary and order.has("sample_depth_m"):
+					var why := _sampling_order_problem(order, research)
+					if why != "":
+						return why
+	if not updates.is_empty():
+		var originals := {}
+		for task in tasks:
+			if task is Dictionary and task.has("id"):
+				originals[task.id] = task
+		for changes in updates:
+			for key in changes:
+				var patch: Variant = changes[key]
+				if not patch is Dictionary:
+					continue
+				var prior: Dictionary = originals.get(key, {})
+				if prior.has("sample_depth_m") or patch.has("sample_depth_m"):
+					tasks.append(prior.merged(patch, true))
+	while not tasks.is_empty():
+		var task: Variant = tasks.pop_back()
+		if not task is Dictionary:
+			continue
+		if task.get("of") is Array:
+			tasks.append_array(task.of)
+		if task.has("sample_depth_m"):
+			var why := MissionObjective.problem(task)
+			if why != "":
+				return why
+			if research.get(task.callsigns[0], 0) < task.sample_depth_m:
+				return "Select a research craft that can reach %s m for sampling" % task.sample_depth_m
+	return ""
+
+
+static func _sampling_order_problem(order: Dictionary, research: Dictionary) -> String:
+	if not MissionObjective.sample_depth(order.sample_depth_m):
+		return "A sampling order needs a depth of 60 or 200 metres"
+	if not order.get("units") is Array or order.units.is_empty():
+		return "A sampling order needs a research craft"
+	for unit in order.units:
+		if research.get(str(unit), 0) < order.sample_depth_m:
+			return "Select a research craft for sampling instead of %s" % str(unit)
 	return ""
 
 
