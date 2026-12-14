@@ -633,10 +633,19 @@ static func designate_items(target: Track) -> Array:
 
 
 static func waypoint_items(u: Unit, index: int) -> Array:
+	var approach := TacticalMap.patrol_approach_size(u)
+	var editable := index >= approach and index < u.waypoints.size() and CourseEdit.editable(u)
+	var short_patrol := u.patrol_active and u.waypoints.size() - approach <= 3
+	var snapshot := CourseEdit.capture(u, index)
+	var full := u.patrol_active and u.waypoints.size() - approach >= CourseEdit.MAX_CORNERS
+	var why := "" if editable else "This route is managed by an active task or the platform is unavailable."
 	return [
-		{"text": "%s  waypoint %d" % [u.callsign, index + 1 - TacticalMap.patrol_approach_size(u)], "disabled": true},
-		item("Delete this leg", {"kind": "waypoint_delete", "unit": u, "index": index, "route": u.waypoints.duplicate(), "generation": u.order_generation}),
-		item("Clear route", {"kind": "unit_orders", "pairs": [[u, Order.clear_waypoints()]]}),
+		{"text": "%s  waypoint %d" % [u.callsign, index + 1 - approach], "disabled": true},
+		item("Add corner after this one" if u.patrol_active else "Insert waypoint before this one",
+			snapshot.merged({"kind": "waypoint_insert"}), not editable or full, "This patrol has all 16 corners." if full else why),
+		item("Delete this leg", snapshot.merged({"kind": "waypoint_delete"}), not editable or short_patrol,
+			"Keep at least three corners or clear the patrol." if short_patrol else why),
+		item("Clear patrol" if u.patrol_active else "Clear route", snapshot.merged({"kind": "waypoint_clear"}), not editable, why),
 	]
 
 

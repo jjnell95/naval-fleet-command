@@ -230,6 +230,7 @@ func _ready() -> void:
 	map.investigate_requested.connect(func(t: Track) -> void: _apply_order_to_selection(Order.investigate(t)))
 	map.waypoint_delete_requested.connect(_on_waypoint_delete_requested)
 	map.waypoint_move_requested.connect(_on_waypoint_move_requested)
+	map.waypoint_insert_requested.connect(_on_waypoint_insert_requested)
 	map.interaction_mode_changed.connect(orders_panel.set_move_mode)
 	orders_panel.order_requested.connect(_apply_order_to_selection)
 	command_bar = CommandBar.new()
@@ -3322,9 +3323,12 @@ func _on_waypoint_move_requested(u: Unit, index: int, at: Vector2) -> void:
 	var approach := TacticalMap.patrol_approach_size(u)
 	if index < approach or index >= u.waypoints.size() or not at.is_finite():
 		return
-	var route := u.waypoints.slice(approach)
-	route[index - approach] = at
-	_replot(u, route)
+	_replot(u, CourseEdit.candidate(u, index, at, false))
+
+
+func _on_waypoint_insert_requested(u: Unit, index: int, at: Vector2) -> void:
+	if at.is_finite() and CourseEdit.can_insert(u, index):
+		_replot(u, CourseEdit.candidate(u, index, at, true))
 
 
 func _on_waypoint_delete_requested(u: Unit, index: int) -> void:
@@ -3342,11 +3346,20 @@ func _replot(u: Unit, points: Array[Vector2]) -> void:
 	if u.faction != simulation.player_faction or not manager.units.has(u) or not SubmarineComms.connected(u):
 		radio.advise("Route unavailable. Wait for a current report.")
 		return
+	if not CourseEdit.editable(u):
+		radio.advise("This route is no longer available for editing.")
+		return
 	var orders: Array[Order] = []
 	if points.is_empty():
 		orders.append(Order.clear_waypoints())
-	elif u.patrol_active and points.size() >= 3:
-		orders.append(Order.patrol(points))
+	elif u.patrol_active:
+		if points.size() < 3:
+			radio.advise("Keep at least three corners or clear the patrol.")
+			return
+		var patrol := Order.patrol(points)
+		patrol.station_label = u.station_label
+		patrol.identify_only = u.station_identify_only
+		orders.append(patrol)
 	else:
 		var from := u.position
 		for i in points.size():
@@ -3357,6 +3370,10 @@ func _replot(u: Unit, points: Array[Vector2]) -> void:
 				return
 			orders.append(Order.move(points[i], i > 0))
 			from = points[i]
+	# MOVE and PATROL start a stopped platform. Restore a deliberate zero
+	# speed in this same order batch, before the next simulation tick.
+	if not points.is_empty() and u.ordered_speed_kn <= 0.0:
+		orders.append(Order.set_speed(0.0))
 	for o in orders:
 		if not UnitManager.can_accept_order(u, o):
 			radio.advise(UnitManager.patrol_rejection(u, points) if o.type == Order.Type.PATROL else "Platform unavailable. Route unchanged.")
@@ -3492,12 +3509,16 @@ func _run_cds_action(action: Dictionary) -> void:
 			radio.flash("%s: recalling %d aircraft, missions cancelled" % [base.callsign, n], "info", base)
 		"group_attack":
 			_open_group_attack(action["track"], int(action.get("budget", 0)))
-		"waypoint_delete":
+		"waypoint_insert", "waypoint_delete", "waypoint_clear":
 			var u: Unit = action["unit"]
-			if u.waypoints == action["route"] and u.order_generation == action["generation"]:
-				_on_waypoint_delete_requested(u, int(action["index"]))
-			else:
+			if not CourseEdit.current(action) or not map.show_routes or not simulation.unit_manager.units.has(u):
 				radio.advise("Route changed. Select the waypoint again.")
+			elif action["kind"] == "waypoint_insert":
+				map.begin_turn_insert(u, int(action["index"]) + int(u.patrol_active))
+			elif action["kind"] == "waypoint_clear":
+				_replot(u, [])
+			else:
+				_on_waypoint_delete_requested(u, int(action["index"]))
 		"layer":
 			var shown := map.toggle_layer(str(action["name"]))
 			# A filter takes symbols off the chart: say so, since nothing else on the chart does.

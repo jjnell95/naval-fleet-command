@@ -114,6 +114,7 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Home / C / F | Fit force / centre / follow |
 | [ / ] | Previous / next chart view |
 | W | Plot a route. Shift-click each turn, then click the destination |
+| Click or drag a boxed + on the selected route | Insert a turn and preview the arrival time. Right-click a waypoint to insert a turn on a short leg |
 | Drag a waypoint or patrol corner | Move it and review the revised leg. Esc cancels the edit |
 | Shift+W | Patrol area: click two opposite corners |
 | S | Return to station after a task or refuelling |
@@ -174,6 +175,8 @@ These are the default controls. Press **H** to see the bindings for the layout i
 **3D quality.** In **Options → 3D quality**, **Automatic** starts at full detail. It lightens the 3D workload after sustained slow frames, restores detail for inspection on pause and returns to the previous setting on resume. **Full detail** keeps smooth edges and shadows in large views. Even in the small pane, the selected ship or submarine shows soft shading where surfaces meet. **Performance** skips the extra lighting and edge smoothing. It halves the width and height of the 3D render target in large views. Small panes keep every pixel. The chart, text and controls stay sharp. The setting is saved on this device and applies across missions.
 
 **Finding a unit.** **Shift+F** opens the Task Group search. Enter part of a callsign or class, or type a chart number like `#8` or `#0008`. Choose **In flight**, **Submarines** or another filter to narrow the results. **Rescue** shows ships waiting for a pickup and aircraft on the job. Press **Enter** to select a unique result or exact callsign, then **Enter** again to center the chart. **Select listed** replaces the selection with all matches. With more than 20 selected, the chart omits automatic previews and the data display summarizes the group. **Details** still lists every unit. Select one unit and open **Readiness** to see its status bars. **Previous** and **Next** page through the details of a large selection without changing who receives an order.
+
+**Editing a course.** Select one ship and drag a boxed **+** to add a turn. The old leg fades while the new course appears in blue dashes. You can also click the **+**, then click the new position. To edit a short leg, right-click its destination and choose **Insert waypoint before this one**. On a patrol, right-click the preceding corner and choose **Add corner after this one**. **Esc** cancels. A patrol needs at least three corners. Choose **Clear patrol** to end it.
 
 **Saved groups.** Select the lead ship first. Shift-click to add other platforms, then open **Groups** and choose an empty slot. Click its number on the command strip to recall and centre it. The strip highlights matching groups and keeps room for orders. **Groups** always lists all nine slots, including any hidden at larger interface sizes. Use the same menu to replace or clear a group. Clearing a slot leaves your selection and orders alone.
 

@@ -10,6 +10,16 @@ The 1999 *Fleet Command* manual describes clicking a contact on the regional dis
 
 ![A player-written Watch Point on the North Cape chart, with the selected destroyer visible below](2026-11-29-chart-mark.png)
 
+## Change a course in place
+
+Select a single ship. A boxed **+** marks the middle of each long leg. Drag it to add a turn, or click the plus and then click the new position. The dashed lines preview the revised legs. Arrival time is an estimate at the ordered speed. Release to commit a drag or press **Esc** to cancel.
+
+![The chart shows a proposed W6 between W5 and W7. The former course is faint beneath the dashed preview.](2026-12-14-course-edit.png)
+
+On a short leg, right-click its destination and choose **Insert waypoint before this one**. On a patrol, right-click the preceding corner and choose **Add corner after this one**. The last corner connects to the first. A patrol can have 3 to 16 corners. Temporary turns around a coast on the approach stay outside the patrol.
+
+A new course or a change of task can make the old menu obsolete. Reopen it on the current route. A ship ordered to zero speed stays stopped when you edit its waypoints.
+
 ## Starting and returning to an operation
 
 Before taking command, Escape or F1 in the briefing returns to the operations desk. During an operation, dismissing the briefing returns to the chart at the previous clock state.

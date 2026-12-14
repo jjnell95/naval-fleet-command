@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Course editing, December 2026
+
+- Insert a waypoint by clicking or dragging the **+** on a route, or by right-clicking a waypoint. The preview shows the revised legs, waypoint numbers and arrival estimate. Patrols also have a handle on the closing leg.
+- Moving or deleting a waypoint keeps a stopped ship stopped. Editing a patrol preserves its name and no longer turns it into a one-way trip when only three corners remain.
+- A waypoint menu opened on an earlier route can no longer clear a newer course. Crew-managed routes stay under their task's controls.
+
 ## Saved groups and Classic keys, December 2026
 
 - Save and recall selections from **Groups** on the command strip. Numbered keys light up for the current selection. All nine slots stay in the menu when the strip has less room.
