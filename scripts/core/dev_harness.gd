@@ -43,6 +43,7 @@ extends RefCounted
 ##   --debug                     turn on the truth overlay
 ##   --rings                     show the sensor coverage layer (F4), for screenshots
 ##   --world-view=full|swap      give the 3D view the whole window, or swap it with the chart
+##   --world-quality=MODE        3D quality for this run only (auto, full, performance)
 ##   --world-camera=NAME         3D camera: tether, flyby, action or detached
 ##   --boards[=N]                open the status boards (0 orders, 1 task group, 2 track file, 3 comms)
 ##   --cds-menu                  open the right-click CDS menu over the chart, for screenshots

@@ -1526,7 +1526,7 @@ func focus_frame(key: String) -> Dictionary:
 
 ## Pick from the drawn models, including unlabelled hulls that can obscure a held contact.
 ## A direct hit wins over the small cursor allowance; overlapping hits resolve front to back.
-func pick_entry(screen: Vector2) -> Dictionary:
+func pick_entry(screen: Vector2, display_scale := Vector2.ONE) -> Dictionary:
 	if camera == null or not camera.get_viewport().get_visible_rect().has_point(screen):
 		return {}
 	var eye := camera.project_ray_origin(screen)
@@ -1553,7 +1553,7 @@ func pick_entry(screen: Vector2) -> Dictionary:
 			var kind: String = rec["entry"]["kind"]
 			if kind not in ["own", "visual", "plotted"]:
 				continue
-			gap = camera.unproject_position(point).distance_to(screen)
+			gap = ((camera.unproject_position(point) - screen) * display_scale).length()
 			if gap > (30.0 if kind == "own" else 10.0):
 				continue
 		var depth := eye.distance_squared_to(point)

@@ -346,6 +346,11 @@ static func options_items(state: Dictionary) -> Array:
 	items.append(sep())
 	items.append(item("Classic keys", {"kind": "palette", "id": "classic_keys"}, false, "P pauses, T steps the time scale, Tab hooks the next platform, B sends aircraft home, Shift+C sets emission control, Shift+1 to 3 and 7 to 9 set speed and height, Ctrl+click zooms. H lists them.", 1 if bool(state.get("classic_keys", false)) else 0))
 	items.append(sep())
+	var quality: Array = []
+	for mode: String in ObserverQuality.LABELS:
+		var checked := 1 if state.get("observer_quality", ObserverQuality.AUTO) == mode else 0
+		quality.append(item(ObserverQuality.LABELS[mode], {"kind": "palette", "id": ObserverQuality.ACTION_PREFIX + mode}, false, ObserverQuality.HINTS[mode], checked))
+	items.append(submenu("3D quality", quality))
 	for percent: int in InterfaceScale.PERCENTAGES:
 		items.append(item("Interface size: %d%%" % percent, {"kind": "palette", "id": "ui_scale_%d" % percent}, false, "Scale text, chart labels and controls together.", 1 if InterfaceScale.percent == percent else 0))
 	return items

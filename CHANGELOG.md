@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## 3D quality, December 2026
+
+- Choose **Options → 3D quality** or search for “3D quality” in the command palette. Automatic adjusts the observer after sustained slow frames and restores full detail on pause. Full detail and Performance hold a fixed setting.
+- Chart symbols, text and controls keep their normal resolution in every mode. Selection and right-click menus follow the displayed model, even on an odd-sized pane.
+
 ## Shore air stations, December 2026
 
 - Modern and Cold War airfields have distinct hangars, aprons, towers and service roads. Painted thresholds, worn paving and rows of lights make the runway easier to see as the sun sets.

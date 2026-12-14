@@ -430,6 +430,7 @@ func _ready() -> void:
 	# crew audio playback.
 	_driven_run = scripted or CrewVoice.automated_run() or not args.is_empty()
 	InterfaceScale.initialize(get_window(), _driven_run, args)
+	_world_view.set_quality(ObserverQuality.preference(_driven_run, args), false)
 	set_classic_keys(args.has("--classic-keys") or (not _driven_run and bool(UserSettings.get_value("controls", "classic_keys", false))), false)
 	if _driven_run:
 		UserSettings.writable = false
@@ -1870,6 +1871,8 @@ func _palette_actions() -> Array[Dictionary]:
 	]
 	for key: String in ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array"]:
 		actions.append({"id": "option_" + key, "label": GameOptions.option_text(key), "description": GameOptions.option_tooltip(key), "shortcut": "", "enabled": true, "state": "on" if options.option_on(key) else "off"})
+	for mode: String in ObserverQuality.LABELS:
+		actions.append({"id": ObserverQuality.ACTION_PREFIX + mode, "label": "3D quality · " + ObserverQuality.LABELS[mode], "description": ObserverQuality.HINTS[mode], "shortcut": "", "enabled": true, "state": "selected" if _world_view.quality.mode == mode else ""})
 	for percent: int in InterfaceScale.PERCENTAGES:
 		actions.append({"id": "ui_scale_%d" % percent, "label": "Interface size: %d%%" % percent, "description": "Scale text, chart labels and controls together.", "shortcut": "", "enabled": true, "state": "selected" if InterfaceScale.percent == percent else ""})
 	var ladder := SimClock.speeds()
@@ -1897,7 +1900,8 @@ static func _on_off(state: Dictionary, key: String) -> String:
 ## What the chart and the regional map are currently showing, for the menus' check marks.
 func _cds_state() -> Dictionary:
 	var state := {"symbol_mode": map.symbol_mode, "radar_coverage": regional.show_radar_coverage, "sound": SoundFx.enabled, "voice": voice.enabled, "ambient": SoundFx.ambient_enabled,
-		"options": options, "debrief": not _last_report.is_empty(), "classic_keys": classic_keys}
+		"options": options, "debrief": not _last_report.is_empty(), "classic_keys": classic_keys,
+		"observer_quality": _world_view.quality.mode}
 	for layer in ["leaders", "track_numbers", "tags", "trails", "relief", "latlon", "scale", "sensors", "coverage", "graticule", "key", "weapon_ranges"]:
 		state[layer] = map.has_layer(layer)
 	state.merge(CommandBar.filter_state(map))
@@ -1913,6 +1917,11 @@ func _state_name(state: int, off_name: String, on_name: String) -> String:
 
 
 func _run_palette_action(id: String) -> void:
+	if id.begins_with(ObserverQuality.ACTION_PREFIX):
+		var mode := id.trim_prefix(ObserverQuality.ACTION_PREFIX)
+		if ObserverQuality.LABELS.has(mode):
+			_world_view.set_quality(mode)
+		return
 	if id.begins_with("ui_scale_"):
 		InterfaceScale.apply(get_window(), int(id.trim_prefix("ui_scale_")))
 		return
