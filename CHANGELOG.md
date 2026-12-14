@@ -2,6 +2,16 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Moving flight decks, December 2026
+
+- Contact shadows now follow the hull as it pitches and rolls. Watch the wheels settle on return and the shadow soften as an aircraft lifts away.
+- One reusable batch covers both airfields and ships. Each ship's own deck outline keeps the shadows off open water.
+
+## Ship lighting, December 2026
+
+- Soft shading gives the selected ship or submarine more depth around deckhouses, rails and other surfaces that meet. The effect is visible even in the small observer. Performance mode keeps the lower-cost materials.
+- Each ship's shading is built from its own mesh. The game loads it for a single camera subject, keeps it through speed changes and releases it when the pane closes. Web builds cache these textures with the models.
+
 ## Coastline editing, December 2026
 
 - Tracing, renaming, changing height and deleting land can be undone and redone. Return to a partial coast at the same zoom, even if it has fewer than three points.
