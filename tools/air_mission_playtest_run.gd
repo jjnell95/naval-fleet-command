@@ -39,10 +39,15 @@ func run(scene_tree: SceneTree) -> void:
 	checks["Enter from the list opens the selected briefing"] = main._briefing.visible and main._briefing._start.has_focus()
 	await _key(KEY_ENTER)
 	checks["Enter from the briefing takes command"] = main._command_taken and not main._briefing.visible and not main._menu.visible
+	if OS.get_cmdline_user_args().has("--evacuation-only"):
+		await _evacuation()
+		_finish()
+		return
 	if not OS.get_cmdline_user_args().has("--rescue-only"):
 		await _combat_air_patrol()
 		await _escort_returns_to_station()
 		await _pacific_lift()
+		await _evacuation()
 	await _rescue()
 	_finish()
 
@@ -377,6 +382,51 @@ func _pacific_lift() -> void:
 
 ## Select a real cutter and send the helicopter through the same F3 board.
 ## An order, a pickup and a safe return each have a different count.
+## A derived, unsaved exercise. Leave the published cargo trial alone.
+func _evacuation() -> void:
+	var doc := ScenarioLoader.load_file("res://data/scenarios/lifeline_01_marianas.json")
+	doc["name"] = "Island evacuation"
+	doc["id"] = "custom_evacuation_trial"
+	const FROM := "Andersen Air Force Base"
+	const TO := "Saipan International Airport"
+	for unit: Dictionary in doc.units:
+		if unit.callsign == FROM:
+			unit["awaiting_evacuation"] = 29
+			unit["evacuate_to"] = TO
+	var loaded := main.start_scenario("res://work/evacuation_trial.json", doc)
+	checks["custom evacuation exercise opens"] = loaded
+	if not loaded:
+		return
+	await _take_command()
+	var base := _find(FROM)
+	var dest := _find(TO)
+	var plane := _find("C-5M 1")
+	main.map.select_units([base])
+	await _frames()
+	await _key(KEY_F3)
+	var panel := main._air_operations
+	var tabs := panel._plan_tabs.get_tab_bar()
+	await _click(tabs.global_position + tabs.get_tab_rect(3).get_center())
+	checks["Airlift starts with cargo selected"] = panel._airlifting and not panel._evacuating()
+	await _click_control(panel._payload)
+	await _popup_click(panel._payload.get_popup(), 1)
+	var index := panel._type_ids.find("usaf_c5m")
+	if index >= 0 and panel._type_picker.selected != index:
+		await _click_control(panel._type_picker)
+		await _popup_click(panel._type_picker.get_popup(), index)
+	checks["evacuation names its field and the exact boarding group"] = panel._evacuating() and not panel._launch.disabled and panel._airlift_destination == dest and panel._launch_hint.text.contains("29 people")
+	checks["departure field and dispatch controls fit"] = panel._payload.get_global_rect().end.x <= panel._airlift_picker.get_global_rect().position.x and main.get_viewport_rect().encloses(panel._launch.get_global_rect())
+	await _shot("evacuation")
+	await _click_control(panel._launch)
+	checks["one departure reserves all 29 seats"] = plane != null and plane.evacuation_party == 29 and Airlift.waiting(base) == 0 and panel._airlift_help.text.contains("29 booked") and panel._launch.disabled
+	await _key(KEY_ESCAPE)
+	SimClock.set_paused(true)
+	SimClock.advance(1500)
+	checks["arrival counts people separately from cargo"] = plane != null and plane.home == dest and base.people_evacuated == 29 and dest.cargo_received == 0
+	checks["receipt and log include the evacuation"] = panel.flight_history.any(func(row: Dictionary) -> bool: return row.get("event") == "Evacuated") and main.radio.history.any(func(line: String) -> bool: return line.contains("29 people evacuated"))
+	await _shot("evacuation-landed")
+
+
 func _rescue() -> void:
 	main.start_scenario("res://data/scenarios/lifeline_03_squall.json")
 	await _take_command()

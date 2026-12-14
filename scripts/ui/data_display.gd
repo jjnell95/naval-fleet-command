@@ -250,6 +250,8 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 		var fuel := int(round(u.fuel_fraction() * 100.0))
 		rows.append(_kv("%FUEL", str(fuel), ALERT if fuel <= 20 else VALUE))
 	rows.append(_kv("ORDERS", orders_text(u, weapon_manager, group_attacks)))
+	if u.awaiting_evacuation > 0 or u.people_evacuated > 0:
+		rows.append(_kv("EVACUATION", "%d waiting · %d safe" % [u.awaiting_evacuation, u.people_evacuated]))
 	if u.awaiting_rescue > 0 or u.people_rescued > 0:
 		rows.append(_kv("RESCUE", "%d waiting · %d landed safely" % [u.awaiting_rescue, u.people_rescued]))
 	if u.people_aboard > 0:

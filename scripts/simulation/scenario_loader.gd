@@ -99,12 +99,20 @@ static func refusal(scenario: Dictionary) -> String:
 				research[callsign] = spec.max_depth_m
 			if spec == null:
 				return "Mission uses platform '%s'%s, which this build does not have" % [id, " (%s)" % callsign if callsign != "" else ""]
-			if placed.has("awaiting_rescue"):
-				var people: Variant = placed.awaiting_rescue
+			for field: String in ["awaiting_evacuation", "awaiting_rescue"]:
+				if not placed.has(field):
+					continue
+				var job := field.trim_prefix("awaiting_")
+				var people: Variant = placed[field]
 				if typeof(people) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(people)) or float(people) != floorf(float(people)) or float(people) < 0 or float(people) > RescueFlight.MAX_WAITING:
-					return "%s needs a whole number from 0 to %d awaiting rescue" % [callsign, RescueFlight.MAX_WAITING]
-				if int(people) > 0 and DataDB.platform(id).domain != "surface":
-					return "%s must be a surface ship to carry people awaiting rescue" % callsign
+					return "%s needs a whole number from 0 to %d awaiting %s" % [callsign, RescueFlight.MAX_WAITING, job]
+				if int(people) > 0:
+					if job == "evacuation" and spec.flight_facility() != "airfield":
+						return "%s needs an airfield for people awaiting evacuation" % callsign
+					if job == "rescue" and spec.domain != "surface":
+						return "%s must be a surface ship to carry people awaiting rescue" % callsign
+			if not placed.get("evacuate_to", "") is String:
+				return "%s needs an airfield callsign in evacuate_to" % callsign
 			if not placed.get("rescue_from", "") is String:
 				return "%s needs a ship callsign in rescue_from" % callsign
 			if not placed.get("airlift_to", "") is String:
@@ -264,6 +272,8 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 		u.ai_plan_id = str(ud.get("ai_plan", ""))
 		u.ai_role = str(ud.get("ai_role", ""))
 		u.airlift_to = str(ud.get("airlift_to", ""))
+		u.evacuate_to = str(ud.get("evacuate_to", ""))
+		u.awaiting_evacuation = int(ud.get("awaiting_evacuation", 0))
 		u.rescue_from = str(ud.get("rescue_from", ""))
 		u.awaiting_rescue = int(ud.get("awaiting_rescue", 0))
 		u.auto_countermeasures = bool(ud.get("auto_countermeasures", true))

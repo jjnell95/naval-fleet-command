@@ -3,6 +3,7 @@ extends Node3D
 ## can follow. The observer never asks a contact what it has in its hangar.
 ## Nothing here changes the roster or the timing of a departure.
 
+const Motion := preload("res://scripts/ui/world_carrier_motion.gd")
 const Art := preload("res://scripts/ui/world_light_points.gd")
 const ApronShadow := preload("res://scripts/ui/world_apron_shadow.gd")
 const Field := preload("res://scripts/ui/world_airfield.gd")
@@ -10,8 +11,8 @@ const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const Pose := preload("res://scripts/ui/aircraft_pose.gd")
 # Along the centreline, to starboard (metres), then yaw of a display model.
 const CARRIER := [
-	Vector3(107, 13, 116), Vector3(84, 14, 116), Vector3(-105, 14, 75),
-	Vector3(50, 14, 108), Vector3(-14, -29, -85), Vector3(-130, 12, 71),
+	Vector3(107, 13, 116), Vector3(84, 14, 116), Vector3(-105, 17.2, 75),
+	Vector3(50, 14, 108), Vector3(-14, -29, -85), Vector3(-130, 17.2, 71),
 	Vector3(25, 16, 105), Vector3(98, -10, -111),
 ]
 const HELIPAD := [Vector3.ZERO]
@@ -29,8 +30,8 @@ const PARKING := {
 		Vector3(49, -6.3, -90), Vector3(-23, 7.1, 88),
 	],
 	"fra_cvn_charles_de_gaulle": [
-		Vector3(92, 8, 126), Vector3(0, 14, 86), Vector3(-102, 10, 68),
-		Vector3(-79, 10, 72), Vector3(73, 11, 125), Vector3(-26, -27, -80),
+		Vector3(92, 8, 126), Vector3(0, 14, 86), Vector3(-102, 14.5, 73),
+		Vector3(-79, 14.5, 72), Vector3(73, 11, 125), Vector3(-4, -25, -80),
 	],
 	"rn_cvf_queen_elizabeth": [
 		Vector3(88, 12, 124), Vector3(-110, 12, 80), Vector3(-91, -17.5, -90),
@@ -147,8 +148,8 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 		if not first.spec.can_hover and parked.has(first):
 			var roll := parked[first].node as Node3D
 			var rotation_fraction := smoothstep(0.69, 1.0, fraction)
-			roll.rotate_object_local(Vector3.BACK, 0.10 * rotation_fraction)
-			roll.position.y += 7.6 * rotation_fraction * _deck.w
+			roll.rotate_object_local(Vector3.BACK, Motion.ROTATE_RAD * rotation_fraction)
+			roll.position.y += Motion.ROTATE_M * rotation_fraction * _deck.w
 	_ground_shadows(id, shore, first != null, occupied, records)
 
 
@@ -379,10 +380,14 @@ func _place(a: Unit, spot: Vector3, phase: float, moving: bool) -> void:
 	var plane := model.node as Node3D
 	if moving:
 		Pose.animate(plane, phase, 1.0, true, 1.0 if a.spec.can_hover else 0.0)
-	plane.basis = Basis(Vector3.UP, deg_to_rad(spot.z)).scaled(Vector3.ONE * model.scale * _deck.w)
+	# The hull includes overhangs. Only the marked parking position
+	# follows its scale. A plane keeps its own span through lift-off.
+	var local_scale: float = model.scale / scale.x
+	plane.basis = Basis(Vector3.UP, deg_to_rad(spot.z)).scaled(Vector3.ONE * local_scale)
 	if moving and model.pitch != 0.0:
 		plane.rotate_object_local(Vector3.BACK, model.pitch)
-	plane.position = Vector3(spot.x, 0.01 - model.bottom * model.scale, spot.y) * _deck.w
+	plane.position = Vector3(spot.x, Motion.CLEAR_M, spot.y) * _deck.w
+	plane.position.y -= model.bottom * local_scale
 
 
 func _airframe(a: Unit, moving: bool) -> Dictionary:

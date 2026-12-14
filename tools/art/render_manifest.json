@@ -132,6 +132,16 @@
   "domain": "air",
   "recognition_revision": "2026-12-14"
  },
+ "cw90_c9a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "cw90_c9b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "cw90_ch46d": {
   "kind": "platform",
   "domain": "air",
@@ -270,6 +280,12 @@
     194.0,
     -11.0
    ]
+  ],
+  "landing_lane": [
+   -156.416,
+   -0.0,
+   19.968,
+   -27.936481
   ],
   "deck_origin": [
    0.002892,
@@ -924,6 +940,12 @@
     193.0,
     -9.0
    ]
+  ],
+  "landing_lane": [
+   -122.905,
+   -1.0,
+   13.075,
+   -20.837337
   ],
   "deck_origin": [
    0.001604,
@@ -2101,6 +2123,11 @@
   "domain": "air",
   "recognition_revision": "2026-12-13"
  },
+ "usaf_c37a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "usaf_c5m": {
   "kind": "platform",
   "domain": "air",
@@ -2682,6 +2709,11 @@
   "domain": "air",
   "recognition_revision": "2026-12-14"
  },
+ "usn_c37b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "usn_c40a": {
   "kind": "platform",
   "domain": "air",
@@ -2861,6 +2893,12 @@
     -11.0
    ]
   ],
+  "landing_lane": [
+   -158.39,
+   -0.0,
+   20.22,
+   -28.289045
+  ],
   "deck_origin": [
    0.002589,
    -0.132843,
@@ -2934,6 +2972,12 @@
     194.0,
     -11.0
    ]
+  ],
+  "landing_lane": [
+   -156.51,
+   -0.0,
+   19.98,
+   -27.95327
   ],
   "deck_origin": [
    0.002871,

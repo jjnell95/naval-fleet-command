@@ -45,6 +45,8 @@ In **Pacific Lifeline** select Andersen Air Force Base. With **Tether** active, 
 
 ![A C-5M parked at Andersen under the apron lights](docs/2026-12-14-apron.png)
 
+To watch the next flight, keep the ship or airfield selected. Choose **On deck** or **At base**, then **Aircraft**. The camera follows a [departure or arrival](docs/2026-12-14-landing.png) and shows a parked aircraft between flights. The lower left corner gives its callsign. Switch to **Orbit** to leave the post.
+
 Follow a friendly aircraft in **Tether** to see the change from [a helicopter just above the water](docs/2026-12-14-jayhawk.png) to [an aircraft above the cloud tops](docs/2026-12-14-cloud-tops.png). The camera keeps both wings in the pane at default zoom. Cloud cover, height and drift follow the mission weather.
 
 Select one of your submarines and choose **Full** in the 3D pane to watch the boat under water. In the **Tether** camera the view follows a connected boat beneath the waves. Drag to orbit and scroll to zoom. Select **Surface** to watch from above the water, and **Dive** to go back under.
@@ -187,7 +189,7 @@ Open **Air Operations** with **F3**. The board shows deck condition and extra cy
 
 Fire or a badly damaged deck can close flight operations. Departures and turnaround work pause. An aircraft on approach goes around and diverts when possible. If its only landing site is temporarily closed, **Return & Hold** keeps it nearby while it waits. It still burns fuel. A ship can give **Flight Deck** priority in the repair menu. These timings and damage rules are estimates for play.
 
-On **Airlift**, choose a loaded transport and a friendly destination, then **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
+On **Airlift**, select **Cargo to**, a loaded transport and a friendly destination. Choose **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
 
 Each transport starts with a fixed load.
 
@@ -196,10 +198,16 @@ Each transport starts with a fixed load.
 | 6 | C-5M |
 | 4 | C-17A, C-141B |
 | 3 | C-130H, LC-130H, C-130J-30, KC-130J, HC-130J, CH-53K, MH-53E |
-| 2 | C-27J, CH-46D, C-40A, CMV-22B, CV-22B, MV-22B |
+| 2 | C-9B, C-27J, CH-46D, C-40A, CMV-22B, CV-22B, MV-22B |
 | 1 | C-2A, HC-144B, HH-3F, HH-60W, HH-65A, MH-60T, MH-65E |
 
 These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
+
+To find an aircraft, press **F7** and search for `evacuate 1990`, `evacuate 2027`, `crates` or `sea rescue`. The flight options below the model show each unarmed transport’s capacity in the game.
+
+For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.
+
+Each flight moves one group. The game uses groups of up to 40 on the C-5M, 32 on the C-17A, 22 on the C-141B, 20 on the C-9B or C-40A, 18 on the C-9A, C-130H or C-130J-30, 12 on the C-27J or LC-130H, and 6 on the C-37A or C-37B. **Shift+F → Rescue** finds fields with people waiting and flights carrying them.
 
 On [**Rescue**](docs/2026-12-14-rescue.png), select the ship that needs help. The board shows how many people still need a flight, how many have one on the way and how many have landed. Review the aircraft and round-trip estimate, then choose **Rescue** to send it. The aircraft follows the moving ship, waits clear if another pickup is in progress, then brings the group home. Check **Flight History** for the pickup and the safe landing.
 
@@ -288,6 +296,8 @@ The editor shows a mission’s own seafloor and land relief where regional data 
 
 Choose **Coast** and click three or more points to trace an island. **Finish** closes it. Click inside a closed island to select it again. **Undo Point** removes the last vertex and **Delete** removes the selected island. Use **Ctrl+Z** and **Ctrl+Y** to step back and forward without losing your place on the chart. A label change keeps the island's original ID.
 
+In the unit inspector, **Protect** makes a loss end the mission immediately. The editor checks every unconditional protection list. An imported rule that depends on an earlier task or a particular cause stays separate. Use **Undo** and **Redo** for protection changes, chart width, the victory setting or a text field. Typing a name or briefing counts as one edit until you leave that field.
+
 Select [**Choose Classes**](docs/2026-12-14-fleet-classes.png) on either side to reserve hulls. For example, set BLUE to eight submarines, search for **Ohio**, and enter **3**. The builder assigns three Ohio-class boats and fills the five remaining places automatically. **Fill** gives every unused place in that category to the selected class. Automatic picks can include classes you have already chosen.
 
 Search by class, country, type or a historical ship name. Enter opens the matching list, then Enter again adds one hull. **Apply Classes** keeps the choices. **Escape** cancels the edit. Both eras keep their own drafts. If a smaller preset no longer fits, reduce quantities or use **Clear All** in that side’s picker. **Reload Settings** restores the original choices from an open builder mission. The chart keeps your later edits until you generate another fleet.
@@ -310,9 +320,13 @@ For a moving flight deck, try **Wasp** with its starting detachment of King Stal
 
 Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
 
+For an evacuation, place two friendly airfields. Select the departure field, set **Awaiting evacuation** and assign a transport. Choose **Evacuate by air**, then set **People to evacuate**. The task counts people from the selected departure field or faction, including those who land at an alternate field.
+
 To build a rescue, select a friendly surface ship and set **Awaiting rescue**. Assign a rescue aircraft at another friendly base. Add a **Rescue people at sea** task and set **People to rescue**. Count everyone on your side or choose the ship they leave. Each task counts people who land after it opens.
 
 The [**Legend** cutter](docs/2026-12-14-cutter.png) starts with an MH-65E and room for a second small helicopter. **Henry J. Kaiser** has one open spot and **Supply** has two. Use **On deck** on each to see arrivals.
+
+For 1990 evacuation flights, use the Air Force **C-9A Nightingale** or the Navy **C-9B Skytrain II**. The Skytrain can also deliver cargo. In a modern mission the Air Force **C-37A Gulfstream V** and Navy **C-37B Gulfstream 550** can shuttle small groups. All four need a runway.
 
 In the **1990** palette, add a shore air station and select **Add aircraft** for the C-130H Hercules, C-141B Starlifter or KC-10A Extender. The first two carry cargo. The KC-10A serves as a tanker. The CH-46D Sea Knight and HH-3F Pelican can deliver cargo or pick up survivors. Both helicopters can also operate from a deck with at least four places.
 
@@ -322,7 +336,7 @@ The ski-equipped Air National Guard LC-130H Hercules and Coast Guard C-27J Spart
 
 In the modern editor, pair **R/V Atlantis** with **HOV Alvin**. The 1990 equivalents are the **Pigeon** rescue tender and **Mystic**. Place both units in the water and plot their routes separately. Set a depth for the submersible, then use **Full** and **Tether** to follow it underwater. The work lights follow the model when it turns. On the tender, choose **On deck → Astern** to see the A-frame or the open well between the hulls.
 
-The catalogues hold 197 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The catalogues hold 201 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

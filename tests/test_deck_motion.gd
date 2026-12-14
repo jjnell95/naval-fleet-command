@@ -1,0 +1,200 @@
+extends TestCase
+
+const Art := WorldScene.LightPoints
+const Motion := preload("res://scripts/ui/world_carrier_motion.gd")
+
+
+func _scene() -> WorldScene:
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	return scene
+
+
+func _unit(id: int, type: String) -> Unit:
+	var unit := Unit.new()
+	unit.spec = DataDB.platform(type)
+	unit.callsign = unit.spec.short_name
+	unit.id = id
+	unit.health = unit.spec.health
+	unit.faction = "BLUE"
+	unit.heading_deg = 73.0
+	return unit
+
+
+func test_deck_and_airframe_share_the_last_roll_position_and_pitch() -> void:
+	var scene := _scene()
+	for id: String in ["usn_cvn_nimitz", "usn_cvn_ford", "cw90_nimitz", "fra_cvn_charles_de_gaulle"]:
+		var ship := _unit(1, id)
+		ship.flooding = 0.18
+		ship.speed_kn = 15.0
+		var a := _unit(2, "usn_transport_c2a")
+		a.home = ship
+		a.fuel_s = a.spec.endurance_s
+		a.flight_state = Unit.FlightState.LAUNCHING
+		ship.embarked.append(a)
+		var host := WorldPresentation.own_entry(ship)
+		scene.update(0.0, [host], host.key)
+		var rolling: Node3D = scene._flight_deck.parked[a].node
+		var lift := scene._flight_deck.transform * rolling.transform
+		a.flight_state = Unit.FlightState.AIRBORNE
+		a.altitude_m = AviationManager.DEPARTURE_ALTITUDE_M
+		var flight := WorldPresentation.own_entry(a)
+		scene.update(0.0, [flight, host], host.key)
+		var plane: Node3D = scene._records[flight.key].root
+		assert_true(plane.position.distance_to(lift.origin) < 0.04, id + " rolls into the air")
+		assert_true(plane.basis.is_equal_approx(lift.basis), id + " keeps pitch and roll")
+		assert_true(not scene._flight_deck.parked.has(a))
+		assert_eq(a.altitude_m, AviationManager.DEPARTURE_ALTITUDE_M)
+		ship.embarked.clear()
+		a.home = null
+		scene.reset()
+	scene.free()
+
+
+func test_returning_plane_settles_and_decelerates_along_a_rolling_deck() -> void:
+	var scene := _scene()
+	var ship := _unit(1, "usn_cvn_ford")
+	ship.flooding = 0.25
+	ship.speed_kn = 12.0
+	var a := _unit(2, "usn_transport_c2a")
+	a.recovery_base = ship
+	a.position = Vector2(-.022, .033)
+	a.heading_deg = 197.0
+	a.flight_state = Unit.FlightState.RECOVERING
+	a.altitude_m = AviationManager.FINAL_APPROACH_ALTITUDE_M
+	var host := WorldPresentation.own_entry(ship)
+	var flight := WorldPresentation.own_entry(a)
+	var mark: Vector4 = Art.LANDING_LANES[ship.spec.id]
+	var from := Vector2(mark.x, mark.y)
+	var to := Vector2(mark.z, mark.w)
+	var direction := from.direction_to(to)
+	var previous := Vector3(-INF, INF, 0.)
+	var last := INF
+	var deck := scene._flight_deck
+	for i in range(48, -1, -1):
+		a.state_timer_s = 0.25 * i
+		scene.sim_now = 12.0 - a.state_timer_s
+		scene.update(0.016, [flight, host], host.key)
+		var body: Node3D = scene._records[flight.key].root
+		var transform := deck.transform.affine_inverse() * body.transform
+		var local := transform.origin / deck._deck.w
+		var across := (Vector2(local.x, local.z) - from).cross(direction)
+		assert_near(across, 0., 0.01, "on the dashed centreline")
+		assert_true(local.x > previous.x)
+		assert_true(local.y <= previous.y + 0.001)
+		if i < 20:
+			assert_true(local.x - previous.x <= last + 0.001, "slowing down on approach")
+		if i < 9:
+			assert_true(deck._shade.visible)
+			var rolled := transform.basis.orthonormalized()
+			assert_near(rolled.x.dot(Vector3(direction.x, 0, direction.y)), 1., .0001)
+			assert_near(rolled.y.dot(Vector3.UP), 1., .0001)
+		last = local.x - previous.x
+		previous = local
+		assert_eq(a.position, Vector2(-.022, .033))
+		assert_eq(a.altitude_m, AviationManager.FINAL_APPROACH_ALTITUDE_M)
+		assert_eq(a.heading_deg, 197.0)
+		assert_eq(a.state_timer_s, 0.25 * i)
+	assert_true(previous.x > from.x and previous.x < to.x)
+	# The last fraction of a simulation tick still advances the model.
+	a.state_timer_s = 2.0
+	scene.update(0.0, [host, flight], host.key)
+	var plane: Node3D = scene._records[flight.key].root
+	var start := plane.position
+	scene.lead_s = .2
+	scene.update(0.0, [host, flight], host.key)
+	assert_true(plane.position.distance_to(start) > 1.0)
+	a.recovery_base = null
+	scene.free()
+
+
+func test_no_projected_run_on_an_unseen_or_unfriendly_ship_or_a_distant_flight() -> void:
+	var a := _unit(3, "usn_transport_c2a")
+	var host := _unit(4, "usn_cvn_nimitz")
+	a.flight_state = Unit.FlightState.RECOVERING
+	a.home = host
+	a.state_timer_s = 4.
+	var plane := Node3D.new()
+	var deck := Node3D.new()
+	plane.position = Vector3(31., 30., 30.)
+	var start := plane.transform
+	var entries := {"u:4": {"root": deck, "model_id": host.spec.id, "entry": WorldPresentation.visual_entry(host, null, true)}}
+	WorldScene.AircraftPose.settle(a, entries, plane, 3.)
+	assert_eq(plane.transform, start)
+	host.faction = "RED"
+	entries["u:4"].entry = WorldPresentation.own_entry(host)
+	WorldScene.AircraftPose.settle(a, entries, plane, 3.)
+	assert_eq(plane.transform, start)
+	host.faction = "BLUE"
+	a.position = Vector2(Motion.RANGE_NM + .01, 0.)
+	WorldScene.AircraftPose.settle(a, entries, plane, 3.)
+	assert_eq(plane.transform, start)
+	plane.free()
+	deck.free()
+
+
+func test_transfer_camera_uses_the_visible_friendly_deck_under_the_flight() -> void:
+	var scene := _scene()
+	var start := _unit(1, "usn_cvn_nimitz")
+	var end := _unit(2, "usn_cvn_ford")
+	end.position = Vector2(0.8, 0.)
+	var a := _unit(3, "usn_transport_c2a")
+	a.home = start
+	a.recovery_base = end
+	a.flight_state = Unit.FlightState.AIRBORNE
+	a.fuel_s = a.spec.endurance_s
+	a.altitude_m = AviationManager.DEPARTURE_ALTITUDE_M
+	var start_entry := WorldPresentation.own_entry(start)
+	var end_entry := WorldPresentation.own_entry(end)
+	var flight := WorldPresentation.own_entry(a)
+	scene.update(.01, [flight, start_entry, end_entry], flight.key)
+	var frame := scene.focus_frame(flight.key)
+	assert_eq(frame.own_deck.position, scene._records[start_entry.key].root.position)
+	a.flight_state = Unit.FlightState.RECOVERING
+	a.position = end.position
+	flight = WorldPresentation.own_entry(a)
+	scene.update(.01, [flight, start_entry, end_entry], flight.key)
+	frame = scene.focus_frame(flight.key)
+	assert_eq(frame.own_deck.position, scene._records[end_entry.key].root.position)
+	end.faction = "RED"
+	assert_true(not scene.focus_frame(flight.key).has("own_deck"))
+	end.faction = "BLUE"
+	var different := _unit(end.id, "usn_cvn_ford")
+	different.position = a.position
+	a.recovery_base = different
+	assert_true(not scene.focus_frame(flight.key).has("own_deck"))
+	a.home = null
+	a.recovery_base = null
+	scene.free()
+
+
+func test_aircraft_post_prefers_the_current_departure_then_the_nearest_visible_return() -> void:
+	const Shot := preload("res://scripts/ui/world_flight_camera.gd")
+	var scene := _scene()
+	var base := _unit(1, "usn_cvn_nimitz")
+	var a := _unit(2, "usn_transport_c2a")
+	var b := _unit(3, "usn_transport_c2a")
+	var c := _unit(4, "usn_transport_c2a")
+	for u: Unit in [a, b, c]:
+		u.home = base
+		u.state_timer_s = 3.
+		u.flight_state = Unit.FlightState.RECOVERING
+	a.flight_state = Unit.FlightState.AIRBORNE
+	a.fuel_s = a.spec.endurance_s - 2.
+	a.altitude_m = 43.
+	var host := WorldPresentation.own_entry(base)
+	var entries := [host, WorldPresentation.own_entry(a), WorldPresentation.own_entry(c), WorldPresentation.own_entry(b)]
+	scene.update(.01, entries, host.key)
+	var deck := scene._flight_deck
+	var records := scene._records
+	assert_eq(Shot.subject(deck, records).unit, a)
+	a.fuel_s -= 6.
+	assert_eq(Shot.subject(deck, records).unit, b)
+	c.state_timer_s -= 1.
+	assert_eq(Shot.subject(deck, records).unit, c)
+	records["u:4"].root.visible = false
+	assert_eq(Shot.subject(deck, records).unit, b)
+	records["u:3"].entry = WorldPresentation.visual_entry(b, null, true)
+	assert_true(Shot.subject(deck, records).is_empty())
+	scene.free()

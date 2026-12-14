@@ -93,6 +93,12 @@ func _bake() -> void:
 			var deck: Array = surfaces[id].deck_origin
 			lines.append('	"%s": Vector4(%.6f, %.6f, %.6f, %.8f),' % ([id] + deck + [surfaces[id].deck_scale]))
 	lines.append("}")
+	lines.append("## Endpoints of the dashed approach line, in deck metres.")
+	lines.append("const LANDING_LANES := {")
+	for id: String in surfaces:
+		if surfaces[id].has("landing_lane"):
+			lines.append('	"%s": Vector4(%.6f, %.6f, %.6f, %.6f),' % ([id] + surfaces[id].landing_lane))
+	lines.append("}")
 	lines.append("## Flight deck edge lamps in metres relative to the deck centre.")
 	lines.append("const DECK_LAMPS := {")
 	for id: String in surfaces:

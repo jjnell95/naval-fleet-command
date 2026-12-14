@@ -183,18 +183,23 @@ static func pad_z(id: String, hover: bool) -> float:
 static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float, landings: Dictionary = {}, lead := 0.0) -> void:
 	const Field := preload("res://scripts/ui/world_airfield.gd")
 	const Art := preload("res://scripts/ui/world_light_points.gd")
+	const CarrierMotion := preload("res://scripts/ui/world_carrier_motion.gd")
 	var at := aircraft.position
 	var base := nearby_base(unit)
-	if base == null or not base.alive or base.departed:
+	if base == null or base.spec == null or not base.alive or base.departed or base.faction != unit.faction:
 		return
-	var shore := base.spec != null and Field.supports(base.spec.id)
-	if not shore and unit.position.distance_to(base.position) > DECK_RANGE_NM:
+	var shore := Field.supports(base.spec.id)
+	var fixed := not unit.spec.can_hover and Art.FLIGHT_DECKS.has(base.spec.id)
+	if not shore and unit.position.distance_to(base.position) > (CarrierMotion.RANGE_NM if fixed else DECK_RANGE_NM):
 		return
 	var rec: Dictionary = records.get("u:%d" % base.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
 		return
+	if fixed:
+		CarrierMotion.settle(unit, base, rec, aircraft, clearance, lead)
+		return
 	if shore:
-		if rec.entry.domain == "land" and rec.get("model_id") == base.spec.id and base.faction == unit.faction:
+		if rec.entry.domain == "land" and rec.get("model_id") == base.spec.id:
 			var slot: int = landings[base].get(unit, 0) if landings.has(base) else 0
 			Field.settle(unit, base, rec, aircraft, clearance, slot, lead)
 		return

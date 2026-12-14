@@ -130,6 +130,8 @@ def marks(model, scale):
         detail["helipad"] = gltf((np.array(model.helipad)-center)*scale) + [round(float(scale), 8)]
     if hasattr(model, "landing_offsets"):
         detail["landing_offsets"] = [list(row) for row in model.landing_offsets]
+    if hasattr(model, "landing_lane"):
+        detail["landing_lane"] = [round(float(v), 6) for v in model.landing_lane]
     if hasattr(model, "deck_height"):
         origin = np.asarray([0., 0., model.deck_height])
         detail["deck_origin"] = gltf((origin-center)*scale)

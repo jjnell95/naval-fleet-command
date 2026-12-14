@@ -207,6 +207,8 @@ class FlatTop:
         a = math.radians(angle_deg)
         x0, x1 = self.x(t0), self.x(t1)
         y1 = y0 + (x1 - x0) * math.tan(a)
+        # The observer follows the same centreline as the dashed paint.
+        m.landing_lane = (x0, -y0, x1, -y1)
         z = self.top + .03
         for s in (-1, 1):
             m.stripe((x0, y0 + s * width / 2, z), (x1, y1 + s * width / 2, z), .4)
