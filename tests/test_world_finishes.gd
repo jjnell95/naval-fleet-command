@@ -6,8 +6,16 @@ func test_baked_points_match_every_ship_and_aircraft() -> void:
 	var parent := Node3D.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(parent)
 	var airframes := {}
-	var measured := preload("res://tools/art/bake_light_points.gd").measure_all(parent, airframes)
+	var boats := {}
+	var measured := preload("res://tools/art/bake_light_points.gd").measure_all(parent, airframes, null, boats)
 	parent.free()
+	assert_true(boats.size() >= 20)
+	assert_eq(boats.size(), WorldScene.LightPoints.DIVE_HULLS.size())
+	for id: String in boats:
+		var points: Array = WorldScene.LightPoints.DIVE_HULLS.get(id, [])
+		assert_true(points.size() > 4 and points.size() == boats[id].size(), id)
+		for i in mini(points.size(), boats[id].size()):
+			assert_true(points[i].distance_to(boats[id][i]) < 0.001, "%s submerged point %d" % [id, i])
 	var outlines := WorldScene.LightPoints.AIRFRAMES
 	assert_eq(outlines.size(), airframes.size())
 	for id: String in airframes:

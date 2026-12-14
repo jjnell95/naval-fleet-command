@@ -164,7 +164,7 @@ static func pad_z(id: String, hover: bool) -> float:
 ## Flight altitude reaches zero at touchdown. A rendered deck can sit well above
 ## sea level. Ease the last few metres onto its actual surface, using only a
 ## friendly base already present in the displayed picture.
-static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float) -> void:
+static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float, landings: Dictionary = {}) -> void:
 	const Art := preload("res://scripts/ui/world_light_points.gd")
 	var at := aircraft.position
 	var base := nearby_base(unit)
@@ -180,7 +180,10 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 	elif rec.entry.domain == "surface":
 		if Art.HELIPADS.has(rec.model_id):
 			var circle: Vector4 = Art.HELIPADS[rec.model_id]
-			contact = host.transform * Vector3(circle.x, circle.y, circle.z)
+			var offset := Vector3.ZERO
+			if Art.LANDING_OFFSETS.has(rec.model_id) and landings.has(base):
+				offset = Art.LANDING_OFFSETS[rec.model_id][landings[base].get(unit, 0)]
+			contact = host.transform * Vector3(circle.x + offset.x * circle.w, circle.y, circle.z + offset.y * circle.w)
 		elif Art.FLIGHT_DECKS.has(rec.model_id):
 			var fit: Vector4 = Art.FLIGHT_DECKS[rec.model_id]
 			var pad := pad_z(rec.model_id, unit.spec.can_hover)

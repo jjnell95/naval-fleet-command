@@ -1482,7 +1482,7 @@
   {
     "id": "usn_esb_puller",
     "kind": "platform",
-    "triangles": 10984
+    "triangles": 19368
   },
   {
     "id": "usn_ffg_constellation",
@@ -1517,7 +1517,7 @@
   {
     "id": "usn_lcc_blue_ridge",
     "kind": "platform",
-    "triangles": 10964
+    "triangles": 15156
   },
   {
     "id": "usn_lcs_freedom",
@@ -1542,7 +1542,7 @@
   {
     "id": "usn_lpd_san_antonio",
     "kind": "platform",
-    "triangles": 5832
+    "triangles": 12176
   },
   {
     "id": "usn_lsd_harpers_ferry",
@@ -1612,7 +1612,7 @@
   {
     "id": "usns_ah_mercy",
     "kind": "platform",
-    "triangles": 9484
+    "triangles": 15556
   },
   {
     "id": "usns_aoe_supply",
@@ -1622,17 +1622,17 @@
   {
     "id": "usns_epf_spearhead",
     "kind": "platform",
-    "triangles": 4556
+    "triangles": 9656
   },
   {
     "id": "usns_take_lewis_clark",
     "kind": "platform",
-    "triangles": 8096
+    "triangles": 12128
   },
   {
     "id": "usns_tao_john_lewis",
     "kind": "platform",
-    "triangles": 10084
+    "triangles": 14432
   },
   {
     "id": "usns_tao_kaiser",

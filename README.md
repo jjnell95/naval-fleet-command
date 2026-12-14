@@ -51,9 +51,11 @@ In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to
 
 ![On deck aboard USS George Washington](docs/2026-12-14-aboard.png)
 
-The camera is available on both Arleigh Burke variants, both Ticonderoga entries, Zumwalt, Freedom, Independence, Wasp, Whidbey Island, Harpers Ferry, Ford, both Nimitz entries, Oliver Hazard Perry, Spruance, America, Queen Elizabeth, Charles de Gaulle, Mistral, Legend, Henry J. Kaiser and Supply.
+The camera is available on both Arleigh Burke variants, both Ticonderoga entries, Zumwalt, Freedom, Independence, Wasp, Whidbey Island, Harpers Ferry, Ford, both Nimitz entries, Oliver Hazard Perry, Spruance, America, Queen Elizabeth, Charles de Gaulle, Mistral, Legend, Henry J. Kaiser, Supply, San Antonio, Mercy, Lewis B. Puller, Blue Ridge, Spearhead, John Lewis and Lewis and Clark.
 
-The eight large flight decks above show a sample of the assigned air wing, with an empty space when that aircraft is away. A [single helicopter pad](docs/2026-12-14-helicopter-pad.png) clears for a departure or arrival. The camera and aircraft are part of the normal 3D view.
+The eight large flight decks above show a sample of the assigned air wing, with an empty space when that aircraft is away. A [single helicopter pad](docs/2026-12-14-helicopter-pad.png) clears for a departure or arrival. Puller can show four aircraft on its working deck. San Antonio, Whidbey Island and Harpers Ferry have two marked spots each. Low lights mark deck edges after dark. These are views of the assigned aircraft. The number of visible spots does not change the ship's capacity.
+
+Select a submerged friendly boat such as [USS Ohio](docs/2026-12-14-ohio.png) and turn on **Tether**. The underwater camera adjusts for hull length, depth and the angle of the view. Use the wheel to move closer.
 
 In missions with communication windows, the observer switches to the last report when the link drops. The crew log separates requests at the desk from orders the boat has acknowledged.
 

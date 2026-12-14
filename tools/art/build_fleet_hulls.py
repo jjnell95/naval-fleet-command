@@ -190,6 +190,8 @@ def dock_ship(m, spec):
     m.cbox(-66.3, 0, 12.65, 51, 25.1, .65, "overhang", PAINT)
     m.cbox(-66.3, 0, 13.01, 51, 25., .12, "flight deck", FLIGHT)
     m.helipad = (-54., 0., 13.11)
+    m.landing_offsets = [(0., 0., 0.), (-24., 0., 0.)]
+    m.deck_lamps = [(x+54., .18, s*11.) for s in SIDES for x in np.linspace(-89., -43., 12)]
     flight_lines(m, -90., -42., 0, 11., 13.15)
     for x in [-78., -54.]:
         landing_circle(m, x, 0, 13.14, 7.97)
@@ -319,7 +321,11 @@ def pad(m, x, length, width, z, radius, side=False):
     octagon(m, x, x+length, width*.5, z-.12, z, 1.7, finish=FLIGHT)
     flight_lines(m, x+1.02, x+length-1.02, 0, width*.5-1.35, z+.068)
     spots = [-width*.23, width*.23] if side else [0.]
+    # The two painted marks on Independence are too close together
+    # for two visiting tiltrotors. Use one at a time.
     m.helipad = (x+.45*length, spots[0], z+.04)
+    m.deck_lamps = [(dx-.45*length, .18, spots[0]-s*(width*.5-1.35))
+                    for s in SIDES for dx in np.linspace(2., length-2., 8)]
     for y in spots:
         landing_circle(m, x+.45*length, y, z+.05, radius)
         m.stripe((x+1., y, z+.09), (x+length*.45-radius-.44, y, z+.09), .29, YELLOW)

@@ -485,12 +485,15 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	for key in _records.keys():
 		if not wanted.has(key):
 			_retire(key)
+	# Use this frame's own visible flights only. Reserve their landing
+	# circles before parking aircraft on the same moving deck.
+	var landings := _flight_deck.circles(airborne, _records)
 	for e: Dictionary in airborne:
-		_apply_entry(e, focus_key)
+		_apply_entry(e, focus_key, landings)
 	for key in _flagged.keys():
 		if not wanted.has(key):
 			_flagged.erase(key)
-	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit)
+	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit, landings)
 	effects.tick(delta)
 	_warm = true
 	_settling = false
@@ -583,7 +586,7 @@ static func surface_lift(model_id: String, height_units: float, scale: float) ->
 	return WorldPresentation.hull_lift_m(height_units, scale)
 
 
-func _apply_entry(e: Dictionary, focus_key: String) -> void:
+func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -> void:
 	var key: String = e["key"]
 	var model_id := _model_for(e)
 	var rec: Dictionary = _records.get(key, {})
@@ -677,7 +680,7 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	root.position = base + Vector3(0.0, lift, 0.0)
 	root.rotation = Vector3(roll, yaw, pitch)
 	if is_finite(landing_clearance):
-		AircraftPose.settle(unit, _records, root, landing_clearance)
+		AircraftPose.settle(unit, _records, root, landing_clearance, landings)
 	if domain == "surface":
 		# The model is centred on all its visible parts. On carriers the
 		# landing area overhangs one side, so centre the hull itself on course.
@@ -1562,6 +1565,9 @@ func focus_frame(key: String) -> Dictionary:
 		frame["live"] = e.get("unit") != null
 		frame["detail"] = e["sublabel"]
 		if frame["live"] and key == dive.key:
+			frame["position"] = root.position
+			frame["hull_outline"] = LightPoints.DIVE_HULLS.get(rec.model_id, [])
+			frame["attitude"] = root.basis
 			var angle := root.rotation.z
 			if absf(angle) > 0.024:
 				frame["detail"] += "  ·  Descending" if angle < 0.0 else "  ·  Ascending"

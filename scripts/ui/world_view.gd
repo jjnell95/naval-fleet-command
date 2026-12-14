@@ -575,6 +575,9 @@ func _process(delta: float) -> void:
 	var under := _scene.dive.key != ""
 	_scene.allow_dive = _dive_enabled and rig.mode == CAM_TETHER
 	_scene.update(delta, _entries, subject_key if subject_key != "" else _focus_key)
+	# The surface and underwater orbits have different home ranges.
+	if under != (_scene.dive.key != ""):
+		rig.cut()
 	# Ease across the waterline on the same boat. A different subject or a
 	# lost report must immediately show the new picture, including on pause.
 	if focus_changed or rig.mode != CAM_TETHER:
@@ -754,10 +757,10 @@ func _update_camera(delta: float) -> void:
 		return
 	var cam := _scene.camera
 	cam.fov = shot["fov"]
-	var look: Vector3 = shot["look"]
 	if _scene.dive.key != "":
 		WorldScene.DiveObserver.frame(shot, subject, _origin_nm, rig.viewport_aspect)
 		_scene.dive.place(shot, _scene.weather_time, _scene._origin_offset(), subject)
+	var look: Vector3 = shot["look"]
 	var eye: Vector3 = shot["eye"]
 	if _scene.dive.key == "":
 		eye.y = maxf(eye.y, MIN_CAMERA_HEIGHT_M + _scene.swell_at(eye))
