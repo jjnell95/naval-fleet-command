@@ -2750,6 +2750,10 @@ static func objective_marks(victory: Array, loss: Array) -> Array:
 			rank = 1 if o.unlocked else 3
 		if not o.chart_label.is_empty():
 			text = o.chart_label if rank == 2 else "%s · %s" % [text, o.chart_label]
+		if o.sample_depth_m > 0 and o.unlocked and not loss.has(o):
+			var remaining := ceili(maxf(0.0, o.seconds - o.held_seconds))
+			text = "%s · %d m · %d:%02d" % [o.chart_label if not o.chart_label.is_empty() else "SAMPLE",
+					o.sample_depth_m, floori(remaining / 60.0), remaining % 60]
 		if o.kind == MissionObjective.Kind.HOLD_AREA and not o.opposed_by.is_empty():
 			# Rival timers can share a gate. Show the player's clock while
 			# the gate is open and never print an opposing force count.

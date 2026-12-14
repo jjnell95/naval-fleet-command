@@ -58,6 +58,11 @@ var after := PackedStringArray()
 var unlocked := true
 var held_since := -1.0
 var held_seconds := 0.0
+## A research station is a timed, uncontested hold by a named scientific
+## craft, at one of the depths offered on the orders panel.
+const SAMPLE_DEPTHS := [60, 200]
+const SAMPLE_TOLERANCE_M := 3.0
+var sample_depth_m := 0
 ## A contested circle banks earned time. Losing the circle clears that bank.
 var opposed_by := ""
 var advantage := 1
@@ -112,6 +117,7 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 	o.seconds = float(d.get("seconds", 0.0))
 	o.from_contact = o.kind == Kind.TIME_ELAPSED and bool(d.get("from_contact", false))
 	if o.kind == Kind.HOLD_AREA:
+		o.sample_depth_m = int(d.get("sample_depth_m", 0))
 		o.opposed_by = str(d.get("opposed_by", ""))
 		o.advantage = int(d.get("advantage", 1))
 	o.facility = str(d.get("facility", ""))
@@ -197,6 +203,18 @@ static func _number(value: Variant) -> bool:
 	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(value))
 
 
+static func research_craft(spec: PlatformSpec) -> bool:
+	return spec != null and spec.category in ["research submersible", "research submarine"]
+
+
+static func sample_depth(value: Variant) -> bool:
+	if _number(value):
+		for depth: int in SAMPLE_DEPTHS:
+			if float(value) == depth:
+				return true
+	return false
+
+
 ## Shared by the workshop, event conditions and revisions to existing tasks.
 static func station_problem(d: Dictionary) -> String:
 	if typeof(d.get("type", "")) != TYPE_STRING:
@@ -207,10 +225,22 @@ static func station_problem(d: Dictionary) -> String:
 		if d.from_contact and str(d.get("faction", "")).is_empty():
 			return "A contact timer needs the side whose plot starts the clock"
 	if d.get("type", "") != "hold_area":
-		for field in ["opposed_by", "advantage"]:
+		for field in ["opposed_by", "advantage", "sample_depth_m"]:
 			if d.has(field):
 				return "Only a hold area can specify %s" % field
 		return ""
+	if d.has("sample_depth_m"):
+		if not sample_depth(d.sample_depth_m):
+			return "A water sample must specify 60 or 200 metres"
+		if d.has("opposed_by") or d.has("advantage"):
+			return "A sampling station cannot be contested"
+		if not d.get("callsigns") is Array or d.callsigns.size() != 1 or not d.callsigns[0] is String \
+				or d.callsigns[0].strip_edges().is_empty() or not _number(d.get("count", 1)) or d.get("count", 1) != 1:
+			return "A sampling station needs one named research craft"
+		if not _number(d.get("seconds")) or float(d.seconds) <= 0.0:
+			return "A sampling station needs a positive duration"
+		if not d.has("center_nm") or not _number(d.get("radius_nm", DEFAULT_AREA_RADIUS_NM)) or float(d.get("radius_nm", DEFAULT_AREA_RADIUS_NM)) <= 0:
+			return "A sampling station needs a location and positive radius"
 	if d.has("opposed_by"):
 		if d.opposed_by not in ["BLUE", "RED"] or d.get("faction", "") not in ["", "BLUE", "RED"] or d.opposed_by == d.get("faction", ""):
 			return "Objective opposed_by must name the other side, BLUE or RED"
@@ -359,6 +389,8 @@ func _hold_area(um: UnitManager, now: float) -> bool:
 	var own := 0
 	for u in _scope(um):
 		if opposed_by.is_empty():
+			if sample_depth_m > 0 and (not research_craft(u.spec) or absf(u.depth_m - sample_depth_m) > SAMPLE_TOLERANCE_M):
+				continue
 			if u.is_engageable() and u.position.distance_to(center) <= radius_nm:
 				own += 1
 		elif u.faction != opposed_by and u.faction in ["BLUE", "RED"] and _in_contest(u):
@@ -471,6 +503,8 @@ func progress(um: UnitManager, now: float) -> String:
 			var time := "%d / %s s" % [floori(held_seconds), String.num(seconds).trim_suffix(".0")]
 			if seconds >= 120.0:
 				time = "%s / %s" % [Geo.format_duration(held_seconds).trim_prefix("D+0 "), Geo.format_duration(ceilf(seconds)).trim_prefix("D+0 ")]
+			if sample_depth_m > 0:
+				return "%s at %d m ± %d m" % [time, sample_depth_m, int(SAMPLE_TOLERANCE_M)]
 			return ("Contested · " if contested else "") + "%s on station" % time
 		Kind.TRACK_HELD:
 			return "not yet located"

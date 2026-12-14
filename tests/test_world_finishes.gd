@@ -146,6 +146,8 @@ func test_hull_numbers_follow_only_named_own_ships_and_clear_on_pool_reuse() -> 
 	assert_eq(marks.number_from("USS Truxtun (DDG-103)"), "103")
 	assert_eq(marks.number_from("USCGC Bertholf (WMSL 750)"), "750")
 	assert_eq(marks.number_from("USNS Supply (T-AOE 6)"), "6")
+	assert_eq(marks.number_from("R/V Atlantis (AGOR 25)"), "25")
+	assert_eq(marks.number_from("USS Pigeon (ASR 21)"), "21")
 	assert_eq(marks.number_from("USNS Big Horn (T-AO 198)"), "198")
 	for callsign: String in ["BLUE 01", "USS Ohio", "Track 1001", "Plane (01)", "Custom (DDG 1.25)", "Name (CG 12345)", "Alpha (+82)", "Ship (CG 0)", "Ship (DDG -42)"]:
 		assert_eq(marks.number_from(callsign), "", callsign)

@@ -19,18 +19,18 @@ static func run(main: Main) -> void:
 	menu._set_era("battles")
 	checks["the Battles shelf offers a new battle and lists only saved battles"] = menu._new_battle.visible and menu._entries.all(ScenarioMenu.is_saved_battle)
 	menu._set_era("atlantic")
-	checks["Atlantic shelf holds one 2027 operation"] = menu._entries.size() == 1
+	checks["Atlantic shelf holds three 2027 operations"] = menu._entries.size() == 3
 	checks["mission desk shows authored failure conditions"] = menu._detail.get_parsed_text().contains(menu._preview.scenario["objectives"]["loss"][0]["text"])
 	menu._set_era("modern")
 	var modern_ids := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	modern_ids.sort()
 	checks["modern operations and exercises remain available"] = modern_ids == [
-		"aegis_bastion", "carrier_qualification", "gulf_01_hormuz", "lifeline_01_marianas",
+		"aegis_bastion", "arctic_01_ice_edge", "arctic_02_soundings", "carrier_qualification", "gulf_01_hormuz", "lifeline_01_marianas",
 		"lifeline_02_crossdeck", "lifeline_03_squall", "med_01_tartus", "northern_passage", "pacific_02_taiwan_strait",
 		"training_asw", "training_missile_defence",
 	] and menu._entries.all(func(e: Dictionary) -> bool: return int(e["year"]) != 1990)
 	menu._set_era("all")
-	checks["all operations includes both eras"] = menu._entries.size() >= 14
+	checks["all operations includes both eras"] = menu._entries.size() >= 16
 	menu._set_era("cold_war")
 	menu._play.pressed.emit()
 	await main.get_tree().process_frame

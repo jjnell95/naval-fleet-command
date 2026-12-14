@@ -191,7 +191,7 @@ Each transport starts with a fixed load.
 | 4 | C-17A, C-141B |
 | 3 | C-130H, LC-130H, C-130J-30, KC-130J, HC-130J, CH-53K, MH-53E |
 | 2 | C-27J, CH-46D, C-40A, CMV-22B, CV-22B, MV-22B |
-| 1 | HH-3F, C-2A, HH-60W, MH-60T, MH-65E, HC-144B |
+| 1 | C-2A, HC-144B, HH-3F, HH-60W, HH-65A, MH-60T, MH-65E |
 
 These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
 
@@ -203,7 +203,7 @@ During a pickup, select the aircraft and choose **Tether**. On a ship with a mar
 
 | People per flight in the game | Aircraft |
 | ---: | --- |
-| 2 | MH-65E |
+| 2 | HH-65A, MH-65E |
 | 4 | MH-60T, HH-60W |
 | 5 | HH-3F |
 | 6 | CH-46D, CV-22B, MV-22B, CMV-22B |
@@ -221,7 +221,7 @@ Choose **Chart Replay** in the report to see the positions and reports available
 
 ## Missions
 
-Fourteen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
+Sixteen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -232,6 +232,8 @@ Fourteen missions ship. Choose **Operations** for the two eras, **Training** for
 | Operations | Marianas Relay | 2027 | Mariana Islands | Introductory |
 | Operations | Crossdeck at Dusk | 2027 | Mariana Islands | Intermediate |
 | Operations | After the Squall | 2027 | Mariana Islands | Advanced |
+| Operations | Ice Edge Relay | 2027 | Jan Mayen | Introductory |
+| Operations | Svalbard Soundings | 2027 | Greenland Sea | Intermediate |
 | Operations | Northern Convoy | 1990 | North Sea | Introductory |
 | Operations | The Iceland-Faroe Barrier | 1990 | North Atlantic | Intermediate |
 | Operations | Norwegian Sea: Carrier Watch | 1990 | Norwegian Sea | Advanced |
@@ -240,9 +242,13 @@ Fourteen missions ship. Choose **Operations** for the two eras, **Training** for
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
 
-The **Campaigns** shelf takes the ten operations in order as three campaigns, **Northern Flank, September 1990**, **Four Crises, 2027** and **Pacific Lifeline, September 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Each operation starts fresh by default. Turn on **Carry losses** on the Campaigns shelf to keep lost ships out of later operations and retain hull or system condition at 50% or below. This applies only when the same named ship returns in the same campaign. Spruance returns in Carrier Watch, Jack H. Lucas in Taiwan Strait, and Ohio and Blue Ridge in Crossdeck at Dusk. The roster appears in the briefing. Aircraft, stocks and orders start fresh.
+The **Campaigns** shelf takes the twelve operations in order as four campaigns, **Northern Flank, September 1990**, **Four Crises, 2027**, **Pacific Lifeline, September 2027** and **Arctic Service, May 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Each operation starts fresh by default. Turn on **Carry losses** on the Campaigns shelf to keep lost ships out of later operations and retain hull or system condition at 50% or below. This applies only when the same named ship returns in the same campaign. Spruance returns in Carrier Watch, Jack H. Lucas in Taiwan Strait, and Ohio and Blue Ridge in Crossdeck at Dusk. The roster appears in the briefing. Aircraft, stocks and orders start fresh.
 
 The most recent qualifying campaign victory sets the returning force. A loss or a win under 60% leaves it alone. Replay a step with carryover on to replace its result for returning ships. The log still keeps your best score. The Northern Flank shortcut uses your campaign setting. The Operations shelf always starts fresh and can unlock later steps without changing the returning force. A saved engagement and its restart keep the roster you accepted.
+
+**Arctic Service** opens off Jan Mayen with [**Ice Edge Relay**](docs/2026-12-14-healy.png). In **F3 → Airlift**, send Healy’s Jayhawk to Storis with one crate. Watch the visiting aircraft land on the bow. While it turns around, follow the change to Ice Station. Launch the rescue from Storis. The four people from Bertholf count when they land.
+
+In **Svalbard Soundings**, select [Alvin](docs/2026-12-14-alvin.png) and open [**Sailing Orders**](docs/2026-12-14-sampling.png) with **O**. Dispatch to Bottle Cast and choose **Set 60 m**. Enable station pauses to catch the end of the first sample. Then choose the 200 m task and **Set 200 m**. Keep Alvin in the circle and within 3 m of each depth. Send Atlantis to Recovery and use **F3 → Rescue** to fly the HH-60W from Svalbard Airport when Polar Star calls. These are fictional training flights, and the two sampling depths are game settings.
 
 **Pacific Lifeline** has three unarmed timed exercises. In the first two, open **F3 → Airlift** to send loaded transports. Plot the submarine to the named circle and watch for a revised gate. The other team sails and flies its own course. Its finish can end the exercise before the time limit. In **After the Squall**, choose **F3 → Rescue**. Bertholf can send two helicopters for the six people on Pecos. Wasp’s King Stallion can pick up all eight on Alan Shepard. Keep a crew ready at Andersen for Choctaw County’s call. Plot Mercy to South Roads while the aircraft are away.
 
@@ -255,7 +261,7 @@ Every mission ends with a **mission effectiveness** from 0 to 100%. In a combat 
 1. Select **Battles → New Battle** or **Battle Plans** in the editor. Choose Fleet action, Flagship duel, Breakthrough or Hold out. In Breakthrough, take BLUE 01 to Passage, 80 nm away, within four to six hours. In Hold out, keep BLUE 01 afloat for 15 to 120 minutes after your first fix on a hostile surface ship.
 2. Name the mission or leave the field blank for an automatic title. Choose each side’s fleet, the period, region, weather and UTC start time. Keep the same seed to reuse the roster or choose **Reroll**. Both forces appear in the authoring preview.
 3. **Edit Draft** opens an unsaved copy. **Save & Play** writes a new mission and opens its briefing. A saved battle is listed on **Battles** and in **My Missions**. Copies with the same title are numbered in **My Missions** and in the editor’s **Open** menu. To start with an existing operation, select **Edit Copy** on the desk. **Undo** can bring back the previous draft.
-4. In the editor, use **Weather & Time** for cloud, rain, visibility, wind and local sunlight. For a timed hold, choose a duration in seconds. A contested hold needs the chosen lead over the other side. A tie freezes earned time. Losing control or leaving the area clears it.
+4. In the editor, use **Weather & Time** for cloud, rain, snow, drift ice, visibility, wind and local sunlight. For a timed hold, choose a duration in seconds. Select a named research craft to require a water sample at 60 or 200 m. Sampling requires an uncontested hold. A contested hold needs the chosen lead over the other side. A tie freezes earned time. Losing control or leaving the area clears it.
 5. Choose **Radio** to write a message for the player. Set the delay in seconds from mission start or choose a task that triggers the message when completed. Use an intermediate task for follow-up instructions, since messages stop when the mission ends. Save the draft to keep the messages.
 
 For a task assigned to named units, check the required count against that list. Scheduled arrivals can take part. Contested stations count surface ships and aircraft, and each unit counts once.
@@ -264,7 +270,7 @@ For a task assigned to named units, check the required count against that list. 
 
 ### Sailing Orders
 
-**Sail** or **O** pauses the watch. Select a surface ship to see its route and speed. A solid course shows the current plan. The dashed course previews the new route to a mission station. **Dispatch** replaces the selected ship’s route and releases it from formation. Use **Locate** to return to the ship on the chart. Closing the board restores the clock.
+**Sail** or **O** pauses the watch. Select a surface ship or research craft to see its route and speed. A solid course shows the current plan. The dashed course previews the new route to a mission station. **Dispatch** replaces the selected ship’s route and releases it from formation. Use **Locate** to return to the ship on the chart. Closing the board restores the clock.
 
 Arrival times assume ordered speed, so allow time for acceleration, turns and the final stop. For a mission with station tasks you can ask the game to pause each time one is complete. This setting stays with your saved watch. Opening Sailing Orders cancels unfinished chart commands and keeps the route you already plotted.
 
@@ -296,9 +302,13 @@ The [**Legend** cutter](docs/2026-12-14-cutter.png) starts with an MH-65E and ro
 
 In the **1990** palette, add a shore air station and select **Add aircraft** for the C-130H Hercules, C-141B Starlifter or KC-10A Extender. The first two carry cargo. The KC-10A serves as a tanker. The CH-46D Sea Knight and HH-3F Pelican can deliver cargo or pick up survivors. Both helicopters can also operate from a deck with at least four places.
 
+For a Coast Guard exercise, place **Polar Star** with an MH-65E or **Healy** with an MH-60T. **Storis** starts with its single forward pad free for a visitor. In the 1990 palette the **Polar** class offers **Polar Star** and **Polar Sea** with an HH-65A. Open **Air Operations** with **F3** to send a helicopter carrying supplies or to collect people from a ship that needs help. These are unarmed support ships. For a polar view open **Weather & Time**. Try **Drift ice** at 80% and **Snowfall** at 40%. Both controls start at zero. They affect the 3D picture only. Set visibility separately. Ships still handle as they would in open water.
+
 The ski-equipped Air National Guard LC-130H Hercules and Coast Guard C-27J Spartan fly cargo from modern runways. The Marine Corps KC-130J, Air Force HC-130J Combat King II and Coast Guard HC-144B Ocean Sentry carry cargo between shore stations. For ship deliveries, the CH-53K King Stallion needs a deck rated for at least four aircraft in the game, even when flying alone. The MV-22B, CV-22B and MH-53E also need a large deck. The Air Force HH-60W Jolly Green II and Coast Guard MH-60T Jayhawk and MH-65E Dolphin can deliver to smaller decks with an open spot.
 
-The catalogues hold 188 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+In the modern editor, pair **R/V Atlantis** with **HOV Alvin**. The 1990 equivalents are the **Pigeon** rescue tender and **Mystic**. Place both units in the water and plot their routes separately. Set a depth for the submersible, then use **Full** and **Tether** to follow it underwater. The work lights follow the model when it turns. On the tender, choose **On deck → Astern** to see the A-frame or the open well between the hulls.
+
+The catalogues hold 197 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

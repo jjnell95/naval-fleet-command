@@ -10,11 +10,13 @@ const PROPS := "res://assets/observer/rescue.glb"
 const HAWK := Vector3(1.075773, -0.376509, 0.763311)
 const STALLION := Vector3(1.911458, -0.540763, 0.819599)
 const OSPREY := Vector3(1.433959, -0.557707, 1.162578)
+const DOLPHIN := Vector3(0.754660, -0.000667, 0.911803)
 const HOOKS := {
 	"cw90_ch46d": Vector3(0.882759, -0.027126, 0.939117),
 	"cw90_hh3f": Vector3(1.819989, -0.451161, 0.729689),
 	"usaf_hh60w": HAWK, "uscg_mh60t": HAWK,
-	"uscg_mh65e": Vector3(0.754660, -0.000667, 0.911803),
+	"uscg_mh65e": DOLPHIN,
+	"cw90_hh65a": DOLPHIN,
 	"usmc_ch53k": STALLION, "usn_mh53e": STALLION,
 	"usn_cmv22b": OSPREY, "usmc_mv22b": OSPREY, "usaf_cv22b": OSPREY,
 }
@@ -43,7 +45,7 @@ static func arm_length(id: String) -> float:
 		"usn_mh53e", "usaf_cv22b": return 1.01
 		"usmc_mv22b", "usn_cmv22b": return 0.92
 		"usmc_ch53k": return 0.65
-		"uscg_mh65e": return 0.61
+		"uscg_mh65e", "cw90_hh65a": return 0.61
 	return 0.78
 
 

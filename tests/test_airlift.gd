@@ -336,6 +336,8 @@ func test_support_aircraft_carry_one_manifest_across_a_save_and_delivery() -> vo
 		["uscg_c27j", "shore_air_station", 2], ["usaf_lc130h", "shore_air_station", 3],
 		["cw90_c130h", "cw90_airfield", 3], ["cw90_c141b", "cw90_airfield", 4],
 		["cw90_ch46d", "cw90_nimitz", 2], ["cw90_hh3f", "cw90_airfield", 1],
+		["cw90_hh65a", "cw90_polar", 1], ["uscg_mh65e", "uscg_wagb_storis", 1],
+		["uscg_mh60t", "uscg_wagb_healy", 1], ["uscg_mh65e", "uscg_wagb_polar_star", 1],
 	]:
 		var id: String = leg[0]
 		var crates: int = leg[2]

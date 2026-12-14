@@ -37,6 +37,8 @@ import build_airfields as airfields  # noqa: E402
 import build_escorts as escorts  # noqa: E402
 import build_lifeline_ships as lifeline_ships  # noqa: E402
 import build_working_decks as working_decks  # noqa: E402
+import build_polar as polar  # noqa: E402
+import build_deep_sea as deep_sea  # noqa: E402
 import build_maritime as maritime  # noqa: E402
 import build_fleet_hulls as fleet_hulls  # noqa: E402
 import build_deck_air as deck_air  # noqa: E402
@@ -1283,6 +1285,8 @@ BUILDERS.update(relief_air.BUILDERS)
 BUILDERS.update(deck_air.BUILDERS)
 BUILDERS.update(fleet_hulls.BUILDERS)
 BUILDERS.update(maritime.BUILDERS)
+BUILDERS.update(deep_sea.BUILDERS)
+BUILDERS.update(polar.BUILDERS)
 BUILDERS.update(airfields.BUILDERS)
 BUILDERS.update(escorts.BUILDERS)
 
@@ -1332,7 +1336,7 @@ def build_one(sid, spec, is_weapon):
                      "usn_fighter_f35c", "rn_fighter_f35b", "fra_fighter_rafale_m",
                      "usn_aew_e2d", "fra_aew_e2c", "cw90_e2c", "cw90_s3a"):
             entry["recognition_revision"] = "2026-12-14"
-        elif hasattr(m, "deck_height") or hasattr(m, "posts") or any(sid in source.BUILDERS for source in (airfields, escorts, deck_air, rescue_air, fleet_hulls, maritime, relief_air)):
+        elif hasattr(m, "deck_height") or hasattr(m, "posts") or any(sid in source.BUILDERS for source in (airfields, escorts, deck_air, rescue_air, fleet_hulls, maritime, deep_sea, relief_air)):
             entry["recognition_revision"] = "2026-12-14"
         elif sid in lifeline_ships.BUILDERS or sid in lifeline_air.BUILDERS:
             entry["recognition_revision"] = "2026-12-13"
@@ -1344,6 +1348,12 @@ def build_one(sid, spec, is_weapon):
             entry["recognition_revision"] = "2026-10-02"
         if spec["domain"] in ("surface", "subsurface"):
             entry["waterline_y"] = round(info["waterline_y"], 4)
+        if hasattr(m, "dive_lamps"):
+            center = sum(m.bounds()) * .5
+            entry["dive_lamps"] = []
+            for point in m.dive_lamps:
+                x, y, z = (point - center) * info["scale"]
+                entry["dive_lamps"].append([round(x, 6), round(z, 6), round(-y, 6)])
         if hasattr(m, "bow_mark"):
             entry.update(escorts.marks(m, info["scale"]))
     print("MODEL %-28s %6d tris %2d surfaces %s" % (sid, info["triangles"], info["surfaces"],

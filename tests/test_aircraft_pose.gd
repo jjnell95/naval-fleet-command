@@ -123,7 +123,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther",
 			"usn_cmv22b", "usmc_mv22b", "usaf_cv22b", "usaf_hc130j", "uscg_hc144b",
-			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "usmc_kc130j",
+			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "cw90_hh65a", "usmc_kc130j",
 			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j"]:
 		var u := _aircraft(id)
 		var root: Node3D = _show(scene, u, 0.0).root
@@ -216,7 +216,7 @@ func _check_conversion(id: String) -> void:
 
 
 func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
-	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k", "usn_mh53e", "cw90_sh60b",
+	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "cw90_hh65a", "usmc_ch53k", "usn_mh53e", "cw90_sh60b",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "rn_helo_wildcat", "fra_helo_panther"]:
 		var scene := _scene()
 		var u := _aircraft(id)

@@ -82,6 +82,7 @@ world_swell_time={
 
 [autoload]
 
+WebArt="*res://scripts/core/web_art.gd"
 SimClock="*res://scripts/simulation/sim_clock.gd"
 Debug="*res://scripts/core/debug.gd"
 SoundFx="*res://scripts/ui/sound_fx.gd"

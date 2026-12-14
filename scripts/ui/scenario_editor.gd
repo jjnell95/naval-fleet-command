@@ -48,10 +48,13 @@ var _wind_from: SpinBox
 var _visibility: SpinBox
 var _cloud_cover: SpinBox
 var _rain: SpinBox
+var _snowfall: SpinBox
+var _drift_ice: SpinBox
 var _layer: SpinBox
 var _cz: SpinBox
 var _minutes: SpinBox
 var _hold_seconds: SpinBox
+var _sample_depth: OptionButton
 var _contest: CheckBox
 var _advantage: SpinBox
 var _task_properties: VBoxContainer
@@ -448,7 +451,7 @@ func _build_weather(props: VBoxContainer) -> void:
 	_weather_button = _button(props, "WEATHER & TIME", func() -> void:
 		_weather.visible = _weather_button.button_pressed)
 	_weather_button.toggle_mode = true
-	_weather_button.tooltip_text = "Set the start time, wind, visibility, clouds, rain and water conditions."
+	_weather_button.tooltip_text = "Set the start time, wind, visibility, clouds, precipitation and water conditions."
 	_weather = VBoxContainer.new()
 	_weather.hide()
 	props.add_child(_weather)
@@ -470,6 +473,12 @@ func _build_weather(props: VBoxContainer) -> void:
 	_rain = _spin(_weather, "Rain intensity (%)", 0, 100, 1, func(v: float) -> void: _edit_weather("rain_intensity", v / 100.0))
 	_cloud_cover.custom_arrow_step = 5
 	_rain.custom_arrow_step = 5
+	_snowfall = _spin(_weather, "Snowfall (%)", 0, 100, 1, func(v: float) -> void: _edit_weather("snowfall", v / 100.0))
+	_drift_ice = _spin(_weather, "Drift ice (%)", 0, 100, 1, func(v: float) -> void: _edit_weather("drift_ice", v / 100.0))
+	_snowfall.custom_arrow_step = 5
+	_drift_ice.custom_arrow_step = 5
+	_snowfall.tooltip_text = "Snow below the cloud base in the 3D view. Set visibility separately."
+	_drift_ice.tooltip_text = "Amount of loose ice in the 3D view. Ships retain their normal speed."
 	_layer = _spin(_weather, "Thermal layer depth (m, 0 none)", 0, 600, 1, func(v: float) -> void: _edit_weather("layer_depth_m", int(v)))
 	_layer.custom_arrow_step = 10
 	_cz = _spin(_weather, "Convergence zone (nm, 0 none)", 0, 40, 1, func(v: float) -> void: _edit_weather("cz_range_nm", int(v)))
@@ -534,8 +543,20 @@ func _build_task_properties(props: VBoxContainer) -> void:
 	_advantage = _spin(props, "Minimum lead (units)", 1, ScenarioWorkshop.MAX_AUTHORED_UNITS, 1, func(v: float) -> void:
 		_edit_task_field("advantage", int(v)))
 	_scope = OptionButton.new()
-	_scope.item_selected.connect(func(i: int) -> void: _edit_task_field("callsigns", [_scope.get_item_text(i)] if i > 0 else []))
+	_scope.item_selected.connect(_scope_changed)
 	props.add_child(_scope)
+	_sample_depth = OptionButton.new()
+	_sample_depth.add_item("Hold at any depth", 0)
+	for depth: int in MissionObjective.SAMPLE_DEPTHS:
+		_sample_depth.add_item("Sample at %d m" % depth, depth)
+	_sample_depth.tooltip_text = "A research craft must stay within 3 m of the sampling depth. Leaving the depth or circle resets the timer."
+	_sample_depth.item_selected.connect(func(i: int) -> void:
+		var depth := _sample_depth.get_item_id(i)
+		_edit_task_field("sample_depth_m", depth if depth > 0 else null)
+		if depth > 0:
+			scenario.objectives.victory[_task_index]["count"] = 1
+		_sync_task())
+	props.add_child(_sample_depth)
 	_objective_radius = _spin(props, "Area radius (nm)", 0.1, 100, 0.01, func(v: float) -> void: _edit_task_field("radius_nm", v))
 	# Fine steps keep authored sub-mile areas such as 0.65 nm; the arrows move half a mile.
 	_objective_radius.custom_arrow_step = 0.5
@@ -559,6 +580,26 @@ func _build_task_properties(props: VBoxContainer) -> void:
 			_edit_task_field("after", [previous["id"]] if on else [])
 			_sync_task())
 	props.add_child(_sequence)
+
+
+func _can_sample(task: Dictionary) -> bool:
+	var names: Array = task.get("callsigns", [])
+	if task.get("type") != "hold_area" or task.has("opposed_by") or names.size() != 1:
+		return false
+	for u: Dictionary in scenario.get("units", []):
+		if u.get("callsign", "") == names[0]:
+			return MissionObjective.research_craft(DataDB.platform(str(u.get("platform", ""))))
+	return false
+
+
+func _scope_changed(index: int) -> void:
+	if _syncing:
+		return
+	_edit_task_field("callsigns", [_scope.get_item_text(index)] if index > 0 else [])
+	var task: Dictionary = scenario.objectives.victory[_task_index]
+	if task.has("sample_depth_m") and not _can_sample(task):
+		task.erase("sample_depth_m")
+	_sync_task()
 
 
 func _toggle_contest(enabled: bool) -> void:
@@ -806,6 +847,8 @@ func _sync_from_model() -> void:
 	_visibility.value = WorldPresentation.visibility_nm(env)
 	_cloud_cover.value = float(env.get("cloud_cover", 0.28)) * 100
 	_rain.value = float(env.get("rain_intensity", 0)) * 100
+	_snowfall.value = float(env.get("snowfall", 0)) * 100
+	_drift_ice.value = float(env.get("drift_ice", 0)) * 100
 	_sync_sunlight()
 	_layer.value = int(scenario["environment"].get("layer_depth_m", 0))
 	_cz.value = int(scenario["environment"].get("cz_range_nm", 0))
@@ -887,6 +930,7 @@ func _apply_objective(record_undo := true) -> void:
 			if kind == 3:
 				objective["seconds"] = int(_hold_seconds.value)
 			else:
+				objective.erase("sample_depth_m")
 				objective.erase("opposed_by")
 				objective.erase("advantage")
 				objective.erase("seconds")
@@ -1487,7 +1531,9 @@ func _sync_task() -> void:
 	_minutes.get_parent().visible = kind == 0
 	_hold_seconds.value = float(o.get("seconds", 60)) if kind == 3 else 60
 	_hold_seconds.get_parent().visible = kind == 3
-	_contest.visible = kind == 3
+	_sample_depth.visible = _can_sample(o)
+	_sample_depth.select(maxi(0, _sample_depth.get_item_index(int(o.get("sample_depth_m", 0)))))
+	_contest.visible = kind == 3 and not o.has("sample_depth_m")
 	_contest.text = "Contest against %s" % o.get("opposed_by", _opponent(o))
 	_contest.set_pressed_no_signal(not str(o.get("opposed_by", "")).is_empty())
 	_advantage.get_parent().visible = kind == 3 and _contest.button_pressed
@@ -1497,6 +1543,8 @@ func _sync_task() -> void:
 	_area_label.text = str(o.get("chart_label", ""))
 	_area_label.visible = kind in [2, 3]
 	_objective_count.max_value = RescueFlight.MAX_WAITING * ScenarioWorkshop.MAX_AUTHORED_UNITS if kind == 6 else maxi(96, int(o.get("count", 1)))
+	if o.has("sample_depth_m"):
+		_objective_count.max_value = 1
 	_objective_count.value = int(o.get("count", 1))
 	_objective_count.get_parent().visible = kind in [2, 3, 4, 5, 6]
 	var quantity := _objective_count.get_parent().get_child(0) as Label

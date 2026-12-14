@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "us_hov_alvin"
+display_name = "HOV Alvin"
+short_name = "Alvin"
+nation = "USA"
+category = "research submersible"
+domain = "subsurface"
+role = "Crewed ocean research and survey"
+recognition_note = "A short white body with an orange sail, twin skids, forward sample basket and two articulated arms."
+service_note = "Place Alvin near the survey station and set a depth. The game uses a shallow exercise area and an independent start."
+source_status = "PUBLIC name and broad service role. Original unarmed game model. GAMEPLAY_ESTIMATE for scale, movement and depth limits."
+length_m = 7.0
+max_speed_kn = 4.0
+cruise_speed_kn = 2.0
+turn_rate_deg_s = 6.0
+accel_kn_s = 0.32
+health = 12.0
+mast_height_m = 2.0
+max_depth_m = 200.0
+patrol_depth_m = 50.0
+depth_rate_m_s = 1.0
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

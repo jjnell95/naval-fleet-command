@@ -1,6 +1,7 @@
 extends RefCounted
 ## A separate camera layer isolates the connected boat. It reuses the live model and
 ## its finish. No duplicate scene, camera render, or copy of the game state is needed.
+const Art := preload("res://scripts/ui/world_light_points.gd")
 const LAYER := 1 << 18
 const MIN_DEPTH := 3.0
 const MIN_CLEARANCE := 1.6
@@ -14,6 +15,8 @@ var _water_material: ShaderMaterial
 var _snow: MultiMeshInstance3D
 var _snow_material: ShaderMaterial
 var _environment: Environment
+var _lamp_offsets: Array = []
+var _lenses: Array[MeshInstance3D] = []
 var _surface_mask := 0
 var _surface_near := 2.0
 var _surface_env: Environment
@@ -139,6 +142,31 @@ func _build(cam: Camera3D) -> void:
 	cam.add_child(_snow)
 
 
+## Only the occupied science craft have work lights. Keep the two small
+## lens sprites on the isolated underwater layer. The water shader supplies
+## the shafts and the patch on the seabed without any extra light passes.
+func _mount_lamps(cam: Camera3D, id: String) -> void:
+	_lamp_offsets = Art.DIVE_LAMPS.get(id, [])
+	if _lamp_offsets.is_empty():
+		return
+	if _lenses.is_empty():
+		var mesh := QuadMesh.new()
+		mesh.size = Vector2(1.28, 1.28)
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://scripts/ui/world_dive_lens.gdshader")
+		for i in 2:
+			var lens := MeshInstance3D.new()
+			lens.top_level = true
+			lens.layers = LAYER
+			lens.mesh = mesh
+			lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			lens.material_override = mat
+			cam.add_child(lens)
+			_lenses.append(lens)
+	for lens in _lenses:
+		lens.show()
+
+
 func _layer(root: Node3D, enable: bool) -> void:
 	for child: Node in root.find_children("*", "VisualInstance3D", true, false):
 		(child as VisualInstance3D).set_layer_mask_value(19, enable)
@@ -159,12 +187,21 @@ func enter(cam: Camera3D, rec: Dictionary) -> void:
 	cam.cull_mask = LAYER
 	cam.environment = _environment
 	cam.near = 0.4
+	_mount_lamps(cam, rec.get("model_id", ""))
 	_water.show()
 	_snow.show()
 
 
 func place(shot: Dictionary, clock: float, origin: Vector2, subject: Dictionary) -> void:
 	var length_m := float(subject["length"])
+	if not _lamp_offsets.is_empty():
+		var basis := _hull.basis.orthonormalized()
+		var axis := (basis.x - basis.y * 0.18).normalized()
+		for i in _lenses.size():
+			_lenses[i].transform = Transform3D(basis, _hull.transform * (_lamp_offsets[i] as Vector3))
+		_water_material.set_shader_parameter("lamp_left", _lenses[0].position)
+		_water_material.set_shader_parameter("lamp_right", _lenses[1].position)
+		_water_material.set_shader_parameter("lamp_axis", axis)
 	var bubbles := smoothstep(0.006, 0.08, -_hull.rotation.z) * smoothstep(-72.0, -12.0, _hull.position.y)
 	_snow_material.set_shader_parameter("bubbles", bubbles)
 	_snow_material.set_shader_parameter("hull_origin", _hull.position)
@@ -186,5 +223,10 @@ func leave(cam: Camera3D) -> void:
 	cam.environment = _surface_env
 	cam.near = _surface_near
 	cam.cull_mask = _surface_mask
+	if not _lamp_offsets.is_empty():
+		for lens in _lenses:
+			lens.hide()
+		_lamp_offsets = []
+		_water_material.set_shader_parameter("lamp_axis", Vector3.ZERO)
 	_water.hide()
 	_snow.hide()

@@ -5,6 +5,14 @@ extends RefCounted
 ## Each block holds a prefix, first number, names and optional number step.
 
 const POOL := {
+	"uscg_wagb_polar_star": [["WAGB", 10, ["Polar Star"]]],
+	"uscg_wagb_healy": [["WAGB", 20, ["Healy"]]],
+	"uscg_wagb_storis": [["WAGB", 21, ["Storis"]]],
+	"cw90_polar": [["WAGB", 10, ["Polar Star", "Polar Sea"]]],
+	"us_agor_atlantis": [["AGOR", 25, ["Atlantis"]]],
+	"us_hov_alvin": [["", 0, ["Alvin"]]],
+	"cw90_pigeon": [["ASR", 21, ["Pigeon", "Ortolan"]]],
+	"cw90_mystic": [["DSRV", 1, ["Mystic", "Avalon"]]],
 	"cw90_nr1": [["", 0, ["NR-1"]]],
 	"cw90_dolphin": [["AGSS", 555, ["Dolphin"]]],
 	"uscg_wmsl_legend": [["WMSL", 750, ["Bertholf", "Waesche", "Stratton", "Hamilton", "James",
@@ -88,9 +96,13 @@ static func choices(id: String) -> PackedStringArray:
 	var prefix := "USS "
 	if id.begins_with("usns_"):
 		prefix = "USNS "
-	elif id.begins_with("uscg_"):
+	elif id.begins_with("uscg_") or id == "cw90_polar":
 		prefix = "USCGC "
-	elif id == "cw90_nr1":
+	elif id == "us_agor_atlantis":
+		prefix = "R/V "
+	elif id == "us_hov_alvin":
+		prefix = "HOV "
+	elif id in ["cw90_nr1", "cw90_mystic"]:
 		prefix = ""
 	for block: Array in POOL.get(id, []):
 		var step := int(block[3]) if block.size() == 4 else 1

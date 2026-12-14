@@ -1,0 +1,708 @@
+{
+  "id": "arctic_01_ice_edge",
+  "name": "ICE EDGE RELAY",
+  "description": "West of Jan Mayen, one Jayhawk must do two jobs. Land a crate on Storis and bring four people off Bertholf. The flight changes ships when it delivers the crate. Across the island the Red team is running a separate relay.",
+  "start_time_utc": "2027-05-09T11:00:00",
+  "player_faction": "BLUE",
+  "map": {
+    "center_nm": [
+      -1.0,
+      0.0
+    ],
+    "extent_nm": 87,
+    "anchor_lat": 71.0,
+    "anchor_lon": -8.35,
+    "anchor_note": "World coordinates are nautical miles about this point; one minute of latitude is one mile and longitude is scaled by the cosine of the anchor latitude.",
+    "labels": [
+      {
+        "text": "NORWEGIAN SEA",
+        "position_nm": [
+          241.246,
+          -180.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "BARENTS SEA",
+        "position_nm": [
+          807.7346,
+          120.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "NORTH ATLANTIC",
+        "position_nm": [
+          -90.8335,
+          -684.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "GOTLAND BASIN",
+        "position_nm": [
+          553.7914,
+          -840.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "VESTFJORDEN",
+        "position_nm": [
+          432.6801,
+          -207.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "FAROE–SHETLAND CHANNEL",
+        "position_nm": [
+          79.1131,
+          -600.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "ICELAND–FAROE RIDGE",
+        "position_nm": [
+          -71.2994,
+          -474.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "ICELAND",
+        "position_nm": [
+          -208.0381,
+          -366.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "FAROE ISLANDS",
+        "position_nm": [
+          26.371,
+          -504.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "SHETLAND",
+        "position_nm": [
+          137.7153,
+          -612.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "ORKNEY",
+        "position_nm": [
+          104.5074,
+          -699.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "SCOTLAND",
+        "position_nm": [
+          79.1131,
+          -810.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "NORWAY",
+        "position_nm": [
+          450.2608,
+          -294.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "LOFOTEN",
+        "position_nm": [
+          436.5869,
+          -171.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "NORTH CAPE",
+        "position_nm": [
+          665.1357,
+          30.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "KOLA PENINSULA",
+        "position_nm": [
+          856.5698,
+          -198.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "SWEDEN",
+        "position_nm": [
+          456.121,
+          -822.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "GOTLAND",
+        "position_nm": [
+          524.4903,
+          -810.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "ÖLAND",
+        "position_nm": [
+          487.3755,
+          -852.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "BORNHOLM",
+        "position_nm": [
+          455.1443,
+          -936.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "LATVIA",
+        "position_nm": [
+          612.3937,
+          -840.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "ESTONIA",
+        "position_nm": [
+          651.4619,
+          -738.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "POLAND",
+        "position_nm": [
+          503.0028,
+          -1032.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "BJØRNØYA",
+        "position_nm": [
+          534.2573,
+          222.0
+        ],
+        "kind": "land"
+      }
+    ],
+    "chart_region": "north_atlantic",
+    "charted_nm": [
+      -144.5,
+      -143.5,
+      142.5,
+      143.5
+    ],
+    "chart_note": "Natural Earth 1:10m land and bathymetry · local projection · not for navigation",
+    "projection": "local_equirectangular"
+  },
+  "environment": {
+    "sea_state": 2,
+    "wind_kn": 13,
+    "visibility_nm": 10,
+    "layer_depth_m": 0,
+    "layer_strength": 0.0,
+    "cz_range_nm": 0,
+    "wind_from_deg": 210,
+    "drift_ice": 0.83,
+    "snowfall": 0.56,
+    "cloud_cover": 0.81
+  },
+  "terrain": {
+    "land": [
+      {
+        "id": "ne_0000",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -1.0032,
+            -2.2445
+          ],
+          [
+            -2.8822,
+            -1.4242
+          ],
+          [
+            -5.2691,
+            -2.5155
+          ],
+          [
+            -6.7865,
+            -3.7118
+          ],
+          [
+            -9.969,
+            -8.2211
+          ],
+          [
+            -11.3091,
+            -9.244
+          ],
+          [
+            -12.4347,
+            -11.3534
+          ],
+          [
+            -13.7589,
+            -11.578
+          ],
+          [
+            -14.2548,
+            -11.2533
+          ],
+          [
+            -13.9878,
+            -10.0643
+          ],
+          [
+            -14.9909,
+            -7.5057
+          ],
+          [
+            -13.6078,
+            -7.0492
+          ],
+          [
+            -11.0628,
+            -4.0316
+          ],
+          [
+            -9.4349,
+            -3.7606
+          ],
+          [
+            -8.6035,
+            -3.2626
+          ],
+          [
+            -7.7085,
+            -2.2445
+          ],
+          [
+            -7.4414,
+            -1.4242
+          ],
+          [
+            -6.6951,
+            -0.8407
+          ],
+          [
+            -4.3495,
+            -0.1937
+          ],
+          [
+            -4.0554,
+            0.5534
+          ],
+          [
+            -3.259,
+            0.8683
+          ],
+          [
+            -0.9333,
+            6.8229
+          ],
+          [
+            0.4752,
+            8.8566
+          ],
+          [
+            3.1769,
+            9.2545
+          ],
+          [
+            3.9566,
+            10.4923
+          ],
+          [
+            4.4319,
+            10.6754
+          ],
+          [
+            5.9453,
+            10.4923
+          ],
+          [
+            7.1582,
+            10.8097
+          ],
+          [
+            7.5684,
+            10.4923
+          ],
+          [
+            8.0389,
+            9.3937
+          ],
+          [
+            8.0223,
+            8.1852
+          ],
+          [
+            7.6598,
+            7.2062
+          ],
+          [
+            6.6631,
+            6.3127
+          ],
+          [
+            7.1686,
+            2.7091
+          ],
+          [
+            6.7203,
+            1.9523
+          ]
+        ]
+      }
+    ],
+    "source": "Natural Earth 1:10m land 5.1.1; public domain",
+    "generalization_nm": 0.2
+  },
+  "units": [
+    {
+      "platform": "uscg_wagb_healy",
+      "callsign": "USCGC Healy (WAGB 20)",
+      "faction": "BLUE",
+      "position_nm": [
+        -21,
+        -7
+      ],
+      "heading_deg": 8,
+      "speed_kn": 10,
+      "airlift_to": "USCGC Storis (WAGB 21)",
+      "air_wing": [
+        {
+          "platform": "uscg_mh60t",
+          "callsign": "Jayhawk",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "platform": "uscg_wagb_storis",
+      "callsign": "USCGC Storis (WAGB 21)",
+      "faction": "BLUE",
+      "position_nm": [
+        -17,
+        -6
+      ],
+      "heading_deg": 0,
+      "speed_kn": 9,
+      "rescue_from": "USCGC Bertholf (WMSL 750)",
+      "air_wing": []
+    },
+    {
+      "platform": "uscg_wmsl_legend",
+      "callsign": "USCGC Bertholf (WMSL 750)",
+      "faction": "BLUE",
+      "position_nm": [
+        -26,
+        6
+      ],
+      "heading_deg": 245,
+      "speed_kn": 4,
+      "awaiting_rescue": 4,
+      "air_wing": []
+    },
+    {
+      "platform": "usns_aoe_supply",
+      "callsign": "USNS Supply (T-AOE 6)",
+      "faction": "RED",
+      "position_nm": [
+        24,
+        -10
+      ],
+      "heading_deg": 0,
+      "speed_kn": 11,
+      "airlift_to": "USNS Pecos (T-AO 197)",
+      "air_wing": [
+        {
+          "platform": "uscg_mh60t",
+          "callsign": "Red flight",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "platform": "usns_tao_kaiser",
+      "callsign": "USNS Pecos (T-AO 197)",
+      "faction": "RED",
+      "position_nm": [
+        20,
+        -12
+      ],
+      "heading_deg": 0,
+      "speed_kn": 18,
+      "patrol_nm": [
+        [
+          20,
+          12
+        ]
+      ],
+      "air_wing": [],
+      "ai_posture": "breakout",
+      "roe": "hold"
+    }
+  ],
+  "order": 41,
+  "neutral_factions": [
+    "NEUTRAL"
+  ],
+  "seed": 9231,
+  "theatre": "Jan Mayen",
+  "year": 2027,
+  "difficulty": "Introductory",
+  "duration_minutes": 12,
+  "role": "Cutter group commander",
+  "learning": "Fly a cargo transfer, sail to a revised rendezvous and send the same crew back out for a rescue.",
+  "commander_intent": "Deliver one crate to Storis, bring her to Ice Station and land all four people before Red finishes or 80 minutes pass.",
+  "first_orders": [
+    "In F3 select Healy. Use Airlift to send the MH-60T to Storis with one service crate.",
+    "Plot Storis to Ice Station. Listen for a change to the rendezvous while the helicopter turns around.",
+    "When the Jayhawk is ready aboard Storis, select Storis in F3. Use Rescue to collect four people from Bertholf."
+  ],
+  "setting_note": "A fictional joint exercise in the Greenland Sea. Both teams are unarmed. The ships, routes, weather and air detachments represent a training problem. Snow and loose ice affect the view only.",
+  "forces": "USCGC Healy, Storis and Bertholf with one MH-60T Jayhawk. The Red team has its own ships and aircraft.",
+  "events": [
+    {
+      "id": "opening_courses",
+      "at_s": 0,
+      "ai": [
+        {
+          "units": [
+            "USCGC Storis (WAGB 21)"
+          ],
+          "patrol_nm": [
+            [
+              -19,
+              3
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "revised_gate",
+      "at_s_window": [
+        620,
+        810
+      ],
+      "variants": [
+        {
+          "id": "east",
+          "ai": [
+            {
+              "units": [
+                "USCGC Storis (WAGB 21)"
+              ],
+              "patrol_nm": [
+                [
+                  -15,
+                  4
+                ]
+              ]
+            }
+          ],
+          "objectives": {
+            "update": {
+              "relay": {
+                "center_nm": [
+                  -15,
+                  4
+                ],
+                "text": "Bring USCGC Storis (WAGB 21) to the revised Ice Station"
+              }
+            }
+          },
+          "message": "Race control moved Ice Station to the east. Plot a new course for USCGC Storis (WAGB 21) to the revised circle."
+        },
+        {
+          "id": "west",
+          "ai": [
+            {
+              "units": [
+                "USCGC Storis (WAGB 21)"
+              ],
+              "patrol_nm": [
+                [
+                  -22,
+                  4
+                ]
+              ]
+            }
+          ],
+          "objectives": {
+            "update": {
+              "relay": {
+                "center_nm": [
+                  -22,
+                  4
+                ],
+                "text": "Bring USCGC Storis (WAGB 21) to the revised Ice Station"
+              }
+            }
+          },
+          "message": "Race control moved Ice Station to the west. Plot a new course for USCGC Storis (WAGB 21) to the revised circle."
+        }
+      ]
+    },
+    {
+      "id": "ashore",
+      "after": [
+        "cargo"
+      ],
+      "message": "Storis has the crate. The Jayhawk is now based aboard Storis. Check its turnaround in F3. When ready, choose Rescue and send it to Bertholf."
+    },
+    {
+      "id": "flight_check",
+      "at_s": 2220,
+      "message": "Flight check. Confirm the Jayhawk’s status aboard Storis and collect the four people from Bertholf."
+    },
+    {
+      "id": "race_report",
+      "when": {
+        "type": "reach_area",
+        "callsigns": [
+          "USNS Pecos (T-AO 197)"
+        ],
+        "center_nm": [
+          20,
+          12
+        ],
+        "radius_nm": 6,
+        "count": 1
+      },
+      "message": "Exercise control reports six miles left on the Red course. Check remaining tasks in F1."
+    },
+    {
+      "id": "last_call",
+      "at_s": 4500,
+      "message": "Five minutes until the exercise ends."
+    }
+  ],
+  "collection": "operations",
+  "victory_mode": "all",
+  "pace_par_s": 3380,
+  "force_note": "A fictional joint exercise in the Greenland Sea. Both teams are unarmed. The ships, routes, weather and air detachments represent a training problem. Snow and loose ice affect the view only.",
+  "operation_plan": [
+    {
+      "title": "01 / Change decks",
+      "task": "F3 → Healy → Airlift. Send the Jayhawk to Storis. Watch it land on the forward pad in the 3D view."
+    },
+    {
+      "title": "02 / Find Ice Station",
+      "task": "Plot Storis to the circle. Check F1 when exercise control moves it. A visit to the old position does not count."
+    },
+    {
+      "title": "03 / Lift the crew",
+      "task": "F3 → Storis → Rescue. When the Jayhawk is ready, send it to Bertholf. The count advances on landing."
+    }
+  ],
+  "ai_plans": [
+    {
+      "id": "red_relay",
+      "faction": "RED",
+      "kind": "protect_breakout",
+      "protect": [
+        "USNS Pecos (T-AO 197)"
+      ]
+    }
+  ],
+  "objectives": {
+    "text": "Four people landed safely, one crate delivered and Storis checked in at Ice Station.",
+    "victory": [
+      {
+        "type": "supplies_delivered",
+        "callsigns": [
+          "USCGC Storis (WAGB 21)"
+        ],
+        "count": 1,
+        "id": "cargo",
+        "text": "Land one service crate aboard Storis"
+      },
+      {
+        "type": "reach_area",
+        "callsigns": [
+          "USCGC Storis (WAGB 21)"
+        ],
+        "center_nm": [
+          -19,
+          3
+        ],
+        "radius_nm": 1.2,
+        "count": 1,
+        "id": "relay",
+        "chart_label": "Ice Station",
+        "text": "Bring USCGC Storis (WAGB 21) to Ice Station"
+      },
+      {
+        "id": "crew",
+        "type": "people_rescued",
+        "callsigns": [
+          "USCGC Bertholf (WMSL 750)"
+        ],
+        "count": 4,
+        "text": "Land all four people from Bertholf safely"
+      }
+    ],
+    "loss": [
+      {
+        "id": "red_finishes",
+        "type": "all",
+        "of": [
+          {
+            "type": "reach_area",
+            "callsigns": [
+              "USNS Pecos (T-AO 197)"
+            ],
+            "center_nm": [
+              20,
+              12
+            ],
+            "radius_nm": 1.5,
+            "count": 1
+          },
+          {
+            "type": "supplies_delivered",
+            "callsigns": [
+              "USNS Pecos (T-AO 197)"
+            ],
+            "count": 1
+          }
+        ],
+        "text": "The Red team landed its cargo and crossed the finish first."
+      },
+      {
+        "id": "deadline",
+        "type": "time_elapsed",
+        "seconds": 4800,
+        "text": "Time ran out on the exercise."
+      }
+    ]
+  },
+  "operation_revision": 30
+}

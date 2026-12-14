@@ -11,6 +11,9 @@ var failures := 0
 
 func run(scene_tree: SceneTree) -> void:
 	tree = scene_tree
+	# A framing check can pass with an empty viewport after a shader fails.
+	var errors: Logger = load("res://tests/test_error_log.gd").new()
+	OS.add_logger(errors)
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--output-dir="):
 			output = argument.trim_prefix("--output-dir=")
@@ -41,6 +44,8 @@ func run(scene_tree: SceneTree) -> void:
 		await _aboard()
 	elif OS.get_cmdline_user_args().has("--splashes"):
 		await _surface_spray()
+	elif OS.get_cmdline_user_args().has("--polar"):
+		await _polar()
 	elif OS.get_cmdline_user_args().has("--horizon"):
 		await _horizon()
 		await _night_watch()
@@ -52,6 +57,11 @@ func run(scene_tree: SceneTree) -> void:
 	simulation.unit_manager.free()
 	simulation.track_manager.free()
 	simulation.free()
+	OS.remove_logger(errors)
+	var logged: Array[String] = errors.take_errors()
+	if failures == 0 and not logged.is_empty():
+		failures = logged.size()
+		print("Observer renderer reported ", logged[0])
 	print("Observer gallery completed with %d failures" % failures)
 	tree.quit(0 if failures == 0 else 1)
 
@@ -115,6 +125,43 @@ func _aboard() -> void:
 
 ## The dummy renderer cannot verify that custom instance data reaches the
 ## shader. Compare a paused image before, during and after two splashes.
+## A visible batch can still render nearly transparent flakes if the viewport
+## projection flips its vertical axis. Compare the actual frozen pictures,
+## keeping cloud cover, sunlight and the camera identical across both.
+func _polar() -> void:
+	view.set_quality(ObserverQuality.FULL, false)
+	var ship := _platform("uscg_wagb_polar_star", "USCGC Polar Star (WAGB 10)", Vector2.ZERO)
+	ship.heading_deg = 0.0
+	ship.speed_kn = 11.0
+	simulation.scenario["map"] = {"anchor_lat": 66.5, "anchor_lon": 0.0}
+	Detection.set_environment({"sea_state": 2, "wind_from_deg": 210, "wind_kn": 12.5,
+			"visibility_nm": 12.0, "cloud_cover": 0.94, "snowfall": 0.92, "drift_ice": 1.0})
+	await _frame("snow", ship, 39.0, 8.0, 0.86)
+	var snow := tree.root.get_texture().get_image()
+	var weather := view._scene._polar
+	weather.snow.multimesh.visible_instance_count = 0
+	await _frame("ice", ship, 39.0, 8.0, 0.86)
+	var ice := tree.root.get_texture().get_image()
+	weather.brash.multimesh.visible_instance_count = 0
+	weather.floes.multimesh.visible_instance_count = 0
+	await _frame("water", ship, 39.0, 8.0, 0.86)
+	var water := tree.root.get_texture().get_image()
+	var flakes := 0
+	var floes := 0
+	var samples := 0
+	for y in range(int(ice.get_height() * 0.35), ice.get_height(), 2):
+		for x in range(0, ice.get_width(), 2):
+			var green := ice.get_pixel(x, y).g
+			if snow.get_pixel(x, y).g > green + 0.14:
+				flakes += 1
+			if green > water.get_pixel(x, y).g + 0.17:
+				floes += 1
+			samples += 1
+	print("[Observer] %d snow and %d ice samples of %d" % [flakes, floes, samples])
+	_check(flakes >= 8 and flakes < samples * 0.05, "distinct snowflakes")
+	_check(floes > samples * 0.01, "floating ice")
+
+
 func _surface_spray() -> void:
 	view.set_quality(ObserverQuality.FULL, false)
 	var ship := _platform("usns_epf_spearhead", "USNS Spearhead", Vector2.ZERO)

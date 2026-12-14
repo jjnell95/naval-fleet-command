@@ -218,7 +218,7 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 		# internal sensor, magazine and damage changes wait for the next communication window.
 		rows.append(_kv("COMMS", SubmarineComms.status(u, SimClock.sim_time)))
 		rows.append(_kv("LAST COURSE", "%03d" % (int(round(SubmarineComms.reported_heading(u))) % 360)) + [["   SPEED: ", LABEL], ["%d KTS" % int(round(SubmarineComms.reported_speed(u))), VALUE]])
-		rows.append(_kv("LAST DEPTH", "%d FT" % int(round(SubmarineComms.reported_depth(u) * 3.28084))))
+		rows.append(_kv("LAST DEPTH", _depth_readout(u, SubmarineComms.reported_depth(u))))
 		var reported_health := float(u.comms_report.get("health", u.spec.health))
 		rows.append(_kv("LAST %DAMAGE", str(clampi(int(round(100.0 * (1.0 - reported_health / maxf(u.spec.health, 1.0)))), 0, 100))))
 		rows.append_array(comms_rows(u))
@@ -231,7 +231,7 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 	if u.is_aircraft() and u.in_flight():
 		rows.append(_kv("ALTITUDE", "%.1f KFT" % (u.altitude_m * 3.28084 / 1000.0)))
 	elif u.spec.max_depth_m > 0.0:
-		rows.append(_kv("DEPTH", "%d FT" % int(round(u.depth_m * 3.28084))))
+		rows.append(_kv("DEPTH", _depth_readout(u, u.depth_m)))
 	if SubmarinePower.fitted(u):
 		var charge := int(round(u.battery * 100.0))
 		rows.append(_kv("%BATTERY", str(charge), ALERT if u.battery <= SubmarinePower.LOW else VALUE) + [["   " + SubmarinePower.status(u), ALERT if SubmarinePower.on_diesels(u) or u.battery <= 0.0 else LABEL]])
@@ -271,6 +271,13 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 	if u.spec.aircraft_capacity > 0 and not u.embarked.is_empty():
 		rows.append(_kv("AIR WING", "%d of %d ready" % [u.stowed_aircraft().size(), u.embarked.size()]))
 	return rows
+
+
+static func _depth_readout(u: Unit, metres: float) -> String:
+	var feet := "%d FT" % roundi(metres * 3.28084)
+	if MissionObjective.research_craft(u.spec):
+		return "%d m  ·  %s" % [roundi(metres), feet]
+	return feet
 
 
 static func comms_rows(u: Unit) -> Array:

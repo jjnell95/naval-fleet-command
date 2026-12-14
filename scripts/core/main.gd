@@ -1549,7 +1549,10 @@ func _close_sailing() -> void:
 func _issue_sailing_order(ship: Unit, order: Order) -> void:
 	if not _sailing.visible or _mission_over() or ship.faction != simulation.player_faction or not simulation.unit_manager.units.has(ship):
 		return
-	if order.type not in [Order.Type.SET_SPEED, Order.Type.STOP, Order.Type.MOVE]:
+	if order.type == Order.Type.SET_DEPTH:
+		if not _sailing.sample_order_allowed(ship, order.depth_m):
+			return
+	elif order.type not in [Order.Type.SET_SPEED, Order.Type.STOP, Order.Type.MOVE]:
 		return
 	var accepted := simulation.unit_manager.issue_order(ship, order)
 	if not accepted:
@@ -1558,7 +1561,9 @@ func _issue_sailing_order(ship: Unit, order: Order) -> void:
 		return
 	map.select_units([ship])
 	var report := "%s ordered to %.1f kn" % [ship.callsign, ship.ordered_speed_kn]
-	if order.type == Order.Type.MOVE:
+	if order.type == Order.Type.SET_DEPTH:
+		report = "%s sampling depth ordered at %d m." % [ship.callsign, int(order.depth_m)]
+	elif order.type == Order.Type.MOVE:
 		report = "%s underway to station at %.1f kn" % [ship.callsign, ship.ordered_speed_kn]
 	elif order.type == Order.Type.STOP:
 		report = "%s ordered to stop. Route cancelled." % ship.callsign

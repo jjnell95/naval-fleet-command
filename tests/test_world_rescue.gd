@@ -51,8 +51,9 @@ func _show(scene: WorldScene, a: Unit, key := "u:2") -> void:
 func test_each_rescue_model_lowers_onto_the_moving_deck_and_carries_a_passenger() -> void:
 	var scene := _scene()
 	var lift := scene.rescue
-	assert_eq(Rescue.HOOKS.size(), 10)
-	var hosts := ["usns_tao_kaiser", "usns_epf_spearhead", "usns_take_lewis_clark", "usns_tao_john_lewis"]
+	assert_eq(Rescue.HOOKS.size(), 11)
+	var hosts := ["usns_tao_kaiser", "usns_epf_spearhead", "usns_take_lewis_clark", "usns_tao_john_lewis",
+			"uscg_wagb_storis", "uscg_wagb_polar_star", "uscg_wagb_healy", "cw90_polar"]
 	var n := 0
 	for model: String in Rescue.HOOKS:
 		var ship := _unit(1, hosts[n % hosts.size()])

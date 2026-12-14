@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "uscg_wagb_polar_star"
+display_name = "USCGC Polar Star (WAGB 10)"
+short_name = "Polar Star"
+nation = "USA"
+category = "icebreaker"
+domain = "surface"
+role = "Coast Guard polar science and relief"
+recognition_note = "A swept bow leads a vivid red hull. Two tall raked funnels flank the hangar above a broad stern pad."
+service_note = "A Dolphin starts on board. Use the visiting space for a second light helicopter or a delivery."
+source_status = "PUBLIC ship name and general role. Original unarmed representation. GAMEPLAY_ESTIMATE for scale, movement and deck capacity."
+length_m = 122.0
+displacement_t = 13300.0
+health = 125.0
+max_speed_kn = 17.0
+cruise_speed_kn = 12.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.44
+mast_height_m = 22.0
+acoustic_signature = 0.4
+aviation_facility = "helicopter"
+aircraft_capacity = 2
+default_air_wing = {"uscg_mh65e": 1}
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

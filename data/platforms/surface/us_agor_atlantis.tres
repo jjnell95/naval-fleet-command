@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "us_agor_atlantis"
+display_name = "R/V Atlantis (AGOR 25)"
+short_name = "Atlantis"
+nation = "USA"
+category = "research ship"
+domain = "surface"
+role = "Oceanographic research and submersible support"
+recognition_note = "A dark hull supports a white deckhouse, twin blue funnels and a tall A-frame across the open stern."
+service_note = "Chart a route for Atlantis. Place Alvin separately to run a survey alongside the ship."
+source_status = "PUBLIC name and broad service role. Original unarmed game model. GAMEPLAY_ESTIMATE for scale, movement and depth limits."
+length_m = 83.0
+displacement_t = 3500.0
+max_speed_kn = 15.0
+cruise_speed_kn = 10.0
+turn_rate_deg_s = 2.0
+accel_kn_s = 0.45
+health = 72.0
+acoustic_signature = 0.3
+mast_height_m = 23.0
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}
