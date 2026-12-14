@@ -94,7 +94,24 @@ func run(scene_tree: SceneTree) -> void:
 		checks["save reload restores the selected group"] = _selected() == selected
 		await _frames()
 		await _shot("scale-reloaded")
+		if failure == "" and OS.get_cmdline_user_args().has("--timings"):
+			_measure_ticks()
 	_finish()
+
+
+## Keep drawing, loading and serialization outside the timed samples. One call
+## advances exactly one tick, including the occasional slower management work.
+func _measure_ticks() -> void:
+	var samples := PackedInt64Array()
+	for i in 200:
+		var start := Time.get_ticks_usec()
+		SimClock.advance(SimClock.TICK_DT)
+		samples.append(Time.get_ticks_usec() - start)
+	samples.sort()
+	facts["tick_samples"] = samples.size()
+	facts["tick_median_ms"] = (samples[99] + samples[100]) / 2000.0
+	facts["tick_p95_ms"] = samples[189] / 1000.0
+	facts["tick_max_ms"] = samples[-1] / 1000.0
 
 
 func _selected() -> PackedStringArray:
