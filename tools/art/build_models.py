@@ -1293,9 +1293,7 @@ def write_manifest(rows):
 
 def build_one(sid, spec, is_weapon):
     m = Model("missile_body" if is_weapon else "naval_paint")
-    if is_weapon and sid.startswith("nfc_"):
-        lifeline_air.game_piece(m, spec)
-    elif is_weapon:
+    if is_weapon:
         aw.weapon_model(m, spec)
     else:
         builder = BUILDERS.get(sid)

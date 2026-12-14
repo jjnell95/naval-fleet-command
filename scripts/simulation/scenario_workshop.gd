@@ -247,36 +247,11 @@ static func structural_problem(sc: Dictionary) -> String:
 	for label in map_data.get("labels", []):
 		if typeof(label) != TYPE_DICTIONARY or typeof(label.get("text", "")) != TYPE_STRING or not _valid_pair(label.get("position_nm", null)):
 			return "A map label needs text and a position with two finite numbers"
-	for key: String in ["text"]:
-		if sc.get("objectives", {}).has(key) and typeof(sc.objectives[key]) != TYPE_STRING:
-			return "objectives.%s must be text" % key
+	var briefing := ScenarioLoader.briefing_problem(sc)
+	if briefing != "":
+		return briefing
 	if typeof(sc.get("units", [])) != TYPE_ARRAY:
 		return "units must be an array"
-	for key: String in ["victory", "loss"]:
-		if typeof(sc.get("objectives", {}).get(key, [])) != TYPE_ARRAY:
-			return "objectives.%s must be an array" % key
-		for objective in sc.get("objectives", {}).get(key, []):
-			if typeof(objective) != TYPE_DICTIONARY:
-				return "Every objective must be an object"
-			var station_error := MissionObjective.station_problem(objective)
-			if station_error != "":
-				return station_error
-			for text_key: String in ["id", "type", "text", "faction", "facility", "caused_by"]:
-				if objective.has(text_key) and typeof(objective[text_key]) != TYPE_STRING:
-					return "Objective %s must be text" % text_key
-			if objective.has("phase_only") and typeof(objective.phase_only) != TYPE_BOOL:
-				return "Objective phase_only must be true or false"
-			for array_key: String in ["callsigns", "after"]:
-				if typeof(objective.get(array_key, [])) != TYPE_ARRAY:
-					return "Objective %s must be an array" % array_key
-				for name in objective.get(array_key, []):
-					if typeof(name) != TYPE_STRING:
-						return "Objective %s entries must be text" % array_key
-			for number_key: String in ["seconds", "radius_nm", "count", "max_alive"]:
-				if objective.has(number_key) and (not _valid_number(objective[number_key]) or float(objective[number_key]) < 0):
-					return "Objective %s needs a non-negative finite number" % number_key
-			if objective.has("center_nm") and not _valid_pair(objective["center_nm"]):
-				return "An objective center needs two finite numbers"
 	for unit in sc.get("units", []):
 		if typeof(unit) != TYPE_DICTIONARY:
 			return "Every unit must be an object"
@@ -623,8 +598,6 @@ static func validate(sc: Dictionary) -> String:
 		ids[id] = o
 	for key: String in ["victory", "loss"]:
 		for o: Dictionary in objectives.get(key, []):
-			if not MissionObjective.KIND_NAMES.has(str(o.get("type", ""))):
-				return "Unknown objective type: %s" % o.get("type", "")
 			if str(o.get("caused_by", "")) != "":
 				if o.get("type", "") != "unit_lost":
 					return "A caused_by filter is only supported on a unit-lost task"

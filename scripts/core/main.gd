@@ -404,7 +404,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--scenario="):
 			start_path = a.get_slice("=", 1)
-		elif a.begins_with("--fastforward=") or a.begins_with("--perf="):
+		elif a.begins_with("--fastforward=") or a.begins_with("--perf=") or a.begins_with("--screenshot="):
 			scripted = true
 	_scripted_session = scripted
 	if args.has("--autopilot"):
@@ -543,7 +543,7 @@ func _refused(path: String, document: Dictionary = {}) -> bool:
 	var why := ScenarioLoader.file_refusal(path) if document.is_empty() else ScenarioLoader.refusal(document)
 	if why == "":
 		return false
-	why += ". Open it in the editor to correct the unit or its fit."
+	why += ". Check the mission file before starting it."
 	radio.advise(why)
 	if _menu != null and _menu.visible:
 		_menu.show_refusal(why)

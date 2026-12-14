@@ -167,39 +167,172 @@ def spearhead(m, spec):
         m.cbox(-49.5, i, 9.1, .2, .12, 4, "ramp rib", STEEL)
 
 
-def cape_sable(m, spec):
-    hull = m.hull(spec["length_m"], 17.8, 5.4, 5.6, 9.1, stations=52,
-                  transom=.78, fullness=.54, tumblehome=.99)
-    split_hull_materials(hull, 5.4)
-    helideck(m, -54, 0, 6.1, 29, 13.4)
-    m.hangar(-38.6, -15, 17.5, 5.6, 7.7)
-    m.cbox(-38.65, 0, 9.19, .18, 9, 6.64, "door", DARK)
-    for i in range(10):
-        m.cbox(-38.8, 0, 6.45+i*.61, .16, 8.72, .49, "slat", "array_face")
-    m.cbox(-26, 0, 13.36, 22.8, 13.25, .35, "hangar roof", DARK)
-    m.prism(-15, 31, -7.8, 7.8, 5.6, 11, .68, "deckhouse", STEEL)
-    m.prism(3, 27, -7, 7, 10, 16.4, 1.42, "bridge", STEEL)
-    m.box(9, 26.7, -6.1, 6.1, 15.6, 18.2, "pilothouse", STEEL)
-    windows(m, 9, 26.7, 6.1, 17.1, 10)
-    m.cbox(18, 0, 18.4, 18.6, 13.45, .4, "visor", DARK)
-    m.prism(3.3, 12.5, -4.6, 4.6, 14.9, 27, 1.83, "tower", STEEL)
-    mast(m, 8, 27, 7)
-    stack(m, -5, 0, 10.8, 9, 4.1, 7.7)
+def round_top(m, x, z, length, breadth, height, finish):
+    """Soft-shouldered deck fairing with a rounded leading edge."""
+    sections = [(0, .84), (.08, .98), (.70, .99), (.88,.96), (.98,.85), (1,.78)]
+    points, faces = [], []
+    for level, scale in sections:
+        for i in range(48):
+            angle = math.tau*i/48
+            a, b = math.cos(angle), math.sin(angle)
+            a = math.copysign(abs(a)**.51, a)
+            b = math.copysign(abs(b)**.70, b)
+            points.append((x+length*.5*a*scale, breadth*.5*b*(1-.15*a)*scale, z+level*height))
+    for i in range(len(sections)-1):
+        for j in range(48):
+            a = i*48+j
+            b = i*48+(j+1)%48
+            faces.append((a,b,b+48,a+48))
+    faces.extend([tuple(range(47,-1,-1)),tuple(range(len(points)-48,len(points)))])
+    m.add("rounded fairing", points, faces, finish, smooth=44)
+
+
+def patrol_hull(m, spec):
+    """Two exterior game silhouettes. +X faces the bow."""
+    long = spec["id"] == "usn_sub_ohio"
+    L = spec["length_m"]
+    R = 6.4 if long else 6.25
+    shell, edge, mark = "submarine_coating", "sub_walkway", "sub_stencil"
+    section = [(-.48,.10),(-.465,.155),(-.45,.235),(-.423,.42),(-.394,.614),
+               (-.36,.788),(-.32,.93),(-.285,.985),(-.236,1),(.265,1),(.326,.997),
+               (.38,.976),(.412,.936),(.441,.86),(.462,.77),(.48,.596),(.491,.429),
+               (.497,.277),(.499,.15),(.5,.03)]
+    m.revolve([(x*L,r*R) for x,r in section], 72, "shell", shell)
+    m.waterline_z = R*.43
+    # Flat walking surface, a softly rounded fin and an inset bridge rim.
+    bridge_x = L*(.228 if long else .135)
+    width, height = (3.42,8.6) if long else (3.85,7.6)
+    roof = R+height
+    if long:
+        round_top(m, -5,R*.57, L*.59, R*1.49, R*.61, shell)
+        m.cbox(-5,0,R*1.179, L*.412, R*.89, .12, "walkway", edge)
+        for side in SIDES:
+            for x in range(-40,31,5):
+                m.cbox(x,side*2.37,R*1.196,1.9,.105,.064,"walkway marks",mark)
+    else:
+        round_top(m, .012*L, R*.78, L*.604, R*1.11, R*.265, shell)
+        m.cbox(-.024*L,0,R*1.049,L*.476,2.7,.087,"walkway",edge)
+    round_top(m, bridge_x,R-.4,16.5 if long else 14,width,height+.4,shell)
+    round_top(m, bridge_x+1.3,roof-.035,7.4,1.85,.26,edge)
+    round_top(m, bridge_x+1.3,roof+.214,6.8,1.57,.09,"rubber")
     for side in SIDES:
-        m.dome(-25, side*4.5, 13.6, 1.28)
-        m.cbox(-5, side*7.35, 9.4, 11.5, .76, 3, "boat bay", DARK)
-        m.ellipsoid(-5, side*7.69, 9.0, 4, .88, .87, 12, 6, "boat", "rubber")
-        rails(m, -37, 26, side*8.24, 6.5)
-        m.stripe((-65, side*5.2, 6.17), (-41, side*5.2, 6.17), .25, YELLOW)
-    m.prism(32, 44, -4.1, 4.1, 7.1, 8.65, .7, "forward deck", STEEL)
-    for x in range(33, 44, 2):
-        m.cbox(x, 0, 8.68, 1.6, 6.6, .06, "deck panel", DARK)
-    bollards(m, 52, 2.1, 8.45)
+        for x in (1,1.76,2.52,3.28):
+            m.cbox(bridge_x+x,side*(width*.474-x*.037),roof-1.75,.51,.18,.39,"glazing","glazing")
+        # Recesses and painted details remain distinct on a dark hull.
+        for x in (-.26,-.235,-.21,.30,.318,.336):
+            m.ellipsoid(L*x,side*.605*R, .78*R, .62,.18,.18,12,5,"recess","rubber")
+        for x in (-.275,.37):
+            for n in range(6):
+                a = .19+.065*n
+                m.cbox(L*x,side*(R*math.cos(a)-(.18 if x>0 else 0)),
+                       R*math.sin(a),.42 if n%2 else .74,.15,.085,"scale",mark)
+        if long:
+            m.plate([(bridge_x-2.8,0),(bridge_x+2.9,0),(bridge_x+1.3,side*8.7),
+                     (bridge_x-2,side*8.7)],R+2.46,R+2.94,"planes",shell)
+        m.plate([(-L*.395,0),(-L*.443,0),(-L*.453,side*10.3),(-L*.423,side*10.3)],
+                -.35,.35,"tail",shell)
+        m.fin(-L*.397, .045*L, .021*L, 9.1, .029*L, thickness=.68,
+              z0=0, name="tail",m=shell).rotate((1,0,0), 0 if side>0 else math.pi)
+    for x in (.337,-.305):
+        z = R*.98
+        m.cylinder(L*x,0,z-.28,z+.14,.96,32,"deck hatch",m=edge)
+        m.circle(L*x,0,z+.158,.74,.07,mark)
+    if long:
+        m.propeller(-.48*L,0,0,3.36,7,"titanium")
+    else:
+        m.revolve([(-.49*L,2.08),(-.478*L,2.43),(-.454*L,2.36)],40,"stern",edge)
+        m.cylinder(0,0,-.493*L,-.49*L,1.92,36,"stern cap","x",m="rubber")
+    m.revolve([(-.5*L,.07),(-.496*L,.42),(-.49*L,.64),(-.475*L,.75)],28,"hub",edge)
+
+
+def blue_ridge(m, spec):
+    hull = m.hull(spec["length_m"],33.5,7.5,10.2,12.7,stations=50,transom=.84,fullness=.59)
+    split_hull_materials(hull,7.5)
+    helideck(m,-72,0,11.3,38,26)
+    m.box(-45,43,-10,10,10,15.5,"lower island",STEEL)
+    m.box(-41,40,-10.7,10.7,15.5,16.1,"gallery",DARK)
+    m.box(-22,26,-8.8,8.8,16,20.1,"island",STEEL)
+    for side in SIDES:
+        y=side*11
+        m.cbox(-12,y,17.5,18.6,5.7,3.46,"annexe",STEEL)
+        m.dome(-12,y,19.23,2.45)
+        m.dome(28,side*9,16.1,2.7)
+        m.dome(-35,side*5,16.1,3.68)
+        for x in (-48,-31,-6,15,42):
+            bank=side*(12.5 if x in (-48,42) else 14)
+            for offset in (-1.8,0,1.8):
+                m.cylinder(x+offset,bank,11.7,12.8,.65,12,"rafts",m="airframe_light")
+        lifeboat(m,-25,side*14,14,side,True)
+        lifeboat(m,8,side*14,15,side,False)
+        rails(m,-46,45,side*15.75,11.8)
+        rails(m,-80,-55,side*13.2,11.32)
+    roof=bridge(m,18,20.15,8.6,1)
+    mast(m,16,roof,14.7)
+    stack(m,-4,0,19.8,10.4,7,9)
+    mast(m,-20,20,17)
+    for x,y,z,r in [(40,0,15.5,3.22),(57,0,16,4.6),(-45,0,15.5,2.6)]:
+        m.cylinder(x,y,11,z,r*.78,18,"drum",m=STEEL)
+        m.dome(x,y,z,r)
+    for x in (-51,47):
+        for side in SIDES:
+            for i in range(5):
+                y=side*(5.1+i*1.52)
+                m.cylinder(x,y,10.7,12.9,.37,8,"base",m=STEEL)
+                m.rod((x,y,12.9),(x,y*1.18,28-i*.7),.105,"whip","titanium",5)
+    bollards(m,76,4.7,12.62)
+
+
+def lewis_clark(m,spec):
+    hull = m.hull(spec["length_m"],32.3,9.5,12.5,13.5,stations=42,transom=.89,fullness=.68)
+    split_hull_materials(hull,9.5)
+    helideck(m,-88,0,13.05,33,28)
+    m.box(-70,-35,-13.3,13.3,12.1,23.8,"storehouse",STEEL)
+    for side in SIDES:
+        m.cbox(-70.07,side*6.1,18.22,.36,9.44,9.45,"door",DARK)
+        for i in range(10):
+            m.cbox(-70.27,side*6.1,14.18+i*.885,.19,9.1,.765,"shutter","array_face")
+        m.cbox(-51,side*13.42,20.5,35,.7,.34,"passage",DARK)
+        lifeboat(m,-49,side*13.86,23.1,side,True)
+        rails(m,-31,56,side*15.23,13.3)
+        for i in range(5):
+            x=-26+i*19
+            m.cbox(x,side*6.31,14.25,14,10.32,1.61,"cargo bay",STEEL)
+            m.cbox(x,side*6.31,15.21,13.62,10.52,.33,"cover",DARK)
+            for k in range(10):
+                m.cbox(x-5.94+k*1.32,side*6.31,15.49,.29,10.25,.23,"rib",STEEL)
+    roof=bridge(m,-44,23.8,10.32,2)
+    mast(m,-43,roof,12)
+    stack(m,-61,0,23.8,12.1,8.67,8.82)
+    for x in (-17,21):
+        m.cbox(x,0,29.79,3.8,31,2.62,"gantry",STEEL)
+        for side in SIDES:
+            y=side*13.91
+            m.cbox(x,y,21.38,2.76,2.75,16.58,"post",STEEL)
+            m.cbox(x,y,31.76,3.73,3.72,2.35,"platform",DARK)
+            m.cbox(x,y,32.04,3.88,3.88,.57,"cap",YELLOW)
+            m.rod((x,y,27),(x,y*.37,15.21),.41,"strut",STEEL)
+            m.cylinder(x,y,31.8,35.3,.38,9,"pole",m=STEEL)
+        rails(m,x-1.6,x+1.6,14.97,31.13)
+    for x,side in ((2,1),(40,-1)):
+        y=side*7
+        m.cylinder(x,y,13,24,2.08,16,"crane pedestal",m=STEEL)
+        m.cbox(x,y,25,5.2,4.4,3.76,"cabin",YELLOW)
+        m.cbox(x+2.63,y,25.63,.16,3.73,1.17,"glass","glazing")
+        m.rod((x,y,24),(x+22,y,27.7),1.28,"boom",YELLOW)
+        m.rod((x,y,24),(x-1.81,y,33),.55,"support",YELLOW)
+        for dy in (-.61,.61):
+            m.rod((x-1.81,y+dy,33),(x+22,y+dy,28.47),.12,"stay","rubber")
+    m.box(63,78,-8,8,12.5,17,"deckhouse",STEEL)
+    mast(m,69,17,12)
+    bollards(m,84,5,13.54)
 
 
 BUILDERS = {
     "usns_tao_john_lewis": john_lewis,
     "usn_esb_puller": puller,
     "usns_epf_spearhead": spearhead,
-    "usn_escort_cape_sable": cape_sable,
+    "usn_sub_ohio": patrol_hull,
+    "usn_sub_seawolf": patrol_hull,
+    "usn_lcc_blue_ridge": blue_ridge,
+    "usns_take_lewis_clark": lewis_clark,
 }

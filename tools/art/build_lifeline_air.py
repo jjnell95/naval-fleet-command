@@ -1,7 +1,8 @@
-"""Original aircraft and stylised game pieces for the Pacific Lifeline campaign."""
+"""Original support aircraft for the Pacific Lifeline campaign."""
 import math
 
-from build_air_subs import body_panel, cockpit, duct, foil, glazed_panel, landing_leg, loft, wing_panel
+from build_transport_planes import _engine
+from build_air_subs import body_panel, duct, foil, landing_leg, loft, wing_panel
 
 SIDES = (-1, 1)
 SKIN = "airframe"
@@ -49,15 +50,18 @@ def cabin(m, length, radius, rear_rise, paint):
         (.438, .72, .64, -.21), (.47, .52, .43, -.305),
         (.493, .26, .216, -.35), (.50, .034, .04, -.36)]]
     loft(m, sections, "cabin", paint, segs=40)
+    # A patch crosses the nose's changes of curvature. Lift the top skin
+    # enough to stay clear of the underlying facets at observer distance.
+    glass = [(x, w+radius*.015, h+radius*.015, z) for x,w,h,z in sections]
     for side in SIDES:
         for corners in (
                 [(.424, 5), (.458, 9), (.458, 54), (.425, 50)],
                 [(.42, 50), (.45, 58), (.436, 76), (.402, 70)],
                 [(.396, 53), (.417, 52), (.398, 72), (.372, 70)],
                 [(.368, 55), (.392, 53), (.369, 70), (.348, 70)]):
-            glazed_panel(m, length, sections, corners, side)
+            body_panel(m, length, glass, corners, side, "glazing", "cockpit windows", 10)
         body_panel(m, length, sections, [(.27, 75), (.31, 75), (.31, 114), (.27, 114)], side, METAL, "door", 4)
-        body_panel(m, length, sections, [(.274, 77), (.306, 77), (.306, 112), (.274, 112)], side, paint, "door inset", 4)
+        body_panel(m, length, glass, [(.274, 77), (.306, 77), (.306, 112), (.274, 112)], side, paint, "door inset", 4)
         for x in (.225, -.17):
             body_panel(m, length, sections, [(x, 73), (x+.012, 73), (x+.012, 81), (x, 81)],
                        side, "glazing", "porthole", 4)
@@ -65,16 +69,21 @@ def cabin(m, length, radius, rear_rise, paint):
 
 
 def turbofan(m, x, y, z, r, attachment, paint):
-    m.prism(x-1.5*r, x+1.42*r, y-.19*r, y+.19*r, z, attachment, .04, "pylon", paint)
+    # The slim swept fairing meets the top of the nacelle behind the inlet.
+    pylon = [(x-1.37*r, attachment), (x-1.04*r, z+.48*r), (x+.58*r, z+.62*r),
+             (x+.46*r, z+1.08*r), (x-.51*r, attachment)]
+    m.vplate(pylon, y-.103*r, y+.103*r, "pylon", paint)
     cowl = [(-1.68, .42), (-1.18, .52), (-.98, .73), (-.58, .98),
             (.22, 1), (.83, .96), (1.06, .9), (1.16, .84)]
     m.revolve([(x+dx*r, rad*r) for dx, rad in cowl], 28, "fan cowling", paint).translate((0,y,z))
     duct(m, x+1.05*r, x+1.26*r, .902*r, .075*r, y, z, GREY, "intake rim")
     m.cylinder(y, z, x+1.16*r, x+1.178*r, .829*r, 32, "fan well", "x", m=DARK)
-    for i in range(16):
-        angle = math.tau*i/16
-        m.rod((x+1.19*r,y,z), (x+1.19*r,y+.80*r*math.cos(angle),z+.80*r*math.sin(angle)),
-              .026*r, "blade", METAL, 4)
+    centre = (x+1.194*r, y, z)
+    for i in range(20):
+        blade = m.plate([(x+1.185*r,y+.10*r), (x+1.224*r,y+.17*r),
+                         (x+1.21*r,y+.82*r), (x+1.184*r,y+.81*r)],
+                        z-.022*r, z+.022*r, "fan", METAL)
+        blade.rotate((1,0,0), math.tau*i/20, centre)
     m.ellipsoid(x+1.2*r, y, z, .235*r, .18*r, .18*r, 12, 6, "hub", METAL)
     duct(m, x-1.86*r, x-1.38*r, .47*r, .052*r, y, z, METAL, "rear rim")
     m.cylinder(y, z, x-1.72*r, x-1.69*r, .41*r, 18, "exhaust", "x", m=DARK)
@@ -162,71 +171,118 @@ def osprey(m, spec):
     landing_leg(m, (5.2,0,-.97), (5.35,0,-2.26), .29, True)
 
 
-def concept(m, spec):
-    """Two fictional airframes with distinct wing planforms and squadron colours."""
-    navy = spec["id"] == "usn_fighter_petrel"
+def galaxy(m, spec):
+    """The high cargo floor and long upper flight deck are separate continuous lofts."""
     L = spec["length_m"]
-    paint = GREY if navy else BLUE
-    sections = [(x*L, w*L, h*L, z*L) for x,w,h,z in [
-        (-.495,.035,.021,.0),(-.41,.066,.033,.0),(-.23,.094,.047,0),
-        (.06,.087,.051,.0),(.19,.049,.053,.0),(.29,.038,.045,.002),
-        (.39,.027,.036,-.003),(.477,.011,.013,-.008),(.5,.001,.001,-.009)]]
-    loft(m, sections, "centre body", paint, 36)
-    cockpit(m, L, .210, .225, .072, .044, .042, twin=navy)
-    if navy:
-        m.fin(-2.46, 5.25, 1.73, 3.66, 2.82, z0=.32, thickness=.22, m=paint)
-        m.fin(-5.09, 1.85, 1.69, .27, .24, z0=3.76, thickness=.26, m=BLUE)
+    shell = [(-37.5,.07,.08,3.8),(-33,.84,1.32,2.84),(-28,1.94,2.39,1.79),
+             (-23,2.94,3.14,.94),(-18,3.6,3.55,.1),(-14.0,3.7,3.63,0),
+             (21,3.7,3.63,0),(29.4,3.46,3.27,-.03),(33.5,2.97,2.56,-.25),
+             (35.5,2.09,1.65,-.52),(37.13,1.02,.93,-.71),(37.5,.08,.12,-.77)]
+    loft(m, shell, "lower cabin", SKIN, 44)
+    roof = [(-24,.09,.1,3.46),(-20,1.8,1.15,3.12),(-15,2.86,1.79,2.61),
+            (22,2.86,1.79,2.61),(26,2.71,1.77,2.57),(29.3,2.28,1.45,2.23),
+            (31.5,1.3,.89,1.97),(32,.1,.12,1.8)]
+    loft(m, roof, "upper cabin", SKIN, 36)
+    m.fin(-16,17.9,5.6,13.97,14.6,z0=3.18,thickness=.81,m=SKIN)
+    m.fin(-30.44,5.65,5.48,.71,.60,z0=16.91,thickness=.84,m=BLUE)
+    stations = [(1.55,9.0,18.19,3.82,2.04),(7.56,5.36,14.87,3.6,1.78),
+                (23.3,-3.36,8.41,2.24,1.12),(32.4,-8.95,4.75,1.48,.61),
+                (33.8,-10.1,3.68,1.46,.38),(33.95,-10.5,3.24,1.48,.25)]
     for side in SIDES:
-        stations = [(.52,3.42,8.72,.17,.83), (2.75,1.27,6.45,.06,.48),
-                    (5.78,-1.38,2.41,-.28,.21),(6.87,-2.89,1.27,-.34,.12)] if navy else [
-                        (.52,4.42,11.64,.05,1.12), (3.09,.49,7.03,.0,.46),
-                        (6.1,-2.68,3.5,.16,.18), (7.1,-4.23,1.52,.26,.09)]
-        foil(m, stations, material=paint, side=side)
-        panel_lines(m, stations, side, stations[-1][0], BLUE if navy else YELLOW)
-        if navy:
-            fin_flash(m, (-4.55,0,.87), side, 0, .11, 2.38, BLUE)
-        else:
-            fin_flash(m, (-5.55,side*1.69,.02), side, -side*.48, .115, 2.54, YELLOW)
-        # Small service panels on the upper fuselage ahead of the tail.
-        for x in (-.225,-.196,-.167):
-            body_panel(m, L, sections, [(x,34),(x+.012,34),(x+.012,52),(x,52)], side, METAL, "vents", 4)
-        if navy:
-            foil(m, [(.41,-4.02,3.7,-.22,.4), (3.62,-6.09,1.9,-.76,.21)], "tail", BLUE, side)
-        else:
-            m.fin(-3.24, 4.49, 1.54, 3.38, 2.76, y=side*1.69, cant=-side*.48, z0=.02, thickness=.23, m=SKIN)
-            m.fin(-5.91, 1.64, 1.48, .28, .24, y=side*3.14, cant=-side*.48, z0=2.88, thickness=.25, m=YELLOW)
-        y = side*L*.044
-        m.revolve([(-.47*L,.45), (-.40*L,.61), (-.20*L,.68), (.016*L,.63), (.08*L,.55)],
-                  24, "fairing", paint).translate((0,y,-.22))
-        duct(m, -.496*L, -.422*L, .54, .085, y, -.18, METAL, "nozzle")
-        m.cylinder(y, -.18, -.472*L, -.46*L, .47, 24, "pipe", "x", m=DARK)
-        m.cylinder(y, -.22, .078*L, .083*L, .54, 24, "intake", "x", m=DARK)
-        landing_leg(m, (-1.87, side*1.03, -.09), (-2.17, side*1.63, -1.72), .37)
-    landing_leg(m, (3.37, 0, -.46), (3.46, 0, -1.81), .28, True)
+        for corners in [[(.365,6),(.395,8),(.396,53),(.364,48)],
+                        [(.36,47),(.392,58),(.374,74),(.333,67)],
+                        [(.353,49),(.327,65),(.302,64),(.317,52)]]:
+            body_panel(m,L,roof,corners,side,"glazing","cockpit",9)
+        for x in (-.14,-.064,.13,.20,.26,.28):
+            body_panel(m,L,roof,[(x,55),(x+.006,55),(x+.006,67),(x,67)],side,"glazing","porthole",5)
+        body_panel(m,L,shell,[(.33,57),(.335,57),(.368,132),(.362,132)],side,METAL,"visor",12)
+        body_panel(m,L,shell,[(.20,78),(.22,78),(.22,110),(.20,110)],side,BLUE,"crew door",8)
+        foil(m,stations,material=SKIN,side=side)
+        panel_lines(m,stations,side,33.8,BLUE)
+        for x,y,z,h in [(7.2,10.7,-.65,3.8),(.11,22.56,-1.18,2.22)]:
+            turbofan(m,x,y*side,z,1.82,h,SKIN)
+        m.ellipsoid(-2,3.57*side,-1.81,11.81,1.32,1.86,28,12,"sponson",SKIN)
+        foil(m,[(.001,-25.79,11.37,16.4,1.18),(11.3,-33.68,4.63,16.14,.42)],"T tail",SKIN,side)
+        fin_flash(m,(-26.12,0,4.3),side,0,.405,7.49,BLUE)
+        landing_leg(m,(-4.32,side*3.52,-1.9),(-5.65,side*3.84,-5.56),.84)
+    landing_leg(m,(24.23,0,-2.6),(24.86,0,-5.64),.74,True)
 
 
-def game_piece(m, spec):
-    """Coloured tokens for invented, non-catalogue missile families."""
-    shapes = {
-        "nfc_bluebird": (BLUE, .49, 4, 1.26),
-        "nfc_gull": (YELLOW, .37, 3, 1.07),
-        "nfc_whitecap": (GREY, .64, 2, 2.65),
-    }
-    accent, radius, count, spread = shapes[spec["id"]]
-    m.revolve([(-4.9,.74*radius),(-4.6,radius),(2.7,radius),(3.8,.78*radius),(4.7,.34*radius),(5,.025)],
-              32, "token", "missile_body")
-    for x in (-4.58, 1.95, 2.52):
-        m.cylinder(0, 0, x, x+.31, radius*1.028, 32, "band", "x", m=accent)
-    for i in range(count):
-        m.plate([(-2.9,0),(-2.46,spread),(-1.65,spread),(.69,0)],-.07,.07,
-                "swept vane", accent).rotate((1,0,0), math.tau*i/count)
-    m.cylinder(0,0,-4.96,-4.75,radius*.79,24,"end cap","x",m=METAL)
+def hercules(m, spec):
+    L = spec["length_m"]
+    cabin(m,L,1.98,.86,SKIN)
+    m.fin(-7.4,8.3,2.38,6.82,6.16,z0=1.12,thickness=.35,m=SKIN)
+    m.fin(-13.48,2.68,2.47,.46,.37,z0=7.77,thickness=.38,m=BLUE)
+    m.ellipsoid(2,0,1.39,5.1,2.19,1.04,26,10,"saddle",SKIN)
+    stations = [(.5,4.29,5.97,1.72,.97),(6.1,4.12,5.74,1.88,.74),
+                (10.81,3.46,4.62,1.98,.56),(17.5,2.17,3.34,2.15,.37),
+                (19.32,1.55,2.36,2.18,.25),(20.19,1.1,1.86,2.2,.17)]
+    for side in SIDES:
+        foil(m,stations,material=SKIN,side=side)
+        panel_lines(m,stations,side,19.8,BLUE)
+        for x,y,z,phase in [(5.87,5.12,1.32,.2),(5.1,10.14,1.51,.51)]:
+            _engine(m,x,y*side,z,7.1,.81,2.11,6,side*phase,SKIN,WHITE)
+        m.ellipsoid(-.79,1.8*side,-1.06,4.94,.81,.87,24,9,"sponson",SKIN)
+        foil(m,[(.06,-9.45,5.28,1.55,.6),(5.1,-11.9,3.51,1.93,.38),
+                (8,-13.4,2.6,2.01,.21)],"tail",SKIN,side)
+        fin_flash(m,(-12.11,0,2.1),side,0,.175,3.76,BLUE)
+        landing_leg(m,(-1.92,1.86*side,-1.17),(-2.22,2.04*side,-2.65),.55)
+    landing_leg(m,(10.92,0,-1.27),(11.5,0,-2.74),.46,True)
+
+
+def runway_jet(m, spec):
+    """A blue-striped Navy twinjet and an Air Force tanker with four underwing engines."""
+    L = spec["length_m"]
+    navy = spec["id"] == "usn_c40a"
+    paint = WHITE if navy else SKIN
+    span = 17.88 if navy else 19.94
+    cabin_radius = 1.88 if navy else 1.96
+    body = cabin(m,L,cabin_radius,.53,paint)
+    # Segments follow the curved surface so the stripe doesn't disappear on the tail.
+    for side in SIDES:
+        for a,b in [(-.382,-.32),(-.32,-.245),(-.245,-.19),(-.19,.265),(.265,.346)]:
+            body_panel(m,L,body,[(a,76),(b,76),(b,84),(a,84)],side,BLUE,"cheatline",6)
+        if navy:
+            for i in range(26):
+                if i not in [4,15]:
+                    x = -.262+i*.0202
+                    m.ellipsoid(x*L,side*(1.92 if x>-.196 else 1.86),.365,.143,.086,.216,9,5,"window","glazing")
+        # The main wing and horizontal tail use different sweep and tip profiles.
+        if navy:
+            stations = [(1.2,3.05,7.93,-1.42,.94),(7.07,.17,5.23,-.73,.63),
+                        (14.89,-3.67,2.42,.1,.32),(16.87,-4.63,1.9,.42,.2),
+                        (17.31,-4.92,1.62,.88,.16),(span,-5.94,.92,2.97,.11)]
+            turbofan(m,2.4,5.49*side,-2.64,1.14,-.68,GREY)
+        else:
+            stations = [(1.12,5.1,10.18,-1.21,1.1),(7.09,.96,7.16,-.69,.87),
+                        (14.24,-4.01,4.41,.13,.54),(18.59,-6.83,2.62,.71,.32),
+                        (span,-7.71,1.98,.93,.22)]
+            for x,y,z,attach in [(3,6.53,-3.17,-.54),(-2.58,13.78,-2.2,.04)]:
+                turbofan(m,x,y*side,z,1.14,attach,SKIN)
+        foil(m,stations,material=GREY if navy else SKIN,side=side)
+        panel_lines(m,stations,side,span*.92,BLUE)
+        foil(m,[(.4,-L*.32,L*.147,.77,.65),(span*.40,-L*.437,L*.065,1.68,.21)],
+             "tail",paint,side)
+        fin_flash(m,(-L*.416,0,2.37),side,0,.21,L*.103,BLUE if navy else GREY)
+        landing_leg(m,(-.034*L,side*2.6,-1.44),(-.062*L,side*2.98,-4.09 if navy else -4.61),.57)
+    landing_leg(m,(.32*L,0,-1.45),(.35*L,0,-4.2 if navy else -4.72),.46,True)
+    m.fin(-.224*L,.243*L,.07*L,L*.201,L*.172,thickness=.42,z0=.82,m=paint)
+    m.fin(-.395*L,.075*L,.07*L,.49,.008*L,thickness=.46,z0=.73+L*.201,m=BLUE)
+    m.ellipsoid(-.37,0,-1.58,L*.16,2.12,.76,22,8,"keel",paint)
+    if not navy:
+        m.ellipsoid(-.309*L,0,-.63,2.35,.82,.97,18,8,"housing",SKIN)
+        m.rod((-.31*L,0,-1.41),(-.542*L,0,-1.93),.17,"stowed boom",METAL)
+        m.rod((-.523*L,0,-1.86),(-.546*L,0,-1.94),.196,"band",YELLOW)
+        for side in SIDES:
+            m.fin(-.48*L,2.1,.82,1.44,.84,cant=side*.91,thickness=.08,z0=-1.85,m=SKIN)
 
 
 BUILDERS = {
     "usaf_c17a": globemaster,
     "usaf_kc46a": pegasus,
     "usn_cmv22b": osprey,
-    "usaf_fighter_peregrine": concept,
-    "usn_fighter_petrel": concept,
+    "usaf_c5m": galaxy,
+    "usaf_c130j30": hercules,
+    "usaf_kc135r": runway_jet,
+    "usn_c40a": runway_jet,
 }

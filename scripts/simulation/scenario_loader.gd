@@ -26,12 +26,43 @@ static func load_file(path: String) -> Dictionary:
 	return parsed
 
 
+## Called by the editor and at launch, before a new briefing can displace
+## the running watch. Validate composite objectives all the way down.
+static func briefing_problem(sc: Dictionary) -> String:
+	for key: String in ["id", "name", "description", "forces", "commander_intent", "theatre", "learning", "role", "force_note", "setting_note"]:
+		if sc.has(key) and not sc[key] is String:
+			return "%s must be text" % key
+	if not sc.get("environment", {}) is Dictionary:
+		return "environment must be an object"
+	if not sc.get("first_orders", []) is Array:
+		return "first_orders must be an array"
+	if not sc.get("operation_plan", []) is Array:
+		return "operation_plan must be an array"
+	for phase in sc.get("operation_plan", []):
+		if not phase is Dictionary or not phase.has_all(["title", "task"]):
+			return "Each operation_plan phase needs a title and task"
+	var objectives: Variant = sc.get("objectives", {})
+	if not objectives is Dictionary or not objectives.get("text", "") is String:
+		return "The objectives must be an object with a text briefing"
+	for key: String in ["victory", "loss"]:
+		if not objectives.get(key, []) is Array:
+			return "objectives.%s must be an array" % key
+		for condition in objectives.get(key, []):
+			var why := MissionObjective.problem(condition)
+			if why != "":
+				return "Invalid %s task. %s" % [key, why]
+	return ""
+
+
 ## Why this scenario cannot be started in this build, or "": the first unit, reinforcement or
 ## air-wing entry whose platform or fit the catalogue does not hold. A mission is written against the
 ## catalogue of its day, so one the player kept can name a craft that has since been removed.
 ## `populate` would sail it with those units missing; whoever starts an engagement asks this first
 ## and refuses instead, as SimSnapshot.validate does for a saved engagement.
 static func refusal(scenario: Dictionary) -> String:
+	var briefing := briefing_problem(scenario)
+	if briefing != "":
+		return briefing
 	var groups: Array = [scenario.get("units", [])]
 	var events: Variant = scenario.get("events", [])
 	if events is Array:

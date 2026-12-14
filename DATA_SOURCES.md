@@ -10,9 +10,16 @@ tuning parameters, not claimed real-world measurements.
 
 ## Pacific Lifeline catalogue
 
-The Lewis B. Puller sea base, Spearhead fast transport, John Lewis fleet oiler, CMV-22B, C-17A and KC-46A borrow public names and broad support roles. These six game pieces are unarmed. Their size, operating limits, deck capacity and fuel allowances are gameplay estimates. All geometry is original procedural art.
+The catalogue uses public U.S. class and aircraft names. The art is original. The game does not represent any specific vessel's current configuration or location.
 
-Cape Sable, Petrel, Peregrine, the associated air-search entry, and the Bluebird, Gull and Whitecap missiles are fictional. Their properties exist only for the game. No real equipment fit is implied.
+| Group | Names | Representation in the game |
+| --- | --- | --- |
+| Navy submarines | Ohio, Seawolf | Patrol and transit pieces with original underwater models and a shared, simplified movement profile |
+| Navy and Military Sealift Command | Blue Ridge, Lewis B. Puller, Spearhead, Lewis and Clark, John Lewis | Command, aviation, cargo and transport support with playable deck capacity |
+| Naval aviation | C-40A Clipper, CMV-22B Osprey | Shore and shipboard transport |
+| Air Force | C-5M Super Galaxy, C-17A Globemaster III, C-130J-30 Super Hercules, KC-46A Pegasus, KC-135R Stratotanker | Shore-based airlift and tankers with finite fuel |
+
+All 14 additions are unarmed in the game. Movement, scale, capacity and cycle times are gameplay estimates. The ship names in a scenario represent an imagined assignment.
 
 ## Support ships and transports
 

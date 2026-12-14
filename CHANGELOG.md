@@ -4,9 +4,10 @@ Most recent first. The earlier history is compressed to a line or two per milest
 
 ## Pacific Lifeline fleet, December 2026
 
-- The sea base, fast transport, fleet oiler and fictional Cape Sable escort are available in Fleet Builder. Each has a distinct deck and a full set of reference views.
-- Add a CMV-22B, C-17A, KC-46A or one of two fictional fighters. The Osprey's nacelles turn as it lifts off, accelerates and comes home. Three fictional missile families join the catalogue.
+- Fleet Builder adds Ohio and Seawolf submarines for patrols, plus Blue Ridge, Lewis B. Puller, Spearhead, Lewis and Clark and John Lewis support ships. All have original 3D models and reference views.
+- Naval aviation adds the CMV-22B and C-40A. The Air Force adds the C-5M, C-17A, C-130J-30, KC-46A and KC-135R. The Osprey's nacelles turn as it lifts off, accelerates and comes home.
 - A shore air station can now choose aircraft in the wing inspector. Previously its empty nation field hid the national aircraft.
+- Invalid briefing fields and malformed nested objectives are caught before the current engagement is replaced. The editor shares those checks. Screenshots open on the selected mission unless the desk is requested.
 
 ## Sortie loadouts, December 2026
 

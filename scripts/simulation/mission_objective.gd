@@ -136,6 +136,25 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 static func problem(d: Variant) -> String:
 	if typeof(d) != TYPE_DICTIONARY:
 		return "a condition must be an object"
+	for key: String in ["id", "type", "text", "faction", "facility", "caused_by"]:
+		if d.has(key) and not d[key] is String:
+			return "Objective %s must be text" % key
+	for key: String in ["phase_only", "optional", "include_reports", "allow_stale"]:
+		if d.has(key) and not d[key] is bool:
+			return "Objective %s must be true or false" % key
+	for key: String in ["callsigns", "after"]:
+		if not d.get(key, []) is Array:
+			return "Objective %s must be an array" % key
+		for label in d.get(key, []):
+			if not label is String:
+				return "Objective %s entries must be text" % key
+	for key: String in ["seconds", "radius_nm", "count", "max_alive", "health_below"]:
+		if d.has(key) and (not _number(d[key]) or float(d[key]) < 0.0):
+			return "Objective %s needs a non-negative finite number" % key
+	if d.has("center_nm"):
+		var center: Variant = d.center_nm
+		if not center is Array or center.size() != 2 or not _number(center[0]) or not _number(center[1]):
+			return "An objective center needs two finite numbers"
 	var kind: Kind = KIND_NAMES.get(str(d.get("type", "")), Kind.UNKNOWN)
 	if kind == Kind.UNKNOWN:
 		return "unknown condition type '%s'" % d.get("type", "")
@@ -144,7 +163,7 @@ static func problem(d: Variant) -> String:
 		return station_error
 	if kind == Kind.TRAINING_TASK and str(d.get("practice", "")) not in TRAINING_TASKS:
 		return "unknown training task '%s'" % d.get("practice", "")
-	if kind in [Kind.ANY, Kind.ALL]:
+	if kind in [Kind.ANY, Kind.ALL] or d.has("of"):
 		if typeof(d.get("of", [])) != TYPE_ARRAY or (d.get("of", []) as Array).is_empty():
 			return "'%s' needs a list of conditions under 'of'" % d["type"]
 		for child in d["of"]:
@@ -158,6 +177,10 @@ static func problem(d: Variant) -> String:
 	if kind == Kind.TRACK_HELD and str(d.get("faction", "")) == "":
 		return "'track_held' needs the faction whose plot is asked"
 	return ""
+
+
+static func _number(value: Variant) -> bool:
+	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(value))
 
 
 ## Shared by the workshop, event conditions and revisions to existing tasks.

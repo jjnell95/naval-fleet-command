@@ -750,21 +750,6 @@
     "triangles": 3092
   },
   {
-    "id": "nfc_bluebird",
-    "kind": "weapon",
-    "triangles": 892
-  },
-  {
-    "id": "nfc_gull",
-    "kind": "weapon",
-    "triangles": 880
-  },
-  {
-    "id": "nfc_whitecap",
-    "kind": "weapon",
-    "triangles": 868
-  },
-  {
     "id": "nsm_strike_missile",
     "kind": "weapon",
     "triangles": 492
@@ -1340,9 +1325,19 @@
     "triangles": 1460
   },
   {
+    "id": "usaf_c130j30",
+    "kind": "platform",
+    "triangles": 14304
+  },
+  {
     "id": "usaf_c17a",
     "kind": "platform",
-    "triangles": 13264
+    "triangles": 15104
+  },
+  {
+    "id": "usaf_c5m",
+    "kind": "platform",
+    "triangles": 16460
   },
   {
     "id": "usaf_fighter_f16c",
@@ -1350,14 +1345,14 @@
     "triangles": 2192
   },
   {
-    "id": "usaf_fighter_peregrine",
+    "id": "usaf_kc135r",
     "kind": "platform",
-    "triangles": 5808
+    "triangles": 15804
   },
   {
     "id": "usaf_kc46a",
     "kind": "platform",
-    "triangles": 10720
+    "triangles": 12456
   },
   {
     "id": "uscg_hc130j",
@@ -1375,6 +1370,11 @@
     "triangles": 3184
   },
   {
+    "id": "usn_c40a",
+    "kind": "platform",
+    "triangles": 15940
+  },
+  {
     "id": "usn_cg_ticonderoga",
     "kind": "platform",
     "triangles": 12008
@@ -1382,7 +1382,7 @@
   {
     "id": "usn_cmv22b",
     "kind": "platform",
-    "triangles": 7020
+    "triangles": 8652
   },
   {
     "id": "usn_cvn_ford",
@@ -1415,11 +1415,6 @@
     "triangles": 10984
   },
   {
-    "id": "usn_escort_cape_sable",
-    "kind": "platform",
-    "triangles": 4576
-  },
-  {
     "id": "usn_ffg_constellation",
     "kind": "platform",
     "triangles": 8048
@@ -1440,11 +1435,6 @@
     "triangles": 2752
   },
   {
-    "id": "usn_fighter_petrel",
-    "kind": "platform",
-    "triangles": 6056
-  },
-  {
     "id": "usn_helo_mh60r",
     "kind": "platform",
     "triangles": 9944
@@ -1453,6 +1443,11 @@
     "id": "usn_helo_mh60s",
     "kind": "platform",
     "triangles": 3092
+  },
+  {
+    "id": "usn_lcc_blue_ridge",
+    "kind": "platform",
+    "triangles": 10964
   },
   {
     "id": "usn_lha_america",
@@ -1473,6 +1468,16 @@
     "id": "usn_ssn_virginia",
     "kind": "platform",
     "triangles": 5596
+  },
+  {
+    "id": "usn_sub_ohio",
+    "kind": "platform",
+    "triangles": 8912
+  },
+  {
+    "id": "usn_sub_seawolf",
+    "kind": "platform",
+    "triangles": 8756
   },
   {
     "id": "usn_transport_c2a",
@@ -1508,6 +1513,11 @@
     "id": "usns_epf_spearhead",
     "kind": "platform",
     "triangles": 4556
+  },
+  {
+    "id": "usns_take_lewis_clark",
+    "kind": "platform",
+    "triangles": 8096
   },
   {
     "id": "usns_tao_john_lewis",
