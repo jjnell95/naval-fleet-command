@@ -142,6 +142,7 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Ctrl+1..9 / Alt+1..9 | Save / recall a fleet selection group |
 | Shift+E / Shift+R | Weapon control / weapon ranges by role |
 | R / P / E | Radar / active sonar / emission control |
+| Shift+F | Find friendly unit by name, class or #number |
 | A | Status boards: orders, task group, track file, comms |
 | F3 | Air operations |
 | F1 | Orders and briefing during play, or the report and replay from the final chart |
@@ -163,6 +164,8 @@ These are the default controls. Press **H** to see the bindings for the layout i
 - **The 3D view:** a right-click opens the hooked platform's orders, or a contact's attack and investigate menu when it is on a contact.
 
 **3D quality.** In **Options → 3D quality**, **Automatic** starts at full detail. It lightens the 3D workload after sustained slow frames, restores detail for inspection on pause and returns to the previous setting on resume. **Full detail** keeps smooth edges and shadows in large views. **Performance** disables both and halves the width and height of the 3D render target in large views. Small panes keep every pixel. The chart, text and controls stay sharp. The setting is saved on this device and applies across missions.
+
+**Finding a unit.** **Shift+F** opens the Task Group search. Enter part of a callsign or class, or type a chart number like `#8` or `#0008`. Choose **In flight**, **Submarines** or another filter to narrow the results. **Rescue** shows ships waiting for a pickup and aircraft on the job. Press **Enter** to select a unique result or exact callsign, then **Enter** again to center the chart. **Select listed** replaces the selection with all matches. With more than 20 selected, the chart omits automatic previews and the data display summarizes the group. **Details** still lists every unit. Select one unit and open **Readiness** to see its status bars. Save a group with **Ctrl+1** through **Ctrl+9**. **Previous** and **Next** page through the details of a large selection without changing who receives an order.
 
 **Classic keys.** **Classic keys** in the Gameplay menu (off by default, and remembered) puts a late-1990s key layout in front of the default one: **P** pauses, **T** steps the time scale, **Tab** hooks the next own platform, **B** or **L** sends hooked aircraft home, **E** arms an engage cursor, **R** and **Shift+C** set radar and emission control, the number row **1** to **9** recalls the groups saved with **Ctrl+1** to **9**, **Space** hooks the platform heard last on the radio, **Shift+1** to **3** set a third, two thirds or all of each platform's top speed, **Shift+7** to **9** set aircraft low, cruise or high and boats periscope, patrol or deep, and **Ctrl+click** or **Ctrl+right-click** zooms the chart in or out on the point. Every other key keeps its default meaning. What the layout takes those keys from (the number-key time scales, the range circle, active sonar, the camera cycle, the symbol style) stays in the right-click menus and Actions, and **H** lists the layout in use.
 
