@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_sturgeon"
+display_name = "Sturgeon-class submarine (1990)"
+short_name = "Sturgeon"
+nation = "USA"
+category = "nuclear submarine"
+domain = "subsurface"
+max_speed_kn = 22.0
+cruise_speed_kn = 12.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.3
+health = 110.0
+signature_factor = 1.0
+mast_height_m = 27.0
+sensor_ids = PackedStringArray()
+weapon_loadout = {}
+decoy_count = 0
+fire_control_channels = 0
+role = "Submerged transit and patrol"
+service_note = "An unarmed patrol boat available in the period roster."
+recognition_note = "The 1990 exercise boat has a rounded bow, a short hull and a high sail."
+source_status = "PUBLIC class name. Original unarmed model. GAMEPLAY_ESTIMATE for scale and shared patrol rules."
+length_m = 89.0
+max_depth_m = 200.0
+patrol_depth_m = 85.0
+depth_rate_m_s = 2.0
+has_datalink = false
+torpedo_decoy_count = 1
+torpedo_decoy_effectiveness = 0.5

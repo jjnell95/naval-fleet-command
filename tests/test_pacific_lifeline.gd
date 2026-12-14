@@ -51,7 +51,7 @@ func test_ship_and_shore_facilities_match_the_new_airframes() -> void:
 
 func test_patrol_classes_keep_their_course_and_depth_across_a_save() -> void:
 	SimClock.set_paused(true)
-	for pid in ["usn_sub_ohio", "usn_sub_seawolf"]:
+	for pid in ["usn_sub_ohio", "usn_sub_seawolf", "usn_sub_los_angeles", "cw90_sturgeon"]:
 		var doc := {
 			"id": "patrol_run", "name": "Patrol run", "player_faction": "BLUE",
 			"map": {"extent_nm": 120, "center_nm": [0, 0], "open_water": true},
@@ -115,3 +115,65 @@ func test_maritime_detachment_can_be_assigned_and_reopened_in_the_air_station_ed
 		assert_eq(int(entry.count), 1)
 	assert_true(ids.is_empty())
 	editor.free()
+
+
+func test_period_and_modern_patrol_boats_have_distinct_editor_entries() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	editor.load_dict(ScenarioWorkshop.generate({}))
+	for era in [1, 2]:
+		editor._palette_era.select(era)
+		editor._palette_search.text = "Los Angeles"
+		editor._fill_palette()
+		assert_eq(editor._palette_specs.size(), 1)
+		assert_eq(editor.palette_platform, "cw90_los_angeles" if era == 2 else "usn_sub_los_angeles")
+		editor._palette_search.text = "Sturgeon"
+		editor._fill_palette()
+		assert_eq(editor.palette_platform, "cw90_sturgeon" if era == 2 else "")
+	editor.free()
+
+
+func test_mixed_surface_decks_keep_their_aircraft_after_editor_and_engagement_reload() -> void:
+	SimClock.set_paused(true)
+	var ids := ["usn_lhd_wasp", "usn_lsd_whidbey_island", "usn_lsd_harpers_ferry",
+			"usn_lcs_independence", "usn_lcs_freedom", "usn_ddg_zumwalt"]
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	editor.load_dict(ScenarioWorkshop.generate({"aircraft_per_carrier": 0, "seed": 3}))
+	var n: int = editor.scenario.units.size()
+	for i in ids.size():
+		var id: String = ids[i]
+		var spec := DataDB.platform(id)
+		assert_true(spec.weapon_loadout.is_empty())
+		assert_true(spec.can_operate(DataDB.platform("uscg_mh60t")))
+		assert_true(not spec.can_operate(DataDB.platform("usmc_kc130j")))
+		assert_eq(spec.can_operate(DataDB.platform("usmc_ch53k")), i == 0)
+		editor.palette_platform = id
+		editor.place(Vector2(30, i*4-8))
+		assert_eq(editor.scenario.units.size(), n+i+1, id)
+	var doc: Dictionary = JSON.parse_string(editor.to_json())
+	editor.load_dict(doc)
+	assert_eq(editor.scenario.units.size(), n+ids.size())
+	editor.free()
+	assert_eq(ScenarioWorkshop.validate(doc), "")
+	var sim := Simulation.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(sim)
+	assert_true(sim.load_scenario("res://work/support.json", doc))
+	var seen := {}
+	for u: Unit in sim.unit_manager.units:
+		if u.spec.id in ids:
+			seen[u.spec.id] = u
+	assert_eq(seen.size(), ids.size())
+	var wasp: Unit = seen[ids[0]]
+	assert_eq(wasp.embarked.size(), 4)
+	var dest: Unit = seen[ids[1]]
+	assert_true(sim.unit_manager.issue_order(wasp, Order.airlift("usn_cmv22b", dest)))
+	SimClock.advance(25.)
+	var saved := sim.capture_snapshot()
+	assert_eq(sim.restore_snapshot(saved), "")
+	for u: Unit in sim.unit_manager.units:
+		if u.spec.id == ids[1]:
+			assert_eq(u.inbound_aircraft.size(), 1)
+			assert_eq(u.inbound_aircraft[0].spec.id, "usn_cmv22b")
+	sim.unit_manager.clear()
+	sim.free()

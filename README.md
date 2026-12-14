@@ -244,13 +244,15 @@ To build your own support fleet, search the modern palette for **San Antonio**, 
 
 ## What is modelled
 
-Fleet Builder includes the **Ohio** and **Seawolf** submarine classes for submerged transits and patrols. Select a friendly submerged boat in **Tether** view to follow it underwater. **Surface** takes the observer back above the water. The two new boats use a common game movement model and carry no weapons.
+Use **Build a Fleet / Edit Mission** to add **Ohio**, **Seawolf** and **Los Angeles** submarines for submerged transits and patrols. Switch the palette to 1990 for **Sturgeon** or the original period Los Angeles entry. Select a friendly submerged boat in **Tether** view to follow it underwater. **Surface** takes the observer back above the water. Ohio, Seawolf, Sturgeon and the modern Los Angeles share an unarmed game movement model.
+
+For a moving flight deck, try **Wasp** with its starting detachment of King Stallions and Ospreys. **Whidbey Island**, **Harpers Ferry**, **Independence** and **Zumwalt** have two open places each. **Freedom** has one. These six ships are unarmed in the game. Their visiting flight capacity is a gameplay estimate.
 
 Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
 
 The Marine Corps KC-130J carries cargo between shore stations. For ship deliveries, the CH-53K King Stallion needs a deck rated for at least four aircraft in the game, even when flying alone. The Air Force HH-60W Jolly Green II and Coast Guard MH-60T Jayhawk and MH-65E Dolphin can deliver to smaller decks with an open spot.
 
-The catalogues hold 163 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The catalogues hold 171 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Fleet Builder hulls, December 2026
+
+- Add a Wasp flight deck or a Whidbey Island, Harpers Ferry, Independence, Freedom or Zumwalt ship to a mission. The new decks can receive Airlift deliveries.
+- The modern palette has a Los Angeles patrol boat. The 1990 palette gains Sturgeon alongside its existing Los Angeles. Each new entry has separate art for the chart, the reference viewer and the observer.
+
 ## Maritime aviation, December 2026
 
 - Assign the HH-60W, MH-60T, MH-65E, CH-53K or KC-130J in the Mission Editor. Each can deliver cargo through Airlift.

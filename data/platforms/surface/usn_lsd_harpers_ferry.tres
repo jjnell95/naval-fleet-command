@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usn_lsd_harpers_ferry"
+display_name = "Harpers Ferry-class dock landing ship"
+short_name = "Harpers Ferry"
+nation = "USA"
+category = "dock landing ship"
+domain = "surface"
+role = "Cargo transport and visiting helicopters"
+recognition_note = "A raised cargo block behind the bridge leads to a stern landing deck. One crane rises above the working deck."
+service_note = "This transport has two places for visiting aircraft in the game."
+source_status = "PUBLIC class name. Original unarmed game representation. GAMEPLAY_ESTIMATE for scale, movement and deck capacity."
+length_m = 186.0
+displacement_t = 16500.0
+max_speed_kn = 20.0
+cruise_speed_kn = 16.0
+health = 130.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.6
+acoustic_signature = 0.4
+signature_factor = 1.0
+mast_height_m = 25.0
+aircraft_capacity = 2
+default_air_wing = {}
+aviation_facility = "helicopter"
+has_datalink = true
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

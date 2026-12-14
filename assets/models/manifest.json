@@ -330,6 +330,11 @@
     "triangles": 13284
   },
   {
+    "id": "cw90_sturgeon",
+    "kind": "platform",
+    "triangles": 8348
+  },
+  {
     "id": "cw90_test71",
     "kind": "weapon",
     "triangles": 1460
@@ -1430,6 +1435,11 @@
     "triangles": 15920
   },
   {
+    "id": "usn_ddg_zumwalt",
+    "kind": "platform",
+    "triangles": 5764
+  },
+  {
     "id": "usn_ea_ea18g",
     "kind": "platform",
     "triangles": 5488
@@ -1475,14 +1485,39 @@
     "triangles": 10964
   },
   {
+    "id": "usn_lcs_freedom",
+    "kind": "platform",
+    "triangles": 8432
+  },
+  {
+    "id": "usn_lcs_independence",
+    "kind": "platform",
+    "triangles": 10428
+  },
+  {
     "id": "usn_lha_america",
     "kind": "platform",
     "triangles": 12498
   },
   {
+    "id": "usn_lhd_wasp",
+    "kind": "platform",
+    "triangles": 21172
+  },
+  {
     "id": "usn_lpd_san_antonio",
     "kind": "platform",
     "triangles": 5832
+  },
+  {
+    "id": "usn_lsd_harpers_ferry",
+    "kind": "platform",
+    "triangles": 15768
+  },
+  {
+    "id": "usn_lsd_whidbey_island",
+    "kind": "platform",
+    "triangles": 15524
   },
   {
     "id": "usn_mpa_p8a",
@@ -1493,6 +1528,11 @@
     "id": "usn_ssn_virginia",
     "kind": "platform",
     "triangles": 5596
+  },
+  {
+    "id": "usn_sub_los_angeles",
+    "kind": "platform",
+    "triangles": 8348
   },
   {
     "id": "usn_sub_ohio",

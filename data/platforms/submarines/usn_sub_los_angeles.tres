@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usn_sub_los_angeles"
+display_name = "Los Angeles-class submarine"
+short_name = "Los Angeles"
+nation = "USA"
+category = "nuclear submarine"
+domain = "subsurface"
+role = "Submerged transit and patrol"
+recognition_note = "The modern roster uses a separate exterior model with a long low deck and short sail."
+service_note = "The 1990 catalogue retains its own Los Angeles entry. Saved missions keep the model from their original era."
+service_note = "This patrol representation can follow a plotted route and complete station tasks. It carries no weapons in these missions."
+source_status = "PUBLIC class name. GAMEPLAY_ESTIMATE for scale and movement. Shared unarmed patrol profile for the game."
+length_m = 110.0
+max_speed_kn = 22.0
+cruise_speed_kn = 12.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.3
+health = 110.0
+max_depth_m = 200.0
+patrol_depth_m = 85.0
+depth_rate_m_s = 2.0
+has_datalink = false
+fire_control_channels = 0
+decoy_count = 0
+torpedo_decoy_count = 1
+torpedo_decoy_effectiveness = 0.5
+weapon_loadout = {}

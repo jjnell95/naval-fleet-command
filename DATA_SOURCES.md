@@ -8,6 +8,10 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Fleet Builder hulls
+
+The public names Wasp, Whidbey Island, Harpers Ferry, Independence, Freedom and Zumwalt label six original surface models. The modern Los Angeles and period Sturgeon are separate patrol pieces. The earlier 1990 Los Angeles retains its ID and data. The eight additions are unarmed in the game. Movement, scale, exercise rules, deck use and available places are gameplay estimates. None of the default detachments represent a ship's actual complement.
+
 ## Maritime aviation
 
 The Air Force HH-60W Jolly Green II, Coast Guard MH-60T Jayhawk and MH-65E Dolphin, and Marine Corps CH-53K King Stallion and KC-130J Super Hercules are unarmed support aircraft here. Names and broad roles follow the public Air Force, Coast Guard and Marine Corps designations. Livery and geometry are original. The shared flight profiles, deck threshold, supply crates and turnaround bonuses are game mechanics. The KC-130J uses its transport role.
