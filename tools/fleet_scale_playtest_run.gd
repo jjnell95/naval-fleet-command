@@ -78,6 +78,7 @@ func run(scene_tree: SceneTree) -> void:
 	await _find_friendly(guide)
 	await _chart_click(guide.position)
 	checks["one click on the count selects the group"] = main.map.selected == first_groups[10].members
+	await _select_box(guide, first_groups[10].members)
 	main._toggle_fleet_operations()
 	var board := main._fleet_operations
 	await _frames()
@@ -122,6 +123,38 @@ func run(scene_tree: SceneTree) -> void:
 		if failure == "" and OS.get_cmdline_user_args().has("--timings"):
 			_measure_ticks()
 	_finish()
+
+
+func _select_box(guide: Unit, members: Array) -> void:
+	var chart := main.map
+	var at := chart.world_to_screen(guide.position)
+	var viewport := main.get_viewport()
+	var top := chart.get_global_transform_with_canvas() * (at - Vector2(17, 13))
+	var bottom := chart.get_global_transform_with_canvas() * (at + Vector2(17, 13))
+	chart.clear_selection()
+	await _move(top)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.position = top
+	down.pressed = true
+	viewport.push_input(down, true)
+	var drag := InputEventMouseMotion.new()
+	drag.position = bottom
+	drag.relative = bottom - top
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	viewport.push_input(drag, true)
+	await _frames()
+	checks["box preview leaves the hook alone"] = chart.selected.is_empty() and chart._drag_mode == TacticalMap.DragMode.BOX
+	var box := Rect2(at - Vector2(17, 13), Vector2(34, 26))
+	checks["selection readout counts every member on the badge"] = chart._box_preview.count_in(box, false) == members.size()
+	await _shot("scale-selection")
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = bottom
+	viewport.push_input(up, true)
+	await _frames()
+	checks["box and single click resolve the very same badge in lead order"] = chart.selected == members
+	checks["release clears the box"] = chart._drag_mode == TacticalMap.DragMode.NONE
 
 
 func _find_friendly(guide: Unit) -> void:

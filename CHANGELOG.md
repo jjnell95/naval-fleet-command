@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Chart gestures, December 2026
+
+- Drag a box to see how many friendly platforms it will select. At overview scale the count and selection include every ship in each group badge. Shift keeps your current lead and adds new members once.
+- **Esc** cancels a selection or pan without dropping your group. A quick pan still reaches the release point if the last mouse movement was skipped. Dragging off the chart cannot select hidden ships beyond the edge.
+- Classic **Ctrl+click** zooms on the point. **Ctrl+drag** now frames a rectangle under either layout. Clicking on a board no longer zooms the chart behind it.
+
 ## Command screen, December 2026
 
 - Drag the divider below the command strip to resize both rows. Double-click it to reset. **Shift+G** expands the chart and keeps the clock, messages and command keys in reach. Use **Panes** to restore the split. Saved engagements remember the layout.

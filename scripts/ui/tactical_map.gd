@@ -18,7 +18,8 @@ extends Control
 ## Right-click without a drag: with a controllable own unit hooked, open water (or land, for an
 ## aircraft) orders it there at once (Shift appends a leg); on anything else it asks the shell for
 ## a menu (context_menu_requested), hooking the track or own unit under the cursor first. Ctrl/Cmd
-## + right-click on a track engages it. In Plot Move, right-click cancels the move.
+## + right-click on a track engages it under the default layout. Classic Ctrl+click zooms
+## on a point. In Plot Move, right-click cancels the move.
 
 signal selection_changed(units: Array)
 signal track_selected(track: Track)
@@ -214,10 +215,20 @@ var range_circle := RangeCircle.OFF
 ## The commander's own plotting aids: marks, fixed range circles and corridors.
 var annotations := ChartAnnotations.new()
 
+## Classic point zoom belongs to the chart, after the GUI has given boards and
+## buttons first refusal. The release distinguishes a click from a drag.
+var classic_zoom := false
+var _classic_click := false
+var _pan_view: Dictionary = {}
+var _pan_follow := false
+var _pan_anchor := Vector2.ZERO
 var _drag_mode := DragMode.NONE
 var _drag_button := MOUSE_BUTTON_NONE
 var _drag_start := Vector2.ZERO
 var _drag_moved := false
+var _shift_at_press := false
+var _drag_additive := false
+var _box_preview := ChartBox.new()
 var _drag_mission: AirMission
 var _drag_escort: Unit
 var _drag_leg: Dictionary = {}
@@ -576,7 +587,7 @@ func _finish_pick() -> void:
 
 
 func cancel_interaction_mode() -> bool:
-	if _drag_mode in [DragMode.WAYPOINT, DragMode.ZOOM]:
+	if _drag_mode in [DragMode.PAN, DragMode.BOX, DragMode.WAYPOINT, DragMode.ZOOM]:
 		cancel_drag()
 		return true
 	if _drag_mode in [DragMode.STATION, DragMode.RADIUS, DragMode.ESCORT]:
@@ -1035,7 +1046,11 @@ func _keyboard_zoom(delta: float) -> void:
 # --- Input ------------------------------------------------------------------------------
 
 func _gui_input(event: InputEvent) -> void:
-	queue_redraw()
+	if event is InputEventMouseMotion and _drag_mode in [DragMode.BOX, DragMode.ZOOM] and _marks != null:
+		# The retained plot already has the fleet. Only the box follows the cursor.
+		_marks.queue_redraw()
+	else:
+		queue_redraw()
 	if event is InputEventMouseButton:
 		var mouse := event as InputEventMouseButton
 		# A drag owns its matching release even when the pointer leaves the chart. Otherwise the
@@ -1116,6 +1131,26 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 	if not e.pressed and _drag_button == e.button_index and e.position.distance_to(_drag_start) > DRAG_THRESHOLD_PX:
 		# The OS can coalesce away the last motion event. Never turn a drag into an order.
 		_drag_moved = true
+	if e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT]:
+		# Only the button that began a gesture can finish it. Right-click cancels
+		# an edit or selection without turning the second release into an order.
+		if _drag_mode != DragMode.NONE:
+			if e.pressed and e.button_index == MOUSE_BUTTON_RIGHT and _drag_button != MOUSE_BUTTON_RIGHT:
+				cancel_interaction_mode()
+				return
+			if e.pressed or e.button_index != _drag_button:
+				return
+			if _drag_mode == DragMode.PAN:
+				_finish_pan(e)
+				return
+			if _drag_mode == DragMode.ZOOM:
+				_finish_zoom_or_pick(e)
+				return
+		elif e.pressed and classic_zoom and (e.ctrl_pressed or e.meta_pressed) and e.button_index != MOUSE_BUTTON_MIDDLE:
+			grab_focus()
+			_begin_drag(DragMode.ZOOM if e.button_index == MOUSE_BUTTON_LEFT else DragMode.PAN, e)
+			_classic_click = true
+			return
 	match e.button_index:
 		MOUSE_BUTTON_WHEEL_UP:
 			if e.pressed:
@@ -1128,9 +1163,6 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 			if e.pressed and e.alt_pressed:
 				grab_focus()
 				_begin_drag(DragMode.PAN, e)
-				return
-			if not e.pressed and _drag_button == MOUSE_BUTTON_LEFT and _drag_mode == DragMode.PAN:
-				_end_drag()
 				return
 			if e.pressed and interaction_mode == InteractionMode.SELECT and _click_air_board(e.position):
 				return
@@ -1204,9 +1236,6 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 				else:
 					_begin_drag(DragMode.BOX, e)
 			elif _drag_button == MOUSE_BUTTON_LEFT:
-				if _drag_mode == DragMode.ZOOM:
-					_finish_zoom_or_pick(e)
-					return
 				if _drag_mode == DragMode.WAYPOINT:
 					_finish_leg_drag(e.position)
 					return
@@ -1224,7 +1253,7 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 					_end_drag()
 					return
 				if _drag_moved and _drag_mode == DragMode.BOX:
-					_box_select(Rect2(_drag_start, e.position - _drag_start).abs(), e.shift_pressed)
+					_box_select(Rect2(_drag_start, e.position - _drag_start), _shift_at_press or e.shift_pressed)
 				elif not _drag_moved and _chart_accepts_point(e.position):
 					if _click_select(e.position, e.shift_pressed):
 						_check_double_click(e.position)
@@ -1234,23 +1263,13 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 		MOUSE_BUTTON_MIDDLE:
 			if e.pressed:
 				_begin_drag(DragMode.PAN, e)
-			elif _drag_button == MOUSE_BUTTON_MIDDLE:
-				_end_drag()
 		MOUSE_BUTTON_RIGHT:
-			if _drag_mode in [DragMode.STATION, DragMode.RADIUS, DragMode.ESCORT, DragMode.WAYPOINT, DragMode.ZOOM]:
-				cancel_interaction_mode()
-				return
 			if interaction_mode != InteractionMode.SELECT:
 				if e.pressed:
 					set_move_mode(false)
 				return
 			if e.pressed:
 				_begin_drag(DragMode.PAN, e)
-			elif _drag_button == MOUSE_BUTTON_RIGHT:
-				var clicked := not _drag_moved and _chart_accepts_point(e.position)
-				_end_drag()
-				if clicked:
-					_right_click(e)
 
 
 ## A right-click without a drag, the classic display's way: transit at once on open water with a
@@ -1378,11 +1397,31 @@ func _handle_mouse_motion(e: InputEventMouseMotion) -> void:
 	if _drag_mode == DragMode.NONE:
 		mouse_default_cursor_shape = hover_cursor_shape(e.position)
 		return
+	_drag_additive = _shift_at_press or e.shift_pressed
 	if not _drag_moved and e.position.distance_to(_drag_start) > DRAG_THRESHOLD_PX:
 		_drag_moved = true
 	if _drag_mode == DragMode.PAN and _drag_moved:
-		set_follow_selection(false)
-		center_nm -= Vector2(e.relative.x, -e.relative.y) / ppn
+		_pan_to(e.position)
+
+
+## The last motion can be missing or several can arrive as one. Anchor to
+## the point under the original press instead of accumulating mouse deltas.
+func _pan_to(at: Vector2) -> void:
+	set_follow_selection(false)
+	center_nm += _pan_anchor - screen_to_world(at)
+
+
+func _finish_pan(e: InputEventMouseButton) -> void:
+	var clicked := not _drag_moved and _chart_accepts_point(e.position)
+	var zoom_out := _classic_click
+	if _drag_moved:
+		_pan_to(e.position)
+	_end_drag()
+	if clicked and e.button_index == MOUSE_BUTTON_RIGHT:
+		if zoom_out:
+			_zoom_at(e.position, 0.5)
+		else:
+			_right_click(e)
 
 
 func _begin_drag(mode: DragMode, e: InputEventMouseButton) -> void:
@@ -1391,14 +1430,22 @@ func _begin_drag(mode: DragMode, e: InputEventMouseButton) -> void:
 	_drag_mode = mode
 	_drag_button = e.button_index
 	_drag_start = e.position
+	_shift_at_press = e.shift_pressed
+	_drag_additive = _shift_at_press
 	_drag_moved = false
 	if mode == DragMode.PAN:
+		_pan_view = chart_view()
+		_pan_follow = follow_selection
+		_pan_anchor = screen_to_world(e.position)
 		mouse_default_cursor_shape = Control.CURSOR_DRAG
 
 
 ## Drops any drag in progress. The chart moves between the top area and the 3D pane (G, F10), and
 ## a control that leaves the tree mid-drag never hears the release that would have ended it.
 func cancel_drag() -> void:
+	if _drag_mode == DragMode.PAN and _drag_moved:
+		restore_chart_view(_pan_view)
+		set_follow_selection(_pan_follow)
 	if _drag_mode != DragMode.NONE:
 		_end_drag()
 
@@ -1411,6 +1458,9 @@ func _notification(what: int) -> void:
 
 
 func _end_drag() -> void:
+	queue_redraw()
+	_classic_click = false
+	_pan_view = {}
 	_drag_mode = DragMode.NONE
 	_drag_button = MOUSE_BUTTON_NONE
 	_drag_moved = false
@@ -1698,8 +1748,9 @@ func _check_double_click(screen_pos: Vector2) -> void:
 
 
 func _finish_zoom_or_pick(e: InputEventMouseButton) -> void:
-	var box := Rect2(_drag_start, e.position - _drag_start).abs().intersection(Rect2(Vector2.ZERO, size))
+	var box := ChartBox.visible_box(self, Rect2(_drag_start, e.position - _drag_start))
 	var moved := _drag_moved
+	var zoom_in := _classic_click
 	_end_drag()
 	if moved:
 		if minf(box.size.x, box.size.y) <= DRAG_THRESHOLD_PX:
@@ -1713,7 +1764,10 @@ func _finish_zoom_or_pick(e: InputEventMouseButton) -> void:
 		_center_world_in_chart(focus)
 		_remember_chart_jump(before)
 	elif _chart_accepts_point(e.position):
-		_click_select(e.position, e.shift_pressed, true)
+		if zoom_in:
+			_zoom_at(e.position, 2.0)
+		else:
+			_click_select(e.position, e.shift_pressed, true)
 
 
 ## Mid-leg handles appear on a single selected route. Patrol handles belong
@@ -1913,14 +1967,7 @@ func _select_symbol(symbol: RefCounted, additive: bool) -> void:
 
 
 func _box_select(rect: Rect2, additive: bool) -> void:
-	_inspecting_track = false
-	if not additive:
-		selected.clear()
-	for u in _own_units():
-		if rect.has_point(world_to_screen(SubmarineComms.reported_position(u))) and not selected.has(u):
-			selected.append(u)
-	_normalize_interaction_state()
-	selection_changed.emit(selected)
+	select_units(ChartBox.selection(self, rect, additive))
 
 
 func select_units(units: Array) -> void:
@@ -2103,13 +2150,6 @@ func _draw() -> void:
 	_draw_labels()
 	Debug.time_add("plot/labels", Time.get_ticks_usec() - label_start)
 	var t4 := Time.get_ticks_usec()
-	if _drag_mode in [DragMode.BOX, DragMode.ZOOM] and _drag_moved:
-		var r := Rect2(_drag_start, _mouse - _drag_start).abs()
-		var col := COL_FRIENDLY if _drag_mode == DragMode.ZOOM else COL_BOX
-		draw_rect(r, Color(col, 0.10))
-		draw_rect(r, col, false, 1.0)
-		if _drag_mode == DragMode.ZOOM:
-			_shadow_text(r.position + Vector2(3.0, -6.0), "ZOOM  %.1f × %.1f NM" % [r.size.x / ppn, r.size.y / ppn], 12)
 	if not overlay_covered:
 		_draw_key()
 		_draw_air_board()
@@ -3468,6 +3508,8 @@ func _draw_units() -> void:
 	var units := _own_units()
 	var groups := FleetOverview.own(units, ppn)
 	var members := FleetOverview.members(groups)
+	if _drag_mode == DragMode.BOX:
+		_box_preview.capture(self, units, groups, members)
 	for u in units:
 		var sp := world_to_screen(SubmarineComms.reported_position(u))
 		if show_trails and _trails.has(u) and (not members.has(u) or groups.has(u)):
@@ -3822,6 +3864,8 @@ func draw_marks(ci: CanvasItem) -> void:
 		ci.draw_polygon(PackedVector2Array([Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(size.x - w, size.y - w), Vector2(size.x - w, w)]), PackedColorArray([edge, edge, clear, clear]))
 		ci.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x - w, w), Vector2(w, w)]), PackedColorArray([edge, edge, clear, clear]))
 		ci.draw_polygon(PackedVector2Array([Vector2(0, size.y), Vector2(w, size.y - w), Vector2(size.x - w, size.y - w), Vector2(size.x, size.y)]), PackedColorArray([edge, clear, clear, edge]))
+	if _drag_mode in [DragMode.BOX, DragMode.ZOOM] and _drag_moved:
+		_box_preview.draw(ci, self, _drag_start, _mouse, _drag_mode == DragMode.ZOOM, _drag_additive)
 	if not overlay_covered:
 		_draw_radio_line(ci)
 	_marks_shown = marks_animating()

@@ -105,8 +105,9 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Keys | What it does |
 |---|---|
 | Left-click | Hook a platform or contact. Shift-click adds a friendly platform to the group |
+| Left-drag | Box-select friendly platforms and preview the count. Shift adds to your group. Esc cancels |
 | Ctrl-click | Choose from a list of overlapping symbols |
-| Ctrl-drag | Zoom into a rectangle on the chart |
+| Ctrl-drag | Zoom into a rectangle on either keyboard layout |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
 | Shift+right-click | Contact menu: weapons, salvos, investigate, cancel fire |
 | Right-drag, arrows | Pan |

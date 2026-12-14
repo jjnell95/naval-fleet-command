@@ -16,7 +16,7 @@ const COMMANDS := [
 	]],
 	["CHART", [
 		["Shift+F", "Find friendly unit by name, class or #number"],
-		["Left-click", "Hook a symbol · Shift adds · Ctrl-click lists overlaps"],
+		["Left-click", "Hook or drag a box · Shift adds · Ctrl lists overlaps"],
 		["Right-click", "Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept"],
 		["Shift+right-click", "Contact menu: weapons, salvos, investigate, cancel fire"],
 		["Right-drag, arrows", "Pan"],
@@ -124,8 +124,7 @@ func _fill() -> void:
 ## "" to add it]. A default row whose key the layout takes for something else and gives no other
 ## key is listed in CLASSIC_DROPPED; the number row's time scales give way to the groups.
 const CLASSIC_ROWS := [
-	["Left-click", "Hook a symbol · Shift adds · Click a stack to choose", "Left-click"],
-	["Wheel, + / -", "Zoom", "Wheel, + / -"],
+	["Left-click", "Hook or drag a box · Shift adds · Click a stack to choose", "Left-click"],
 	["P", "Pause or resume", "Space"],
 	["T", "Next time scale", ""],
 	["Space", "Hook the platform heard last on the radio", ""],

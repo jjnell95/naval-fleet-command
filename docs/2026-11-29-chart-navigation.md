@@ -10,6 +10,12 @@ The 1999 *Fleet Command* manual describes clicking a contact on the regional dis
 
 ![A player-written Watch Point on the North Cape chart, with the selected destroyer visible below](2026-11-29-chart-mark.png)
 
+## Work with a large fleet
+
+Drag a box from open water to select friendly platforms. The count updates as you drag. Include the centre of a **×10** badge to get all ten ships, or double-click the badge to zoom in and pick individual ships. **Shift-drag** previews how many new platforms will join the existing group. The current lead stays first.
+
+**Esc** cancels a selection or a pan. **Ctrl-drag** frames a rectangle on either layout. Use **[** to return to the preceding view. With Classic keys, **Ctrl+click** zooms in on a point and **Ctrl+right-click** zooms out.
+
 ## Arrange the command screen
 
 Drag the ribbed divider under the command keys. The blue line previews where it will settle. Release to resize the panes, press **Esc** to cancel, or double-click the divider to restore its original height.

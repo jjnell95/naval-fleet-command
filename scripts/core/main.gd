@@ -137,9 +137,6 @@ var _driven_run := false
 ## The Classic key layout (off by default): a translation in front of the default key handler for
 ## the keys a commander raised on the late-1990s fleet games reaches for. A user setting.
 var classic_keys := false
-## The mouse button whose Ctrl+click zoomed the chart under the Classic keys; its release is
-## swallowed too, so the chart never sees half a click.
-var _classic_zoom_button := MOUSE_BUTTON_NONE
 
 
 func _ready() -> void:
@@ -2184,9 +2181,6 @@ func _run_palette_action(id: String) -> void:
 ## symbols), before the GUI spends it on focus navigation. Text fields and the full-screen
 ## surfaces keep both keys.
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseButton:
-		_classic_chart_zoom(event)
-		return
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
 		return
@@ -2560,27 +2554,6 @@ func _hook_speaker() -> void:
 	radio.advise("No platform on the radio to hook")
 
 
-## Ctrl+click on the chart under the Classic keys: the left button zooms in on the point, the
-## right zooms out from it, and neither orders a move or an attack.
-func _classic_chart_zoom(mb: InputEventMouseButton) -> void:
-	if not classic_keys or mb.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-		return
-	if not mb.pressed:
-		if mb.button_index == _classic_zoom_button:
-			_classic_zoom_button = MOUSE_BUTTON_NONE
-			get_viewport().set_input_as_handled()
-		return
-	if not (mb.ctrl_pressed or mb.meta_pressed) or _has_visible_modal() or not map.is_visible_in_tree() or map.menu_open:
-		return
-	var at := map.get_global_transform_with_canvas().affine_inverse() * mb.position
-	if not Rect2(Vector2.ZERO, map.size).has_point(at):
-		return
-	map.zoom_at(at, 2.0 if mb.button_index == MOUSE_BUTTON_LEFT else 0.5)
-	map.queue_redraw()
-	_classic_zoom_button = mb.button_index
-	get_viewport().set_input_as_handled()
-
-
 ## Shift+1, 2, 3: a third, two thirds or all of each hooked platform's own top speed.
 func _speed_step(step: int) -> void:
 	var pairs: Array = []
@@ -2619,6 +2592,7 @@ func _mission_over() -> bool:
 ## Turns the Classic key layout on or off; the H board follows it. `persist` keeps the choice.
 func set_classic_keys(on: bool, persist := true) -> void:
 	classic_keys = on
+	map.classic_zoom = on
 	KeyCommands.classic = on
 	if command_bar != null:
 		command_bar.refresh()
