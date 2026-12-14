@@ -272,6 +272,13 @@ var service_crates := 0
 ## Credit is historical and follows this source, even after a diversion.
 var awaiting_rescue := 0
 var people_rescued := 0
+## A separate shore manifest. Counts follow the field people left.
+var awaiting_evacuation := 0
+var people_evacuated := 0
+var evacuate_to := ""
+## Reserved during the launch queue. Once airborne, the group is
+## included in people_aboard and no longer in the field's waiting list.
+var evacuation_party := 0
 ## Rescue sortie. The party is reserved until pickup, then travels aboard
 ## the aircraft until it actually lands. SimSnapshot preserves the ship link.
 var rescue_ship: Unit
@@ -865,7 +872,7 @@ func apply_order(order: Order) -> void:
 				radar_on = has_radar()
 		Order.Type.SET_ALTITUDE:
 			ordered_altitude_m = clampf(order.altitude_m, minf(min_altitude_m(), spec.max_altitude_m), spec.max_altitude_m)
-		Order.Type.PREPARE_AIRCRAFT, Order.Type.AIRLIFT, Order.Type.RESCUE, Order.Type.LAUNCH_AIRCRAFT, Order.Type.RETURN_TO_BASE, Order.Type.DEPLOY_SONOBUOY:
+		Order.Type.PREPARE_AIRCRAFT, Order.Type.AIRLIFT, Order.Type.RESCUE, Order.Type.EVACUATE, Order.Type.LAUNCH_AIRCRAFT, Order.Type.RETURN_TO_BASE, Order.Type.DEPLOY_SONOBUOY:
 			pass  # routed to AviationManager by Simulation
 		Order.Type.AIR_MISSION, Order.Type.CANCEL_AIR_MISSION:
 			pass  # routed to AirMissionManager by Simulation

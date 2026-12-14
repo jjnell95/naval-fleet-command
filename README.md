@@ -189,7 +189,7 @@ Open **Air Operations** with **F3**. The board shows deck condition and extra cy
 
 Fire or a badly damaged deck can close flight operations. Departures and turnaround work pause. An aircraft on approach goes around and diverts when possible. If its only landing site is temporarily closed, **Return & Hold** keeps it nearby while it waits. It still burns fuel. A ship can give **Flight Deck** priority in the repair menu. These timings and damage rules are estimates for play.
 
-On **Airlift**, choose a loaded transport and a friendly destination, then **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
+On **Airlift**, select **Cargo to**, a loaded transport and a friendly destination. Choose **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
 
 Each transport starts with a fixed load.
 
@@ -202,6 +202,10 @@ Each transport starts with a fixed load.
 | 1 | C-2A, HC-144B, HH-3F, HH-60W, HH-65A, MH-60T, MH-65E |
 
 These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
+
+For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.
+
+Each flight moves one group. The game uses groups of up to 40 on the C-5M, 32 on the C-17A, 22 on the C-141B, 20 on the C-40A, 18 on the C-130H or C-130J-30, and 12 on the C-27J or LC-130H. **Shift+F → Rescue** finds fields with people waiting and flights carrying them.
 
 On [**Rescue**](docs/2026-12-14-rescue.png), select the ship that needs help. The board shows how many people still need a flight, how many have one on the way and how many have landed. Review the aircraft and round-trip estimate, then choose **Rescue** to send it. The aircraft follows the moving ship, waits clear if another pickup is in progress, then brings the group home. Check **Flight History** for the pickup and the safe landing.
 
@@ -313,6 +317,8 @@ Use **Build a Fleet / Edit Mission** to add **Ohio**, **Seawolf** and **Los Ange
 For a moving flight deck, try **Wasp** with its starting detachment of King Stallions and Ospreys. **Whidbey Island**, **Harpers Ferry**, **Independence** and **Zumwalt** have two open places each. **Freedom** has one. These six ships are unarmed in the game. The Zumwalt entry appears under training ships for flight deck exercises. Their visiting flight capacity is a gameplay estimate.
 
 Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
+
+For an evacuation, place two friendly airfields. Select the departure field, set **Awaiting evacuation** and assign a transport. Choose **Evacuate by air**, then set **People to evacuate**. The task counts people from the selected departure field or faction, including those who land at an alternate field.
 
 To build a rescue, select a friendly surface ship and set **Awaiting rescue**. Assign a rescue aircraft at another friendly base. Add a **Rescue people at sea** task and set **People to rescue**. Count everyone on your side or choose the ship they leave. Each task counts people who land after it opens.
 

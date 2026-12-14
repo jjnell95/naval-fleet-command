@@ -403,12 +403,12 @@ def catalogue():
     runway = dict(launch_requirement="runway", decoy_count=0, source_status=estimate,
                   turn_rate_deg_s=4., cruise_altitude_m=3400., altitude_rate_m_s=18.)
     aircraft("c130h", "C-130H Hercules", "C-130H", "USA", "transport aircraft", [], {}, 330,
-             **runway, length_m=30., cruise_speed_kn=260., airlift_capacity=3,
+             **runway, length_m=30., cruise_speed_kn=260., evacuation_seats=18, airlift_capacity=3,
              role="Air Force theater airlift",
              recognition_note="Four four-bladed propellers sit under a high wing. Look for the short cabin and raised loading ramp.",
              service_note="Carry three crates between air stations in the 1990 editor.")
     aircraft("c141b", "C-141B Starlifter", "C-141B", "USA", "transport aircraft", [], {}, 490,
-             **runway, length_m=51., cruise_speed_kn=400., endurance_s=24000., airlift_capacity=4,
+             **runway, length_m=51., cruise_speed_kn=400., endurance_s=24000., evacuation_seats=22, airlift_capacity=4,
              role="Air Force long-distance airlift",
              recognition_note="A long narrow cabin hangs below a swept wing with four slim engines. A high T-tail clears the rear ramp.",
              service_note="Carry four crates between air stations. This transport needs a runway.")

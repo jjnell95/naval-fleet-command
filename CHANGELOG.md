@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Evacuation flights, December 2026
+
+- Choose **F3 → Airlift → Evacuate to** to send passengers between friendly airfields. Eight transports can take a group. The board shows waiting, booked and evacuated counts.
+- Build evacuation tasks in the editor. A diversion can still take people to safety. Turning back puts the group back in the queue.
+- Automatic cargo and evacuation flights no longer count as player orders. The computer keeps seats free until everyone on its evacuation route has a flight.
+
 ## Paused observer, December 2026
 
 - The observer now keeps a still frame while paused. Panning, zooming, changing the hook, changing light or weather, and stepping time all update the picture. The chart, labels and controls stay live.

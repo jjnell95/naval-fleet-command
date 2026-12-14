@@ -300,7 +300,7 @@ func _on_order_issued(u: Unit, o: Order) -> void:
 			o.execution_accepted = spec != null and weapon_manager.launch(u, spec, o.track, o.salvo, SimClock.sim_time, group)
 		Order.Type.RESCUE:
 			o.execution_accepted = RescueFlight.dispatch(u, o, air_mission_manager)
-		Order.Type.AIRLIFT:
+		Order.Type.AIRLIFT, Order.Type.EVACUATE:
 			o.execution_accepted = aviation_manager.dispatch_airlift(u, o, air_mission_manager)
 		Order.Type.PREPARE_AIRCRAFT:
 			o.execution_accepted = aviation_manager.prepare_aircraft(u, o, air_mission_manager)

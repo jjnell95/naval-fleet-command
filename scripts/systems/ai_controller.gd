@@ -264,6 +264,8 @@ func _update_unit(u: Unit, now: float) -> void:
 	if u.spec.aircraft_capacity > 0 and air_mission_manager != null:
 		if u.rescue_from != "":
 			_dispatch_rescue(u)
+		if u.evacuate_to != "" and u.awaiting_evacuation > 0:
+			_dispatch_evacuation(u)
 		if u.airlift_to != "":
 			_dispatch_airlift(u)
 		_restock_empty_aircraft(u)
@@ -317,15 +319,39 @@ func _dispatch_rescue(base: Unit) -> void:
 		return
 
 
+## Dispatch only along an authored route. A booked group keeps the
+## next flight from counting the same passengers a second time.
+func _dispatch_evacuation(base: Unit) -> void:
+	if Airlift.waiting(base) == 0:
+		return
+	for destination in unit_manager.units:
+		if destination.callsign != base.evacuate_to or destination.faction != base.faction or not destination.alive:
+			continue
+		for a in base.stowed_aircraft():
+			if a.spec.evacuation_seats > 0 and Airlift.evacuation(base, a.spec.id, destination, air_mission_manager).reason == "":
+				var order := Order.evacuate(a.spec.id, destination)
+				order.origin = "crew"
+				unit_manager.issue_order(base, order)
+				return
+		return
+
+
 ## Only a base given an explicit destination can commit a transport.
 ## Recheck each cycle so a closed or occupied deck can become available later.
 func _dispatch_airlift(base: Unit) -> void:
+	# Keep passenger seats available until every group on the authored
+	# evacuation route has a booking. Freight-only aircraft can still fly.
+	var need_seats := base.evacuate_to != "" and Airlift.waiting(base) > 0
 	for destination in unit_manager.units:
 		if destination.callsign != base.airlift_to or destination.faction != base.faction or not destination.alive:
 			continue
 		for a in base.stowed_aircraft():
+			if need_seats and a.spec.evacuation_seats > 0:
+				continue
 			if a.airlift_cargo > 0 and Airlift.preview(base, a.spec.id, destination, air_mission_manager).reason == "":
-				unit_manager.issue_order(base, Order.airlift(a.spec.id, destination))
+				var order := Order.airlift(a.spec.id, destination)
+				order.origin = "crew"
+				unit_manager.issue_order(base, order)
 				return
 		return
 
