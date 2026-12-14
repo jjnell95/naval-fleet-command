@@ -146,6 +146,15 @@
  "millennium_35mm": {
   "kind": "weapon"
  },
+ "nfc_bluebird": {
+  "kind": "weapon"
+ },
+ "nfc_gull": {
+  "kind": "weapon"
+ },
+ "nfc_whitecap": {
+  "kind": "weapon"
+ },
  "orion_guided_bomb": {
   "kind": "weapon"
  },
@@ -298,10 +307,25 @@
  "tomahawk_tlam_v": {
   "kind": "weapon"
  },
+ "usaf_c17a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
  "usaf_fighter_f16c": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "usaf_fighter_peregrine": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
+ "usaf_kc46a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
  },
  "uscg_hc130j": {
   "kind": "platform",
@@ -312,6 +336,11 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "usn_cmv22b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
  },
  "usn_cvn_ford": {
   "kind": "platform",
@@ -333,6 +362,18 @@
   "domain": "air",
   "recognition_revision": "2026-10-02"
  },
+ "usn_esb_puller": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -0.8253
+ },
+ "usn_escort_cape_sable": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -1.1403
+ },
  "usn_fighter_f35c": {
   "kind": "platform",
   "domain": "air",
@@ -347,6 +388,11 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "usn_fighter_petrel": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
  },
  "usn_helo_mh60r": {
   "kind": "platform",
@@ -385,5 +431,17 @@
   "domain": "surface",
   "recognition_revision": "2026-11-29",
   "waterline_y": -0.5824
+ },
+ "usns_epf_spearhead": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -1.2403
+ },
+ "usns_tao_john_lewis": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -0.727
  }
 }

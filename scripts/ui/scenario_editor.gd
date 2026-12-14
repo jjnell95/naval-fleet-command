@@ -1544,21 +1544,44 @@ func _rebuild_fit_controls() -> void:
 				show_fit.call())
 			spin.set_value_no_signal(int(u.get("loadout", spec.weapon_loadout).get(wid, 0)))
 	if spec.aircraft_capacity > 0:
-		_section(_wing_box, "AIR WING / CAPACITY %d" % spec.aircraft_capacity)
-		for aircraft: PlatformSpec in DataDB.all_platforms():
-			if not spec.can_operate(aircraft) or aircraft.id.begins_with("cw90_") != spec.id.begins_with("cw90_"):
+		_build_wing_controls(spec, u.get("air_wing", ScenarioLoader._default_wing(spec)))
+
+
+func _build_wing_controls(spec: PlatformSpec, wing: Array) -> void:
+	_section(_wing_box, "AIR WING / CAPACITY %d" % spec.aircraft_capacity)
+	var counts := {}
+	for entry: Dictionary in wing:
+		var pid := str(entry.get("platform", ""))
+		counts[pid] = int(counts.get(pid, 0)) + int(entry.get("count", 1))
+
+	# Generic air stations have no nationality. Offer a compact list instead of
+	# filling the inspector with a zero-count row for every aircraft in the era.
+	var picker: OptionButton
+	if spec.nation.is_empty() and spec.flight_facility() == "airfield":
+		picker = OptionButton.new()
+		picker.name = "AddAircraft"
+		picker.fit_to_longest_item = false
+		picker.add_item("Add aircraft…")
+		picker.item_selected.connect(func(i: int) -> void:
+			if i > 0:
+				_set_wing_count(str(picker.get_item_metadata(i)), 1)
+				_rebuild_fit_controls())
+		_wing_box.add_child(picker)
+	for aircraft: PlatformSpec in DataDB.all_platforms():
+		if not spec.can_operate(aircraft) or aircraft.id.begins_with("cw90_") != spec.id.begins_with("cw90_"):
+			continue
+		var pid := aircraft.id
+		if not counts.has(pid) and not spec.default_air_wing.has(pid):
+			if picker != null:
+				picker.add_item("%s   %s" % [aircraft.nation, aircraft.short_name])
+				picker.set_item_metadata(picker.item_count - 1, pid)
 				continue
-			# Show the host's own national equipment and its default detachment. The full
-			# palette can still place compatible allied airframes individually.
-			if aircraft.nation != spec.nation and not spec.default_air_wing.has(aircraft.id):
+			if aircraft.nation != spec.nation:
 				continue
-			var pid := aircraft.id
-			var spin := _spin(_wing_box, aircraft.short_name, 0, spec.aircraft_capacity, 1, func(value: float) -> void: _set_wing_count(pid, int(value)))
-			var count := 0
-			for entry in u.get("air_wing", ScenarioLoader._default_wing(spec)):
-				if entry.get("platform", "") == pid:
-					count += int(entry.get("count", 1))
-			spin.set_value_no_signal(count)
+		var spin := _spin(_wing_box, aircraft.short_name, 0, spec.aircraft_capacity, 1, func(value: float) -> void: _set_wing_count(pid, int(value)))
+		spin.set_value_no_signal(int(counts.get(pid, 0)))
+	if picker != null:
+		picker.disabled = picker.item_count <= 1
 
 
 func _set_magazine_preset(empty: bool) -> void:

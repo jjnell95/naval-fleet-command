@@ -8,6 +8,12 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Pacific Lifeline catalogue
+
+The Lewis B. Puller sea base, Spearhead fast transport, John Lewis fleet oiler, CMV-22B, C-17A and KC-46A borrow public names and broad support roles. These six game pieces are unarmed. Their size, operating limits, deck capacity and fuel allowances are gameplay estimates. All geometry is original procedural art.
+
+Cape Sable, Petrel, Peregrine, the associated air-search entry, and the Bluebird, Gull and Whitecap missiles are fictional. Their properties exist only for the game. No real equipment fit is implied.
+
 ## Support ships and transports
 
 San Antonio’s twin enclosed masts and aft flight deck represent the early ships of the class. Mercy’s tanker hull, white paint and hospital markings follow the Navy’s photographs. [San Antonio-class transport docks](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2222713/amphibious-transport-dock-lpd/) · [USNS Mercy](https://www.msc.usff.navy.mil/ships/mercy/)

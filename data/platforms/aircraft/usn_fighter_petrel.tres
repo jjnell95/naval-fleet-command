@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usn_fighter_petrel"
+display_name = "Petrel experimental carrier fighter"
+short_name = "Petrel"
+nation = "USA"
+category = "fighter"
+domain = "air"
+role = "Navy fighter for catapult decks"
+recognition_note = "A single tail and swept outer panels give this model a narrow profile."
+service_note = "A fictional multirole aircraft for the Pacific Lifeline campaign."
+source_status = "FICTIONAL. An original game aircraft. GAMEPLAY_ESTIMATE for all performance, scale and operating limits."
+length_m = 16.0
+max_speed_kn = 820.0
+cruise_speed_kn = 410.0
+launch_requirement = "catobar"
+health = 26.0
+turn_rate_deg_s = 8.0
+accel_kn_s = 13.0
+cruise_altitude_m = 5500.0
+max_altitude_m = 10000.0
+altitude_rate_m_s = 20.0
+endurance_s = 8500.0
+launch_time_s = 90.0
+recovery_time_s = 90.0
+acoustic_signature = 0.0
+fire_control_channels = 2
+decoy_count = 0
+weapon_loadout = {"nfc_gull": 4, "nfc_whitecap": 2}
+can_refuel = true
+sensor_ids = PackedStringArray("nfc_air_search")

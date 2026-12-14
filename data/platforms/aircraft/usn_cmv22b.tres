@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usn_cmv22b"
+display_name = "CMV-22B Osprey carrier transport"
+short_name = "CMV-22B"
+nation = "USA"
+category = "tiltrotor"
+domain = "air"
+role = "Navy cargo and personnel transfer"
+recognition_note = "A wingtip nacelle on each side carries a three-bladed rotor. Twin tails stand clear of the cargo ramp."
+service_note = "The game treats this unarmed transport as a vertical landing aircraft. It can fly between a runway and a ship."
+source_status = "PUBLIC identity and general role. Unarmed in the game. GAMEPLAY_ESTIMATE for all performance, scale and operating limits."
+length_m = 17.5
+max_speed_kn = 245.0
+cruise_speed_kn = 195.0
+launch_requirement = "helicopter"
+health = 26.0
+turn_rate_deg_s = 4.0
+accel_kn_s = 4.0
+cruise_altitude_m = 1200.0
+max_altitude_m = 5500.0
+altitude_rate_m_s = 20.0
+endurance_s = 12500.0
+launch_time_s = 90.0
+recovery_time_s = 90.0
+acoustic_signature = 0.0
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}
+can_hover = true

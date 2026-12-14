@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "nfc_gull"
+display_name = "Gull · Pacific Lifeline"
+short_name = "Gull"
+family = "Pacific Lifeline"
+type = "aam"
+profile = "high"
+target_types = PackedStringArray("air")
+speed_kn = 1550.0
+max_range_nm = 35.0
+damage = 32.0
+source_status = "FICTIONAL. GAMEPLAY_ESTIMATE. An abstract game piece for the Pacific Lifeline campaign."

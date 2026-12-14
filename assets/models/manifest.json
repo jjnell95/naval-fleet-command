@@ -750,6 +750,21 @@
     "triangles": 3092
   },
   {
+    "id": "nfc_bluebird",
+    "kind": "weapon",
+    "triangles": 892
+  },
+  {
+    "id": "nfc_gull",
+    "kind": "weapon",
+    "triangles": 880
+  },
+  {
+    "id": "nfc_whitecap",
+    "kind": "weapon",
+    "triangles": 868
+  },
+  {
     "id": "nsm_strike_missile",
     "kind": "weapon",
     "triangles": 492
@@ -1325,9 +1340,24 @@
     "triangles": 1460
   },
   {
+    "id": "usaf_c17a",
+    "kind": "platform",
+    "triangles": 13264
+  },
+  {
     "id": "usaf_fighter_f16c",
     "kind": "platform",
     "triangles": 2192
+  },
+  {
+    "id": "usaf_fighter_peregrine",
+    "kind": "platform",
+    "triangles": 5808
+  },
+  {
+    "id": "usaf_kc46a",
+    "kind": "platform",
+    "triangles": 10720
   },
   {
     "id": "uscg_hc130j",
@@ -1348,6 +1378,11 @@
     "id": "usn_cg_ticonderoga",
     "kind": "platform",
     "triangles": 12008
+  },
+  {
+    "id": "usn_cmv22b",
+    "kind": "platform",
+    "triangles": 7020
   },
   {
     "id": "usn_cvn_ford",
@@ -1375,6 +1410,16 @@
     "triangles": 5488
   },
   {
+    "id": "usn_esb_puller",
+    "kind": "platform",
+    "triangles": 10984
+  },
+  {
+    "id": "usn_escort_cape_sable",
+    "kind": "platform",
+    "triangles": 4576
+  },
+  {
     "id": "usn_ffg_constellation",
     "kind": "platform",
     "triangles": 8048
@@ -1393,6 +1438,11 @@
     "id": "usn_fighter_fa18f",
     "kind": "platform",
     "triangles": 2752
+  },
+  {
+    "id": "usn_fighter_petrel",
+    "kind": "platform",
+    "triangles": 6056
   },
   {
     "id": "usn_helo_mh60r",
@@ -1453,6 +1503,16 @@
     "id": "usns_ah_mercy",
     "kind": "platform",
     "triangles": 9484
+  },
+  {
+    "id": "usns_epf_spearhead",
+    "kind": "platform",
+    "triangles": 4556
+  },
+  {
+    "id": "usns_tao_john_lewis",
+    "kind": "platform",
+    "triangles": 10084
   },
   {
     "id": "zircon_3m22",

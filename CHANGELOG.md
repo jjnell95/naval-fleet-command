@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Pacific Lifeline fleet, December 2026
+
+- The sea base, fast transport, fleet oiler and fictional Cape Sable escort are available in Fleet Builder. Each has a distinct deck and a full set of reference views.
+- Add a CMV-22B, C-17A, KC-46A or one of two fictional fighters. The Osprey's nacelles turn as it lifts off, accelerates and comes home. Three fictional missile families join the catalogue.
+- A shore air station can now choose aircraft in the wing inspector. Previously its empty nation field hid the national aircraft.
+
 ## Sortie loadouts, December 2026
 
 - **Air Operations → Rearm** changes the role of a ready group without launching it. The preview shows the time and stock required. Standard restores the original mission loadout.

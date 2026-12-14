@@ -125,6 +125,7 @@ var _bow_mesh: PlaneMesh
 var _bow_material: ShaderMaterial
 var _rotor_mesh: PlaneMesh
 var _rotor_material: ShaderMaterial
+var _tilt_material: ShaderMaterial
 var _lamp_mesh: QuadMesh
 var _lamp_materials: Dictionary = {}
 var _lamps_lit := false
@@ -217,6 +218,8 @@ func build() -> void:
 	_rotor_material = ShaderMaterial.new()
 	_rotor_material.shader = load("res://scripts/ui/world_rotor.gdshader")
 	_rotor_material.render_priority = 2
+	_tilt_material = _rotor_material.duplicate()
+	_tilt_material.set_shader_parameter("blades", 3.0)
 	_lamp_mesh = QuadMesh.new()
 	_lamp_mesh.size = Vector2(LAMP_SIZE, LAMP_SIZE)
 	_disc_mesh = PlaneMesh.new()
@@ -605,7 +608,7 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 					base.y = AircraftPose.landing_height(unit, _records, base, clearance)
 			else:
 				rec.erase("pose")
-			AircraftPose.animate(root, prop_phase, pose.gear if flying else 0.0, flying)
+			AircraftPose.animate(root, prop_phase, pose.gear if flying else 0.0, flying, pose.nacelle if flying else 0.0)
 		"subsurface":
 			if e["kind"] == "own" and unit != null:
 				var depth := -float(e["height_m"])
@@ -672,7 +675,9 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 		AircraftPose.prepare(root)
 		root.set_meta("jet_outlets", WorldModels.jet_outlets(rec["model_id"], rec["meshes"]))
 		var spec := DataDB.platform(rec["model_id"])
-		if spec != null and spec.can_hover:
+		if not root.get_meta("tilt_rotors", []).is_empty():
+			AircraftPose.add_sweeps(root, _rotor_mesh, _tilt_material)
+		elif spec != null and spec.can_hover:
 			var disc := MeshInstance3D.new()
 			disc.name = "Rotor"
 			disc.mesh = _rotor_mesh

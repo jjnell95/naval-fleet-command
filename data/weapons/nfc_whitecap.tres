@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="WeaponSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/weapon_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "nfc_whitecap"
+display_name = "Whitecap · Pacific Lifeline"
+short_name = "Whitecap"
+family = "Pacific Lifeline"
+type = "asm"
+profile = "sea_skimming"
+target_types = PackedStringArray("surface", "land")
+speed_kn = 490.0
+max_range_nm = 48.0
+damage = 55.0
+source_status = "FICTIONAL. GAMEPLAY_ESTIMATE. An abstract game piece for the Pacific Lifeline campaign."

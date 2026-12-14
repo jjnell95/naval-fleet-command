@@ -33,6 +33,8 @@ import build_flattops as flattops  # noqa: E402
 import build_air_subs as air_subs  # noqa: E402
 import build_support_ships as support_ships  # noqa: E402
 import build_transport_planes as transport_planes  # noqa: E402
+import build_lifeline_ships as lifeline_ships  # noqa: E402
+import build_lifeline_air as lifeline_air  # noqa: E402
 
 ROOT = HERE.parent.parent
 DATA = ROOT / "data"
@@ -1266,6 +1268,8 @@ BUILDERS.update(flattops.BUILDERS)
 BUILDERS.update(air_subs.BUILDERS)
 BUILDERS.update(support_ships.BUILDERS)
 BUILDERS.update(transport_planes.BUILDERS)
+BUILDERS.update(lifeline_ships.BUILDERS)
+BUILDERS.update(lifeline_air.BUILDERS)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1289,7 +1293,9 @@ def write_manifest(rows):
 
 def build_one(sid, spec, is_weapon):
     m = Model("missile_body" if is_weapon else "naval_paint")
-    if is_weapon:
+    if is_weapon and sid.startswith("nfc_"):
+        lifeline_air.game_piece(m, spec)
+    elif is_weapon:
         aw.weapon_model(m, spec)
     else:
         builder = BUILDERS.get(sid)
@@ -1307,6 +1313,8 @@ def build_one(sid, spec, is_weapon):
         entry["domain"] = spec["domain"]
         if sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"
+        elif sid in lifeline_ships.BUILDERS or sid in lifeline_air.BUILDERS:
+            entry["recognition_revision"] = "2026-12-13"
         elif sid in support_ships.BUILDERS or sid in transport_planes.BUILDERS:
             entry["recognition_revision"] = "2026-11-29"
         elif sid in ("rfn_mpa_tu142", "civ_fishing_trawler", "rnon_aux_maud"):

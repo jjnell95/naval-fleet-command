@@ -6,6 +6,7 @@ var bank := 0.0
 var pitch := 0.0
 var climb := 0.0
 var gear := 0.0
+var nacelle := 0.0
 var _heading := 0.0
 var _height := 0.0
 var _sample_time := -INF
@@ -16,6 +17,7 @@ var _target := Vector2.ZERO
 func sample(unit: Unit, heading: float, height: float, now: float, lead: float, paused: bool, own: bool) -> void:
 	var dt := now - _sample_time
 	var recovering := unit.flight_state == Unit.FlightState.RECOVERING
+	var vertical := 1.0 if recovering else 1.0 - smoothstep(20.0, 120.0, unit.speed_kn)
 	if dt < 0.0 or dt > 15.0:
 		# First sighting, a seek, or a fresh sortie. Do not invent a turn across the gap.
 		_heading = heading
@@ -28,6 +30,7 @@ func sample(unit: Unit, heading: float, height: float, now: float, lead: float, 
 		_target = Vector2.ZERO
 		var departing := own and unit.home != null and height <= AviationManager.DEPARTURE_ALTITUDE_M + 5.0 and unit.position.distance_to(unit.home.position) < 0.2
 		gear = 1.0 if recovering or departing else 0.0
+		nacelle = maxf(gear, vertical)
 		return
 	if paused:
 		return
@@ -48,15 +51,39 @@ func sample(unit: Unit, heading: float, height: float, now: float, lead: float, 
 	bank = lerpf(bank, _target.x, 1.0 - exp(-2.0 * elapsed))
 	pitch = lerpf(pitch, _target.y, 1.0 - exp(-2.8 * elapsed))
 	gear = move_toward(gear, 1.0 if recovering else 0.0, elapsed / 3.0)
+	nacelle = move_toward(nacelle, vertical, elapsed / 4.0)
 
 
 ## Discover authored moving parts once, before any extra fittings are attached.
 static func prepare(root: Node3D) -> void:
-	for pair in [["propellers", "PropellerPivot"], ["rotors", "MainRotorPivot"], ["tail_rotors", "TailRotorPivot"], ["gear", "LandingGearPivot"]]:
+	for pair in [["propellers", "PropellerPivot"], ["rotors", "MainRotorPivot"], ["tail_rotors", "TailRotorPivot"], ["gear", "LandingGearPivot"],
+			["tilt_pods", "TiltPodPivot"], ["tilt_rotors", "TiltRotorPivot"]]:
 		root.set_meta(pair[0], root.find_children(pair[1] + "*", "Node3D", true, false))
 
 
-static func animate(root: Node3D, phase: float, extension: float, flying: bool) -> void:
+## Mount the blur on each actual rotor. The separate nacelles turn with the
+## blade axes, while the blur turns with the blades. Only authored parts qualify.
+static func add_sweeps(root: Node3D, plane: PlaneMesh, material: ShaderMaterial) -> void:
+	for rotor: Node3D in root.get_meta("tilt_rotors", []):
+		var blades := rotor.find_child("rubber*", true, false) as MeshInstance3D
+		if blades == null:
+			continue
+		var radius := 0.0
+		for point: Vector3 in blades.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			radius = maxf(radius, Vector2(point.y, point.z).length())
+		var disc := MeshInstance3D.new()
+		disc.name = "Sweep"
+		disc.mesh = plane
+		disc.material_override = material
+		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		disc.position.x = blades.get_aabb().get_center().x
+		disc.rotation.z = -PI * 0.5
+		disc.scale = Vector3.ONE * radius
+		rotor.add_child(disc)
+		rotor.set_meta("sweep", disc)
+
+
+static func animate(root: Node3D, phase: float, extension: float, flying: bool, nacelle := 0.0) -> void:
 	var angle := phase if flying else 0.0
 	for pivot: Node3D in root.get_meta("propellers", []):
 		pivot.rotation.x = angle
@@ -64,6 +91,15 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool) 
 		pivot.rotation.y = angle
 	for pivot: Node3D in root.get_meta("tail_rotors", []):
 		pivot.basis = Basis(Vector3.BACK.rotated(Vector3.RIGHT, deg_to_rad(-16.0)), angle * 2.0)
+	var pairs: Array = root.get_meta("tilt_rotors", [])
+	if not pairs.is_empty():
+		var tilt := Basis(Vector3.BACK, PI * 0.5 * smoothstep(0.0, 1.0, nacelle)) if flying else Basis.IDENTITY
+		for pivot: Node3D in root.get_meta("tilt_pods", []):
+			pivot.basis = tilt
+		for pivot: Node3D in pairs:
+			pivot.basis = tilt * Basis(Vector3.RIGHT, angle if pivot.position.z < 0.0 else -angle)
+			if pivot.has_meta("sweep"):
+				(pivot.get_meta("sweep") as MeshInstance3D).visible = flying
 	for pivot: Node3D in root.get_meta("gear", []):
 		pivot.visible = flying and extension > 0.0
 		var direction := -1.0 if pivot.name.begins_with("LandingGearPivotNose") else 1.0
