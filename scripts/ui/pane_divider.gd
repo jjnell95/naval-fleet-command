@@ -3,7 +3,9 @@ extends Control
 ## The horizontal sash between the command strip and the three lower panes.
 ## Track a line while dragging. Resize the chart and the 3D render target once, on release.
 
-const DEFAULT_SHARE := 0.68
+# The draggable sash is five pixels deeper than the old bevel. Preserve
+# the opening chart height on a 1600 × 900 desk, including after reset.
+const DEFAULT_SHARE := 0.684
 const MIN_SHARE := 0.50
 const MAX_SHARE := 0.78
 

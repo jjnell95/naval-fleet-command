@@ -107,6 +107,7 @@ func test_moving_the_divider_preserves_the_hook_chart_and_minimum_pane_sizes() -
 	var main := _open("northern_passage.json")
 	_window(main)
 	var original := main.map.size.y
+	assert_near(original, 589.0, 1.0, "keep the opening chart height of the original 1600 × 900 desk")
 	var pose := main.map.chart_view()
 	var selection := main.map.selected.duplicate()
 	_pull(main, -74.0)
