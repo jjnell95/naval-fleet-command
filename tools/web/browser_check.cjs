@@ -144,6 +144,29 @@ async function waitForEngine(page) {
   await page.waitForTimeout(8000);
 }
 
+// The amber index below the compass is painted only aboard a friendly
+// ship. Read the captured image so even software WebGL has finished.
+async function bridgeView(page, report, out, name) {
+  await frames(page);
+  await shot(page, report, out, name);
+  const patch = await page.screenshot({ clip: { x: 790, y: 23, width: 20, height: 18 } });
+  const gold = await page.evaluate(async png => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const ctx = document.createElement('canvas').getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(0, 0, image.width, image.height).data;
+    let found = 0;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 215 && pixels[i + 1] > 175 && pixels[i + 2] < 150) found++;
+    }
+    return found;
+  }, patch.toString('base64'));
+  if (gold < 6) report.errors.push('No shipboard compass in ' + name);
+  return gold;
+}
+
 async function playAndSave(page, report, out) {
   report.save = { before: await savedFiles(page), after_save: [], after_reload: [], loaded: false };
   await page.click('canvas', { position: { x: 5, y: 5 } }).catch(() => {});
@@ -163,7 +186,13 @@ async function playAndSave(page, report, out) {
   for (let i = 0; i < 2; i++) {
     await page.keyboard.press('F10');
     await frames(page);
-    if (i === 0) await shot(page, report, out, 'browser-observer.png');
+    if (i === 0) {
+      await shot(page, report, out, 'browser-observer.png');
+      // On deck sits immediately before the camera selector.
+      await page.mouse.click(1338, 18);
+      await page.mouse.move(800, 450);
+      report.save.bridge = await bridgeView(page, report, out, 'browser-bridge.png');
+    }
   }
   await page.keyboard.press('Control+Shift+S');
   // The engine syncs IDBFS shortly after a file closes.
@@ -190,6 +219,10 @@ async function playAndSave(page, report, out) {
   // The restored command screen replaces the dialog over the desk; an unchanged frame means the
   // load never happened.
   report.save.loaded = Buffer.compare(before, after) !== 0;
+  await page.keyboard.press('F10');
+  report.save.restored_bridge = await bridgeView(page, report, out, 'browser-restored-bridge.png');
+  await page.keyboard.press('F10');
+  await frames(page);
   // Delete it from the list and reload: a deletion has to reach the browser's storage too.
   await page.keyboard.press('Control+Shift+O');
   await frames(page);

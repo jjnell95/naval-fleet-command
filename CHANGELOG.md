@@ -2,6 +2,23 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Aboard ship, December 2026
+
+- In Tether, select one of twelve supported friendly ships and choose **On deck**. Look out from the bridge, stand beside the parked aircraft or watch the wake. Drag, zoom and reset each view without changing the chart selection or orbit. Saved games remember the view.
+- A single helicopter can occupy the marked pad on eight smaller decks. It clears the circle for an arriving flight, even one from another ship. Parked helicopters sit on both sets of wheels, including on a listing deck.
+- Carrier crews have new jerseys, helmets and tractors. The MH-60S has a new model. Seven more aircraft lower their wheels on approach.
+
+## Spray and smoke, December 2026
+
+- Water splashes throw up spray and leave foam that breaks up on the waves. A single batch draws up to twelve splashes. A high miss leaves the water undisturbed.
+- Smoke trails keep the last visible piece when they start to fade. The edges stay in order through a bend. Smoke spreads and thins more gradually.
+
+## Carrier decks, December 2026
+
+- Nimitz, the 1990 Nimitz and Gerald R. Ford have new hulls, islands, galleries, deck crews and flight-deck markings. The ship name supplies the deck and island numbers. The wake meets the hull below the overhang.
+- Watch one of those ships or Wasp to see a selection of its own air wing. Departures leave a space until the aircraft returns. Deck lights come up at dusk.
+- Ospreys sit on their wheels after landing. A flight transferring between two ships follows the sending deck at lift-off and the receiving deck at touchdown, even when the camera follows the aircraft.
+
 ## Open water and aircraft views, December 2026
 
 - The sea has broken wind crests, a sharper horizon from deck height and finer foam in the stern wake. The grid that showed through the water under aircraft is gone.

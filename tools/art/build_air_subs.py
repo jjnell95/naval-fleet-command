@@ -196,6 +196,19 @@ def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
             wing_panel(m, wing, [(L*.18,.15),(tip-.64,.15),(tip-.68,.163),(L*.18,.163)],
                        s, "airframe_light", "leading panel seam")
             landing_leg(m, (L*.004,s*L*.091,-.56), (-.36,s*L*.114,-1.98), .41)
+        if kind in ("hornet", "growler"):
+            landing_leg(m, (-L*.04, s*L*.055, -.47), (-L*.074, s*L*.084, -1.89), .372)
+            for bottom, h, paint in ((.67, .061, "airframe_light"), (.744, .172, "airframe_blue")):
+                outline = []
+                for z, u in [(bottom,.08),(bottom,.92),(bottom+h,.92),(bottom+h,.08)]:
+                    leading = -L*(.23+.14*z)
+                    outline.append((leading-L*(.22*(1-z)+.075*z)*u, L*(.014+.16*z)))
+                ink = m.vplate(outline, -L*.00364, L*.00364, "tail colours", paint)
+                ink.rotate((1,0,0), -s*.35, (0,0,L*.014)).translate((0,s*L*.065,0))
+            wing_panel(m, wing, [(3.66,.13),(6.49,.13),(6.47,.157),(3.61,.155)],
+                       s, "airframe_light", "wing edge")
+            body_panel(m, L, body, [(.31,0),(.413,0),(.39,12),(.307,29)], s,
+                       "airframe_blue", "windscreen trim")
         jet_engine(m, L, s * L * (.078 if tomcat or flanker else .039), -L * .021, L * .033)
         if canards:
             foil(m, [(L * .035, L * .26, L * .105, .30, .14),
@@ -211,6 +224,8 @@ def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
     intake(m, L, .075 if tomcat else .06, L * (.083 if tomcat or flanker else .062),
            -L * .024, L * .052, L * .055)
     cockpit(m, L, x=.22, length=.245 if twin or tomcat else .19, twin=twin or tomcat)
+    if kind in ("hornet", "growler"):
+        landing_leg(m, (L*.237, 0, -.43), (L*.26, 0, -1.972), .29, nose=True)
     if tomcat:
         landing_leg(m, (L*.255, 0, -.51), (L*.242, 0, -2.08), .31, nose=True)
         for s in (-1, 1):
@@ -376,6 +391,11 @@ def patrol(m, spec, kind="poseidon", advanced=False):
             for yy in (L * .09, L * .24):
                 m.fin(-L * .34, L * .125, L * .075, L * .13, L * .03,
                       y=s * yy, z0=r * .32, thickness=.10, m="airframe_light")
+    if hawkeye or viking:
+        for side in (-1, 1):
+            y = side * (3.67 if hawkeye else 1.16)
+            landing_leg(m, (-L*.015, y, .16 if hawkeye else -.49), (-L*.047, y, -2.07), .42)
+        landing_leg(m, (L*.317, 0, -.71), (L*.326, 0, -2.16), .33, nose=True)
     if not hawkeye:
         m.fin(-L * .235, L * .25, L * .07, L * .18, L * .17,
               z0=r * .45, thickness=.22, m="airframe_light")

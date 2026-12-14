@@ -2,6 +2,18 @@
 
 All meshes are original procedural game art. They show public recognition features and approximate class proportions; they are not engineering models or exact representations of an individual hull, airframe or weapon variant. No Jane's assets, downloaded military meshes or technical drawings are included.
 
+## Carrier decks
+
+The two Nimitz models and Ford use `tools/art/carrier_detail.py` with the deck plan from `build_flattops.py`. Their class portraits show an empty deck. The observer adds the assigned wing to these ships and Wasp. It combines each stationary type into one mesh in the parked pose and animates the departing aircraft separately. Only the friendly ship in focus or a nearby base of the followed aircraft uses the deck pool.
+
+After changing a hull, rebuild its model and portraits and reimport. Then run `godot --headless --script tools/art/bake_light_points.gd` to update the ship centreline, waterline contact, deck elevation and paint anchors. The tests in `tests/test_carrier_deck.gd` use actual ship and aircraft models.
+
+## Shipboard cameras and small decks
+
+The hull builders set three posts in the model's local metre coordinates. The bake converts these to the same frame as the light points and deck markings. A separate helipad anchor places a single helicopter on smaller ships. Keep the pad and the painted circle together when moving either.
+
+For tailwheel helicopters the bake finds the lowest supporting edge below the cabin, then records its angle and height. The parked mesh, departure and final touchdown use these same two numbers. Check both sets of tires on a listing deck with `tests/test_carrier_deck.gd`. To inspect the three eye positions on four different ships, run the observer gallery with `--aboard`.
+
 ## Weather and aircraft framing
 
 Run `python3 tools/art/build_cloud_field.py` to reproduce `ui/cloud_field.png`. The three seamless channels describe banks, billows and fine turbulence. Leave mipmaps on in the import settings. The observer combines the channels with the mission weather and sun direction.

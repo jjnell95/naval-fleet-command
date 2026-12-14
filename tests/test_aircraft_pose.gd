@@ -118,7 +118,8 @@ func test_a_hover_climb_holds_the_cabin_level_and_pauses_rotor_motion() -> void:
 
 func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 	var scene := _scene()
-	for id in ["cw90_f14a"]:
+	for id in ["cw90_f14a", "cw90_s3a", "cw90_e2c", "usn_aew_e2d", "fra_aew_e2c",
+			"usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g"]:
 		var u := _aircraft(id)
 		var root: Node3D = _show(scene, u, 0.0).root
 		var legs: Array = root.get_meta("gear")

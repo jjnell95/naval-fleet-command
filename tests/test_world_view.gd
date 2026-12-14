@@ -2296,3 +2296,123 @@ func test_dive_attitude_levels_after_a_change_and_cuts_across_gaps() -> void:
 	assert_true(dive.attitude(rec, 18, 25, 10, Vector3.ONE).y > 0.02)
 	assert_eq(dive.attitude(rec, 102, 120, 10, Vector3.ONE), Vector3.ZERO)
 	assert_eq(dive.attitude(rec, 30, 18, 10, Vector3.ONE), Vector3.ZERO)
+
+
+func test_shipboard_eyes_are_authored_in_the_moving_model_frame() -> void:
+	var posts := WorldView.DeckCamera.Art.POSTS
+	assert_true(posts.size() >= 12)
+	for id: String in posts:
+		var ship := _unit(id, "BLUE", Vector2.ZERO)
+		var f := _live_view([ship])
+		var view: WorldView = f.view
+		f.map.selected = [ship] as Array[Unit]
+		ship.heading_deg = 115.0
+		view._process(0.016)
+		assert_true(view._board_button.visible, id)
+		view._board_button.pressed.emit()
+		assert_eq(posts[id].size(), view._posts.item_count)
+		for i in view._posts.item_count:
+			view._posts.item_selected.emit(i)
+			view._process(0.016)
+			assert_eq(view._deck.ship, ship)
+			assert_eq(view._deck.post, i)
+			assert_eq(view._board_button.text, "Orbit")
+			assert_true(view._posts.visible and not view._camera_select.visible)
+			var root: Node3D = view._scene._records[view._focus_key].root
+			var eye := root.transform * (posts[id][i][0] as Vector3)
+			var cam := view._scene.camera
+			assert_true(cam.position.distance_to(eye) < 0.001, id + " " + str(i) + " stays on the hull")
+			assert_true(cam.basis.is_finite() and is_finite(view._deck.bearing))
+		_free_view(f)
+
+
+func test_shipboard_controls_round_trip_independently_of_orbit() -> void:
+	var ship := _unit("usn_cvn_ford", "BLUE", Vector2.ZERO)
+	var f := _live_view([ship])
+	var view: WorldView = f.view
+	f.map.selected = [ship] as Array[Unit]
+	view.set_orbit(123.0, 14.0, 0.78)
+	view._process(0.016)
+	var orbit := view.capture_camera_view()
+	view._board_button.pressed.emit()
+	view._posts.item_selected.emit(2)
+	view._process(0.016)
+	_camera_press(view, MOUSE_BUTTON_LEFT)
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.relative = Vector2(110.0, -30.0)
+	view._gui_input(drag)
+	_camera_press(view, MOUSE_BUTTON_WHEEL_UP)
+	view._process(0.016)
+	assert_true(view._deck.lens < 1.0 and view._deck.pan.x > 0.0 and view._deck.pan.y > 0.0)
+	var saved := view.capture_camera_view()
+	var camera := view._scene.camera.transform
+	_camera_press(view, MOUSE_BUTTON_MIDDLE)
+	assert_eq(view._deck.post, 2)
+	assert_eq(view._deck.pan, Vector2.ZERO)
+	assert_eq(view._deck.lens, 1.0)
+	view._board_button.pressed.emit()
+	view._process(0.016)
+	assert_true(view._camera_select.visible and not view._posts.visible)
+	assert_eq(view._board_button.text, "On deck")
+	assert_eq(view.capture_camera_view(), orbit)
+	view.restore_camera_view(saved)
+	view._process(0.016)
+	assert_true(camera.is_equal_approx(view._scene.camera.transform))
+	assert_eq(view.capture_camera_view().aboard, saved.aboard)
+	view.set_camera_mode(WorldView.CAM_FLYBY)
+	view._process(0.016)
+	assert_true(view._deck.ship == null and not view._board_button.visible)
+	_free_view(f)
+
+
+func test_shipboard_view_requires_the_same_own_live_ship_and_valid_post() -> void:
+	var a := _unit("usn_lhd_wasp", "BLUE", Vector2.ZERO)
+	var b := _unit("usn_lsd_harpers_ferry", "BLUE", Vector2(0.5, 0))
+	var f := _live_view([a, b])
+	var view: WorldView = f.view
+	f.map.selected = [a] as Array[Unit]
+	view._process(0.016)
+	view._board_button.pressed.emit()
+	view._process(0.016)
+	var saved := view.capture_camera_view()
+	for bad in [{"x": NAN}, {"lens": INF}, {"y": "left"}, {"post": 3}, {"id": "wrong"}]:
+		var copy := saved.duplicate(true)
+		copy.aboard.merge(bad, true)
+		view.restore_camera_view(copy)
+		assert_true(view._deck.ship == null)
+	view.restore_camera_view(saved)
+	assert_eq(view._deck.ship, a)
+	var rec: Dictionary = view._scene._records[view._focus_key].duplicate()
+	rec.entry = {"kind": "visual", "unit": a}
+	assert_true(WorldView.DeckCamera.available(rec, view._focus) == null)
+	f.map.selected = [b] as Array[Unit]
+	view._process(0.016)
+	assert_true(view._deck.ship == null)
+	view.restore_camera_view(saved)
+	assert_true(view._deck.ship == null)
+	view._board_button.pressed.emit()
+	view._process(0.016)
+	assert_eq(view._deck.ship, b)
+	b.alive = false
+	view._process(0.016)
+	assert_true(view._deck.ship == null)
+	_free_view(f)
+
+
+func test_bridge_pick_can_reach_another_ship_but_not_through_the_deck() -> void:
+	var a := _unit("usn_ddg_burke_iii", "BLUE", Vector2.ZERO)
+	var b := _unit("usn_lhd_wasp", "BLUE", Vector2(0, 0.21))
+	var f := _live_view([a, b])
+	var view: WorldView = f.view
+	f.map.selected = [a] as Array[Unit]
+	view._process(0.016)
+	view._board_button.pressed.emit()
+	view._process(0.016)
+	var cam := view._scene.camera
+	var there := cam.unproject_position(_model_centre(view, "u:%d" % b.id))
+	assert_eq(view._pick_entry(there).get("unit"), b)
+	view._deck.drag(0.0, 200.0)
+	view._process(0.016)
+	assert_eq(view._pick_entry(view.size / 2).get("unit"), a)
+	_free_view(f)

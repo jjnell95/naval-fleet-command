@@ -28,6 +28,8 @@ STENCIL = {
     "R": ("06003041423303", "2346"),
     "S": ("40100102133344453606",),
     "U": ("000516364540",),
+    "V": ("002640",),
+    "Y": ("002340", "2326"),
 }
 
 
@@ -127,7 +129,10 @@ def fixed_wheel(m, hinge, axle, radius):
 
 def hawk(m, spec):
     coast = spec["id"] == "uscg_mh60t"
+    navy = spec["id"] == "usn_helo_mh60s"
     skin, band, trim = (WHITE, ORANGE, BLUE) if coast else (BLUE, GREY, METAL)
+    if navy:
+        skin, band, trim = SKIN, GREY, BLUE
     shell = [(-3.73, .34, .36, .46), (-3.08, .75, .75, .24), (-2.18, 1.08, 1., .09),
              (-1.26, 1.25, 1.16, .02), (-.6, 1.29, 1.18, .01), (2.3, 1.29, 1.18, .01),
              (3.59, 1.26, 1.15, .03), (4.52, 1.20, 1.13, .01),
@@ -162,7 +167,8 @@ def hawk(m, spec):
             foil(m, [(1.05, -1.28, .90, -.1, .17), (2.12, -1.37, .52, -.08, .1)],
                  "outboard step", skin, s)
             m.ellipsoid(-1.37, 1.86*s, -.36, 1.24, .32, .38, 22, 8, "float", band)
-        stencil(m, "USCG" if coast else "USAF", shell, 1.02, 1.39, 104, 13, s, DARK if coast else GREY)
+        service = "USCG" if coast else "NAVY" if navy else "USAF"
+        stencil(m, service, shell, 1.02, 1.39, 104, 13, s, DARK if coast or navy else GREY)
         m.rod((2.65, 1.48*s, -1.21), (2.12, 1.04*s, -.36), .045, "leg brace", METAL)
         for x in (-.64, -.39, -.14, .11, .36):
             m.cbox(x, 1.38*s, 1.28, .067, .059, .28, "grille", METAL)
@@ -326,6 +332,7 @@ def hercules(m, spec):
 
 
 BUILDERS = {
+    "usn_helo_mh60s": hawk,
     "usaf_hh60w": hawk,
     "uscg_mh60t": hawk,
     "uscg_mh65e": dolphin,

@@ -1,5 +1,5 @@
 extends RefCounted
-## Optional paint for individual hulls. Reuse the two labels with a pooled
+## Optional paint for individual hulls. Reuse the labels with a pooled
 ## model, clearing stale numbers on release. Only a player's own name, never
 ## an observed contact, can supply an individual number.
 
@@ -49,29 +49,41 @@ static func paint(root: Node3D, model_id: String, entry: Dictionary) -> void:
 		return
 	if not root.has_meta("bow_numbers"):
 		var marks: Array[Label3D] = []
-		var anchor: Array = Art.BOW_MARKS[model_id]
-		for side: float in [-1.0, 1.0]:
-			var panel := Label3D.new()
-			panel.font = UITheme.ui_font()
-			panel.font_size = 72
-			panel.pixel_size = 0.0038
-			panel.shaded = true
-			panel.modulate = Color("e9e9df")
-			panel.outline_size = 5
-			panel.outline_modulate = Color("182839")
-			panel.double_sided = false
-			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var mirror := Vector3(1, 1, side)
-			var normal := ((anchor[1] as Vector3) * mirror).normalized()
-			var right := Vector3.UP.cross(normal).normalized()
-			panel.basis = Basis(right, normal.cross(right), normal)
-			panel.position = (anchor[0] as Vector3) * mirror + normal * 0.013
-			root.add_child(panel)
-			marks.append(panel)
+		if Art.FLIGHT_NUMBERS.has(model_id):
+			var anchors: Array = Art.FLIGHT_NUMBERS[model_id]
+			var metre: float = Art.FLIGHT_DECKS[model_id].w
+			marks.append(_number(root, anchors[0], Vector3.UP, Vector3.BACK, metre * 12.2 / 54.0))
+			for i in [1, 2]:
+				var face := Vector3.FORWARD if i == 1 else Vector3.BACK
+				marks.append(_number(root, anchors[i], face, Vector3.UP.cross(face), metre * 5.18 / 54.0))
+		else:
+			var anchor: Array = Art.BOW_MARKS[model_id]
+			for side: float in [-1.0, 1.0]:
+				var mirror := Vector3(1, 1, side)
+				var normal := ((anchor[1] as Vector3) * mirror).normalized()
+				var point := (anchor[0] as Vector3) * mirror + normal * 0.013
+				marks.append(_number(root, point, normal, Vector3.UP.cross(normal).normalized(), 0.0038))
 		root.set_meta("bow_numbers", marks)
 	for panel: Label3D in root.get_meta("bow_numbers"):
 		panel.text = number
 		panel.visible = true
+
+
+static func _number(root: Node3D, at: Vector3, normal: Vector3, right: Vector3, size: float) -> Label3D:
+	var panel := Label3D.new()
+	panel.font = UITheme.ui_font()
+	panel.font_size = 72
+	panel.pixel_size = size
+	panel.shaded = true
+	panel.modulate = Color("e9e9df")
+	panel.outline_size = 5
+	panel.outline_modulate = Color("182839")
+	panel.double_sided = false
+	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	panel.basis = Basis(right, normal.cross(right), normal)
+	panel.position = at
+	root.add_child(panel)
+	return panel
 
 
 ## Just the ship in the observer. The rest of a large fleet pays no cloth

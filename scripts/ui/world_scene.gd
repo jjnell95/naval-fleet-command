@@ -9,6 +9,7 @@ extends Node3D
 ## can afford in the browser: shader sky, hand-lit sea, height-field land and pooled particles.
 
 const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
+const FlightDeck := preload("res://scripts/ui/world_carrier_deck.gd")
 const HullMarks := preload("res://scripts/ui/world_hull_marks.gd")
 const LightPoints := preload("res://scripts/ui/world_light_points.gd")
 const ORIGIN_WRAP_M := 65536.0
@@ -105,6 +106,7 @@ var _entities: Node3D
 var _records: Dictionary = {}
 var _trails: Dictionary = {}  # key -> Array[Vector3] (nm x, nm y, sim time), oldest first
 var _models := WorldModels.new()
+var _flight_deck: FlightDeck
 ## Asset availability is fixed during play. Missing missile models use a marker, and checking
 ## the resource filesystem again for every missile on every frame costs more than the lookup.
 var _model_exists: Dictionary = {}
@@ -207,6 +209,10 @@ func build() -> void:
 	_entities = Node3D.new()
 	_entities.name = "Entities"
 	add_child(_entities)
+	_flight_deck = FlightDeck.new()
+	_flight_deck.name = "FlightDeck"
+	_flight_deck.visible = false
+	add_child(_flight_deck)
 	effects = WorldEffects.new()
 	add_child(effects)
 	_ring_mesh = WorldMeshes.ring()
@@ -467,15 +473,24 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	effects.rate = 0.0 if paused else clampf(time_rate, 1.0, WorldEffects.MAX_RATE)
 	land.update(origin_nm)
 	var wanted: Dictionary = {}
+	# Low aircraft need this frame's deck position, even if the observer
+	# asked for the aircraft before the ship or the origin just moved.
+	var airborne: Array[Dictionary] = []
 	for e: Dictionary in entries:
 		wanted[e["key"]] = true
-		_apply_entry(e, focus_key)
+		if e["domain"] == "air" and e["kind"] == "own" and e["height_m"] < 300.0:
+			airborne.append(e)
+		else:
+			_apply_entry(e, focus_key)
 	for key in _records.keys():
 		if not wanted.has(key):
 			_retire(key)
+	for e: Dictionary in airborne:
+		_apply_entry(e, focus_key)
 	for key in _flagged.keys():
 		if not wanted.has(key):
 			_flagged.erase(key)
+	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit)
 	effects.tick(delta)
 	_warm = true
 	_settling = false
@@ -604,6 +619,7 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	var pitch := 0.0
 	var roll := 0.0
 	var lift := 0.0
+	var landing_clearance := -INF
 	var unit: Unit = e.get("unit")
 	root.visible = true
 	root.scale = Vector3.ONE * scale
@@ -633,12 +649,14 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 				roll = pose.bank
 				pitch = pose.pitch
 				base.y = maxf(0.0, base.y + pose.climb * lead_s)
-				if e["kind"] == "own" and base.y < 300.0:
-					var clearance := -bounds.position.y * scale
-					base.y = AircraftPose.landing_height(unit, _records, base, clearance)
 			else:
 				rec.erase("pose")
 			AircraftPose.animate(root, prop_phase, pose.gear if flying else 0.0, flying, pose.nacelle if flying else 0.0)
+			if flying and e["kind"] == "own" and base.y < 300.0:
+				var low := bounds.position.y
+				if pose.gear >= 1.0 and pose.nacelle >= 1.0:
+					low = AircraftPose.standing_bottom(root)
+				landing_clearance = -low * scale
 		"subsurface":
 			if e["kind"] == "own" and unit != null:
 				var depth := -float(e["height_m"])
@@ -658,7 +676,14 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 				pitch = deg_to_rad(38.0) * (1.0 if _ballistic_climbing(e) else -1.0)
 	root.position = base + Vector3(0.0, lift, 0.0)
 	root.rotation = Vector3(roll, yaw, pitch)
+	if is_finite(landing_clearance):
+		AircraftPose.settle(unit, _records, root, landing_clearance)
 	if domain == "surface":
+		# The model is centred on all its visible parts. On carriers the
+		# landing area overhangs one side, so centre the hull itself on course.
+		if LightPoints.FLIGHT_DECKS.has(model_id):
+			var origin: Vector4 = LightPoints.FLIGHT_DECKS[model_id]
+			root.position -= root.basis * Vector3(origin.x, 0.0, origin.z)
 		var fly: bool = key == focus_key and unit != null and e["kind"] == "own"
 		HullMarks.ensign(root, model_id, fly, effects.wind, unit.speed_kn if fly else 0.0)
 	rec["anchor"] = root.position + Vector3(0.0, rec["height_m"] * 0.5 + 2.0, 0.0)
@@ -809,6 +834,14 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 		return
 	var bounds: AABB = rec["bounds"]
 	var beam := minf(bounds.size.z * scale, length * 0.14)
+	var centre := root.position
+	if LightPoints.WATER_CONTACT.has(rec.model_id):
+		var wet: Vector3 = LightPoints.WATER_CONTACT[rec.model_id] * scale
+		var deck: Vector4 = LightPoints.FLIGHT_DECKS[rec.model_id]
+		centre += root.basis * Vector3(deck.x, 0.0, deck.z)
+		centre += Basis(Vector3.UP, yaw).x * ((wet.x + wet.y) * 0.5)
+		beam = wet.z
+		length = wet.y - wet.x
 	if bow == null:
 		bow = MeshInstance3D.new()
 		bow.mesh = _bow_mesh
@@ -827,7 +860,7 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 		rec["bow_speed"] = speed
 		bow_material.set_shader_parameter("hull_speed", speed)
 	bow.visible = true
-	bow.position = Vector3(root.position.x, 0.0, root.position.z)
+	bow.position = Vector3(centre.x, 0.0, centre.z)
 	bow.rotation = Vector3(0.0, yaw, 0.0)
 	bow.scale = Vector3(length * 1.5, 1.0, length * 0.5 + beam * 3.0)
 
@@ -1153,7 +1186,10 @@ func _apply_trails(rec: Dictionary, e: Dictionary, base: Vector3, heading: float
 		if not _trails.has(key):
 			_seed_trail(key, pos, heading, _speed_kn(e), spacing_nm)
 		_sample_trail(rec, pos, spacing_nm)
-		var stern := base - WorldPresentation.heading_vector(heading) * length * 0.46
+		var aft := -length * 0.46
+		if LightPoints.WATER_CONTACT.has(rec.model_id):
+			aft = LightPoints.WATER_CONTACT[rec.model_id].x * (rec.root as Node3D).scale.x
+		var stern := base + WorldPresentation.heading_vector(heading) * aft
 		stern.y = 0.0
 		_build_wake(rec, stern, -WorldPresentation.heading_vector(heading), beam, spread, life, churn)
 	elif rec["wake"] != null:
@@ -1551,7 +1587,7 @@ func focus_frame(key: String) -> Dictionary:
 
 ## Pick from the drawn models, including unlabelled hulls that can obscure a held contact.
 ## A direct hit wins over the small cursor allowance; overlapping hits resolve front to back.
-func pick_entry(screen: Vector2, display_scale := Vector2.ONE) -> Dictionary:
+func pick_entry(screen: Vector2, display_scale := Vector2.ONE, aboard := "") -> Dictionary:
 	if camera == null or not camera.get_viewport().get_visible_rect().has_point(screen):
 		return {}
 	var eye := camera.project_ray_origin(screen)
@@ -1570,6 +1606,13 @@ func pick_entry(screen: Vector2, display_scale := Vector2.ONE) -> Dictionary:
 		var xf := root.global_transform
 		var inverse := xf.affine_inverse()
 		var hit = bounds.intersects_ray(inverse * eye, inverse.basis * direction)
+		if rec["key"] == aboard:
+			# The eye is inside the ship's box. Only an actual piece of
+			# the ship should obscure another model across the water.
+			var hull_hit := _aboard_hit(rec, inverse, eye, direction)
+			if hull_hit.is_empty():
+				continue
+			hit = hull_hit.position
 		var point := xf * (Vector3(hit) if hit != null else bounds.get_center())
 		if not camera.is_position_in_frustum(point):
 			continue
@@ -1590,6 +1633,22 @@ func pick_entry(screen: Vector2, display_scale := Vector2.ONE) -> Dictionary:
 	if best.is_empty() or float(best["dying_since"]) >= 0 or (dive.key == "" and _land_hides_pick(eye, best_point)):
 		return {}
 	return best["entry"]
+
+
+## Build one local hull on the first pick from a ship. The authored hull
+## is rigid. Its transform can change without rebuilding the triangles.
+static func _aboard_hit(rec: Dictionary, inverse: Transform3D, eye: Vector3, direction: Vector3) -> Dictionary:
+	if not rec.has("pick_hull"):
+		var faces := PackedVector3Array()
+		for part: MeshInstance3D in rec["meshes"]:
+			if part.mesh != null and part.is_visible_in_tree():
+				faces.append_array((inverse * part.global_transform) * part.mesh.get_faces())
+		var hull := TriangleMesh.new()
+		if faces.is_empty() or not hull.create_from_faces(faces):
+			return {}
+		rec["pick_hull"] = hull
+	var hull: TriangleMesh = rec["pick_hull"]
+	return hull.intersect_ray(inverse * eye, (inverse.basis * direction).normalized())
 
 
 ## Sample the same presentation height field that the pane draws. The sea remains transparent
@@ -1634,6 +1693,7 @@ func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0) -> 
 
 
 func reset() -> void:
+	_flight_deck.clear()
 	weather_time = 0.0
 	prop_phase = 0.0
 	_prop_seeded = false

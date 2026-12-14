@@ -2,8 +2,8 @@ class_name WorldEffects
 extends Node3D
 ## Transient visuals for the world view: launch smoke, missile smoke trails, gun flashes,
 ## explosions with their fireball, debris and smoke, splashes, chaff, fires and black smoke on a
-## burning ship, missile exhausts and aircraft engine glow. CPU particles, billboard quads and
-## ribbons only, all pooled and bounded, so the same code runs in the browser build.
+## burning ship, missile exhausts and aircraft engine glow. Particles, lights, water sheets and
+## smoke ribbons are pooled and bounded, including in the browser build.
 ##
 ## Every emitter works in local coordinates, because the world slides under the floating origin
 ## and world-space particles would slide with it. One-shot effects are anchored to a chart
@@ -16,6 +16,7 @@ extends Node3D
 ## faster (up to a limit) under time compression, so smoke neither hangs through a pause nor
 ## vanishes in a blink at 60x.
 
+const Splashes := preload("res://scripts/ui/world_splashes.gd")
 const MAX_PARTICLE_NODES := 48
 const MAX_FLASHES := 16
 const MAX_TRAILS := 32
@@ -35,6 +36,7 @@ var eye := Vector3.ZERO
 var rate := 1.0
 
 var _clock := 0.0
+var splashes: Splashes
 var _applied_rate := 1.0
 var _free: Array[CPUParticles3D] = []
 var _busy: Array[CPUParticles3D] = []
@@ -53,7 +55,7 @@ var _bs := PackedFloat32Array()
 var _quad: QuadMesh
 var _smoke_material: StandardMaterial3D
 var _glow_material: StandardMaterial3D
-var _spray_material: StandardMaterial3D
+var _hot_material: StandardMaterial3D
 var _debris_material: StandardMaterial3D
 var _flare_material: StandardMaterial3D
 var _engine_material: StandardMaterial3D
@@ -62,21 +64,23 @@ var _smoke_ramp: Gradient
 var _black_ramp: Gradient
 var _fire_ramp: Gradient
 var _flame_ramp: Gradient
-var _spray_ramp: Gradient
 var _chaff_ramp: Gradient
 var _grow: Curve
 var _billow: Curve
+var _vapour: Gradient
 var _puff_growth: Curve
 var _shrink: Curve
 
 
 func _ready() -> void:
 	name = "Effects"
+	splashes = Splashes.new()
+	add_child(splashes)
 	_quad = QuadMesh.new()
 	_quad.size = Vector2.ONE
 	_smoke_material = _particle_material(false, puff_texture())
 	_glow_material = _particle_material(true, _radial_texture())
-	_spray_material = _particle_material(false, puff_texture())
+	_hot_material = _particle_material(true, puff_texture())
 	_debris_material = _particle_material(false, _chunk_texture())
 	_flare_material = _billboard_material(Color(1.0, 0.86, 0.62, 0.9))
 	_engine_material = _billboard_material(Color(1.0, 0.72, 0.42, 0.85))
@@ -92,11 +96,11 @@ func _ready() -> void:
 	# Flames: the particles add, so a ramp at full strength burned the whole fire out to one pale
 	# blob. Held down, the hot yellow stays at the base and the tongues above it go orange and red.
 	_flame_ramp = _ramp([0.0, 0.2, 0.5, 0.8, 1.0], [Color(1.0, 0.9, 0.55, 0.0), Color(1.0, 0.66, 0.2, 0.5), Color(0.95, 0.36, 0.06, 0.42), Color(0.7, 0.14, 0.03, 0.25), Color(0.3, 0.05, 0.02, 0.0)])
-	_spray_ramp = _ramp([0.0, 0.15, 1.0], [Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.0)])
 	_chaff_ramp = _ramp([0.0, 0.1, 0.7, 1.0], [Color(1, 1, 1, 0.0), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0.6), Color(1, 1, 1, 0.0)])
 	_grow = _curve([Vector2(0.0, 0.3), Vector2(1.0, 1.0)])
 	_billow = _curve([Vector2(0.0, 0.2), Vector2(0.25, 0.75), Vector2(1.0, 1.0)])
-	_puff_growth = _curve([Vector2(0.0, 0.5), Vector2(0.12, 0.85), Vector2(1.0, 1.25)])
+	_vapour = _ramp([0.0, 0.05, 0.28, 0.64, 1.0], [Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.82), Color(1, 1, 1, 0.44), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.0)])
+	_puff_growth = _curve([Vector2(0.0, 0.35), Vector2(0.12, 0.62), Vector2(0.52, 1.31), Vector2(1.0, 1.85)])
 	_shrink = _curve([Vector2(0.0, 1.0), Vector2(1.0, 0.15)])
 
 
@@ -104,6 +108,7 @@ func _ready() -> void:
 ## a frame, after setting `origin_nm`, `eye`, `rate` and `daylight`.
 func tick(delta: float) -> void:
 	_clock += delta * rate
+	splashes.draw(_clock, origin_nm)
 	if not is_equal_approx(rate, _applied_rate):
 		_applied_rate = rate
 		for p in _busy:
@@ -152,7 +157,7 @@ func burst(kind: String, nm: Vector2, h: float, scale := 1.0) -> void:
 			_one_shot(_debris(s), nm, h, 3.5)
 			_one_shot(_dark_puff(s), nm, h + 6.0, 12.0)
 			if sea:
-				_one_shot(_splash(s * 1.3), nm, 0.0, 3.0)
+				splashes.add(nm, _clock, s * 1.3)
 			_one_shot(_column(s), nm, h, 70.0 if big else 30.0)
 		"intercept":
 			flash(nm, h, 20.0 * scale, Color(1.0, 0.95, 0.85, 1.0), 0.35)
@@ -169,7 +174,8 @@ func burst(kind: String, nm: Vector2, h: float, scale := 1.0) -> void:
 		"refused":
 			pass
 		_:
-			_one_shot(_splash(scale), nm, 0.0, 3.0)
+			if sea:
+				splashes.add(nm, _clock, scale)
 
 
 ## Billowing white smoke round a launcher, with the booster's flash at its heart.
@@ -227,8 +233,16 @@ func trail_extend(key: String, nm: Vector2, h: float, spacing_m: float, seed: Pa
 ## The round has gone; its smoke stays where it was laid until it fades.
 func trail_release(key: String) -> void:
 	var t: Dictionary = _trails.get(key, {})
-	if not t.is_empty():
-		t["live"] = false
+	if t.is_empty() or not t["live"]:
+		return
+	# Keep the last displayed end of the ribbon even when it was short
+	# of a full sample. Losing it made the trail jump backwards on release.
+	var pts: PackedVector4Array = t["pts"]
+	if not pts.is_empty():
+		var last := Vector3(pts[-1].x, pts[-1].y, pts[-1].z)
+		if _chart_distance_m(last, t["head"]) > 0.5:
+			_trail_append(t, t["head"])
+	t["live"] = false
 
 
 func has_trail(key: String) -> bool:
@@ -314,20 +328,29 @@ func draw_trails() -> void:
 			continue
 		var head_s := _bs[0]
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		var previous := Vector3.ZERO
 		for j in n:
 			var p := _bp[j]
 			var dir := _bp[mini(j + 1, n - 1)] - _bp[maxi(j - 1, 0)]
 			var to_eye := eye - p
 			var side := dir.cross(to_eye)
-			side = side.normalized() if side.length_squared() > 1e-8 else Vector3.RIGHT
+			if side.length_squared() > 1e-8:
+				side = side.normalized()
+				if side.dot(previous) < 0.0:
+					side = -side
+			else:
+				side = previous if j > 0 else Vector3.RIGHT
+			previous = side
 			var f := clampf(_ba[j] / TRAIL_LIFE_S, 0.0, 1.0)
 			var hw := maxf(lerpf(TRAIL_HEAD_M, TRAIL_WIDTH_M, sqrt(f)), to_eye.length() * PIXEL_ANGLE * 0.8) * 0.5
 			var alpha := 0.9 * pow(1.0 - f, 1.4) * clampf((head_s - _bs[j]) / 10.0 + 0.4, 0.0, 1.0)
 			var c := Color(0.95 * shade, 0.95 * shade, 0.97 * shade, alpha)
 			im.surface_set_color(c)
+			im.surface_set_uv2(Vector2(f, side.y))
 			im.surface_set_uv(Vector2(0.0, _bs[j]))
 			im.surface_add_vertex(p - side * hw)
 			im.surface_set_color(c)
+			im.surface_set_uv2(Vector2(f, side.y))
 			im.surface_set_uv(Vector2(1.0, _bs[j]))
 			im.surface_add_vertex(p + side * hw)
 		im.surface_end()
@@ -592,6 +615,7 @@ func release(p: CPUParticles3D) -> void:
 
 ## Everything back to the pools: a new scenario.
 func reset() -> void:
+	splashes.clear()
 	for p in _busy.duplicate():
 		release(p)
 	for f in _flashes:
@@ -692,12 +716,13 @@ func _column(scale: float) -> CPUParticles3D:
 
 func _fireball(scale: float) -> CPUParticles3D:
 	var p := _emitter()
-	p.material_override = _glow_material
-	p.amount = 36
+	p.material_override = _hot_material
+	p.amount = 32
+	p.color = Color(1.0, 0.86, 0.78, 0.47)
 	p.lifetime = 1.5
-	p.explosiveness = 0.95
-	p.emission_sphere_radius = 4.0 * scale
-	p.spread = 180.0
+	p.explosiveness = 0.88
+	p.emission_sphere_radius = 3.3 * scale
+	p.spread = 98.0
 	p.initial_velocity_min = 8.0 * scale
 	p.initial_velocity_max = 22.0 * scale
 	p.gravity = Vector3(0.0, 4.0, 0.0)
@@ -763,18 +788,17 @@ func _puff(scale: float) -> CPUParticles3D:
 	p.explosiveness = 0.92
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 6.0 * scale
-	p.direction = Vector3(0.0, 0.4, 0.0)
-	p.spread = 180.0
-	p.flatness = 0.45
-	p.initial_velocity_min = 2.0 * scale
-	p.initial_velocity_max = 7.5 * scale
-	p.gravity = wind * 0.25 + Vector3(0.0, 0.35, 0.0)
-	p.damping_min = 0.5
-	p.damping_max = 1.1
-	p.scale_amount_min = 11.0 * scale
-	p.scale_amount_max = 21.0 * scale
+	p.spread = 99.0
+	p.flatness = 0.38
+	p.initial_velocity_min = 1.0 * scale
+	p.initial_velocity_max = 5.3 * scale
+	p.gravity = wind * 0.16 + Vector3(0.0, 0.46, 0.0)
+	p.damping_min = 0.38
+	p.damping_max = 0.64
+	p.scale_amount_min = 13.0 * scale
+	p.scale_amount_max = 24.0 * scale
 	p.scale_amount_curve = _puff_growth
-	p.color_ramp = _smoke_ramp
+	p.color_ramp = _vapour
 	var w := 0.35 + 0.65 * daylight
 	p.color = Color(1.0 * w, 1.0 * w, 1.0 * w, 1.0)
 	return p
@@ -799,25 +823,6 @@ func _gun_smoke(scale: float) -> CPUParticles3D:
 	p.color_ramp = _smoke_ramp
 	var g := 0.62 * (0.35 + 0.65 * daylight)
 	p.color = Color(g, g, g, 1.0)
-	return p
-
-
-func _splash(scale: float) -> CPUParticles3D:
-	var p := _emitter()
-	p.material_override = _spray_material
-	p.amount = 44
-	p.lifetime = 2.6
-	p.explosiveness = 0.92
-	p.emission_sphere_radius = 3.0 * scale
-	p.spread = 14.0
-	p.initial_velocity_min = 16.0 * scale
-	p.initial_velocity_max = 34.0 * scale
-	p.gravity = Vector3(0.0, -9.8, 0.0)
-	p.scale_amount_min = 4.0 * scale
-	p.scale_amount_max = 11.0 * scale
-	p.scale_amount_curve = _grow
-	p.color_ramp = _spray_ramp
-	p.color = Color(0.9, 0.93, 0.96) * (0.3 + 0.7 * daylight)
 	return p
 
 
@@ -895,11 +900,12 @@ static func puff_texture() -> Texture2D:
 			var d := Vector2(x - half, y - half) / half
 			var r := d.length()
 			var n := noise.get_noise_2d(x, y) * 0.5 + 0.5
-			var edge := clampf((1.0 - r) * 1.9 + (n - 0.5) * 0.7, 0.0, 1.0)
+			var edge := clampf((1.0 - r) * 1.85 + (n - 0.5) * 1.18, 0.0, 1.0)
+			edge *= 1.0 - smoothstep(0.79, 1.0, r)
 			var a := edge * edge * (3.0 - 2.0 * edge) * (0.82 + 0.18 * n)
 			var nz := sqrt(maxf(0.0, 1.0 - minf(r * r, 1.0)))
 			var lit := clampf(Vector3(d.x, -d.y, nz).dot(light) * 0.5 + 0.55, 0.0, 1.0)
-			var shade := lerpf(0.6, 1.0, lit) * (0.9 + 0.1 * n)
+			var shade := lerpf(0.57, 1.0, lit) * (0.76 + 0.33 * n)
 			img.set_pixel(x, y, Color(shade, shade, shade, a))
 	img.generate_mipmaps()
 	_puff_tex = ImageTexture.create_from_image(img)
@@ -948,5 +954,7 @@ static func _ramp(offsets: Array, colors: Array) -> Gradient:
 static func _curve(points: Array) -> Curve:
 	var c := Curve.new()
 	for p: Vector2 in points:
+		# Curve clamps each point to its range at insertion.
+		c.max_value = maxf(c.max_value, p.y)
 		c.add_point(p)
 	return c

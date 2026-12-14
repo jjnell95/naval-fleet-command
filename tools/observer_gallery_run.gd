@@ -35,6 +35,10 @@ func run(scene_tree: SceneTree) -> void:
 		await _clip()
 	elif OS.get_cmdline_user_args().has("--airframes"):
 		await _all_airframes()
+	elif OS.get_cmdline_user_args().has("--aboard"):
+		await _aboard()
+	elif OS.get_cmdline_user_args().has("--splashes"):
+		await _surface_spray()
 	elif OS.get_cmdline_user_args().has("--horizon"):
 		await _horizon()
 		await _night_watch()
@@ -48,6 +52,92 @@ func run(scene_tree: SceneTree) -> void:
 	simulation.free()
 	print("Observer gallery completed with %d failures" % failures)
 	tree.quit(0 if failures == 0 else 1)
+
+
+func _board_click() -> void:
+	var pos := view._board_button.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = pos
+	tree.root.push_input(motion, true)
+	for down: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = pos
+		click.pressed = down
+		tree.root.push_input(click, true)
+		await tree.process_frame
+	motion = InputEventMouseMotion.new()
+	motion.position = view.size * 0.5
+	tree.root.push_input(motion, true)
+	await tree.process_frame
+
+
+## Use the actual pane and default wing, including the single helicopter pad.
+func _aboard() -> void:
+	view.set_quality(ObserverQuality.FULL, false)
+	var examples := {
+		"usn_cvn_nimitz": "USS George Washington (CVN 73)",
+		"usn_ddg_arleigh_burke_iia": "USS Paul Ignatius (DDG 117)",
+		"usn_lhd_wasp": "USS Wasp (LHD 1)",
+		"usn_cvn_ford": "USS Gerald R. Ford (CVN 78)",
+	}
+	for id: String in examples:
+		simulation.unit_manager.clear()
+		var ship := _platform(id, examples[id], Vector2.ZERO)
+		ship.speed_kn = 21.0
+		for type: String in ship.spec.default_air_wing:
+			for i in int(ship.spec.default_air_wing[type]):
+				var a := _platform(type, "%s-%d" % [type, i], Vector2.ZERO)
+				a.home = ship
+				a.flight_state = Unit.FlightState.STOWED
+				ship.embarked.append(a)
+		SimClock.sim_time += 6.0
+		chart.selected = [ship] as Array[Unit]
+		view.set_orbit(40.0, 17.0, 0.7)
+		for i in 4:
+			await tree.process_frame
+		_check(view._board_button.visible, "deck control on " + id)
+		var orbit := view.capture_camera_view()
+		await _board_click()
+		for index in view._posts.item_count:
+			var post := view._posts.get_item_text(index).to_lower()
+			view._posts.select(index)
+			view._posts.item_selected.emit(index)
+			await _frame(id + "-" + post, ship, 40.0, 17.0, 0.7)
+			_check(view._deck.ship == ship and view._deck.post == index, id + " " + post)
+			_check(view._posts.visible and not view._camera_select.visible, "camera controls")
+			_check(view._posts.get_global_rect().position.x > view._board_button.get_global_rect().end.x, "no overlap")
+		await _board_click()
+		_check(view._deck.ship == null and view.capture_camera_view() == orbit, "back in orbit")
+
+
+## The dummy renderer cannot verify that custom instance data reaches the
+## shader. Compare a paused image before, during and after two splashes.
+func _surface_spray() -> void:
+	view.set_quality(ObserverQuality.FULL, false)
+	var ship := _platform("usns_epf_spearhead", "USNS Spearhead", Vector2.ZERO)
+	ship.heading_deg = 0.0
+	ship.speed_kn = 14.0
+	SimClock.sim_time = 138.0
+	await _frame("clear", ship, 90.0, 13.0, 0.93)
+	var baseline := tree.root.get_texture().get_image()
+	var fx := view._scene.effects
+	fx.burst("splash", Vector2(38.0, 31.0) / WorldPresentation.NM_TO_M, 0.0)
+	fx.burst("splash", Vector2(-44.0, -56.0) / WorldPresentation.NM_TO_M, 0.0, 1.27)
+	var previous := 0.0
+	for shot in [["spray", 1.2], ["foam", 4.8], ["clear-again", 11.0]]:
+		fx.rate = 1.0
+		fx.tick(shot[1] - previous)
+		previous = shot[1]
+		await _frame(shot[0], ship, 90.0, 13.0, 0.93)
+		var image := tree.root.get_texture().get_image()
+		var lit := 0
+		for y in range(int(image.get_height() * 0.32), image.get_height(), 3):
+			for x in range(0, image.get_width(), 3):
+				if image.get_pixel(x, y).g > baseline.get_pixel(x, y).g + 0.16:
+					lit += 1
+		print("%s bright samples: %d" % [shot[0], lit])
+		_check(lit < 3 if shot[0] == "clear-again" else lit >= 15, shot[0])
 
 
 ## On open water the last ocean ring is several rows below eye level.
