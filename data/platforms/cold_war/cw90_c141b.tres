@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_c141b"
+display_name = "C-141B Starlifter (1990)"
+short_name = "C-141B"
+nation = "USA"
+category = "transport aircraft"
+domain = "air"
+max_speed_kn = 490.0
+cruise_speed_kn = 400.0
+turn_rate_deg_s = 4.0
+accel_kn_s = 4.0
+health = 25.0
+signature_factor = 0.6
+mast_height_m = 27.0
+sensor_ids = PackedStringArray()
+weapon_loadout = {}
+decoy_count = 0
+fire_control_channels = 0
+role = "Air Force long-distance airlift"
+service_note = "Carry four crates between air stations. This transport needs a runway."
+cruise_altitude_m = 3400.0
+max_altitude_m = 12000.0
+altitude_rate_m_s = 18.0
+endurance_s = 24000.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+launch_requirement = "runway"
+source_status = "PUBLIC type name and service role. Original unarmed model. GAMEPLAY_ESTIMATE for movement, timing, capacity and deck limits."
+length_m = 51.0
+airlift_capacity = 4
+recognition_note = "A long narrow cabin hangs below a swept wing with four slim engines. A high T-tail clears the rear ramp."

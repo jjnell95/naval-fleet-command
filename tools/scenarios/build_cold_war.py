@@ -375,6 +375,41 @@ def catalogue():
                       fire_control_channels=0, decoy_count=6, acoustic_signature=0.0)
         values.update(kw)
         platform(key,name,short,nation,category,sensors,weapons,**values)
+    # Support aircraft for player-authored 1990 flights. Keep the carrier and
+    # shore detachments in the three operations exactly as originally flown.
+    estimate = ("PUBLIC type name and service role. Original unarmed model. "
+                "GAMEPLAY_ESTIMATE for movement, timing, capacity and deck limits.")
+    runway = dict(launch_requirement="runway", decoy_count=0, source_status=estimate,
+                  turn_rate_deg_s=4., cruise_altitude_m=3400., altitude_rate_m_s=18.)
+    aircraft("c130h", "C-130H Hercules", "C-130H", "USA", "transport aircraft", [], {}, 330,
+             **runway, length_m=30., cruise_speed_kn=260., airlift_capacity=3,
+             role="Air Force theater airlift",
+             recognition_note="Four four-bladed propellers sit under a high wing. Look for the short cabin and raised loading ramp.",
+             service_note="Carry three crates between air stations in the 1990 editor.")
+    aircraft("c141b", "C-141B Starlifter", "C-141B", "USA", "transport aircraft", [], {}, 490,
+             **runway, length_m=51., cruise_speed_kn=400., endurance_s=24000., airlift_capacity=4,
+             role="Air Force long-distance airlift",
+             recognition_note="A long narrow cabin hangs below a swept wing with four slim engines. A high T-tail clears the rear ramp.",
+             service_note="Carry four crates between air stations. This transport needs a runway.")
+    aircraft("kc10a", "KC-10A Extender", "KC-10A", "USA", "tanker", [], {}, 475,
+             **runway, length_m=55., cruise_speed_kn=380., endurance_s=26800., tanker_offload_s=12600.,
+             role="Air Force tanker support",
+             recognition_note="Two large engines hang below the wings. A third sits at the base of the fin, above a blue stripe.",
+             service_note="Use the 1990 air station to base this tanker. The game uses the existing finite tanker service.")
+    helicopter = dict(launch_requirement="helicopter", can_hover=True, decoy_count=0, source_status=estimate,
+                      cruise_altitude_m=550., max_altitude_m=3800., altitude_rate_m_s=8.,
+                      cruise_speed_kn=105., endurance_s=9000., minimum_deck_capacity=4)
+    aircraft("ch46d", "CH-46D Sea Knight", "CH-46D", "USA", "transport helicopter", [], {}, 140,
+             **helicopter, length_m=26., airlift_capacity=2, rescue_seats=6,
+             role="Navy shipboard transport and relief",
+             recognition_note="Two three-blade rotors turn in opposite directions above the grey cabin. The aft rotor rides higher.",
+             service_note="A large flight deck or an air station can dispatch two crates or send a crew to bring six people home.")
+    aircraft("hh3f", "HH-3F Pelican", "HH-3F", "USA", "rescue helicopter", [], {}, 145,
+             **helicopter, length_m=22., airlift_capacity=1, rescue_seats=5,
+             role="Coast Guard rescue and relief",
+             recognition_note="Orange and white panels cover a boat-shaped belly. Large side floats sit below the windows.",
+             service_note="Use the hoist to pick up five people or move one crate from an air station or large deck.")
+
     aircraft("f14a","F-14A+ Tomcat","F-14A+","USA","fighter",["awg9","alr45"],
              {"aim54a":4,"aim9m":2},1200,launch_requirement="catobar",length_m=19.1,
              endurance_s=9000.0,can_refuel=True,role="Fleet air defence / long-range interception",

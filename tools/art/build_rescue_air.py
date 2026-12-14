@@ -29,7 +29,7 @@ def hoist(m, origin, scale):
         part.scale((scale, scale, scale)).translate(origin)
 
 
-def blade_set(m, hub, count, radius, width, tip, tail=False, straight=False):
+def blade_set(m, hub, count, radius, width, tip, tail=False, straight=False, reverse=False):
     """Continuous twisted profiles, with a swept tip and separate cuffs."""
     mark = m.mark()
     m.ellipsoid(*hub, width*.82, width*.82, width*.40, 16, 6, "hub", METAL)
@@ -42,11 +42,13 @@ def blade_set(m, hub, count, radius, width, tip, tail=False, straight=False):
         for segment, colour in ((rows[:3], METAL), (rows[2:6], DARK),
                                 (rows[5:7], tip), (rows[6:], DARK)):
             part = foil(m, segment, "blade", colour)
-            part.rotate((0, 0, 1), math.tau*i/count + .26)
+            if reverse:
+                part.rotate((1, 0, 0), math.pi)
+            part.rotate((0, 0, 1), math.tau*i/count + (math.pi/count - .26 if reverse else .26))
             if tail:
                 part.rotate((1, 0, 0), math.radians(90 if straight else 74))
             part.translate(hub)
-    name = "MainRotorPivot"
+    name = "MainRotorPivotCounter" if reverse else "MainRotorPivot"
     if tail:
         name = "TailRotorPivotFlat" if straight else "TailRotorPivot"
     m.add_pivot(name, hub, m.since(mark))
@@ -290,9 +292,12 @@ def stallion(m, spec):
 def hercules(m, spec):
     # Short cabin and independently positioned undercarriage. Kept separate
     # from the stretched Air Force transport so all four props clear the body.
-    air_force = spec["id"] == "usaf_hc130j"
+    air_force = spec["id"] != "usmc_kc130j"
+    polar = spec["id"] == "usaf_lc130h"
+    blades = {"cw90_c130h": 4, "usaf_lc130h": 8}.get(spec["id"], 6)
+    flash = ORANGE if polar else BLUE
     shell = cabin(m, 29.8, 2.06, 1.0, SKIN)
-    m.fin(-6.1, 7.22, 2.41, 6.69, 5.56, z0=1.24, thickness=.39, m=SKIN)
+    m.fin(-6.1, 7.22, 2.41, 6.69, 5.56, z0=1.24, thickness=.39, m=ORANGE if polar else SKIN)
     m.fin(-11.65, 2.41, 2.16, .37, .27, z0=7.92, thickness=.39, m=METAL)
     m.ellipsoid(1.26, 0, 1.35, 4.49, 2.23, 1.05, 26, 10, "saddle", SKIN)
     station = [(.51, 4.06, 6.21, 1.76, .96), (6.25, 3.92, 5.68, 1.9, .73),
@@ -300,21 +305,26 @@ def hercules(m, spec):
                (19.92, 1.22, 2.31, 2.21, .21), (20.24, .97, 1.92, 2.24, .16)]
     for s in SIDES:
         stencil(m, "USAF" if air_force else "MARINES", shell, 3.01, 4.16, 85, 13, s, METAL)
-        if air_force:
+        if air_force and blades != 4:
             for a, b in [(-5.18, -4.57), (-4.27, -4.14)]:
                 body_panel(m, 1, shell, [(a, 23), (b, 23), (b-.48, 122), (a-.48, 122)], s,
-                           BLUE, "rear stripe")
+                           flash, "rear stripe")
         for x in [-3.0, -2.22, -1.44]:
             body_panel(m, 1, shell, [(x, 80), (x+.29, 80), (x+.29, 89), (x, 89)],
                        s, GLASS, "cargo window", 4)
-        foil(m, station, material=SKIN, side=s)
+        if polar:
+            foil(m, station[:3], material=SKIN, side=s)
+            foil(m, station[2:4], material=ORANGE, side=s)
+            foil(m, station[3:], material=SKIN, side=s)
+        else:
+            foil(m, station, material=SKIN, side=s)
         panel_lines(m, station, s, 19.72, GREY)
         for x, y, z, phase in [(5.62, 5.09, 1.29, .18), (4.88, 10.09, 1.37, .56)]:
-            _engine(m, x, s*y, z, 7., .82, 2.09, 6, s*phase, SKIN, YELLOW)
+            _engine(m, x, s*y, z, 7., .82, 2.09, blades, s*phase, SKIN, YELLOW, paddle=blades == 4)
         m.ellipsoid(-.29, s*1.84, -1.12, 4.62, .81, .92, 24, 9, "sponson", SKIN)
         foil(m, [(.06, -8.16, 5.19, 1.29, .67), (4.7, -9.71, 3.45, 1.62, .41),
                  (7.97, -11.43, 2.67, 1.89, .21)], "tail", SKIN, s)
-        fin_flash(m, (-10.55, 0, 2.22), s, 0, .20, 3.34, BLUE if air_force else GREY)
+        fin_flash(m, (-10.55, 0, 2.22), s, 0, .20, 3.34, BLUE if blades == 6 and air_force else GREY)
         landing_leg(m, (-1.32, 1.86*s, -1.16), (-1.54, 2.05*s, -2.65), .55)
     landing_leg(m, (9.32, 0, -1.27), (9.72, 0, -2.74), .46, True)
 

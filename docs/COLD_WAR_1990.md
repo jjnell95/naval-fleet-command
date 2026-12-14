@@ -11,6 +11,12 @@ Research checked 24 September 2026. These are public historical identity and equ
 - Avoid MK 54 torpedoes in 1990. Navy's VLA fact file dates MK 54 Mod 0 IOC to **2010**; use period MK 46 for lightweight torpedoes. [Navy VLA fact file](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2169310/vertical-launch-anti-submarine-rocket-asroc-vla-missile/).
 - Treat each hull's refit as a separate variant. A class name alone does not date its equipment. Commissioning is necessary but does not prove operational readiness on that date.
 
+## Relief aircraft
+
+The 1990 editor includes five unarmed support types. The [130th Airlift Wing history](https://www.130aw.ang.af.mil/About-Us/History) records the C-130H from 1986. Air Force records place the [C-141B Starlifter](https://www.afmc.af.mil/News/Article-Display/Article/2811895/a-look-backlockheed-c-141-starlifter) in service in 1990 and date the [KC-10 Extender](https://www.af.mil/about-us/fact-sheets/display/article/104520/kc-10-extender) to 1981. The game uses the Extender as a tanker. The two transports carry crates.
+
+The Naval Aviation Museum describes the Navy [CH-46D Sea Knight](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/c/ch-46a-sea-knight.html) and Coast Guard [HH-3F Pelican](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/h/hh-3f-pelican.html). The two helicopters can take rescue and delivery assignments in a custom mission. Their in-game deck requirement of four spaces is a size category.
+
 ## US platform ledger
 
 **Ticonderoga cruiser:** CG-47 through CG-51 used Mk 26 launchers. **USS Bunker Hill (CG-52)** commissioned **20 September 1986**, the first Ticonderoga with Mk 41 VLS. Use a clearly labeled VLS variant for CG-52 rather than applying it to CG-47. [NHHC Bunker Hill 1987 command history](https://www.history.navy.mil/content/dam/nhhc/research/archives/command-operation-reports/ship-command-operation-reports/b/bunker-hill-cg-52-ii/pdf/1987.pdf), [NHHC commissioning account](https://www.history.navy.mil/news-and-events/news/2022/nhm-092022.html).

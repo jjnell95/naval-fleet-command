@@ -44,7 +44,7 @@ The light-point bake also writes a set of extreme vertices for each aircraft, in
 | `models/<id>.glb` | Interactive inspection model; centred, longest dimension normalised to 10 units |
 | `models/manifest.json` | Model type and triangle count for each asset |
 
-The presentation set contains 181 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
+The presentation set contains 188 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
 
 The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck. America has a straight STOVL deck, Juan Carlos I has a ski jump and Mistral has helicopter landing spots. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
 
@@ -114,6 +114,8 @@ godot --headless --path . --import --quit
 ```
 
 ## Support ships and transports
+
+The 1990 relief aircraft, C-27J and LC-130H come from `tools/art/build_relief_air.py`. The polar variant has three hinged skis. The Sea Knight turns its two rotors in opposite directions. Run `python3 tools/art/check_airframes.py` to check the connections between the wings, pylons and engine pods on the transport jets.
 
 The San Antonio-class transport dock and Mercy-class hospital ship are built in `tools/art/build_support_ships.py`. The C-2A Greyhound and Coast Guard HC-130J use `tools/art/build_transport_planes.py`. Each aircraft groups its propeller blades around the engine shafts. Recognition and the 2D art show the parked blades. The live view turns each propeller with the mission clock.
 

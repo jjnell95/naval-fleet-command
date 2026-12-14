@@ -6,13 +6,18 @@ import numpy as np
 from build_air_subs import foil, glazed_panel, loft
 
 
-def _propeller(m, x, y, z, radius, blades, phase, tip_colour):
+def _propeller(m, x, y, z, radius, blades, phase, tip_colour, paddle=False):
     """A twisted, swept blade section leaves open air between the individual blades."""
     first_blade = m.mark()
     # Radius fraction, sweep, half chord and thickness, all relative to prop radius.
     profile = [(.10, .00, .035, .024), (.29, -.012, .072, .023),
                (.56, .013, .087, .018), (.79, .070, .068, .010),
                (.94, .132, .044, .007), (1.0, .162, .014, .004)]
+    if paddle:
+        # A squared, broad paddle on the historical Hercules.
+        profile = [(.10, .00, .044, .024), (.29, .01, .089, .023),
+                   (.56, .02, .097, .018), (.79, .03, .084, .010),
+                   (.92, .04, .071, .007), (1.0, .05, .061, .004)]
     for i in range(blades):
         verts, faces, paints = [], [], []
         for r, sweep, chord, thick in profile:
@@ -35,7 +40,7 @@ def _propeller(m, x, y, z, radius, blades, phase, tip_colour):
                 24, 10, "spinner", "titanium")
 
 
-def _engine(m, x, y, z, length, radius, prop_radius, blades, phase, paint, tip_colour):
+def _engine(m, x, y, z, length, radius, prop_radius, blades, phase, paint, tip_colour, paddle=False):
     # Propeller shaft sits above the chin intake on the face of the nacelle.
     sections = [(x - length, .16 * radius, .22 * radius, z + .10 * radius),
                 (x - .85 * length, .53 * radius, .61 * radius, z),
@@ -46,7 +51,7 @@ def _engine(m, x, y, z, length, radius, prop_radius, blades, phase, paint, tip_c
     loft(m, sections, "turboprop_nacelle", paint, 24).translate((0, y, 0))
     m.ellipsoid(x - .01 * radius, y, z - .58 * radius, .09 * radius,
                 .56 * radius, .22 * radius, 20, 8, "intake", "rubber")
-    _propeller(m, x + .13 * radius, y, z + .12 * radius, prop_radius, blades, phase, tip_colour)
+    _propeller(m, x + .13 * radius, y, z + .12 * radius, prop_radius, blades, phase, tip_colour, paddle)
 
 
 def _vertical_foil(m, stations, y, name, paint):

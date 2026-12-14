@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_kc10a"
+display_name = "KC-10A Extender (1990)"
+short_name = "KC-10A"
+nation = "USA"
+category = "tanker"
+domain = "air"
+max_speed_kn = 475.0
+cruise_speed_kn = 380.0
+turn_rate_deg_s = 4.0
+accel_kn_s = 4.0
+health = 25.0
+signature_factor = 0.6
+mast_height_m = 27.0
+sensor_ids = PackedStringArray()
+weapon_loadout = {}
+decoy_count = 0
+fire_control_channels = 0
+role = "Air Force tanker support"
+service_note = "Use the 1990 air station to base this tanker. The game uses the existing finite tanker service."
+cruise_altitude_m = 3400.0
+max_altitude_m = 12000.0
+altitude_rate_m_s = 18.0
+endurance_s = 26800.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+launch_requirement = "runway"
+source_status = "PUBLIC type name and service role. Original unarmed model. GAMEPLAY_ESTIMATE for movement, timing, capacity and deck limits."
+length_m = 55.0
+tanker_offload_s = 12600.0
+recognition_note = "Two large engines hang below the wings. A third sits at the base of the fin, above a blue stripe."

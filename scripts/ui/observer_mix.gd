@@ -3,7 +3,8 @@ extends RefCounted
 ## Only the camera supplies a subject. No retained unit, simulation RNG, audio
 ## thread callback or pitch based on the player's time compression.
 const PROPS := [
-	"usn_transport_c2a", "uscg_hc130j", "usaf_c130j30", "usmc_kc130j",
+	"usn_transport_c2a", "uscg_hc130j", "usaf_c130j30", "usmc_kc130j", "usaf_hc130j",
+	"uscg_hc144b", "uscg_c27j", "usaf_lc130h", "cw90_c130h",
 	"usn_aew_e2d", "fra_aew_e2c", "cw90_e2c", "cw90_p3c", "fra_mpa_atlantic2",
 	"rfn_mpa_il38n", "rfn_mpa_tu142", "pla_aew_kj500", "pla_mpa_y8q",
 	"rfn_uav_orion", "rfn_uav_orlan10", "irn_uav_mohajer6", "usn_uas_scaneagle",

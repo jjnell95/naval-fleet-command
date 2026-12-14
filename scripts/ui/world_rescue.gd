@@ -11,6 +11,8 @@ const HAWK := Vector3(1.075773, -0.376509, 0.763311)
 const STALLION := Vector3(1.911458, -0.540763, 0.819599)
 const OSPREY := Vector3(1.433959, -0.557707, 1.162578)
 const HOOKS := {
+	"cw90_ch46d": Vector3(0.882759, -0.027126, 0.939117),
+	"cw90_hh3f": Vector3(1.819989, -0.451161, 0.729689),
 	"usaf_hh60w": HAWK, "uscg_mh60t": HAWK,
 	"uscg_mh65e": Vector3(0.754660, -0.000667, 0.911803),
 	"usmc_ch53k": STALLION, "usn_mh53e": STALLION,

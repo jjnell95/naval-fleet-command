@@ -12,6 +12,12 @@ tuning parameters, not claimed real-world measurements.
 
 The optional Fleet Builder list in `scripts/simulation/ship_names.gd` uses historical U.S. Navy, Coast Guard and Military Sealift Command ship names. A number labels the ship that bore it. The register spans the ships' histories, including names retired or changed since commissioning. It does not describe any year's deployments, availability or equipment. Legacy and modern versions of a class can have separate pools. A ship without a match gets a class label and exercise number.
 
+## Relief aviation
+
+The [109th Airlift Wing](https://www.nationalguard.mil/News/Article/3194806/new-york-air-guards-109th-airlift-wing-tests-new-lc-130-engine) describes the LC-130H's skis and eight-blade propellers. The ski model uses ordinary runways in the game. The [Coast Guard fleet page](https://dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Air-Programs/MRS-HC-144-C27J) and its [hurricane relief account](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Newsroom/Latest-Acquisition-News/Article/1650489/c-27j-spartans-assist-hurricane-relief-efforts) use C-27J Spartan. The HC-27J designation also appears in a [2023 prototype announcement](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Newsroom/Latest-Acquisition-News/Article/3517440/first-missionized-coast-guard-hc-27j-completes-inaugural-flight). The editor offers one unarmed C-27J transport.
+
+The [1990 source ledger](docs/COLD_WAR_1990.md#relief-aircraft) covers the five period aircraft. All seven use original art. Cargo units, rescue seats, deck availability and flight times are game estimates.
+
 ## Coast Guard and fleet services
 
 The Legend class, the Henry J. Kaiser and Supply classes, and the MH-53E, MV-22B, CV-22B, HC-130J Combat King II and HC-144B Ocean Sentry use their public names. These are unarmed exercise pieces. The two HC-130Js have separate catalogue entries and paint schemes. Crate capacity, flight deck size thresholds and detached flights follow the game rules. The year filter groups modern equipment and is not a forecast of service in 2027.

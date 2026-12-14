@@ -124,3 +124,16 @@ func test_only_the_large_live_camera_drives_the_ambient_pair() -> void:
 	fx.set_ambient(saved[2], saved[3], saved[4])
 	fx.set_crew_speaking(saved[5])
 	SimClock.set_paused(saved[6])
+
+
+func test_aircraft_with_animated_propellers_use_the_propeller_sound() -> void:
+	for spec: PlatformSpec in DataDB.all_platforms():
+		if spec.domain != "air":
+			continue
+		var model := (load("res://assets/models/%s.glb" % spec.id) as PackedScene).instantiate()
+		var motor := Mix.aircraft_motor(_unit(spec.id))
+		if spec.can_hover:
+			assert_eq(motor, "rotor", spec.id)
+		elif model.find_child("PropellerPivot*", true, false) != null:
+			assert_eq(motor, "engine", spec.id)
+		model.free()

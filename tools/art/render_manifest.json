@@ -26,6 +26,21 @@
   "domain": "land",
   "recognition_revision": "2026-12-14"
  },
+ "cw90_c130h": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "cw90_c141b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "cw90_ch46d": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "cw90_dolphin": {
   "kind": "platform",
   "domain": "subsurface",
@@ -41,6 +56,16 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-12-11"
+ },
+ "cw90_hh3f": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "cw90_kc10a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
  },
  "cw90_los_angeles": {
   "kind": "platform",
@@ -1723,6 +1748,16 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-12-13"
+ },
+ "usaf_lc130h": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "uscg_c27j": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
  },
  "uscg_hc130j": {
   "kind": "platform",

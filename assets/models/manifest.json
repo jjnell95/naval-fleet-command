@@ -160,6 +160,21 @@
     "triangles": 1460
   },
   {
+    "id": "cw90_c130h",
+    "kind": "platform",
+    "triangles": 14864
+  },
+  {
+    "id": "cw90_c141b",
+    "kind": "platform",
+    "triangles": 19044
+  },
+  {
+    "id": "cw90_ch46d",
+    "kind": "platform",
+    "triangles": 15452
+  },
+  {
     "id": "cw90_dolphin",
     "kind": "platform",
     "triangles": 6076
@@ -185,9 +200,19 @@
     "triangles": 1424
   },
   {
+    "id": "cw90_hh3f",
+    "kind": "platform",
+    "triangles": 16360
+  },
+  {
     "id": "cw90_ka27",
     "kind": "platform",
     "triangles": 1908
+  },
+  {
+    "id": "cw90_kc10a",
+    "kind": "platform",
+    "triangles": 18488
   },
   {
     "id": "cw90_kh22",
@@ -1383,6 +1408,16 @@
     "id": "usaf_kc46a",
     "kind": "platform",
     "triangles": 12456
+  },
+  {
+    "id": "usaf_lc130h",
+    "kind": "platform",
+    "triangles": 16936
+  },
+  {
+    "id": "uscg_c27j",
+    "kind": "platform",
+    "triangles": 15388
   },
   {
     "id": "uscg_hc130j",

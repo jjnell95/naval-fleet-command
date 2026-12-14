@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usaf_lc130h"
+display_name = "LC-130H Hercules"
+short_name = "LC-130H"
+nation = "USA"
+category = "transport aircraft"
+domain = "air"
+role = "Air National Guard polar airlift"
+recognition_note = "Look for the bright orange tail and outer wing panels. Broad skis surround the wheels as the landing gear extends."
+service_note = "Deliver three crates between shore air stations. The skis are visible in the observer. The game uses ordinary airfield rules."
+source_status = "PUBLIC type name and service role. Original unarmed model. GAMEPLAY_ESTIMATE for movement, timing and capacity."
+launch_requirement = "runway"
+airlift_capacity = 3
+health = 26.0
+turn_rate_deg_s = 4.0
+accel_kn_s = 4.0
+cruise_altitude_m = 3400.0
+max_altitude_m = 9000.0
+altitude_rate_m_s = 18.0
+endurance_s = 18000.0
+acoustic_signature = 0.0
+launch_time_s = 90.0
+recovery_time_s = 90.0
+length_m = 30.0
+max_speed_kn = 320.0
+cruise_speed_kn = 250.0
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

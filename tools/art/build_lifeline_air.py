@@ -69,11 +69,23 @@ def cabin(m, length, radius, rear_rise, paint):
     return sections
 
 
-def turbofan(m, x, y, z, r, attachment, paint):
-    # The slim swept fairing meets the top of the nacelle behind the inlet.
-    pylon = [(x-1.37*r, attachment), (x-1.04*r, z+.48*r), (x+.58*r, z+.62*r),
-             (x+.46*r, z+1.08*r), (x-.51*r, attachment)]
-    m.vplate(pylon, y-.103*r, y+.103*r, "pylon", paint)
+def wing_mount(wing, span):
+    """Root of the pylon inside the local airfoil, including sweep and dihedral."""
+    for a, b in zip(wing, wing[1:]):
+        if a[0] <= span <= b[0]:
+            t = (span - a[0]) / (b[0] - a[0])
+            lead, chord, height = [a[k] + (b[k] - a[k])*t for k in (1, 2, 3)]
+            return lead - .22*chord, lead - .065*chord, height
+    raise ValueError(f"pylon outside wing at span {span}")
+
+
+def turbofan(m, x, y, z, r, wing, paint):
+    # On a trijet the third cowling sits directly in the base of the fin.
+    if wing:
+        aft, fore, attach = wing_mount(wing, abs(y))
+        pylon = [(aft, attach), (x-1.04*r, z+.42*r), (x+.58*r, z+.62*r),
+                 (x+.46*r, z+1.08*r), (fore, attach)]
+        m.vplate(pylon, y-.103*r, y+.103*r, "pylon", paint)
     cowl = [(-1.68, .42), (-1.18, .52), (-.98, .73), (-.58, .98),
             (.22, 1), (.83, .96), (1.06, .9), (1.16, .84)]
     m.revolve([(x+dx*r, rad*r) for dx, rad in cowl], 28, "fan cowling", paint).translate((0,y,z))
@@ -105,8 +117,8 @@ def globemaster(m, spec):
         fin_flash(m, (-19.5,0,3.4), side, 0, .32, 4.7, BLUE)
         foil(m, [(.001, -18.1, 8.25, 12.81, .94), (9.4, -23.5, 3.55, 13.23, .35)],
              "T tail", SKIN, side)
-        for x, y, z, attach in [(6.2, 7.6, -.7, 2.95), (1.4, 15.8, -1.08, 2.1)]:
-            turbofan(m, x, side*y, z, 1.7, attach, SKIN)
+        for x, y, z in [(6.2, 7.6, -.7), (1.4, 15.8, -1.08)]:
+            turbofan(m, x, side*y, z, 1.7, stations, SKIN)
         m.ellipsoid(-.6, side*3.47, -1.6, 9.5, 1.18, 1.73, 26, 10, "sponson", SKIN)
         for i in range(7):
             m.cbox(-5+i, 4.65*side, -1.63, .6, .055, .26, "vent", METAL)
@@ -128,7 +140,7 @@ def pegasus(m, spec):
         panel_lines(m, stations, side, 23.75, BLUE)
         fin_flash(m, (-20,0,2.8), side, 0, .27, 4.7, BLUE)
         foil(m, [(.4, -16.6, 7.31, 1.55, .68), (10.2, -21.8, 2.9, 2.4, .31)], "tail", SKIN, side)
-        turbofan(m, 3.9, side*9.1, -3.61, 1.62, -.73, GREY)
+        turbofan(m, 3.9, side*9.1, -3.61, 1.62, stations, GREY)
         landing_leg(m, (-1.6, side*4.2, -1.49), (-2.2, side*4.4, -5.68), .69)
     landing_leg(m, (16.9, 0, -1.86), (17.42, 0, -5.82), .55, True)
     m.ellipsoid(-16.6, 0, -.62, 2.68, .78, 1.21, 12, 8, "belly fairing", SKIN)
@@ -216,8 +228,8 @@ def galaxy(m, spec):
         body_panel(m,L,shell,[(.20,78),(.22,78),(.22,110),(.20,110)],side,BLUE,"crew door",8)
         foil(m,stations,material=SKIN,side=side)
         panel_lines(m,stations,side,33.8,BLUE)
-        for x,y,z,h in [(7.2,10.7,-.65,3.8),(.11,22.56,-1.18,2.22)]:
-            turbofan(m,x,y*side,z,1.82,h,SKIN)
+        for x,y,z in [(7.2,10.7,-.65),(.11,22.56,-1.18)]:
+            turbofan(m,x,y*side,z,1.82,stations,SKIN)
         m.ellipsoid(-2,3.57*side,-1.81,11.81,1.32,1.86,28,12,"sponson",SKIN)
         foil(m,[(.001,-25.79,11.37,16.4,1.18),(11.3,-33.68,4.63,16.14,.42)],"T tail",SKIN,side)
         fin_flash(m,(-26.12,0,4.3),side,0,.405,7.49,BLUE)
@@ -269,13 +281,13 @@ def runway_jet(m, spec):
             stations = [(1.2,3.05,7.93,-1.42,.94),(7.07,.17,5.23,-.73,.63),
                         (14.89,-3.67,2.42,.1,.32),(16.87,-4.63,1.9,.42,.2),
                         (17.31,-4.92,1.62,.88,.16),(span,-5.94,.92,2.97,.11)]
-            turbofan(m,2.4,5.49*side,-2.64,1.14,-.68,GREY)
+            turbofan(m,2.4,5.49*side,-2.64,1.14,stations,GREY)
         else:
             stations = [(1.12,5.1,10.18,-1.21,1.1),(7.09,.96,7.16,-.69,.87),
                         (14.24,-4.01,4.41,.13,.54),(18.59,-6.83,2.62,.71,.32),
                         (span,-7.71,1.98,.93,.22)]
-            for x,y,z,attach in [(3,6.53,-3.17,-.54),(-2.58,13.78,-2.2,.04)]:
-                turbofan(m,x,y*side,z,1.14,attach,SKIN)
+            for x,y,z in [(3,6.53,-3.17),(-2.58,13.78,-2.2)]:
+                turbofan(m,x,y*side,z,1.14,stations,SKIN)
         foil(m,stations,material=GREY if navy else SKIN,side=side)
         panel_lines(m,stations,side,span*.92,BLUE)
         foil(m,[(.4,-L*.32,L*.147,.77,.65),(span*.40,-L*.437,L*.065,1.68,.21)],

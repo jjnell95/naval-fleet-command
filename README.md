@@ -188,10 +188,10 @@ Each transport starts with a fixed load.
 | Service crates | Aircraft |
 | ---: | --- |
 | 6 | C-5M |
-| 4 | C-17A |
-| 3 | C-130J-30, KC-130J, HC-130J, CH-53K, MH-53E |
-| 2 | C-40A, CMV-22B, CV-22B, MV-22B |
-| 1 | C-2A, HH-60W, MH-60T, MH-65E, HC-144B |
+| 4 | C-17A, C-141B |
+| 3 | C-130H, LC-130H, C-130J-30, KC-130J, HC-130J, CH-53K, MH-53E |
+| 2 | C-27J, CH-46D, C-40A, CMV-22B, CV-22B, MV-22B |
+| 1 | HH-3F, C-2A, HH-60W, MH-60T, MH-65E, HC-144B |
 
 These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
 
@@ -205,7 +205,8 @@ During a pickup, select the aircraft and choose **Tether**. On a ship with a mar
 | ---: | --- |
 | 2 | MH-65E |
 | 4 | MH-60T, HH-60W |
-| 6 | CV-22B, MV-22B, CMV-22B |
+| 5 | HH-3F |
+| 6 | CH-46D, CV-22B, MV-22B, CMV-22B |
 | 8 | CH-53K, MH-53E |
 
 On **Rearm**, choose a role and a quantity. The rows marked **NEXT** show which ready aircraft will change. Check the completion time and how much stock goes into or comes back from the group. Rearming takes half a normal turnaround by default. A closed deck pauses the work.
@@ -293,9 +294,11 @@ To build a rescue, select a friendly surface ship and set **Awaiting rescue**. A
 
 The [**Legend** cutter](docs/2026-12-14-cutter.png) starts with an MH-65E and room for a second small helicopter. **Henry J. Kaiser** has one open spot and **Supply** has two. Use **On deck** on each to see arrivals.
 
-The Marine Corps KC-130J, Air Force HC-130J Combat King II and Coast Guard HC-144B Ocean Sentry carry cargo between shore stations. For ship deliveries, the CH-53K King Stallion needs a deck rated for at least four aircraft in the game, even when flying alone. The MV-22B, CV-22B and MH-53E also need a large deck. The Air Force HH-60W Jolly Green II and Coast Guard MH-60T Jayhawk and MH-65E Dolphin can deliver to smaller decks with an open spot.
+In the **1990** palette, add a shore air station and select **Add aircraft** for the C-130H Hercules, C-141B Starlifter or KC-10A Extender. The first two carry cargo. The KC-10A serves as a tanker. The CH-46D Sea Knight and HH-3F Pelican can deliver cargo or pick up survivors. Both helicopters can also operate from a deck with at least four places.
 
-The catalogues hold 181 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The ski-equipped Air National Guard LC-130H Hercules and Coast Guard C-27J Spartan fly cargo from modern runways. The Marine Corps KC-130J, Air Force HC-130J Combat King II and Coast Guard HC-144B Ocean Sentry carry cargo between shore stations. For ship deliveries, the CH-53K King Stallion needs a deck rated for at least four aircraft in the game, even when flying alone. The MV-22B, CV-22B and MH-53E also need a large deck. The Air Force HH-60W Jolly Green II and Coast Guard MH-60T Jayhawk and MH-65E Dolphin can deliver to smaller decks with an open spot.
+
+The catalogues hold 188 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

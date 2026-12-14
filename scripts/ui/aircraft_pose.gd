@@ -61,23 +61,29 @@ static func prepare(root: Node3D) -> void:
 		root.set_meta(pair[0], root.find_children(pair[1] + "*", "Node3D", true, false))
 
 
-## Mount the blur on each actual rotor. The separate nacelles turn with the
-## blade axes, while the blur turns with the blades. Only authored parts qualify.
+## The Osprey and the Sea Knight each have two three-blade rotors.
+## Put the blur on each pivot, so it tilts or counter-rotates with that hub.
 static func add_sweeps(root: Node3D, plane: PlaneMesh, material: ShaderMaterial) -> void:
-	for rotor: Node3D in root.get_meta("tilt_rotors", []):
+	var pods: Array = root.get_meta("tilt_rotors", [])
+	var vertical := pods.is_empty()
+	var hubs: Array = root.get_meta("rotors", []) if vertical else pods
+	for rotor: Node3D in hubs:
 		var blades := rotor.find_child("rubber*", true, false) as MeshInstance3D
 		if blades == null:
 			continue
 		var radius := 0.0
 		for point: Vector3 in blades.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			radius = maxf(radius, Vector2(point.y, point.z).length())
+			radius = maxf(radius, Vector2(point.x if vertical else point.y, point.z).length())
 		var disc := MeshInstance3D.new()
 		disc.name = "Sweep"
 		disc.mesh = plane
 		disc.material_override = material
 		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		disc.position.x = blades.get_aabb().get_center().x
-		disc.rotation.z = -PI * 0.5
+		if vertical:
+			disc.position.y = blades.get_aabb().get_center().y
+		else:
+			disc.position.x = blades.get_aabb().get_center().x
+			disc.rotation.z = -PI * 0.5
 		disc.scale = Vector3.ONE * radius
 		rotor.add_child(disc)
 		rotor.set_meta("sweep", disc)
@@ -95,7 +101,9 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool, 
 	for pivot: Node3D in root.get_meta("propellers", []):
 		pivot.rotation.x = angle
 	for pivot: Node3D in root.get_meta("rotors", []):
-		pivot.rotation.y = angle
+		pivot.rotation.y = -angle if pivot.name.begins_with("MainRotorPivotCounter") else angle
+		if pivot.has_meta("sweep"):
+			(pivot.get_meta("sweep") as MeshInstance3D).visible = flying
 	for pivot: Node3D in root.get_meta("tail_rotors", []):
 		pivot.basis = Basis(tail_axis(pivot), angle * 2.0)
 	var pairs: Array = root.get_meta("tilt_rotors", [])

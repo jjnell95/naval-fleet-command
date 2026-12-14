@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Relief aircraft, December 2026
+
+- Add the C-141B Starlifter, C-130H Hercules, KC-10A Extender, [CH-46D Sea Knight](docs/2026-12-14-sea-knight.png) and HH-3F Pelican to custom 1990 missions. The two helicopters can pick up survivors as well as deliver supplies.
+- Fly the Coast Guard C-27J Spartan or the ski-equipped LC-130H in the modern airlift roster. The 3D view shows the skis lowering on approach.
+- Refit the engine mounts on transport jets so the pods meet the wings, including the inboard pair on the C-17A.
+
 ## Finding units in large fleets, December 2026
 
 - Press **Shift+F** to find a friendly unit by callsign, class or chart number. Filter by ship, submarine, flight, parked aircraft, shore unit or active rescue. Select every match together. The [Task Group](docs/2026-12-14-finder.png) pages through large selections in groups of twenty, with the finder always visible. The chart omits automatic previews for larger selections. **Details** still lists every unit.

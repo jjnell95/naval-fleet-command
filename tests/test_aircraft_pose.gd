@@ -123,7 +123,8 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther",
 			"usn_cmv22b", "usmc_mv22b", "usaf_cv22b", "usaf_hc130j", "uscg_hc144b",
-			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "usmc_kc130j"]:
+			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "usmc_kc130j",
+			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j"]:
 		var u := _aircraft(id)
 		var root: Node3D = _show(scene, u, 0.0).root
 		var legs: Array = root.get_meta("gear")
@@ -240,3 +241,35 @@ func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
 		_show(scene, u, 0.03)
 		assert_eq([main.transform, tail.transform], frozen, id)
 		scene.free()
+
+
+func test_sea_knight_has_two_opposed_sweeps_held_when_paused_and_hidden_when_parked() -> void:
+	var scene := _scene()
+	var u := _aircraft("cw90_ch46d")
+	var root: Node3D = _show(scene, u, .08).root
+	var rotors: Array = root.get_meta("rotors")
+	assert_eq(rotors.size(), 2)
+	if rotors.size() != 2:
+		scene.free()
+		return
+	var forward: Node3D = rotors[0] if rotors[0].position.x > rotors[1].position.x else rotors[1]
+	var aft: Node3D = rotors[1] if forward == rotors[0] else rotors[0]
+	assert_true(aft.position.y > forward.position.y and aft.position.x < 0 and forward.position.x > 0)
+	assert_true(not root.has_meta("rotor_disc"), "no phantom third disc")
+	assert_true(absf(aft.rotation.y) > .01)
+	assert_near(aft.rotation.y, -forward.rotation.y, .001)
+	for hub: Node3D in rotors:
+		var sweep: MeshInstance3D = hub.get_meta("sweep")
+		assert_true(sweep.visible and sweep.get_parent() == hub and sweep.scale.x > 2.7)
+		assert_near(sweep.position.x, 0.)
+	var phase := forward.rotation.y
+	scene.paused = true
+	_show(scene, u, .08)
+	assert_near(forward.rotation.y, phase)
+	var mark := WorldPresentation.own_entry(u)
+	mark["unit"] = null
+	mark["kind"] = "plotted"
+	scene.update(0.01, [mark], mark.key)
+	for hub: Node3D in rotors:
+		assert_true(not hub.get_meta("sweep").visible)
+	scene.free()
