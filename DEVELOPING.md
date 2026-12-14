@@ -155,6 +155,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fidelit
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/operational_fittings_playtest.gd -- --output-dir=res://work/ci-operational-fittings
 godot --path . --resolution 1600x1000 -- --aviation-smoke                                                               # air operations
 godot --path . --resolution 1600x900 -- --fleet-workshop-smoke --scenario-storage=res://work/ci-workshop-1600           # also at 1280x720
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --fleet-scale-only --seed=31 --scenario-storage=res://work/scale-missions --output-dir=res://work/fleet-scale --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --large-workshop-only --seed=31 --scenario-storage=res://work/ci-large-missions --output-dir=res://work/ci-large-workshop   # a 262-hull fleet: build, roster, save, play
 godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storage=res://work/ci-weapons-1600            # also at 1280x720
 ```
@@ -172,6 +173,8 @@ godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
 ```
+
+Append `--timings` to the `--fleet-scale-only` command to measure 200 individual simulation ticks after reloading the same fleet. The JSON report gives the median, 95th percentile and slowest tick in milliseconds, separately from save and load time. It excludes drawing. Compare the same seed, build type and machine.
 
 `tools/measure_sensor_cycle.gd` times the shipped sensor cycle against the original pair-by-pair passes in `tools/measure_sensor_cycle_reference.gd`, which `SensorManager` runs instead of its own while its development switch `reference_path` is on. `tests/test_sensor_cycle.gd` uses the same switch to check that both make the same reports in the same order. `tools/autosave_frames.gd` (with `tools/autosave_frames_run.gd`) forces an autosave on the command screen through `SaveGame.force_next_autosave` and prints the longest frame beside the longest without one; `--no-worker` writes it a stage a frame, as the browser build does. The sound mix has its own playback check, `tools/audio/audio_playtest.gd`, described with the audio build in `assets/audio/README.md`; `tools/web/audio_check.cjs` checks sound in the browser build.
 
@@ -202,6 +205,8 @@ A base with a loaded transport can be given `"airlift_to": "East Field"` to let 
 The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a positive whole `count` of crates and either a `faction` or the receiving hosts in `callsigns`. A task with `after` counts deliveries from unlock. The task uses the cumulative `cargo_received` at each base independently of the remaining `service_crates`. Both counters, the remaining cargo and the original destination ID survive a save.
 
 ## The dev harness
+
+For a chart regression pass, use [the earlier Classic frame](docs/2026-12-11-classic-command.png) to check the space available to each pane. [The current North Cape frame](docs/2026-12-14-command-chart.png) shows the distance rails, inset readout and ship profile. Check their clearance at both interface scales, then swap the chart and observer. The smaller chart should release the compass and keep its scale bar.
 
 To reach a tactical picture without playing to it, pass flags after a bare `--`. All of them are listed at the top of `scripts/core/dev_harness.gd`.
 

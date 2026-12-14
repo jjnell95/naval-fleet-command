@@ -71,12 +71,18 @@ static func layer_present_at(bottom_m: float) -> bool:
 
 # --- The floor under a unit ---------------------------------------------------------------
 
+## Whether a cache read would be a no-op. Also used to keep batch queries
+## from skipping a first write to the saved sample.
+static func sample_current(u: Unit) -> bool:
+	return u.bottom_generation == Bathymetry.generation and u.position.distance_squared_to(u.bottom_sampled_at) <= 0.25
+
+
 ## Water depth under a unit, cached until it has moved half a mile or the chart has changed.
 ## UNKNOWN (negative) when there is no chart. The screen reads with `peek`: a fresh sample when the
 ## cache is stale, without writing it, so what the commander looks at never changes the floor the
 ## simulation uses (the cache keeps the sample from the tick that took it) or a seeded replay.
 static func bottom_m(u: Unit, peek := false) -> float:
-	if u.bottom_generation != Bathymetry.generation or u.position.distance_squared_to(u.bottom_sampled_at) > 0.25:
+	if not sample_current(u):
 		if peek:
 			return Bathymetry.depth_at(u.position)
 		u.bottom_depth_m = Bathymetry.depth_at(u.position)

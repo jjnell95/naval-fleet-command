@@ -32,6 +32,8 @@ const int FITTING = 8;
 const int ORDNANCE = 9;
 const int GROUND = 10;
 const int CANOPY = 11;
+const int FIELD_LIGHT = 12;
+const int PAVEMENT = 13;
 const float SUN_RESPONSE = 0.78;
 const float SKY_AZIMUTH_CONTRAST = 0.42;
 
@@ -135,8 +137,21 @@ void fragment() {
 		float footprint = max(fwidth(paint_uv.x), fwidth(paint_uv.y));
 		float grain = (world_noise(paint_uv) - 0.5) * (1.0 - smoothstep(0.25, 0.85, footprint));
 		base *= 0.98 + 0.06 * grain;
+	} else if (finish == PAVEMENT) {
+		// Coarse patches of resurfacing and faint parallel tyre wear fade
+		// together when the camera pulls back to show the whole field.
+		vec2 strip = v_local.xz;
+		float resurfaced = world_noise(strip * vec2(0.004, 0.067));
+		float wear = world_noise(strip * vec2(0.012, 0.19));
+		float visible = 1.0 - smoothstep(1.0, 5.0, fwidth(strip.y));
+		base *= 0.82 + resurfaced * 0.31 + (wear - 0.5) * visible * 0.24;
 	} else if (finish == GROUND) {
-		base *= 0.8 + 0.4 * world_noise(v_local.xz * 0.05) * world_noise(v_local.xz * 0.6 + 5.0);
+		// Ground and the verge under it use the same texture scale, even on
+		// the long, narrow meshes that support runways. Filter distant grain.
+		vec2 soil = v_world.xz + world_origin_offset;
+		float broad = world_noise(soil * 0.007);
+		float grain = 1.0 - smoothstep(0.5, 8.0, length(fwidth(soil)));
+		base *= 0.78 + 0.32 * broad + grain * (world_noise(soil * 0.24) - 0.5) * 0.24;
 	}
 
 	// Where the hull meets the sea: wet and dark above it, foam lapping along it, spray at the bow.
@@ -159,7 +174,10 @@ void fragment() {
 
 	// The sun is the renderer's; a haze-grey deck in full sun burned out to white under it at the
 	// strength the sea and the land were tuned for, so the finishes take a little less of it.
-	ALBEDO = base * SUN_RESPONSE;
+	// Sunlit steel keeps a grey midtone distinct from white lettering.
+	// Ease off the direct term only. Shaded plates retain their sky fill.
+	float paint_sun = finish == PAINT && at_sea > 0.5 ? 0.79 : 1.0;
+	ALBEDO = base * SUN_RESPONSE * paint_sun;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 
@@ -211,6 +229,11 @@ void fragment() {
 	// paint and windows keep a little colour after the direct sun is gone.
 	float rim = pow(1.0 - ndv, 3.0) * (0.27 + 0.73 * sky_fill);
 	EMISSION += vec3(0.055, 0.084, 0.113) * rim * (0.64 + 0.36 * fill);
+	if (finish == FIELD_LIGHT) {
+		// The fixtures are part of the model and share a material by colour.
+		// Give their small silhouettes a luminous core as the sun goes down.
+		EMISSION += base * (1.4 - 1.24 * smoothstep(0.35, 0.91, world_daylight));
+	}
 	if (finish == GLASS && at_sea > 0.5) {
 		// A few warm cabin windows among cool reflections. Work in model
 		// space so the same windows stay lit while the ship turns and rolls.

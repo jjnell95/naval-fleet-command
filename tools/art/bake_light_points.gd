@@ -1,9 +1,10 @@
 extends SceneTree
-## Bake the four attachment points per ship or aircraft from the imported models.
+## Bake light attachments, authored waterlines and bow marking positions.
 ## After reimporting changed models, run godot --headless --script tools/art/bake_light_points.gd
 ## so first sight of a ship in a browser never has to read back and walk its vertex arrays.
 
 const OUTPUT := "res://scripts/ui/world_light_points.gd"
+const SIDECAR := "res://tools/art/render_manifest.json"
 
 
 func _initialize() -> void:
@@ -35,6 +36,29 @@ func _bake() -> void:
 			return
 		lines.append('\t"%s": [%s],' % [id, ", ".join(fields)])
 	lines.append("}")
+	var surfaces := surface_data()
+	if surfaces.is_empty():
+		push_error("Missing authored ship dimensions in " + SIDECAR)
+		quit(1)
+		return
+	lines.append("## Waterplane Y in the centred, normalised model.")
+	lines.append("const WATERLINES := {")
+	for id: String in surfaces:
+		lines.append('\t"%s": %.6f,' % [id, surfaces[id].waterline_y])
+	lines.append("}")
+	lines.append("## One point and outward normal on the port bow.")
+	lines.append("const BOW_MARKS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("bow_mark"):
+			var mark: Array = surfaces[id].bow_mark
+			lines.append('\t"%s": [Vector3(%.6f, %.6f, %.6f), Vector3(%.6f, %.6f, %.6f)],' % ([id] + mark[0] + mark[1]))
+	lines.append("}")
+	lines.append("## Flagstaff head on the upper yard.")
+	lines.append("const ENSIGNS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("ensign"):
+			lines.append('\t"%s": Vector3(%.6f, %.6f, %.6f),' % ([id] + surfaces[id].ensign))
+	lines.append("}")
 	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
 	if out == null:
 		push_error("Cannot open %s" % OUTPUT)
@@ -44,6 +68,18 @@ func _bake() -> void:
 	out.close()
 	print("Baked four lights on each of %d models." % ids.size())
 	quit()
+
+
+static func surface_data() -> Dictionary:
+	var sidecar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SIDECAR))
+	var out := {}
+	var ids := sidecar.keys()
+	ids.sort()
+	for id: String in ids:
+		var info: Dictionary = sidecar[id]
+		if info.get("domain", "") == "surface" and info.has("waterline_y"):
+			out[id] = info
+	return out
 
 
 static func measure_all(parent: Node3D) -> Dictionary:
