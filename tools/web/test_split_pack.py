@@ -54,6 +54,7 @@ class WebPacks(unittest.TestCase):
         self.assertEqual(group(".godot/imported/ship.glb-123.scn"), "models.pck")
         self.assertEqual(group(".godot/imported/ship_shade.png-123.ctex"), "models.pck")
         self.assertEqual(group("assets/observer/shade/ship_shade.png.import"), "index.pck")
+        self.assertEqual(group(".godot/imported/ship_deck_mask.png-123.ctex"), "models.pck")
         for kind in ["plan", "beauty", "thumb", "profile"]:
             self.assertEqual(group(f".godot/imported/ship_{kind}.png-123.ctex"), "portraits.pck")
 
