@@ -8,6 +8,7 @@ extends Node3D
 ## long white missile trails, black smoke over a burning ship) drawn with what a modern renderer
 ## can afford in the browser: shader sky, hand-lit sea, height-field land and pooled particles.
 
+const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
 const FlightDeck := preload("res://scripts/ui/world_carrier_deck.gd")
 const HullMarks := preload("res://scripts/ui/world_hull_marks.gd")
@@ -107,6 +108,7 @@ var _records: Dictionary = {}
 var _trails: Dictionary = {}  # key -> Array[Vector3] (nm x, nm y, sim time), oldest first
 var _models := WorldModels.new()
 var _flight_deck: FlightDeck
+var rescue: Rescue
 ## Asset availability is fixed during play. Missing missile models use a marker, and checking
 ## the resource filesystem again for every missile on every frame costs more than the lookup.
 var _model_exists: Dictionary = {}
@@ -213,6 +215,10 @@ func build() -> void:
 	_flight_deck.name = "FlightDeck"
 	_flight_deck.visible = false
 	add_child(_flight_deck)
+	rescue = Rescue.new()
+	rescue.name = "Rescue"
+	rescue.visible = false
+	add_child(rescue)
 	effects = WorldEffects.new()
 	add_child(effects)
 	_ring_mesh = WorldMeshes.ring()
@@ -485,12 +491,20 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	for key in _records.keys():
 		if not wanted.has(key):
 			_retire(key)
+	# Use this frame's own visible flights only. Reserve their landing
+	# circles before parking aircraft on the same moving deck.
+	var landings := _flight_deck.circles(airborne, _records)
+	var work := {}
 	for e: Dictionary in airborne:
-		_apply_entry(e, focus_key)
+		_apply_entry(e, focus_key, landings)
+		var service: Dictionary = _records[e.key].get("pickup", {})
+		if service.get("working", false) and (e.key == focus_key or "u:%d" % service.ship.id == focus_key):
+			work = service
+	rescue.update(work, lead_s, daylight * (1.0 - 0.5 * rain_intensity))
 	for key in _flagged.keys():
 		if not wanted.has(key):
 			_flagged.erase(key)
-	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit)
+	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit, landings)
 	effects.tick(delta)
 	_warm = true
 	_settling = false
@@ -506,6 +520,7 @@ func settle() -> void:
 func camera_moved() -> void:
 	if camera == null:
 		return
+	rescue.camera_moved(camera)
 	var eye := camera.global_position
 	_ocean.position = Vector3(eye.x, 0.0, eye.z)
 	_clouds.place(eye, origin_nm, weather_time)
@@ -583,7 +598,7 @@ static func surface_lift(model_id: String, height_units: float, scale: float) ->
 	return WorldPresentation.hull_lift_m(height_units, scale)
 
 
-func _apply_entry(e: Dictionary, focus_key: String) -> void:
+func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -> void:
 	var key: String = e["key"]
 	var model_id := _model_for(e)
 	var rec: Dictionary = _records.get(key, {})
@@ -676,8 +691,13 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 				pitch = deg_to_rad(38.0) * (1.0 if _ballistic_climbing(e) else -1.0)
 	root.position = base + Vector3(0.0, lift, 0.0)
 	root.rotation = Vector3(roll, yaw, pitch)
+	rec.erase("pickup")
 	if is_finite(landing_clearance):
-		AircraftPose.settle(unit, _records, root, landing_clearance)
+		AircraftPose.settle(unit, _records, root, landing_clearance, landings)
+		if unit.rescue_ship != null:
+			var service := Rescue.align(unit, root, _records, landings)
+			if not service.is_empty():
+				rec["pickup"] = service
 	if domain == "surface":
 		# The model is centred on all its visible parts. On carriers the
 		# landing area overhangs one side, so centre the hull itself on course.
@@ -1562,6 +1582,9 @@ func focus_frame(key: String) -> Dictionary:
 		frame["live"] = e.get("unit") != null
 		frame["detail"] = e["sublabel"]
 		if frame["live"] and key == dive.key:
+			frame["position"] = root.position
+			frame["hull_outline"] = LightPoints.DIVE_HULLS.get(rec.model_id, [])
+			frame["attitude"] = root.basis
 			var angle := root.rotation.z
 			if absf(angle) > 0.024:
 				frame["detail"] += "  ·  Descending" if angle < 0.0 else "  ·  Ascending"
@@ -1571,6 +1594,8 @@ func focus_frame(key: String) -> Dictionary:
 		if frame.get("live", false) and LightPoints.AIRFRAMES.has(rec.model_id):
 			frame["position"] = root.position
 			frame["airframe"] = LightPoints.AIRFRAMES[rec.model_id]
+			if rec.has("pickup"):
+				frame["pickup"] = rec.pickup
 			frame["attitude"] = root.basis
 	# A camera on a tiny airframe at deck level otherwise places its eye inside the host's hull.
 	# Use only our aircraft's own already-rendered home/recovery ship; plotted contacts never
@@ -1694,6 +1719,7 @@ func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0) -> 
 
 func reset() -> void:
 	_flight_deck.clear()
+	rescue.clear()
 	weather_time = 0.0
 	prop_phase = 0.0
 	_prop_seeded = false

@@ -53,7 +53,7 @@ const COMMAND_ORDERS := [Order.Type.MOVE, Order.Type.SET_COURSE, Order.Type.SET_
 	Order.Type.DEPLOY_SONOBUOY, Order.Type.FORM_UP, Order.Type.BREAK_FORMATION, Order.Type.DEPLOY_COUNTERMEASURES,
 	Order.Type.EVADE, Order.Type.RESUME_PLAN, Order.Type.PATROL, Order.Type.INVESTIGATE, Order.Type.ATTACK,
 	Order.Type.RETURN_TO_STATION, Order.Type.AIR_MISSION, Order.Type.GROUP_ATTACK, Order.Type.INTERCEPT,
-	Order.Type.DEPLOY_DIPPING_SONAR, Order.Type.ASW_SEARCH, Order.Type.AIRLIFT]
+	Order.Type.DEPLOY_DIPPING_SONAR, Order.Type.ASW_SEARCH, Order.Type.AIRLIFT, Order.Type.RESCUE]
 ## Screen discipline. A ship given a formation station on a guide is part of that guide's screen
 ## until the commander releases her (Break Formation or another assignment); while she is more
 ## than SCREEN_TOLERANCE_NM from her station the screen has a hole in it. The share of the

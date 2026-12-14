@@ -9,6 +9,7 @@ const PLATES := {
 	"fra_lhd_mistral": [6.1, 312, 13.0, 0.71],
 	"usn_sub_ohio": [2.0, 47, 6.0, 0.92],
 	"usn_esb_puller": [7.1, 323, 12.0, 0.72],
+	"uscg_wmsl_legend": [7.8, 326, 11.0, 0.74],
 	"cw90_perry": [9.3, 51, 4.2, 0.72],
 	"cw90_los_angeles": [0.0, 42, 9.0, 0.94],
 	"cw90_nimitz": [8.9, 316, 11.0, 0.76],

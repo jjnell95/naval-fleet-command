@@ -1,0 +1,1081 @@
+{
+  "id": "lifeline_03_squall",
+  "name": "AFTER THE SQUALL",
+  "description": "Three crews west of Guam are taking part in a dusk evacuation exercise. Pecos has six people waiting and Alan Shepard has eight. A further four will call from a fast transport. Send Mercy to South Roads. Red is running a separate supply relay east of the islands.",
+  "start_time_utc": "2027-09-18T07:52:00",
+  "player_faction": "BLUE",
+  "map": {
+    "center_nm": [
+      -5.1,
+      -0.5
+    ],
+    "extent_nm": 151,
+    "anchor_lat": 14.3,
+    "anchor_lon": 145.3,
+    "anchor_note": "World coordinates are nautical miles about this point; one minute of latitude is one mile and longitude is scaled by the cosine of the anchor latitude.",
+    "labels": [
+      {
+        "text": "SEA OF JAPAN",
+        "position_nm": [
+          -627.9222,
+          1542.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "EAST CHINA SEA",
+        "position_nm": [
+          -1180.2612,
+          852.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "PHILIPPINE SEA",
+        "position_nm": [
+          -1005.8383,
+          342.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SOUTH CHINA SEA",
+        "position_nm": [
+          -1790.7411,
+          -18.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "TAIWAN STRAIT",
+        "position_nm": [
+          -1505.8504,
+          612.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "BASHI CHANNEL",
+        "position_nm": [
+          -1395.3827,
+          420.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "LUZON STRAIT",
+        "position_nm": [
+          -1377.9404,
+          360.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "TSUSHIMA STRAIT",
+        "position_nm": [
+          -924.441,
+          1200.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "LA PÉROUSE STRAIT",
+        "position_nm": [
+          -191.8651,
+          1896.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "YELLOW SEA",
+        "position_nm": [
+          -1296.543,
+          1272.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "OKINAWA TROUGH",
+        "position_nm": [
+          -1122.1202,
+          732.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "MIYAKO STRAIT",
+        "position_nm": [
+          -1122.1202,
+          660.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SULU SEA",
+        "position_nm": [
+          -1441.8954,
+          -348.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SPRATLY ISLANDS",
+        "position_nm": [
+          -1790.7411,
+          -282.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "PARACEL ISLANDS",
+        "position_nm": [
+          -1936.0934,
+          132.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "GULF OF TONKIN",
+        "position_nm": [
+          -2197.7277,
+          312.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "JAPAN",
+        "position_nm": [
+          -424.4289,
+          1332.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HOKKAIDO",
+        "position_nm": [
+          -133.7242,
+          1752.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HONSHU",
+        "position_nm": [
+          -337.2175,
+          1392.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "KYUSHU",
+        "position_nm": [
+          -831.4155,
+          1098.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "KOREA",
+        "position_nm": [
+          -1011.6524,
+          1344.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "SAKHALIN",
+        "position_nm": [
+          -133.7242,
+          2172.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "PRIMORYE",
+        "position_nm": [
+          -627.9222,
+          1830.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "TAIWAN",
+        "position_nm": [
+          -1412.8249,
+          564.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "LUZON",
+        "position_nm": [
+          -1401.1967,
+          132.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "PALAWAN",
+        "position_nm": [
+          -1546.5491,
+          -270.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HAINAN",
+        "position_nm": [
+          -2069.8176,
+          294.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "FUJIAN",
+        "position_nm": [
+          -1587.2478,
+          714.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "GUANGDONG",
+        "position_nm": [
+          -1848.882,
+          552.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "OKINAWA",
+        "position_nm": [
+          -1005.8383,
+          732.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "MINDORO",
+        "position_nm": [
+          -1407.0108,
+          -84.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "VIETNAM",
+        "position_nm": [
+          -2168.6572,
+          72.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "BORNEO",
+        "position_nm": [
+          -1819.8115,
+          -678.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "GUAM",
+        "position_nm": [
+          -29.0705,
+          -51.0
+        ],
+        "kind": "land"
+      }
+    ],
+    "chart_region": "west_pacific",
+    "charted_nm": [
+      -180.6,
+      -176.0,
+      170.4,
+      175.0
+    ],
+    "chart_note": "Natural Earth 1:10m land and bathymetry · local projection · not for navigation",
+    "projection": "local_equirectangular"
+  },
+  "environment": {
+    "sea_state": 4,
+    "wind_kn": 22,
+    "visibility_nm": 8,
+    "layer_depth_m": 0,
+    "layer_strength": 0.0,
+    "cz_range_nm": 0,
+    "rain_intensity": 0.38
+  },
+  "terrain": {
+    "land": [
+      {
+        "id": "ne_0000",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -31.3902,
+            -60.8621
+          ],
+          [
+            -32.8144,
+            -63.0497
+          ],
+          [
+            -33.8364,
+            -63.4891
+          ],
+          [
+            -35.0288,
+            -63.538
+          ],
+          [
+            -36.0081,
+            -63.1937
+          ],
+          [
+            -37.5838,
+            -60.7792
+          ],
+          [
+            -38.1231,
+            -58.1034
+          ],
+          [
+            -39.1688,
+            -57.2782
+          ],
+          [
+            -38.1941,
+            -56.0575
+          ],
+          [
+            -37.9386,
+            -54.2264
+          ],
+          [
+            -38.6768,
+            -52.5883
+          ],
+          [
+            -39.2918,
+            -52.1268
+          ],
+          [
+            -38.5774,
+            -51.4139
+          ],
+          [
+            -38.336,
+            -51.7313
+          ],
+          [
+            -37.5317,
+            -51.6508
+          ],
+          [
+            -30.0322,
+            -46.9999
+          ],
+          [
+            -28.4188,
+            -44.783
+          ],
+          [
+            -26.8243,
+            -40.0345
+          ],
+          [
+            -25.1919,
+            -38.8187
+          ],
+          [
+            -24.3828,
+            -38.7528
+          ],
+          [
+            -23.4507,
+            -40.9208
+          ],
+          [
+            -22.424,
+            -41.6752
+          ],
+          [
+            -20.238,
+            -42.0853
+          ],
+          [
+            -20.2238,
+            -42.7885
+          ],
+          [
+            -22.8498,
+            -46.9999
+          ],
+          [
+            -24.8938,
+            -48.8895
+          ],
+          [
+            -28.5891,
+            -51.2528
+          ],
+          [
+            -30.0322,
+            -52.7713
+          ],
+          [
+            -30.8508,
+            -55.2518
+          ]
+        ]
+      },
+      {
+        "id": "ne_0001",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -5.2343,
+            -11.3602
+          ],
+          [
+            -7.4629,
+            -10.43
+          ],
+          [
+            -10.1031,
+            -10.6058
+          ],
+          [
+            -10.5053,
+            -10.225
+          ],
+          [
+            -9.8429,
+            -9.1849
+          ],
+          [
+            -8.3004,
+            -8.1742
+          ],
+          [
+            -2.7645,
+            -5.9769
+          ],
+          [
+            -1.1652,
+            -5.8328
+          ],
+          [
+            -0.5501,
+            -7.117
+          ],
+          [
+            -1.0422,
+            -8.3377
+          ],
+          [
+            -2.9159,
+            -8.9969
+          ],
+          [
+            -4.1271,
+            -10.8036
+          ]
+        ]
+      },
+      {
+        "id": "ne_0002",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            17.3208,
+            40.1193
+          ],
+          [
+            16.2705,
+            41.9162
+          ],
+          [
+            16.19,
+            43.049
+          ],
+          [
+            18.0874,
+            46.0079
+          ],
+          [
+            19.3648,
+            46.9259
+          ],
+          [
+            20.1929,
+            46.3253
+          ],
+          [
+            20.5004,
+            45.5563
+          ],
+          [
+            20.1929,
+            43.049
+          ],
+          [
+            21.3852,
+            40.964
+          ],
+          [
+            21.0114,
+            39.4186
+          ],
+          [
+            20.103,
+            37.7853
+          ],
+          [
+            18.9437,
+            36.9161
+          ],
+          [
+            17.8176,
+            37.6876
+          ]
+        ]
+      },
+      {
+        "id": "ne_0003",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            27.5362,
+            51.2765
+          ],
+          [
+            26.5804,
+            51.65
+          ],
+          [
+            25.5111,
+            50.1998
+          ],
+          [
+            25.5489,
+            49.3624
+          ],
+          [
+            26.3155,
+            47.7609
+          ],
+          [
+            24.2052,
+            48.3371
+          ],
+          [
+            22.4166,
+            48.149
+          ],
+          [
+            22.3173,
+            49.8776
+          ],
+          [
+            23.0128,
+            52.0968
+          ],
+          [
+            23.1548,
+            54.1915
+          ],
+          [
+            23.5948,
+            54.7409
+          ],
+          [
+            25.0001,
+            55.3732
+          ],
+          [
+            25.355,
+            56.6036
+          ],
+          [
+            29.1354,
+            58.3297
+          ],
+          [
+            30.0344,
+            58.2101
+          ],
+          [
+            30.4508,
+            57.7438
+          ],
+          [
+            28.6481,
+            55.9347
+          ],
+          [
+            27.6687,
+            53.3713
+          ],
+          [
+            28.1702,
+            52.0968
+          ]
+        ]
+      },
+      {
+        "id": "ne_0004",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            19.6345,
+            124.797
+          ],
+          [
+            23.1359,
+            124.4235
+          ],
+          [
+            23.8077,
+            124.0499
+          ],
+          [
+            24.2809,
+            123.1564
+          ],
+          [
+            23.9071,
+            122.6974
+          ],
+          [
+            21.4609,
+            122.3507
+          ],
+          [
+            19.9894,
+            122.6779
+          ],
+          [
+            19.4074,
+            123.193
+          ],
+          [
+            19.1519,
+            124.421
+          ]
+        ]
+      },
+      {
+        "id": "ne_0005",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            28.4446,
+            142.5289
+          ],
+          [
+            27.2712,
+            143.6862
+          ],
+          [
+            28.2506,
+            144.006
+          ],
+          [
+            29.3341,
+            143.5837
+          ]
+        ]
+      }
+    ],
+    "source": "Natural Earth 1:10m land 5.1.1; public domain",
+    "generalization_nm": 0.2
+  },
+  "units": [
+    {
+      "platform": "uscg_wmsl_legend",
+      "callsign": "USCGC Bertholf",
+      "faction": "BLUE",
+      "position_nm": [
+        -54,
+        -19
+      ],
+      "heading_deg": 22,
+      "speed_kn": 10,
+      "rescue_from": "USNS Pecos",
+      "air_wing": [
+        {
+          "platform": "uscg_mh60t",
+          "callsign": "Jayhawk",
+          "count": 1
+        },
+        {
+          "platform": "uscg_mh65e",
+          "callsign": "Dolphin",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "platform": "usn_lhd_wasp",
+      "callsign": "USS Wasp",
+      "faction": "BLUE",
+      "position_nm": [
+        -39,
+        4
+      ],
+      "heading_deg": 340,
+      "speed_kn": 9,
+      "rescue_from": "USNS Alan Shepard",
+      "air_wing": [
+        {
+          "platform": "usmc_ch53k",
+          "callsign": "King Stallion",
+          "count": 1
+        },
+        {
+          "platform": "usmc_mv22b",
+          "callsign": "Osprey",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "platform": "shore_air_station",
+      "callsign": "Andersen Air Force Base",
+      "faction": "BLUE",
+      "position_nm": [
+        -21.5121,
+        -42.96
+      ],
+      "heading_deg": 0,
+      "speed_kn": 0,
+      "rescue_from": "USNS Choctaw County",
+      "air_wing": [
+        {
+          "platform": "usaf_hh60w",
+          "callsign": "Jolly",
+          "count": 2
+        },
+        {
+          "platform": "usaf_cv22b",
+          "callsign": "Air Force",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "platform": "usns_ah_mercy",
+      "callsign": "USNS Mercy",
+      "faction": "BLUE",
+      "position_nm": [
+        -40,
+        -24
+      ],
+      "heading_deg": 4,
+      "speed_kn": 8,
+      "air_wing": []
+    },
+    {
+      "platform": "usns_tao_kaiser",
+      "callsign": "USNS Pecos",
+      "faction": "BLUE",
+      "position_nm": [
+        -47,
+        -7
+      ],
+      "heading_deg": 285,
+      "speed_kn": 9,
+      "awaiting_rescue": 6,
+      "air_wing": []
+    },
+    {
+      "platform": "usns_take_lewis_clark",
+      "callsign": "USNS Alan Shepard",
+      "faction": "BLUE",
+      "position_nm": [
+        -20,
+        16
+      ],
+      "heading_deg": 5,
+      "speed_kn": 8,
+      "awaiting_rescue": 8,
+      "air_wing": []
+    },
+    {
+      "platform": "usn_esb_puller",
+      "callsign": "USS Lewis B. Puller",
+      "faction": "BLUE",
+      "position_nm": [
+        -33,
+        -1
+      ],
+      "heading_deg": 275,
+      "speed_kn": 9,
+      "air_wing": [
+        {
+          "platform": "usn_cmv22b",
+          "callsign": "Navy",
+          "count": 1,
+          "ready_after_s": 360
+        }
+      ]
+    },
+    {
+      "platform": "shore_air_station",
+      "callsign": "Tinian International Airport",
+      "faction": "RED",
+      "position_nm": [
+        18.547,
+        41.94
+      ],
+      "heading_deg": 0,
+      "speed_kn": 0,
+      "airlift_to": "USNS Fall River",
+      "air_wing": [
+        {
+          "platform": "usn_cmv22b",
+          "callsign": "Red Lift",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "platform": "usns_epf_spearhead",
+      "callsign": "USNS Fall River",
+      "faction": "RED",
+      "position_nm": [
+        43.6057,
+        -15.0
+      ],
+      "heading_deg": 0,
+      "speed_kn": 28,
+      "patrol_nm": [
+        [
+          43.7,
+          21.8
+        ]
+      ],
+      "air_wing": [],
+      "ai_posture": "breakout",
+      "roe": "hold"
+    }
+  ],
+  "order": 33,
+  "neutral_factions": [
+    "NEUTRAL"
+  ],
+  "seed": 9023,
+  "theatre": "Mariana Islands",
+  "year": 2027,
+  "difficulty": "Advanced",
+  "duration_minutes": 18,
+  "role": "Rescue coordinator",
+  "learning": "Coordinate ship and shore crews, stagger pickups from moving ships and bring the hospital ship to the rendezvous.",
+  "commander_intent": "Land all eighteen people safely and bring Mercy to South Roads. Finish before Red or the one-hour limit.",
+  "first_orders": [
+    "Plot Mercy to South Roads. Check the time to arrival and increase speed if needed.",
+    "Open F3 and choose Rescue. Send Bertholf’s two helicopters to Pecos. Send Wasp’s CH-53K to Alan Shepard.",
+    "Keep a helicopter at Andersen for the late call. The pickups count only when the people land safely."
+  ],
+  "setting_note": "A fictional joint exercise on the Marianas chart. Both teams fly unarmed. Ship assignments, aircraft complements and transfer times are game estimates.",
+  "forces": "USCGC Bertholf with a Jayhawk and a Dolphin, USS Wasp with Marine Corps aircraft, USNS Mercy and the Air Force rescue detachment at Andersen. Red flies a separate supply route.",
+  "events": [
+    {
+      "id": "opening_courses",
+      "at_s": 0,
+      "ai": [
+        {
+          "units": [
+            "USNS Mercy"
+          ],
+          "patrol_nm": [
+            [
+              -37,
+              -14
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ferry_call",
+      "at_s_window": [
+        265,
+        450
+      ],
+      "reinforcements": [
+        {
+          "platform": "usns_epf_spearhead",
+          "callsign": "USNS Choctaw County",
+          "faction": "BLUE",
+          "position_nm": [
+            -42,
+            -36
+          ],
+          "heading_deg": 325,
+          "speed_kn": 12,
+          "awaiting_rescue": 4,
+          "air_wing": []
+        }
+      ],
+      "message": "Choctaw County has checked in west of Guam. Four people need a flight. Send an HH-60W from Andersen in F3."
+    },
+    {
+      "id": "first_group",
+      "when": {
+        "type": "people_rescued",
+        "faction": "BLUE",
+        "count": 1
+      },
+      "message": "The first group is safe. Check F1 for each crew’s progress and F3 for people still waiting."
+    },
+    {
+      "id": "all_safe",
+      "after": [
+        "oiler",
+        "stores",
+        "transport"
+      ],
+      "message": "All eighteen people landed safely. Check Mercy at South Roads."
+    },
+    {
+      "id": "race_report",
+      "when": {
+        "type": "reach_area",
+        "callsigns": [
+          "USNS Fall River"
+        ],
+        "center_nm": [
+          43.7,
+          21.8
+        ],
+        "radius_nm": 15,
+        "count": 1
+      },
+      "message": "Race control reports that Red has 15 miles to go. Check F1 for your remaining tasks."
+    },
+    {
+      "id": "last_call",
+      "at_s": 3300,
+      "message": "Race control closes the course in five minutes."
+    }
+  ],
+  "collection": "operations",
+  "victory_mode": "all",
+  "pace_par_s": 2250,
+  "force_note": "A fictional joint exercise on the Marianas chart. Both teams fly unarmed. Ship assignments, aircraft complements and transfer times are game estimates.",
+  "operation_plan": [
+    {
+      "title": "01 / Send the first crews",
+      "task": "In F3 choose Rescue. Pecos needs both helicopters from Bertholf. Wasp’s King Stallion can take all eight people from Alan Shepard."
+    },
+    {
+      "title": "02 / Answer the late call",
+      "task": "Choose Andersen when Choctaw County calls. Send a rescue aircraft for four. Follow a flight in F3 to watch its pickup and landing."
+    },
+    {
+      "title": "03 / Meet Mercy",
+      "task": "Plot Mercy to South Roads. Finish in 37 min 30 s for full pace credit. Red can finish before the one-hour limit."
+    }
+  ],
+  "ai_plans": [
+    {
+      "id": "red_relay",
+      "faction": "RED",
+      "kind": "protect_breakout",
+      "protect": [
+        "USNS Fall River"
+      ]
+    }
+  ],
+  "objectives": {
+    "text": "Eighteen people landed safely and Mercy made South Roads.",
+    "victory": [
+      {
+        "id": "oiler",
+        "type": "people_rescued",
+        "callsigns": [
+          "USNS Pecos"
+        ],
+        "count": 6,
+        "text": "Land 6 people from USNS Pecos safely"
+      },
+      {
+        "id": "stores",
+        "type": "people_rescued",
+        "callsigns": [
+          "USNS Alan Shepard"
+        ],
+        "count": 8,
+        "text": "Land 8 people from USNS Alan Shepard safely"
+      },
+      {
+        "id": "transport",
+        "type": "people_rescued",
+        "callsigns": [
+          "USNS Choctaw County"
+        ],
+        "count": 4,
+        "text": "Land 4 people from USNS Choctaw County safely"
+      },
+      {
+        "type": "reach_area",
+        "callsigns": [
+          "USNS Mercy"
+        ],
+        "center_nm": [
+          -37,
+          -14
+        ],
+        "radius_nm": 1.7,
+        "count": 1,
+        "id": "roads",
+        "chart_label": "South Roads",
+        "text": "Bring USNS Mercy to South Roads"
+      }
+    ],
+    "loss": [
+      {
+        "id": "red_finishes",
+        "type": "all",
+        "of": [
+          {
+            "type": "reach_area",
+            "callsigns": [
+              "USNS Fall River"
+            ],
+            "center_nm": [
+              43.7,
+              21.8
+            ],
+            "radius_nm": 1.5,
+            "count": 1
+          },
+          {
+            "type": "supplies_delivered",
+            "callsigns": [
+              "USNS Fall River"
+            ],
+            "count": 2
+          }
+        ],
+        "text": "Red delivered its load and crossed the finish first."
+      },
+      {
+        "id": "deadline",
+        "type": "time_elapsed",
+        "seconds": 3600,
+        "text": "The course closed before the relay was complete."
+      }
+    ]
+  },
+  "operation_revision": 30
+}

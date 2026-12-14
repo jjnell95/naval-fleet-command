@@ -10,7 +10,7 @@ extends RefCounted
 ## whether a ship has been hit or is radiating, and any or all of several. The referee evaluates
 ## them at truth; what an event then does with the answer is what has to respect the fog.
 
-enum Kind { FORCE_DESTROYED, UNIT_LOST, ALL_UNITS_LOST, REACH_AREA, TIME_ELAPSED, UNKNOWN, AIRCRAFT_RECOVERED, HOLD_AREA, TRACK_HELD, AIRCRAFT_READY, UNIT_DAMAGED, EMITTING, ANY, ALL, TRAINING_TASK, SUPPLIES_DELIVERED }
+enum Kind { FORCE_DESTROYED, UNIT_LOST, ALL_UNITS_LOST, REACH_AREA, TIME_ELAPSED, UNKNOWN, AIRCRAFT_RECOVERED, HOLD_AREA, TRACK_HELD, AIRCRAFT_READY, UNIT_DAMAGED, EMITTING, ANY, ALL, TRAINING_TASK, SUPPLIES_DELIVERED, PEOPLE_RESCUED }
 
 const KIND_NAMES := {
 	"force_destroyed": Kind.FORCE_DESTROYED,
@@ -28,6 +28,7 @@ const KIND_NAMES := {
 	"all": Kind.ALL,
 	"training_task": Kind.TRAINING_TASK,
 	"supplies_delivered": Kind.SUPPLIES_DELIVERED,
+	"people_rescued": Kind.PEOPLE_RESCUED,
 }
 ## How well a side's plot must know a contact for TRACK_HELD: Track.Classification by name.
 const CLASSIFICATION_NAMES := {"UNKNOWN": 0, "SURFACE": 1, "CLASS_KNOWN": 2, "IDENTIFIED": 3}
@@ -162,6 +163,12 @@ static func problem(d: Variant) -> String:
 	var station_error := station_problem(d)
 	if station_error != "":
 		return station_error
+	if kind == Kind.PEOPLE_RESCUED:
+		var people := float(d.get("count", 1))
+		if people < 1 or floorf(people) != people:
+			return "Rescues need a positive whole number of people"
+		if d.get("callsigns", []).is_empty() and str(d.get("faction", "")).is_empty():
+			return "Rescues need a ship or faction"
 	if kind == Kind.SUPPLIES_DELIVERED:
 		var crates := float(d.get("count", 1))
 		if crates < 1 or floorf(crates) != crates:
@@ -296,8 +303,8 @@ func _test(um: UnitManager, now: float, tm: TrackManager = null) -> bool:
 			return now >= deadline()
 		Kind.HOLD_AREA:
 			return _hold_area(um, now)
-		Kind.SUPPLIES_DELIVERED:
-			return _supplies_count(um) >= maxi(count, 1)
+		Kind.SUPPLIES_DELIVERED, Kind.PEOPLE_RESCUED:
+			return _transport_count(um) >= maxi(count, 1)
 		Kind.AIRCRAFT_RECOVERED:
 			return _recovered_count(um) >= maxi(count, 1)
 		Kind.TRACK_HELD:
@@ -454,7 +461,9 @@ func progress(um: UnitManager, now: float) -> String:
 				return "awaiting hostile surface contact"
 			return "%s left" % Geo.format_duration(maxf(deadline() - now, 0.0)).trim_prefix("D+0 ")
 		Kind.SUPPLIES_DELIVERED:
-			return "%d / %d crates delivered" % [_supplies_count(um), maxi(count, 1)]
+			return "%d / %d crates delivered" % [_transport_count(um), maxi(count, 1)]
+		Kind.PEOPLE_RESCUED:
+			return "%d / %d landed safely" % [_transport_count(um), maxi(count, 1)]
 		Kind.AIRCRAFT_RECOVERED:
 			return "%d / %d aircraft recovered" % [_recovered_count(um), maxi(count, 1)]
 		Kind.HOLD_AREA:
@@ -478,10 +487,11 @@ func progress(um: UnitManager, now: float) -> String:
 ## The manager calls it on the tick `unlocked` goes from false to true.
 func note_unlocked(um: UnitManager) -> void:
 	recovery_baseline = {}
-	if kind == Kind.SUPPLIES_DELIVERED:
-		for base in um.units:
-			if base.cargo_received > 0:
-				recovery_baseline[base.callsign] = base.cargo_received
+	if kind in [Kind.SUPPLIES_DELIVERED, Kind.PEOPLE_RESCUED]:
+		for u in um.units:
+			var landed := _total_landed(u)
+			if landed > 0:
+				recovery_baseline[u.callsign] = landed
 		return
 	if kind != Kind.AIRCRAFT_RECOVERED:
 		return
@@ -490,16 +500,19 @@ func note_unlocked(um: UnitManager) -> void:
 			recovery_baseline[a.callsign] = _landings(a)
 
 
-## Deliveries are historical, even if supplies have since been used or the
-## receiving deck was lost. Count each base once, including in a named group.
-func _supplies_count(um: UnitManager) -> int:
-	var crates := 0
-	for base in um.units:
-		if base.cargo_received <= 0:
-			continue
-		if (callsigns.is_empty() and base.faction == faction) or callsigns.has(base.callsign):
-			crates += maxi(0, base.cargo_received - int(recovery_baseline.get(base.callsign, 0)))
-	return crates
+## Both counts are historical. A rescue is credited to the ship people
+## left. Cargo is credited to the base that took delivery.
+func _total_landed(u: Unit) -> int:
+	return u.people_rescued if kind == Kind.PEOPLE_RESCUED else u.cargo_received
+
+
+func _transport_count(um: UnitManager) -> int:
+	var total := 0
+	for u in um.units:
+		var landed := _total_landed(u)
+		if landed > 0 and ((callsigns.is_empty() and u.faction == faction) or callsigns.has(u.callsign)):
+			total += maxi(0, landed - int(recovery_baseline.get(u.callsign, 0)))
+	return total
 
 
 func _recovered_count(um: UnitManager) -> int:

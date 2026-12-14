@@ -1,24 +1,32 @@
 class_name UnitPanel
 extends PanelContainer
-## Left panel: details of the selected unit(s), and the event log underneath. Refreshed from
-## ground truth for player-owned units (the player has perfect knowledge of their own ships).
+## The task group board. Keep the finder and unit details side by side, with
+## independent scrolling, even when the chart only has a few rows to spare.
 
 signal inspect_requested(platform_id: String)
 
 const MAX_EVENTS := 60
+const DETAILS_PER_PAGE := FleetOverview.DETAIL_LIMIT
 
 var _header: Label
 var _subtitle: Label
 var _bars: ReadinessBars
 var _body: RichTextLabel
 var _log: RichTextLabel
-var _log_header: Label
 var _units: Array = []
 var _events: PackedStringArray = []
 var _accum := 0.0
 var roster: FleetRoster
 var _roster_search: LineEdit
+var _scope: OptionButton
+var _profile: VBoxContainer
 var _portrait: PlatformPortrait
+var _tabs: TabContainer
+var _page := 0
+var _pages: HBoxContainer
+var _range_label: Label
+var _previous: Button
+var _next: Button
 
 
 func _ready() -> void:
@@ -27,38 +35,117 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	add_child(v)
+	roster = FleetRoster.new()
+	v.add_child(_finder())
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 10)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(columns)
+	roster.custom_minimum_size.y = 134
+	roster.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	roster.size_flags_stretch_ratio = 0.59
+	columns.add_child(roster)
+	var info := VBoxContainer.new()
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	columns.add_child(info)
+	info.add_child(_detail_header())
+	_subtitle = Label.new()
+	_subtitle.theme_type_variation = "DimLabel"
+	_subtitle.clip_text = true
+	info.add_child(_subtitle)
+	var reports := HBoxContainer.new()
+	reports.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	info.add_child(reports)
+	_profile = _recognition()
+	_profile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_profile.size_flags_stretch_ratio = 0.65
+	reports.add_child(_profile)
+	_tabs = _reports()
+	_tabs.tab_changed.connect(func(index: int) -> void:
+		_pages.visible = index == 0 and _units.size() > DETAILS_PER_PAGE)
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reports.add_child(_tabs)
+	_bars.set_process(false)  # Refreshed with the selection after all controls have entered the tree.
+	visibility_changed.connect(_sync_visibility)
+	_sync_visibility()
+
+
+func _finder() -> HBoxContainer:
 	var heading := HBoxContainer.new()
-	v.add_child(heading)
 	var hl := Label.new()
-	hl.text = "TASK GROUP"
+	hl.text = "FIND  Shift+F"
 	hl.tooltip_text = "Select a friendly platform to command it."
 	hl.mouse_filter = Control.MOUSE_FILTER_PASS
 	hl.theme_type_variation = "HeaderLabel"
 	heading.add_child(hl)
-	roster = FleetRoster.new()
 	_roster_search = LineEdit.new()
 	_roster_search.name = "FleetSearch"
-	_roster_search.placeholder_text = "Find by callsign or class"
-	_roster_search.tooltip_text = "Filter friendly ships and aircraft. Enter selects an exact callsign or a single match."
+	_roster_search.placeholder_text = "Callsign, class or #0001"
+	_roster_search.tooltip_text = "Type a callsign, class or # plus a chart number. Enter selects an exact callsign or single match. Press Enter again to center."
 	_roster_search.clear_button_enabled = true
 	_roster_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_roster_search.text_changed.connect(roster.filter_by)
 	_roster_search.text_submitted.connect(roster.focus_results)
 	heading.add_child(_roster_search)
-	roster.custom_minimum_size.y = 124
-	v.add_child(roster)
+	_scope = OptionButton.new()
+	_scope.name = "FleetScope"
+	for title: String in FleetRoster.SCOPES:
+		_scope.add_item(title)
+	_scope.tooltip_text = "Narrow the list. Rescue includes ships awaiting help and aircraft assigned to pickups."
+	_scope.item_selected.connect(roster.set_scope)
+	heading.add_child(_scope)
+	var count := Label.new()
+	count.name = "FleetCount"
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	count.tooltip_text = "Matches / friendly platforms"
+	count.mouse_filter = Control.MOUSE_FILTER_PASS
+	count.custom_minimum_size.x = 108
+	heading.add_child(count)
+	var select := Button.new()
+	select.name = "SelectListed"
+	select.text = "Select listed"
+	select.tooltip_text = "Replace your selection with these matches. Ctrl+1 to Ctrl+9 saves the selection."
+	select.pressed.connect(roster.select_listed)
+	heading.add_child(select)
+	roster.count_changed.connect(func(shown: int, total: int) -> void:
+		count.text = "%d / %d" % [shown, total]
+		select.disabled = shown == 0)
+	select.disabled = true
+	return heading
+
+
+func _detail_header() -> HBoxContainer:
+	var detail := HBoxContainer.new()
 	_header = Label.new()
 	_header.text = "—"
 	_header.theme_type_variation = "TitleLabel"
 	_header.clip_text = true
-	v.add_child(_header)
-	_subtitle = Label.new()
-	_subtitle.theme_type_variation = "DimLabel"
-	_subtitle.clip_text = true
-	v.add_child(_subtitle)
+	_header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail.add_child(_header)
+	_pages = HBoxContainer.new()
+	detail.add_child(_pages)
+	_previous = Button.new()
+	_previous.text = "Previous"
+	_previous.pressed.connect(_page_by.bind(-1))
+	_pages.add_child(_previous)
+	_range_label = Label.new()
+	_range_label.custom_minimum_size.x = 140
+	_range_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_pages.add_child(_range_label)
+	_next = Button.new()
+	_next.text = "Next"
+	_next.pressed.connect(_page_by.bind(1))
+	_pages.add_child(_next)
+	_pages.hide()
+	return detail
+
+
+func _recognition() -> VBoxContainer:
+	var profile := VBoxContainer.new()
 	_portrait = PlatformPortrait.new()
-	_portrait.custom_minimum_size.y = 108
-	v.add_child(_portrait)
+	_portrait.custom_minimum_size.y = 76
+	_portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	profile.add_child(_portrait)
 	var inspect := Button.new()
 	inspect.text = "INSPECT IN 3D"
 	inspect.tooltip_text = "Open this class in the fleet recognition library"
@@ -69,14 +156,12 @@ func _ready() -> void:
 	inspect.pressed.connect(func() -> void:
 		if not _units.is_empty():
 			inspect_requested.emit(_units[0].spec.id))
-	v.add_child(inspect)
-	_bars = ReadinessBars.new()
-	_bars.custom_minimum_size.y = 0
-	v.add_child(_bars)
-	_bars.set_process(false) # Refresh the bars with the other readiness details.
+	profile.add_child(inspect)
+	return profile
+
+
+func _reports() -> TabContainer:
 	var tabs := TabContainer.new()
-	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(tabs)
 	_body = RichTextLabel.new()
 	_body.name = "PLATFORM"
 	_body.bbcode_enabled = true
@@ -86,11 +171,6 @@ func _ready() -> void:
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body.size_flags_stretch_ratio = 1.6
 	tabs.add_child(_body)
-	_log_header = Label.new()
-	_log_header.text = "EVENT LOG"
-	_log_header.theme_type_variation = "HeaderLabel"
-	_log_header.hide()
-	v.add_child(_log_header)
 	_log = RichTextLabel.new()
 	_log.name = "EVENT LOG"
 	_log.bbcode_enabled = true
@@ -99,12 +179,18 @@ func _ready() -> void:
 	_log.scroll_following = true
 	_log.selection_enabled = false
 	_log.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_log.custom_minimum_size.y = 120
+	_log.custom_minimum_size.y = 68
 	_log.add_theme_font_size_override("normal_font_size", 11)
 	tabs.add_child(_log)
 	_log.visibility_changed.connect(_refresh_log)
-	visibility_changed.connect(_sync_visibility)
-	_sync_visibility()
+	var readiness := ScrollContainer.new()
+	readiness.name = "READINESS"
+	readiness.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	tabs.add_child(readiness)
+	_bars = ReadinessBars.new()
+	_bars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	readiness.add_child(_bars)
+	return tabs
 
 
 func _sync_visibility() -> void:
@@ -123,6 +209,8 @@ func _units_near(u: Unit) -> Array:
 
 
 func set_units(units: Array) -> void:
+	if _units != units:
+		_page = 0
 	_units = units.duplicate()
 	if _portrait != null:
 		_portrait.spec_override = null if _units.is_empty() or _units[0] == null else _units[0].spec
@@ -166,9 +254,21 @@ func clear_events() -> void:
 	_log.text = ""
 
 
+func find_unit() -> void:
+	_roster_search.grab_focus()
+	_roster_search.select_all()
+
+
 func clear_roster_search() -> void:
 	_roster_search.text = ""
-	roster.filter_by("")
+	_scope.select(FleetRoster.Scope.ALL)
+	roster.reset_filter()
+
+
+func _page_by(delta: int) -> void:
+	_page = clampi(_page + delta, 0, maxi(0, (_units.size() - 1) / DETAILS_PER_PAGE))
+	_refresh()
+	_body.scroll_to_line(0)
 
 
 func _flight_state_text(a: Unit) -> String:
@@ -217,6 +317,14 @@ func _kv(k: String, v: String) -> String:
 
 func _refresh() -> void:
 	_bars.queue_redraw()
+	_pages.visible = _tabs.current_tab == 0 and _units.size() > DETAILS_PER_PAGE
+	_profile.visible = _units.size() == 1
+	_portrait.visible = _profile.visible
+	if not _profile.visible and _tabs.current_tab == 2:
+		_tabs.current_tab = 0
+	var hide_readiness := not _profile.visible
+	if _tabs.is_tab_hidden(2) != hide_readiness:
+		_tabs.set_tab_hidden(2, hide_readiness)
 	if _units.is_empty():
 		_header.text = "No selection"
 		_subtitle.text = "Click a symbol on the tactical picture"
@@ -298,6 +406,14 @@ func _refresh() -> void:
 			var water := Acoustics.column_summary(u)
 			if water != "":
 				lines.append(_kv("WATER", water))
+		if u.awaiting_rescue > 0 or u.people_rescued > 0:
+			lines.append(_kv("RESCUE", "%d waiting  ·  %d landed safely" % [u.awaiting_rescue, u.people_rescued]))
+		if u.rescue_ship != null:
+			var source := u.rescue_ship.callsign.replace("[", "[lb]")
+			if u.people_aboard > 0:
+				lines.append(_kv("ABOARD", "%s from %s" % [RescueFlight.passengers(u.people_aboard), source]))
+			else:
+				lines.append(_kv("PICKUP", "%s from %s" % [RescueFlight.passengers(u.rescue_party), source]))
 		if u.is_aircraft():
 			lines.append(_kv("ALT", "%.0f m   ordered %.0f · ceiling %.0f" % [u.altitude_m, u.ordered_altitude_m, u.spec.max_altitude_m]))
 			lines.append(_kv("FLIGHT", _flight_state_text(u)))
@@ -381,8 +497,16 @@ func _refresh() -> void:
 	_subtitle.text = "Orders apply to all selected units"
 	_bars.unit = null
 	_bars.custom_minimum_size.y = 0
+	# Bound the live details refresh, even for a selection of hundreds of platforms.
+	var first := _page * DETAILS_PER_PAGE
+	var end := mini(first + DETAILS_PER_PAGE, _units.size())
+	if _pages.visible:
+		_previous.disabled = first == 0
+		_next.disabled = end >= _units.size()
+		_range_label.text = "%d–%d of %d" % [first + 1, end, _units.size()]
 	var lines := PackedStringArray()
-	for u: Unit in _units:
+	for i in range(first, end):
+		var u: Unit = _units[i]
 		if SubmarineComms.restricted(u) and not SubmarineComms.connected(u):
 			lines.append("%s · %s" % [u.callsign, SubmarineComms.status(u, SimClock.sim_time)])
 			continue

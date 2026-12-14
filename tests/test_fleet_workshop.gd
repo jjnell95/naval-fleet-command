@@ -620,7 +620,7 @@ func test_hidden_task_group_defers_rendering_and_opens_with_current_selection_ro
 	assert_eq(panel.roster._rows, [first])
 	boards.close_boards()
 	assert_true(not panel.is_processing() and not panel.roster.is_processing())
-	assert_true(not panel._portrait.is_processing() and not panel._bars.is_processing())
+	assert_true(not panel._portrait.is_processing() and not panel._bars.is_processing(), "hidden instruments do no work")
 	var second := _ship()
 	second.callsign = "Second"
 	um.add_unit(second)
@@ -1045,3 +1045,129 @@ func test_roster_finds_an_editable_arrival_and_clones_preserve_its_settings() ->
 	editor.undo()
 	assert_eq(editor.scenario.units.size(), 2)
 	editor.free()
+
+
+func test_finder_combines_chart_number_with_class_and_scope_without_retaining_departures() -> void:
+	var um := UnitManager.new()
+	var map := TacticalMap.new()
+	map.unit_manager = um
+	var panel := UnitPanel.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(panel)
+	var roster := panel.roster
+	roster.map = map
+	var counts: Array = []
+	roster.count_changed.connect(func(shown: int, total: int) -> void: counts.append([shown, total]))
+	var host := _ship()
+	host.spec = DataDB.platform("usn_lhd_wasp")
+	host.callsign = "USS Bataan"
+	var boat := _ship()
+	boat.spec = DataDB.platform("usn_ssn_virginia")
+	boat.callsign = "USS Hawaii"
+	for u: Unit in [host, _ship("RED"), boat]:
+		um.add_unit(u)
+	for query: String in ["#2", "#0002", " #02 Virginia  HAWaii "]:
+		roster.filter_by(query)
+		assert_eq(roster._rows, [boat], query)
+		assert_true(roster.get_item_text(0).begins_with(map.track_number_text(boat) + "  "))
+	for invalid: String in ["#", "#0", "#00002", "#002a", "#-2", "#+2", "#2 Wasp", "#3"]:
+		roster.filter_by(invalid)
+		assert_true(roster._rows.is_empty() and roster.is_item_disabled(0), invalid)
+	roster.filter_by("")
+	roster.set_scope(FleetRoster.Scope.BOATS)
+	assert_eq(roster._rows, [boat], "a surfaced submarine remains a submarine")
+	assert_eq(counts.back(), [1, 2])
+	boat.callsign = "Hawaii"
+	roster._refresh()
+	assert_true(roster.get_item_text(0).ends_with("/  Hawaii"))
+	map.select_units([host])
+	boat.departed = true
+	roster.select_listed()
+	assert_eq(map.selected, [host], "no live matches leaves the selection alone")
+	assert_eq(counts.back(), [0, 1])
+	assert_true(not roster._listings.has(boat))
+	panel.hide()
+	panel.clear_roster_search()
+	panel.show()
+	assert_true(not roster.filtered())
+	assert_eq(roster._rows, [host])
+	assert_eq(counts.back(), [1, 1])
+	panel.free()
+	map.free()
+	um.free()
+
+
+func test_finder_updates_aircraft_and_rescue_filters_without_changing_the_selection() -> void:
+	var um := UnitManager.new()
+	var host := _ship()
+	host.awaiting_rescue = 8
+	var crew := _ship()
+	crew.spec = DataDB.platform("uscg_mh60t")
+	crew.flight_state = Unit.FlightState.STOWED
+	crew.home = host
+	var port := _ship()
+	port.spec.domain = "land"
+	for u: Unit in [host, crew, port]:
+		um.add_unit(u)
+	var map := TacticalMap.new()
+	map.unit_manager = um
+	map.select_units([host])
+	var roster := FleetRoster.new()
+	roster.map = map
+	(Engine.get_main_loop() as SceneTree).root.add_child(roster)
+	roster.set_scope(FleetRoster.Scope.SHORE)
+	assert_eq(roster._rows, [port])
+	roster.set_scope(FleetRoster.Scope.PARKED)
+	assert_eq(roster._rows, [crew])
+	crew.flight_state = Unit.FlightState.AIRBORNE
+	crew.rescue_ship = host
+	roster._process(0.6)
+	assert_eq(roster._rows.size(), 0)
+	roster.set_scope(FleetRoster.Scope.FLYING)
+	assert_eq(roster._rows, [crew])
+	roster.set_scope(FleetRoster.Scope.RESCUE)
+	assert_eq(roster._rows, [host, crew])
+	assert_true(roster.get_item_text(0).contains("8 WAIT"))
+	crew.people_aboard = 8
+	crew.rescue_ship = null
+	host.awaiting_rescue = 0
+	roster._process(0.6)
+	assert_eq(roster._rows, [crew])
+	assert_true(roster.get_item_text(0).contains("8 ABOARD"))
+	assert_eq(map.selected, [host])
+	crew.people_aboard = 0
+	roster._process(0.6)
+	assert_eq(roster._rows.size(), 0)
+	roster.free()
+	map.free()
+	um.free()
+
+
+func test_paging_large_selection_reports_does_not_change_the_group() -> void:
+	var um := UnitManager.new()
+	for i in 41:
+		var u := _ship()
+		u.callsign = "Ship %03d" % (i + 1)
+		um.add_unit(u)
+	var map := TacticalMap.new()
+	map.unit_manager = um
+	var panel := UnitPanel.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(panel)
+	map.selection_changed.connect(panel.set_units)
+	panel.roster.map = map
+	panel.roster.set_scope(FleetRoster.Scope.SHIPS)
+	um.units[0].alive = false
+	panel.roster.select_listed()
+	assert_eq(map.selected.size(), 40)
+	assert_true(panel._previous.disabled and not panel._next.disabled)
+	assert_true(panel._body.text.contains("Ship 002") and not panel._body.text.contains("Ship 041"))
+	panel._next.pressed.emit()
+	assert_true(panel._body.text.contains("Ship 041") and not panel._body.text.contains("Ship 002"))
+	assert_true(not panel._previous.disabled and panel._next.disabled)
+	assert_eq(map.selected, um.units.slice(1))
+	assert_eq(panel.roster.get_selected_items().size(), 40)
+	map.select_units([um.units[2]])
+	assert_true(not panel._pages.visible and panel._portrait.visible)
+	assert_eq(panel._page, 0)
+	panel.free()
+	map.free()
+	um.free()

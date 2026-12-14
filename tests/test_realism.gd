@@ -118,8 +118,9 @@ func test_all_authored_charts_have_valid_land_sea_positions_and_routes() -> void
 		for l: Landmass in Terrain.landmasses:
 			assert_true(not Geometry2D.triangulate_polygon(l.points).is_empty(), sc["id"] + "/" + l.id + " triangulates")
 		var names := []
-		for ud in sc["units"]:
+		for ud in authored_units(sc, true):
 			names.append(ud["callsign"])
+		for ud in authored_units(sc):
 			var spec := DataDB.platform(ud["platform"])
 			assert_true(spec != null, ud["platform"])
 			if spec == null: continue

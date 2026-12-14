@@ -33,6 +33,8 @@ func run(scene_tree: SceneTree) -> void:
 	Detection.sea_state = 3
 	if OS.get_cmdline_user_args().has("--clip"):
 		await _clip()
+	elif OS.get_cmdline_user_args().has("--submerged"):
+		await _all_boats()
 	elif OS.get_cmdline_user_args().has("--airframes"):
 		await _all_airframes()
 	elif OS.get_cmdline_user_args().has("--aboard"):
@@ -223,8 +225,53 @@ func _check_aircraft_frame(camera: Camera3D) -> void:
 	_check(shots.size.y > 0.48 and shots.size.x > 0.2, "the aircraft still fills the frame")
 
 
+func _margin(camera: Camera3D, vertices: PackedVector3Array, aspect: float) -> float:
+	var result := 1.0
+	var width := 2.0 * tan(deg_to_rad(camera.fov * 0.5))
+	for pt in camera.global_transform.affine_inverse() * vertices:
+		var half_span := maxf(absf(pt.x), absf(pt.y) * aspect)
+		result = minf(result, 0.5 - half_span / maxf(-width * pt.z, 0.01))
+	return result
+
+
 ## Compare the fast outline with every visible model vertex at two aspect
 ## ratios. The same camera poses are used in the large and docked pane.
+func _all_boats() -> void:
+	var count := 0
+	var poses := 0
+	var worst := 1.0
+	view.set_quality(ObserverQuality.FULL, false)
+	for spec: PlatformSpec in DataDB.all_platforms():
+		if spec.domain != "subsurface":
+			continue
+		simulation.unit_manager.clear()
+		var boat := _platform(spec.id, spec.short_name, Vector2.ZERO)
+		chart.selected = [boat] as Array[Unit]
+		count += 1
+		for depth: float in [6., 22., 150.]:
+			boat.depth_m = depth
+			SimClock.sim_time += 5.0
+			for i in 2:
+				await tree.process_frame
+			var camera := view._scene.camera
+			var vertices := _visible_vertices()
+			_check(view._scene.dive.key == view._focus_key and not vertices.is_empty(), spec.id + " submerged")
+			for aspect: float in [16.0 / 9.0, 3.5]:
+				view.size = Vector2(768.0, 768.0 / aspect)
+				for zoom: float in [1.0, 1.0 / (1.15 * 1.15)]:
+					var margin := 1.0
+					for az in [0, 45, 78, 90, 140, 180, 215, 257, 312]:
+						for pitch in [6, 9, 26, 56, 85]:
+							view.set_orbit(az, pitch, zoom)
+							view._update_camera(1.0)
+							margin = minf(margin, _margin(camera, vertices, aspect))
+							poses += 1
+					worst = minf(worst, margin)
+					_check(margin >= 0.03, "%s at %d m, aspect %.2f, zoom %.2f, margin %.3f" % [spec.id, depth, aspect, zoom, margin])
+	print("[Observer] %d subs at %d angles and sizes, minimum margin %.3f" % [count, poses, worst])
+	_check(count > 0, "catalogue contains submarines")
+
+
 func _all_airframes() -> void:
 	var count := 0
 	var poses := 0
@@ -250,10 +297,7 @@ func _all_airframes() -> void:
 				for pitch in [6, 18, 33, 58, 85]:
 					view.set_orbit(az, pitch, 1.0)
 					view._update_camera(1.0)
-					var width := 2.0 * tan(deg_to_rad(camera.fov * 0.5))
-					for pt in camera.global_transform.affine_inverse() * vertices:
-						var half_span := maxf(absf(pt.x), absf(pt.y) * aspect)
-						margin = minf(margin, 0.5 - half_span / maxf(-width * pt.z, 0.01))
+					margin = minf(margin, _margin(camera, vertices, aspect))
 					poses += 1
 			worst = minf(worst, margin)
 			_check(margin >= 0.03, "%s occupies its pane at %.2f, margin %.3f" % [spec.id, aspect, margin])

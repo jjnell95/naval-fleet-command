@@ -25,6 +25,7 @@ const PLANS := {
 	"med_01_tartus": ["direct_transit", "screen_first"],
 	"lifeline_01_marianas": ["heavy_pair", "mixed_lift"],
 	"lifeline_02_crossdeck": ["two_decks", "single_deck"],
+	"lifeline_03_squall": ["coast_guard", "tiltrotors"],
 }
 ## A trial that has not ended by the operation's own watch or deadline, plus a margin, stops there.
 ## Carrier Watch also needs an aircraft recovered after a sortie, and a CAP kept up with reliefs
@@ -33,7 +34,7 @@ const CAP_S := {
 	"cold_war_01_convoy": 10860.0, "cold_war_02_barrier": 21660.0, "cold_war_03_carrier": 9000.0,
 	"aegis_bastion": 14460.0, "pacific_02_taiwan_strait": 18060.0, "gulf_01_hormuz": 36060.0,
 	"med_01_tartus": 30000.0,
-	"lifeline_01_marianas": 3660.0, "lifeline_02_crossdeck": 3360.0,
+	"lifeline_01_marianas": 3660.0, "lifeline_02_crossdeck": 3360.0, "lifeline_03_squall": 3660.0,
 }
 ## How often the standing rules are applied, in sim seconds.
 const STEP_S := 5.0
@@ -146,6 +147,10 @@ func run(tree: SceneTree) -> int:
 
 func _open() -> void:
 	match "%s/%s" % [scenario, plan]:
+		"lifeline_03_squall/coast_guard", "lifeline_03_squall/tiltrotors":
+			_order(_u("USNS Mercy"), Order.move(_box("roads")))
+			_order(_u("USNS Mercy"), Order.set_speed(16.0 if plan == "coast_guard" else 14.0))
+			_rescue_sorties()
 		"lifeline_01_marianas/heavy_pair", "lifeline_01_marianas/mixed_lift":
 			_start_relay("USS Ohio", 19 if plan == "heavy_pair" else 15)
 			if plan == "heavy_pair":
@@ -283,7 +288,33 @@ func _deliver(base: String, type: String, destination: String) -> void:
 		_note(order.receipt)
 
 
+func _evacuate(base: String, type: String, from_ship: String) -> void:
+	var ship := _u(from_ship)
+	var host := _u(base)
+	if ship == null or ship.awaiting_rescue <= 0 or host == null:
+		return
+	if RescueFlight.plan(host, type, ship, sim.air_mission_manager).reason != "":
+		return
+	var order := Order.rescue(type, ship)
+	if _order(host, order):
+		_note(order.receipt)
+
+
+func _rescue_sorties() -> void:
+	_evacuate("USS Wasp", "usmc_ch53k", "USNS Alan Shepard")
+	if plan == "coast_guard":
+		_evacuate("USCGC Bertholf", "uscg_mh60t", "USNS Pecos")
+		_evacuate("USCGC Bertholf", "uscg_mh65e", "USNS Pecos")
+		_evacuate(ANDERSEN, "usaf_hh60w", "USNS Choctaw County")
+	else:
+		_evacuate("USS Wasp", "usmc_mv22b", "USNS Pecos")
+		_evacuate(ANDERSEN, "usaf_cv22b", "USNS Choctaw County")
+
+
 func _step() -> void:
+	if scenario == "lifeline_03_squall":
+		_rescue_sorties()
+		return
 	if scenario == "lifeline_01_marianas":
 		_follow_box("relay", ["USS Ohio"])
 		return

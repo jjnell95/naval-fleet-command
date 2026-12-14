@@ -15,6 +15,8 @@ extends Node
 
 signal aircraft_launched(aircraft: Unit, parent: Unit)
 signal aircraft_recovered(aircraft: Unit, parent: Unit)
+signal people_picked_up(aircraft: Unit, ship: Unit, count: int)
+signal people_landed(aircraft: Unit, base: Unit, count: int)
 signal cargo_delivered(aircraft: Unit, base: Unit, crates: int)
 signal recovery_requested(aircraft: Unit, destination: Unit)
 signal aircraft_lost(aircraft: Unit, reason: String)
@@ -313,6 +315,8 @@ func request_return(a: Unit, destination: Unit = null) -> bool:
 	if destination != null and recovery_rejection_reason(a, destination) != "":
 		return false
 	var base := destination if destination != null else _preferred_base(a)
+	if a.rescue_ship != null and a.people_aboard == 0:
+		RescueFlight.release(a)
 	var changed := not a.returning or base != a.recovery_base
 	DippingSonar.recover(a)
 	a.returning = true
@@ -429,6 +433,10 @@ func _step_launch(a: Unit, dt: float) -> void:
 		a.altitude_m = maxf(a.altitude_m, DEPARTURE_ALTITUDE_M)
 	a.tanker_offload_s = a.spec.tanker_offload_s
 	a.tanking_on = null
+	if a.rescue_ship != null:
+		RescueFlight.advance(a, 0.0, self)
+		aircraft_launched.emit(a, a.home)
+		return
 	if a.airlift_target_id >= 0:
 		aircraft_launched.emit(a, a.home)
 		if a.recovery_base == null or not request_return(a, a.recovery_base):
@@ -485,7 +493,7 @@ func _step_airborne(a: Unit, dt: float) -> void:
 	if not _burn_fuel(a, dt):
 		return
 	if not a.returning and a.tanking_on == null and a.fuel_s <= return_fuel_required(a, _preferred_base(a)):
-		var tanker := _find_tanker(a)
+		var tanker := _find_tanker(a) if a.rescue_ship == null else null
 		if tanker != null:
 			DippingSonar.recover(a)
 			a.tanking_on = tanker
@@ -499,6 +507,8 @@ func _step_airborne(a: Unit, dt: float) -> void:
 	if a.tanking_on != null and _step_tanking_receiver(a):
 		return
 	if not a.returning:
+		if a.rescue_ship != null:
+			RescueFlight.advance(a, dt, self)
 		return
 	var base := a.recovery_base
 	if recovery_rejection_reason(a, base) != "":
@@ -654,6 +664,11 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.altitude_m = move_toward(a.altitude_m, a.ordered_altitude_m, maxf(a.spec.altitude_rate_m_s, 1.0) * dt)
 	if not at_touchdown or a.altitude_m > 0.0:
 		return
+	var landed := a.people_aboard
+	if landed > 0 and a.rescue_ship != null:
+		a.rescue_ship.people_rescued += landed
+		a.people_aboard = 0
+		RescueFlight.release(a)
 	var delivered := 0
 	if a.airlift_target_id == base.id and a.airlift_target_id >= 0 and a.home != base and a.airlift_cargo > 0:
 		delivered = a.airlift_cargo
@@ -688,6 +703,8 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	var facility := base.spec.flight_facility()
 	a.completed_sorties_by_facility[facility] = int(a.completed_sorties_by_facility.get(facility, 0)) + 1
 	aircraft_recovered.emit(a, base)
+	if landed > 0:
+		people_landed.emit(a, base, landed)
 	if delivered > 0:
 		cargo_delivered.emit(a, base, delivered)
 

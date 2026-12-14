@@ -312,11 +312,12 @@ func test_air_operations_offers_deck_rearming_without_launching() -> void:
 	var base := _unit("Charles de Gaulle (R 91)")
 	var ui := _dialog(Vector2(1280, 720))
 	ui.open_for([base])
-	assert_eq(ui._plan_tabs.get_tab_count(), 4, "F3 offers immediate launch, mission planning, rearming and airlift")
-	if ui._plan_tabs.get_tab_count() == 4:
+	assert_eq(ui._plan_tabs.get_tab_count(), 5, "F3 offers immediate launch, mission planning, rearming, airlift and rescue")
+	if ui._plan_tabs.get_tab_count() == 5:
 		assert_eq(ui._plan_tabs.get_tab_title(0), "LAUNCH")
 		assert_eq(ui._plan_tabs.get_tab_title(1), "MISSION PLAN")
 		assert_eq(ui._plan_tabs.get_tab_title(3), "AIRLIFT")
+		assert_eq(ui._plan_tabs.get_tab_title(4), "RESCUE")
 		ui._plan_tabs.current_tab = 2
 		_layout(ui)
 		assert_eq(ui._plan_tabs.get_tab_title(2), "REARM")
