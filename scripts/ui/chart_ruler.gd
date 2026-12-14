@@ -32,21 +32,21 @@ func place(at: Vector2, dragged: bool) -> void:
 		end_nm = at if dragged else Vector2.INF
 
 
-func hint() -> String:
+func hint(compact := false) -> String:
 	if end_nm.is_finite():
-		return "%s   [Esc]" % reading(start_nm, end_nm)
+		return reading(start_nm, end_nm, compact) + (" [Esc]" if compact else "   [Esc]")
 	if waiting_for_end():
-		return "RULER   End point   [Esc]"
-	return "Drag or click twice   [Esc]"
+		return "End point [Esc]" if compact else "RULER   End point   [Esc]"
+	return "Click twice [Esc]" if compact else "Drag or click twice   [Esc]"
 
 
-static func reading(a: Vector2, b: Vector2) -> String:
+static func reading(a: Vector2, b: Vector2, compact := false) -> String:
 	var distance := a.distance_to(b)
 	if distance < 0.00001:
 		return "0 nmi"
 	var step := 0.001 if distance < 1.0 else (0.01 if distance < 10.0 else 0.1)
 	var length := ChartReadout.format_nmi(snappedf(distance, step)) if distance >= step else "<0.001 nmi"
-	return "%s   •   %s°T" % [length, Geo.format_bearing(Geo.bearing_deg(a, b))]
+	return length + (" " if compact else "   •   ") + Geo.format_bearing(Geo.bearing_deg(a, b)) + "°T"
 
 
 static func plate(area: Rect2, a: Vector2, b: Vector2, width: float) -> Rect2:

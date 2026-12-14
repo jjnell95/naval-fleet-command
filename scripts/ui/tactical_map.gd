@@ -42,6 +42,7 @@ signal waypoint_insert_requested(unit: Unit, index: int, destination: Vector2)
 ## (as world_to_screen); `context` is context_at(screen_pos) plus "viewport_pos" for placing a popup.
 signal context_menu_requested(screen_pos: Vector2, context: Dictionary)
 signal interaction_mode_changed(active: bool)
+signal tool_step_changed()
 ## Air Operations asked for a point (a CAP station, a search area) or a held contact (a strike
 ## target) on the chart. Exactly one of these three follows each pick.
 signal point_picked(world_pos: Vector2)
@@ -256,6 +257,7 @@ var follow_selection := false
 var interaction_mode := InteractionMode.SELECT
 var _pick_contact := false
 var _pick_prompt := ""
+var _pick_label := ""
 var _pick_origin := Vector2.INF
 var _pick_radius_nm := 0.0
 var _patrol_corner := Vector2.ZERO
@@ -605,11 +607,14 @@ func set_patrol_mode(enabled: bool) -> void:
 
 ## Pick a point, or a held contact, for Air Operations. `origin` and `radius_nm` draw the range
 ## from the deck and the size of the station under the cursor.
-func set_pick_mode(contact: bool, prompt: String, origin := Vector2.INF, radius_nm := 0.0) -> void:
+func set_pick_mode(contact: bool, prompt: String, origin := Vector2.INF, radius_nm := 0.0, label := "") -> void:
 	set_move_mode(false)
 	interaction_mode = InteractionMode.PICK
 	_pick_contact = contact
 	_pick_prompt = prompt
+	_pick_label = label
+	if _pick_label.is_empty():
+		_pick_label = "Pick contact" if contact else ("Pick station" if origin.is_finite() else "Pick point")
 	_pick_origin = origin
 	_pick_radius_nm = radius_nm
 	mouse_default_cursor_shape = Control.CURSOR_CROSS
@@ -1231,6 +1236,7 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 				elif _drag_mode == DragMode.RULER:
 					if _chart_accepts_point(e.position):
 						ruler.place(screen_to_world(e.position), _drag_moved)
+						tool_step_changed.emit()
 					_end_drag()
 				return
 			if e.pressed and interaction_mode == InteractionMode.SELECT and _click_air_board(e.position):
@@ -1257,6 +1263,7 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 					if not _patrol_started:
 						_patrol_corner = screen_to_world(e.position)
 						_patrol_started = true
+						tool_step_changed.emit()
 					else:
 						var patrol := Order.patrol_box(_patrol_corner, screen_to_world(e.position))
 						var valid := false
@@ -1905,7 +1912,7 @@ func begin_turn_insert(u: Unit, index: int) -> void:
 		post_message("Cannot insert a turn on this course.", "alert")
 		return
 	select_units([u])
-	set_pick_mode(false, "Click to add a turn for " + u.callsign)
+	set_pick_mode(false, "Click to add a turn for " + u.callsign, Vector2.INF, 0.0, "Add turn")
 	_insert_pick = CourseEdit.capture(u, index, true)
 
 

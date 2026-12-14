@@ -2037,7 +2037,7 @@ func _run_palette_action(id: String) -> void:
 			_leave_air_pick_for_tool()
 			if _has_visible_modal():
 				return
-			map.set_pick_mode(false, "Place or edit chart mark")
+			map.set_pick_mode(false, "Place or edit chart mark", Vector2.INF, 0.0, "Chart mark")
 			_mark_picking = true
 		"fleet_operations":
 			_toggle_fleet_operations()
