@@ -177,6 +177,9 @@ static func draw_ntds(ci: CanvasItem, pos: Vector2, color: Color, frame: Frame, 
 	var stroke := frame_stroke(frame, domain, scale)
 	for i in stroke.size():
 		stroke[i] += pos
+	# A narrow keyline leaves the middle hollow and separates the frame
+	# from shallow water, route lines and bright terrain at the shoreline.
+	ci.draw_polyline(stroke, Color(0.01, 0.04, 0.10, color.a * 0.84), w + 2.4, true)
 	ci.draw_polyline(stroke, color, w, true)
 	if frame == Frame.NEUTRAL:
 		# The cross sits in the frame's hollow: the circle's middle, or low under an air arc and

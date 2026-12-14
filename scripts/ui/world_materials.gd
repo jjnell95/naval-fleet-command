@@ -16,7 +16,7 @@ extends RefCounted
 
 const HULL_SHADER := "res://scripts/ui/world_hull.gdshader"
 
-enum Finish { PAINT, DECK, BOTTOM, GLASS, AIRFRAME, ANECHOIC, METAL, MARKING, FITTING, ORDNANCE, GROUND, CANOPY }
+enum Finish { PAINT, DECK, BOTTOM, GLASS, AIRFRAME, ANECHOIC, METAL, MARKING, FITTING, ORDNANCE, GROUND, CANOPY, FIELD_LIGHT, PAVEMENT }
 
 ## Material name -> [finish, colour (sRGB), roughness, metallic]. A colour of null means the navy's paint.
 const TABLE := {
@@ -47,6 +47,14 @@ const TABLE := {
 	"airframe_blue": [Finish.AIRFRAME, Color("47607a"), 0.6, 0.0],
 	"missile_body": [Finish.ORDNANCE, Color("c3c8c4"), 0.5, 0.0],
 	"seeker": [Finish.ORDNANCE, Color("3b4240"), 0.3, 0.3],
+	"field_turf": [Finish.GROUND, Color("505e36"), 0.98, 0.0],
+	"asphalt": [Finish.PAVEMENT, Color("39404a"), 0.94, 0.0],
+	"taxi_pavement": [Finish.PAVEMENT, Color("737571"), 0.92, 0.0],
+	"hangar_cladding": [Finish.FITTING, Color("819aad"), 0.6, 0.20],
+	"tower_glass": [Finish.GLASS, Color("14374a"), 0.12, 0.52],
+	"terminal_glow": [Finish.FIELD_LIGHT, Color("ffb969"), 0.49, 0.0],
+	"runway_lights": [Finish.FIELD_LIGHT, Color("d6e8ff"), 0.42, 0.0],
+	"taxi_lights": [Finish.FIELD_LIGHT, Color("3995ff"), 0.42, 0.0],
 	"earth": [Finish.GROUND, Color("766c52"), 0.95, 0.0],
 	"earth_dark": [Finish.GROUND, Color("4d4535"), 0.95, 0.0],
 	"concrete": [Finish.GROUND, Color("a6a59b"), 0.85, 0.0],

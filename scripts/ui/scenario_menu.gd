@@ -263,7 +263,6 @@ func _ready() -> void:
 	_list.accessibility_description = "Select a mission to preview its assignment. Enter opens its briefing."
 	_list.max_columns = 1
 	_list.configure_rows(16, 13, 20)
-	_list.add_theme_constant_override("v_separation", 3)
 	_list.item_selected.connect(_on_selected)
 	_list.item_activated.connect(func(_i: int) -> void: _on_play())
 	_left.add_child(_list)
@@ -379,7 +378,7 @@ func _apply_layout() -> void:
 	var compact := viewport_size.x < 1400.0 or viewport_size.y < 850.0
 	var small_window := get_window().size.x <= 1366
 	var side := 24 if compact or small_window else maxi(int((viewport_size.x - 1320.0) * 0.5), 40)
-	var edge := 16 if compact else 26
+	var edge := 14 if compact else 26
 	for key in ["left", "right"]:
 		_margin.add_theme_constant_override("margin_" + key, side)
 	for key in ["top", "bottom"]:
@@ -387,7 +386,10 @@ func _apply_layout() -> void:
 	# At 125% the gameplay summary can wrap. Keep the orders readable below the list.
 	_intro.custom_minimum_size.y = 36 if compact else 44
 	_campaign_1990.custom_minimum_size.y = _intro.custom_minimum_size.y
-	_map_side = 200.0 if compact else 262.0
+	# Nine operations plus the filters fit even at 1280 x 720. Short shelves still
+	# give their unused space to the orders, and longer custom lists scroll.
+	_list.add_theme_constant_override("v_separation", 2 if compact else 3)
+	_map_side = 240.0 if compact else 262.0
 	_map_min_side = MAP_MIN_SIDE_COMPACT if compact else MAP_MIN_SIDE
 	_fit_list()
 	_rail.custom_minimum_size.x = 0.0 if compact else 250.0

@@ -1116,6 +1116,8 @@ func test_water_hull_and_sky_use_the_same_mission_time_after_pause_and_restore()
 	assert_near(scene.swell_at(position), expected, 0.00001, "the water surface follows fractional time")
 	assert_eq(scene._sky_material.get_shader_parameter("weather_time"), scene.weather_time)
 	assert_eq(view._rain_material.get_shader_parameter("weather_time"), scene.weather_time)
+	var lean: Variant = view._rain_material.get_shader_parameter("crosswind")
+	assert_true(lean is float and is_equal_approx(lean, scene.effects.wind.dot(scene.camera.global_basis.x)), "rain blows across the view with the same wind as the sky")
 	assert_true((scene._sky_material.get_shader_parameter("cloud_wind") as Vector2).x > 0.0, "wind from the west travels east in the sky")
 	SimClock.sim_time += 8.0
 	SimClock._accum = 0.0
