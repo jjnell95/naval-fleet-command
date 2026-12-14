@@ -8,6 +8,7 @@
   "platforms": [
     "cw90_a6e",
     "cw90_airfield",
+    "cw90_dolphin",
     "cw90_e2c",
     "cw90_f14a",
     "cw90_ka27",
@@ -15,6 +16,7 @@
     "cw90_merchant",
     "cw90_nanuchka",
     "cw90_nimitz",
+    "cw90_nr1",
     "cw90_p3c",
     "cw90_perry",
     "cw90_s3a",

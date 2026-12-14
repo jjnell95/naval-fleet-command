@@ -323,30 +323,40 @@ func test_editor_creates_a_delivery_task_and_retains_named_scopes() -> void:
 
 
 func test_support_aircraft_carry_one_manifest_across_a_save_and_delivery() -> void:
-	var loads := {"usaf_hh60w": 1, "uscg_mh60t": 1, "uscg_mh65e": 1, "usmc_ch53k": 3, "usmc_kc130j": 3}
-	for id: String in loads:
+	# Exercise the original short deck and each new receiver. One-off
+	# transfers must retain the same load through a save on every route.
+	for leg in [
+		["usaf_hh60w", "usns_epf_spearhead", 1], ["uscg_mh60t", "usns_epf_spearhead", 1],
+		["uscg_mh65e", "usns_epf_spearhead", 1], ["usmc_ch53k", "usn_esb_puller", 3],
+		["usmc_kc130j", "shore_air_station", 3], ["usmc_mv22b", "usn_esb_puller", 2],
+		["usaf_cv22b", "usn_esb_puller", 2], ["usn_mh53e", "usn_esb_puller", 3],
+		["usaf_hc130j", "shore_air_station", 3], ["uscg_hc144b", "shore_air_station", 1],
+		["uscg_mh65e", "uscg_wmsl_legend", 1], ["usaf_hh60w", "usns_tao_kaiser", 1],
+		["uscg_mh60t", "usns_aoe_supply", 1],
+	]:
+		var id: String = leg[0]
+		var crates: int = leg[2]
 		var doc := _doc()
 		doc.units[0].air_wing = [{"platform": id, "count": 1, "callsign": "Lift"}]
-		if id != "usmc_kc130j":
-			doc.units[1].platform = "usn_esb_puller" if id == "usmc_ch53k" else "usns_epf_spearhead"
-		doc.objectives.victory[0].count = loads[id]
+		doc.units[1].platform = leg[1]
+		doc.objectives.victory[0].count = crates
 		assert_eq(ScenarioWorkshop.validate(doc), "", id)
 		_start(false, doc)
-		assert_eq(transport.airlift_cargo, loads[id])
+		assert_eq(transport.airlift_cargo, crates)
 		assert_true(sim.unit_manager.issue_order(origin, Order.airlift(id, dest)), id)
 		SimClock.advance(160.0)
 		assert_true(transport.airborne() and transport.returning, id)
 		var snap := sim.capture_snapshot()
 		assert_eq(sim.restore_snapshot(snap), "", id)
 		_find()
-		assert_eq(transport.airlift_cargo, loads[id])
+		assert_eq(transport.airlift_cargo, crates)
 		assert_eq(transport.recovery_base, dest)
 		assert_eq(dest.inbound_aircraft, [transport])
 		SimClock.advance(1200.0)
 		assert_eq(transport.home, dest, id)
 		assert_eq(transport.airlift_cargo, 0, id)
-		assert_eq(dest.cargo_received, loads[id], id)
-		assert_eq(dest.service_crates, loads[id], id)
+		assert_eq(dest.cargo_received, crates, id)
+		assert_eq(dest.service_crates, crates, id)
 		assert_true(sim.mission_manager.victory_objectives[0].complete, id)
 		_finish()
 

@@ -5,6 +5,14 @@ extends RefCounted
 ## Each block holds a prefix, first number, names and optional number step.
 
 const POOL := {
+	"cw90_nr1": [["", 0, ["NR-1"]]],
+	"cw90_dolphin": [["AGSS", 555, ["Dolphin"]]],
+	"uscg_wmsl_legend": [["WMSL", 750, ["Bertholf", "Waesche", "Stratton", "Hamilton", "James",
+			"Munro", "Kimball", "Midgett", "Stone", "Calhoun"]]],
+	"usns_tao_kaiser": [["T-AO", 187, ["Henry J. Kaiser", "Joshua Humphreys", "John Lenthall", "Andrew J. Higgins"]],
+			["T-AO", 193, ["Walter S. Diehl", "John Ericsson", "Leroy Grumman", "Tippecanoe", "Pecos", "Big Horn",
+			"Guadalupe", "Kanawha", "Patuxent", "Yukon", "Laramie", "Rappahannock"]]],
+	"usns_aoe_supply": [["T-AOE", 6, ["Supply", "Rainier", "Arctic"]], ["T-AOE", 10, ["Bridge"]]],
 	"usn_cvn_nimitz": [["CVN", 68, ["Nimitz", "Dwight D. Eisenhower", "Carl Vinson", "Theodore Roosevelt",
 			"Abraham Lincoln", "George Washington", "John C. Stennis", "Harry S. Truman", "Ronald Reagan", "George H.W. Bush"]]],
 	"cw90_nimitz": [["CVN", 68, ["Nimitz", "Dwight D. Eisenhower", "Carl Vinson", "Theodore Roosevelt", "Abraham Lincoln"]]],
@@ -77,7 +85,13 @@ const POOL := {
 
 static func choices(id: String) -> PackedStringArray:
 	var result := PackedStringArray()
-	var prefix := "USNS " if id.begins_with("usns_") else "USS "
+	var prefix := "USS "
+	if id.begins_with("usns_"):
+		prefix = "USNS "
+	elif id.begins_with("uscg_"):
+		prefix = "USCGC "
+	elif id == "cw90_nr1":
+		prefix = ""
 	for block: Array in POOL.get(id, []):
 		var step := int(block[3]) if block.size() == 4 else 1
 		for i in block[2].size():

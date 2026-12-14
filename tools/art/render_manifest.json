@@ -26,6 +26,12 @@
   "domain": "land",
   "recognition_revision": "2026-12-14"
  },
+ "cw90_dolphin": {
+  "kind": "platform",
+  "domain": "subsurface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.5955
+ },
  "cw90_e2c": {
   "kind": "platform",
   "domain": "air",
@@ -115,6 +121,12 @@
     1.149872
    ]
   ]
+ },
+ "cw90_nr1": {
+  "kind": "platform",
+  "domain": "subsurface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.3592
  },
  "cw90_p3c": {
   "kind": "platform",
@@ -1466,10 +1478,20 @@
   "domain": "air",
   "recognition_revision": "2026-12-13"
  },
+ "usaf_cv22b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
  "usaf_fighter_f16c": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "usaf_hc130j": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
  },
  "usaf_hh60w": {
   "kind": "platform",
@@ -1491,6 +1513,11 @@
   "domain": "air",
   "recognition_revision": "2026-11-29"
  },
+ "uscg_hc144b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "uscg_mh60t": {
   "kind": "platform",
   "domain": "air",
@@ -1501,6 +1528,58 @@
   "domain": "air",
   "recognition_revision": "2026-12-14"
  },
+ "uscg_wmsl_legend": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -1.0621,
+  "bow_mark": [
+   [
+    3.509444,
+    -0.762696,
+    -0.404461
+   ],
+   [
+    0.256511,
+    -0.062039,
+    -0.964548
+   ]
+  ],
+  "ensign": [
+   1.166205,
+   1.018385,
+   0.268301
+  ],
+  "posts": [
+   [
+    1.905208,
+    0.32959,
+    0.254964,
+    -5.0,
+    -12.5
+   ],
+   [
+    -4.866634,
+    -0.319195,
+    0.455013,
+    -15.5,
+    4.7
+   ],
+   [
+    -2.724937,
+    0.252709,
+    -0.486393,
+    163.0,
+    -17.3
+   ]
+  ],
+  "helipad": [
+   -3.874236,
+   -0.46629,
+   -0.0,
+   0.07845045
+  ]
+ },
  "usmc_ch53k": {
   "kind": "platform",
   "domain": "air",
@@ -1510,6 +1589,11 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-12-14"
+ },
+ "usmc_mv22b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
  },
  "usn_aew_e2d": {
   "kind": "platform",
@@ -2494,6 +2578,11 @@
    0.05361815
   ]
  },
+ "usn_mh53e": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "usn_mpa_p8a": {
   "kind": "platform",
   "domain": "air",
@@ -2534,6 +2623,58 @@
   "recognition_revision": "2026-11-29",
   "waterline_y": -0.5824
  },
+ "usns_aoe_supply": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.7309,
+  "bow_mark": [
+   [
+    3.523022,
+    -0.47615,
+    -0.494751
+   ],
+   [
+    0.250833,
+    -0.070847,
+    -0.965434
+   ]
+  ],
+  "ensign": [
+   3.246736,
+   0.53751,
+   -0.136922
+  ],
+  "posts": [
+   [
+    -1.524531,
+    0.553785,
+    0.241346,
+    -3.0,
+    -11.8
+   ],
+   [
+    -4.903808,
+    -0.035931,
+    0.404699,
+    -18.0,
+    5.0
+   ],
+   [
+    -3.571856,
+    0.308106,
+    -0.203649,
+    169.0,
+    -13.0
+   ]
+  ],
+  "helipad": [
+   -4.282678,
+   -0.116308,
+   -0.0,
+   0.04332962
+  ]
+ },
  "usns_epf_spearhead": {
   "kind": "platform",
   "domain": "surface",
@@ -2551,5 +2692,57 @@
   "domain": "surface",
   "recognition_revision": "2026-12-13",
   "waterline_y": -0.727
+ },
+ "usns_tao_kaiser": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.7747,
+  "bow_mark": [
+   [
+    3.523262,
+    -0.528124,
+    -0.50562
+   ],
+   [
+    0.256139,
+    -0.075104,
+    -0.963718
+   ]
+  ],
+  "ensign": [
+   3.246357,
+   0.558789,
+   -0.152813
+  ],
+  "posts": [
+   [
+    -1.846544,
+    0.576953,
+    0.269357,
+    -3.0,
+    -11.8
+   ],
+   [
+    -4.892644,
+    -0.081206,
+    0.451668,
+    -18.0,
+    5.0
+   ],
+   [
+    -3.406105,
+    0.105941,
+    -0.227285,
+    169.0,
+    -13.0
+   ]
+  ],
+  "helipad": [
+   -4.199426,
+   -0.170911,
+   -0.0,
+   0.04835847
+  ]
  }
 }

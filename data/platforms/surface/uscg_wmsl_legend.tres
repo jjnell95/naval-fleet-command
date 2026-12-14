@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "uscg_wmsl_legend"
+display_name = "Legend-class national security cutter"
+short_name = "Legend"
+nation = "USA"
+category = "cutter"
+domain = "surface"
+role = "Coast Guard rescue and flight support"
+recognition_note = "Look for white topsides, a diagonal red and blue stripe and a single black-capped funnel."
+service_note = "The cutter has a Dolphin helicopter and room to receive a second light helicopter. In this exercise it carries no armament."
+source_status = "PUBLIC name and broad service role. Original unarmed game model. GAMEPLAY_ESTIMATE for scale, movement, decks and payload."
+max_speed_kn = 24.0
+cruise_speed_kn = 16.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.6
+acoustic_signature = 0.42
+mast_height_m = 25.0
+aviation_facility = "helicopter"
+has_datalink = true
+length_m = 127.0
+displacement_t = 4600.0
+health = 75.0
+aircraft_capacity = 2
+default_air_wing = {"uscg_mh65e": 1}
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

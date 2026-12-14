@@ -121,7 +121,9 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 	for id in ["cw90_f14a", "cw90_s3a", "cw90_e2c", "usn_aew_e2d", "fra_aew_e2c",
 			"usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
 			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
-			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther"]:
+			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther",
+			"usn_cmv22b", "usmc_mv22b", "usaf_cv22b", "usaf_hc130j", "uscg_hc144b",
+			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "usmc_kc130j"]:
 		var u := _aircraft(id)
 		var root: Node3D = _show(scene, u, 0.0).root
 		var legs: Array = root.get_meta("gear")
@@ -168,8 +170,13 @@ func test_recovery_uses_the_displayed_own_deck_height_without_changing_altitude(
 
 
 func test_tiltrotor_converts_from_hover_to_cruise_and_back_on_recovery() -> void:
+	for id in ["usn_cmv22b", "usmc_mv22b", "usaf_cv22b"]:
+		_check_conversion(id)
+
+
+func _check_conversion(id: String) -> void:
 	var scene := _scene()
-	var u := _aircraft("usn_cmv22b")
+	var u := _aircraft(id)
 	u.speed_kn = 0.0
 	var rec := _show(scene, u, 0.0)
 	var root: Node3D = rec.root
@@ -208,7 +215,7 @@ func test_tiltrotor_converts_from_hover_to_cruise_and_back_on_recovery() -> void
 
 
 func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
-	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k", "cw90_sh60b",
+	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k", "usn_mh53e", "cw90_sh60b",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "rn_helo_wildcat", "fra_helo_panther"]:
 		var scene := _scene()
 		var u := _aircraft(id)

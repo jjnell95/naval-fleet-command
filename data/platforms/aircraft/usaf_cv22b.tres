@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usaf_cv22b"
+display_name = "CV-22B Osprey"
+short_name = "CV-22B"
+nation = "USA"
+category = "tiltrotor"
+domain = "air"
+role = "Air Force vertical transport"
+recognition_note = "A charcoal fuselage and a pale USAF marking distinguish this version of the Osprey in the observer."
+service_note = "A shore station or large deck can send two crates at a time. Select a deck with four or more aircraft spaces."
+source_status = "PUBLIC name and broad service role. Original unarmed game model. GAMEPLAY_ESTIMATE for scale, movement, decks and payload."
+launch_requirement = "helicopter"
+can_hover = true
+minimum_deck_capacity = 4
+health = 26.0
+turn_rate_deg_s = 4.0
+accel_kn_s = 4.0
+acoustic_signature = 0.0
+launch_time_s = 120.0
+recovery_time_s = 120.0
+length_m = 17.5
+max_speed_kn = 245.0
+cruise_speed_kn = 195.0
+cruise_altitude_m = 1200.0
+max_altitude_m = 5500.0
+altitude_rate_m_s = 20.0
+endurance_s = 12500.0
+airlift_capacity = 2
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

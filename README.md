@@ -51,7 +51,7 @@ In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to
 
 ![On deck aboard USS George Washington](docs/2026-12-14-aboard.png)
 
-The camera is available on both Arleigh Burke variants, both Ticonderoga entries, Zumwalt, Freedom, Independence, Wasp, Whidbey Island, Harpers Ferry, Ford, both Nimitz entries, Oliver Hazard Perry, Spruance, America, Queen Elizabeth, Charles de Gaulle and Mistral.
+The camera is available on both Arleigh Burke variants, both Ticonderoga entries, Zumwalt, Freedom, Independence, Wasp, Whidbey Island, Harpers Ferry, Ford, both Nimitz entries, Oliver Hazard Perry, Spruance, America, Queen Elizabeth, Charles de Gaulle, Mistral, Legend, Henry J. Kaiser and Supply.
 
 The eight large flight decks above show a sample of the assigned air wing, with an empty space when that aircraft is away. A [single helicopter pad](docs/2026-12-14-helicopter-pad.png) clears for a departure or arrival. The camera and aircraft are part of the normal 3D view.
 
@@ -262,15 +262,17 @@ To build your own support fleet, search the modern palette for **San Antonio**, 
 
 ## What is modelled
 
-Use **Build a Fleet / Edit Mission** to add **Ohio**, **Seawolf** and **Los Angeles** submarines for submerged transits and patrols. Switch the palette to 1990 for **Sturgeon** or the original period Los Angeles entry. Select a friendly submerged boat in **Tether** view to follow it underwater. **Surface** takes the observer back above the water. Ohio, Seawolf, Sturgeon and the modern Los Angeles share an unarmed game movement model.
+Use **Build a Fleet / Edit Mission** to add **Ohio**, **Seawolf** and **Los Angeles** submarines for submerged transits and patrols. Switch the palette to 1990 for **Sturgeon**, the original period Los Angeles entry or the research craft **USS Dolphin** and **NR-1**. Select a friendly submerged boat in **Tether** view to follow it underwater. **Surface** takes the observer back above the water. Ohio, Seawolf, Sturgeon and the modern Los Angeles share an unarmed game movement model.
 
 For a moving flight deck, try **Wasp** with its starting detachment of King Stallions and Ospreys. **Whidbey Island**, **Harpers Ferry**, **Independence** and **Zumwalt** have two open places each. **Freedom** has one. These six ships are unarmed in the game. The Zumwalt entry appears under training ships for flight deck exercises. Their visiting flight capacity is a gameplay estimate.
 
 Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
 
-The Marine Corps KC-130J carries cargo between shore stations. For ship deliveries, the CH-53K King Stallion needs a deck rated for at least four aircraft in the game, even when flying alone. The Air Force HH-60W Jolly Green II and Coast Guard MH-60T Jayhawk and MH-65E Dolphin can deliver to smaller decks with an open spot.
+The [**Legend** cutter](docs/2026-12-14-cutter.png) starts with an MH-65E and room for a second small helicopter. **Henry J. Kaiser** has one open spot and **Supply** has two. Use **On deck** on each to see arrivals.
 
-The catalogues hold 171 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The Marine Corps KC-130J, Air Force HC-130J Combat King II and Coast Guard HC-144B Ocean Sentry carry cargo between shore stations. For ship deliveries, the CH-53K King Stallion needs a deck rated for at least four aircraft in the game, even when flying alone. The MV-22B, CV-22B and MH-53E also need a large deck. The Air Force HH-60W Jolly Green II and Coast Guard MH-60T Jayhawk and MH-65E Dolphin can deliver to smaller decks with an open spot.
+
+The catalogues hold 181 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

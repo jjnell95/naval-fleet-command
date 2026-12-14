@@ -160,6 +160,11 @@
     "triangles": 1460
   },
   {
+    "id": "cw90_dolphin",
+    "kind": "platform",
+    "triangles": 6076
+  },
+  {
     "id": "cw90_e2c",
     "kind": "platform",
     "triangles": 4796
@@ -238,6 +243,11 @@
     "id": "cw90_nimitz",
     "kind": "platform",
     "triangles": 21948
+  },
+  {
+    "id": "cw90_nr1",
+    "kind": "platform",
+    "triangles": 7668
   },
   {
     "id": "cw90_osa_m",
@@ -1345,9 +1355,19 @@
     "triangles": 16460
   },
   {
+    "id": "usaf_cv22b",
+    "kind": "platform",
+    "triangles": 10692
+  },
+  {
     "id": "usaf_fighter_f16c",
     "kind": "platform",
     "triangles": 2192
+  },
+  {
+    "id": "usaf_hc130j",
+    "kind": "platform",
+    "triangles": 15984
   },
   {
     "id": "usaf_hh60w",
@@ -1370,6 +1390,11 @@
     "triangles": 12052
   },
   {
+    "id": "uscg_hc144b",
+    "kind": "platform",
+    "triangles": 16900
+  },
+  {
     "id": "uscg_mh60t",
     "kind": "platform",
     "triangles": 13596
@@ -1378,6 +1403,11 @@
     "id": "uscg_mh65e",
     "kind": "platform",
     "triangles": 13048
+  },
+  {
+    "id": "uscg_wmsl_legend",
+    "kind": "platform",
+    "triangles": 14368
   },
   {
     "id": "usmc_ch53k",
@@ -1393,6 +1423,11 @@
     "id": "usmc_kc130j",
     "kind": "platform",
     "triangles": 15528
+  },
+  {
+    "id": "usmc_mv22b",
+    "kind": "platform",
+    "triangles": 10580
   },
   {
     "id": "usn_aew_e2d",
@@ -1520,6 +1555,11 @@
     "triangles": 15524
   },
   {
+    "id": "usn_mh53e",
+    "kind": "platform",
+    "triangles": 13348
+  },
+  {
     "id": "usn_mpa_p8a",
     "kind": "platform",
     "triangles": 3384
@@ -1575,6 +1615,11 @@
     "triangles": 9484
   },
   {
+    "id": "usns_aoe_supply",
+    "kind": "platform",
+    "triangles": 24508
+  },
+  {
     "id": "usns_epf_spearhead",
     "kind": "platform",
     "triangles": 4556
@@ -1588,6 +1633,11 @@
     "id": "usns_tao_john_lewis",
     "kind": "platform",
     "triangles": 10084
+  },
+  {
+    "id": "usns_tao_kaiser",
+    "kind": "platform",
+    "triangles": 21440
   },
   {
     "id": "zircon_3m22",

@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_nr1"
+display_name = "NR-1 deep submergence craft (1990)"
+short_name = "NR-1"
+nation = "USA"
+category = "research submarine"
+domain = "subsurface"
+max_speed_kn = 8.0
+cruise_speed_kn = 5.0
+turn_rate_deg_s = 1.5
+accel_kn_s = 0.28
+health = 45.0
+signature_factor = 1.0
+mast_height_m = 6.0
+sensor_ids = PackedStringArray()
+weapon_loadout = {}
+decoy_count = 0
+fire_control_channels = 0
+role = "Underwater research and survey"
+service_note = "Unarmed. Use this period research craft for survey routes and timed passages."
+recognition_note = "A bright orange upper casing, a short sail and a dark lower hull make a compact silhouette."
+source_status = "PUBLIC historical identity. Original artwork. GAMEPLAY_ESTIMATE for scale and all movement limits."
+length_m = 45.0
+max_depth_m = 200.0
+patrol_depth_m = 65.0
+depth_rate_m_s = 1.5
+has_datalink = false

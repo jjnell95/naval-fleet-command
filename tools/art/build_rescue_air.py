@@ -9,43 +9,10 @@ from build_air_subs import body_panel, foil, landing_leg, loft
 from build_lifeline_air import (BLUE, DARK, GREY, METAL, SIDES, SKIN, WHITE,
                                 YELLOW, cabin, fin_flash, panel_lines)
 from build_transport_planes import _engine
+from build_livery import stencil
 
 GLASS = "glazing"
 ORANGE = "rescue_orange"
-
-
-# Small vector stencils bent around each cabin. Each stroke has a separate
-# outline so the open counters survive at chart and reference resolutions.
-STENCIL = {
-    "A": ("060110304146", "0343"),
-    "C": ("41100105163645",),
-    "E": ("40000646", "0333"),
-    "F": ("400006", "0333"),
-    "G": ("411001051636454323",),
-    "I": ("0040", "2026", "0646"),
-    "M": ("0600234046",),
-    "N": ("06004640",),
-    "R": ("06003041423303", "2346"),
-    "S": ("40100102133344453606",),
-    "U": ("000516364540",),
-    "V": ("002640",),
-    "Y": ("002340", "2326"),
-}
-
-
-def stencil(m, label, shell, centre, width, angle, degrees, s, paint):
-    """X increases to the viewer's right on the starboard side."""
-    cell = width / (len(label)*6 - 2)
-    for i, letter in enumerate(label):
-        for path in STENCIL[letter]:
-            points = [(i*6+int(x), int(y)) for x, y in zip(path[::2], path[1::2])]
-            for (x0, y0), (x1, y1) in zip(points, points[1:]):
-                dx, dy = x1-x0, y1-y0
-                normal = .46/math.hypot(dx, dy)
-                rect = [(x0+dy*normal, y0-dx*normal), (x1+dy*normal, y1-dx*normal),
-                        (x1-dy*normal, y1+dx*normal), (x0-dy*normal, y0+dx*normal)]
-                patch = [(centre-s*(x*cell-width/2), angle+(y-3)*degrees/6) for x, y in rect]
-                body_panel(m, 1, shell, patch, s, paint, "service lettering", 2)
 
 
 def hoist(m, origin, scale):
@@ -247,7 +214,7 @@ def dolphin(m, spec):
         m.fin(-4.01, .61, .28, .83, .23, y=1.63*s, z0=.72, thickness=.056, m=skin)
         m.ellipsoid(-.59, .87*s, -.59, 1., .22, .27, 18, 6, "sponson", skin)
         landing_leg(m, (-.75, .81*s, -.58), (-.86, s*1.09, -1.26), .23)
-        stencil(m, "MARINE" if panther else "USCG", shell, -.094, 1.28, 106, 13, s, DARK)
+        stencil(m, "MARINE" if panther else "USCG", shell, -.094, 1.28 if panther else 1.17, 106, 13, s, DARK)
         body_panel(m, 1, shell, [(3.12, 64), (3.56, 48), (3.52, 98), (3.23, 87)],
                    s, DARK, "nose inset", 7)
         for x in (-.71, -.51, -.31, -.11):
@@ -266,18 +233,20 @@ def dolphin(m, spec):
 
 
 def stallion(m, spec):
+    dragon = spec["id"] == "usn_mh53e"
+    skin = BLUE if dragon else SKIN
     shell = [(-7.18, .71, .59, 1.11), (-5.86, 1.47, 1.12, .65),
              (-4.74, 1.68, 1.42, .35), (-3., 1.81, 1.79, .06),
              (3.60, 1.88, 1.91, .0), (5.14, 1.85, 1.87, -.02),
              (6.62, 1.76, 1.8, -.1), (7.36, 1.63, 1.65, -.18),
              (7.92, 1.36, 1.26, -.39), (8.37, 1.03, .83, -.58),
              (8.64, .56, .54, -.61), (8.74, .05, .055, -.6)]
-    loft(m, shell, "wide cabin", SKIN, 40)
+    loft(m, shell, "wide cabin", skin, 40)
     loft(m, [(-13.90, .40, .42, 2.20), (-11.09, .53, .52, 1.99),
              (-8.95, .68, .65, 1.65), (-6.06, 1.05, .93, 1.15),
-             (-4.7, 1.33, 1.13, .66)], "boom", SKIN, 24)
-    m.ellipsoid(1.22, 0, 1.67, 4.51, 1.76, 1.08, 24, 10, "engine deck", SKIN)
-    pod(m, (-2.01, 0, 2.11), 4.75, .67, SKIN)
+             (-4.7, 1.33, 1.13, .66)], "boom", skin, 24)
+    m.ellipsoid(1.22, 0, 1.67, 4.51, 1.76, 1.08, 24, 10, "engine deck", skin)
+    pod(m, (-2.01, 0, 2.11), 4.75, .67, skin)
     m.ellipsoid(8.1, 0, -.79, 1.02, 1.02, .77, 24, 8, "nose", BLUE)
     panes = [[(6.79, 4), (7.97, 4), (7.88, 43), (6.89, 46)],
              [(6.74, 49), (7.82, 48), (7.38, 80), (6.24, 84)],
@@ -288,24 +257,31 @@ def stallion(m, spec):
         cabin_door(m, shell, 3.05, 4.84, s, 1.90, 1.85)
         for x in [-3.56, -2.05, -.49, 1.04, 2.37, 3.97]:
             m.cylinder(x, .43, s*1.79-.047, s*1.79+.047, .27, 16, "porthole", "y", m=GLASS)
-        pod(m, (1.71, s*1.49, 1.73), 4.90, .79, SKIN)
-        loft(m, [(-5.1, .1, .12, -.82), (-4.63, .49, .45, -.84), (-3, .66, .67, -.89),
-                 (2.21, .68, .71, -.85), (3.8, .60, .64, -.83), (4.46, .38, .49, -.87),
-                 (4.87, .07, .11, -.89)], "sponson", GREY, 26).translate((0, s*1.83, 0))
-        m.rod((-3.49, s*2.44, -.72), (2.69, s*2.45, -.73), .054, "rub strip", SKIN)
+        pod(m, (1.71, s*1.49, 1.73), 4.90, .79, skin)
+        if dragon:
+            float_body = [(-6.12,.1,.11,-.64), (-5.14,.69,.58,-.73), (-3.84,.91,.78,-.86),
+                          (2.21,.96,.78,-.86), (4.51,.88,.74,-.78), (5.20,.57,.46,-.76),
+                          (5.70,.12,.11,-.76)]
+        else:
+            float_body = [(-5.1,.1,.12,-.82), (-4.63,.49,.45,-.84), (-3,.66,.67,-.89),
+                          (2.21,.68,.71,-.85), (3.8,.60,.64,-.83), (4.46,.38,.49,-.87),
+                          (4.87,.07,.11,-.89)]
+        loft(m, float_body, "sponson", skin if dragon else GREY, 26).translate((0, s*1.83, 0))
+        edge = 2.75 if dragon else 2.44
+        m.rod((-3.49, s*edge, -.72), (2.69, s*(edge+.01), -.73), .054, "rub strip", METAL if dragon else skin)
         landing_leg(m, (-1.32, s*1.95, -1.2), (-1.61, s*2.19, -2.17), .43)
         m.rod((-5.8, s*.86, -.03), (-3.63, s*1.04, -1.16), .06, "ramp edge", METAL)
-        stencil(m, "MARINES", shell, -.29, 3.63, 91.5, 11.0, s, METAL)
+        stencil(m, "NAVY" if dragon else "MARINES", shell, -.29, 3.63, 91.5, 11.0, s, GREY if dragon else METAL)
         for x in (-1.85, -.82, .21, 1.24, 2.27, 3.18):
-            m.cbox(x, 2.49*s, -.91, .075, .046, .19, "sponson stud", METAL)
+            m.cbox(x, (edge+.05)*s, -.91, .075, .046, .19, "sponson stud", METAL)
         for x in (.31, .55, .79, 1.03, 1.27):
             m.cbox(x, 2.26*s, 1.75, .068, .07, .45, "grille", METAL)
         m.rod((3.36, s*1.73, .77), (4.76, s*1.78, .77), .044, "door track", METAL)
     landing_leg(m, (6.44, 0, -1.28), (6.92, 0, -2.26), .34, True)
-    m.fin(-12.11, 1.79, 1.17, 3.20, 1.44, z0=2.07, thickness=.42, m=SKIN)
-    m.fin(-13.53, 1.19, 1.1, .32, .14, z0=5.24, thickness=.43, m=BLUE)
+    m.fin(-12.11, 1.79, 1.17, 3.20, 1.44, z0=2.07, thickness=.42, m=skin)
+    m.fin(-13.53, 1.19, 1.1, .32, .14, z0=5.24, thickness=.43, m=YELLOW if dragon else BLUE)
     foil(m, [(.09, -13.01, 1.96, 4.41, .25), (1.7, -13.28, 1.84, 4.40, .19),
-             (4.96, -13.88, 1.14, 4.41, .10)], "tailplane", SKIN, 1)
+             (4.96, -13.88, 1.14, 4.41, .10)], "tailplane", skin, 1)
     m.cylinder(1.76, 0, 2.32, 3.60, .25, 22, "rotor shaft", m=METAL)
     blade_set(m, (1.76, 0, 3.6), 7, 11.99, .77, GREY)
     blade_set(m, (-14.02, -.43, 4.83), 4, 2.34, .38, YELLOW, True, True)
@@ -314,6 +290,7 @@ def stallion(m, spec):
 def hercules(m, spec):
     # Short cabin and independently positioned undercarriage. Kept separate
     # from the stretched Air Force transport so all four props clear the body.
+    air_force = spec["id"] == "usaf_hc130j"
     shell = cabin(m, 29.8, 2.06, 1.0, SKIN)
     m.fin(-6.1, 7.22, 2.41, 6.69, 5.56, z0=1.24, thickness=.39, m=SKIN)
     m.fin(-11.65, 2.41, 2.16, .37, .27, z0=7.92, thickness=.39, m=METAL)
@@ -322,7 +299,11 @@ def hercules(m, spec):
                (11.42, 3.05, 4.45, 2., .53), (17.77, 1.78, 3.04, 2.14, .34),
                (19.92, 1.22, 2.31, 2.21, .21), (20.24, .97, 1.92, 2.24, .16)]
     for s in SIDES:
-        stencil(m, "MARINES", shell, 3.01, 4.16, 85, 13, s, METAL)
+        stencil(m, "USAF" if air_force else "MARINES", shell, 3.01, 4.16, 85, 13, s, METAL)
+        if air_force:
+            for a, b in [(-5.18, -4.57), (-4.27, -4.14)]:
+                body_panel(m, 1, shell, [(a, 23), (b, 23), (b-.48, 122), (a-.48, 122)], s,
+                           BLUE, "rear stripe")
         for x in [-3.0, -2.22, -1.44]:
             body_panel(m, 1, shell, [(x, 80), (x+.29, 80), (x+.29, 89), (x, 89)],
                        s, GLASS, "cargo window", 4)
@@ -333,12 +314,42 @@ def hercules(m, spec):
         m.ellipsoid(-.29, s*1.84, -1.12, 4.62, .81, .92, 24, 9, "sponson", SKIN)
         foil(m, [(.06, -8.16, 5.19, 1.29, .67), (4.7, -9.71, 3.45, 1.62, .41),
                  (7.97, -11.43, 2.67, 1.89, .21)], "tail", SKIN, s)
-        fin_flash(m, (-10.55, 0, 2.22), s, 0, .20, 3.34, GREY)
+        fin_flash(m, (-10.55, 0, 2.22), s, 0, .20, 3.34, BLUE if air_force else GREY)
         landing_leg(m, (-1.32, 1.86*s, -1.16), (-1.54, 2.05*s, -2.65), .55)
     landing_leg(m, (9.32, 0, -1.27), (9.72, 0, -2.74), .46, True)
 
 
+def sentry(m, spec):
+    """Short high-wing transport with a rising loading ramp and an orange tail."""
+    shell = cabin(m, 21.0, 1.49, 1.47, WHITE)
+    m.fin(-4.94, 4.99, 1.96, 5.23, 2.97, z0=1.27, thickness=.29, m=ORANGE)
+    m.fin(-7.89, 2., 1.83, .28, .19, z0=6.43, thickness=.31, m=BLUE)
+    m.ellipsoid(.68, 0, 1.27, 3.75, 1.69, .85, 26, 8, "saddle", WHITE)
+    m.ellipsoid(10.07, 0, -.52, .58, .63, .45, 16, 8, "nose", DARK)
+    wing = [(.01,3.54,4.32,1.58,.72), (4.2,3.32,4.22,1.55,.61),
+            (8.2,2.98,3.11,1.73,.36), (12.89,2.35,1.39,2.15,.17)]
+    for s in SIDES:
+        foil(m, wing, "wing", WHITE, s)
+        panel_lines(m, wing, s, 12.89, ORANGE)
+        _engine(m, 4.45, s*4.26, .93, 5.05, .68, 1.76, 4, s*.47, WHITE, YELLOW)
+        foil(m, [(.02,-6.59,3.46,2.13,.46), (5.47,-8.18,1.61,2.53,.18)],
+             "tailplane", WHITE, s)
+        fin_flash(m, (-7.66,0,1.65), s, 0, .15, 3.11, BLUE)
+        for a, b, paint in [(4.01,4.98,ORANGE), (3.67,3.87,BLUE)]:
+            body_panel(m, 1, shell, [(a,8),(b,8),(b-1.18,157),(a-1.18,157)], s,
+                       paint, "diagonal stripe", 14)
+        stencil(m, "USCG", shell, -.22, 3.07, 88, 18, s, BLUE)
+        for x in (-4.01, -2.56, -1.21, .14, 1.49):
+            body_panel(m, 1, shell, [(x,51),(x+.36,51),(x+.36,68),(x,68)], s, GLASS, "window")
+        m.ellipsoid(-.34, 1.42*s, -.92, 3.13, .61, .65, 22, 8, "wheel housing", WHITE)
+        landing_leg(m, (-.63,1.42*s,-1.09), (-.91,1.66*s,-2.05), .417)
+    landing_leg(m, (6.60,0,-1.06), (6.96,0,-2.15), .317, True)
+
+
 BUILDERS = {
+    "usaf_hc130j": hercules,
+    "uscg_hc144b": sentry,
+    "usn_mh53e": stallion,
     "cw90_sh60b": hawk,
     "usn_helo_mh60s": hawk,
     "usaf_hh60w": hawk,
