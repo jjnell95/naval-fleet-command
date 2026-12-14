@@ -255,3 +255,23 @@ func test_the_hooked_number_prints_clear_of_its_brackets_on_the_same_line() -> v
 	assert_near(rect.position.y - at.y, unhooked.position.y - 300.0, 0.01, "it keeps the classic height beside the symbol")
 	assert_eq(ChartLabels.baseline(unhooked, plain.ascent) - Vector2(500, 300), Vector2(7, 17), "an unhooked number keeps the classic place")
 	map.free()
+
+
+func test_chart_keeps_both_rescue_reports_with_their_numbers_during_pickup() -> void:
+	var map := _map()
+	map.show_track_numbers = true
+	map.show_tags = false
+	var at := Vector2(550, 280)
+	map._queue_label("u:5", at, 8.0, "0005 · 6 WAITING", "Ship", 1.0, false)
+	map._queue_label("u:8", at, 8.0, "0008 · PICKUP", "Flight", 1.0, true)
+	var first_height: float = map._label_queue[1].size.y
+	map._place_labels()
+	assert_eq(map._label_queue.size(), 1)
+	var label: Dictionary = map._label_queue[0]
+	assert_eq(label.key, "u:8")
+	assert_true(_shown(map, label.key))
+	assert_eq(label.number, "0008 · PICKUP")
+	assert_eq(label.tag, "0005 · 6 WAITING")
+	assert_true(label.size.x >= map._text_width(label.tag, TacticalMap.TAG_FONT_SIZE))
+	assert_true(label.size.y >= first_height + TacticalMap.TRACK_NUMBER_FONT_SIZE + 1.0)
+	map.free()

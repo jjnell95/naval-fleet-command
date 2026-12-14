@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## After the Squall, December 2026
+
+- Bring 18 people home from three ships and guide Mercy into South Roads in the third Pacific Lifeline exercise. Read the late call in the radio log. Both the rival and the clock can end the exercise.
+- Five helicopter types and three tiltrotor variants can fly rescues. Use **F3 → Rescue** to assign a crew and check how many people still need a flight. A ship can take one pickup at a time. The score counts each person once, when the flight lands safely. The editor supports passengers, rescue goals and computer assignments.
+- The fleet adds the Legend, Henry J. Kaiser and Supply classes, the research submarines Dolphin and NR-1, and five aircraft for transport and rescue work. The MV-22B, CV-22B, HC-130J, HC-144B and MH-53E have original models.
+- Visit ten more bridges including the cutter and the hospital ship. Large decks can show more than one aircraft and their moving landing spots. The underwater observer now keeps the entire hull in frame as it surfaces or dives.
+
 ## Mission selection and the air wing, December 2026
 
 - The operations desk pairs the starting chart with a still from the 3D observer. The small chart shows relief in the selected region without moving the map of an engagement in progress. Campaign progress fits at 1280 × 720. Empty Battles and My Missions shelves open directly into creation choices.

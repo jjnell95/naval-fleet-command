@@ -39,9 +39,11 @@ func run(scene_tree: SceneTree) -> void:
 	checks["Enter from the list opens the selected briefing"] = main._briefing.visible and main._briefing._start.has_focus()
 	await _key(KEY_ENTER)
 	checks["Enter from the briefing takes command"] = main._command_taken and not main._briefing.visible and not main._menu.visible
-	await _combat_air_patrol()
-	await _escort_returns_to_station()
-	await _pacific_lift()
+	if not OS.get_cmdline_user_args().has("--rescue-only"):
+		await _combat_air_patrol()
+		await _escort_returns_to_station()
+		await _pacific_lift()
+	await _rescue()
 	_finish()
 
 
@@ -370,6 +372,53 @@ func _pacific_lift() -> void:
 	checks["flight history records an outbound airlift and delivery"] = panel.flight_history.any(func(r: Dictionary) -> bool: return r.event == "Airlift") and panel.flight_history.any(func(r: Dictionary) -> bool: return r.event == "Delivered" and r.detail.contains("4 service crates"))
 	checks["radio reports the airfield landing"] = main.radio.history.any(func(line: String) -> bool: return line.contains("C-17A 1: Landed at Saipan International Airport"))
 	await _shot("airlift-arrival")
+	await _key(KEY_ESCAPE)
+
+
+## Select a real cutter and send the helicopter through the same F3 board.
+## An order, a pickup and a safe return each have a different count.
+func _rescue() -> void:
+	main.start_scenario("res://data/scenarios/lifeline_03_squall.json")
+	await _take_command()
+	var cutter := _find("USCGC Bertholf")
+	var ship := _find("USNS Pecos")
+	var a := _find("Jayhawk 1")
+	if cutter == null or ship == null or a == null:
+		checks["the cutter, rescue crew and ship are on the watch"] = false
+		return
+	main.map.select_units([cutter])
+	await _frames()
+	await _key(KEY_F3)
+	var panel := main._air_operations
+	var tabs := panel._plan_tabs.get_tab_bar()
+	await _click(tabs.global_position + tabs.get_tab_rect(4).get_center())
+	var index := panel._type_ids.find("uscg_mh60t")
+	if index >= 0 and panel._type_picker.selected != index:
+		await _click_control(panel._type_picker)
+		await _popup_click(panel._type_picker.get_popup(), index)
+	checks["F3 offers the cutter's Jayhawk for four from Pecos"] = panel._rescuing and panel._airlift_destination == ship and panel._launch_hint.text.contains("4 people") and not panel._launch.disabled
+	await _shot("rescue-plan")
+	await _click_control(panel._launch)
+	checks["dispatch reserves people without claiming a pickup"] = a.rescue_ship == ship and ship.awaiting_rescue == 6 and panel._receipt.text.contains("Pecos") and panel._rescue_help.text.contains("4 assigned")
+	await _key(KEY_ESCAPE)
+	SimClock.set_paused(true)
+	for i in 240:
+		SimClock.advance(5)
+		if a.rescue_elapsed_s > 12:
+			break
+	main.map.select_units([a])
+	await _frames()
+	checks["the pickup takes time over a moving ship"] = AirOperations.status_text(a) == "PICKUP" and ship.people_rescued == 0 and a.people_aboard == 0
+	await _shot("rescue-hover")
+	SimClock.advance(82)
+	checks["boarding gives no credit until touchdown"] = a.people_aboard == 4 and ship.awaiting_rescue == 2 and ship.people_rescued == 0
+	SimClock.advance(1100)
+	main.map.select_units([cutter])
+	await _key(KEY_F3)
+	panel._lower_tabs.current_tab = 2
+	checks["only the four who landed were credited"] = ship.people_rescued == 4 and a.people_aboard == 0 and not main.simulation.mission_manager.objective("oiler").complete
+	checks["flight history includes both ends of the rescue"] = panel.flight_history.any(func(r: Dictionary) -> bool: return r.event == "Pickup" and r.detail.contains("Pecos")) and panel.flight_history.any(func(r: Dictionary) -> bool: return r.event == "Rescued" and r.detail.contains("Bertholf"))
+	await _shot("rescue-landed")
 	await _key(KEY_ESCAPE)
 
 

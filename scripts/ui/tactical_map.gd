@@ -3256,11 +3256,20 @@ func _merge_coincident_labels(queue: Array) -> Array:
 		if numbers.size() < 2:
 			continue
 		var l: Dictionary = (out[head] as Dictionary).duplicate()
-		l.number = "/".join(numbers) if numbers.size() == 2 else "%s +%d" % [numbers[0], numbers.size() - 1]
 		l.tag = ""
+		if numbers.size() == 2 and (numbers[0].contains(" · ") or numbers[1].contains(" · ")):
+			# A pickup puts the helicopter and ship on the same spot. Keep each
+			# report beside its number and reserve room for both lines together.
+			l.number = numbers[0]
+			l.tag = numbers[1]
+		else:
+			l.number = "/".join(numbers) if numbers.size() == 2 else "%s +%d" % [numbers[0], numbers.size() - 1]
 		var font := _readout_font()
 		l.ascent = font.get_ascent(TRACK_NUMBER_FONT_SIZE)
 		l.size = Vector2(_text_width(l.number, TRACK_NUMBER_FONT_SIZE), l.ascent + font.get_descent(TRACK_NUMBER_FONT_SIZE))
+		if l.tag != "":
+			l.size.x = maxf(l.size.x, _text_width(l.tag, TAG_FONT_SIZE))
+			l.size.y += TRACK_NUMBER_FONT_SIZE + 1.0
 		out[head] = l
 	return out
 

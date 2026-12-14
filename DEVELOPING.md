@@ -40,7 +40,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the thirteen missions (JSON); data/campaigns.json orders the operations into campaigns
+data/scenarios/         the fourteen missions (JSON); data/campaigns.json orders the operations into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -170,8 +170,8 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 Slower checks that CI does not run:
 
 ```sh
-python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all thirteen missions to 6,000 s, AI on both sides
-python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # nine operations until a result, two seeds
+python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all fourteen missions to 6,000 s, AI on both sides
+python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # ten operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
@@ -239,6 +239,8 @@ The script writes only the data pack (`--export-pack`), which needs the Godot 4.
 ## Rescue flights
 
 Set `awaiting_rescue` on the surface ship. A base's optional `rescue_from` is the ship callsign to offer first in F3 and to dispatch to when the computer commands that side. A `people_rescued` objective takes a whole `count` and either a `faction` or source ship `callsigns`. Score the landing once against the source ship even if the aircraft diverts. The editor checks that the people are there. The eight `rescue_seats` values are gameplay estimates.
+
+Use `--rescue-only --capture` after the `--` in the Air Operations playtest to start **After the Squall**, launch a Jayhawk from Bertholf, follow the pickup on the chart and verify the landing in flight history. The full save continuation check also reloads the exercise after the late arrival.
 
 `RescueFlight.plan` shares ready aircraft and queue checks with `Airlift`. Only an accepted `Order.rescue` reserves passengers. The saved aircraft owns the reservation, its place at the ship and the party aboard. `tests/test_rescue_flight.gd` exercises recall, loss, concurrent arrivals, landing after a diversion and save continuation both during pickup and on the way home.
 
