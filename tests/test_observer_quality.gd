@@ -43,6 +43,7 @@ func test_the_palette_and_options_change_only_the_live_observer() -> void:
 	assert_eq(view._container.stretch_shrink, 2)
 	assert_eq(view._viewport.msaa_3d, Viewport.MSAA_DISABLED)
 	assert_true(not view._scene.shadows_allowed, "lower cost profile turns shadows off")
+	assert_true(not view._scene.subject_detail, "skip the close-up hull texture too")
 	assert_eq(view._hud.size, view.size, "labels remain at full resolution")
 	assert_eq(get_viewport_scale(), zoom, "chart and interface size stay put")
 	assert_eq(main.options.to_dict(), saved, "engagement rules do not change")
@@ -60,6 +61,7 @@ func test_the_palette_and_options_change_only_the_live_observer() -> void:
 	assert_eq(view._container.stretch_shrink, 1)
 	assert_eq(view._viewport.msaa_3d, Viewport.MSAA_4X)
 	assert_true(view._scene.shadows_allowed)
+	assert_true(view._scene.subject_detail)
 	_cleanup(main)
 
 

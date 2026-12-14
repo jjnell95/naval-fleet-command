@@ -26,6 +26,19 @@ For tailwheel helicopters the bake finds the lowest supporting edge below the ca
 
 The older US escorts use the same bow, flag and pad conventions as the modern ships. A French ship flies a tricolour. Queen Elizabeth flies a White Ensign. The shipboard helicopter builders in `build_deck_air.py` share glazing, hinges and lettering with `build_rescue_air.py`. The 1990 SH-60B and the Panther also use the latter.
 
+## Shading on the selected hull
+
+`tools/art/bake_hull_shade.py` reads the game's GLBs and measures how much of the space near a point is covered by nearby surfaces. Each sheet in `observer/shade/` holds 96 horizontal sections in 12 rows of eight. The hull spans ten model units, with five empty voxels at each end. Leave mipmaps off so neighbouring sections stay separate. These greyscale values are linear data.
+
+The observer samples two adjacent sections a short distance out from each visible surface. Only the camera subject loads a sheet. The ship retains its texture through speed changes, and the pool retains the original shared materials. Performance mode skips the effect.
+
+Regenerate and check from the project root with NumPy, SciPy, trimesh and Pillow installed.
+
+```sh
+python3 tools/art/bake_hull_shade.py usn_sub_ohio
+python3 tools/art/bake_hull_shade.py --check
+```
+
 ## Weather and observer framing
 
 Run `python3 tools/art/build_cloud_field.py` to reproduce `ui/cloud_field.png`. The three seamless channels describe banks, billows and fine turbulence. Leave mipmaps on in the import settings. The observer combines the channels with the mission weather and sun direction.
