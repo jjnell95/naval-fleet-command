@@ -260,6 +260,11 @@
     "triangles": 1424
   },
   {
+    "id": "cw90_mystic",
+    "kind": "platform",
+    "triangles": 10404
+  },
+  {
     "id": "cw90_nanuchka",
     "kind": "platform",
     "triangles": 8068
@@ -303,6 +308,11 @@
     "id": "cw90_phalanx",
     "kind": "weapon",
     "triangles": 852
+  },
+  {
+    "id": "cw90_pigeon",
+    "kind": "platform",
+    "triangles": 14908
   },
   {
     "id": "cw90_rastrub",
@@ -1363,6 +1373,16 @@
     "id": "ugst_torpedo",
     "kind": "weapon",
     "triangles": 1460
+  },
+  {
+    "id": "us_agor_atlantis",
+    "kind": "platform",
+    "triangles": 15700
+  },
+  {
+    "id": "us_hov_alvin",
+    "kind": "platform",
+    "triangles": 8920
   },
   {
     "id": "usaf_c130j30",

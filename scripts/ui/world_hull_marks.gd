@@ -6,7 +6,7 @@ extends RefCounted
 const Art := preload("res://scripts/ui/world_light_points.gd")
 enum Flag { UNITED_STATES, FRANCE, UNITED_KINGDOM }
 const PREFIXES := ["DDG", "CG", "LHD", "LSD", "LCS", "DD", "FFG", "LPD", "LHA", "CVN",
-		"WMSL", "T-AO", "T-AOE", "LCC", "ESB", "T-AH", "T-EPF", "T-AKE"]
+		"WMSL", "ASR", "AGOR", "T-AO", "T-AOE", "LCC", "ESB", "T-AH", "T-EPF", "T-AKE"]
 
 
 static func number_from(callsign: String) -> String:

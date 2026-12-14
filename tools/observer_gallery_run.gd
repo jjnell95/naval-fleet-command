@@ -11,6 +11,9 @@ var failures := 0
 
 func run(scene_tree: SceneTree) -> void:
 	tree = scene_tree
+	# A framing check can pass with an empty viewport after a shader fails.
+	var errors: Logger = load("res://tests/test_error_log.gd").new()
+	OS.add_logger(errors)
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--output-dir="):
 			output = argument.trim_prefix("--output-dir=")
@@ -52,6 +55,11 @@ func run(scene_tree: SceneTree) -> void:
 	simulation.unit_manager.free()
 	simulation.track_manager.free()
 	simulation.free()
+	OS.remove_logger(errors)
+	var logged: Array[String] = errors.take_errors()
+	if failures == 0 and not logged.is_empty():
+		failures = logged.size()
+		print("Observer renderer reported ", logged[0])
 	print("Observer gallery completed with %d failures" % failures)
 	tree.quit(0 if failures == 0 else 1)
 

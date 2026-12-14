@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Deep-sea craft, December 2026
+
+- Place R/V Atlantis and [Alvin](docs/2026-12-14-alvin.png) in a modern mission or a Pigeon-class tender and Mystic in 1990. Select a submersible to see its work lights underwater. Each tender adds three deck views.
+- The observer gallery now fails on a shader or engine error even if the camera framed every model correctly.
+
 ## Relief aircraft, December 2026
 
 - Add the C-141B Starlifter, C-130H Hercules, KC-10A Extender, [CH-46D Sea Knight](docs/2026-12-14-sea-knight.png) and HH-3F Pelican to custom 1990 missions. The two helicopters can pick up survivors as well as deliver supplies.

@@ -11,6 +11,10 @@ Research checked 24 September 2026. These are public historical identity and equ
 - Avoid MK 54 torpedoes in 1990. Navy's VLA fact file dates MK 54 Mod 0 IOC to **2010**; use period MK 46 for lightweight torpedoes. [Navy VLA fact file](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2169310/vertical-launch-anti-submarine-rocket-asroc-vla-missile/).
 - Treat each hull's refit as a separate variant. A class name alone does not date its equipment. Commissioning is necessary but does not prove operational readiness on that date.
 
+## Rescue ships
+
+The Naval History and Heritage Command lists [USS Pigeon (ASR-21)](https://www.history.navy.mil/research/histories/ship-histories/danfs/p/pigeon-iii.html) and [USS Ortolan (ASR-22)](https://www.history.navy.mil/research/histories/ship-histories/danfs/o/ortolan-iii.html). The Naval Undersea Museum's [history of Mystic](https://navalunderseamuseum.org/dsrv-mystic) covers the rescue vehicles Mystic and Avalon. A [photographic register](https://www.navsource.net/archives/09/32/3222.htm) lists both vehicle numbers. Each pair shares one unarmed game model. They start in the water with independent movement. The ship has a working well between two hulls. Recovery and docking are outside the simulation.
+
 ## Relief aircraft
 
 The 1990 editor includes five unarmed support types. The [130th Airlift Wing history](https://www.130aw.ang.af.mil/About-Us/History) records the C-130H from 1986. Air Force records place the [C-141B Starlifter](https://www.afmc.af.mil/News/Article-Display/Article/2811895/a-look-backlockheed-c-141-starlifter) in service in 1990 and date the [KC-10 Extender](https://www.af.mil/about-us/fact-sheets/display/article/104520/kc-10-extender) to 1981. The game uses the Extender as a tanker. The two transports carry crates.

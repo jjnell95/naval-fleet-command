@@ -128,7 +128,7 @@ def weapon(key, name, kind, targets, reach, speed, damage, **kw):
 # again. Noise grows with the fraction of full speed, so a merchantman, which steams near her
 # best speed all day, is the loudest thing in the convoy on a modest figure here.
 SURFACE_NOISE = {
-    "nanuchka": .20, "spruance": .22, "perry": .25, "ticonderoga": .25, "merchant": .30, "udaloy": .32,
+    "pigeon": .30, "nanuchka": .20, "spruance": .22, "perry": .25, "ticonderoga": .25, "merchant": .30, "udaloy": .32,
     "slava": .40, "sovremenny": .42, "nimitz": .50,
 }
 
@@ -298,6 +298,20 @@ def catalogue():
              default_air_wing={"f14a":4,"e2c":1,"s3a":2,"sh3h":2},
              torpedo_decoy="AN/SLQ-25 Nixie", towed_torpedo_decoy=True, torpedo_decoy_effectiveness=0.3, role="Fleet air defence / aviation command",
              service_note="1990 recognition fit: F-14A+, E-2C, A-6E, S-3A and SH-3H, Sea Sparrow and Phalanx. A custom fleet gets a nine-aircraft default detachment; Carrier Watch fields 28, with a four-aircraft A-6E Harpoon element. Neither is the complete historical air wing: Hornet, Prowler and tanker squadrons are omitted.")
+    service = "PUBLIC historical identity. Original artwork. GAMEPLAY_ESTIMATE for scale and all movement limits."
+    platform("pigeon", "Pigeon-class submarine rescue ship", "Pigeon", "USA", "rescue ship", [], {},
+             role="Rescue tender and exercise support", length_m=76., displacement_t=3500.,
+             recognition_note="Twin hulls carry a high shared deck, a broad bridge and two large working frames.",
+             service_note="Place Mystic separately. The ship and the rescue vehicle start on their own routes.",
+             source_status=service, max_speed_kn=15., cruise_speed_kn=10., turn_rate_deg_s=2.,
+             health=75., mast_height_m=22., has_datalink=False, fire_control_channels=0, decoy_count=0)
+    platform("mystic", "Mystic-class deep submergence rescue vehicle", "Mystic", "USA", "rescue submersible", [], {},
+             domain="subsurface", role="Underwater rescue exercise",
+             recognition_note="A narrow dark body carries two bright end caps, a small fairing and a wide skirt below.",
+             service_note="Set a short route to the exercise station. This craft starts in the water and has no docking order.",
+             source_status=service, length_m=15., max_speed_kn=5., cruise_speed_kn=3., turn_rate_deg_s=4.,
+             accel_kn_s=.30, health=19., max_depth_m=200., patrol_depth_m=60., depth_rate_m_s=1.,
+             mast_height_m=2., has_datalink=False, fire_control_channels=0, decoy_count=0)
     # The two unique research craft use conservative exercise movement
     # and depth limits. They are available for authored 1990 missions.
     for key, name, short, length, look in [
