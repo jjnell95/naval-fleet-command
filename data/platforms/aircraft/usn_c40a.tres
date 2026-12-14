@@ -10,6 +10,7 @@ short_name = "C-40A"
 nation = "USA"
 category = "transport aircraft"
 domain = "air"
+airlift_capacity = 2
 role = "Navy fleet logistics"
 recognition_note = "The short twinjet has upturned wingtips and a dark blue stripe along the cabin windows."
 service_note = "A Navy logistics flight for movement between shore bases. It needs a runway."

@@ -152,6 +152,10 @@ Open **Air Operations** with **F3**. The board shows deck condition and extra cy
 
 Fire or a badly damaged deck can close flight operations. Departures and turnaround work pause. An aircraft on approach goes around and diverts when possible. If its only landing site is temporarily closed, **Return & Hold** keeps it nearby while it waits. It still burns fuel. A ship can give **Flight Deck** priority in the repair menu. These timings and damage rules are estimates for play.
 
+On **Airlift**, choose a loaded transport and a friendly destination, then **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
+
+The C-5M starts with six service crates, the C-17A four, the C-130J-30 three, the C-40A and CMV-22B two each and the C-2A one. These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
+
 On **Rearm**, choose a role and a quantity. The rows marked **NEXT** show which ready aircraft will change. Check the completion time and how much stock goes into or comes back from the group. Rearming takes half a normal turnaround by default. A closed deck pauses the work.
 
 Each role uses only part or all of the aircraft’s original mission loadout. **Standard** restores that loadout. The next landing keeps the chosen role. A shortage refuses the whole group, and aircraft needed for a queued launch keep their assignment. The computer can use the same order when supplies become available for an empty aircraft.

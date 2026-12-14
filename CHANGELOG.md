@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Airlift, December 2026
+
+- Use **Air Operations → Airlift** to send one loaded transport to a friendly field or flight deck. See the load, time estimate, delivery and any diversion in the air board.
+- A service crate shortens a later turnaround by a quarter. Each transport has a finite load. A diversion keeps the cargo aboard.
+- Fleet Builder can set a delivery goal for a named base or the entire side. The computer follows a mission's airlift assignment when a suitable flight and parking space become available.
+
 ## Pacific Lifeline fleet, December 2026
 
 - Fleet Builder adds Ohio and Seawolf submarines for patrols, plus Blue Ridge, Lewis B. Puller, Spearhead, Lewis and Clark and John Lewis support ships. All have original 3D models and reference views.

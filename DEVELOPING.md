@@ -188,6 +188,12 @@ python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
 
+### Airlift in authored missions
+
+A base with a loaded transport can be given `"airlift_to": "East Field"` to let the computer commander dispatch to a friendly host by callsign. A human commander uses the Airlift tab in F3. The named destination is preselected. The order reserves space using the existing recovery queue. Dispatch is a one-way transfer and cargo is issued only when an aircraft enters the scenario.
+
+The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a positive whole `count` of crates and either a `faction` or the receiving hosts in `callsigns`. A task with `after` counts deliveries from unlock. The task uses the cumulative `cargo_received` at each base independently of the remaining `service_crates`. Both counters, the remaining cargo and the original destination ID survive a save.
+
 ## The dev harness
 
 To reach a tactical picture without playing to it, pass flags after a bare `--`. All of them are listed at the top of `scripts/core/dev_harness.gd`.

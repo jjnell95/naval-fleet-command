@@ -257,7 +257,7 @@ static func structural_problem(sc: Dictionary) -> String:
 			return "Every unit must be an object"
 		if unit.has("follow_route") and typeof(unit["follow_route"]) != TYPE_BOOL:
 			return "Unit follow_route must be true or false"
-		for key: String in ["callsign", "platform", "faction", "home", "formation_leader", "defence_policy", "ai_plan", "ai_role"]:
+		for key: String in ["callsign", "platform", "faction", "home", "formation_leader", "defence_policy", "ai_plan", "ai_role", "airlift_to"]:
 			if unit.has(key) and typeof(unit[key]) != TYPE_STRING:
 				return "Unit %s must be text" % key
 		for key: String in ["heading_deg", "speed_kn", "depth_m", "editor_arrival_s", "decoys", "torpedo_decoys"]:
@@ -388,7 +388,7 @@ static func rename_unit(sc: Dictionary, unit: Dictionary, new_name: String) -> S
 	if not unique_old:
 		return ""
 	for member: Dictionary in units:
-		for key: String in ["home", "formation_leader"]:
+		for key: String in ["home", "formation_leader", "airlift_to"]:
 			if member.get(key) == old:
 				member[key] = new_name
 	var objectives: Dictionary = sc.get("objectives", {})
@@ -578,6 +578,13 @@ static func validate(sc: Dictionary) -> String:
 				embarked += 1
 		if embarked > spec.aircraft_capacity:
 			return "%s air wing exceeds %d aircraft" % [u["callsign"], spec.aircraft_capacity]
+		var delivery := str(u.get("airlift_to", ""))
+		if delivery != "":
+			if not names.has(delivery) or delivery == u["callsign"] or names[delivery].get("faction", "BLUE") != u.get("faction", "BLUE"):
+				return "%s needs a different friendly airlift destination" % u["callsign"]
+			var destination := DataDB.platform(str(names[delivery]["platform"]))
+			if spec.aircraft_capacity <= 0 or destination.aircraft_capacity <= 0:
+				return "%s needs flight facilities at both ends of the airlift" % u["callsign"]
 		var home_name := str(u.get("home", ""))
 		if home_name != "":
 			if not names.has(home_name):
@@ -641,6 +648,11 @@ static func validate(sc: Dictionary) -> String:
 ## Leave whole-faction tasks to the referee, since launches can add eligible units.
 static func _named_task_problem(task: Dictionary, names: Dictionary, events: Array) -> String:
 	var selected: Array = task.get("callsigns", [])
+	if task.type == "supplies_delivered":
+		for name in selected:
+			if DataDB.platform(str(names[name].platform)).aircraft_capacity <= 0:
+				return "%s needs a flight facility to receive deliveries" % name
+		return ""
 	if selected.is_empty() or task.type not in ["reach_area", "hold_area", "aircraft_recovered"]:
 		return ""
 	var contest := task.has("opposed_by")

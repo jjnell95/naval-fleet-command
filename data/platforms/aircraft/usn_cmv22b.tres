@@ -10,6 +10,7 @@ short_name = "CMV-22B"
 nation = "USA"
 category = "tiltrotor"
 domain = "air"
+airlift_capacity = 2
 role = "Navy cargo and personnel transfer"
 recognition_note = "A wingtip nacelle on each side carries a three-bladed rotor. Twin tails stand clear of the cargo ramp."
 service_note = "The game treats this unarmed transport as a vertical landing aircraft. It can fly between a runway and a ship."

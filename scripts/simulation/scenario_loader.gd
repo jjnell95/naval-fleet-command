@@ -85,6 +85,8 @@ static func refusal(scenario: Dictionary) -> String:
 			var callsign := str(placed.get("callsign", "")).strip_edges()
 			if DataDB.platform(id) == null:
 				return "Mission uses platform '%s'%s, which this build does not have" % [id, " (%s)" % callsign if callsign != "" else ""]
+			if not placed.get("airlift_to", "") is String:
+				return "%s needs a destination callsign in airlift_to" % callsign
 			var fit := _fit_refusal(placed, callsign if callsign != "" else id)
 			if fit != "":
 				return fit
@@ -170,6 +172,7 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 				u.roe = roe_level as Unit.Roe
 		u.ai_plan_id = str(ud.get("ai_plan", ""))
 		u.ai_role = str(ud.get("ai_role", ""))
+		u.airlift_to = str(ud.get("airlift_to", ""))
 		u.auto_countermeasures = bool(ud.get("auto_countermeasures", true))
 		u.defence_policy = str(ud.get("defence_policy", "balanced"))
 		if u.defence_policy not in ["balanced", "conserve", "saturation"]:
@@ -182,6 +185,7 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 			u.fuel_s = spec.endurance_s
 			u.sonobuoys = spec.sonobuoy_count
 			u.tanker_offload_s = spec.tanker_offload_s
+			u.airlift_cargo = spec.airlift_capacity
 			u.ordered_altitude_m = spec.cruise_altitude_m
 		for leg in ud.get("patrol_nm", []):
 			u.patrol_route.append(Vector2(leg[0], leg[1]))
@@ -365,6 +369,7 @@ static func _spawn_aircraft(spec: PlatformSpec, host: Unit, callsign: String, sq
 	a.fuel_s = spec.endurance_s
 	a.sonobuoys = spec.sonobuoy_count
 	a.tanker_offload_s = spec.tanker_offload_s
+	a.airlift_cargo = spec.airlift_capacity
 	a.ordered_altitude_m = spec.cruise_altitude_m
 	a.home = host
 	a.home_callsign = host.callsign

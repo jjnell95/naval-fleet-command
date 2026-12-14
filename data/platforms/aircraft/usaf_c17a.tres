@@ -10,6 +10,7 @@ short_name = "C-17A"
 nation = "USA"
 category = "transport aircraft"
 domain = "air"
+airlift_capacity = 4
 role = "Air Force heavy airlift"
 recognition_note = "A deep fuselage carries a high swept wing with turned-up tips. A T-tail clears the ramp."
 service_note = "An unarmed Air Force transport based at shore airfields."
