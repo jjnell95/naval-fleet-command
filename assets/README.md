@@ -14,7 +14,7 @@ All meshes are original procedural game art. They show public recognition featur
 | `models/<id>.glb` | Interactive inspection model; centred, longest dimension normalised to 10 units |
 | `models/manifest.json` | Model type and triangle count for each asset |
 
-The presentation set contains 158 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
+The presentation set contains 163 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
 
 The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck and parked Rafales; America has a straight STOVL deck; Juan Carlos I has a ski jump and Harriers; Mistral has helicopter landing spots and Panthers. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
 
@@ -56,6 +56,10 @@ xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets
 godot --headless --path . --import --quit
 godot --headless --path . --script tools/art/bake_light_points.gd
 ```
+
+## Maritime support aircraft
+
+`tools/art/build_rescue_air.py` builds `usaf_hh60w`, `uscg_mh60t`, `uscg_mh65e`, `usmc_ch53k` and `usmc_kc130j`. Use the model, import, render and light steps above with those IDs. Set `process/size_limit=384` on a new plan texture before the final import. The observer rotates a `TailRotorPivotFlat` around local Z. A conventional `TailRotorPivot` keeps the inclined axis. The Dolphin's tail opening is part of the mesh.
 
 ## Pacific Lifeline
 

@@ -162,7 +162,17 @@ Fire or a badly damaged deck can close flight operations. Departures and turnaro
 
 On **Airlift**, choose a loaded transport and a friendly destination, then **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
 
-The C-5M starts with six service crates, the C-17A four, the C-130J-30 three, the C-40A and CMV-22B two each and the C-2A one. These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
+Each transport starts with a fixed load.
+
+| Service crates | Aircraft |
+| ---: | --- |
+| 6 | C-5M |
+| 4 | C-17A |
+| 3 | C-130J-30, KC-130J, CH-53K |
+| 2 | C-40A, CMV-22B |
+| 1 | C-2A, HH-60W, MH-60T, MH-65E |
+
+These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
 
 On **Rearm**, choose a role and a quantity. The rows marked **NEXT** show which ready aircraft will change. Check the completion time and how much stock goes into or comes back from the group. Rearming takes half a normal turnaround by default. A closed deck pauses the work.
 
@@ -238,7 +248,9 @@ Fleet Builder includes the **Ohio** and **Seawolf** submarine classes for submer
 
 Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
 
-The catalogues hold 158 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The Marine Corps KC-130J carries cargo between shore stations. For ship deliveries, the CH-53K King Stallion needs a deck rated for at least four aircraft in the game, even when flying alone. The Air Force HH-60W Jolly Green II and Coast Guard MH-60T Jayhawk and MH-65E Dolphin can deliver to smaller decks with an open spot.
+
+The catalogues hold 163 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

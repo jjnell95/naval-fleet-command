@@ -8,6 +8,10 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Maritime aviation
+
+The Air Force HH-60W Jolly Green II, Coast Guard MH-60T Jayhawk and MH-65E Dolphin, and Marine Corps CH-53K King Stallion and KC-130J Super Hercules are unarmed support aircraft here. Names and broad roles follow the public Air Force, Coast Guard and Marine Corps designations. Livery and geometry are original. The shared flight profiles, deck threshold, supply crates and turnaround bonuses are game mechanics. The KC-130J uses its transport role.
+
 ## Pacific Lifeline catalogue
 
 The catalogue uses public U.S. class and aircraft names. The art is original. The game does not represent any specific vessel's current configuration or location.

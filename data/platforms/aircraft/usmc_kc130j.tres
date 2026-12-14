@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usmc_kc130j"
+display_name = "KC-130J Super Hercules"
+short_name = "KC-130J"
+nation = "USA"
+category = "transport aircraft"
+domain = "air"
+airlift_capacity = 3
+role = "Marine Corps transport and airlift"
+recognition_note = "Four six-blade propellers and a high wing span a short, grey cargo cabin."
+service_note = "In this game the Marine Corps aircraft carries three supply crates between shore stations. Air-to-air refuelling is outside its role here."
+source_status = "PUBLIC aircraft name and general role. Original unarmed representation. GAMEPLAY_ESTIMATE for scale, flight, deck and cargo values."
+length_m = 30.0
+max_speed_kn = 345.0
+cruise_speed_kn = 265.0
+launch_requirement = "runway"
+health = 26.0
+turn_rate_deg_s = 4.0
+accel_kn_s = 4.0
+cruise_altitude_m = 3600.0
+max_altitude_m = 10000.0
+altitude_rate_m_s = 20.0
+endurance_s = 18000.0
+launch_time_s = 90.0
+recovery_time_s = 90.0
+acoustic_signature = 0.0
+fire_control_channels = 0
+decoy_count = 0

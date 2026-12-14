@@ -84,3 +84,34 @@ func test_patrol_classes_keep_their_course_and_depth_across_a_save() -> void:
 		assert_near(boat.depth_m, 55.0, 0.001)
 		sim.unit_manager.clear()
 		sim.free()
+
+
+func test_maritime_detachment_can_be_assigned_and_reopened_in_the_air_station_editor() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	var sc := ScenarioWorkshop.generate({"aircraft_per_carrier": 0})
+	sc.units[0].platform = "shore_air_station"
+	sc.units[0].air_wing = []
+	editor.load_dict(sc)
+	editor.select_unit(0)
+	var ids := ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k", "usmc_kc130j"]
+	for id: String in ids:
+		var picker := editor._wing_box.find_child("AddAircraft", true, false) as OptionButton
+		var found := false
+		for i in range(1, picker.item_count):
+			if picker.get_item_metadata(i) == id:
+				picker.item_selected.emit(i)
+				found = true
+				break
+		assert_true(found, id)
+	var saved: Dictionary = JSON.parse_string(editor.to_json())
+	editor.load_dict(saved)
+	editor.select_unit(0)
+	var wing: Array = editor.scenario.units[0].air_wing
+	assert_eq(wing.size(), ids.size())
+	for entry in wing:
+		assert_true(ids.has(entry.platform))
+		ids.erase(entry.platform)
+		assert_eq(int(entry.count), 1)
+	assert_true(ids.is_empty())
+	editor.free()

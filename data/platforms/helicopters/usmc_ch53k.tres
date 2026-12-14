@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usmc_ch53k"
+display_name = "CH-53K King Stallion"
+short_name = "CH-53K"
+nation = "USA"
+category = "heavy transport helicopter"
+domain = "air"
+airlift_capacity = 3
+role = "Marine Corps heavy lift"
+recognition_note = "A wide cargo cabin with side sponsons, a rear ramp and a large seven-blade rotor."
+service_note = "This helicopter needs a flight deck with at least four aircraft places or a shore air station. It carries three crates."
+source_status = "PUBLIC aircraft name and general role. Original unarmed representation. GAMEPLAY_ESTIMATE for scale, flight, deck and cargo values."
+length_m = 30.0
+max_speed_kn = 150.0
+cruise_speed_kn = 110.0
+launch_requirement = "helicopter"
+health = 26.0
+turn_rate_deg_s = 8.0
+accel_kn_s = 4.0
+cruise_altitude_m = 600.0
+max_altitude_m = 3500.0
+altitude_rate_m_s = 8.0
+endurance_s = 9000.0
+launch_time_s = 120.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+fire_control_channels = 0
+decoy_count = 0
+can_hover = true
+minimum_deck_capacity = 4

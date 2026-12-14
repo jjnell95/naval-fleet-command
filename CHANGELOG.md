@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Maritime aviation, December 2026
+
+- Assign the HH-60W, MH-60T, MH-65E, CH-53K or KC-130J in the Mission Editor. Each can deliver cargo through Airlift.
+- The CH-53K needs a large flight deck. The editor, departure check and diversion choices use the same rule.
+- Each model has its own reference views. The Dolphin's tail fan turns inside its shroud.
+
 ## Large fleets, December 2026
 
 - The clock does less work on large formations and on groups far apart. A save is checked once when you load it. Leaving a mission now uses one copy for both the autosave and recovery if loading fails.

@@ -90,7 +90,10 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool, 
 	for pivot: Node3D in root.get_meta("rotors", []):
 		pivot.rotation.y = angle
 	for pivot: Node3D in root.get_meta("tail_rotors", []):
-		pivot.basis = Basis(Vector3.BACK.rotated(Vector3.RIGHT, deg_to_rad(-16.0)), angle * 2.0)
+		var axis := Vector3.BACK
+		if not pivot.name.begins_with("TailRotorPivotFlat"):
+			axis = axis.rotated(Vector3.RIGHT, deg_to_rad(-16.0))
+		pivot.basis = Basis(axis, angle * 2.0)
 	var pairs: Array = root.get_meta("tilt_rotors", [])
 	if not pairs.is_empty():
 		var tilt := Basis(Vector3.BACK, PI * 0.5 * smoothstep(0.0, 1.0, nacelle)) if flying else Basis.IDENTITY

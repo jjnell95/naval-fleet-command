@@ -1345,6 +1345,11 @@
     "triangles": 2192
   },
   {
+    "id": "usaf_hh60w",
+    "kind": "platform",
+    "triangles": 12780
+  },
+  {
     "id": "usaf_kc135r",
     "kind": "platform",
     "triangles": 15804
@@ -1360,9 +1365,29 @@
     "triangles": 12052
   },
   {
+    "id": "uscg_mh60t",
+    "kind": "platform",
+    "triangles": 13596
+  },
+  {
+    "id": "uscg_mh65e",
+    "kind": "platform",
+    "triangles": 13048
+  },
+  {
+    "id": "usmc_ch53k",
+    "kind": "platform",
+    "triangles": 13876
+  },
+  {
     "id": "usmc_fighter_av8b",
     "kind": "platform",
     "triangles": 5208
+  },
+  {
+    "id": "usmc_kc130j",
+    "kind": "platform",
+    "triangles": 15528
   },
   {
     "id": "usn_aew_e2d",

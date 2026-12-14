@@ -202,3 +202,30 @@ func test_tiltrotor_converts_from_hover_to_cruise_and_back_on_recovery() -> void
 		assert_eq(rotors[1].basis, Basis.IDENTITY)
 		assert_eq(pods[0].basis, Basis.IDENTITY)
 	scene.free()
+
+
+func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
+	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k"]:
+		var scene := _scene()
+		var u := _aircraft(id)
+		scene.paused = false
+		var model: Node3D = _show(scene, u, 0.0).root
+		var mains: Array = model.get_meta("rotors", [])
+		var tails: Array = model.get_meta("tail_rotors", [])
+		assert_eq(mains.size(), 1, id)
+		assert_eq(tails.size(), 1, id)
+		var main: Node3D = mains[0]
+		var tail: Node3D = tails[0]
+		var initial := tail.basis
+		_show(scene, u, 0.03)
+		assert_true(tail.basis != initial)
+		assert_eq(main.basis.y, Vector3.UP)
+		if id in ["uscg_mh65e", "usmc_ch53k"]:
+			assert_near(tail.basis.z.dot(Vector3.BACK), 1.0, 0.0001, id)
+		else:
+			assert_true(tail.basis.z.distance_to(Vector3.BACK) > 0.001, id)
+		scene.paused = true
+		var frozen := [main.transform, tail.transform]
+		_show(scene, u, 0.03)
+		assert_eq([main.transform, tail.transform], frozen, id)
+		scene.free()

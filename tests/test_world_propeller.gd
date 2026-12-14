@@ -64,7 +64,12 @@ func test_propellers_turn_forward_and_readably_at_every_clock_rate() -> void:
 
 
 func test_super_hercules_has_four_independent_propeller_pivots() -> void:
-	var made := _airborne_scene("usaf_c130j30")
+	for id in ["usaf_c130j30", "usmc_kc130j"]:
+		_check_four_pivots(id)
+
+
+func _check_four_pivots(id: String) -> void:
+	var made := _airborne_scene(id)
 	var scene: WorldScene = made[0]
 	var entry: Dictionary = made[1]
 	scene.paused = false
