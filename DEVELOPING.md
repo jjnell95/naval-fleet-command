@@ -240,7 +240,7 @@ The script writes only the data pack (`--export-pack`), which needs the Godot 4.
 
 Set `awaiting_rescue` on the surface ship. A base's optional `rescue_from` is the ship callsign to offer first in F3 and to dispatch to when the computer commands that side. A `people_rescued` objective takes a whole `count` and either a `faction` or source ship `callsigns`. Score the landing once against the source ship even if the aircraft diverts. The editor checks that the people are there. The eight `rescue_seats` values are gameplay estimates.
 
-Use `--rescue-only --capture` after the `--` in the Air Operations playtest to start **After the Squall**, launch a Jayhawk from Bertholf, follow the pickup on the chart and verify the landing in flight history. The full save continuation check also reloads the exercise after the late arrival.
+Use `--rescue-only --capture` after the `--` in the Air Operations playtest to start **After the Squall**, launch a Jayhawk from Bertholf, follow the pickup on the chart, save and reload the **Hoist** view, then verify the landing in flight history. The full save continuation check also reloads the exercise after the late arrival.
 
 `RescueFlight.plan` shares ready aircraft and queue checks with `Airlift`. Only an accepted `Order.rescue` reserves passengers. The saved aircraft owns the reservation, its place at the ship and the party aboard. `tests/test_rescue_flight.gd` exercises recall, loss, concurrent arrivals, landing after a diversion and save continuation both during pickup and on the way home.
 

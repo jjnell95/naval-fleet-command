@@ -194,6 +194,8 @@ These are game values. A delivery spends the load once. Each crate shortens one 
 
 On [**Rescue**](docs/2026-12-14-rescue.png), select the ship that needs help. The board shows how many people still need a flight, how many have one on the way and how many have landed. Review the aircraft and round-trip estimate, then choose **Rescue** to send it. The aircraft follows the moving ship, waits clear if another pickup is in progress, then brings the group home. Check **Flight History** for the pickup and the safe landing.
 
+During a pickup, select the aircraft and choose **Tether**. On a ship with a marked deck, the view widens to show both aircraft and landing spot. Choose [**Hoist**](docs/2026-12-14-hoist.png) to follow the basket. Drag to look around, use the wheel to zoom and middle-click to reset. Choose **Orbit** to return to your earlier view. The camera returns automatically when the last passenger boards.
+
 **Return & Land** cancels a pickup before boarding. After boarding you can divert to another compatible deck or field. Only a safe landing counts. Losing the ship after boarding does not undo the pickup. Losing the aircraft before touchdown earns no credit. Rescue flights can also fly after delivering their cargo.
 
 | People per flight in the game | Aircraft |

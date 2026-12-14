@@ -6,6 +6,12 @@ All meshes are original procedural game art. They show public recognition featur
 
 The operations desk uses 960 × 480 WebP stills from the running observer, including the selected class's own starting air wing. Keep the WebP sources lossless. Godot imports each one with lossy compression at 0.88 for the game. The stills carry no unit names. A mission whose featured class has no still uses its regular reference art. After changing a featured model or the sea and sky, use the `--portraits` command in [DEVELOPING.md](../DEVELOPING.md). Inspect the result before copying the images to `assets/ui/operations/` and reimporting.
 
+## Rescue crew
+
+Rebuild `assets/observer/rescue.glb` with `python3 tools/art/build_rescue_props.py`, then run the Godot import. The basket, winch, crew and cabin entrance use the same palette and metres as our deck models. The body and limb pivots are named in the builder. The transfer uses a common set of props for eight aircraft and represents the progress of a game order. Its timing and layout are illustrative.
+
+When changing a rescue airframe, check the attachment points in `scripts/ui/world_rescue.gd`. The camera projects the model's outline and its ship's painted landing circle in one shot. Run `tests/test_world_rescue.gd` and the Air Operations playtest with `--rescue-only --capture` to check the view, including a save on deck.
+
 ## Carrier decks
 
 Both Nimitz models, Ford, America, Mistral, Charles de Gaulle and Queen Elizabeth use `tools/art/carrier_detail.py` with the deck plan from `build_flattops.py`. Their class portraits show an empty deck. The observer adds the assigned wing to these ships and Wasp. It combines each stationary type into one mesh in the parked pose and animates the departing aircraft separately. Only the friendly ship in focus or a nearby base of the followed aircraft uses the deck pool.
