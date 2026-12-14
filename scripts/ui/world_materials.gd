@@ -132,6 +132,33 @@ static func set_way(mi: MeshInstance3D, way: int, apply := true) -> void:
 		restore(mi)
 
 
+static func hull_shade(model_id: String) -> Texture2D:
+	var path := "res://assets/observer/shade/%s_shade.png" % model_id
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+
+## Only the subject needs close-up shading. Leave the shared finishes in
+## the pool untouched and restore them when the camera moves elsewhere.
+static func shade_subject(volume: Texture2D, meshes: Array) -> void:
+	if volume == null:
+		return
+	var enriched := {}
+	for mi: MeshInstance3D in meshes:
+		if not mi.has_meta("finish") or not mi.transform.is_equal_approx(Transform3D.IDENTITY):
+			continue
+		var dressed: Array = mi.get_meta("finish")
+		for i in dressed.size():
+			var base: ShaderMaterial = dressed[i]
+			if base == null:
+				continue
+			if not enriched.has(base):
+				var m := base.duplicate() as ShaderMaterial
+				m.set_shader_parameter("contact_field", volume)
+				m.set_shader_parameter("shade_model", true)
+				enriched[base] = m
+			mi.set_surface_override_material(i, enriched[base])
+
+
 ## The band of WAY_BANDS nearest a speed through the water in metres per second.
 static func way_for(speed_m_s: float) -> int:
 	var best := 0

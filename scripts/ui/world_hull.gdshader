@@ -60,6 +60,11 @@ uniform bool submarine_finish = false;
 // Metres per second through the water, for the bow's spray.
 uniform float hull_speed = 0.0;
 
+// Local occlusion in a sheet of horizontal slices. It travels with the
+// ship at every heading, even in the small pane without sun shadows.
+uniform sampler2D contact_field : hint_default_black, filter_linear, repeat_disable;
+uniform bool shade_model = false;
+
 varying vec3 v_local;   // model space in metres: +X to the bow, +Y up, +Z to starboard
 varying vec3 v_world;
 varying vec3 v_body_normal;
@@ -80,6 +85,22 @@ float seam(float coord, float spacing, float width) {
 	float fw = max(fwidth(coord), 1e-4);
 	float line = 1.0 - smoothstep(width, width + fw * 1.5, d);
 	return line * (1.0 - smoothstep(spacing * 0.06, spacing * 0.2, fw));
+}
+
+float contact_shade(vec3 point, vec3 outward) {
+	vec2 layout_size = vec2(8.0, 12.0);
+	vec2 slice = vec2(textureSize(contact_field, 0)) / layout_size;
+	float scale = (slice.x - 10.0) * 0.1;
+	vec3 p = point * scale + outward * 1.65;
+	float plane = clamp(p.y + 47.5, 0.0, 94.999);
+	vec2 pixel = clamp(0.5 + p.xz / slice, vec2(0.5) / slice, 1.0 - vec2(0.5) / slice);
+	vec2 planes = floor(plane) + vec2(0.0, 1.0);
+	vec2 column = mod(planes, layout_size.x);
+	vec2 row = floor(planes / layout_size.x);
+	float low = texture(contact_field, (pixel + vec2(column.x, row.x)) / layout_size).r;
+	float high = texture(contact_field, (pixel + vec2(column.y, row.y)) / layout_size).r;
+	float occlusion = mix(low, high, fract(plane));
+	return clamp((occlusion - 0.20) * 1.22, 0.0, 1.0);
 }
 
 void fragment() {
@@ -285,5 +306,10 @@ void fragment() {
 		float sheen = exp(-abs(r.y - 0.44) * 5.5) * dome;
 		EMISSION += vec3(0.065, 0.14, 0.16) * (sheen + 0.6 * surface_light * caustic * upper_light);
 		EMISSION *= mix(0.75, 1.0, world_daylight);
+	}
+	if (shade_model) {
+		float shade = contact_shade(v_local * (5.0 / v_half_length), normalize(v_body_normal));
+		ALBEDO *= 1.0 - 0.38 * shade;
+		EMISSION *= 1.0 - 0.69 * shade;
 	}
 }

@@ -42,7 +42,7 @@ func shown_spec() -> PlatformSpec:
 
 
 func _draw() -> void:
-	var ink := UITheme.COL_ACCENT
+	var ink := get_theme_color("title_color") if has_theme_color_override("title_color") else UITheme.COL_ACCENT
 	var pts := PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)])
 	draw_polygon(pts, PackedColorArray([UITheme.COL_RAISED, UITheme.COL_PANEL, UITheme.COL_BG, UITheme.COL_PANEL_DEEP]))
 	for i in range(1, 5):

@@ -91,6 +91,8 @@ var time_rate := 1.0
 ## The pane turns shadows on only when it is big enough for them to show (full screen or swapped
 ## with the chart); the small always-on pane keeps its frame budget.
 var shadows_allowed := false
+## Baked local light loss remains visible in the small pane at full detail.
+var subject_detail := true
 ## The propellers' angle: presentation only. It starts from the mission time when the scene opens,
 ## so a restored operation shows the same blades, then advances in real seconds while the clock runs.
 var prop_phase := 0.0
@@ -270,9 +272,18 @@ func set_chart(charted: Rect2) -> void:
 		land.reset()
 
 
-## The pane stopped or started drawing. Nothing to do yet but keep the hook for the shell.
-func set_running(_live: bool) -> void:
-	pass
+## A hidden viewport no longer needs a model-specific texture.
+func set_running(live: bool) -> void:
+	if not live and _records.has(_focus_key):
+		_clear_subject(_records[_focus_key])
+
+
+func _clear_subject(rec: Dictionary) -> void:
+	if not rec.has("shade_field"):
+		return
+	for mi: MeshInstance3D in rec.meshes:
+		WorldMaterials.restore(mi)
+	rec.erase("shade_field")
 
 
 # --- Environment ---------------------------------------------------------------------------
@@ -866,11 +877,20 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 	var speed := unit.speed_kn * 0.5144 if unit != null else 0.0
 	if domain in ["surface", "subsurface"]:
 		var way := WorldMaterials.way_for(speed)
-		if way != int(rec["way"]):
+		var shade: bool = subject_detail and e.key == _focus_key and e.kind == "own" \
+				and rec.tint == "" and not rec.model_id.begins_with("marker:")
+		if way != int(rec["way"]) or shade != rec.has("shade_field"):
+			# Keep the texture alive while changing between speed bands.
+			if shade and not rec.has("shade_field"):
+				rec["shade_field"] = WorldMaterials.hull_shade(rec.model_id)
+			elif not shade:
+				rec.erase("shade_field")
 			rec["way"] = way
 			for mi: MeshInstance3D in rec["meshes"]:
 				if mi.has_meta("finish"):
 					WorldMaterials.set_way(mi, way, rec["tint"] == "")
+			if shade:
+				WorldMaterials.shade_subject(rec.shade_field, rec.meshes)
 	var bow: MeshInstance3D = rec["bow"]
 	var under_way: bool = domain == "surface" and unit != null and speed > 0.3 and e["kind"] in ["own", "visual"] and not rec["model_id"].begins_with("marker:")
 	if not under_way:
@@ -1464,6 +1484,7 @@ func _retire(key: String) -> void:
 	if key == dive.key:
 		dive.leave(camera)
 	var rec: Dictionary = _records[key]
+	_clear_subject(rec)
 	var e: Dictionary = rec["entry"]
 	var unit: Unit = e.get("unit")
 	if unit != null and not unit.alive and not unit.departed and e["kind"] in ["own", "visual"]:
@@ -1554,6 +1575,7 @@ func _release_model(rec: Dictionary) -> void:
 		return
 	if rec["tint"] != "":
 		_set_tint(rec, "")
+	_clear_subject(rec)
 	for lamp: MeshInstance3D in node.get_meta("lamps", []):
 		lamp.visible = false
 	rec.erase("pose")

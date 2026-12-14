@@ -204,6 +204,37 @@ func _button_named(root: Node, label: String) -> Button:
 	return null
 
 
+func _trace_coast(editor: ScenarioEditor) -> void:
+	var chart := editor._chart
+	await _click_control(_button_named(editor, "COAST"))
+	await _click_control(chart.ruler.get_node("ZoomIn"))
+	var scale := chart.ppn
+	var origin := chart.center
+	for point: Vector2 in [Vector2(12, 13), Vector2(33, 13), Vector2(21, 31)]:
+		await _click(chart.get_global_transform_with_canvas() * chart.w2s(point))
+	var inside := Vector2(21, 19)
+	checks["clicking vertices fills the island"] = editor.on_land(inside) and editor.coast_index == 0
+	await _type_in(editor._coast_name, "Pilot Rock")
+	await _click_control(_button_named(editor, "FINISH"))
+	var traced: Dictionary = editor.scenario.terrain.duplicate(true)
+	checks["Finish preserves the label and closes the polygon"] = editor.coast_index < 0 and traced.land.size() == 1 and traced.land[0].name == "Pilot Rock"
+	await _click(chart.get_global_transform_with_canvas() * chart.w2s(inside))
+	await _click_control(_button_named(editor, "DELETE"))
+	checks["Delete removes the selected coast"] = not editor.on_land(inside) and editor.scenario.terrain.land.is_empty()
+	await _key_in(main.get_viewport(), KEY_Z, true)
+	checks["Ctrl+Z restores the coast and its selection"] = editor.coast_index == 0 and editor.on_land(inside) and editor._coast_name.text == "Pilot Rock" and editor.scenario.terrain == traced
+	await _shot("coastal-editor-undo")
+	await _key_in(main.get_viewport(), KEY_Y, true)
+	checks["Ctrl+Y replays the deletion without refitting"] = editor.scenario.terrain.land.is_empty() and chart.ppn == scale and chart.center == origin and not chart._auto_fit
+	await _click_control(_button_named(editor, "UNDO"))
+	await _click_control(_button_named(editor, "UNDO"))
+	checks["a typed name takes one step to undo"] = editor._coast_name.text == "Landmass 1"
+	await _click_control(_button_named(editor, "REDO"))
+	checks["Redo restores the complete label"] = editor.scenario.terrain == traced
+	await _click_control(_button_named(editor, "FINISH"))
+	await _click_control(_button_named(editor, "PLACE"))
+
+
 func _coastal_editor() -> void:
 	checks["Coastal editor uses an isolated mission library"] = ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT
 	if ScenarioIndex.user_root() == ScenarioIndex.USER_ROOT: return
@@ -212,6 +243,7 @@ func _coastal_editor() -> void:
 	await _type_in(editor._name, "Harbor Pilot Draft")
 	await _type_in(editor._palette_search, "usns_ah_mercy")
 	await _click(editor._chart.get_global_transform_with_canvas() * editor._chart.w2s(Vector2.ZERO))
+	await _trace_coast(editor)
 	await _click_control(_button_named(editor, "SAVE"))
 	var old_path := editor.opened_path()
 	var old_draft := editor.scenario.duplicate(true)

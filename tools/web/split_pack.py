@@ -34,6 +34,8 @@ def group(path):
     if path.startswith(".godot/imported/"):
         if ".glb-" in path and path.endswith(".scn"):
             return "models.pck"
+        if path.endswith(".ctex") and ("_shade.png-" in path or "_deck_mask.png-" in path):
+            return "models.pck"
         if path.endswith(".ctex") and re.search(r"_(beauty|plan|thumb|profile)\.png-", path):
             return "portraits.pck"
     return "index.pck"
