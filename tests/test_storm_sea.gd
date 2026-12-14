@@ -10,10 +10,15 @@ func _build_scene() -> WorldScene:
 
 
 func test_waterline_and_wake_follow_ship_and_speed() -> void:
+	_check_waterline_and_wake("civ_fishing_trawler")
+	_check_waterline_and_wake("cw90_perry")
+
+
+func _check_waterline_and_wake(id: String) -> void:
 	var scene := _build_scene()
 	scene.paused = true
 	var ship := Unit.new()
-	ship.spec = DataDB.platform("civ_fishing_trawler")
+	ship.spec = DataDB.platform(id)
 	ship.speed_kn = 3.0
 	ship.health = ship.spec.health
 	var entry := WorldPresentation.own_entry(ship)
@@ -21,8 +26,14 @@ func test_waterline_and_wake_follow_ship_and_speed() -> void:
 	var record: Dictionary = scene._records[entry.key]
 	var model: Node3D = record.root
 	var bounds: AABB = record.bounds
-	assert_near(model.position.y, WorldPresentation.hull_lift_m(bounds.size.y, model.scale.y), 0.01,
-			"in calm water the hull floats at the standard waterline")
+	var metadata := preload("res://tools/art/bake_light_points.gd").surface_data()
+	if id == "civ_fishing_trawler":
+		assert_near(model.position.y + float(metadata[id].waterline_y) * model.scale.y, 0.0, 0.01,
+				"in calm water the trawler's authored waterline lies on the surface")
+	else:
+		assert_true(not metadata.has(id), "an older model exercises the standard waterline")
+		assert_near(model.position.y, WorldPresentation.hull_lift_m(bounds.size.y, model.scale.y), 0.01,
+				"in calm water the hull floats at the standard waterline")
 	var mesh: ImmediateMesh = record.wake.mesh
 	var slow: Color = mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR][0]
 	ship.speed_kn = 18.0

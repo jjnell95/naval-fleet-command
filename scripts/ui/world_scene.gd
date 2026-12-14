@@ -9,6 +9,7 @@ extends Node3D
 ## can afford in the browser: shader sky, hand-lit sea, height-field land and pooled particles.
 
 const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
+const HullMarks := preload("res://scripts/ui/world_hull_marks.gd")
 const LightPoints := preload("res://scripts/ui/world_light_points.gd")
 const ORIGIN_WRAP_M := 65536.0
 const WAKE_SAMPLES := 26
@@ -552,6 +553,14 @@ func _render_position(e: Dictionary) -> Vector2:
 	return pos + Geo.heading_to_vector(e["heading_deg"]) * speed_nm_s * lead_s
 
 
+## Prefer the authored waterplane. A taller mast must not add to a
+## model's draught. Early models lack this metadata and use the old fit.
+static func surface_lift(model_id: String, height_units: float, scale: float) -> float:
+	if LightPoints.WATERLINES.has(model_id):
+		return -float(LightPoints.WATERLINES[model_id]) * scale
+	return WorldPresentation.hull_lift_m(height_units, scale)
+
+
 func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	var key: String = e["key"]
 	var model_id := _model_for(e)
@@ -593,7 +602,8 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	root.scale = Vector3.ONE * scale
 	match domain:
 		"surface":
-			lift = WorldPresentation.hull_lift_m(height_units, scale)
+			lift = surface_lift(model_id, height_units, scale)
+			HullMarks.paint(root, model_id, e)
 			var motion := _sea_motion(base, heading, length, scale)
 			lift += motion.x
 			pitch = motion.y
@@ -641,6 +651,9 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 				pitch = deg_to_rad(38.0) * (1.0 if _ballistic_climbing(e) else -1.0)
 	root.position = base + Vector3(0.0, lift, 0.0)
 	root.rotation = Vector3(roll, yaw, pitch)
+	if domain == "surface":
+		var fly: bool = key == focus_key and unit != null and e["kind"] == "own"
+		HullMarks.ensign(root, model_id, fly, effects.wind, unit.speed_kn if fly else 0.0)
 	rec["anchor"] = root.position + Vector3(0.0, rec["height_m"] * 0.5 + 2.0, 0.0)
 	WorldFittings.apply(root, e, bounds, scale)
 	if key == focus_key:
@@ -1399,7 +1412,7 @@ func _animate_dying(rec: Dictionary, e: Dictionary, unit: Unit) -> bool:
 	else:
 		var ease := p * p * (3.0 - 2.0 * p)
 		var height: float = rec["height_m"]
-		var lift := WorldPresentation.hull_lift_m(rec["bounds"].size.y, root.scale.x) - height * 0.85 * p * p
+		var lift := surface_lift(rec["model_id"], rec["bounds"].size.y, root.scale.x) - height * 0.85 * p * p
 		root.position = base + Vector3(0.0, lift + swell_at(base), 0.0)
 		root.rotation = Vector3(sign * deg_to_rad(38.0) * ease, yaw, deg_to_rad(-11.0) * ease)
 		if rec["fire"] == null:
@@ -1457,6 +1470,7 @@ func _release_model(rec: Dictionary) -> void:
 		lamp.visible = false
 	rec.erase("pose")
 	_release_jet_lights(rec)
+	HullMarks.clear_hull(node)
 	_models.release(rec["model_id"], node)
 	rec["root"] = null
 

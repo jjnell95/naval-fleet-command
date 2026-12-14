@@ -92,4 +92,7 @@ func test_command_strip_releases_icons_when_the_pane_shrinks() -> void:
 	for key: Array in CommandBar.KEYS:
 		assert_true(strip.buttons[key[0]].icon == null)
 		assert_eq(strip.buttons[key[0]].text, key[1])
+	var pause: Button = strip.buttons["toggle_pause"]
+	for state: String in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		assert_eq(pause.get_theme_color("icon_" + state + "_color"), Color.WHITE)
 	strip.free()

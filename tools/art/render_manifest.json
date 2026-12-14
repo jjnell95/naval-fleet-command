@@ -353,6 +353,29 @@
   "domain": "air",
   "recognition_revision": "2026-12-13"
  },
+ "usn_cg_ticonderoga": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.9599,
+  "bow_mark": [
+   [
+    3.482247,
+    -0.709294,
+    -0.227661
+   ],
+   [
+    0.137071,
+    -0.082049,
+    -0.987157
+   ]
+  ],
+  "ensign": [
+   0.801996,
+   1.315176,
+   -0.182513
+  ]
+ },
  "usn_cmv22b": {
   "kind": "platform",
   "domain": "air",
@@ -368,10 +391,51 @@
   "domain": "surface",
   "waterline_y": -0.6012
  },
+ "usn_ddg_arleigh_burke_iia": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.9688,
+  "bow_mark": [
+   [
+    3.475353,
+    -0.708599,
+    -0.29161
+   ],
+   [
+    0.175563,
+    -0.108644,
+    -0.978455
+   ]
+  ],
+  "ensign": [
+   0.689425,
+   1.409261,
+   -0.20369
+  ]
+ },
  "usn_ddg_burke_iii": {
   "kind": "platform",
   "domain": "surface",
-  "waterline_y": -0.832258064516129
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -1.01,
+  "bow_mark": [
+   [
+    3.475481,
+    -0.750336,
+    -0.291047
+   ],
+   [
+    0.175214,
+    -0.108523,
+    -0.978531
+   ]
+  ],
+  "ensign": [
+   0.688094,
+   1.429818,
+   -0.203296
+  ]
  },
  "usn_ea_ea18g": {
   "kind": "platform",
