@@ -23,6 +23,7 @@ const SCRIPTED_FLAGS := ["--weapon-control-smoke", "--fleet-workshop-smoke", "--
 @onready var contact_panel: ContactPanel = %ContactPanel
 @onready var data_display: DataDisplay = %DataDisplay
 @onready var status_boards: StatusBoards = %StatusBoards
+@onready var _divider: PaneDivider = $Layout/MapEdge
 @onready var _upper: Control = %Upper
 @onready var _bottom_strip: HBoxContainer = %BottomStrip
 @onready var _regional_frame: BevelFrame = %RegionalFrame
@@ -76,6 +77,8 @@ var _objective_accum := 0.0
 ## G swaps the chart and the 3D view between the top area and the bottom-centre pane; F10 gives
 ## the 3D view the whole window.
 var _views_swapped := false
+## F10 can temporarily cover either the ordinary split or the expanded chart.
+var _chart_full := false
 var _world_full := false
 var _cds_menus: CdsMenus
 var _key_help: KeyCommands
@@ -232,10 +235,12 @@ func _ready() -> void:
 	map.waypoint_move_requested.connect(_on_waypoint_move_requested)
 	map.waypoint_insert_requested.connect(_on_waypoint_insert_requested)
 	map.interaction_mode_changed.connect(orders_panel.set_move_mode)
+	map.interaction_mode_changed.connect(_on_chart_tool_changed)
 	orders_panel.order_requested.connect(_apply_order_to_selection)
 	command_bar = CommandBar.new()
 	command_bar.name = "CommandBar"
 	command_bar.map = map
+	command_bar.display = data_display
 	command_bar.action_requested.connect(_run_palette_action)
 	$Layout.add_child(command_bar)
 	$Layout.move_child(command_bar, 1)
@@ -495,7 +500,7 @@ func _process(delta: float) -> void:
 	var threats := _commander_inbound()
 	var gunfire := not threats.is_empty() and threats.all(func(e: Dictionary) -> bool: return (e["weapon"] as Weapon).threat_class() == "shell")
 	_command_guide.refresh(simulation.unit_manager, options, not threats.is_empty(), map.selected_track, not threats.is_empty() and (threats[0]["weapon"] as Weapon).spec.is_torpedo(), simulation.mission_manager, gunfire)
-	_command_guide.visible = _command_taken and _command_guide.enabled and not _has_visible_modal() and not status_boards.visible and not _views_swapped and not _world_full
+	_command_guide.visible = _command_taken and _command_guide.enabled and not _has_visible_modal() and not status_boards.visible and map.get_parent() == _upper and not _world_full
 	_command_guide.position = map.global_position - global_position + Vector2(14, 14)
 	if threats.is_empty():
 		radio.set_alert("")
@@ -628,8 +633,10 @@ func _reset_command_screen(restoring := false) -> void:
 		_world_view.reset_presentation()
 	# A new operation opens on the command screen's own layout, and its chart is fitted once the
 	# top area has been laid out again (bringing the bottom strip back only queues that).
-	if _views_swapped or _world_full:
+	_divider.set_split()
+	if _views_swapped or _world_full or _chart_full:
 		_views_swapped = false
+		_chart_full = false
 		_world_full = false
 		_arrange_views()
 	var opening := _opening_view()
@@ -864,6 +871,8 @@ func _capture_presentation() -> Dictionary:
 		"view": map.chart_view(),
 		"camera": _world_view.capture_camera_view(),
 		"views_swapped": _views_swapped,
+		"chart_full": _chart_full,
+		"upper_share": _divider.share,
 		"world_full": _world_full,
 		"selected_track": map.selected_track.id if map.selected_track != null else "",
 		"inspecting_track": map.inspection_track() != null,
@@ -919,6 +928,8 @@ func _restore_presentation(d: Dictionary) -> void:
 	if not camera is Dictionary and view.has("camera_mode"):
 		camera = {"mode": view.get("camera_mode"), "azimuth": view.get("orbit_az"), "pitch": view.get("orbit_pitch"), "zoom": view.get("zoom")}
 	if camera is Dictionary:
+		_divider.set_split(d.get("upper_share"))
+		_chart_full = d.get("chart_full") == true
 		_views_swapped = bool(d.get("views_swapped", view.get("swapped", false)))
 		_world_full = bool(d.get("world_full", view.get("full", false)))
 		_arrange_views()
@@ -990,14 +1001,14 @@ func _fit_bottom_strip() -> void:
 		_regional_frame.custom_minimum_size.x = side
 
 
-## Puts the chart and the 3D view where the current layout wants them. The top area normally
-## holds the chart and the bottom-centre pane the 3D view; G swaps them, and F10 gives the 3D view
-## the whole window by collapsing the bottom strip under it. Both keep running throughout.
+## Keep the split underneath either expanded view so the player can return to it.
+## The observer's own visibility callback stops its render target when the chart covers it.
 func _arrange_views() -> void:
 	# A control that leaves the tree mid-drag never hears the release that would end the drag.
 	map.cancel_drag()
 	regional.cancel_drag()
-	var top: Control = _world_view if (_views_swapped or _world_full) else map
+	_divider.cancel_drag()
+	var top: Control = _world_view if _world_full or (_views_swapped and not _chart_full) else map
 	var pane: Control = map if top == _world_view else _world_view
 	for pair: Array in [[top, _upper], [pane, _view_frame]]:
 		var node: Control = pair[0]
@@ -1006,11 +1017,12 @@ func _arrange_views() -> void:
 			node.reparent(slot, false)
 		node.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_upper.move_child(status_boards, _upper.get_child_count() - 1)
-	_bottom_strip.visible = not _world_full
-	$Layout/MapEdge.visible = not _world_full
+	_bottom_strip.visible = not _world_full and not _chart_full
+	_divider.visible = _bottom_strip.visible
 	command_bar.visible = not _world_full
+	command_bar.set_expanded(_chart_full)
 	map.visible = not _world_full
-	_world_view.set_layout_state(_views_swapped, _world_full)
+	_world_view.set_layout_state(_views_swapped and not _chart_full, _world_full)
 	_world_view.rig.cut()
 	_sync_overlay()
 	call_deferred("_focus_map_if_clear")
@@ -1033,7 +1045,14 @@ func _sync_overlay() -> void:
 
 func _swap_views() -> void:
 	_world_full = false
-	_views_swapped = not _views_swapped
+	_views_swapped = _chart_full or not _views_swapped
+	_chart_full = false
+	_arrange_views()
+
+
+func _toggle_chart_full() -> void:
+	_chart_full = _world_full or not _chart_full
+	_world_full = false
 	_arrange_views()
 
 
@@ -1415,6 +1434,7 @@ func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -
 	if not enabled:
 		map.cancel_drag()
 		regional.cancel_drag()
+		_divider.cancel_drag()
 	# The 3D pane stops rendering behind a full-screen surface; nobody can see it there.
 	if _world_view != null:
 		_world_view.set_suspended(not enabled and not keep_world_visible)
@@ -1594,7 +1614,6 @@ func _begin_air_pick(contact: bool) -> void:
 	# set_pick_mode cancels the previous pick synchronously. Claim the new pick afterwards.
 	map.set_pick_mode(contact, str(context["prompt"]), context["origin"], float(context["radius_nm"]))
 	_air_picking = true
-	map.grab_focus()
 	radio.advise(str(context["prompt"]) + ". Right-click or Escape returns to Air Operations.")
 
 
@@ -1654,7 +1673,6 @@ func _begin_quick_air_pick(base: Unit, kind: int) -> void:
 	var prompt := "Click the %s station" % AirMission.KIND_LABELS[kind].to_lower()
 	map.set_pick_mode(false, prompt, base.position, float(AirMissionManager.QUICK_RADIUS_NM[kind]))
 	_quick_air = {"base": base, "mission": kind}
-	map.grab_focus()
 	radio.advise(prompt + ". Right-click or Escape cancels.")
 
 
@@ -1849,6 +1867,8 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "resume_plan", "label": "Resume route / station", "description": "End the emergency maneuver without erasing the standing plan.", "shortcut": "", "enabled": movable},
 		{"id": "chart_mark", "label": "Place or edit chart mark", "description": "Click the chart to label a location, or click an existing flag to edit it.", "shortcut": "Insert", "enabled": true},
 		{"id": "swap_views", "label": "Swap chart and 3D view", "description": "Put the 3D view in the top area and the chart in the bottom-centre pane, or back.", "shortcut": "G", "enabled": true, "state": "3D on top" if _views_swapped else "chart on top"},
+		{"id": "chart_full", "label": "Expand chart or restore panes", "description": "Give the chart the whole desk with the command keys below. Press again to return to the previous split.", "shortcut": "Shift+G", "enabled": true, "state": "on" if _chart_full and not _world_full else "off"},
+		{"id": "reset_split", "label": "Reset pane heights", "description": "Restore the original pane heights. Double-clicking the divider also works.", "enabled": true},
 		{"id": "world_full", "label": "3D view full screen", "description": "Give the 3D view the whole window; press again or Escape to return.", "shortcut": "F10", "enabled": true, "state": "on" if _world_full else "off"},
 		{"id": "camera_cycle", "label": "Cycle 3D camera", "description": "Tether, fly-by, action and detached cameras in turn.", "shortcut": "" if classic_keys else "T", "enabled": true, "state": _world_view.camera_mode_name()},
 		{"id": "camera_tether", "label": "Tether camera", "description": "Follow the hooked platform from behind and above.", "shortcut": "F9", "enabled": true},
@@ -1942,7 +1962,7 @@ static func _on_off(state: Dictionary, key: String) -> String:
 func _cds_state() -> Dictionary:
 	var state := {"symbol_mode": map.symbol_mode, "radar_coverage": regional.show_radar_coverage, "sound": SoundFx.enabled, "voice": voice.enabled, "ambient": SoundFx.ambient_enabled,
 		"options": options, "debrief": not _last_report.is_empty(), "classic_keys": classic_keys,
-		"observer_quality": _world_view.quality.mode}
+		"observer_quality": _world_view.quality.mode, "chart_full": _chart_full}
 	for layer in ["leaders", "track_numbers", "tags", "trails", "relief", "latlon", "scale", "sensors", "coverage", "graticule", "key", "weapon_ranges"]:
 		state[layer] = map.has_layer(layer)
 	state.merge(CommandBar.filter_state(map))
@@ -1970,6 +1990,8 @@ func _run_palette_action(id: String) -> void:
 		set_classic_keys(not classic_keys)
 		radio.advise("Classic keys %s: H lists them" % ("on" if classic_keys else "off"))
 		return
+	if id.begins_with("camera_") and _chart_full and not _world_full:
+		_toggle_chart_full()
 	match id:
 		"guide_aircraft":
 			var aircraft := _command_guide.aircraft(simulation.unit_manager)
@@ -1985,7 +2007,7 @@ func _run_palette_action(id: String) -> void:
 				"orders_menu":
 					items = CdsMenus.orders_items(map.selected, map.selected_track, _all_controllable(map.selected), _all_movable(map.selected), simulation.weapon_manager)
 				"chart_menu":
-					items = CommandBar.chart_items(map)
+					items = CommandBar.chart_items(map, _chart_full)
 				"time_menu":
 					items = CommandBar.time_items()
 				"options_menu":
@@ -1998,18 +2020,12 @@ func _run_palette_action(id: String) -> void:
 			_choose_options(options.toggled(id.trim_prefix("option_")))
 		"intercept_inbound":
 			_apply_order_to_selection(Order.intercept())
-		"chart_zoom_in", "chart_zoom_out":
-			map.zoom_at(map.size * 0.5, TacticalMap.ZOOM_STEP if id == "chart_zoom_in" else 1.0 / TacticalMap.ZOOM_STEP)
 		"chart_mark":
 			_leave_air_pick_for_tool()
 			if _has_visible_modal():
 				return
-			if _world_full:
-				_toggle_world_full()
-			status_boards.close_boards()
 			map.set_pick_mode(false, "Place or edit chart mark")
 			_mark_picking = true
-			map.grab_focus()
 		"fleet_operations":
 			_toggle_fleet_operations()
 		"sailing":
@@ -2022,6 +2038,12 @@ func _run_palette_action(id: String) -> void:
 			_apply_order_to_selection(Order.resume_plan())
 		"swap_views":
 			_swap_views()
+		"chart_full":
+			_toggle_chart_full()
+		"reset_split":
+			_divider.set_split()
+		"message_lamp":
+			_on_message_lamp()
 		"world_full":
 			_toggle_world_full()
 		"camera_cycle":
@@ -2046,11 +2068,9 @@ func _run_palette_action(id: String) -> void:
 		"plot_move":
 			_leave_air_pick_for_tool()
 			map.set_move_mode(map.interaction_mode != TacticalMap.InteractionMode.MOVE)
-			map.grab_focus()
 		"plot_patrol":
 			_leave_air_pick_for_tool()
 			map.set_patrol_mode(map.interaction_mode != TacticalMap.InteractionMode.PATROL)
-			map.grab_focus()
 		"return_to_station":
 			_apply_order_to_selection(Order.return_to_station())
 		"quicksave":
@@ -2075,16 +2095,15 @@ func _run_palette_action(id: String) -> void:
 			_cycle_priority_track(-1)
 		"next_platform":
 			_hook_next_platform()
-		"focus_selection":
-			map.center_on_selection()
 		"follow_selection":
 			map.set_follow_selection(not map.follow_selection)
-		"fit_fleet":
-			_fit_force()
-		"previous_chart_view", "next_chart_view":
-			map.revisit_chart_view(id == "next_chart_view")
-		"fit_theatre":
-			map.fit_to(simulation.map_center, simulation.map_extent_nm)
+		"focus_selection", "fit_fleet", "fit_theatre", "chart_zoom_in", "chart_zoom_out", "previous_chart_view", "next_chart_view":
+			if _world_full:
+				_reveal_chart()
+				# The containers have not laid out the restored panes yet.
+				_navigate_chart.call_deferred(id)
+			else:
+				_navigate_chart(id)
 		"toggle_radar":
 			_toggle_radar_on_selection()
 		"toggle_sonar":
@@ -2356,6 +2375,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if k.shift_pressed:
 		match k.keycode:
+			KEY_G:
+				_toggle_chart_full()
 			KEY_W:
 				_run_palette_action("plot_patrol")
 			KEY_E:
@@ -2392,15 +2413,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_W:
 			_run_palette_action("plot_move")
 		KEY_T:
-			_world_view.cycle_camera_mode()
+			_run_palette_action("camera_cycle")
 		KEY_F8:
-			_world_view.set_camera_mode(WorldView.CAM_DETACHED)
+			_run_palette_action("camera_detached")
 		KEY_F9:
-			_world_view.set_camera_mode(WorldView.CAM_TETHER)
+			_run_palette_action("camera_tether")
 		KEY_F11:
-			_world_view.set_camera_mode(WorldView.CAM_FLYBY)
+			_run_palette_action("camera_flyby")
 		KEY_F12:
-			_world_view.set_camera_mode(WorldView.CAM_ACTION)
+			_run_palette_action("camera_action")
 		KEY_F10:
 			_toggle_world_full()
 		KEY_A:
@@ -2427,7 +2448,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			elif status_boards.visible:
 				status_boards.close_boards()
 			elif not map.cancel_interaction_mode():
-				map.clear_selection()
+				if _chart_full:
+					_toggle_chart_full()
+				else:
+					map.clear_selection()
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6:
 			_set_time_scale(k.keycode - KEY_1)
 		KEY_F2:
@@ -2459,11 +2483,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			else:
 				_show_debrief()
 		KEY_HOME:
-			_fit_force()
+			_run_palette_action("fit_fleet")
 		KEY_BRACKETLEFT, KEY_BRACKETRIGHT:
-			map.revisit_chart_view(k.keycode == KEY_BRACKETRIGHT)
+			_run_palette_action("next_chart_view" if k.keycode == KEY_BRACKETRIGHT else "previous_chart_view")
 		KEY_C:
-			map.center_on_selection()
+			_run_palette_action("focus_selection")
 		KEY_L:
 			_return_selected_aircraft()
 		_:
@@ -2770,10 +2794,37 @@ func _on_track_selected(t: Track) -> void:
 		orders_panel.open_engagement()
 
 
-func _show_chart_location(position: Vector2) -> void:
+## A tool can be armed from a board, a keyboard command or a menu in the full 3D view.
+## Do this once on entering the mode, not when finishing a pick or cancelling one.
+func _on_chart_tool_changed(_moving: bool) -> void:
+	if map.interaction_mode != TacticalMap.InteractionMode.SELECT:
+		_reveal_chart()
+
+
+func _reveal_chart() -> void:
 	if _world_full:
 		_toggle_world_full()
 	status_boards.close_boards()
+	if map.focus_mode != Control.FOCUS_NONE:
+		map.grab_focus()
+
+
+func _navigate_chart(id: String) -> void:
+	match id:
+		"focus_selection":
+			map.center_on_selection()
+		"fit_fleet":
+			_fit_force()
+		"fit_theatre":
+			map.fit_to(simulation.map_center, simulation.map_extent_nm)
+		"chart_zoom_in", "chart_zoom_out":
+			map.zoom_at(map.size * 0.5, TacticalMap.ZOOM_STEP if id == "chart_zoom_in" else 1.0 / TacticalMap.ZOOM_STEP)
+		"previous_chart_view", "next_chart_view":
+			map.revisit_chart_view(id == "next_chart_view")
+
+
+func _show_chart_location(position: Vector2) -> void:
+	_reveal_chart()
 	map.center_on(position)
 
 

@@ -6,6 +6,9 @@ extends PanelContainer
 signal action_requested(id: String)
 
 var map: TacticalMap
+var display: DataDisplay
+var restore_panes: Button
+var watch_clock: Button
 var buttons: Dictionary = {}
 var groups: SelectionGroups
 ## The gameplay preset on the chip ("NORMAL", "CLASSIC 4×", "CUSTOM 10×") and its options, one per
@@ -16,6 +19,7 @@ var _hint: Label
 var _refresh := 0.0
 var _icons := false
 var _pause_state := -1
+var _last_unread := -1
 const ICON_THRESHOLD := 1200.0
 
 const KEYS := [
@@ -78,6 +82,11 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_color", Color("d3ecff"))
 	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inner.add_child(_hint)
+	# The expanded chart covers the data display. Keep a clock and its message lamp
+	# by the speed controls, and a single click back to the player's split.
+	restore_panes = _extra_key(row, "Panes", "Restore the lower panes [Shift+G]", "chart_full")
+	watch_clock = _extra_key(row, "", "Watch time. Click for messages.", "message_lamp")
+	watch_clock.custom_minimum_size.x = 104
 	# The active preset, always in view: the rules this watch is being played under.
 	var chip := Button.new()
 	# Sized to its words (at most "CUSTOM 60×"), never clipped: the hint beside it gives way instead.
@@ -112,9 +121,28 @@ func _ready() -> void:
 	metal.content_margin_right = 7
 	metal.content_margin_top = 3
 	metal.content_margin_bottom = 3
-	for button: Button in buttons.values():
+	for button: Button in buttons.values() + [restore_panes, watch_clock]:
 		button.add_theme_stylebox_override("normal", metal)
 	resized.connect(_fit_icons)
+	_fit_icons()
+	refresh()
+
+
+func _extra_key(row: HBoxContainer, label: String, tip: String, id: String) -> Button:
+	var key := Button.new()
+	key.text = label
+	key.tooltip_text = tip
+	key.focus_mode = Control.FOCUS_NONE
+	key.add_theme_font_size_override("font_size", 13)
+	key.pressed.connect(func() -> void: action_requested.emit(id))
+	key.hide()
+	row.add_child(key)
+	return key
+
+
+func set_expanded(expanded: bool) -> void:
+	restore_panes.visible = expanded
+	watch_clock.visible = expanded
 	_fit_icons()
 	refresh()
 
@@ -122,7 +150,7 @@ func _ready() -> void:
 ## Keep every command in place on small displays and at higher UI scales.
 ## The width threshold is independent of the hint and the current selection.
 func _fit_icons() -> void:
-	var wide := size.x >= ICON_THRESHOLD
+	var wide := size.x >= ICON_THRESHOLD + (172.0 if restore_panes.visible else 0.0)
 	if _icons == wide:
 		return
 	_icons = wide
@@ -140,6 +168,13 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	if map == null or buttons.is_empty():
 		return
+	if watch_clock.visible:
+		var unread := display.unread_alerts if display != null else 0
+		watch_clock.text = ("● " if unread else "") + DataDisplay.clock_text()
+		if unread != _last_unread:
+			_last_unread = unread
+			watch_clock.tooltip_text = "%d unread alerts. Click for messages." % unread if unread else "Watch time. Click for messages."
+			watch_clock.add_theme_color_override("font_color", UITheme.FACE_INK_ALERT if unread else UITheme.INK)
 	buttons["weapon_control"].disabled = map.selected.is_empty()
 	# The asked rate, with what is delivered beside it while the battle cannot keep up.
 	buttons["time_menu"].text = "%s ▾" % SimClock.rate_text().replace("x", "×")
@@ -175,8 +210,10 @@ func refresh() -> void:
 
 
 ## The basic chart tools are available even with a shooter selected, without knowing a key.
-static func chart_items(chart: TacticalMap) -> Array:
+static func chart_items(chart: TacticalMap, expanded := false) -> Array:
 	return [
+		CdsMenus.item("Restore panes  [Shift+G]" if expanded else "Expand chart  [Shift+G]", {"kind": "palette", "id": "chart_full"}, false, "Keep the command strip visible while the chart fills the desk."),
+		CdsMenus.sep(),
 		CdsMenus.item("Graphic ship & aircraft symbols", {"kind": "symbols", "mode": TacticalMap.SymbolMode.MEDIUM}, false, "Recognized platforms use their plan-view silhouettes; uncertain contacts retain their reported symbols.", 1 if chart.symbol_mode != TacticalMap.SymbolMode.NTDS else 0),
 		CdsMenus.item("Classic tactical symbols", {"kind": "symbols", "mode": TacticalMap.SymbolMode.NTDS}, false, "", 1 if chart.symbol_mode == TacticalMap.SymbolMode.NTDS else 0),
 		CdsMenus.item("Platform names & contact labels", {"kind": "layer", "name": "tags"}, false, "Contact names show only what your sensors have established.", 1 if chart.show_tags else 0),

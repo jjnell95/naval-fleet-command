@@ -135,7 +135,9 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Double-click a friendly hull | Select it on the chart |
 | Drag in Tether | Orbit the selected platform |
 | Wheel / middle-click | Zoom / reset the current camera |
+| Drag the divider below the command keys | Resize the panes. Double-click to reset |
 | G | Swap the chart and the 3D view |
+| Shift+G | Expand the chart or return to the previous split. The clock opens messages |
 | F10 | 3D view full screen |
 | T | Cycle cameras |
 | F9 / F11 / F12 / F8 | Tether / fly-by / action / detached |

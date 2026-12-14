@@ -694,6 +694,7 @@ static func cds_items(state: Dictionary) -> Array:
 		item("Orders and briefing  [F1]", {"kind": "palette", "id": "briefing"}),
 		item("Debrief", {"kind": "palette", "id": "debrief"}, not bool(state.get("debrief", false)), "The after-action report again, once the mission has ended. F1 opens it then."),
 		item("Reference  [F7]", {"kind": "palette", "id": "library"}),
+		item("Restore panes  [Shift+G]" if state.get("chart_full", false) else "Expand chart  [Shift+G]", {"kind": "palette", "id": "chart_full"}),
 		item("Swap 2D and 3D  [G]", {"kind": "palette", "id": "swap_views"}),
 		item("3D full screen  [F10]", {"kind": "palette", "id": "world_full"}),
 		sep(),

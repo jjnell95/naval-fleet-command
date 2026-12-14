@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Command screen, December 2026
+
+- Drag the divider below the command strip to resize both rows. Double-click it to reset. **Shift+G** expands the chart and keeps the clock, messages and command keys in reach. Use **Panes** to restore the split. Saved engagements remember the layout.
+- Plotting a course, picking a point in Air Operations, centering the selection and finding the fleet from full-screen 3D now reveal the chart. Selecting a camera brings a hidden observer back into view.
+- The hidden 3D pane stops rendering while the chart is expanded.
+
 ## Course editing, December 2026
 
 - Insert a waypoint by clicking or dragging the **+** on a route, or by right-clicking a waypoint. The preview shows the revised legs, waypoint numbers and arrival estimate. Patrols also have a handle on the closing leg.

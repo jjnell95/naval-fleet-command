@@ -10,6 +10,14 @@ The 1999 *Fleet Command* manual describes clicking a contact on the regional dis
 
 ![A player-written Watch Point on the North Cape chart, with the selected destroyer visible below](2026-11-29-chart-mark.png)
 
+## Arrange the command screen
+
+Drag the ribbed divider under the command keys. The blue line previews where it will settle. Release to resize the panes, press **Esc** to cancel, or double-click the divider to restore its original height.
+
+**G** swaps the chart and 3D view. **Shift+G** or **Chart → Expand chart** gives the chart the entire desk above the command keys. Click the clock to read messages. A dark red dot marks unread alerts. Click **Panes** or press **Shift+G** again to restore the split. **Esc** first cancels an active chart tool or closes an open board.
+
+**F10** takes you to the full 3D view and back, including to an expanded chart. Commands that need a point on the chart bring it back into view. A saved engagement keeps the arrangement and split. A new operation opens on the standard split.
+
 ## Change a course in place
 
 Select a single ship. A boxed **+** marks the middle of each long leg. Drag it to add a turn, or click the plus and then click the new position. The dashed lines preview the revised legs. Arrival time is an estimate at the ordered speed. Release to commit a drag or press **Esc** to cancel.

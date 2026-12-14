@@ -38,7 +38,7 @@ const COMMANDS := [
 		["Ctrl+L / S / W", "Lat-long readout / scale / radar coverage"],
 	]],
 	["3D VIEW", [
-		["G", "Swap the chart and the 3D view"],
+		["G / Shift+G", "Swap views / expand chart or restore panes"],
 		["F10", "3D view full screen"],
 		["T", "Cycle cameras"],
 		["F9 / F11 / F12 / F8", "Tether / fly-by / action / detached"],

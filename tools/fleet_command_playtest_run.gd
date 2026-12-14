@@ -60,6 +60,10 @@ func run(scene_tree: SceneTree) -> void:
 	await _chart_click(frigate.position)
 	checks["own ship selected through chart input"] = main.map.selected == [frigate]
 	await _shot("command")
+	await _command_panes()
+	if OS.get_cmdline_user_args().has("--command-panes-only"):
+		_finish()
+		return
 	await _selection_groups()
 	if OS.get_cmdline_user_args().has("--selection-groups-only"):
 		_finish()
@@ -517,6 +521,62 @@ func _key_in(viewport: Viewport, keycode: Key, ctrl := false, shift := false) ->
 		event.shift_pressed = shift
 		viewport.push_input(event, true)
 	await _frames()
+
+
+func _command_panes() -> void:
+	var viewport := main.get_viewport()
+	var bar := main.command_bar
+	var chart := main.map
+	var divider := main._divider
+	var origin := chart.size.y
+	var view := chart.chart_view()
+	var target := divider.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = target
+	viewport.push_input(motion, true)
+	var button := InputEventMouseButton.new()
+	button.position = target
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	viewport.push_input(button, true)
+	motion = InputEventMouseMotion.new()
+	motion.position = target - Vector2(0, 70)
+	motion.relative = Vector2(0, -70)
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	viewport.push_input(motion, true)
+	await _frames()
+	checks["the sash previews without reallocating the 3D surface"] = chart.size.y == origin and divider._held
+	await _shot("pane-drag")
+	button = InputEventMouseButton.new()
+	button.position = motion.position
+	button.button_index = MOUSE_BUTTON_LEFT
+	viewport.push_input(button, true)
+	await _frames()
+	checks["divider follows the released mouse"] = absf(chart.size.y - origin + 70.0) <= 1.1 and not divider._held
+	checks["resizing preserves the hook, scale and square overview"] = chart.selected == [frigate] and chart.chart_view() == view and is_equal_approx(main.regional.size.x, main.regional.size.y)
+	checks["resized bottom panels fit"] = _fits(main.regional) and _fits(main._world_view) and _fits(main.data_display)
+	await _shot("deep-panes")
+	await _click_control(bar.buttons["chart_menu"])
+	await _choose_action({"kind": "palette", "id": "chart_full"})
+	checks["expanded chart keeps the command strip and stops the hidden observer"] = _fits(chart) and _fits(bar) and not main._world_view.is_processing() and not main._bottom_strip.visible
+	checks["clock and split control remain available in the expanded view"] = _fits(bar.watch_clock) and bar.watch_clock.text.ends_with(DataDisplay.clock_text()) and _fits(bar.restore_panes)
+	await _shot("full-chart")
+	await _click_control(bar.watch_clock)
+	checks["expanded clock opens the message log"] = main.status_boards.showing_comms()
+	await _key_in(viewport, KEY_ESCAPE)
+	await _key_in(viewport, KEY_F10)
+	checks["full observer from chart"] = main._world_full and _fits(main._world_view)
+	await _key_in(viewport, KEY_W)
+	checks["route key returns from 3D to an expanded chart"] = _fits(chart) and not main._bottom_strip.visible and chart.interaction_mode == TacticalMap.InteractionMode.MOVE
+	await _key_in(viewport, KEY_ESCAPE)
+	await _click_control(bar.restore_panes)
+	checks["one click restores the custom split"] = absf(chart.size.y - origin + 70.0) <= 1.1 and _fits(main._world_view) and main._world_view.is_processing()
+	await _click(divider.get_global_rect().get_center(), MOUSE_BUTTON_LEFT, false, true)
+	checks["double-click resets the original split"] = absf(chart.size.y - origin) <= 1.0
+	await _key_in(viewport, KEY_G, false, true)
+	checks["Shift+G expands the chart"] = _fits(chart) and not divider.visible
+	await _key_in(viewport, KEY_ESCAPE)
+	checks["Escape preserves the hook and restores the chart"] = chart.chart_view() == view and chart.selected == [frigate] and _fits(divider) and SimClock.paused
 
 
 func _selection_groups() -> void:
