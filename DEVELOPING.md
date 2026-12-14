@@ -197,6 +197,10 @@ python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if
 
 `--check` is the test that `data/` is exactly what the builders write, and CI runs it first. Run it before committing any change under `data/` or `tools/scenarios/`. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
 
+After changing a surface or submarine mesh, run `python3 tools/art/bake_hull_shade.py <platform_id>` with Python, NumPy, SciPy, trimesh and Pillow. Reimport and commit its `assets/observer/shade/` sheet and import sidecar. Use `--check` to compare every ship with its current model.
+
+Changes to flight decks, landing circles or their origins also need `python3 tools/art/bake_deck_masks.py`. Reimport the greyscale masks in `assets/observer/decks/` with mipmaps and 3D compression detection off. Run `python3 tools/art/bake_deck_masks.py --check` and the carrier deck tests.
+
 After reimporting a ship or aircraft, run `godot --headless --script tools/art/bake_light_points.gd`. Include the resulting `scripts/ui/world_light_points.gd` in the change. The world view reads those positions directly. The test in `tests/test_world_finishes.gd` checks them against the model vertices.
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
@@ -238,7 +242,7 @@ python3 tools/web/test_split_pack.py         # binary round trips and negative c
 GODOT=/path/to/godot tools/web/build_web.sh
 ```
 
-The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into three regular PCKs. Commit `index.pck`, `models.pck`, `portraits.pck` and `index.html` together. The first contains code, data, audio, maps, import paths and UID remaps. The others contain imported GLB scenes and recognition textures. Only the web loader passes `--web-art`. Its first autoload mounts both art packs before the desk opens. Each URL carries a version from the file content. Changes to code alone can reuse both cached art downloads.
+The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into three regular PCKs. Commit `index.pck`, `models.pck`, `portraits.pck` and `index.html` together. The first contains code, data, audio, maps, import paths and UID remaps. The models pack contains imported GLB scenes and ship shading textures. The portraits pack contains the recognition images. Only the web loader passes `--web-art`. Its first autoload mounts both art packs before the desk opens. Each URL carries a version from the file content. Changes to code alone can reuse both cached art downloads.
 
 The parser in `tools/web/split_pack.py` checks for standalone v4 packs with relative offsets, no encryption and no patch records. A format change fails before publication. Recheck the reader and the writer when upgrading Godot.
 

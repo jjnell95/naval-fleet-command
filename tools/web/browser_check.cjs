@@ -321,7 +321,7 @@ async function buildFleet(page, report, out) {
   await shot(page, report, out, 'browser-classes.png');
   await click(1240, 736);
   await click(407, 689);  // generate
-  await click(660, 92);   // save
+  await click(1186, 90);  // save
   await shot(page, report, out, 'browser-fleets.png');
   const until = Date.now() + 60000;
   do {

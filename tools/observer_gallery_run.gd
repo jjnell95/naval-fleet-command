@@ -532,6 +532,8 @@ func _frame(id: String, u: Unit, az: float, pitch: float, zoom: float) -> void:
 		await tree.create_timer(0.50).timeout
 	await RenderingServer.frame_post_draw
 	var frame := tree.root.get_texture().get_image()
+	var sky := view._scene._env.sky
+	_check(sky != null and sky.sky_material == view._scene._sky_material, "weather applied to sky in " + id)
 	_check(frame.save_png(output.path_join(id + ".png")) == OK, "write " + id)
 
 

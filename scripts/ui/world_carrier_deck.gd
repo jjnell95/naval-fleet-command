@@ -4,6 +4,7 @@ extends Node3D
 ## Nothing here changes the roster or the timing of a departure.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
+const ApronShadow := preload("res://scripts/ui/world_apron_shadow.gd")
 const Field := preload("res://scripts/ui/world_airfield.gd")
 const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const Pose := preload("res://scripts/ui/aircraft_pose.gd")
@@ -51,10 +52,14 @@ var _static: Dictionary = {}  # model id -> parked mesh, scale and wheel height
 var _layout: Array = []
 var _edge: MultiMeshInstance3D
 var _floods: Field.Floodlights
+var _shade: ApronShadow
+var _changed := false
 
 
 func clear() -> void:
 	visible = false
+	if _shade != null:
+		_shade.clear()
 	if _floods != null:
 		_floods.visible = false
 	for aircraft: Unit in parked.keys():
@@ -123,6 +128,7 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 	next_off = first
 	if rotary:
 		_update_circles(occupied[ship] if occupied.has(ship) else _assign_circles(ship, []), phase)
+		_ground_shadows(id, false, first != null, occupied, records)
 		return
 	for a: Unit in spots:
 		if not _aboard(a):
@@ -143,6 +149,21 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 			var rotation_fraction := smoothstep(0.69, 1.0, fraction)
 			roll.rotate_object_local(Vector3.BACK, 0.10 * rotation_fraction)
 			roll.position.y += 7.6 * rotation_fraction * _deck.w
+	_ground_shadows(id, shore, first != null, occupied, records)
+
+
+func _ground_shadows(id: String, shore: bool, moving: bool, occupied: Dictionary, records: Dictionary) -> void:
+	var arrivals: Dictionary = occupied.get(ship, {})
+	var dirty := _changed or moving or not arrivals.is_empty()
+	if dirty and _shade == null:
+		_shade = ApronShadow.new()
+		add_child(_shade)
+	if not shore and _shade != null and (dirty or _shade.visible):
+		_shade.follow(id, global_transform, _deck.w)
+	if dirty:
+		_shade.refresh(parked, _deck.w, transform, arrivals, records)
+	# Clear the last imprint when an arrival leaves the surface.
+	_changed = not arrivals.is_empty()
 
 
 ## Match the airborne handoff over the strip. On a short countdown a
@@ -179,9 +200,10 @@ static func _vacant(mask: int, preferred: int, count: int) -> int:
 
 func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
 	var arrivals := {}
+	var result := {}
 	for entry in airborne:
 		var a: Unit = entry.get("unit")
-		if a == null or not a.alive or not a.in_flight() or not a.spec.can_hover:
+		if a == null or not a.alive or not a.in_flight() or entry.get("kind") != "own":
 			continue
 		var base := Rescue.destination(a)
 		if base == null:
@@ -191,12 +213,21 @@ func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
 		if base == null or base.faction != a.faction or a.position.distance_to(base.position) > Pose.DECK_RANGE_NM:
 			continue
 		var rec: Dictionary = records.get("u:%d" % base.id, {})
-		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base or not Art.HELIPADS.has(rec.model_id):
+		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
+			continue
+		if Art.FLIGHT_DECKS.has(rec.model_id):
+			# Full decks have a clear centre lane. Keep their returns in
+			# the visible list without claiming a helicopter circle.
+			if a.flight_state == Unit.FlightState.RECOVERING:
+				if not result.has(base):
+					result[base] = {}
+				result[base][a] = 0
+			continue
+		if not a.spec.can_hover or not Art.HELIPADS.has(rec.model_id):
 			continue
 		if not arrivals.has(base):
 			arrivals[base] = []
 		arrivals[base].append(a)
-	var result := {}
 	for base: Unit in arrivals:
 		result[base] = _assign_circles(base, arrivals[base])
 	Field.arrivals(airborne, records, result)
@@ -333,6 +364,7 @@ func _store(a: Unit) -> void:
 		still.mesh = null
 		_spares.append(still)
 	parked.erase(a)
+	_changed = true
 
 
 func _place(a: Unit, spot: Vector3, phase: float, moving: bool) -> void:
@@ -342,6 +374,7 @@ func _place(a: Unit, spot: Vector3, phase: float, moving: bool) -> void:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % a.spec.id):
 			return
 		parked[a] = _airframe(a, moving)
+		_changed = true
 	var model: Dictionary = parked[a]
 	var plane := model.node as Node3D
 	if moving:
@@ -363,9 +396,10 @@ func _airframe(a: Unit, moving: bool) -> Dictionary:
 		var rest: Vector2 = Art.TAILWHEELS.get(id, Vector2.ZERO)
 		var bottom := rest.y if rest != Vector2.ZERO else Pose.standing_bottom(node)
 		var scale_m := WorldPresentation.model_scale(a.spec.length_m, model.bounds.size.x)
+		var tyres := ApronShadow.measure(node, rest.x)
 		if moving:
-			return {"node": node, "bottom": bottom, "scale": scale_m, "moving": true, "pitch": rest.x}
-		_static[id] = {"mesh": _combine(node, rest.x), "bottom": bottom, "scale": scale_m}
+			return {"node": node, "bottom": bottom, "scale": scale_m, "moving": true, "pitch": rest.x, "tyres": tyres}
+		_static[id] = {"mesh": _combine(node, rest.x), "bottom": bottom, "scale": scale_m, "tyres": tyres}
 		_models.release(id, node)
 	var static_model: Dictionary = _static[id]
 	var still: MeshInstance3D
@@ -376,7 +410,7 @@ func _airframe(a: Unit, moving: bool) -> Dictionary:
 		still = _spares.pop_back()
 		still.visible = true
 	still.mesh = static_model.mesh
-	return {"node": still, "bottom": static_model.bottom, "scale": static_model.scale, "moving": false}
+	return {"node": still, "bottom": static_model.bottom, "scale": static_model.scale, "moving": false, "tyres": static_model.tyres}
 
 
 ## A parked aircraft needs a silhouette, paint and shadows. Freeze each type

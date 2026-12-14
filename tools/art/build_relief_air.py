@@ -3,6 +3,7 @@
 The observer uses X forward, Y port, Z up during construction. The markings
 are drawn directly on the curved surfaces. All proportions are for the game.
 """
+from build_transport_gear import carriage
 from build_air_subs import body_panel, duct, foil, landing_leg, loft
 from build_lifeline_air import (BLUE, DARK, GREY, METAL, SIDES, SKIN, WHITE,
                                 YELLOW, cabin, fin_flash, panel_lines, turbofan)
@@ -41,13 +42,13 @@ def starlifter(m, spec):
         foil(m, [(.05, -19.14, 6.09, 12.10, .72), (4.56, -20.94, 4.16, 12.32, .44),
                  (8.28, -23.10, 2.07, 12.52, .22)], "tailplane", SKIN, s)
         fin_flash(m, (-19.78, 0, 4.22), s, 0, .27, 4.39, BLUE)
-        stencil(m, "US AIR FORCE", shell, 8.16, 10.9, 78, 13, s, DARK)
+        stencil(m, "US AIR FORCE", shell, 7.19, 8.06, 78, 13, s, DARK)
         for x in [-9.18, -8.42, -6.89, -6.14, 2.40, 12.68]:
             body_panel(m, 1, shell, [(x, 89), (x+.24, 89), (x+.24, 98), (x, 98)], s, GLASS, "window", 3)
         for low in (115, 141):
             belt(m, shell, [-21.52, -18.92, -15.0, -12.72, -10.5], low, low+1.32, s, METAL)
-        landing_leg(m, (-2.36, 2.22*s, -1.18), (-2.83, 2.4*s, -3.46), .58)
-    landing_leg(m, (16.52, 0, -1.66), (17.13, 0, -3.57), .47, True)
+        carriage(m, (-2.36, 2.22*s, -1.18), (-2.83, 2.4*s, -3.46), .58, (2, 2))
+    carriage(m, (16.52, 0, -1.66), (17.13, 0, -3.57), .47, (2,), nose=True)
 
 
 def extender(m, spec):
@@ -76,8 +77,9 @@ def extender(m, spec):
         fin_flash(m, (-24.21, 0, 9.82), s, 0, .36, 3.43, BLUE)
         foil(m, [(.32, -17.25, 7.55, 2.33, .85), (4.41, -18.88, 6.32, 2.62, .59),
                  (10.63, -23.02, 2.49, 3.16, .29)], "tailplane", GREY, s)
-        landing_leg(m, (-4.1, s*5., -1.97), (-4.83, s*5.47, -5.53), .72)
-    landing_leg(m, (17.97, 0, -2.67), (18.76, 0, -5.68), .57, True)
+        carriage(m, (-4.1, s*5., -1.28), (-4.83, s*5.47, -5.53), .72, (2, 2))
+    carriage(m, (-4.05, 0, -2.23), (-4.36, 0, -5.60), .65, (2,))
+    carriage(m, (17.97, 0, -2.67), (18.76, 0, -5.68), .57, (2,), nose=True)
 
 
 def skibird(m, spec):
@@ -95,16 +97,21 @@ def skibird(m, spec):
         outline = [(-.49, .05), (-.32, .0), (.31, .0), (.45, .035),
                    (.51, .092), (.50, .11), (.41, .052), (.30, .025),
                    (-.29, .025), (-.49, .076)]
+        slot = .329 if nose else .16
+        support = (slot + .048) * width
+        top = -2.14 if nose else -2.5
+        top_x = x - .15 if nose else x
+        m.cylinder(top_x, top, y - support, y + support, .069, 8, "crossbar", "y", m=METAL)
         for side in SIDES:
-            a, b = sorted([y+side*d*width for d in [.16, .50]])
+            a, b = sorted([y+side*d*width for d in [slot, .50]])
             m.vplate([(x+dx*length, -3.13+h*length) for dx, h in outline],
                      a, b, "runner", METAL)
             for d in [-.18, .20]:
-                m.rod((x, y+width*.16*side, -2.59),
-                      (x+d*length, y+width*.35*side, -3.06),
+                m.rod((top_x, y + support * side, top),
+                      (x + d*length, y + support * side, -3.06),
                       .047, "runner brace", METAL)
-        for u in (-.30, .31):
-            m.cbox(x+u*length, y, -3.04, .24*length, width*.35, .12, "runner shoe", METAL)
+        for u in (-.349, .349):
+            m.cbox(x + u*length, y, -3.04, .20*length, 2*support, .12, "runner shoe", METAL)
         for piece in m.since(start):
             piece.pivot = pivot
 
@@ -127,7 +134,7 @@ def spartan(m, spec):
         m.ellipsoid(-.67, s*1.69, -1.19, 4.26, .99, 1.08, 26, 10, "gear bay", GREY)
         foil(m, [(.02, -6.53, 4.26, 1.83, .52), (4.63, -8.34, 2.39, 2.33, .34),
                  (6.02, -8.95, 1.87, 2.54, .22)], "tailplane", WHITE, s)
-        stencil(m, "COAST GUARD", shell, .55, 6.20, 88, 12, s, DARK)
+        stencil(m, "COAST GUARD", shell, .35, 6.0, 84, 10, s, DARK)
         fin_flash(m, (-8.19, 0, 2.58), s, 0, .165, 3.85, WHITE)
         for x, w, paint in [(5.25, 1.37, ORANGE), (4.74, .34, BLUE)]:
             body_panel(m, 1, shell, [(x, 12), (x+w, 12), (x+w-1.8, 153), (x-1.8, 153)],
@@ -135,8 +142,8 @@ def spartan(m, spec):
         for x in [-3.93, -3.21, 1.92, 2.67]:
             body_panel(m, 1, shell, [(x, 68), (x+.32, 68), (x+.32, 77), (x, 77)],
                        s, GLASS, "window", 4)
-        landing_leg(m, (-1.19, 1.90*s, -1.63), (-1.42, 2.05*s, -2.72), .47)
-    landing_leg(m, (7.31, 0, -1.40), (7.61, 0, -2.77), .42, True)
+        carriage(m, (-1.19, 1.90*s, -1.63), (-1.42, 2.05*s, -2.72), .47, (1, 1))
+    carriage(m, (7.31, 0, -1.40), (7.61, 0, -2.77), .42, (2,), nose=True)
 
 
 def sea_knight(m, spec):

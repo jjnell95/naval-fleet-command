@@ -2,6 +2,35 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Moving flight decks, December 2026
+
+- Contact shadows now follow the hull as it pitches and rolls. Watch the wheels settle on return and the shadow soften as an aircraft lifts away.
+- One reusable batch covers both airfields and ships. Each ship's own deck outline keeps the shadows off open water.
+
+## Ship lighting, December 2026
+
+- Soft shading gives the selected ship or submarine more depth around deckhouses, rails and other surfaces that meet. The effect is visible even in the small observer. Performance mode keeps the lower-cost materials.
+- Each ship's shading is built from its own mesh. The game loads it for a single camera subject, keeps it through speed changes and releases it when the pane closes. Web builds cache these textures with the models.
+
+## Coastline editing, December 2026
+
+- Tracing, renaming, changing height and deleting land can be undone and redone. Return to a partial coast at the same zoom, even if it has fewer than three points.
+- Changed vertices snap to the chart grid. Imported coordinates, island IDs and extra fields survive edits elsewhere.
+- Charts with a width and no centre open at the local origin. A hold or reach task can also be created on those charts.
+
+## Mission charts, December 2026
+
+- Mission Editor now draws the same regional terrain as the briefing and command chart. A draft can show another part of the world without changing the game in progress.
+- Check cursor coordinates and distance on the ruler. Use **Fit** to go back to the mission extent. Opening a different mission resets the property panel to the top.
+- Battle Plans and the editor share the operations desk’s controls. Chart names have stronger outlines over land.
+
+## Transport aircraft, December 2026
+
+- Sixteen transport and tanker models now have individual wheels, hubs and braces. The Galaxy has four main trucks and a four-wheel nose unit. The LC-130H carries wheels in its skis.
+- Watch the wheels settle onto the strip under the runway lights. A single batch of soft shadows grounds aircraft as they park, roll, lift off and touch down, even with sun shadows off.
+- Added service markings to five aircraft and moved lettering clear of windows, doors and wheel housings.
+- Avoid allocating sky textures for an observer that closes before its first rendered frame.
+
 ## Airfield observer, December 2026
 
 - Select a friendly airfield in Tether and choose **At base**. The Tower, Apron and Runway views remember the chosen post, zoom and direction in a saved engagement.
