@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Mission editor history, December 2026
+
+- Protect now shows all units whose loss would immediately end the mission. Adding one keeps named and conditional rules separate. Removing a unit clears its name from the relevant loss lists.
+- Undo and Redo cover protection, mission name, briefing, statement, chart width, victory mode and the first task on an empty list. A rejected patrol leg or a delete with no selection keeps the redo history.
+
 ## Watching the flight line, December 2026
 
 - Choose Aircraft at a friendly airfield or aboard a ship with a landing area to see the next flight at close range. The chart selection stays with the ship or base. Saving a game also saves this post and its zoom.

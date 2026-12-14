@@ -12,6 +12,7 @@ enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
 
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
 const Desk := preload("res://scripts/ui/operations_style.gd")
+const Protection := preload("res://scripts/ui/editor_protection.gd")
 const RadioEditor := preload("res://scripts/ui/scenario_radio.gd")
 const EMPTY_PALETTE_HINT := "No platforms match. Change the search or equipment era to place a unit."
 const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft", "Deliver supplies by air", "Rescue people at sea"]
@@ -261,19 +262,29 @@ func _ready() -> void:
 	right.add_child(props)
 	_section(props, "SCENARIO")
 	_name = _line(props, "Name", func(t: String) -> void:
-		if _syncing:
+		if scenario.get("name", "") == t:
 			return
+		_checkpoint_text(_name)
 		scenario["name"] = t
 		_chart.queue_redraw()
 		if _opened_path.is_empty():
 			scenario["id"] = _slug(t))
+	_name.focus_exited.connect(_end_typing)
 	_description = TextEdit.new()
 	_description.custom_minimum_size.y = 110
 	_description.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_description.placeholder_text = "Situation and intent, shown in the briefing"
-	_description.text_changed.connect(func() -> void: scenario["description"] = _description.text)
+	_description.text_changed.connect(func() -> void:
+		if _syncing or scenario.get("description", "") == _description.text:
+			return
+		_checkpoint_text(_description)
+		scenario["description"] = _description.text)
+	_description.focus_exited.connect(_end_typing)
 	props.add_child(_description)
 	_extent = _spin(props, "Chart width (nm)", 1, 1200, 1, func(v: float) -> void:
+		if scenario["map"].get("extent_nm", 160) == v:
+			return
+		_checkpoint()
 		scenario["map"]["extent_nm"] = v
 		if _chart._auto_fit:
 			_chart.fit()
@@ -298,14 +309,20 @@ func _ready() -> void:
 	_victory_mode.add_item("Complete every victory task")
 	_victory_mode.add_item("Complete any victory task")
 	_victory_mode.item_selected.connect(func(i: int) -> void:
-		if not _syncing:
-			scenario["victory_mode"] = "all" if i == 0 else "any")
+		var mode := "all" if i == 0 else "any"
+		if not _syncing and scenario.get("victory_mode", "all") != mode:
+			_checkpoint()
+			scenario["victory_mode"] = mode)
 	props.add_child(_victory_mode)
 	_task_properties = VBoxContainer.new()
 	_task_properties.add_theme_constant_override("separation", 5)
 	props.add_child(_task_properties)
 	_build_task_properties(_task_properties)
-	_objective_text = _line(props, "Mission statement", func(t: String) -> void: scenario["objectives"]["text"] = t)
+	_objective_text = _line(props, "Mission statement", func(t: String) -> void:
+		if scenario["objectives"].get("text", "") != t:
+			_checkpoint_text(_objective_text)
+			scenario["objectives"]["text"] = t)
+	_objective_text.focus_exited.connect(_end_typing)
 	var area_hint := Label.new()
 	area_hint.text = "Choose AREA and click the chart to position a reach or hold task. Tick PROTECT on a unit to make its loss end the mission."
 	area_hint.theme_type_variation = "DimLabel"
@@ -325,7 +342,7 @@ func _ready() -> void:
 	_unit_box.add_child(unit_actions)
 	_button(unit_actions, "CLONE", duplicate_selected).tooltip_text = "Clone the selected unit using the place / clone quantity."
 	_button(unit_actions, "CLEAR PATROL", func() -> void:
-		if selected_index >= 0:
+		if selected_index >= 0 and scenario["units"][selected_index].has("patrol_nm"):
 			_checkpoint()
 			scenario["units"][selected_index].erase("patrol_nm")
 			_chart.queue_redraw())
@@ -363,6 +380,7 @@ func _ready() -> void:
 	_unit_box.add_child(_radar)
 	_protect = CheckBox.new()
 	_protect.text = "PROTECT: mission fails if lost"
+	_protect.tooltip_text = "Applies immediately, regardless of cause. Conditional loss rules stay separate."
 	_protect.focus_mode = Control.FOCUS_ALL
 	_protect.toggled.connect(func(on: bool) -> void: _set_protected(on))
 	_unit_box.add_child(_protect)
@@ -930,14 +948,18 @@ func _apply_objective(record_undo := true) -> void:
 		return
 	var kind := _objective_kind.selected
 	var victory: Array = scenario["objectives"]["victory"]
-	if victory.is_empty():
-		victory.append({"id": "task_1", "type": "time_elapsed", "seconds": 1800})
-	_task_index = clampi(_task_index, 0, victory.size() - 1)
-	var original: Dictionary = victory[_task_index]
-	if original.get("type") == OBJECTIVE_TYPES[kind]:
+	if kind < 0 or kind >= OBJECTIVE_TYPES.size():
 		return
+	if not victory.is_empty():
+		_task_index = clampi(_task_index, 0, victory.size() - 1)
+		if victory[_task_index].get("type") == OBJECTIVE_TYPES[kind]:
+			return
 	if record_undo:
 		_checkpoint()
+	if victory.is_empty():
+		_task_index = 0
+		victory.append({"id": "task_1"})
+	var original: Dictionary = victory[_task_index]
 	var existing_area: Dictionary = {}
 	if original.get("type", "") in ["reach_area", "hold_area"]:
 		existing_area = original.duplicate(true)
@@ -1179,8 +1201,7 @@ func move_selected(world: Vector2, record_undo := true) -> bool:
 
 
 func add_patrol_leg(world: Vector2) -> void:
-	_checkpoint()
-	if selected_index < 0:
+	if selected_index < 0 or selected_index >= scenario["units"].size():
 		_say("Select a unit first", true)
 		return
 	var u: Dictionary = scenario["units"][selected_index]
@@ -1188,6 +1209,7 @@ func add_patrol_leg(world: Vector2) -> void:
 	if spec != null and (spec.domain == "surface" or spec.domain == "subsurface") and on_land(world):
 		_say("A ship cannot be routed onto land", true)
 		return
+	_checkpoint()
 	if not u.has("patrol_nm"):
 		u["patrol_nm"] = []
 	u["patrol_nm"].append([snappedf(world.x, 0.5), snappedf(world.y, 0.5)])
@@ -1335,9 +1357,9 @@ func _sync_coast() -> void:
 
 
 func delete_selected() -> void:
-	_checkpoint()
-	if selected_index < 0:
+	if selected_index < 0 or selected_index >= scenario["units"].size():
 		return
+	_checkpoint()
 	var gone: String = scenario["units"][selected_index].get("callsign", "")
 	scenario["units"].remove_at(selected_index)
 	for u in scenario["units"]:
@@ -1346,7 +1368,7 @@ func delete_selected() -> void:
 		if u.get("formation_leader", "") == gone:
 			u.erase("formation_leader")
 			u.erase("formation_offset_nm")
-	_strip_protected(gone)
+	Protection.remove(scenario.objectives.loss, gone, true)
 	selected_index = -1
 	_sync_unit()
 	_sync_task()
@@ -1359,6 +1381,8 @@ func _unit_set(key: String, value) -> void:
 		return
 	if key == "callsign":
 		_commit_callsign(value)
+		return
+	if scenario["units"][selected_index].get(key) == value:
 		return
 	_checkpoint()
 	scenario["units"][selected_index][key] = value
@@ -1417,39 +1441,22 @@ func _commit_callsign(text: String) -> void:
 	_chart.queue_redraw()
 
 
-func _protected_names() -> Array:
-	for o in scenario["objectives"]["loss"]:
-		if o.get("type", "") == "unit_lost":
-			return o.get("callsigns", [])
-	return []
+func _protected_names() -> Dictionary:
+	return Protection.names(scenario.objectives.loss)
 
 
 func _set_protected(on: bool) -> void:
-	if selected_index < 0 or _syncing:
+	if _syncing or selected_index < 0 or selected_index >= scenario.units.size():
 		return
-	var cs: String = scenario["units"][selected_index].get("callsign", "")
-	var loss: Array = scenario["objectives"]["loss"]
-	var entry: Dictionary = {}
-	for o in loss:
-		if o.get("type", "") == "unit_lost":
-			entry = o
-	if entry.is_empty():
-		entry = {"id": "protect", "type": "unit_lost", "callsigns": [], "text": "A protected unit was lost"}
-		loss.append(entry)
-	var names: Array = entry["callsigns"]
-	if on and not names.has(cs):
-		names.append(cs)
-	elif not on:
-		names.erase(cs)
-	entry["callsigns"] = names
-	if names.is_empty():
-		loss.erase(entry)
-
-
-func _strip_protected(cs: String) -> void:
-	for o in scenario["objectives"]["loss"]:
-		if o.get("type", "") == "unit_lost":
-			o["callsigns"].erase(cs)
+	var cs: String = scenario.units[selected_index].get("callsign", "")
+	if cs.is_empty() or on == _protected_names().has(cs):
+		return
+	_checkpoint()
+	if on:
+		Protection.add(scenario.objectives, cs)
+	else:
+		Protection.remove(scenario.objectives.loss, cs)
+	_chart.queue_redraw()
 
 
 func _sync_unit() -> void:

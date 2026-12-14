@@ -235,6 +235,30 @@ func _trace_coast(editor: ScenarioEditor) -> void:
 	await _click_control(_button_named(editor, "PLACE"))
 
 
+func _check_protection(editor: ScenarioEditor, original: Dictionary) -> void:
+	# Lifeguard 6 is outside the author's named list.
+	editor.select_unit(5)
+	await _frames()
+	await _frames()
+	editor._properties_scroll.ensure_control_visible(editor._protect)
+	await _frames()
+	var loss: Array = original.objectives.loss
+	checks["the visiting helicopter starts outside the protected group"] = not editor._protect.button_pressed
+	await _click_control(editor._protect)
+	var changed := editor.scenario.duplicate(true)
+	checks["Protect leaves the author's custom loss rule intact"] = changed.objectives.loss[0] == loss[0] and changed.objectives.loss.size() == 2 and changed.objectives.loss[1].callsigns == ["Lifeguard 6"]
+	await _shot("coastal-editor-protect")
+	await _key_in(main.get_viewport(), KEY_Z, true)
+	checks["Ctrl+Z restores protection and selection"] = editor.scenario == original and editor.selected_index == 5 and not editor._protect.button_pressed
+	await _key_in(main.get_viewport(), KEY_Y, true)
+	checks["Ctrl+Y restores the second group"] = editor.scenario == changed and editor._protect.button_pressed
+	await _click_control(editor._protect)
+	checks["unchecking the last new name removes only the new rule"] = editor.scenario == original
+	editor.select_unit(-1)
+	editor._properties_scroll.scroll_vertical = 0
+	await _frames()
+
+
 func _coastal_editor() -> void:
 	checks["Coastal editor uses an isolated mission library"] = ScenarioIndex.user_root() != ScenarioIndex.USER_ROOT
 	if ScenarioIndex.user_root() == ScenarioIndex.USER_ROOT: return
@@ -272,8 +296,13 @@ func _coastal_editor() -> void:
 	checks["an imported coastal chart opens as a new editable document"] = opened
 	if not opened: return
 	checks["the first task exposes its editable chart name"] = editor._area_label.text == "Medical Anchorage"
+	await _check_protection(editor, relief)
 	const MISSION_NAME := "Coastal Chart - Day Watch"
 	await _type_in(editor._name, MISSION_NAME)
+	await _click_control(_button_named(editor, "UNDO"))
+	checks["undoing the typed name restores the imported id"] = editor.scenario == relief and editor._name.text == relief.name
+	await _click_control(_button_named(editor, "REDO"))
+	checks["redoing the name restores the entire line"] = editor._name.text == MISSION_NAME
 	await _click_control(_button_named(editor, "SAVE"))
 	var path := editor.opened_path()
 	var saved := path != old_path and path.get_base_dir() == ScenarioIndex.user_root() and FileAccess.file_exists(path)

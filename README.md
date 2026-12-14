@@ -290,6 +290,8 @@ The editor shows a mission’s own seafloor and land relief where regional data 
 
 Choose **Coast** and click three or more points to trace an island. **Finish** closes it. Click inside a closed island to select it again. **Undo Point** removes the last vertex and **Delete** removes the selected island. Use **Ctrl+Z** and **Ctrl+Y** to step back and forward without losing your place on the chart. A label change keeps the island's original ID.
 
+In the unit inspector, **Protect** makes a loss end the mission immediately. The editor checks every unconditional protection list. An imported rule that depends on an earlier task or a particular cause stays separate. Use **Undo** and **Redo** for protection changes, chart width, the victory setting or a text field. Typing a name or briefing counts as one edit until you leave that field.
+
 Select [**Choose Classes**](docs/2026-12-14-fleet-classes.png) on either side to reserve hulls. For example, set BLUE to eight submarines, search for **Ohio**, and enter **3**. The builder assigns three Ohio-class boats and fills the five remaining places automatically. **Fill** gives every unused place in that category to the selected class. Automatic picks can include classes you have already chosen.
 
 Search by class, country, type or a historical ship name. Enter opens the matching list, then Enter again adds one hull. **Apply Classes** keeps the choices. **Escape** cancels the edit. Both eras keep their own drafts. If a smaller preset no longer fits, reduce quantities or use **Clear All** in that side’s picker. **Reload Settings** restores the original choices from an open builder mission. The chart keeps your later edits until you generate another fleet.
