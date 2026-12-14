@@ -685,8 +685,13 @@ func _step_recovery(a: Unit, dt: float) -> void:
 			origin.people_evacuated += passengers
 		a.people_aboard = 0
 	elif a.people_aboard > 0 and a.rescue_ship != null:
-		landed = a.people_aboard
-		a.rescue_ship.people_rescued += landed
+		# Setting people back down on the ship they were lifted from is not a rescue:
+		# they wait again, as an evacuation group does when its flight turns back.
+		if base == a.rescue_ship:
+			a.rescue_ship.awaiting_rescue += a.people_aboard
+		else:
+			landed = a.people_aboard
+			a.rescue_ship.people_rescued += landed
 		a.people_aboard = 0
 		RescueFlight.release(a)
 	var delivered := 0

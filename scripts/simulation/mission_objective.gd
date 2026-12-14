@@ -197,6 +197,10 @@ static func problem(d: Variant) -> String:
 			var why := problem(child)
 			if why != "":
 				return why
+			# Only the manager opens tasks, and it sees the top level alone: a part with
+			# its own prerequisite would stay closed and the combined task could never finish.
+			if not (child.get("after", []) as Array).is_empty():
+				return "A part of '%s' cannot have its own 'after'; put the prerequisite on the combined task" % d["type"]
 	if d.has("min_classification") and not CLASSIFICATION_NAMES.has(str(d["min_classification"])):
 		return "unknown classification '%s'" % d["min_classification"]
 	if kind in [Kind.TRACK_HELD, Kind.AIRCRAFT_READY, Kind.UNIT_DAMAGED, Kind.EMITTING] and (d.get("callsigns", []) as Array).is_empty():
@@ -529,6 +533,9 @@ func progress(um: UnitManager, now: float) -> String:
 ## A gated recovery or delivery task counts only landings after its prerequisites.
 ## The manager calls it on the tick `unlocked` goes from false to true.
 func note_unlocked(um: UnitManager) -> void:
+	# The parts of a combined task open with it and start their counts on the same tick.
+	for c in children:
+		c.note_unlocked(um)
 	recovery_baseline = {}
 	if kind in [Kind.SUPPLIES_DELIVERED, Kind.PEOPLE_RESCUED, Kind.PEOPLE_EVACUATED]:
 		for u in um.units:

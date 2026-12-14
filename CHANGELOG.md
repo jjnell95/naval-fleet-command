@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Rescue landings and gated tasks, December 2026
+
+- People set back down on the ship they were lifted from wait for rescue again. Before, a helicopter sent back to that ship, or diverted there when its own deck closed, scored them as landed safely.
+- The computer's side flies freight again once its evacuation field is lost. It still keeps seats free while that route can be flown.
+- A gated **all** or **any** task now starts its parts' landing counts when it opens. A mission whose part carries its own `after` is refused with the reason, because that part could never open.
+
 ## Passenger jets and flight reference, December 2026
 
 - Added the C-9A Nightingale and C-9B Skytrain II to the 1990 editor and the Air Force C-37A and Navy C-37B to the modern roster. All four have original models, service markings and moving landing gear.
