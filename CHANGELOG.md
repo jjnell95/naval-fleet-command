@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Paused observer, December 2026
+
+- The observer now keeps a still frame while paused. Panning, zooming, changing the hook, changing light or weather, and stepping time all update the picture. The chart, labels and controls stay live.
+- Resuming play restores continuous rendering. Moving cameras and sinking ships keep updating even on pause.
+
 ## Mission editor history, December 2026
 
 - Protect now shows all units whose loss would immediately end the mission. Adding one keeps named and conditional rules separate. Removing a unit clears its name from the relevant loss lists.

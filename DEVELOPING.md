@@ -207,6 +207,10 @@ After reimporting a ship or aircraft, run `godot --headless --script tools/art/b
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
 
+### Rendering while paused
+
+The observer keeps its process callback active. `world_pause.gd` can stop the 3D viewport after two matching draws. Its key uses the displayed models, camera, terrain and lighting. If a new effect can change while paused, include the value that changes the image or call `_pause_frames.clear()` at its source. Test a saved paused view, a camera move and a return to play. `tests/test_world_view.gd` checks viewport updates separately from visibility.
+
 ### Timed exercises
 
 `build_pacific_lifeline.py` writes the two relief exercises. Each has a `pace_par_s` strictly before its unconditional time limit under `objectives.loss`. A win at or before par earns full pace credit. A later win earns the fraction of the interval between par and deadline still remaining. A defeat earns none. Both exercises use the same order, cargo and deck checks as an editor mission.
