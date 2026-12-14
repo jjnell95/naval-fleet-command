@@ -1,6 +1,6 @@
 extends PanelContainer
 ## A stopped-clock pilotage board. Routes come only from commissioned own
-## surface vessels and from the commander's area objectives. No contact truth.
+## surface and research vessels and from the commander's area objectives. No contact truth.
 
 signal closed
 signal focus_requested(ship: Unit)
@@ -19,6 +19,7 @@ var _summary: Label
 var _detail: Label
 var _message: Label
 var _send: Button
+var _sample: Button
 var _locate: Button
 var _pause_at_station: CheckBox
 var _portrait: PlatformPortrait
@@ -62,7 +63,7 @@ func _ready() -> void:
 	left.size_flags_horizontal = SIZE_EXPAND_FILL
 	left.size_flags_stretch_ratio = 1.6
 	panes.add_child(left)
-	_fleet = _table(left, ["SHIP", "SPEED", "ORDERS", "DISTANCE", "ETA"], [4, 2, 3, 2, 3])
+	_fleet = _table(left, ["SHIP", "SPEED", "ORDERS", "DISTANCE", "ETA"], [8, 2, 4, 3, 4])
 	_fleet.accessibility_name = "Own ships and current routes"
 	_fleet.item_selected.connect(_choose_ship)
 	_fleet.item_activated.connect(_locate_ship)
@@ -92,7 +93,12 @@ func _ready() -> void:
 	_detail.max_lines_visible = 4
 	_detail.custom_minimum_size.y = 82
 	right.add_child(_detail)
-	_send = _key(right, "SAIL TO STATION", "Replace the selected ship’s route with the dashed course", _dispatch)
+	var dispatch := HBoxContainer.new()
+	right.add_child(dispatch)
+	_sample = _key(dispatch, "SET DEPTH", "Order the research craft to the selected sampling depth", _set_sample_depth)
+	_sample.hide()
+	_send = _key(dispatch, "SAIL TO STATION", "Replace the selected ship’s route with the dashed course", _dispatch)
+	_send.size_flags_horizontal = SIZE_EXPAND_FILL
 	_send.theme_type_variation = "PrimaryButton"
 	_message = Label.new()
 	_message.add_theme_color_override("font_color", UITheme.INK_BLUE)
@@ -201,7 +207,9 @@ func requests_pause(o: MissionObjective) -> bool:
 
 
 func _available(u: Unit) -> bool:
-	return u != null and u.spec != null and u.spec.domain == "surface" and u.faction == simulation.player_faction and u.is_engageable() and u.spec.max_speed_kn > 0.0
+	if u == null or u.spec == null or u.faction != simulation.player_faction or not u.is_engageable():
+		return false
+	return u.spec.max_speed_kn > 0.0 and (u.spec.domain == "surface" or MissionObjective.research_craft(u.spec))
 
 
 func _ships() -> Array[Unit]:
@@ -213,7 +221,7 @@ func _ships() -> Array[Unit]:
 
 
 static func _matches(o: MissionObjective, u: Unit) -> bool:
-	if u == null:
+	if u == null or (o.opposed_by != "" and u.spec.domain != "surface"):
 		return false
 	return u.callsign in o.callsigns if not o.callsigns.is_empty() else u.faction == o.faction
 
@@ -276,7 +284,10 @@ func refresh(message: String) -> void:
 		var assigned := ", ".join(eligible) if not o.callsigns.is_empty() else "Any ship"
 		if o.callsigns.is_empty() and o.count > 1:
 			assigned = "Any %d eligible units" % o.count
-		var row := _row(root, o, [o.chart_label if o.chart_label != "" else o.text, assigned, _status(o)])
+		var name := o.chart_label if o.chart_label != "" else o.text
+		if o.sample_depth_m > 0:
+			name = "%d m · %s" % [o.sample_depth_m, name]
+		var row := _row(root, o, [name, assigned, _status(o)])
 		row.set_tooltip_text(0, o.text)
 		if o.complete:
 			row.set_custom_color(2, UITheme.INK_GREEN)
@@ -347,6 +358,17 @@ func _speed_order(choice: int) -> void:
 	order_requested.emit(_ship, o)
 
 
+func sample_order_allowed(ship: Unit, metres: float) -> bool:
+	return ship == _ship and _available(ship) and MissionObjective.research_craft(ship.spec) and (
+			_station != null and _station.sample_depth_m > 0 and metres == _station.sample_depth_m
+			and _station.unlocked and not _station.complete and _matches(_station, ship))
+
+
+func _set_sample_depth() -> void:
+	if _station != null and sample_order_allowed(_ship, _station.sample_depth_m):
+		order_requested.emit(_ship, Order.set_depth(_station.sample_depth_m))
+
+
 func _dispatch() -> void:
 	if not _available(_ship) or _station == null or not _station.unlocked or _station.complete or not _matches(_station, _ship):
 		return
@@ -376,8 +398,13 @@ func _preview() -> void:
 		_speed_keys[i].disabled = _ship == null or (i > 0 and _ship.in_formation())
 	_send.disabled = true
 	_send.text = "SAIL TO STATION"
+	_sample.visible = _station != null and sample_order_allowed(_ship, _station.sample_depth_m)
+	if _sample.visible:
+		_sample.text = "SET %d M" % _station.sample_depth_m
+		_sample.disabled = is_equal_approx(_ship.ordered_depth_m, float(_station.sample_depth_m))
+		_machinery.text = "DEPTH %.0f m    ORDERED %.0f m" % [_ship.depth_m, _ship.ordered_depth_m]
 	var route := PackedVector2Array()
-	var info := "No mobile surface ships in this watch."
+	var info := "No mobile surface or research vessels in this watch."
 	if _ship != null:
 		info = DataDisplay.orders_text(_ship)
 		if _station != null:

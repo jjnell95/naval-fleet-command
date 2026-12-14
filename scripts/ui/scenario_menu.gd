@@ -83,7 +83,7 @@ var _initial_refresh := true
 var _layout: VBoxContainer
 var _top: HBoxContainer
 ## The map's side for the screen size, and its least; the list's row count sets it in between.
-var _map_side := 262.0
+var _map_side := 304.0
 var _map_min_side := MAP_MIN_SIDE
 var _intro: Button
 var _campaign_1990: Button
@@ -302,7 +302,7 @@ func _ready() -> void:
 	summary.add_child(detail_card)
 	summary.add_child(_rail)
 	var operation := VBoxContainer.new()
-	operation.add_theme_constant_override("separation", 6)
+	operation.add_theme_constant_override("separation", 4)
 	detail_card.add_child(operation)
 	_mission_title = _label("", 26, Desk.TEXT)
 	_mission_title.add_theme_font_override("font", UITheme.caption_font())
@@ -399,7 +399,7 @@ func _apply_layout() -> void:
 	var compact := viewport_size.x < 1400.0 or viewport_size.y < 850.0
 	var small_window := get_window().size.x <= 1366
 	var side := 24 if compact or small_window else maxi(int((viewport_size.x - 1320.0) * 0.5), 40)
-	var edge := 10 if compact else 26
+	var edge := 6 if compact else 20
 	for key in ["left", "right"]:
 		_margin.add_theme_constant_override("margin_" + key, side)
 	for key in ["top", "bottom"]:
@@ -407,10 +407,10 @@ func _apply_layout() -> void:
 	# At 125% the gameplay summary can wrap. Keep the orders readable below the list.
 	_intro.custom_minimum_size.y = 36 if compact else 44
 	_campaign_1990.custom_minimum_size.y = _intro.custom_minimum_size.y
-	# Keep all ten campaign rows and the filters visible at 1280 x 720.
+	# Allow twelve operations with the filters visible at 1280 × 720.
 	# Short shelves give their spare space to orders and long custom lists scroll.
 	_list.add_theme_constant_override("v_separation", 0 if compact else 2)
-	_map_side = 240.0 if compact else 262.0
+	_map_side = 280.0 if compact else 304.0
 	_map_min_side = MAP_MIN_SIDE_COMPACT if compact else MAP_MIN_SIDE
 	var body_width := viewport_size.x - 2.0 * side - 44.0
 	_plate_width = clampf(floorf(body_width * (0.32 if compact else 0.35)), 210.0, 446.0)
@@ -418,7 +418,7 @@ func _apply_layout() -> void:
 	_rail.custom_minimum_size.x = _plate_width
 	_rail.visible = body_width >= 1080.0 and _portrait.spec_override != null
 	_options_summary.custom_minimum_size.x = SUMMARY_WIDTH_COMPACT if compact else SUMMARY_WIDTH
-	_layout.add_theme_constant_override("separation", 8 if compact else 12)
+	_layout.add_theme_constant_override("separation", 4 if compact else 10)
 	_intent.max_lines_visible = 2
 	_mission_title.add_theme_font_size_override("font_size", 22 if compact else 26)
 	_title.set_font_size(34 if compact else 42)

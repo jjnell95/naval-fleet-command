@@ -297,3 +297,28 @@ func test_radio_editor_does_not_break_scripted_dependencies_or_add_blank_message
 	assert_true(editor._history.is_empty())
 	popup.hide()
 	editor.free()
+
+
+func test_snow_and_ice_are_independent_of_rain_and_survive_undo_and_reopen() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	var doc := coastal_mission()
+	doc.environment = {"rain_intensity": 0.28}
+	assert_true(editor.load_dict(doc))
+	assert_true(not editor.scenario.environment.has("snowfall"))
+	assert_true(not editor.scenario.environment.has("drift_ice"))
+	editor._snowfall.value = 67
+	editor._drift_ice.value = 42
+	editor.undo()
+	assert_eq(editor._drift_ice.value, 0)
+	assert_eq(editor._snowfall.value, 67)
+	editor.redo()
+	var exported: Dictionary = JSON.parse_string(editor.to_json())
+	assert_near(exported.environment.snowfall, 0.67, 0.0001)
+	assert_near(exported.environment.drift_ice, 0.42, 0.0001)
+	assert_near(exported.environment.rain_intensity, 0.28, 0.0001)
+	assert_true(editor.load_dict(exported))
+	assert_eq(editor._drift_ice.value, 42)
+	assert_eq(editor._snowfall.value, 67)
+	assert_eq(editor._rain.value, 28)
+	editor.free()

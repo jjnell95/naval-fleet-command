@@ -33,6 +33,14 @@
       "summary": "Three timed exercises in the Marianas. Fly supplies from Guam, coordinate moving decks off Saipan and evacuate three ships after a squall. The rival team runs its own course.",
       "gate_percent": 60,
       "operations": ["lifeline_01_marianas", "lifeline_02_crossdeck", "lifeline_03_squall"]
+    },
+    {
+      "id": "arctic_service_2027",
+      "name": "ARCTIC SERVICE, MAY 2027",
+      "short_name": "ICE",
+      "summary": "Follow the loose ice north from Jan Mayen. Coordinate a Coast Guard relay and support a scientific dive.",
+      "gate_percent": 60,
+      "operations": ["arctic_01_ice_edge", "arctic_02_soundings"]
     }
   ]
 }

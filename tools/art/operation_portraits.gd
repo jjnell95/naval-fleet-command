@@ -16,6 +16,8 @@ const PLATES := {
 	"usn_ddg_arleigh_burke_iia": [8.4, 41, 5.5, 0.72],
 	"usn_helo_mh60r": [4.9, 47, 6.5, 0.99],
 	"fra_cvn_charles_de_gaulle": [10.0, 308, 11.5, 0.72],
+	"uscg_wagb_healy": [0.0, 40, 9.5, 0.75],
+	"us_hov_alvin": [0.0, 45, 12.5, 0.90],
 }
 
 
@@ -37,6 +39,17 @@ func _stills() -> void:
 			hull.flight_state = Unit.FlightState.AIRBORNE
 			hull.speed_kn = 105.0
 			hull.altitude_m = 112.0
+		if id == "uscg_wagb_healy":
+			hull.speed_kn = 11.0
+			simulation.scenario["map"] = {"anchor_lat": 71.0, "anchor_lon": -8.35}
+			Detection.set_environment({"sea_state": 2, "wind_from_deg": 210, "wind_kn": 13.0,
+					"visibility_nm": 10.0, "cloud_cover": 0.81, "snowfall": 0.56, "drift_ice": 0.83})
+		if id == "us_hov_alvin":
+			hull.depth_m = 60.0
+			hull.speed_kn = 2.0
+			simulation.scenario["map"] = {"anchor_lat": 78.18, "anchor_lon": 12.6}
+			Detection.set_environment({"sea_state": 1, "wind_from_deg": 265, "wind_kn": 7.0,
+					"visibility_nm": 18.0, "cloud_cover": 0.32, "drift_ice": 0.20})
 		for type in hull.spec.default_air_wing:
 			for i in int(hull.spec.default_air_wing[type]):
 				var a := _platform(type, "%s-%d" % [type, i], Vector2.ZERO)
