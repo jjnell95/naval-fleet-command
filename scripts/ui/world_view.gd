@@ -703,16 +703,6 @@ func _update_camera(delta: float) -> void:
 	if _scene.dive.key != "":
 		WorldScene.DiveObserver.frame(shot, subject, _origin_nm, rig.viewport_aspect)
 		_scene.dive.place(shot, _scene.weather_time, _scene._origin_offset(), subject)
-	elif tether and subject.get("domain") == "air" and subject.get("live", false) and WorldCamera.framing_length(subject) <= float(subject["length"]):
-		# Small planes otherwise occupy a sliver of the pane. Keep the deck
-		# clearance rule for departures and preserve the player's zoom and orbit.
-		var ray: Vector3 = shot["eye"] - look
-		var span := float(subject["length"])
-		var pitch := WorldCamera.framed_pitch(rig.orbit_pitch, rig.viewport_aspect)
-		var fit := WorldCamera.tether_distance(span, 1.0, pitch, rig.viewport_aspect)
-		var projected := 0.54 * (sin(deg_to_rad(pitch)) + 0.17) * rig.viewport_aspect / tan(deg_to_rad(cam.fov * 0.5))
-		var reach := maxf(span * 0.62, ray.length() * minf(1.0, span * maxf(1.48, projected) / fit))
-		shot["eye"] = look + ray.normalized() * WorldCamera.deck_clearance_distance(subject, ray.normalized(), reach)
 	var eye: Vector3 = shot["eye"]
 	if _scene.dive.key == "":
 		eye.y = maxf(eye.y, MIN_CAMERA_HEIGHT_M + _scene.swell_at(eye))

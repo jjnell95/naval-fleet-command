@@ -2,6 +2,12 @@
 
 All meshes are original procedural game art. They show public recognition features and approximate class proportions; they are not engineering models or exact representations of an individual hull, airframe or weapon variant. No Jane's assets, downloaded military meshes or technical drawings are included.
 
+## Weather and aircraft framing
+
+Run `python3 tools/art/build_cloud_field.py` to reproduce `ui/cloud_field.png`. The three seamless channels describe banks, billows and fine turbulence. Leave mipmaps on in the import settings. The observer combines the channels with the mission weather and sun direction.
+
+The light-point bake also writes a set of extreme vertices for each aircraft, including the discs swept by its moving blades. Re-run `godot --headless --script tools/art/bake_light_points.gd` after importing changed aircraft. The camera reads the small outline at runtime, so a change of view never has to scan a whole mesh.
+
 ## Runtime assets
 
 | File | Purpose |

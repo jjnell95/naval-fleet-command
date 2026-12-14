@@ -33,6 +33,8 @@ func run(scene_tree: SceneTree) -> void:
 	Detection.sea_state = 3
 	if OS.get_cmdline_user_args().has("--clip"):
 		await _clip()
+	elif OS.get_cmdline_user_args().has("--airframes"):
+		await _all_airframes()
 	elif OS.get_cmdline_user_args().has("--horizon"):
 		await _horizon()
 		await _night_watch()
@@ -84,6 +86,74 @@ func _horizon() -> void:
 	print("[Observer] Horizon rows %d to %d, peak step %.2f / 255" % [level, edge, peak * 255.0])
 	_check(first - previous > 0.06, "daylight fades to blue water")
 	_check(peak * 255.0 < 8.0, "no horizontal band at either boundary")
+	# Look straight over the tail from above. A flat span estimate used
+	# to lose the refuelling boom below the bottom edge at home zoom.
+	Detection.environment = {"sea_state": 3, "cloud_cover": 0.56, "cloud_base_m": 1800.0}
+	tanker.altitude_m = 9800.0
+	SimClock.sim_time += 15.0
+	await _frame("above-cloud", tanker, 180.0, 33.0, 1.0)
+	_check(camera.global_position.y > 9800.0 and view._scene._clouds.is_visible_in_tree(), "a climb puts the lower clouds beneath the aircraft")
+	_check_aircraft_frame(camera)
+
+
+func _visible_vertices() -> PackedVector3Array:
+	var vertices := PackedVector3Array()
+	var model: Node3D = view._scene._records[view._focus_key].root
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if not part.is_visible_in_tree() or not part.mesh is ArrayMesh:
+			continue
+		for i in part.mesh.get_surface_count():
+			var points: PackedVector3Array = part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			vertices.append_array(part.global_transform * points)
+	return vertices
+
+
+func _check_aircraft_frame(camera: Camera3D) -> void:
+	var shots := Rect2(Vector2(0.5, 0.5), Vector2.ZERO)
+	var pixels := camera.get_viewport().get_visible_rect().size
+	for v in _visible_vertices():
+		shots = shots.expand(camera.unproject_position(v) / pixels)
+	print("[Observer] Aircraft occupies %s" % shots)
+	_check(shots.position.y > 0.02 and shots.end.y < 0.98, "the whole aircraft fits at default zoom")
+	_check(shots.size.y > 0.48 and shots.size.x > 0.2, "the aircraft still fills the frame")
+
+
+## Compare the fast outline with every visible model vertex at two aspect
+## ratios. The same camera poses are used in the large and docked pane.
+func _all_airframes() -> void:
+	var count := 0
+	var poses := 0
+	var worst := 1.0
+	view.set_quality(ObserverQuality.FULL, false)
+	for spec: PlatformSpec in DataDB.all_platforms():
+		if spec.domain != "air":
+			continue
+		simulation.unit_manager.clear()
+		var aircraft := _aircraft(spec.id, spec.short_name, 2500.0)
+		chart.selected = [aircraft] as Array[Unit]
+		SimClock.sim_time += 5.0
+		for i in 2:
+			await tree.process_frame
+		var camera := view._scene.camera
+		var vertices := _visible_vertices()
+		_check(not vertices.is_empty(), spec.id + " has visible geometry")
+		count += 1
+		for aspect: float in [16.0 / 9.0, 3.5]:
+			view.size = Vector2(768.0, 768.0 / aspect)
+			var margin := 1.0
+			for az in [0, 45, 90, 140, 180, 205, 265, 329]:
+				for pitch in [6, 18, 33, 58, 85]:
+					view.set_orbit(az, pitch, 1.0)
+					view._update_camera(1.0)
+					var width := 2.0 * tan(deg_to_rad(camera.fov * 0.5))
+					for pt in camera.global_transform.affine_inverse() * vertices:
+						var half_span := maxf(absf(pt.x), absf(pt.y) * aspect)
+						margin = minf(margin, 0.5 - half_span / maxf(-width * pt.z, 0.01))
+					poses += 1
+			worst = minf(worst, margin)
+			_check(margin >= 0.03, "%s occupies its pane at %.2f, margin %.3f" % [spec.id, aspect, margin])
+	print("[Observer] %d aircraft at %d angles and sizes, minimum margin %.3f" % [count, poses, worst])
+	_check(count > 0, "catalogue contains aircraft")
 
 
 ## Compare a patch of the cargo ship's side with the unbroken water immediately
