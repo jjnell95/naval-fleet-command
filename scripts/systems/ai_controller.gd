@@ -336,12 +336,21 @@ func _dispatch_evacuation(base: Unit) -> void:
 		return
 
 
+## The live friendly field on this base's authored evacuation route, or null.
+func _evacuation_field(base: Unit) -> Unit:
+	for destination in unit_manager.units:
+		if destination.callsign == base.evacuate_to and destination.faction == base.faction and destination.alive:
+			return destination
+	return null
+
+
 ## Only a base given an explicit destination can commit a transport.
 ## Recheck each cycle so a closed or occupied deck can become available later.
 func _dispatch_airlift(base: Unit) -> void:
 	# Keep passenger seats available until every group on the authored
 	# evacuation route has a booking. Freight-only aircraft can still fly.
-	var need_seats := base.evacuate_to != "" and Airlift.waiting(base) > 0
+	# A route whose destination is gone can never be flown, so it holds nothing back.
+	var need_seats := base.evacuate_to != "" and Airlift.waiting(base) > 0 and _evacuation_field(base) != null
 	for destination in unit_manager.units:
 		if destination.callsign != base.airlift_to or destination.faction != base.faction or not destination.alive:
 			continue
