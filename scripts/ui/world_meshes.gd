@@ -2,37 +2,60 @@ class_name WorldMeshes
 ## Procedural meshes for the world view that need no asset: the ocean disc, the flat ring
 ## drawn on the water under a contact, and the graded platform an installation stands on.
 
-const OCEAN_RINGS := 72
 const OCEAN_SEGMENTS := 96
 const OCEAN_NEAR_M := 6.0
+const OCEAN_INNER_RINGS := 68
+const OCEAN_RINGS := OCEAN_INNER_RINGS + 36
+const OCEAN_STEP_M := 15.0
 const OCEAN_FAR_M := 350000.0
 
+## Fixed topology and no material. Each view supplies its own transform,
+## weather and lighting on the mesh instance.
+static var _sea_disc: ArrayMesh
 
-## A disc of concentric rings whose spacing grows geometrically, so the water near the camera is
-## dense enough to ride the swell and the far field still reaches the horizon in one mesh.
+
+## A disc with evenly spaced rings under the tethered model and its fresh wake.
+## A geometric progression here used to step right over whole crests. Use it
+## only beyond the subject, where the water flattens into the horizon.
 static func ocean() -> ArrayMesh:
-	var vertices := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var indices := PackedInt32Array()
-	vertices.append(Vector3.ZERO)
-	normals.append(Vector3.UP)
-	var growth := pow(OCEAN_FAR_M / OCEAN_NEAR_M, 1.0 / float(OCEAN_RINGS - 1))
-	for ring in OCEAN_RINGS:
-		var r := OCEAN_NEAR_M * pow(growth, float(ring))
-		for s in OCEAN_SEGMENTS:
-			var a := TAU * float(s) / float(OCEAN_SEGMENTS)
-			vertices.append(Vector3(cos(a) * r, 0.0, sin(a) * r))
-			normals.append(Vector3.UP)
+	if _sea_disc != null:
+		return _sea_disc
+	var rays := PackedVector3Array()
 	for s in OCEAN_SEGMENTS:
-		indices.append(0)
-		indices.append(1 + (s + 1) % OCEAN_SEGMENTS)
-		indices.append(1 + s)
+		var angle := TAU * float(s) / float(OCEAN_SEGMENTS)
+		rays.append(Vector3(cos(angle), 0.0, sin(angle)))
+	var vertices := PackedVector3Array()
+	vertices.resize(1 + OCEAN_RINGS * OCEAN_SEGMENTS)
+	var normals := PackedVector3Array()
+	normals.resize(vertices.size())
+	normals.fill(Vector3.UP)
+	var indices := PackedInt32Array()
+	indices.resize(3 * OCEAN_SEGMENTS * (2 * OCEAN_RINGS - 1))
+	var inner_radius := OCEAN_NEAR_M + OCEAN_STEP_M * (OCEAN_INNER_RINGS - 1)
+	var growth := pow(OCEAN_FAR_M / inner_radius, 1.0 / float(OCEAN_RINGS - OCEAN_INNER_RINGS))
+	for ring in OCEAN_RINGS:
+		var r := OCEAN_NEAR_M + OCEAN_STEP_M * ring
+		if ring >= OCEAN_INNER_RINGS:
+			r = inner_radius * pow(growth, float(ring - OCEAN_INNER_RINGS + 1))
+		for s in OCEAN_SEGMENTS:
+			vertices[1 + ring * OCEAN_SEGMENTS + s] = rays[s] * r
+	for s in OCEAN_SEGMENTS:
+		indices[s * 3] = 0
+		indices[s * 3 + 1] = 1 + (s + 1) % OCEAN_SEGMENTS
+		indices[s * 3 + 2] = 1 + s
+	var i := 3 * OCEAN_SEGMENTS
 	for ring in OCEAN_RINGS - 1:
 		var inner := 1 + ring * OCEAN_SEGMENTS
 		var outer := inner + OCEAN_SEGMENTS
 		for s in OCEAN_SEGMENTS:
 			var n := (s + 1) % OCEAN_SEGMENTS
-			indices.append_array(PackedInt32Array([inner + s, outer + n, outer + s, inner + s, inner + n, outer + n]))
+			indices[i] = inner + s
+			indices[i + 1] = outer + n
+			indices[i + 2] = outer + s
+			indices[i + 3] = inner + s
+			indices[i + 4] = inner + n
+			indices[i + 5] = outer + n
+			i += 6
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -41,6 +64,7 @@ static func ocean() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.custom_aabb = AABB(Vector3(-OCEAN_FAR_M, -50.0, -OCEAN_FAR_M), Vector3(OCEAN_FAR_M * 2.0, 100.0, OCEAN_FAR_M * 2.0))
+	_sea_disc = mesh
 	return mesh
 
 
@@ -71,10 +95,13 @@ static func ring() -> ArrayMesh:
 
 ## A unit square platform, top face at y = 0 spanning -0.5..0.5, whose sides slope out and down to
 ## y = -1 like the batters of a cut-and-fill site. Scaled to a footprint and a depth where used.
-static func plinth() -> ArrayMesh:
-	const FLARE := 0.62  # how far out each side reaches at the bottom, beyond the top's half-width
+## Keep a natural slope on longer sites. A fixed percentage around an airfield
+## added hundreds of metres of empty ground at each end of the runway.
+static func plinth(span_m: Vector2) -> ArrayMesh:
+	var x := 0.5 + minf(0.12, 30.0 / maxf(span_m.x, 1.0))
+	var z := 0.5 + minf(0.12, 30.0 / maxf(span_m.y, 1.0))
 	var top := [Vector3(-0.5, 0.0, -0.5), Vector3(0.5, 0.0, -0.5), Vector3(0.5, 0.0, 0.5), Vector3(-0.5, 0.0, 0.5)]
-	var bottom := [Vector3(-FLARE, -1.0, -FLARE), Vector3(FLARE, -1.0, -FLARE), Vector3(FLARE, -1.0, FLARE), Vector3(-FLARE, -1.0, FLARE)]
+	var bottom := [Vector3(-x, -1.0, -z), Vector3(x, -1.0, -z), Vector3(x, -1.0, z), Vector3(-x, -1.0, z)]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_quad(st, top[0], top[1], top[2], top[3])

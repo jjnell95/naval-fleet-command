@@ -109,14 +109,17 @@ func _generate_large_fleet(editor: ScenarioEditor) -> bool:
 	for side: String in ["Blue", "Red"]:
 		for category: String in ["Subs", "Carriers"]:
 			(popup.find_child(side + category, true, false) as SpinBox).value = 0
-	blue.value = 151
-	red.value = 150
-	checks["over-capacity recipe disables Generate and explains how far over"] = generate.disabled and total.text.contains("301 / 300") and total.text.contains("by 1")
+	blue.value = 501
+	red.value = 500
+	checks["over-capacity recipe disables Generate and explains how far over"] = generate.disabled and total.text.contains("1001 / 1000") and total.text.contains("by 1")
+	blue.value = 500
+	checks["exactly 1000 authored hulls fit"] = not generate.disabled and total.text.contains("1000 / 1000")
 	blue.value = 150
-	checks["exactly 300 authored hulls fit"] = not generate.disabled and total.text.contains("300 / 300")
+	red.value = 150
+	checks["exactly 300 authored hulls fit"] = not generate.disabled and total.text.contains("300 / 1000")
 	blue.value = 147
 	red.value = 115
-	checks["large recipe is available to generate"] = not generate.disabled and total.text.contains("262 / 300")
+	checks["large recipe is available to generate"] = not generate.disabled and total.text.contains("262 / 1000")
 	await _shot("large-fleet-builder")
 	var start := Time.get_ticks_msec()
 	await _window_click(popup, generate.get_global_rect().get_center())

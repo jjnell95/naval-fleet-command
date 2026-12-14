@@ -3,7 +3,7 @@ class_name ScenarioWorkshop
 ## scripted battle. Geography can be reused without inheriting a template's story or enemies.
 
 const REGIONS := ["north_atlantic", "west_pacific", "arabian_sea", "mediterranean"]
-const MAX_AUTHORED_UNITS := 300
+const MAX_AUTHORED_UNITS := 1000
 const STANDARD_FLEET_OFFSET := Vector2(38, 6)
 const CLOSE_SEPARATION_NM := 12
 const WIDE_SEPARATION_NM := 140
@@ -16,7 +16,7 @@ static func recipe_unit_count(recipe: Dictionary) -> int:
 	var count := 0
 	for side: String in ["blue", "red"]:
 		count += maxi(1, int(recipe.get(side + "_ships", 6)))
-		count += clampi(int(recipe.get(side + "_subs", 1)), 0, 12)
+		count += clampi(int(recipe.get(side + "_subs", 1)), 0, FleetLayout.MAX_BOATS)
 	return count
 
 
@@ -72,7 +72,7 @@ static func generate(recipe: Dictionary) -> Dictionary:
 	for faction: String in ["BLUE", "RED"]:
 		var prefix := faction.to_lower()
 		var count := maxi(1, int(recipe.get(prefix + "_ships", 6)))
-		var carriers := clampi(int(recipe.get(prefix + "_carriers", 1 if faction == "BLUE" else 0)), 0, mini(count, 2))
+		var carriers := clampi(int(recipe.get(prefix + "_carriers", 1 if faction == "BLUE" else 0)), 0, mini(count, FleetLayout.MAX_CARRIERS))
 		var choices: Array = ["cw90_ticonderoga", "cw90_spruance", "cw90_perry"] if cold else ["usn_ddg_arleigh_burke_iia", "usn_cg_ticonderoga", "usn_ffg_constellation"]
 		if faction == "RED":
 			choices = ["cw90_slava", "cw90_sovremenny", "cw90_udaloy"] if cold else (["pla_ddg_type055", "pla_ddg_type052d"] if region == 1 else ["rfn_ffg_admiral_gorshkov", "rfn_cg_slava", "rfn_ddg_udaloy"])
@@ -87,41 +87,59 @@ static func generate(recipe: Dictionary) -> Dictionary:
 		if extension > 0.0:
 			heading = Geo.vector_to_heading(-origin)
 		var leader_name := "%s 01" % faction
+		var stations := FleetLayout.stations(count, carriers, str(recipe.get("formation", "screen")))
+		var ahead := Geo.heading_to_vector(heading)
+		var starboard := Geo.heading_to_vector(heading + 90.0)
+		var guide := origin
 		for i in count:
-			var pid: String = carrier_id if i < carriers else choices[rng.randi_range(0, choices.size() - 1)]
+			var berth: Dictionary = stations[i]
+			var pid: String = carrier_id if berth.carrier else choices[rng.randi_range(0, choices.size() - 1)]
 			var spec := DataDB.platform(pid)
 			if spec == null:
 				continue
-			var offset := Vector2.ZERO if i == 0 else Formation.offset_for(i - 1, str(recipe.get("formation", "screen")))
-			var world := _water_point(origin + Geo.heading_to_vector(heading) * offset.y + Geo.heading_to_vector(heading + 90) * offset.x, land, occupied)
+			var offset: Vector2 = berth.offset
+			if berth.guide == i:
+				guide = origin + ahead * berth.center.y + starboard * berth.center.x
+			var station := guide + ahead * offset.y + starboard * offset.x
+			var world := _water_point(station, land, occupied)
+			if berth.guide == i:
+				guide = world
+			elif world != station:
+				# A coast or a neighbouring group displaced this ship. Keep the
+				# adjusted station when time starts instead of steering back onto land.
+				offset = Vector2((world - guide).dot(starboard), (world - guide).dot(ahead))
 			occupied.append(world)
 			var unit := {"platform": pid, "callsign": "%s %02d" % [faction, i + 1], "faction": faction,
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": minf(spec.cruise_speed_kn, 16),
 				"radar_on": true, "defence_policy": str(recipe.get("defence_policy", "balanced")),
-				"defence_priority": 2 if i < carriers else 0}
+				"defence_priority": 2 if berth.carrier else 0}
 			if i == 0 and extension > 0.0:
 				# The computer follows these legs both ways. A player still gives their own orders.
 				var exit := -origin - origin.normalized() * extension
 				unit["patrol_nm"] = [[exit.x, exit.y], [origin.x, origin.y]]
 				unit["ai_posture"] = "breakout"
-			if i > 0:
-				unit["formation_leader"] = leader_name
+			if berth.guide != i:
+				unit["formation_leader"] = "%s %02d" % [faction, berth.guide + 1]
 				unit["formation_offset_nm"] = [offset.x, offset.y]
-			if i < carriers:
+			if berth.carrier:
 				unit["air_wing"] = scaled_wing(spec, clampi(int(recipe.get("aircraft_per_carrier", 24)), 0, spec.aircraft_capacity), unit["callsign"])
 			sc["units"].append(unit)
 		if faction == "BLUE":
 			sc["objectives"]["loss"].append({"id": "flagship_lost", "type": "unit_lost", "callsigns": [leader_name], "text": "Keep the flagship afloat"})
-		var boats := clampi(int(recipe.get(prefix + "_subs", 1)), 0, 12)
+		var boats := clampi(int(recipe.get(prefix + "_subs", 1)), 0, FleetLayout.MAX_BOATS)
 		for i in boats:
 			var pid := "cw90_los_angeles" if cold else "usn_ssn_virginia"
 			if faction == "RED":
 				pid = "cw90_victor3" if cold else ("pla_ssn_type093b" if region == 1 else "rfn_ssk_kilo")
 			var spec := DataDB.platform(pid)
-			var world := _water_point(origin + Vector2(rng.randf_range(-12, 12), 22 + i * 7), land, occupied)
+			var berth := FleetLayout.boat_offset(i, count, boats, rng.randf_range(-12, 12))
+			if faction == "RED" and (count > FleetLayout.SINGLE_GROUP_LIMIT or boats > 12):
+				berth.x = -berth.x
+			var world := _water_point(origin + berth, land, occupied)
 			occupied.append(world)
 			sc["units"].append({"platform": pid, "callsign": "%s SUB %02d" % [faction, i + 1], "faction": faction,
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": 8, "depth_m": spec.patrol_depth_m, "radar_on": false})
+	FleetLayout.fit_chart(map_data, sc.units)
 	return sc
 
 
@@ -257,7 +275,7 @@ static func structural_problem(sc: Dictionary) -> String:
 			return "Every unit must be an object"
 		if unit.has("follow_route") and typeof(unit["follow_route"]) != TYPE_BOOL:
 			return "Unit follow_route must be true or false"
-		for key: String in ["callsign", "platform", "faction", "home", "formation_leader", "defence_policy", "ai_plan", "ai_role"]:
+		for key: String in ["callsign", "platform", "faction", "home", "formation_leader", "defence_policy", "ai_plan", "ai_role", "airlift_to"]:
 			if unit.has(key) and typeof(unit[key]) != TYPE_STRING:
 				return "Unit %s must be text" % key
 		for key: String in ["heading_deg", "speed_kn", "depth_m", "editor_arrival_s", "decoys", "torpedo_decoys"]:
@@ -388,7 +406,7 @@ static func rename_unit(sc: Dictionary, unit: Dictionary, new_name: String) -> S
 	if not unique_old:
 		return ""
 	for member: Dictionary in units:
-		for key: String in ["home", "formation_leader"]:
+		for key: String in ["home", "formation_leader", "airlift_to"]:
 			if member.get(key) == old:
 				member[key] = new_name
 	var objectives: Dictionary = sc.get("objectives", {})
@@ -578,6 +596,13 @@ static func validate(sc: Dictionary) -> String:
 				embarked += 1
 		if embarked > spec.aircraft_capacity:
 			return "%s air wing exceeds %d aircraft" % [u["callsign"], spec.aircraft_capacity]
+		var delivery := str(u.get("airlift_to", ""))
+		if delivery != "":
+			if not names.has(delivery) or delivery == u["callsign"] or names[delivery].get("faction", "BLUE") != u.get("faction", "BLUE"):
+				return "%s needs a different friendly airlift destination" % u["callsign"]
+			var destination := DataDB.platform(str(names[delivery]["platform"]))
+			if spec.aircraft_capacity <= 0 or destination.aircraft_capacity <= 0:
+				return "%s needs flight facilities at both ends of the airlift" % u["callsign"]
 		var home_name := str(u.get("home", ""))
 		if home_name != "":
 			if not names.has(home_name):
@@ -641,6 +666,11 @@ static func validate(sc: Dictionary) -> String:
 ## Leave whole-faction tasks to the referee, since launches can add eligible units.
 static func _named_task_problem(task: Dictionary, names: Dictionary, events: Array) -> String:
 	var selected: Array = task.get("callsigns", [])
+	if task.type == "supplies_delivered":
+		for name in selected:
+			if DataDB.platform(str(names[name].platform)).aircraft_capacity <= 0:
+				return "%s needs a flight facility to receive deliveries" % name
+		return ""
 	if selected.is_empty() or task.type not in ["reach_area", "hold_area", "aircraft_recovered"]:
 		return ""
 	var contest := task.has("opposed_by")

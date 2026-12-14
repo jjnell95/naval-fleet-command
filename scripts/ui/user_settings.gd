@@ -1,6 +1,6 @@
 class_name UserSettings
 extends RefCounted
-## The player's interface preferences (crew voice, ambient sound), kept in one ConfigFile under
+## The player's interface, sound and display preferences, kept in one ConfigFile under
 ## user://, never under res://. Tests point `path` at a scratch file so a run cannot change what a
 ## player chose, and `writable` lets scripted runs read preferences without ever saving them.
 

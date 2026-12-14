@@ -78,8 +78,8 @@ var lookout_pairs_weighed := 0
 class CycleFacts:
 	extends RefCounted
 	var units: Array[Unit] = []
-	var others: Dictionary = {}  # faction -> engageable units of every other side, in unit order
-	var emitters: Dictionary = {}  # faction -> those of them with a radar transmitting, in unit order
+	var others: Dictionary[String, OrderedPointBlocks] = {}  # faction -> engageable units of every other side, in unit order
+	var emitters: Dictionary[String, OrderedPointBlocks] = {}  # faction -> those of them with a radar transmitting, in unit order
 	var position := PackedVector2Array()
 	var mast := PackedFloat64Array()  # Detection.mast_or_altitude_m, both ends of a sight line
 	var mast_root := PackedFloat64Array()  # its square root, the target's share of a radar horizon
@@ -91,7 +91,15 @@ class CycleFacts:
 	var emitter_root := PackedFloat64Array()  # square root of Detection.emitter_height_m
 	## Sight lines already walked this cycle, observer-major: 0 not yet, 1 clear, 2 masked. A
 	## radar plot and an ESM bearing from the same unit on the same contact share one walk.
-	var masks := PackedByteArray()
+	# Allocate only the rows actually visited this slice, and only on
+	# charts where there is a terrain query. Embarked aircraft share the
+	# actor index space but seldom need a row of their own.
+	var masks: Array[PackedByteArray] = []
+	var max_mast_root := 0.0
+	var max_emitter_root := 0.0
+	var max_noise_root := 0.0
+	var any_ping := false
+	var pending_samples := 0
 	var terrain := false
 	var submerged := PackedByteArray()
 	## Square root of Detection.acoustic_noise for a unit a passive sonar can hear at all, else 0.
@@ -114,14 +122,14 @@ class CycleFacts:
 		emitting.resize(n)
 		power.resize(n)
 		emitter_root.resize(n)
-		masks.resize(n * n)
-		masks.fill(0)
+		terrain = not Terrain.is_empty()
+		if terrain:
+			masks.resize(n)
 		submerged.resize(n)
 		noise_root.resize(n)
 		pinging.resize(n)
 		floor_asked.resize(n)
 		floor_asked.fill(0)
-		terrain = not Terrain.is_empty()
 		var engageable := PackedInt32Array()
 		var factions: Dictionary = {}
 		for i in n:
@@ -133,6 +141,7 @@ class CycleFacts:
 			position[i] = u.position
 			mast[i] = Detection.mast_or_altitude_m(u)
 			mast_root[i] = sqrt(maxf(mast[i], 0.0))
+			max_mast_root = maxf(max_mast_root, mast_root[i])
 			signature[i] = Detection.radar_signature_of(u)
 			in_flight[i] = 1 if u.in_flight() else 0
 			clutter[i] = Detection.clutter_factor(signature[i])
@@ -140,10 +149,17 @@ class CycleFacts:
 			if emitting[i]:
 				power[i] = Detection.emitted_radar_power(u)
 				emitter_root[i] = sqrt(maxf(Detection.emitter_height_m(u), 0.0))
+				max_emitter_root = maxf(max_emitter_root, emitter_root[i])
 			submerged[i] = 1 if u.submerged() else 0
 			pinging[i] = 1 if u.active_sonar_emitting() else 0
+			any_ping = any_ping or pinging[i] == 1
+			if Acoustics.sample_current(u):
+				floor_asked[i] = 1
 			if not u.is_aircraft() and u.spec.domain != "land":
 				noise_root[i] = sqrt(maxf(Detection.acoustic_noise(u), 0.0))
+				max_noise_root = maxf(max_noise_root, noise_root[i])
+				if noise_root[i] > 0.0 and floor_asked[i] == 0:
+					pending_samples += 1
 		for faction in factions:
 			var list_for := PackedInt32Array()
 			var emitting_for := PackedInt32Array()
@@ -152,18 +168,29 @@ class CycleFacts:
 					list_for.append(i)
 					if emitting[i]:
 						emitting_for.append(i)
-			others[faction] = list_for
-			emitters[faction] = emitting_for
+			others[faction] = OrderedPointBlocks.new(position, list_for)
+			emitters[faction] = OrderedPointBlocks.new(position, emitting_for)
+
+
+	func sample_floor(i: int) -> void:
+		if floor_asked[i] != 0:
+			return
+		Acoustics.bottom_m(units[i])
+		floor_asked[i] = 1
+		if noise_root[i] > 0.0:
+			pending_samples -= 1
 
 	## Detection.terrain_masks for this ordered pair, walked at most once a cycle.
 	func masked(observer: int, target: int) -> bool:
 		if not terrain:
 			return false
-		var k := observer * units.size() + target
-		var known := masks[k]
+		if masks[observer].is_empty():
+			masks[observer].resize(units.size())
+			masks[observer].fill(0)
+		var known := masks[observer][target]
 		if known == 0:
 			known = 2 if Terrain.masks_line_of_sight(position[observer], mast[observer], position[target], mast[target]) else 1
-			masks[k] = known
+			masks[observer][target] = known
 		return known == 2
 
 
@@ -331,7 +358,8 @@ func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 			height_root.append(sqrt(maxf(height if height >= 0.0 else s.antenna_height_m, 0.0)))
 			highest_root = maxf(highest_root, height_root[-1])
 	var from := facts.position[oi]
-	for ti: int in facts.others[observer.faction]:
+	var cap := Detection.HORIZON_K * (highest_root + facts.max_mast_root) * efficiency
+	for ti: int in facts.others[observer.faction].query(from, cap):
 		var signature := facts.signature[ti]
 		if signature <= 0.0:
 			continue
@@ -414,7 +442,14 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 	var listens := all_round or baffled_set != null
 	var cz_reach := cz_outer if zones else 0.0
 	var from := facts.position[oi]
-	for ti: int in facts.others[observer.faction]:
+	# Reuse the same upper bounds as the exact pass. If a rejected pair
+	# could still alter a saved sample, keep the full ordered scan.
+	var cap := maxf(cz_reach, maxf(active_ceiling, passive_k * facts.max_noise_root))
+	if facts.any_ping:
+		cap = maxf(cap, emission_k)
+	if listens and (facts.pending_samples > 0 or facts.floor_asked[oi] == 0):
+		cap = INF
+	for ti: int in facts.others[observer.faction].query(from, cap):
 		var target := facts.units[ti]
 		var airborne := target.is_aircraft()
 		if airborne and facts.pinging[ti] == 0:
@@ -428,10 +463,8 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 			# path it weighed, and that sample is kept, so take it as the model would have.
 			if listens and facts.noise_root[ti] > 0.0 and (facts.floor_asked[oi] == 0 or facts.floor_asked[ti] == 0):
 				if all_round or not Detection.baffled(observer, baffled_set, facts.position[ti]):
-					Acoustics.bottom_m(observer)
-					Acoustics.bottom_m(target)
-					facts.floor_asked[oi] = 1
-					facts.floor_asked[ti] = 1
+					facts.sample_floor(oi)
+					facts.sample_floor(ti)
 			continue
 		sonar_pairs_weighed += 1
 		var active_reach := Detection.active_sonar_reach_nm(observer, target) if active_ceiling > 0.0 and d <= active_ceiling and not airborne else 0.0
@@ -584,7 +617,8 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 	for root in height_root:
 		highest_root = maxf(highest_root, root)
 	var from := facts.position[oi]
-	for ti: int in facts.emitters[observer.faction]:
+	var cap := Detection.HORIZON_K * (highest_root + facts.max_emitter_root) * efficiency
+	for ti: int in facts.emitters[observer.faction].query(from, cap):
 		# No set hears past the line of sight from its own height to the emitter's.
 		var d := from.distance_to(facts.position[ti])
 		if d > Detection.HORIZON_K * (highest_root + facts.emitter_root[ti]) * efficiency:
@@ -638,7 +672,7 @@ func _visual_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 	var furthest_squared := furthest * furthest
 	var own_height := facts.mast[oi]
 	var from := facts.position[oi]
-	for ti: int in facts.others[observer.faction]:
+	for ti: int in facts.others[observer.faction].query(from, furthest):
 		if facts.submerged[ti] == 1 or from.distance_squared_to(facts.position[ti]) > furthest_squared:
 			continue
 		lookout_pairs_weighed += 1

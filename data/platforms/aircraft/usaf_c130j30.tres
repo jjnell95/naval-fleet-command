@@ -10,6 +10,7 @@ short_name = "C-130J-30"
 nation = "USA"
 category = "transport aircraft"
 domain = "air"
+airlift_capacity = 3
 role = "Air Force theater airlift"
 recognition_note = "A stretched cargo cabin has a high wing, four six-blade propellers and a conventional tail."
 service_note = "The Air Force transport flies from shore runways. It is separate from the Coast Guard rescue aircraft."

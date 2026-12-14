@@ -13,8 +13,8 @@ enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
 const RadioEditor := preload("res://scripts/ui/scenario_radio.gd")
 const EMPTY_PALETTE_HINT := "No platforms match. Change the search or equipment era to place a unit."
-const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft"]
-const OBJECTIVE_TYPES := ["time_elapsed", "force_destroyed", "reach_area", "hold_area", "aircraft_recovered"]
+const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft", "Deliver supplies by air"]
+const OBJECTIVE_TYPES := ["time_elapsed", "force_destroyed", "reach_area", "hold_area", "aircraft_recovered", "supplies_delivered"]
 ## Coastline vertices are snapped much finer than units: half a mile either way is nothing to a
 ## ship's start position and everything to the shape of a headland.
 const COAST_SNAP_NM := 0.1
@@ -102,6 +102,10 @@ var _loadout_box: VBoxContainer
 var _wing_box: VBoxContainer
 var _recipe_popup: PopupPanel
 var _recipe_total: Label
+var _recipe_counts: Dictionary = {}
+const FLEET_PRESETS := {
+	14: [6, 1, 1], 100: [46, 2, 4], 300: [140, 3, 10], 1000: [480, 6, 20],
+}
 var _recipe_generate: Button
 var _recipe := {"seed": 29, "year": 2027, "region": 0, "blue_ships": 6, "red_ships": 6, "blue_carriers": 1, "red_carriers": 0, "blue_subs": 1, "red_subs": 1, "aircraft_per_carrier": 24, "formation": "screen", "sea_state": 2, "coastlines": false}
 var _history: Array[Dictionary] = []
@@ -530,8 +534,8 @@ func _build_task_properties(props: VBoxContainer) -> void:
 		if _area_label.visible:
 			_edit_task_field("chart_label", _area_label.text.strip_edges()))
 	props.add_child(_area_label)
-	_objective_count = _spin(props, "Platforms / sorties required", 1, 96, 1, func(v: float) -> void: _edit_task_field("count", int(v)))
-	_max_opponents = _spin(props, "Opponents allowed to remain", 0, 300, 1, func(v: float) -> void: _edit_task_field("max_alive", int(v)))
+	_objective_count = _spin(props, "Units, sorties or crates required", 1, 96, 1, func(v: float) -> void: _edit_task_field("count", int(v)))
+	_max_opponents = _spin(props, "Opponents allowed to remain", 0, ScenarioWorkshop.MAX_AUTHORED_UNITS, 1, func(v: float) -> void: _edit_task_field("max_alive", int(v)))
 	_max_opponents.allow_greater = true
 	_sequence = CheckBox.new()
 	_sequence.text = "After the preceding task"
@@ -813,6 +817,9 @@ func _edit_task_field(field: String, value: Variant) -> void:
 	if field == "count" and task.get("type") == "aircraft_recovered":
 		if task.get("text") == "Complete %d aircraft recoveries" % int(task.get("count", 1)):
 			task["text"] = "Complete %d aircraft recoveries" % int(value)
+	elif field == "count" and task.get("type") == "supplies_delivered":
+		if task.get("text") == "Deliver %s" % Airlift.manifest(int(task.get("count", 1))):
+			task["text"] = "Deliver %s" % Airlift.manifest(int(value))
 	elif field == "seconds" and task.get("type") == "time_elapsed":
 		var template := "Survive for %d minutes after contact" if task.get("from_contact", false) else "Survive for %d minutes"
 		if task.get("text") == template % int(float(task.get("seconds", 0)) / 60):
@@ -869,6 +876,9 @@ func _apply_objective(record_undo := true) -> void:
 			objective["text"] = "Reach the objective area" if kind == 2 else "Hold the objective area continuously"
 		4:
 			objective = {"type": "aircraft_recovered", "faction": str(scenario.get("player_faction", "BLUE")), "count": int(_objective_count.value), "text": "Complete %d aircraft recoveries" % int(_objective_count.value)}
+		5:
+			objective = {"type": "supplies_delivered", "faction": str(scenario.get("player_faction", "BLUE")),
+					"count": int(_objective_count.value), "text": "Deliver %s" % Airlift.manifest(int(_objective_count.value))}
 	objective["id"] = original.get("id", "task_%d" % (_task_index + 1))
 	if original.get("phase_only", false):
 		objective["phase_only"] = true
@@ -1432,15 +1442,19 @@ func _sync_task() -> void:
 	_area_label.text = str(o.get("chart_label", ""))
 	_area_label.visible = kind in [2, 3]
 	_objective_count.value = int(o.get("count", 1))
-	_objective_count.get_parent().visible = kind in [2, 3, 4]
+	_objective_count.get_parent().visible = kind in [2, 3, 4, 5]
 	_max_opponents.value = int(o.get("max_alive", 0))
 	_max_opponents.get_parent().visible = kind == 1
 	_scope.clear()
-	_scope.add_item("Any player platform")
+	_scope.add_item("Any friendly air base or deck" if kind == 5 else "Any player platform")
 	var names: Array = o.get("callsigns", [])
 	for u: Dictionary in scenario.get("units", []):
 		var callsign := str(u.get("callsign", ""))
 		if callsign != "" and u.get("faction", "BLUE") == scenario.get("player_faction", "BLUE"):
+			if kind == 5:
+				var host := DataDB.platform(str(u.get("platform", "")))
+				if host == null or host.aircraft_capacity <= 0:
+					continue
 			_scope.add_item(callsign)
 			if names.has(callsign):
 				_scope.select(_scope.item_count - 1)
@@ -1450,7 +1464,7 @@ func _sync_task() -> void:
 		_scope.set_item_tooltip(group_index, ", ".join(names))
 		_scope.set_item_disabled(group_index, true)
 		_scope.select(group_index)
-	_scope.visible = kind in [2, 3, 4]
+	_scope.visible = kind in [2, 3, 4, 5]
 	var after: Array = o.get("after", [])
 	_sequence.disabled = _task_index == 0
 	_sequence.text = "After the preceding task"
@@ -1680,6 +1694,17 @@ func _build_recipe_popup() -> void:
 		else:
 			_recipe["opening_separation_nm"] = separation.get_item_id(i))
 	separation_row.add_child(separation)
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	separation_row.add_child(space)
+	var preset := MenuButton.new()
+	preset.name = "FleetSize"
+	preset.text = "Set fleet size ▾"
+	preset.tooltip_text = "Set equal forces. Adjust either column afterwards. Large fleets need more processing time."
+	for strength: int in FLEET_PRESETS:
+		preset.get_popup().add_item("%s hulls  ·  %d per side" % ["1,000" if strength == 1000 else str(strength), strength / 2], strength)
+	preset.get_popup().id_pressed.connect(_set_fleet_size)
+	separation_row.add_child(preset)
 	var sides := HBoxContainer.new()
 	box.add_child(sides)
 	for side: String in ["blue", "red"]:
@@ -1687,11 +1712,12 @@ func _build_recipe_popup() -> void:
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sides.add_child(column)
 		_section(column, side.to_upper() + " FORCE")
-		for entry in [["ships", "Surface ships", 1, ScenarioWorkshop.MAX_AUTHORED_UNITS - 1], ["carriers", "Carriers (included above)", 0, 2], ["subs", "Submarines", 0, 12]]:
+		for entry in [["ships", "Surface ships", 1, ScenarioWorkshop.MAX_AUTHORED_UNITS - 1], ["carriers", "Carriers (included above)", 0, FleetLayout.MAX_CARRIERS], ["subs", "Submarines", 0, FleetLayout.MAX_BOATS]]:
 			var key := side + "_" + str(entry[0])
 			var spin := _spin(column, entry[1], entry[2], entry[3], 1, func(value: float) -> void:
 				_recipe[key] = int(value)
 				_refresh_recipe_total())
+			_recipe_counts[key] = spin
 			spin.name = side.capitalize() + str(entry[0]).capitalize()
 			spin.set_value_no_signal(_recipe[key])
 	var seed_spin := _spin(box, "Seed", 0, 999999, 1, func(value: float) -> void: _recipe["seed"] = int(value))
@@ -1816,6 +1842,20 @@ func _scroll_to_unit() -> void:
 	_properties_scroll.scroll_vertical = roundi(_unit_box.position.y)
 
 
+func _set_fleet_size(total: int) -> void:
+	if not FLEET_PRESETS.has(total):
+		return
+	var counts: Array = FLEET_PRESETS[total]
+	for side: String in ["blue", "red"]:
+		var i := 0
+		for kind: String in ["ships", "carriers", "subs"]:
+			var key := side + "_" + kind
+			_recipe[key] = counts[i]
+			_recipe_counts[key].set_value_no_signal(counts[i])
+			i += 1
+	_refresh_recipe_total()
+
+
 func _refresh_recipe_total() -> void:
 	var count := ScenarioWorkshop.recipe_unit_count(_recipe)
 	var limit := ScenarioWorkshop.MAX_AUTHORED_UNITS
@@ -1823,6 +1863,11 @@ func _refresh_recipe_total() -> void:
 	_recipe_generate.disabled = count > limit
 	if _recipe_generate.disabled:
 		_recipe_total.text += "   ·   Reduce the fleet by %d to generate." % (count - limit)
+	elif maxi(_recipe.blue_ships, _recipe.red_ships) > FleetLayout.SINGLE_GROUP_LIMIT:
+		_recipe_total.text += "   ·   Surface groups    BLUE %d    RED %d" % [
+			FleetLayout.group_count(_recipe.blue_ships), FleetLayout.group_count(_recipe.red_ships)]
+		if count > 300:
+			_recipe_total.text += "   ·   High CPU load"
 
 
 func _open_recipe() -> void:
@@ -2163,7 +2208,12 @@ class Chart extends Control:
 			markers[wing[slot]] = Vector2(x, y)
 
 	func _unit_at(p: Vector2) -> int:
-		return _nearest_marker(_marker_positions(), p)
+		var markers := _marker_positions()
+		var groups := FleetOverview.draft(editor.scenario["units"], markers, ppn)
+		for guide: int in groups:
+			if FleetOverview.badge_rect(markers[guide]).has_point(p):
+				return guide
+		return _nearest_marker(markers, p)
 
 	func _nearest_marker(markers: PackedVector2Array, p: Vector2) -> int:
 		var best := -1
@@ -2321,7 +2371,10 @@ class Chart extends Control:
 		var host_for := {}
 		_drawn_markers = _marker_positions(host_for)
 		_hover = _nearest_marker(_drawn_markers, _hover_point) if _hover_point.is_finite() else -1
-		var label_blockers: Array[Rect2] = []
+		var label_blockers := ChartLabels.Reservations.new()
+		var groups := FleetOverview.draft(units, _drawn_markers, ppn)
+		var members := FleetOverview.members(groups)
+		var viewport := Rect2(Vector2.ZERO, size).grow(70.0)
 		var linked_hosts := {}
 		for i in units.size():
 			var u: Dictionary = units[i]
@@ -2353,8 +2406,18 @@ class Chart extends Control:
 				if not linked_hosts.has(host) or i == editor.selected_index or i == _hover:
 					draw_line(sp, draw_at, Color(col, 0.35), 1.0)
 					linked_hosts[host] = true
+			if not viewport.has_point(draw_at):
+				continue
+			if members.has(i) and not groups.has(i) and i != editor.selected_index and i != _hover:
+				continue
+			if groups.has(i) and i != _hover and i != editor.selected_index:
+				FleetOverview.draw_badge(self, draw_at, groups[i].size(), col, _font, false)
+				label_blockers.add(FleetOverview.badge_rect(draw_at).grow(2.0))
+				if not protected.has(u.get("callsign", "")):
+					continue
 			var glyph := MapSymbols.category_glyph(spec.category, spec.domain) if spec != null else ""
-			MapSymbols.draw_symbol(self, draw_at, col, frame, domain, float(u.get("heading_deg", 0.0)), not is_air, glyph, _font, 0.9)
+			if not groups.has(i) or i == _hover or i == editor.selected_index:
+				MapSymbols.draw_symbol(self, draw_at, col, frame, domain, float(u.get("heading_deg", 0.0)), not is_air, glyph, _font, 0.9)
 			if i == editor.selected_index:
 				MapSymbols.draw_brackets(self, draw_at, Color.WHITE)
 			elif i == _hover:
@@ -2364,7 +2427,7 @@ class Chart extends Control:
 				label += "  (P)"
 			if i == editor.selected_index or i == _hover or not is_air:
 				label_jobs.append({"label": label, "at": draw_at, "color": col, "priority": 2 if i == editor.selected_index else (1 if i == _hover else 0)})
-			label_blockers.append(Rect2(draw_at - Vector2(8, 8), Vector2(16, 16)))
+			label_blockers.add(Rect2(draw_at - Vector2(8, 8), Vector2(16, 16)))
 		label_jobs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["priority"] > b["priority"])
 		for job in label_jobs:
 			var label_size := Vector2(_font.get_string_size(job["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 4, 14)
@@ -2379,10 +2442,10 @@ class Chart extends Control:
 				var rect := Rect2(job["at"] + offset, label_size)
 				if not Rect2(Vector2(3, 22), size - Vector2(6, 46)).encloses(rect):
 					continue
-				if label_blockers.any(func(other: Rect2) -> bool: return rect.intersects(other)):
+				if label_blockers.overlaps(rect):
 					continue
 				draw_string(_font, rect.position + Vector2(2, 11), job["label"], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(job["color"], 0.9))
-				label_blockers.append(rect.grow(2))
+				label_blockers.add(rect.grow(2))
 				break
 		draw_string(_font, Vector2(10, 16), "%s  ·  %d units  ·  sea state %d" % [str(editor.scenario.get("name", "")).to_upper(), units.size(), int(editor.scenario["environment"].get("sea_state", 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, UITheme.COL_ACCENT)
 		draw_string(_font, Vector2(10, size.y - 20), "(P) protected · dashed: patrol route · box: mission chart extent · filled: land", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, UITheme.COL_DIM)
