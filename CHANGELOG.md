@@ -2,6 +2,48 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Moving flight decks, December 2026
+
+- Contact shadows now follow the hull as it pitches and rolls. Watch the wheels settle on return and the shadow soften as an aircraft lifts away.
+- One reusable batch covers both airfields and ships. Each ship's own deck outline keeps the shadows off open water.
+
+## Ship lighting, December 2026
+
+- Soft shading gives the selected ship or submarine more depth around deckhouses, rails and other surfaces that meet. The effect is visible even in the small observer. Performance mode keeps the lower-cost materials.
+- Each ship's shading is built from its own mesh. The game loads it for a single camera subject, keeps it through speed changes and releases it when the pane closes. Web builds cache these textures with the models.
+
+## Coastline editing, December 2026
+
+- Tracing, renaming, changing height and deleting land can be undone and redone. Return to a partial coast at the same zoom, even if it has fewer than three points.
+- Changed vertices snap to the chart grid. Imported coordinates, island IDs and extra fields survive edits elsewhere.
+- Charts with a width and no centre open at the local origin. A hold or reach task can also be created on those charts.
+
+## Mission charts, December 2026
+
+- Mission Editor now draws the same regional terrain as the briefing and command chart. A draft can show another part of the world without changing the game in progress.
+- Check cursor coordinates and distance on the ruler. Use **Fit** to go back to the mission extent. Opening a different mission resets the property panel to the top.
+- Battle Plans and the editor share the operations desk’s controls. Chart names have stronger outlines over land.
+
+## Transport aircraft, December 2026
+
+- Sixteen transport and tanker models now have individual wheels, hubs and braces. The Galaxy has four main trucks and a four-wheel nose unit. The LC-130H carries wheels in its skis.
+- Watch the wheels settle onto the strip under the runway lights. A single batch of soft shadows grounds aircraft as they park, roll, lift off and touch down, even with sun shadows off.
+- Added service markings to five aircraft and moved lettering clear of windows, doors and wheel housings.
+- Avoid allocating sky textures for an observer that closes before its first rendered frame.
+
+## Airfield observer, December 2026
+
+- Select a friendly airfield in Tether and choose **At base**. The Tower, Apron and Runway views remember the chosen post, zoom and direction in a saved engagement.
+- The observer parks a selection of the assigned wing at painted stands. At dusk the hangar lights illuminate the aircraft. Both eras have new pavement, smaller lights, service vehicles and building details.
+- Departures roll along the strip and arriving flights settle on it. A helicopter uses the taxiway. A change in chart elevation no longer skips the visual climb after takeoff. This affects only the observer.
+
+## Fleet Builder class selection, December 2026
+
+- Choose ships and submarines by class on either side. Search the register by ship name, type or country, reserve quantities or fill all open places in a category. The preview shows each lead ship.
+- Keep browser popups open when keyboard focus moves between the search box and its result list.
+- Reload the original builder settings from a saved mission. Switching eras keeps the current draft for each period. The builder flags a smaller fleet size that cannot accommodate the chosen classes.
+- Tested the original automatic selection against 64 saved reference fleets and exercised the picker through a 1,000-hull save and reload.
+
 ## Arctic Service, December 2026
 
 - Added Ice Edge Relay and Svalbard Soundings. Change flight decks, retrieve four people in a single lift and collect two water samples with HOV Alvin. Each fictional exercise has an independent Red relay and a time limit.

@@ -5,6 +5,7 @@ extends PanelContainer
 signal chosen(document: Dictionary, play: bool)
 signal cancelled
 
+const Desk := preload("res://scripts/ui/operations_style.gd")
 const Plans := preload("res://scripts/simulation/battle_plans.gd")
 const REGIONS := ["North Atlantic", "Western Pacific", "Arabian Sea", "Mediterranean"]
 var _controls := {}
@@ -27,6 +28,7 @@ var _dirty := false
 
 
 func _ready() -> void:
+	theme = Desk.workshop()
 	theme_type_variation = "OverlayPanel"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -41,7 +43,7 @@ func _ready() -> void:
 	var page := VBoxContainer.new()
 	page.add_theme_constant_override("separation", 9)
 	face.add_child(page)
-	page.add_child(UITheme.dialog_header("Battle plans", cancelled.emit))
+	page.add_child(UITheme.dialog_header("Battle plans", cancelled.emit, "Esc", true))
 	var panels := HBoxContainer.new()
 	panels.add_theme_constant_override("separation", 18)
 	panels.size_flags_vertical = SIZE_EXPAND_FILL
@@ -85,7 +87,7 @@ func _ready() -> void:
 	left.add_child(_coasts)
 	_problem = _label("")
 	_problem.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_problem.add_theme_color_override("font_color", UITheme.INK_RED)
+	_problem.add_theme_color_override("font_color", Desk.WARNING)
 	left.add_child(_problem)
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -110,7 +112,7 @@ func _ready() -> void:
 		box.add_child(portrait)
 		_portraits[side] = portrait
 		var caption := UITheme.eyebrow("", true)
-		caption.add_theme_color_override("font_color", UITheme.INK_BLUE if side == "BLUE" else UITheme.INK_RED)
+		caption.add_theme_color_override("font_color", Desk.CYAN if side == "BLUE" else Desk.WARNING)
 		box.add_child(caption)
 		_forces[side] = caption
 	_description = _label("")
@@ -127,6 +129,7 @@ func _ready() -> void:
 	_edit = _button(actions, "EDIT DRAFT", _choose.bind(false))
 	_play = _button(actions, "SAVE & PLAY", _choose.bind(true))
 	_play.theme_type_variation = "PrimaryButton"
+	Desk.primary(_play)
 
 
 func _label(text: String) -> Label:

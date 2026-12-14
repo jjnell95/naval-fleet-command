@@ -34,6 +34,7 @@ const int GROUND = 10;
 const int CANOPY = 11;
 const int FIELD_LIGHT = 12;
 const int PAVEMENT = 13;
+const int APRON = 14;
 const float SUN_RESPONSE = 0.78;
 const float SKY_AZIMUTH_CONTRAST = 0.42;
 
@@ -59,6 +60,11 @@ uniform bool submarine_finish = false;
 // Metres per second through the water, for the bow's spray.
 uniform float hull_speed = 0.0;
 
+// Local occlusion in a sheet of horizontal slices. It travels with the
+// ship at every heading, even in the small pane without sun shadows.
+uniform sampler2D contact_field : hint_default_black, filter_linear, repeat_disable;
+uniform bool shade_model = false;
+
 varying vec3 v_local;   // model space in metres: +X to the bow, +Y up, +Z to starboard
 varying vec3 v_world;
 varying vec3 v_body_normal;
@@ -79,6 +85,22 @@ float seam(float coord, float spacing, float width) {
 	float fw = max(fwidth(coord), 1e-4);
 	float line = 1.0 - smoothstep(width, width + fw * 1.5, d);
 	return line * (1.0 - smoothstep(spacing * 0.06, spacing * 0.2, fw));
+}
+
+float contact_shade(vec3 point, vec3 outward) {
+	vec2 layout_size = vec2(8.0, 12.0);
+	vec2 slice = vec2(textureSize(contact_field, 0)) / layout_size;
+	float scale = (slice.x - 10.0) * 0.1;
+	vec3 p = point * scale + outward * 1.65;
+	float plane = clamp(p.y + 47.5, 0.0, 94.999);
+	vec2 pixel = clamp(0.5 + p.xz / slice, vec2(0.5) / slice, 1.0 - vec2(0.5) / slice);
+	vec2 planes = floor(plane) + vec2(0.0, 1.0);
+	vec2 column = mod(planes, layout_size.x);
+	vec2 row = floor(planes / layout_size.x);
+	float low = texture(contact_field, (pixel + vec2(column.x, row.x)) / layout_size).r;
+	float high = texture(contact_field, (pixel + vec2(column.y, row.y)) / layout_size).r;
+	float occlusion = mix(low, high, fract(plane));
+	return clamp((occlusion - 0.20) * 1.22, 0.0, 1.0);
 }
 
 void fragment() {
@@ -145,6 +167,23 @@ void fragment() {
 		float wear = world_noise(strip * vec2(0.012, 0.19));
 		float visible = 1.0 - smoothstep(1.0, 5.0, fwidth(strip.y));
 		base *= 0.82 + resurfaced * 0.31 + (wear - 0.5) * visible * 0.24;
+		// Strands of rubber collect in small ribbons along the strip.
+		float ribbon = world_noise(strip * vec2(0.004, 1.75));
+		float rubber = (1.0 - smoothstep(2.0, 10.5, abs(strip.y - 132.0)));
+		rubber *= smoothstep(130.0, 660.0, abs(strip.x)) * (1.0 - smoothstep(880.0, 1110.0, abs(strip.x)));
+		base *= 1.0 - 0.36 * rubber * smoothstep(0.24, 0.76, ribbon) * visible;
+	} else if (finish == APRON) {
+		// Concrete panels. Scale and filter in metres to keep the detail
+		// still as the floating origin moves past a tethered aircraft.
+		vec2 p = v_local.xz;
+		float fw = length(fwidth(p));
+		float joint = max(seam(p.x, 7.0, 0.027), seam(p.y, 7.0, 0.027));
+		float slab = world_hash(floor(p / 7.0 + 0.5)) - 0.5;
+		float aggregate = (world_noise(p * 1.7) - 0.5) * (1.0 - smoothstep(0.16, 0.75, fw));
+		float stain = world_noise(p * vec2(0.16, 0.048));
+		base *= 0.91 + 0.15 * stain - 0.25 * joint + 0.105 * aggregate;
+		base *= 1.0 + 0.105 * slab * (1.0 - smoothstep(0.8, 4.5, fw));
+		rough = clamp(rough - 0.16 * stain + 0.075 * joint, 0.0, 1.0);
 	} else if (finish == GROUND) {
 		// Ground and the verge under it use the same texture scale, even on
 		// the long, narrow meshes that support runways. Filter distant grain.
@@ -229,6 +268,10 @@ void fragment() {
 	// paint and windows keep a little colour after the direct sun is gone.
 	float rim = pow(1.0 - ndv, 3.0) * (0.27 + 0.73 * sky_fill);
 	EMISSION += vec3(0.055, 0.084, 0.113) * rim * (0.64 + 0.36 * fill);
+	if (finish == APRON) {
+		float spill = 1.0 - smoothstep(0.0, 159.0, abs(v_local.z + 187.0));
+		EMISSION += base * vec3(0.54, 0.39, 0.20) * fill * spill * spill;
+	}
 	if (finish == FIELD_LIGHT) {
 		// The fixtures are part of the model and share a material by colour.
 		// Give their small silhouettes a luminous core as the sun goes down.
@@ -263,5 +306,10 @@ void fragment() {
 		float sheen = exp(-abs(r.y - 0.44) * 5.5) * dome;
 		EMISSION += vec3(0.065, 0.14, 0.16) * (sheen + 0.6 * surface_light * caustic * upper_light);
 		EMISSION *= mix(0.75, 1.0, world_daylight);
+	}
+	if (shade_model) {
+		float shade = contact_shade(v_local * (5.0 / v_half_length), normalize(v_body_normal));
+		ALBEDO *= 1.0 - 0.38 * shade;
+		EMISSION *= 1.0 - 0.69 * shade;
 	}
 }

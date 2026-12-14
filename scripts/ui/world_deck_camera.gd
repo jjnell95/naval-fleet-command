@@ -3,6 +3,7 @@ extends RefCounted
 ## Tether. Leaving it restores the same orbit and the same chart selection.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
+const Field := preload("res://scripts/ui/world_airfield.gd")
 const NAMES := ["Bridge", "Deck", "Astern"]
 const COMPASS := ["N", "E", "S", "W"]
 const MAX_PAN := 76.0
@@ -17,7 +18,8 @@ var bearing := 0.0
 
 
 static func available(record: Dictionary, focus: Dictionary) -> Unit:
-	if not Art.POSTS.has(record.get("model_id", "")) or record.get("root") == null:
+	var id := str(record.get("model_id", ""))
+	if not (Art.POSTS.has(id) or Field.supports(id)) or record.get("root") == null:
 		return null
 	var entry: Dictionary = record.get("entry", {})
 	if entry.get("kind") != "own" or entry.get("unit") != focus.get("unit"):
@@ -52,7 +54,7 @@ func save() -> Dictionary:
 
 func restore(u: Unit, data: Variant) -> void:
 	choose(null)
-	if u == null or u.spec == null or not u.alive or u.departed or not Art.POSTS.has(u.spec.id):
+	if u == null or u.spec == null or not u.alive or u.departed or not (Art.POSTS.has(u.spec.id) or Field.supports(u.spec.id)):
 		return
 	if not data is Dictionary or not data.get("id") is int or data.id != u.id:
 		return
@@ -66,8 +68,13 @@ func restore(u: Unit, data: Variant) -> void:
 	zoom_by(data.lens)
 
 
-func place(shot: Dictionary, hull: Node3D) -> void:
-	var anchor: Array = Art.POSTS[ship.spec.id][post]
+func names() -> Array:
+	return Field.POSTS if ship != null and Field.supports(ship.spec.id) else NAMES
+
+
+func place(shot: Dictionary, hull: Node3D, bounds := AABB()) -> void:
+	var id := ship.spec.id
+	var anchor: Array = Field.anchor(id, post, bounds) if Field.supports(id) else Art.POSTS[id][post]
 	var yaw := deg_to_rad(anchor[1] + pan.x)
 	var elevation := deg_to_rad(anchor[2] + pan.y)
 	# The eye moves with the hull. Keep the horizon upright in a swell.

@@ -11,6 +11,7 @@ extends Node3D
 const PolarWeather := preload("res://scripts/ui/world_polar.gd")
 const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
+const Field := preload("res://scripts/ui/world_airfield.gd")
 const FlightDeck := preload("res://scripts/ui/world_carrier_deck.gd")
 const HullMarks := preload("res://scripts/ui/world_hull_marks.gd")
 const LightPoints := preload("res://scripts/ui/world_light_points.gd")
@@ -90,6 +91,8 @@ var time_rate := 1.0
 ## The pane turns shadows on only when it is big enough for them to show (full screen or swapped
 ## with the chart); the small always-on pane keeps its frame budget.
 var shadows_allowed := false
+## Baked local light loss remains visible in the small pane at full detail.
+var subject_detail := true
 ## The propellers' angle: presentation only. It starts from the mission time when the scene opens,
 ## so a restored operation shows the same blades, then advances in real seconds while the clock runs.
 var prop_phase := 0.0
@@ -147,6 +150,14 @@ var _settling := false
 
 # --- Construction --------------------------------------------------------------------------
 
+func _attach_sky() -> void:
+	var sky := Sky.new()
+	sky.sky_material = _sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
+	_env.sky = sky
+
+
 func build() -> void:
 	name = "WorldScene"
 	_env = Environment.new()
@@ -155,11 +166,10 @@ func build() -> void:
 	_sky_material.shader = load("res://scripts/ui/world_sky.gdshader")
 	_clouds = CloudLayer.new(_sky_material)
 	add_child(_clouds)
-	var sky := Sky.new()
-	sky.sky_material = _sky_material
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
-	_env.sky = sky
+	# Godot 4.7's compatibility renderer can leak two sky textures
+	# if this view closes before its first draw. A discarded scene
+	# never receives the signal. Keep the material ready for weather.
+	RenderingServer.frame_pre_draw.connect(_attach_sky, CONNECT_ONE_SHOT)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# Linear, so the sky and sea land on their palette exactly; nothing here is bright enough to
@@ -262,9 +272,18 @@ func set_chart(charted: Rect2) -> void:
 		land.reset()
 
 
-## The pane stopped or started drawing. Nothing to do yet but keep the hook for the shell.
-func set_running(_live: bool) -> void:
-	pass
+## A hidden viewport no longer needs a model-specific texture.
+func set_running(live: bool) -> void:
+	if not live and _records.has(_focus_key):
+		_clear_subject(_records[_focus_key])
+
+
+func _clear_subject(rec: Dictionary) -> void:
+	if not rec.has("shade_field"):
+		return
+	for mi: MeshInstance3D in rec.meshes:
+		WorldMaterials.restore(mi)
+	rec.erase("shade_field")
 
 
 # --- Environment ---------------------------------------------------------------------------
@@ -492,7 +511,7 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	var airborne: Array[Dictionary] = []
 	for e: Dictionary in entries:
 		wanted[e["key"]] = true
-		if e["domain"] == "air" and e["kind"] == "own" and e["height_m"] < 300.0:
+		if e["domain"] == "air" and e["kind"] == "own" and (e["height_m"] < 300.0 or Field.departing(e.get("unit"))):
 			airborne.append(e)
 		else:
 			_apply_entry(e, focus_key)
@@ -512,7 +531,8 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	for key in _flagged.keys():
 		if not wanted.has(key):
 			_flagged.erase(key)
-	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit, landings)
+	var apron_light := 1.0 - smoothstep(0.18, LAMPS_BELOW_DAYLIGHT, daylight)
+	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit, landings, apron_light)
 	effects.tick(delta)
 	_warm = true
 	_settling = false
@@ -644,6 +664,7 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	var roll := 0.0
 	var lift := 0.0
 	var landing_clearance := -INF
+	var field_lift := 0.0
 	var unit: Unit = e.get("unit")
 	root.visible = true
 	root.scale = Vector3.ONE * scale
@@ -666,6 +687,10 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 			var flying: bool = unit != null and unit.in_flight() and e["kind"] in ["own", "visual"]
 			var pose: AircraftPose = rec.get("pose")
 			if flying:
+				if e["kind"] == "own":
+					var profile := Field.climb_profile(unit, _records, base.y)
+					base.y = profile.x
+					field_lift = profile.y
 				if pose == null:
 					pose = AircraftPose.new()
 					rec["pose"] = pose
@@ -702,11 +727,13 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	root.rotation = Vector3(roll, yaw, pitch)
 	rec.erase("pickup")
 	if is_finite(landing_clearance):
-		AircraftPose.settle(unit, _records, root, landing_clearance, landings)
+		AircraftPose.settle(unit, _records, root, landing_clearance, landings, lead_s)
 		if unit.rescue_ship != null:
 			var service := Rescue.align(unit, root, _records, landings)
 			if not service.is_empty():
 				rec["pickup"] = service
+	if field_lift != 0.0:
+		root.position.y += field_lift
 	if domain == "surface":
 		# The model is centred on all its visible parts. On carriers the
 		# landing area overhangs one side, so centre the hull itself on course.
@@ -850,11 +877,20 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 	var speed := unit.speed_kn * 0.5144 if unit != null else 0.0
 	if domain in ["surface", "subsurface"]:
 		var way := WorldMaterials.way_for(speed)
-		if way != int(rec["way"]):
+		var shade: bool = subject_detail and e.key == _focus_key and e.kind == "own" \
+				and rec.tint == "" and not rec.model_id.begins_with("marker:")
+		if way != int(rec["way"]) or shade != rec.has("shade_field"):
+			# Keep the texture alive while changing between speed bands.
+			if shade and not rec.has("shade_field"):
+				rec["shade_field"] = WorldMaterials.hull_shade(rec.model_id)
+			elif not shade:
+				rec.erase("shade_field")
 			rec["way"] = way
 			for mi: MeshInstance3D in rec["meshes"]:
 				if mi.has_meta("finish"):
 					WorldMaterials.set_way(mi, way, rec["tint"] == "")
+			if shade:
+				WorldMaterials.shade_subject(rec.shade_field, rec.meshes)
 	var bow: MeshInstance3D = rec["bow"]
 	var under_way: bool = domain == "surface" and unit != null and speed > 0.3 and e["kind"] in ["own", "visual"] and not rec["model_id"].begins_with("marker:")
 	if not under_way:
@@ -1448,6 +1484,7 @@ func _retire(key: String) -> void:
 	if key == dive.key:
 		dive.leave(camera)
 	var rec: Dictionary = _records[key]
+	_clear_subject(rec)
 	var e: Dictionary = rec["entry"]
 	var unit: Unit = e.get("unit")
 	if unit != null and not unit.alive and not unit.departed and e["kind"] in ["own", "visual"]:
@@ -1538,6 +1575,7 @@ func _release_model(rec: Dictionary) -> void:
 		return
 	if rec["tint"] != "":
 		_set_tint(rec, "")
+	_clear_subject(rec)
 	for lamp: MeshInstance3D in node.get_meta("lamps", []):
 		lamp.visible = false
 	rec.erase("pose")

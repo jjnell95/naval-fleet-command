@@ -147,7 +147,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_co
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
-godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # click On deck and verify Bridge, Deck and Astern on four ships
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # check the observer posts on four ships and both airfields
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --polar --output-dir=res://work/polar   # compare snowfall, drift ice and open water at one instant
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --splashes --output-dir=res://work/water   # check the spray, foam and return to clear water
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --portraits --output-dir=res://work/mission-portraits   # review before updating assets/ui/operations
@@ -178,6 +178,7 @@ godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=refe
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 ```
 
 Append `--timings` to the `--fleet-scale-only` command to measure 200 individual simulation ticks after reloading the same fleet. The JSON report gives the median, 95th percentile and slowest tick in milliseconds, separately from save and load time. It excludes drawing. Compare the same seed, build type and machine.
@@ -195,6 +196,10 @@ python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if
 ```
 
 `--check` is the test that `data/` is exactly what the builders write, and CI runs it first. Run it before committing any change under `data/` or `tools/scenarios/`. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
+
+After changing a surface or submarine mesh, run `python3 tools/art/bake_hull_shade.py <platform_id>` with Python, NumPy, SciPy, trimesh and Pillow. Reimport and commit its `assets/observer/shade/` sheet and import sidecar. Use `--check` to compare every ship with its current model.
+
+Changes to flight decks, landing circles or their origins also need `python3 tools/art/bake_deck_masks.py`. Reimport the greyscale masks in `assets/observer/decks/` with mipmaps and 3D compression detection off. Run `python3 tools/art/bake_deck_masks.py --check` and the carrier deck tests.
 
 After reimporting a ship or aircraft, run `godot --headless --script tools/art/bake_light_points.gd`. Include the resulting `scripts/ui/world_light_points.gd` in the change. The world view reads those positions directly. The test in `tests/test_world_finishes.gd` checks them against the model vertices.
 
@@ -237,7 +242,7 @@ python3 tools/web/test_split_pack.py         # binary round trips and negative c
 GODOT=/path/to/godot tools/web/build_web.sh
 ```
 
-The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into three regular PCKs. Commit `index.pck`, `models.pck`, `portraits.pck` and `index.html` together. The first contains code, data, audio, maps, import paths and UID remaps. The others contain imported GLB scenes and recognition textures. Only the web loader passes `--web-art`. Its first autoload mounts both art packs before the desk opens. Each URL carries a version from the file content. Changes to code alone can reuse both cached art downloads.
+The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into three regular PCKs. Commit `index.pck`, `models.pck`, `portraits.pck` and `index.html` together. The first contains code, data, audio, maps, import paths and UID remaps. The models pack contains imported GLB scenes and ship shading textures. The portraits pack contains the recognition images. Only the web loader passes `--web-art`. Its first autoload mounts both art packs before the desk opens. Each URL carries a version from the file content. Changes to code alone can reuse both cached art downloads.
 
 The parser in `tools/web/split_pack.py` checks for standalone v4 packs with relative offsets, no encryption and no patch records. A format change fails before publication. Recheck the reader and the writer when upgrading Godot.
 
@@ -285,6 +290,10 @@ Use `--rescue-only --capture` after the `--` in the Air Operations playtest to s
 Design notes that still describe the game: [the CDS screen](docs/2026-09-27-cds-screen.md) and [the command loop](docs/2026-10-01-fleet-command-command-loop.md). The catalogue's source ledgers are listed in [DATA_SOURCES.md](DATA_SOURCES.md).
 
 ## Battle Plans checks
+
+`scripts/simulation/fleet_classes.gd` assigns ships to stations for the Fleet Builder preview and generator. Optional `blue_classes` and `red_classes` arrays contain ordered rows such as `{"platform":"usn_sub_ohio","count":3}`. An empty list leaves the seeded selection intact. Each reserved place consumes the ordinary draw. Changing one class leaves later automatic picks and positions alone. Check the class, era and remaining places before expanding rows.
+
+The 1,000-hull graphical run searches for Ohio, enters eight boats, applies, reopens and cancels with Escape. It checks both preview classes against the generated lead ships. Pass Escape to the popup window. Sending it to the viewport bypasses the window's cancellation handling.
 
 Fleet Builder sets `us_ship_names` for a new recipe. An absent key means numbered identifiers, preserving existing recipes. `scripts/simulation/ship_names.gd` uses an independent seeded draw. Add names in blocks of consecutive hull numbers. Include the step for nonconsecutive numbers or open a separate block after a gap. The editor offers the same list and excludes names taken in any reinforcement branch. The graphical `--fleet-scale-only` test clicks the switch, renames a guide and checks objective and formation links before the save round trip.
 

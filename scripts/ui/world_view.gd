@@ -479,6 +479,7 @@ func _apply_quality(live: bool) -> void:
 	# observer has pixels to spare. HUD, rain and menus remain at canvas resolution.
 	_container.stretch_shrink = 2 if quality.reduced and size.x >= 640.0 and size.y >= 360.0 else 1
 	_viewport.msaa_3d = Viewport.MSAA_DISABLED if quality.reduced else Viewport.MSAA_4X
+	_scene.subject_detail = live and not quality.reduced
 	_scene.set_shadows(live and not quality.reduced and size.x >= SHADOW_MIN_WIDTH_PX)
 
 
@@ -734,15 +735,22 @@ func _deck_controls(tether: bool, shot: Dictionary) -> void:
 		_leave_deck()
 	var aboard := _deck.ship != null
 	_board_button.visible = ship != null and (size.x >= 390.0 or aboard)
-	if _posts.visible != aboard:
-		_board_button.text = "Orbit" if aboard else "On deck"
-		_board_button.tooltip_text = "Return to the previous orbit" if aboard else "Watch from the bridge, deck or stern"
+	var shore := ship != null and ship.spec.domain == "land"
+	var title := "Orbit" if aboard else ("At base" if shore else "On deck")
+	if _board_button.text != title or _posts.visible != aboard or (aboard and _posts.get_item_text(0) != _deck.names()[0]):
+		_board_button.text = title
+		_board_button.tooltip_text = "Watch from the tower, apron or runway" if shore else "Watch from the bridge, deck or stern"
+		if aboard:
+			_board_button.tooltip_text = "Return to the previous orbit"
+			var names := _deck.names()
+			for i in names.size():
+				_posts.set_item_text(i, names[i])
 		_posts.visible = aboard
 		_camera_select.visible = not aboard
 	if aboard:
 		if _posts.selected != _deck.post:
 			_posts.select(_deck.post)
-		_deck.place(shot, record.root)
+		_deck.place(shot, record.root, record.bounds)
 		_hud.queue_redraw()
 
 
@@ -1128,7 +1136,7 @@ func _draw_hud() -> void:
 	if _lift.flight != null:
 		label = "HOIST"
 	elif _deck.ship != null:
-		label = DeckCamera.NAMES[_deck.post].to_upper()
+		label = str(_deck.names()[_deck.post]).to_upper()
 		_deck.draw_compass(_hud, font)
 	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).x
 	_hud.draw_rect(Rect2(LABEL_PAD, Vector2(width + 19, 23)), Color("071b28d9"))

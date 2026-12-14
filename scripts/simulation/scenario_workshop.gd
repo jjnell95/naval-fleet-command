@@ -22,11 +22,9 @@ static func recipe_unit_count(recipe: Dictionary) -> int:
 
 
 static func generate(recipe: Dictionary) -> Dictionary:
-	if recipe_unit_count(recipe) > MAX_AUTHORED_UNITS:
+	if recipe_unit_count(recipe) > MAX_AUTHORED_UNITS or FleetClasses.problem(recipe) != "":
 		return {}
 	var seed_value := int(recipe.get("seed", 29))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
 	var cold := int(recipe.get("year", 2027)) == 1990
 	var region := clampi(int(recipe.get("region", 0)), 0, REGIONS.size() - 1)
 	var geography := ScenarioLoader.load_file("res://data/scenarios/%s.json" % CHARTS[region])
@@ -70,34 +68,27 @@ static func generate(recipe: Dictionary) -> Dictionary:
 		opening_offset = _transit_offset(opening_offset, extension, land)
 		if not opening_offset.is_finite():
 			return {}
+	var roster := FleetClasses.draw(recipe)
+	var register := ShipNames.new(seed_value) if bool(recipe.get("us_ship_names", false)) else null
 	for faction: String in ["BLUE", "RED"]:
 		var prefix := faction.to_lower()
-		var count := maxi(1, int(recipe.get(prefix + "_ships", 6)))
-		var carriers := clampi(int(recipe.get(prefix + "_carriers", 1 if faction == "BLUE" else 0)), 0, mini(count, FleetLayout.MAX_CARRIERS))
-		var choices: Array = ["cw90_ticonderoga", "cw90_spruance", "cw90_perry"] if cold else ["usn_ddg_arleigh_burke_iia", "usn_cg_ticonderoga", "usn_ffg_constellation"]
-		if faction == "RED":
-			choices = ["cw90_slava", "cw90_sovremenny", "cw90_udaloy"] if cold else (["pla_ddg_type055", "pla_ddg_type052d"] if region == 1 else ["rfn_ffg_admiral_gorshkov", "rfn_cg_slava", "rfn_ddg_udaloy"])
-		var carrier_id := "cw90_nimitz" if cold else "usn_cvn_nimitz"
-		if faction == "RED":
-			# The 1990 recipe keeps the period boundary; a second Nimitz is a fictional opposing
-			# force, rather than silently borrowing a modern STOBAR air wing.
-			carrier_id = "cw90_nimitz" if cold else "pla_cv_shandong"
+		var stations: Array = roster[prefix].stations
+		var count := stations.size()
 		var origin := -opening_offset if faction == "BLUE" else opening_offset
 		origin = _water_point(origin, land)
 		var heading := 90.0 if faction == "BLUE" else 270.0
 		if extension > 0.0:
 			heading = Geo.vector_to_heading(-origin)
 		# Old recipes and Battle Plans use numbered callsigns as objective keys.
-		var named := faction == "BLUE" and bool(recipe.get("us_ship_names", false))
-		var register := ShipNames.new(seed_value) if named else null
+		var named := faction == "BLUE" and register != null
 		var names := PackedStringArray()
-		var stations := FleetLayout.stations(count, carriers, str(recipe.get("formation", "screen")))
 		var ahead := Geo.heading_to_vector(heading)
 		var starboard := Geo.heading_to_vector(heading + 90.0)
 		var guide := origin
 		for i in count:
 			var berth: Dictionary = stations[i]
-			var pid: String = carrier_id if berth.carrier else choices[rng.randi_range(0, choices.size() - 1)]
+			var pid: String = berth.platform
+			var assigned: bool = berth.assigned
 			var spec := DataDB.platform(pid)
 			if spec == null:
 				return {}
@@ -113,7 +104,8 @@ static func generate(recipe: Dictionary) -> Dictionary:
 				# adjusted station when time starts instead of steering back onto land.
 				offset = Vector2((world - guide).dot(starboard), (world - guide).dot(ahead))
 			occupied.append(world)
-			names.append(register.next_name(spec) if named else "%s %02d" % [faction, i + 1])
+			var use_name := named or (assigned and register != null and ShipNames.POOL.has(pid))
+			names.append(register.next_name(spec) if use_name else "%s %02d" % [faction, i + 1])
 			var unit := {"platform": pid, "callsign": names[i], "faction": faction,
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": minf(spec.cruise_speed_kn, 16),
 				"radar_on": true, "defence_policy": str(recipe.get("defence_policy", "balanced")),
@@ -131,20 +123,21 @@ static func generate(recipe: Dictionary) -> Dictionary:
 			sc["units"].append(unit)
 		if faction == "BLUE":
 			sc["objectives"]["loss"].append({"id": "flagship_lost", "type": "unit_lost", "callsigns": [names[0]], "text": "Keep the flagship afloat"})
-		var boats := clampi(int(recipe.get(prefix + "_subs", 1)), 0, FleetLayout.MAX_BOATS)
+		var subs: Array = roster[prefix].boats
+		var boats := subs.size()
 		for i in boats:
-			var pid := "cw90_los_angeles" if cold else "usn_ssn_virginia"
-			if faction == "RED":
-				pid = "cw90_victor3" if cold else ("pla_ssn_type093b" if region == 1 else "rfn_ssk_kilo")
+			var pid: String = subs[i].platform
+			var assigned: bool = subs[i].assigned
 			var spec := DataDB.platform(pid)
-			var berth := FleetLayout.boat_offset(i, count, boats, rng.randf_range(-12, 12))
+			var berth: Vector2 = subs[i].offset
 			if faction == "RED" and (count > FleetLayout.SINGLE_GROUP_LIMIT or boats > 12):
 				berth.x = -berth.x
 			var world := _water_point(origin + berth, land, occupied)
 			occupied.append(world)
-			var callsign := register.next_name(spec) if named else "%s SUB %02d" % [faction, i + 1]
+			var use_name := named or (assigned and register != null and ShipNames.POOL.has(pid))
+			var callsign := register.next_name(spec) if use_name else "%s SUB %02d" % [faction, i + 1]
 			sc["units"].append({"platform": pid, "callsign": callsign, "faction": faction,
-				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": 8, "depth_m": spec.patrol_depth_m, "radar_on": false})
+				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": minf(8, spec.max_speed_kn) if assigned else 8, "depth_m": spec.patrol_depth_m, "radar_on": false})
 	FleetLayout.fit_chart(map_data, sc.units)
 	return sc
 

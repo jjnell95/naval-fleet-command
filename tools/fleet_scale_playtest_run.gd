@@ -33,6 +33,13 @@ func run(scene_tree: SceneTree) -> void:
 	if not checks["preset fits the displayed budget"]:
 		_finish()
 		return
+	await _choose_boats(editor)
+	if not popup.visible:
+		_finish()
+		return
+	var expected := []
+	for side: String in ["blue", "red"]:
+		expected.append(editor._class_previews[side].spec_override.id)
 	var start := Time.get_ticks_msec()
 	await _window_click(popup, editor._recipe_generate.get_global_rect().get_center())
 	facts["generate_ms"] = Time.get_ticks_msec() - start
@@ -40,6 +47,16 @@ func run(scene_tree: SceneTree) -> void:
 	if not checks["editor received a thousand individually editable ships"]:
 		_finish()
 		return
+	var first := {}
+	var chosen := 0
+	for unit: Dictionary in editor.scenario.units:
+		if not first.has(unit.faction):
+			first[unit.faction] = unit.platform
+		if unit.platform == "usn_sub_ohio":
+			chosen += 1
+	checks["the two previews showed the generated lead ships"] = expected == [first.BLUE, first.RED]
+	checks["the editor contains the eight chosen boats"] = chosen == 8
+	await _check_ruler(editor)
 	await _shot("scale-editor")
 	await _name_guide(editor)
 	start = Time.get_ticks_msec()
@@ -166,6 +183,39 @@ func _find_friendly(guide: Unit) -> void:
 
 ## Keep drawing, loading and serialization outside the timed samples. One call
 ## advances exactly one tick, including the occasional slower management work.
+func _choose_boats(editor: ScenarioEditor) -> void:
+	var popup := editor._recipe_popup
+	var picker := editor._class_picker
+	await _window_click(popup, editor._class_buttons.blue.get_global_rect().get_center())
+	checks["class picker fits on the desktop"] = picker.visible and picker.size.y <= main.get_viewport_rect().size.y and picker.size.x <= main.get_viewport_rect().size.x
+	if not picker.visible:
+		return
+	await _type_in(picker._search, "Ohio")
+	checks["search finds the Ohio class"] = picker._spec != null and picker._spec.id == "usn_sub_ohio"
+	await _type_in(picker._quantity.get_line_edit(), "8")
+	await _key_in(picker, KEY_ENTER)
+	await _shot("scale-classes")
+	await _window_click(picker, picker._apply.get_global_rect().get_center())
+	checks["applying returns to the builder with eight reservations"] = popup.visible and editor._recipe.get("blue_classes", []) == [{"platform": "usn_sub_ohio", "count": 8}]
+	if not popup.visible:
+		return
+	await _window_click(popup, editor._class_buttons.blue.get_global_rect().get_center())
+	if not picker.visible:
+		checks["class picker reopens"] = false
+		return
+	await _window_click(picker, picker._clear.get_global_rect().get_center())
+	# PopupPanel handles Escape on the window. Viewport.push_input
+	# bypasses that path, so deliver it to the actual popup window.
+	for pressed in [true, false]:
+		var cancel := InputEventKey.new()
+		cancel.window_id = picker.get_window_id()
+		cancel.keycode = KEY_ESCAPE
+		cancel.pressed = pressed
+		Input.parse_input_event(cancel)
+	await _frames()
+	checks["escape cancels the clear and returns to the builder"] = popup.visible and editor._recipe.get("blue_classes", []) == [{"platform": "usn_sub_ohio", "count": 8}]
+
+
 func _measure_ticks() -> void:
 	var samples := PackedInt64Array()
 	for i in 200:
@@ -231,3 +281,25 @@ func _count_hulls(um: UnitManager) -> int:
 	for u: Unit in um.units:
 		count += int(not u.is_aircraft())
 	return count
+
+
+func _check_ruler(editor: ScenarioEditor) -> void:
+	var chart := editor._chart
+	var control := chart.ruler
+	var initial := chart.ppn
+	var midpoint := chart.center
+	var origin := chart.get_global_rect().position
+	await _move(origin + Vector2(18, 29))
+	var first := control.position_label.text
+	var counter := [0]
+	var on_draw := func() -> void: counter[0] += 1
+	chart.draw.connect(on_draw)
+	await _move(origin + Vector2(39, 29))
+	chart.draw.disconnect(on_draw)
+	var second := control.position_label.text
+	checks["the ruler follows the pointer above a thousand hulls"] = first.begins_with("CURSOR") and second != first
+	checks["moving over clear water updates the ruler without rebuilding the fleet"] = counter[0] == 0
+	await _click_control(control.get_node("ZoomIn"))
+	checks["zoom button enlarges the chart around the same point"] = is_equal_approx(chart.ppn, initial * 1.25) and chart.center.is_equal_approx(midpoint)
+	await _click_control(control.get_node("Fit"))
+	checks["fit restores the chart and ruler without changing the fleet"] = chart._auto_fit and is_equal_approx(chart.ppn, initial) and editor.scenario.units.size() == 1000

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that each transport's engine nacelles touch the wing or vertical fin.
+"""Check engine mounts and the moving landing gear of transport aircraft.
 
 Run with the same numpy and trimesh environment as build_models.py. The
 exporter merges surfaces by material, so test the original parts here.
@@ -13,6 +13,17 @@ AIRCRAFT = {
     "usaf_c17a": (4, 0), "usaf_c5m": (4, 0), "usaf_kc46a": (2, 0),
     "usaf_kc135r": (4, 0), "usn_c40a": (2, 0), "cw90_c141b": (4, 0),
     "cw90_kc10a": (2, 1),
+}
+
+
+# Number of tyres on the nose, then on each main assembly (sorted).
+WHEELS = {
+    "usaf_c5m": (4, 6, 6, 6, 6), "usaf_c17a": (2, 3, 3, 3, 3),
+    "usaf_kc46a": (2, 4, 4), "usaf_kc135r": (2, 4, 4), "cw90_c141b": (2, 4, 4),
+    "cw90_kc10a": (2, 2, 4, 4), "usn_transport_c2a": (2, 1, 1),
+    "usaf_lc130h": (2, 2, 2), "usn_c40a": (2, 2, 2), "usaf_hc130j": (2, 2, 2),
+    "usmc_kc130j": (2, 2, 2), "usaf_c130j30": (2, 2, 2), "uscg_hc130j": (2, 2, 2),
+    "cw90_c130h": (2, 2, 2), "uscg_c27j": (2, 2, 2), "uscg_hc144b": (2, 2, 2),
 }
 
 
@@ -68,16 +79,55 @@ def inspect(model, wing_count, tail_count):
         yield "tail engine misses the fin"
 
 
+def inspect_gear(model, wanted):
+    tyres = model.named("tyre")
+    fixed = [p for p in model.parts if p.pivot is None]
+    nose, main = [], []
+    for name in model.pivots:
+        if not name.startswith("LandingGearPivot"):
+            continue
+        group = [p for p in model.parts if p.pivot == name]
+        count = sum(p.name == "tyre" for p in group)
+        (nose if name.startswith("LandingGearPivotNose") else main).append(count)
+        if sum(p.name == "wheel hub" for p in group) != count:
+            yield f"{name} has the wrong number of hubs"
+        struts = [p for p in group if p.name in ("oleo sleeve", "oleo ram")]
+        if not any(touches(leg, part) for leg in struts for part in fixed):
+            yield f"{name} misses the airframe"
+    if len(nose) != 1 or tuple(nose + sorted(main)) != wanted or len(tyres) != sum(wanted):
+        yield f"expected wheels {wanted}, got nose {nose}, main {main}, total {len(tyres)}"
+    if tyres and np.ptp([tyre.bounds()[0][2] for tyre in tyres]) > .01:
+        yield "the wheels do not share a ground plane"
+    obstacles = fixed + [p for p in model.parts if p.name.startswith("runner")]
+    for n, tyre in enumerate(tyres):
+        for other in obstacles + tyres[:n]:
+            if touches(tyre, other):
+                yield f"tyre {n + 1} intersects {other.name}"
+
+
+def inspect_lettering(model):
+    avoid = {"door", "door inset", "porthole", "window", "gear bay", "sponson", "crew door"}
+    letters = model.named("service lettering")
+    for piece in model.parts:
+        if piece.name in avoid and any(touches(piece, stroke) for stroke in letters):
+            yield f"service lettering crosses {piece.name}"
+
+
 def main():
     specs = platform_specs()
     problems = []
-    for key, counts in AIRCRAFT.items():
+    for key in sorted(AIRCRAFT.keys() | WHEELS.keys()):
         model = Model("naval_paint")
         BUILDERS[key](model, specs[key])
-        problems.extend(f"{key}: {item}" for item in inspect(model, *counts))
+        if key in AIRCRAFT:
+            problems.extend(f"{key}: {item}" for item in inspect(model, *AIRCRAFT[key]))
+        if key in WHEELS:
+            problems.extend(f"{key}: {item}" for item in inspect_gear(model, WHEELS[key]))
+        problems.extend(f"{key}: {item}" for item in inspect_lettering(model))
     if problems:
         raise SystemExit("\n".join(problems))
-    print(f"Checked {sum(map(sum, AIRCRAFT.values()))} engines on {len(AIRCRAFT)} airframes.")
+    print(f"Checked {sum(map(sum, AIRCRAFT.values()))} engines, "
+          f"{sum(map(sum, WHEELS.values()))} wheels on {len(WHEELS)} airframes.")
 
 
 if __name__ == "__main__":
