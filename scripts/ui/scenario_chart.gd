@@ -11,6 +11,8 @@ var _land: MeshInstance2D
 var _bathymetry := ShaderMaterial.new()
 var _hypsometry := ShaderMaterial.new()
 var _source: Dictionary = {}
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true  # a coastline runs past the edge of a chart this small

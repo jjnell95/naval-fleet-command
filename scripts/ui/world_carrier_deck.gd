@@ -59,7 +59,7 @@ var _changed := false
 func clear() -> void:
 	visible = false
 	if _shade != null:
-		_shade.visible = false
+		_shade.clear()
 	if _floods != null:
 		_floods.visible = false
 	for aircraft: Unit in parked.keys():
@@ -128,6 +128,7 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 	next_off = first
 	if rotary:
 		_update_circles(occupied[ship] if occupied.has(ship) else _assign_circles(ship, []), phase)
+		_ground_shadows(id, false, first != null, occupied, records)
 		return
 	for a: Unit in spots:
 		if not _aboard(a):
@@ -148,13 +149,21 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 			var rotation_fraction := smoothstep(0.69, 1.0, fraction)
 			roll.rotate_object_local(Vector3.BACK, 0.10 * rotation_fraction)
 			roll.position.y += 7.6 * rotation_fraction * _deck.w
-	if shore and (_changed or first != null or occupied.has(owner)):
-		if _shade == null:
-			_shade = ApronShadow.new()
-			add_child(_shade)
-		_shade.refresh(parked, _deck.w, transform, occupied.get(owner, {}), records)
-	# Refresh once more after the last arrival leaves the strip.
-	_changed = shore and occupied.has(owner)
+	_ground_shadows(id, shore, first != null, occupied, records)
+
+
+func _ground_shadows(id: String, shore: bool, moving: bool, occupied: Dictionary, records: Dictionary) -> void:
+	var arrivals: Dictionary = occupied.get(ship, {})
+	var dirty := _changed or moving or not arrivals.is_empty()
+	if dirty and _shade == null:
+		_shade = ApronShadow.new()
+		add_child(_shade)
+	if not shore and _shade != null and (dirty or _shade.visible):
+		_shade.follow(id, global_transform, _deck.w)
+	if dirty:
+		_shade.refresh(parked, _deck.w, transform, arrivals, records)
+	# Clear the last imprint when an arrival leaves the surface.
+	_changed = not arrivals.is_empty()
 
 
 ## Match the airborne handoff over the strip. On a short countdown a
@@ -191,9 +200,10 @@ static func _vacant(mask: int, preferred: int, count: int) -> int:
 
 func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
 	var arrivals := {}
+	var result := {}
 	for entry in airborne:
 		var a: Unit = entry.get("unit")
-		if a == null or not a.alive or not a.in_flight() or not a.spec.can_hover:
+		if a == null or not a.alive or not a.in_flight() or entry.get("kind") != "own":
 			continue
 		var base := Rescue.destination(a)
 		if base == null:
@@ -203,12 +213,21 @@ func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
 		if base == null or base.faction != a.faction or a.position.distance_to(base.position) > Pose.DECK_RANGE_NM:
 			continue
 		var rec: Dictionary = records.get("u:%d" % base.id, {})
-		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base or not Art.HELIPADS.has(rec.model_id):
+		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
+			continue
+		if Art.FLIGHT_DECKS.has(rec.model_id):
+			# Full decks have a clear centre lane. Keep their returns in
+			# the visible list without claiming a helicopter circle.
+			if a.flight_state == Unit.FlightState.RECOVERING:
+				if not result.has(base):
+					result[base] = {}
+				result[base][a] = 0
+			continue
+		if not a.spec.can_hover or not Art.HELIPADS.has(rec.model_id):
 			continue
 		if not arrivals.has(base):
 			arrivals[base] = []
 		arrivals[base].append(a)
-	var result := {}
 	for base: Unit in arrivals:
 		result[base] = _assign_circles(base, arrivals[base])
 	Field.arrivals(airborne, records, result)
