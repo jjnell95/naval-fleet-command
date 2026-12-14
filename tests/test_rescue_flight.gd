@@ -432,7 +432,7 @@ func test_all_rescue_airframes_pick_up_at_a_turning_ship_and_come_home() -> void
 		assert_eq(flight.completed_sorties, 1, spec.id)
 		assert_eq(ship.people_rescued, spec.rescue_seats, spec.id)
 		_finish()
-	assert_eq(types, 10)
+	assert_eq(types, 11)
 
 
 func test_only_an_accepted_player_rescue_earns_command_credit() -> void:

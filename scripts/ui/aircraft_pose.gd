@@ -2,6 +2,12 @@ extends RefCounted
 ## A displayed aircraft's attitude. The model can go back to the pool, but these
 ## samples belong to this observation only. Angles are radians in the +X nose frame.
 
+# Start clearing a landing circle before a descending aircraft is
+# directly over it. The same band releases a departing helicopter.
+const DECK_BLEND_M := 60.0
+const DECK_CEILING_M := AviationManager.FINAL_APPROACH_ALTITUDE_M + DECK_BLEND_M
+const DECK_RANGE_NM := 0.2
+
 var bank := 0.0
 var pitch := 0.0
 var climb := 0.0
@@ -176,7 +182,7 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 	const Art := preload("res://scripts/ui/world_light_points.gd")
 	var at := aircraft.position
 	var base := nearby_base(unit)
-	if base == null or not base.alive or base.departed or unit.position.distance_to(base.position) > 0.2:
+	if base == null or not base.alive or base.departed or unit.position.distance_to(base.position) > DECK_RANGE_NM:
 		return
 	var rec: Dictionary = records.get("u:%d" % base.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
@@ -223,6 +229,14 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 	var floor_height := contact.y + clearance
 	var approach := maxf(AviationManager.FINAL_APPROACH_ALTITUDE_M, floor_height + 8.0)
 	var fraction := clampf(1.0 - at.y / approach, 0.0, 1.0)
+	if unit.spec.can_hover and rec.entry.domain == "surface":
+		# The simulation starts the vertical descent within its horizontal
+		# tolerance. Close the display offset above the deck, or the flight
+		# can cross the bridge on its way to a bow or stern landing circle.
+		var gap := unit.position.distance_to(base.position)
+		var over_pad := 1.0 - smoothstep(AviationManager.LANDING_TOLERANCE_NM, DECK_RANGE_NM, gap)
+		var low := 1.0 - smoothstep(AviationManager.FINAL_APPROACH_ALTITUDE_M, DECK_CEILING_M, at.y)
+		fraction = low * over_pad
 	# The simulation accepts a small horizontal tolerance. Keep the wheels
 	# over the ship as it moves through the last few metres of descent.
 	if not unit.spec.can_hover and unit.flight_state != Unit.FlightState.RECOVERING:

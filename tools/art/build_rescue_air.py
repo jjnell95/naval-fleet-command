@@ -187,7 +187,8 @@ def shroud(m, centre, paint=ORANGE):
 
 def dolphin(m, spec):
     panther = spec["id"] == "fra_helo_panther"
-    skin = SKIN if panther else ORANGE
+    period = spec["id"] == "cw90_hh65a"
+    skin = SKIN if panther else (WHITE if period else ORANGE)
     shell = [(-2.39, .28, .32, .39), (-1.81, .62, .64, .10),
              (-1.15, .90, .85, -.05), (-.5, 1.03, .93, -.05), (.6, 1.06, .94, -.06),
              (1.78, 1.03, .96, -.05), (2.41, .98, .92, -.08), (2.82, .92, .83, -.16),
@@ -195,7 +196,7 @@ def dolphin(m, spec):
              (3.68, .04, .07, -.39)]
     loft(m, shell, "cabin", skin, 36)
     loft(m, [(-5.93, .21, .21, .83), (-4.1, .23, .25, .66),
-             (-2.32, .32, .31, .41), (-1.74, .44, .43, .31)], "boom", skin, 22)
+             (-2.32, .32, .31, .41), (-1.74, .44, .43, .31)], "boom", ORANGE if period else skin, 22)
     m.ellipsoid(.28, 0, .89, 1.86, .88, .49, 24, 10, "engine deck", skin)
     panes = [[(2.06, 3), (3.14, 3), (3.1, 41), (2.22, 45)],
              [(2.18, 49), (3.08, 45), (2.90, 88), (1.76, 92)],
@@ -208,7 +209,7 @@ def dolphin(m, spec):
         windows(m, shell, panes, s)
         cabin_door(m, shell, -1., .84, s, .95, 1.04)
         body_panel(m, 1, shell, [(-1.78, 42), (-1.25, 42), (-1.63, 142), (-2.11, 142)],
-                   s, GREY if panther else WHITE, "diagonal stripe", 9)
+                   s, GREY if panther else (ORANGE if period else WHITE), "diagonal stripe", 9)
         body_panel(m, 1, shell, [(-1.18, 42), (-1.07, 42), (-1.44, 142), (-1.54, 142)],
                    s, BLUE, "diagonal stripe", 7)
         foil(m, [(.14, -3.77, .74, .73, .15), (1.68, -4.07, .52, .85, .08)],
@@ -225,7 +226,7 @@ def dolphin(m, spec):
     landing_leg(m, (2.54, 0, -.59), (2.76, 0, -1.3), .19, True)
     if panther:
         m.ellipsoid(3.44, 0, -.40, .68, .68, .56, 20, 8, "nose", BLUE)
-    shroud(m, (-6.56, 0, 1.06), skin)
+    shroud(m, (-6.56, 0, 1.06), ORANGE if period else skin)
     m.vplate([(-5.94, 1.35), (-6.54, 2.48), (-7.16, 2.48), (-7.27, 1.39),
               (-6.86, 1.76), (-6.33, 1.76)], -.118, .118, "fin", skin)
     m.vplate([(-6.44, 2.31), (-7.17, 2.31), (-7.15, 2.51), (-6.55, 2.51)],
@@ -364,6 +365,7 @@ BUILDERS = {
     "usn_helo_mh60s": hawk,
     "usaf_hh60w": hawk,
     "uscg_mh60t": hawk,
+    "cw90_hh65a": dolphin,
     "uscg_mh65e": dolphin,
     "fra_helo_panther": dolphin,
     "usmc_ch53k": stallion,

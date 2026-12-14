@@ -5,6 +5,10 @@ extends RefCounted
 ## Each block holds a prefix, first number, names and optional number step.
 
 const POOL := {
+	"uscg_wagb_polar_star": [["WAGB", 10, ["Polar Star"]]],
+	"uscg_wagb_healy": [["WAGB", 20, ["Healy"]]],
+	"uscg_wagb_storis": [["WAGB", 21, ["Storis"]]],
+	"cw90_polar": [["WAGB", 10, ["Polar Star", "Polar Sea"]]],
 	"us_agor_atlantis": [["AGOR", 25, ["Atlantis"]]],
 	"us_hov_alvin": [["", 0, ["Alvin"]]],
 	"cw90_pigeon": [["ASR", 21, ["Pigeon", "Ortolan"]]],
@@ -92,7 +96,7 @@ static func choices(id: String) -> PackedStringArray:
 	var prefix := "USS "
 	if id.begins_with("usns_"):
 		prefix = "USNS "
-	elif id.begins_with("uscg_"):
+	elif id.begins_with("uscg_") or id == "cw90_polar":
 		prefix = "USCGC "
 	elif id == "us_agor_atlantis":
 		prefix = "R/V "

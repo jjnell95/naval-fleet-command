@@ -26,6 +26,8 @@ const PLANS := {
 	"lifeline_01_marianas": ["heavy_pair", "mixed_lift"],
 	"lifeline_02_crossdeck": ["two_decks", "single_deck"],
 	"lifeline_03_squall": ["coast_guard", "tiltrotors"],
+	"arctic_01_ice_edge": ["steady_transit", "late_start"],
+	"arctic_02_soundings": ["first_cast", "fast_transit"],
 }
 ## A trial that has not ended by the operation's own watch or deadline, plus a margin, stops there.
 ## Carrier Watch also needs an aircraft recovered after a sortie, and a CAP kept up with reliefs
@@ -34,11 +36,15 @@ const CAP_S := {
 	"cold_war_01_convoy": 10860.0, "cold_war_02_barrier": 21660.0, "cold_war_03_carrier": 9000.0,
 	"aegis_bastion": 14460.0, "pacific_02_taiwan_strait": 18060.0, "gulf_01_hormuz": 36060.0,
 	"med_01_tartus": 30000.0,
+	"arctic_01_ice_edge": 4860.0, "arctic_02_soundings": 4860.0,
 	"lifeline_01_marianas": 3660.0, "lifeline_02_crossdeck": 3360.0, "lifeline_03_squall": 3660.0,
 }
 ## How often the standing rules are applied, in sim seconds.
 const STEP_S := 5.0
 
+const STORIS := "USCGC Storis (WAGB 21)"
+const ALVIN := "HOV Alvin"
+const ATLANTIS := "R/V Atlantis (AGOR 25)"
 const CONVOY_CARGO := "MV North Star"
 const ELROD := "USS Elrod (FFG 55)"
 const NICHOLAS := "USS Nicholas (FFG 47)"
@@ -147,6 +153,16 @@ func run(tree: SceneTree) -> int:
 
 func _open() -> void:
 	match "%s/%s" % [scenario, plan]:
+		"arctic_01_ice_edge/steady_transit", "arctic_01_ice_edge/late_start":
+			_start_relay(STORIS, 15.0 if plan == "steady_transit" else 12.0)
+			if plan == "steady_transit":
+				_deliver("USCGC Healy (WAGB 20)", "uscg_mh60t", STORIS)
+		"arctic_02_soundings/first_cast", "arctic_02_soundings/fast_transit":
+			_order(_u(ALVIN), Order.move(_box("shallow")))
+			_order(_u(ALVIN), Order.set_speed(4.0 if plan == "fast_transit" else 2.0))
+			_order(_u(ALVIN), Order.set_depth(60.0))
+			if plan == "first_cast":
+				_order(_u(ATLANTIS), Order.move(_box("recovery")))
 		"lifeline_03_squall/coast_guard", "lifeline_03_squall/tiltrotors":
 			_order(_u("USNS Mercy"), Order.move(_box("roads")))
 			_order(_u("USNS Mercy"), Order.set_speed(16.0 if plan == "coast_guard" else 14.0))
@@ -312,6 +328,23 @@ func _rescue_sorties() -> void:
 
 
 func _step() -> void:
+	if scenario == "arctic_01_ice_edge":
+		if plan == "late_start" and not _done.has("load") and clock.sim_time >= 360.0:
+			_done["load"] = true
+			_deliver("USCGC Healy (WAGB 20)", "uscg_mh60t", STORIS)
+		_follow_box("relay", [STORIS])
+		_evacuate(STORIS, "uscg_mh60t", "USCGC Bertholf (WMSL 750)")
+		return
+	if scenario == "arctic_02_soundings":
+		# Give the second crew a few minutes to read the call and turn the aircraft around.
+		if plan == "first_cast" or clock.sim_time >= 530.0:
+			_evacuate("Svalbard Airport", "usaf_hh60w", "USCGC Polar Star (WAGB 10)")
+		if not _done.has("deep") and sim.mission_manager.objective("shallow").complete:
+			_done["deep"] = true
+			_order(_u(ALVIN), Order.set_depth(200.0))
+			if plan == "fast_transit":
+				_order(_u(ATLANTIS), Order.move(_box("recovery")))
+		return
 	if scenario == "lifeline_03_squall":
 		_rescue_sorties()
 		return

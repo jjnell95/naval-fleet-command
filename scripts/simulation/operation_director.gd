@@ -29,6 +29,7 @@ signal message(text: String)
 signal reinforced()
 ## One of a side's own units was given a new standing route or posture by the scenario.
 signal retasked(u: Unit)
+signal sample_requested(u: Unit, metres: int)
 
 const RNG_SALT := 0x0E7E
 ## A report's error when the event does not say. GAMEPLAY_ESTIMATE.
@@ -288,6 +289,8 @@ func _retask(item: Dictionary, side: String) -> void:
 		if item.has("roe"):
 			_set_roe(u, item["roe"])
 		retasked.emit(u)
+		if item.has("sample_depth_m") and MissionObjective.research_craft(u.spec):
+			sample_requested.emit(u, int(item.sample_depth_m))
 
 
 ## An event that frees, tightens or holds a side's weapons: "hold", "tight" or "free" (or the
@@ -488,6 +491,8 @@ static func _shape_problem(e: Dictionary, factions: Dictionary, sides: Dictionar
 		if float(item.get("error_nm", DEFAULT_REPORT_ERROR_NM)) <= 0.0:
 			return "a contact report needs a positive error"
 	for item in e.get("ai", []):
+		if item.has("sample_depth_m") and not MissionObjective.sample_depth(item.sample_depth_m):
+			return "an AI sampling order needs a depth of 60 or 200 metres"
 		for name in item.get("units", []):
 			if str(factions.get(str(name), "")) != side:
 				return "'%s' is not one of the %s side's units" % [name, side]
