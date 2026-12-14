@@ -35,6 +35,8 @@ Select a ship and press **F10** to open the full-screen observer. Drag to orbit 
 
 ![USS Jack H. Lucas in the North Cape observer with her own bow number, bridge and wake](docs/2026-12-14-ship-view.png)
 
+Follow a friendly aircraft in **Tether** to see the change from [a helicopter just above the water](docs/2026-12-14-jayhawk.png) to [an aircraft above the cloud tops](docs/2026-12-14-cloud-tops.png). The camera keeps both wings in the pane at default zoom. Cloud cover, height and drift follow the mission weather.
+
 Select one of your submarines and choose **Full** in the 3D pane to watch the boat under water. In the **Tether** camera the view follows a connected boat beneath the waves. Drag to orbit and scroll to zoom. Select **Surface** to watch from above the water, and **Dive** to go back under.
 
 ![USS North Dakota running at 140 metres under shafts of sunlight in the full-screen 3D view, in North Cape: Ballistic Missile Defence](docs/2026-12-12-underwater-view.png)
@@ -162,7 +164,17 @@ Fire or a badly damaged deck can close flight operations. Departures and turnaro
 
 On **Airlift**, choose a loaded transport and a friendly destination, then **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
 
-The C-5M starts with six service crates, the C-17A four, the C-130J-30 three, the C-40A and CMV-22B two each and the C-2A one. These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
+Each transport starts with a fixed load.
+
+| Service crates | Aircraft |
+| ---: | --- |
+| 6 | C-5M |
+| 4 | C-17A |
+| 3 | C-130J-30, KC-130J, CH-53K |
+| 2 | C-40A, CMV-22B |
+| 1 | C-2A, HH-60W, MH-60T, MH-65E |
+
+These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
 
 On **Rearm**, choose a role and a quantity. The rows marked **NEXT** show which ready aircraft will change. Check the completion time and how much stock goes into or comes back from the group. Rearming takes half a normal turnaround by default. A closed deck pauses the work.
 
@@ -224,6 +236,8 @@ Arrival times assume ordered speed, so allow time for acceleration, turns and th
 
 Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**, then choose **Fleet Builder**. Choose **Set fleet size** for 14, 100, 300 or 1,000 hulls, then adjust either side. Both sides share **1,000 authored units**, including reinforcements. Each can have up to ten carriers within the surface total and up to 48 submarines. Embarked aircraft use the host’s hangar capacity. A thousand hulls can put several thousand units into play. At this size the clock may run below the requested speed, especially on a busy watch or in a browser.
 
+**Use U.S. ship names** starts on for new fleets. It draws from the history of each class, including retired ships. Extra hulls use a class name and an exercise number. Clear the box to use BLUE 01, BLUE 02 and so on. The choice leaves the seed, stations and aircraft counts alone. Select a U.S. ship on the chart and open **Names** next to its callsign to choose another available name. Ships reserved for later arrivals count as taken. You can always type a custom callsign.
+
 When one side has more than 48 surface ships the builder divides them into independent groups of up to ten. The chart expands to include the outer stations. On a crowded chart, a stack marked **×10** stands for ten nearby ships. Click the stack to select its group, Shift-click to add or remove a group, double-click to zoom in, or Ctrl-click to pick an individual ship. **Fleet Operations** (**J**) lists each group and independent boat. The chart shows ships individually again when you zoom in or a group spreads out.
 
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
@@ -234,11 +248,15 @@ To build your own support fleet, search the modern palette for **San Antonio**, 
 
 ## What is modelled
 
-Fleet Builder includes the **Ohio** and **Seawolf** submarine classes for submerged transits and patrols. Select a friendly submerged boat in **Tether** view to follow it underwater. **Surface** takes the observer back above the water. The two new boats use a common game movement model and carry no weapons.
+Use **Build a Fleet / Edit Mission** to add **Ohio**, **Seawolf** and **Los Angeles** submarines for submerged transits and patrols. Switch the palette to 1990 for **Sturgeon** or the original period Los Angeles entry. Select a friendly submerged boat in **Tether** view to follow it underwater. **Surface** takes the observer back above the water. Ohio, Seawolf, Sturgeon and the modern Los Angeles share an unarmed game movement model.
+
+For a moving flight deck, try **Wasp** with its starting detachment of King Stallions and Ospreys. **Whidbey Island**, **Harpers Ferry**, **Independence** and **Zumwalt** have two open places each. **Freedom** has one. These six ships are unarmed in the game. The Zumwalt entry appears under training ships for flight deck exercises. Their visiting flight capacity is a gameplay estimate.
 
 Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
 
-The catalogues hold 158 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The Marine Corps KC-130J carries cargo between shore stations. For ship deliveries, the CH-53K King Stallion needs a deck rated for at least four aircraft in the game, even when flying alone. The Air Force HH-60W Jolly Green II and Coast Guard MH-60T Jayhawk and MH-65E Dolphin can deliver to smaller decks with an open spot.
+
+The catalogues hold 171 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

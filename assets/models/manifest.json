@@ -330,6 +330,11 @@
     "triangles": 13284
   },
   {
+    "id": "cw90_sturgeon",
+    "kind": "platform",
+    "triangles": 8348
+  },
+  {
     "id": "cw90_test71",
     "kind": "weapon",
     "triangles": 1460
@@ -1345,6 +1350,11 @@
     "triangles": 2192
   },
   {
+    "id": "usaf_hh60w",
+    "kind": "platform",
+    "triangles": 12780
+  },
+  {
     "id": "usaf_kc135r",
     "kind": "platform",
     "triangles": 15804
@@ -1360,9 +1370,29 @@
     "triangles": 12052
   },
   {
+    "id": "uscg_mh60t",
+    "kind": "platform",
+    "triangles": 13596
+  },
+  {
+    "id": "uscg_mh65e",
+    "kind": "platform",
+    "triangles": 13048
+  },
+  {
+    "id": "usmc_ch53k",
+    "kind": "platform",
+    "triangles": 13876
+  },
+  {
     "id": "usmc_fighter_av8b",
     "kind": "platform",
     "triangles": 5208
+  },
+  {
+    "id": "usmc_kc130j",
+    "kind": "platform",
+    "triangles": 15528
   },
   {
     "id": "usn_aew_e2d",
@@ -1403,6 +1433,11 @@
     "id": "usn_ddg_burke_iii",
     "kind": "platform",
     "triangles": 15920
+  },
+  {
+    "id": "usn_ddg_zumwalt",
+    "kind": "platform",
+    "triangles": 5764
   },
   {
     "id": "usn_ea_ea18g",
@@ -1450,14 +1485,39 @@
     "triangles": 10964
   },
   {
+    "id": "usn_lcs_freedom",
+    "kind": "platform",
+    "triangles": 8432
+  },
+  {
+    "id": "usn_lcs_independence",
+    "kind": "platform",
+    "triangles": 10428
+  },
+  {
     "id": "usn_lha_america",
     "kind": "platform",
     "triangles": 12498
   },
   {
+    "id": "usn_lhd_wasp",
+    "kind": "platform",
+    "triangles": 21172
+  },
+  {
     "id": "usn_lpd_san_antonio",
     "kind": "platform",
     "triangles": 5832
+  },
+  {
+    "id": "usn_lsd_harpers_ferry",
+    "kind": "platform",
+    "triangles": 15768
+  },
+  {
+    "id": "usn_lsd_whidbey_island",
+    "kind": "platform",
+    "triangles": 15524
   },
   {
     "id": "usn_mpa_p8a",
@@ -1468,6 +1528,11 @@
     "id": "usn_ssn_virginia",
     "kind": "platform",
     "triangles": 5596
+  },
+  {
+    "id": "usn_sub_los_angeles",
+    "kind": "platform",
+    "triangles": 8348
   },
   {
     "id": "usn_sub_ohio",

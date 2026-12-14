@@ -358,21 +358,26 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	var target: Vector3 = subject["position"]
 	var want_az := wrapf(float(subject.get("heading", 0.0)) + orbit_az, 0.0, 360.0)
 	var want_pitch := framed_pitch(orbit_pitch, viewport_aspect)
-	var want_dist := tether_distance(framing_length(subject), zoom, want_pitch, viewport_aspect)
-	if _cut or not _valid:
-		_az = want_az
-		_pitch = want_pitch
-		_dist = want_dist
-		_valid = true
-	else:
-		var rate := 1.0 - exp(-FOLLOW_RATE * delta)
-		_az = wrapf(_az + Geo.heading_delta(_az, want_az) * rate, 0.0, 360.0)
-		_pitch = lerpf(_pitch, want_pitch, minf(rate * 2.0, 1.0))
-		_dist = lerpf(_dist, want_dist, minf(rate * 2.0, 1.0))
-	# Only the aircraft's own visible deck participates in this composition guard. Preserve the
-	# chosen orbit ray, but do not leave the eye inside that hull as the normal tether closes in.
+	var frame_span := framing_length(subject)
+	var span := float(subject.get("length", 150.0))
+	var rate := 1.0 if _cut or not _valid else 1.0 - exp(-FOLLOW_RATE * delta)
+	_az = wrapf(_az + Geo.heading_delta(_az, want_az) * rate, 0.0, 360.0)
+	_pitch = lerpf(_pitch, want_pitch, minf(rate * 2.0, 1.0))
 	var direction := orbit_offset(_az, _pitch, 1.0)
-	var distance := deck_clearance_distance(subject, direction, _dist)
+	var want_dist := tether_distance(frame_span, zoom, want_pitch, viewport_aspect)
+	var shift := Vector3.ZERO
+	if subject.has("airframe"):
+		# Ease out of the wider shot as a flight leaves its own deck.
+		var free := 1.0 - smoothstep(span, span * 1.55, frame_span)
+		if free > 0.0:
+			var fit := aircraft_fit(subject, direction, viewport_aspect)
+			shift = Vector3(fit.x, fit.y, fit.z) * free
+			want_dist = lerpf(want_dist, maxf(span * 0.62, fit.w * zoom), free)
+	_dist = lerpf(_dist, want_dist, minf(rate * 2.0, 1.0))
+	_valid = true
+	# Test clearance along the same orbit ray, including the framing shift.
+	target += shift
+	var distance := deck_clearance_distance(subject, direction, _dist, shift)
 	return {"eye": target + direction * distance, "look": target}
 
 
@@ -449,11 +454,11 @@ static func framing_length(subject: Dictionary) -> float:
 ## A small bounding sphere around the known launch/recovery hull keeps even a zoomed-in eye
 ## outside it. Solve only along the player's existing orbit ray; this is not a world collision
 ## system and it never queries other units. Far from the deck it leaves the shot unchanged.
-static func deck_clearance_distance(subject: Dictionary, direction: Vector3, distance: float) -> float:
+static func deck_clearance_distance(subject: Dictionary, direction: Vector3, distance: float, shift := Vector3.ZERO) -> float:
 	var deck: Dictionary = subject.get("own_deck", {})
 	if deck.is_empty():
 		return distance
-	var relative: Vector3 = subject["position"] - deck["position"]
+	var relative: Vector3 = subject["position"] + shift - deck["position"]
 	var radius := float(deck["length"]) * 0.65
 	if (relative + direction * distance).length_squared() >= radius * radius:
 		return distance
@@ -478,6 +483,34 @@ static func tether_distance(length_m: float, zoom_factor: float, pitch_deg := 0.
 	var fit_lengths := 0.5 * cos(pitch) + (0.55 * sin(pitch) + 0.1) / half_height_at_one_m
 	var home := maxf(TETHER_MIN_HOME_M, length_m * maxf(TETHER_LENGTHS, fit_lengths))
 	return clampf(home * zoom_factor, TETHER_MIN_HOME_M * MIN_ZOOM, TETHER_MAX_M)
+
+
+## Fit the actual wing and tail extremities between four perspective planes.
+## Along the orbit ray, each vertex needs its depth plus its distance
+## across the frame divided by that side's slope. Opposite requirements
+## balance at the midpoint. Return the framing shift and home distance.
+static func aircraft_fit(subject: Dictionary, ray: Vector3, aspect: float) -> Vector4:
+	var right := Vector3.UP.cross(ray).normalized()
+	var up := ray.cross(right)
+	var horizontal := tan(deg_to_rad(FOV_DEG * 0.5)) * 0.80
+	var vertical := horizontal / maxf(aspect, 0.1)
+	var axes: Basis = subject["attitude"]
+	var left := -INF
+	var rightmost := -INF
+	var bottom := -INF
+	var top := -INF
+	for v: Vector3 in subject["airframe"]:
+		var p := axes * v
+		var depth := ray.dot(p)
+		var x := p.dot(right) / horizontal
+		var y := p.dot(up) / vertical
+		left = maxf(left, depth - x)
+		rightmost = maxf(rightmost, depth + x)
+		bottom = maxf(bottom, depth - y)
+		top = maxf(top, depth + y)
+	var shift := right * ((rightmost - left) * horizontal * 0.5) + up * ((top - bottom) * vertical * 0.5)
+	var distance := maxf(float(subject["length"]) * 1.32, maxf(rightmost + left, top + bottom) * 0.5)
+	return Vector4(shift.x, shift.y, shift.z, distance)
 
 
 ## Offset from a target to a camera on bearing `az_deg` (true, target to camera), `pitch_deg`

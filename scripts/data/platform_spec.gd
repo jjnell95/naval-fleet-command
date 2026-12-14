@@ -116,6 +116,9 @@ extends Resource
 @export var recognition_note := ""
 @export var service_note := ""
 @export var aviation_facility := "auto"  # auto | none | helicopter | stovl | stobar | catobar | airfield
+## Minimum size of the host deck in game aircraft places. A shore runway
+## has no deck-size restriction. Actual free parking is checked separately.
+@export var minimum_deck_capacity := 0
 @export var launch_requirement := "auto"  # auto | helicopter | stovl | stobar | catobar | runway
 @export var vls_cells := 0
 @export var launcher_groups: Dictionary = {}  # weapon id -> physical launch service
@@ -221,6 +224,8 @@ func can_operate(aircraft: PlatformSpec) -> bool:
 	var required := aircraft.flight_requirement()
 	if facility == "airfield":
 		return true
+	if aircraft_capacity < aircraft.minimum_deck_capacity:
+		return false
 	if required == "helicopter":
 		return facility in ["helicopter", "stovl", "stobar", "catobar"]
 	# A ski-jump carrier flies its own ski-jump aircraft and jump jets. A catapult deck can also

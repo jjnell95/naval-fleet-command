@@ -298,6 +298,15 @@ def catalogue():
              default_air_wing={"f14a":4,"e2c":1,"s3a":2,"sh3h":2},
              torpedo_decoy="AN/SLQ-25 Nixie", towed_torpedo_decoy=True, torpedo_decoy_effectiveness=0.3, role="Fleet air defence / aviation command",
              service_note="1990 recognition fit: F-14A+, E-2C, A-6E, S-3A and SH-3H, Sea Sparrow and Phalanx. A custom fleet gets a nine-aircraft default detachment; Carrier Watch fields 28, with a four-aircraft A-6E Harpoon element. Neither is the complete historical air wing: Hornet, Prowler and tanker squadrons are omitted.")
+    platform("sturgeon", "Sturgeon-class submarine", "Sturgeon", "USA", "nuclear submarine", [], {},
+             domain="subsurface", role="Submerged transit and patrol",
+             recognition_note="The 1990 exercise boat has a rounded bow, a short hull and a high sail.",
+             service_note="An unarmed patrol boat available in the period roster.",
+             source_status="PUBLIC class name. Original unarmed model. GAMEPLAY_ESTIMATE for scale and shared patrol rules.",
+             length_m=89.0, max_speed_kn=22.0, cruise_speed_kn=12.0, turn_rate_deg_s=1.2,
+             accel_kn_s=.3, health=110.0, max_depth_m=200.0, patrol_depth_m=85.0, depth_rate_m_s=2.0,
+             has_datalink=False, fire_control_channels=0, decoy_count=0,
+             torpedo_decoy_count=1, torpedo_decoy_effectiveness=.5)
     platform("los_angeles", "Los Angeles-class attack submarine", "SSN Los Angeles", "USA", "nuclear attack submarine",
              ["bqq5"], {"mk48":20}, domain="subsurface", length_m=110.3, displacement_t=6900.0,
              max_speed_kn=30.0, cruise_speed_kn=7.0, health=70.0, signature_factor=.25,

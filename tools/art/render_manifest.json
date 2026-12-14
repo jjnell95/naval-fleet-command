@@ -57,6 +57,12 @@
   "domain": "air",
   "recognition_revision": "2026-10-02"
  },
+ "cw90_sturgeon": {
+  "kind": "platform",
+  "domain": "subsurface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.0462
+ },
  "cw90_victor3": {
   "kind": "platform",
   "domain": "subsurface",
@@ -328,6 +334,11 @@
   "domain": "air",
   "recognition_revision": "2026-10-02"
  },
+ "usaf_hh60w": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "usaf_kc135r": {
   "kind": "platform",
   "domain": "air",
@@ -342,6 +353,26 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-11-29"
+ },
+ "uscg_mh60t": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "uscg_mh65e": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "usmc_ch53k": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "usmc_kc130j": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
  },
  "usn_aew_e2d": {
   "kind": "platform",
@@ -437,6 +468,29 @@
    -0.203296
   ]
  },
+ "usn_ddg_zumwalt": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.9093,
+  "bow_mark": [
+   [
+    3.328877,
+    -0.687733,
+    -0.203161
+   ],
+   [
+    0.131966,
+    0.143557,
+    -0.980804
+   ]
+  ],
+  "ensign": [
+   -1.248372,
+   1.119762,
+   0.159057
+  ]
+ },
  "usn_ea_ea18g": {
   "kind": "platform",
   "domain": "air",
@@ -474,16 +528,131 @@
   "recognition_revision": "2026-12-13",
   "waterline_y": -0.9613
  },
+ "usn_lcs_freedom": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -1.1498,
+  "bow_mark": [
+   [
+    3.392043,
+    -0.853436,
+    -0.332624
+   ],
+   [
+    0.21416,
+    -0.163991,
+    -0.962934
+   ]
+  ],
+  "ensign": [
+   0.929809,
+   1.216789,
+   0.283374
+  ]
+ },
+ "usn_lcs_independence": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -1.1116,
+  "bow_mark": [
+   [
+    3.367966,
+    -0.838056,
+    -0.16597
+   ],
+   [
+    0.112015,
+    -0.082163,
+    -0.990304
+   ]
+  ],
+  "ensign": [
+   0.424108,
+   1.056639,
+   0.276328
+  ]
+ },
  "usn_lha_america": {
   "kind": "platform",
   "domain": "surface",
   "waterline_y": -0.6792
+ },
+ "usn_lhd_wasp": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.8468,
+  "bow_mark": [
+   [
+    3.494306,
+    -0.569653,
+    -0.394983
+   ],
+   [
+    0.220187,
+    -0.085612,
+    -0.971693
+   ]
+  ],
+  "ensign": [
+   1.40672,
+   1.018549,
+   0.681752
+  ]
  },
  "usn_lpd_san_antonio": {
   "kind": "platform",
   "domain": "surface",
   "recognition_revision": "2026-11-29",
   "waterline_y": -0.9356
+ },
+ "usn_lsd_harpers_ferry": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.9429,
+  "bow_mark": [
+   [
+    3.492193,
+    -0.68868,
+    -0.431096
+   ],
+   [
+    0.238871,
+    -0.087763,
+    -0.967077
+   ]
+  ],
+  "ensign": [
+   1.736317,
+   1.097832,
+   0.182302
+  ]
+ },
+ "usn_lsd_whidbey_island": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.9429,
+  "bow_mark": [
+   [
+    3.492193,
+    -0.68868,
+    -0.431096
+   ],
+   [
+    0.238871,
+    -0.087763,
+    -0.967077
+   ]
+  ],
+  "ensign": [
+   1.736317,
+   1.097832,
+   0.182302
+  ]
  },
  "usn_mpa_p8a": {
   "kind": "platform",
@@ -495,6 +664,12 @@
   "domain": "subsurface",
   "recognition_revision": "2026-12-11",
   "waterline_y": 0.2463
+ },
+ "usn_sub_los_angeles": {
+  "kind": "platform",
+  "domain": "subsurface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": 0.0548
  },
  "usn_sub_ohio": {
   "kind": "platform",

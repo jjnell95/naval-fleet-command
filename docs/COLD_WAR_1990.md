@@ -127,3 +127,7 @@ The game models limited passive bearing reports and emitter-library recognition;
 4-degree bearing accuracy, classification time and library coverage are gameplay estimates.
 A probable emitter class is correlated with an explicitly authored recognition brief to infer
 hostility. Radar range alone does not reveal exact class, allegiance, or callsign.
+
+## Sturgeon patrol exercise
+
+The period palette includes an unarmed Sturgeon-class patrol boat (`cw90_sturgeon`). It uses the shared exercise movement rules and an original model. This entry is for authored missions and leaves the three campaign rosters unchanged.

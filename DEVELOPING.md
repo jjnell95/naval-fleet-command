@@ -147,6 +147,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_co
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
+godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --airframes   # project the full aircraft catalogue into both observer sizes
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/air_mission_playtest.gd -- --output-dir=res://work/ci-air-1280   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_priorities_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-priorities-720   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/readout_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-readout
@@ -265,6 +266,8 @@ The script writes only the data pack (`--export-pack`), which needs the Godot 4.
 Design notes that still describe the game: [the CDS screen](docs/2026-09-27-cds-screen.md) and [the command loop](docs/2026-10-01-fleet-command-command-loop.md). The catalogue's source ledgers are listed in [DATA_SOURCES.md](DATA_SOURCES.md).
 
 ## Battle Plans checks
+
+Fleet Builder sets `us_ship_names` for a new recipe. An absent key means numbered identifiers, preserving existing recipes. `scripts/simulation/ship_names.gd` uses an independent seeded draw. Add names in blocks of consecutive hull numbers. Include the step for nonconsecutive numbers or open a separate block after a gap. The editor offers the same list and excludes names taken in any reinforcement branch. The graphical `--fleet-scale-only` test clicks the switch, renames a guide and checks objective and formation links before the save round trip.
 
 `scripts/simulation/battle_plans.gd` builds ordinary workshop documents. The author preview shows both forces. The desk and briefing show only the player’s side. A battle saved from the planner keeps its `battle_plan` recipe, which is how the desk knows to list it on the Battles shelf as well as on My Missions. The editor still supports contested holds (`opposed_by`, `advantage`). A tie banks hold progress until the lead is restored, and being outnumbered resets it. Keep those rules in MissionObjective so the editor, director and save system share one implementation.
 

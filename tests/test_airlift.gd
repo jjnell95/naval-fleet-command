@@ -320,3 +320,56 @@ func test_editor_creates_a_delivery_task_and_retains_named_scopes() -> void:
 	assert_eq(task.text, "Deliver 3 service crates")
 	assert_eq(ScenarioWorkshop.validate(saved), "")
 	editor.free()
+
+
+func test_support_aircraft_carry_one_manifest_across_a_save_and_delivery() -> void:
+	var loads := {"usaf_hh60w": 1, "uscg_mh60t": 1, "uscg_mh65e": 1, "usmc_ch53k": 3, "usmc_kc130j": 3}
+	for id: String in loads:
+		var doc := _doc()
+		doc.units[0].air_wing = [{"platform": id, "count": 1, "callsign": "Lift"}]
+		if id != "usmc_kc130j":
+			doc.units[1].platform = "usn_esb_puller" if id == "usmc_ch53k" else "usns_epf_spearhead"
+		doc.objectives.victory[0].count = loads[id]
+		assert_eq(ScenarioWorkshop.validate(doc), "", id)
+		_start(false, doc)
+		assert_eq(transport.airlift_cargo, loads[id])
+		assert_true(sim.unit_manager.issue_order(origin, Order.airlift(id, dest)), id)
+		SimClock.advance(160.0)
+		assert_true(transport.airborne() and transport.returning, id)
+		var snap := sim.capture_snapshot()
+		assert_eq(sim.restore_snapshot(snap), "", id)
+		_find()
+		assert_eq(transport.airlift_cargo, loads[id])
+		assert_eq(transport.recovery_base, dest)
+		assert_eq(dest.inbound_aircraft, [transport])
+		SimClock.advance(1200.0)
+		assert_eq(transport.home, dest, id)
+		assert_eq(transport.airlift_cargo, 0, id)
+		assert_eq(dest.cargo_received, loads[id], id)
+		assert_eq(dest.service_crates, loads[id], id)
+		assert_true(sim.mission_manager.victory_objectives[0].complete, id)
+		_finish()
+
+
+func test_minimum_deck_size_applies_in_the_workshop_and_to_the_receiving_ship() -> void:
+	var heavy := DataDB.platform("usmc_ch53k")
+	var courier := DataDB.platform("uscg_mh65e")
+	var fixed := DataDB.platform("usmc_kc130j")
+	var base := DataDB.platform("shore_air_station")
+	var large := DataDB.platform("usn_esb_puller")
+	var small := DataDB.platform("usns_epf_spearhead")
+	assert_true(base.can_operate(heavy) and base.can_operate(fixed))
+	assert_true(large.can_operate(heavy) and large.can_operate(courier))
+	assert_true(small.can_operate(courier) and not small.can_operate(heavy))
+	assert_true(not large.can_operate(fixed))
+	var doc := _doc()
+	doc.units[0].erase("airlift_to")
+	doc.units[0].air_wing = [{"platform": heavy.id, "count": 1, "callsign": "Lift"}]
+	doc.units[1].platform = small.id
+	_start(false, doc)
+	assert_true(Airlift.preview(origin, heavy.id, dest, sim.air_mission_manager).reason != "")
+	assert_true(not sim.unit_manager.issue_order(origin, Order.airlift(heavy.id, dest)))
+	assert_true(dest.inbound_aircraft.is_empty())
+	_finish()
+	doc.units[0].platform = small.id
+	assert_true(ScenarioWorkshop.validate(doc).contains("cannot operate"))

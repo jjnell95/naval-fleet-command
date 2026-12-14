@@ -37,21 +37,32 @@ uniform vec3 coast_window = vec3(0.0, 0.0, -1.0);        // x, z of the mask's c
 varying vec3 v_world;
 varying float v_dist;
 
-// Value noise and its analytic gradient: vec3(value, d/dx, d/dy). One lookup of four corners
-// instead of four lookups, which matters at every pixel of the sea.
-vec3 vnoise_d(vec2 p) {
-	vec2 i = floor(p);
-	vec2 f = fract(p);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	vec2 du = 6.0 * f * (1.0 - f);
-	float a = world_hash(i);
-	float b = world_hash(i + vec2(1.0, 0.0));
-	float c = world_hash(i + vec2(0.0, 1.0));
-	float d = world_hash(i + vec2(1.0, 1.0));
-	float k1 = b - a;
-	float k2 = c - a;
-	float k3 = a - b - c + d;
-	return vec3(a + k1 * u.x + k2 * u.y + k3 * u.x * u.y, du * vec2(k1 + k3 * u.y, k2 + k3 * u.x));
+// A wind facet is the sum of three compact bumps on an equilateral grid.
+// Take the slope analytically. Square value noise has a zero slope along
+// every cell boundary, which prints a checkerboard into the reflected sky.
+vec3 surface_bump(vec2 cell, vec2 offset) {
+	float seed = world_hash(cell);
+	vec2 axis = vec2(seed, fract(seed * 4096.0)) - 0.5;
+	axis *= inversesqrt(max(0.00001, dot(axis, axis)));
+	float r = max(0.5 - dot(offset, offset), 0.0);
+	float projection = dot(axis, offset);
+	float r3 = r * r * r;
+	return vec3(r * projection, axis * r - 8.0 * projection * offset) * r3;
+}
+
+vec3 sea_surface(vec2 p) {
+	// Shear the lattice, then choose the nearer of the two diagonal
+	// neighbours. The bump and its slope both vanish at the far edge.
+	const float skew = 0.36602540;
+	const float unskew = 0.21132487;
+	vec2 origin = floor(p + (p.x + p.y) * skew);
+	vec2 d = p - origin + (origin.x + origin.y) * unskew;
+	vec2 next = d.x > d.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+	vec3 v = surface_bump(origin, d);
+	v += surface_bump(origin + next, d - next + unskew);
+	v += surface_bump(origin + vec2(1.0), d - 1.0 + 2.0 * unskew);
+	// Map height to 0..1 and keep an independent slope scale for shading.
+	return vec3(0.5 + 39.0 * v.x, 19.0 * v.yz);
 }
 
 vec2 swell_grad(vec2 p, float t) {
@@ -95,33 +106,40 @@ void fragment() {
 	float amp = 0.024 + 0.060 * s;
 	vec2 wind = world_swell_dir.xy;
 	vec2 side = vec2(-wind.y, wind.x);
-	// Let the short trains bend through the same two wind patches that colour the water.
-	// This breaks up parallel stripes without adding noise samples or moving the hull swell.
-	float broad_patch = world_noise(p * 0.0024 - wind * t * 0.004);
-	float local_patch = world_noise(p * 0.009 - side * t * 0.01);
-	float slick = broad_patch * 0.65 + local_patch * 0.35;
-	vec2 chop_pos = p + wind * (broad_patch - 0.5) * 70.0 + side * (local_patch - 0.5) * 36.0;
-	amp *= mix(0.63, 1.44, slick);
+	// Patches of rough water and streaks of wind deflect the smaller crests.
+	// Their phase must vary too. From an aircraft a field of uninterrupted
+	// sine waves reads as long stationary bars.
+	vec2 along = vec2(dot(p, wind), dot(p, side));
+	vec3 broad = sea_surface(p * 0.0018 - wind * t * 0.003);
+	vec3 gust = sea_surface(along * vec2(0.009, 0.004) - vec2(t * 0.009, 0.0) + broad.yz * 0.4);
+	float broad_patch = broad.x;
+	float slick = broad.x * 0.58 + gust.x * 0.42;
+	vec2 chop_pos = p + wind * (broad.x - 0.5) * 73.0 + side * (gust.x - 0.5) * 30.0;
+	amp *= mix(0.30, 1.21, slick);
 	float crest = 0.0;
-	vec2 g = swell_grad(p, world_swell_time) * (1.0 - smoothstep(1500.0, 5000.0, v_dist)) * (1.0 - smoothstep(6.0, 26.0, footprint));
+	vec2 g = swell_grad(p, t) * (1.0 - smoothstep(1500.0, 5000.0, v_dist)) * (1.0 - smoothstep(6.0, 26.0, footprint));
 	g += wave(chop_pos, t, normalize(wind + side * 0.2), 41.0, amp * 1.5, footprint, crest);
 	g += wave(chop_pos, t * 1.03, normalize(wind + side * 0.9), 23.0, amp * 0.9, footprint, crest);
 	g += wave(chop_pos, t * 0.97, normalize(wind - side * 0.75), 13.7, amp * 0.55, footprint, crest);
 	g += wave(chop_pos, t * 1.05, normalize(wind + side * 2.1), 7.9, amp * 0.3, footprint, crest);
 	g += wave(chop_pos, t * 0.93, normalize(wind - side * 1.6), 4.3, amp * 0.16, footprint, crest);
-	// Three octaves of drifting noise break up the regularity: cat's paws and chop.
-	float chop_fade = 1.0 - smoothstep(0.6, 4.0, footprint);
-	vec3 ridges = vnoise_d(p * 0.075 - wind * t * 0.20);
-	g += ridges.yz * (0.02 + 0.037 * s) * (1.0 - smoothstep(3.0, 18.0, footprint));
-	// Stretch the small ripples along each crest. Reproject their gradients
-	// from the wind frame so a change of wind also turns the highlights.
-	vec2 along = vec2(dot(p, wind), dot(p, side));
-	vec3 chop = vnoise_d(along * vec2(0.34, 0.16) - vec2(t * 0.35, 0.0) + ridges.yz * 0.42);
-	g += (wind * chop.y + side * chop.z * 0.53) * (0.045 + 0.045 * s) * chop_fade;
-	g += vnoise_d(p * 0.94 - wind * t * 0.8 + 11.0).yz * (0.043 + 0.023 * s) * (1.0 - smoothstep(0.08, 0.7, footprint));
+	// The long, broken faces run across the wind. Carry the finer ripples
+	// over them, dropping each scale before a pixel spans half a facet.
+	float chop_fade = 1.0 - smoothstep(0.48, 2.85, footprint);
+	vec3 ridges = sea_surface(along * vec2(0.052, 0.025) - vec2(t * 0.166, 0.0) + gust.yz * 0.5);
+	vec2 slope = (wind * ridges.y + side * ridges.z * 0.57);
+	g += slope * (0.022 + 0.041 * s) * (1.0 - smoothstep(2.8, 13.0, footprint));
+	vec3 chop = sea_surface(p * 0.203 - wind * t * 0.32 + slope * 0.57);
+	g += chop.yz * (0.031 + 0.034 * s) * chop_fade;
+	vec2 ripples = sea_surface(along * vec2(0.71, 0.31) - vec2(t * 0.77, 0.0) + chop.yz * 0.27).yz;
+	g += (wind * ripples.x + side * ripples.y * 0.50) * (0.037 + 0.024 * s) * (1.0 - smoothstep(0.07, 0.77, footprint));
 	// A grazing pixel averages many facets. Keep the broad colour of the wind patches as the
 	// individual wave faces merge, especially in the small observer pane.
-	float facet_detail = 1.0 - 0.69 * smoothstep(2.0, 17.0, footprint);
+	float facet_detail = 1.0 - 0.71 * smoothstep(2.0, 17.0, footprint);
+	// A rougher wind patch raises short, lacy crests on the lit side of the swell.
+	float windward = clamp(dot(g, wind) * -1.4 + 0.50, 0.0, 1.0);
+	float rough = clamp(0.61 + 0.63 * slick + 0.23 * windward, 0.0, 1.42);
+	g *= rough;
 	g *= facet_detail;
 	crest *= facet_detail;
 	vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
@@ -133,7 +151,7 @@ void fragment() {
 	vec3 r = reflect(-view_dir, n);
 	// A steep facet can reflect a neighbouring trough. Folding that ray up into
 	// the sky puts a bright outline on the shaded side of each ripple.
-	float sky_visibility = smoothstep(-0.27, 0.15, r.y);
+	float sky_visibility = smoothstep(-0.18, 0.19, r.y);
 	r.y = max(r.y, 0.0);
 	float overcast = smoothstep(0.2, 0.95, cloud_cover);
 	vec3 sky = mix(sky_horizon, sky_top, smoothstep(0.0, 0.48, r.y) * (1.0 - 0.7 * overcast));
@@ -142,8 +160,8 @@ void fragment() {
 	float amber = 0.12 + 0.22 * pow(max(dot(r, sd), 0.0), 3.0);
 	sky += dawn_light * amber * exp(-r.y * 12.0);
 	float lit = clamp(dot(n, sd) * 0.5 + 0.5, 0.0, 1.0);
-	float peak = crest * 6.5 + (ridges.x - 0.5) * 0.33 * (1.0 - smoothstep(2.0, 14.0, footprint));
-	float face = clamp(lit * 0.51 + 0.017 + peak + (slick - 0.5) * 0.52, 0.04, 1.0);
+	float peak = crest * 3.1 + (ridges.x - 0.5) * 0.30 * (1.0 - smoothstep(2.0, 14.0, footprint));
+	float face = clamp(lit * 0.51 + 0.017 + peak + (slick - 0.5) * 0.53, 0.04, 1.0);
 	vec3 water = mix(deep_color, body_color, face) * (0.27 + 0.73 * daylight);
 	// Light passing through the crest colours its face before it breaks. A
 	// backlit sea picks up this diffuse green on steep faces, even between glints.
@@ -156,10 +174,10 @@ void fragment() {
 	float penumbra = 0.0;
 	if (air_view > 0.0) {
 		vec2 bank = p * 0.00039 - wind * t * 0.002;
-		float cover = world_noise(bank + 0.11 * broad_patch) * 0.72 + broad_patch * 0.28;
+		float cover = sea_surface(bank + 0.10 * broad.yz).x * 0.72 + broad_patch * 0.28;
 		penumbra = smoothstep(0.27, 0.76, cover);
 	}
-	water = mix(water, mix(deep_color, body_color, 0.42 + 0.2 * slick) * (0.27 + 0.73 * daylight), air_view * 0.32);
+	water = mix(water, mix(deep_color, body_color, 0.30 + 0.39 * slick) * (0.27 + 0.73 * daylight), air_view * 0.5);
 	water *= 1.0 - air_view * penumbra * 0.58 * cloud_cover;
 	vec3 reflection = mix(water * 0.83, sky * (0.36 + 0.46 * daylight), sky_visibility);
 	vec3 col = mix(water, reflection, clamp(fresnel * reflect_strength * (1.0 - far * 0.55), 0.0, 1.0));
@@ -178,12 +196,17 @@ void fragment() {
 	// Air entrained on a steepening face is brightest just below the crest.
 	// Use the same ridges and wave trains as the normals so the foam travels
 	// with the waves. Subpixel streaks fade into their average.
-	float breaker = length(g) + peak * 0.93 + (chop.x - 0.5) * chop_fade * 0.21;
-	float cap = smoothstep(0.56 - 0.029 * s, 0.90 - 0.026 * s, breaker);
-	float strips = world_noise(along * vec2(0.19, 0.79) - vec2(t * 0.54, 0.0) + ridges.yz * 0.64);
+	float breaker = length(g) + peak * 0.87 + (chop.x - 0.5) * chop_fade * 0.35 + (windward - 0.5) * 0.08;
+	float cap = smoothstep(0.39 - 0.019 * s, 0.67 - 0.012 * s, breaker);
+	float strips = world_noise(along * vec2(0.32, 0.86) - vec2(t * 0.54, 0.0) + ridges.yz * 0.64 + chop.yz);
+	// Fine cat's paws break up the last smooth metre of a nearby facet.
+	if (footprint < 0.46) {
+		float capillary = (strips - 0.5) * (1.0 - smoothstep(0.05, 0.46, footprint));
+		col *= 1.0 + capillary * (0.11 + 0.053 * s) * rough;
+	}
 	float streaks = mix(0.45, smoothstep(0.31, 0.73, 0.60 * strips + 0.40 * chop.x), chop_fade);
 	float combs = smoothstep(-0.12, 0.12, peak + (slick - 0.5) * 0.21);
-	cap *= smoothstep(1.4, 4.4, s) * (1.0 - far) * (0.12 + 0.88 * streaks) * (0.38 + 0.62 * combs);
+	cap *= smoothstep(1.5, 4.4, s) * (1.0 - far) * (0.06 + 0.94 * streaks) * (0.22 + 0.78 * combs);
 	col = mix(col, foam_color * (0.18 + 0.82 * daylight), cap * 0.78);
 	// Surf where the sea meets the chart's coast.
 	if (coast_window.z > 0.0) {

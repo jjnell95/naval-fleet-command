@@ -36,6 +36,8 @@ import build_transport_planes as transport_planes  # noqa: E402
 import build_airfields as airfields  # noqa: E402
 import build_escorts as escorts  # noqa: E402
 import build_lifeline_ships as lifeline_ships  # noqa: E402
+import build_fleet_hulls as fleet_hulls  # noqa: E402
+import build_rescue_air as rescue_air  # noqa: E402
 import build_lifeline_air as lifeline_air  # noqa: E402
 
 ROOT = HERE.parent.parent
@@ -1272,6 +1274,8 @@ BUILDERS.update(support_ships.BUILDERS)
 BUILDERS.update(transport_planes.BUILDERS)
 BUILDERS.update(lifeline_ships.BUILDERS)
 BUILDERS.update(lifeline_air.BUILDERS)
+BUILDERS.update(rescue_air.BUILDERS)
+BUILDERS.update(fleet_hulls.BUILDERS)
 BUILDERS.update(airfields.BUILDERS)
 BUILDERS.update(escorts.BUILDERS)
 
@@ -1315,7 +1319,7 @@ def build_one(sid, spec, is_weapon):
         entry["domain"] = spec["domain"]
         if sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"
-        elif sid in airfields.BUILDERS or sid in escorts.BUILDERS:
+        elif any(sid in source.BUILDERS for source in (airfields, escorts, rescue_air, fleet_hulls)):
             entry["recognition_revision"] = "2026-12-14"
         elif sid in lifeline_ships.BUILDERS or sid in lifeline_air.BUILDERS:
             entry["recognition_revision"] = "2026-12-13"

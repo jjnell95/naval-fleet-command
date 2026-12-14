@@ -1,5 +1,5 @@
 extends SceneTree
-## Bake light attachments, authored waterlines and bow marking positions.
+## Bake light attachments, waterlines, bow markings and aircraft silhouettes.
 ## After reimporting changed models, run godot --headless --script tools/art/bake_light_points.gd
 ## so first sight of a ship in a browser never has to read back and walk its vertex arrays.
 
@@ -14,7 +14,8 @@ func _initialize() -> void:
 func _bake() -> void:
 	var parent := Node3D.new()
 	root.add_child(parent)
-	var points := measure_all(parent)
+	var silhouettes := {}
+	var points := measure_all(parent, silhouettes)
 	parent.free()
 	if points.is_empty():
 		push_error("No ship or aircraft meshes found. Run the project import first.")
@@ -59,6 +60,22 @@ func _bake() -> void:
 		if surfaces[id].has("ensign"):
 			lines.append('\t"%s": Vector3(%.6f, %.6f, %.6f),' % ([id] + surfaces[id].ensign))
 	lines.append("}")
+	lines.append("## Extreme points of the aircraft for camera framing.")
+	lines.append("const AIRFRAMES := {")
+	for id: String in ids:
+		if not silhouettes.has(id):
+			continue
+		lines.append('	"%s": [' % id)
+		var row := PackedStringArray()
+		for v: Vector3 in silhouettes[id]:
+			row.append("Vector3(%.5f, %.5f, %.5f)" % [v.x, v.y, v.z])
+			if row.size() == 3:
+				lines.append("		" + ", ".join(row) + ",")
+				row.clear()
+		if not row.is_empty():
+			lines.append("		" + ", ".join(row) + ",")
+		lines.append("	],")
+	lines.append("}")
 	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
 	if out == null:
 		push_error("Cannot open %s" % OUTPUT)
@@ -82,7 +99,7 @@ static func surface_data() -> Dictionary:
 	return out
 
 
-static func measure_all(parent: Node3D) -> Dictionary:
+static func measure_all(parent: Node3D, airframes: Variant = null) -> Dictionary:
 	var results := {}
 	var models := WorldModels.new()
 	for spec: PlatformSpec in DataDB.all_platforms():
@@ -90,6 +107,8 @@ static func measure_all(parent: Node3D) -> Dictionary:
 			continue
 		var model: Node3D = models.acquire(spec.id, parent).node
 		results[spec.id] = _measure(model, spec.domain)
+		if spec.domain == "air" and airframes is Dictionary:
+			airframes[spec.id] = _extremes(model)
 		model.free()
 	return results
 
@@ -140,3 +159,60 @@ static func _measure(model: Node3D, domain: String) -> PackedVector3Array:
 				port + Vector3.FORWARD * 0.012, starboard + Vector3.BACK * 0.012,
 				aft + Vector3.LEFT * 0.012])
 	return result
+
+
+## Sample the support function of the airframe. The extra steep angles
+## capture a low tail or a wingtip just off the vertical in a wide pane.
+## Keep only the distinct extrema for the game.
+static func _extremes(model: Node3D) -> Array:
+	var unique := {}
+	var inverse := model.global_transform.affine_inverse()
+	for mi: MeshInstance3D in model.get_meta("model_meshes", []):
+		if mi.mesh == null:
+			continue
+		var to_root := inverse * mi.global_transform
+		for surface in mi.mesh.get_surface_count():
+			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			for p in to_root * verts:
+				unique[p] = true
+	_rotor_sweeps(model, unique)
+	var points := PackedVector3Array(unique.keys())
+	var selected := {}
+	for i in 16:
+		var across := Vector2.from_angle(i * TAU / 16.0)
+		for slope: float in [-9.0, -5.0, -3.0, -1.6, -0.8, -0.37, 0.0, 0.37, 0.8, 1.6, 3.0, 5.0, 9.0]:
+			var normal := Vector3(across.x, slope, across.y)
+			var furthest := -INF
+			var pick := Vector3.ZERO
+			for p in points:
+				var d := normal.dot(p)
+				if d > furthest + 0.00001:
+					furthest = d
+					pick = p
+			selected[pick] = true
+	return selected.keys()
+
+
+## The parked mesh misses the moving blade tips. Bound the disc and the
+## range through which it tilts so the camera never tracks each revolution.
+static func _rotor_sweeps(model: Node3D, unique: Dictionary) -> void:
+	preload("res://scripts/ui/aircraft_pose.gd").prepare(model)
+	for group: String in ["rotors", "tilt_rotors", "propellers"]:
+		for hub: Node3D in model.get_meta(group, []):
+			var rim := Vector3.ZERO
+			var axis := Vector3.UP if group == "rotors" else Vector3.RIGHT
+			var radius := 0.0
+			for part: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
+				var relative := hub.global_transform.affine_inverse() * part.global_transform
+				for i in part.mesh.get_surface_count():
+					var verts: PackedVector3Array = part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+					for v in relative * verts:
+						var dist := v.cross(axis).length_squared()
+						if dist > radius:
+							radius = dist
+							rim = v
+			var local := model.global_transform.affine_inverse() * hub.global_transform
+			for step in (5 if group == "tilt_rotors" else 1):
+				var tilt := Basis(Vector3.BACK, PI * step / 8.0)
+				for sector in 16:
+					unique[local * (tilt * rim.rotated(axis, TAU * sector / 16.0))] = true
