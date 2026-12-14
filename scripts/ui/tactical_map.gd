@@ -99,13 +99,13 @@ const EFFECT_LIFE_S := 2.2
 const NICE_STEPS_NM: Array[float] = [0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 200.0, 500.0, 1000.0]
 
 ## Deep water where no floor layer is drawing (a map outside the tree): the chart's 2000 m band.
-const COL_OCEAN := Color8(12, 34, 98)
+const COL_OCEAN := Color8(8, 30, 67)
 # Flat land for the views without the chart's land shader (the scenario editor and the mission
 # preview): the chart's lowland green, and a darker green coastline.
-const COL_LAND := Color8(32, 76, 35)
+const COL_LAND := Color8(46, 78, 57)
 const COL_COAST := Color8(90, 170, 80)
 ## The chart's own coastline stroke over the shaded land: thin and dark, a hard land/sea edge.
-const COL_COASTLINE := Color8(0, 58, 6, 235)
+const COL_COASTLINE := Color8(14, 40, 39, 235)
 const COL_LAND_LABEL := Color(0.86, 0.92, 0.84, 0.85)
 const COAST_MIN_STEP_PX := 1.2  # coastline detail finer than this is dropped as it is invisible
 const COAST_STROKE_MIN_PX := 3.0  # a landmass smaller than this on screen is filled, not stroked
@@ -163,7 +163,7 @@ var track_manager: TrackManager
 var weapon_manager: WeaponManager
 var threat_manager: ThreatManager
 var aviation_manager: AviationManager
-var simulation: Simulation  # debug overlay only
+var simulation: Simulation  # scenario geography, local weather and debug overlay
 var weapon_ring: WeaponSpec
 var show_weapon_ranges := false
 var weapon_range_role := "all"
@@ -1417,8 +1417,10 @@ func station_handle_at(at: Vector2) -> Dictionary:
 				return {"mode": DragMode.RADIUS, "mission": m}
 			if centre.distance_to(at) <= 9.0 or Rect2(centre + Vector2(-48, -maxf(radius, 8.0) - 23.0), Vector2(96, 24)).has_point(at):
 				return {"mode": DragMode.STATION, "mission": m}
-	for u in _own_units():
-		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive:
+	var units := _own_units()
+	var packed := FleetOverview.members(FleetOverview.own(units, ppn))
+	for u in units:
+		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive and not packed.has(u):
 			if world_to_screen(escort_station_point(u)).distance_to(at) <= 9.0:
 				return {"mode": DragMode.ESCORT, "unit": u}
 	return {}
@@ -1661,8 +1663,14 @@ func _check_double_click(screen_pos: Vector2) -> void:
 	var now := Time.get_ticks_msec()
 	var is_double := now - _last_click_ms <= DOUBLE_CLICK_MS and screen_pos.distance_to(_last_click_pos) <= DRAG_THRESHOLD_PX
 	if is_double:
+		var group := _group_at(screen_pos)
 		var hit := _symbol_at(screen_pos)
-		if hit is Unit:
+		if not group.is_empty():
+			var points := PackedVector2Array()
+			for member: Unit in group:
+				points.append(SubmarineComms.reported_position(member))
+			_fit_points(points)
+		elif hit is Unit:
 			center_on(SubmarineComms.reported_position(hit))
 		elif hit is Track:
 			center_on((hit as Track).position)
@@ -1757,11 +1765,48 @@ func _finish_leg_drag(at: Vector2) -> void:
 		select_units([u])
 
 
+## A badge is a shortcut for selecting one compact group. A contact in
+## the same patch of chart must stay accessible through the symbol chooser.
+func _group_at(screen_pos: Vector2) -> Array:
+	if unit_manager == null or not FleetOverview.active(unit_manager.units.size(), ppn):
+		return []
+	var groups := FleetOverview.own(_own_units(), ppn)
+	var found: Array = []
+	for guide: Unit in groups:
+		var point := world_to_screen(SubmarineComms.reported_position(guide))
+		if FleetOverview.badge_rect(point).has_point(screen_pos):
+			if not found.is_empty() or _track_at(screen_pos) != null:
+				return []
+			found = groups[guide]
+	return found
+
+
+func _select_group(group: Array, additive: bool) -> void:
+	if not additive:
+		select_units(group)
+		return
+	var next := selected.duplicate()
+	var remove := group.all(func(u: Unit) -> bool: return selected.has(u))
+	for member: Unit in group:
+		if remove:
+			next.erase(member)
+		elif not next.has(member):
+			next.append(member)
+	select_units(next)
+
+
 ## Returns false when the click opened a chooser and should not also count as a double-click.
 func _click_select(screen_pos: Vector2, additive: bool, full_radius := false) -> bool:
 	var symbol: RefCounted
 	if interaction_mode == InteractionMode.SELECT:
+		var group := _group_at(screen_pos)
+		if not group.is_empty() and not full_radius:
+			_select_group(group, additive)
+			return true
 		var nearby := _symbols_at_click(screen_pos, full_radius)
+		for member in group:
+			if not nearby.has(member):
+				nearby.append(member)
 		if full_radius and nearby.is_empty():
 			return true  # A Ctrl-click in empty water keeps the hook.
 		if nearby.size() > 1:
@@ -1951,6 +1996,7 @@ func _draw() -> void:
 	if show_range_grid:
 		_draw_range_rings()
 	var t2 := Time.get_ticks_usec()
+	_draw_instruments()
 	_draw_annotations()
 	_draw_objectives()
 	_draw_chart_marks()
@@ -1991,7 +2037,6 @@ func _draw() -> void:
 		if _drag_mode == DragMode.ZOOM:
 			_shadow_text(r.position + Vector2(3.0, -6.0), "ZOOM  %.1f × %.1f NM" % [r.size.x / ppn, r.size.y / ppn], 12)
 	if not overlay_covered:
-		_draw_readout()
 		_draw_key()
 		_draw_air_board()
 		# Routes, track names and layer captions must not overprint the steering card.
@@ -2326,7 +2371,7 @@ func _draw_land() -> void:
 ## What the coast's strokes depend on: the view, the land and the scenario whose charted box
 ## trims them. ChartCoast redraws when it changes.
 func coast_view_key() -> PackedFloat64Array:
-	return PackedFloat64Array([center_nm.x, center_nm.y, ppn, size.x, size.y, Terrain.generation, simulation.get_instance_id() if simulation != null else 0])
+	return PackedFloat64Array([center_nm.x, center_nm.y, ppn, size.x, size.y, Terrain.generation, float(show_terrain), simulation.get_instance_id() if simulation != null else 0])
 
 
 ## The coast is projected about `_coast_origin`; a pan since is a shift of the whole of it.
@@ -2368,7 +2413,9 @@ func draw_coast(ci: CanvasItem) -> void:
 			_coast_screen[l] = lines
 		for line: PackedVector2Array in lines:
 			if line.size() >= 2:
-				ci.draw_polyline(line, COL_COASTLINE, 1.25, true)
+				if ppn >= 2.0 and show_terrain:
+					ci.draw_polyline(line, Color(0.65, 0.83, 0.73, 0.29), 2.5, true)
+				ci.draw_polyline(line, COL_COASTLINE, 1.0, true)
 	ci.draw_set_transform(Vector2.ZERO)
 	Debug.time_add("chart/strokes", Time.get_ticks_usec() - t0)
 
@@ -3162,6 +3209,11 @@ func _place_labels() -> void:
 	var obstacles: Array = []
 	if _radio_layout.has("plate"):
 		obstacles.append(_radio_layout["plate"])
+	if not overlay_covered:
+		if _show_stamp():
+			obstacles.append(ChartInstruments.STAMP)
+		if _instrument_box.has_area():
+			obstacles.append(_instrument_box)
 	_label_queue = _merge_coincident_labels(_label_queue)
 	var count := _label_queue.size() + _chart_captions.size()
 	if _labels.due(_anim, count, obstacles, _chart_captions):
@@ -3232,6 +3284,10 @@ func _draw_labels() -> void:
 		if k >= ChartLabels.OFFSETS.size():
 			var nearest := (l.at as Vector2).clamp(rect.position, rect.end)
 			draw_line(l.at, nearest, Color(COL_READOUT, 0.55), 1.0, true)
+		# A route can run directly beneath its selected ship's number.
+		# Keep it readable without blanking the bracket or the symbol.
+		if l.priority:
+			draw_rect(rect.grow(1.0), Color(0.01, 0.04, 0.10, 0.82 * float(l.alpha)))
 		var at := ChartLabels.baseline(rect, l["ascent"]).round()
 		var col := Color(COL_READOUT, l["alpha"])
 		if l["number"] != "":
@@ -3297,9 +3353,12 @@ func _draw_units() -> void:
 		var wreck: Dictionary = _wrecks[u]
 		MapSymbols.draw_ntds(self, world_to_screen(wreck["pos"]).round(), COL_DESTROYED_OWN, MapSymbols.Frame.FRIENDLY, wreck["domain"], wreck["rotary"])
 	var view := Rect2(Vector2.ZERO, size).grow(64.0)
-	for u in _own_units():
+	var units := _own_units()
+	var groups := FleetOverview.own(units, ppn)
+	var members := FleetOverview.members(groups)
+	for u in units:
 		var sp := world_to_screen(SubmarineComms.reported_position(u))
-		if show_trails and _trails.has(u):
+		if show_trails and _trails.has(u) and (not members.has(u) or groups.has(u)):
 			var arr: PackedVector2Array = _trails[u]
 			for i in arr.size():
 				var dot := world_to_screen(arr[i])
@@ -3307,7 +3366,7 @@ func _draw_units() -> void:
 					_draw_dot(dot, Color(COL_FRIENDLY, 0.1 + 0.4 * float(i + 1) / float(arr.size())))
 		if show_routes:
 			_draw_route(u, sp)
-		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive:
+		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive and not members.has(u):
 			var preview := u == _drag_escort and _drag_moved
 			var station := _mouse if preview else world_to_screen(escort_station_point(u))
 			_draw_chart_dashes(sp, station, Color(COL_ROUTE, 0.3), 1.0, 3.0)
@@ -3317,6 +3376,16 @@ func _draw_units() -> void:
 		if not view.has_point(sp):
 			continue
 		sp = sp.round()
+		if members.has(u):
+			if groups.has(u):
+				var group: Array = groups[u]
+				var hooked := group.any(func(member: Unit) -> bool: return selected.has(member))
+				FleetOverview.draw_badge(self, sp, group.size(), COL_FRIENDLY, _font, hooked)
+				# Reserve the whole badge in the label grid even when no name is shown.
+				_queue_label("u:%d" % u.id, sp, 15.0, track_number_text(u) if hooked else "", u.callsign if hooked else "", 1.0, hooked)
+			_draw_casualty_ticks(u, sp, MapSymbols.RADIUS)
+			_draw_threat_marks(u, sp)
+			continue
 		var extent := _draw_platform(sp, COL_FRIENDLY, MapSymbols.Frame.FRIENDLY, _unit_domain(u), u.spec.can_hover, u.spec.id, SubmarineComms.reported_heading(u))
 		if show_leaders:
 			MapSymbols.draw_leader(self, sp, SubmarineComms.reported_heading(u), MapSymbols.leader_px(SubmarineComms.reported_speed(u), ppn), COL_FRIENDLY, extent)
@@ -3690,31 +3759,53 @@ func _readout_point() -> Vector2:
 	return screen_to_world(size * 0.5)
 
 
-## Bottom-left: "DD-MM N / DDD-MM E", "Depth: 1,014 ft" or "Height: 337 ft", then the scale bar
-## with its length in nmi under it. Always on (the chart's centre when the cursor is elsewhere).
-func _draw_readout() -> void:
-	var x := READOUT_MARGIN
-	var baseline := size.y - READOUT_MARGIN - 2.0
-	if show_scale:
-		var nm := ChartReadout.scale_step_nm(ppn)
-		var px := roundf(nm * ppn)
-		_shadow_text(Vector2(x, baseline), ChartReadout.format_nmi(nm), READOUT_FONT_SIZE)
-		var bar_y := roundf(baseline - READOUT_FONT_SIZE - 3.0) + 0.5
-		for pass_i in 2:
-			var o := Vector2(1.0, 1.0) if pass_i == 0 else Vector2.ZERO
-			var col := COL_READOUT_SHADOW if pass_i == 0 else COL_READOUT
-			draw_line(Vector2(x, bar_y) + o, Vector2(x + px, bar_y) + o, col, 1.0)
-			draw_line(Vector2(x + 0.5, bar_y - 5.0) + o, Vector2(x + 0.5, bar_y) + o, col, 1.0)
-			draw_line(Vector2(x + px - 0.5, bar_y - 5.0) + o, Vector2(x + px - 0.5, bar_y) + o, col, 1.0)
-		baseline = bar_y - 10.0
-	if not show_latlon:
+var _instrument_box := Rect2()
+
+
+func _show_stamp() -> bool:
+	return show_scale and not show_key and simulation != null and ChartInstruments.has_room(size)
+
+
+func _draw_instruments() -> void:
+	_instrument_box = Rect2()
+	if overlay_covered or size.x < 16.0 or size.y < 16.0:
+		return
+	var full := ChartInstruments.has_room(size)
+	var nm := ChartReadout.scale_step_nm(ppn)
+	if show_scale and full:
+		ChartInstruments.rails(self, size, world_to_screen(Vector2.ZERO), nm * ppn)
+	if _show_stamp():
+		ChartInstruments.stamp(self, _readout_font(), simulation.scenario)
+	if not show_scale and not show_latlon:
 		return
 	var w := _readout_point()
-	var line := _depth_readout(w)
-	if line != "":
-		_shadow_text(Vector2(x, baseline), line, READOUT_FONT_SIZE)
+	var position_text := _position_text(w) if show_latlon else ""
+	var depth := _depth_readout(w) if show_latlon else ""
+	var scale_text := ChartReadout.format_nmi(nm) if show_scale else ""
+	var width := 0.0
+	for line: String in [position_text, depth, scale_text]:
+		if line != "":
+			width = maxf(width, _text_width(line, READOUT_FONT_SIZE))
+	var px := roundf(nm * ppn)
+	var x := 24.0 if full else READOUT_MARGIN
+	var baseline := size.y - (24.0 if full else READOUT_MARGIN + 2.0)
+	if full:
+		# Reserve the depth line when crossing a coast so captions don't jump.
+		if show_scale:
+			width = maxf(width, px)
+		var height := (32.0 if show_latlon else 0.0) + (28.0 if show_scale else 0.0)
+		width = maxf(width, 172.0 if show_latlon else 80.0)
+		_instrument_box = Rect2(14.0, size.y - 24.0 - height, ceilf(width) + 20.0, height + 10.0)
+		ChartInstruments.plate(self, _instrument_box)
+	if show_scale:
+		_shadow_text(Vector2(x, baseline), scale_text, READOUT_FONT_SIZE, ChartInstruments.INK)
+		ChartInstruments.scale_bar(self, Vector2(x, baseline - 20), px)
+		baseline -= 28.0
+	if depth != "":
+		_shadow_text(Vector2(x, baseline), depth, READOUT_FONT_SIZE, ChartInstruments.STEP_INK)
 		baseline -= READOUT_LINE_H
-	_shadow_text(Vector2(x, baseline), _position_text(w), READOUT_FONT_SIZE)
+	if show_latlon:
+		_shadow_text(Vector2(x, baseline), position_text, READOUT_FONT_SIZE)
 
 
 ## A world point as the readout gives it: latitude and longitude where the chart has an anchor.
@@ -3964,6 +4055,11 @@ func _draw_hover_card() -> void:
 	for row in _air_board_rows:
 		if (row["rect"] as Rect2).has_point(_mouse):
 			return
+	var group := _group_at(_mouse)
+	if not group.is_empty():
+		_draw_card(PackedStringArray(["%s  ·  %d ships" % [group[0].callsign, group.size()],
+			"Click to select group · Double-click to zoom", "Ctrl-click to choose an individual ship"]), COL_FRIENDLY)
+		return
 	var symbol := _symbol_at(_mouse)
 	if symbol is Unit:
 		var own := own_hover_lines(symbol, SimClock.sim_time)

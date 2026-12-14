@@ -25,7 +25,7 @@ const DECK_COLUMNS := ["AIRFRAME", "SELECTED", "TIME", "STATE", "FUEL"]
 const MISSION_CHOICES := ["Combat air patrol", "Reconnaissance / identification", "ASW search", "Strike"]
 ## How long the hint keeps showing an accepted launch before it goes back to the deck state.
 const ACCEPTED_HINT_S := 120.0
-const RECEIPT_PROMPT := "Choose a quantity, then Launch, Assign mission or Rearm. Closing this window sends no orders."
+const RECEIPT_PROMPT := "Choose Launch, Mission Plan, Rearm or Airlift. Closing this window sends no orders."
 
 var simulation: Simulation
 var _base_picker: OptionButton
@@ -59,6 +59,11 @@ var _summary: Label
 var _back: Button
 var _plan_tabs: TabContainer
 var _rearming := false
+var _airlifting := false
+var _airlift_picker: OptionButton
+var _airlift_destinations: Array[Unit] = []
+var _airlift_destination: Unit
+var _airlift_aircraft: Unit
 var _role_picker: OptionButton
 var _clock_hint: Label
 var _bases: Array[Unit] = []
@@ -214,7 +219,7 @@ func _ready() -> void:
 	var launch_page := VBoxContainer.new()
 	launch_page.name = "LAUNCH"
 	_plan_tabs.add_child(launch_page)
-	var launch_help := _label("Choose a quantity below. Ready aircraft launch in deck order; assign orders after takeoff.", 13, UITheme.INK_DIM)
+	var launch_help := _label("Choose a quantity below. Ready aircraft launch in deck order. Assign orders after takeoff.", 13, UITheme.INK_DIM)
 	launch_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	launch_page.add_child(launch_help)
 	var mission_page := VBoxContainer.new()
@@ -237,8 +242,28 @@ func _ready() -> void:
 	var help := _label("Rearm the marked aircraft without launching them. Standard restores their original loadout.", 13, UITheme.INK_DIM)
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rearm_page.add_child(help)
+	var airlift_page := VBoxContainer.new()
+	airlift_page.name = "AIRLIFT"
+	_plan_tabs.add_child(airlift_page)
+	var delivery_row := HBoxContainer.new()
+	airlift_page.add_child(delivery_row)
+	delivery_row.add_child(_label("DELIVER TO", 12))
+	_airlift_picker = OptionButton.new()
+	_airlift_picker.accessibility_name = "Airlift destination"
+	_airlift_picker.custom_minimum_size = Vector2(210, 28)
+	_airlift_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_airlift_picker.clip_text = true
+	_airlift_picker.fit_to_longest_item = false
+	_airlift_picker.item_selected.connect(func(i: int) -> void:
+		if i >= 0 and i < _airlift_destinations.size():
+			_airlift_destination = _airlift_destinations[i]
+			_refresh_launch())
+	delivery_row.add_child(_airlift_picker)
+	var delivery_help := _label("One transport moves to the receiving base. Each crate cuts one later turnaround by 25%.", 13, UITheme.INK_DIM)
+	delivery_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	airlift_page.add_child(delivery_help)
 	_plan_tabs.tab_changed.connect(func(i: int) -> void:
-		set_mission_kind(_default_mission_kind() if i == 1 else -1, i == 2))
+		set_mission_kind(_default_mission_kind() if i == 1 else -1, i == 2, i == 3))
 	# Mission planning shares the quantity and explicit primary action with a simple launch.
 	var mission_row := HBoxContainer.new()
 	mission_row.add_theme_constant_override("separation", 10)
@@ -653,6 +678,7 @@ func _label(text: String, font_size: int, color := UITheme.INK) -> Label:
 
 
 func open_for(selection: Array) -> void:
+	_airlift_destination = null
 	_role_picker.select(0)
 	_editing_mission = null
 	_cancel_edit.hide()
@@ -720,8 +746,11 @@ func _default_mission_kind() -> int:
 
 
 ## -1 launches with no mission; otherwise an AirMission.Kind. Quantity remains explicit.
-func set_mission_kind(kind: int, rearming := false) -> void:
+func set_mission_kind(kind: int, rearming := false, airlifting := false) -> void:
 	_rearming = rearming
+	_airlifting = airlifting
+	if _airlifting:
+		_prefer_loaded_transport()
 	if _editing_mission != null and kind != _editing_mission.kind:
 		_finish_edit()
 	_mission_kind = kind
@@ -734,7 +763,7 @@ func set_mission_kind(kind: int, rearming := false) -> void:
 			_type_id = suited
 			_count.set_value_no_signal(1)
 	_plan_tabs.set_block_signals(true)
-	_plan_tabs.set_current_tab(2 if _rearming else 0 if kind < 0 else 1)
+	_plan_tabs.set_current_tab(3 if _airlifting else 2 if _rearming else 0 if kind < 0 else 1)
 	_plan_tabs.set_block_signals(false)
 	if kind >= 0:
 		_mission_picker.select(kind)
@@ -797,6 +826,9 @@ func clear_selection() -> void:
 	_destination_aircraft = null
 	_bases.clear()
 	_destinations.clear()
+	_airlift_destinations.clear()
+	_airlift_destination = null
+	_airlift_aircraft = null
 	_deck_rows.clear()
 	_deck_key = ""
 	_station = Vector2.INF
@@ -893,6 +925,8 @@ func _refresh_types() -> void:
 	# With nothing chosen, open on the type with the most airframes ready: the deck's main effort.
 	if not _type_ids.has(_type_id):
 		_type_id = most_ready
+		if _airlifting:
+			_prefer_loaded_transport()
 	_type_picker.disabled = _type_ids.is_empty() or _editing_mission != null
 	_refresh_launch()
 
@@ -929,7 +963,8 @@ static func deck_status(base: Unit) -> String:
 	var extra := roundi(100.0 * (AviationManager.cycle_factor(base) - 1.0))
 	var facility := "FIELD" if base.spec.flight_facility() == "airfield" else "DECK"
 	var delay := "  ·  +%d%% cycle time" % extra if extra > 0 else ""
-	return "%s %d%%%s" % [facility, condition, delay]
+	var crates := "  ·  %s" % Airlift.manifest(base.service_crates) if base.cargo_received > 0 else ""
+	return "%s %d%%%s%s" % [facility, condition, delay, crates]
 
 
 func _refresh_launch() -> void:
@@ -943,8 +978,13 @@ func _refresh_launch() -> void:
 		_launch.disabled = true
 		_count.editable = false
 		_count.max_value = 0
-		_type_detail.text = "No embarked aircraft. Choose another host, or load the Carrier Qualification exercise."
-		_launch.text = "REARM" if _rearming else "LAUNCH"
+		_type_detail.text = (deck_status(_base) + "  ·  " if _base != null else "") + "No embarked aircraft. Choose another host."
+		_launch.text = "DISPATCH" if _airlifting else "REARM" if _rearming else "LAUNCH"
+		_airlift_picker.clear()
+		_airlift_picker.disabled = true
+		_airlift_destinations.clear()
+		_airlift_destination = null
+		_airlift_aircraft = null
 		_launch_hint.text = "No aircraft type selected."
 		_launch.tooltip_text = _launch_hint.text
 		_rebuild_deck([])
@@ -954,7 +994,16 @@ func _refresh_launch() -> void:
 	for wid: String in spec.weapon_loadout:
 		var weapon := DataDB.weapon(wid)
 		reloads.append("%s %d" % [weapon.display_name if weapon != null else wid, int(_base.aviation_stores.get(wid, 0))])
-	_type_detail.text += "\nBASE RELOAD STOCK: %s  /  %d sonobuoys" % [", ".join(reloads) if not reloads.is_empty() else "No weapon reloads required", _base.aviation_buoys]
+	if spec.airlift_capacity > 0:
+		var loaded := 0
+		for plane in _base.stowed_aircraft():
+			if plane.spec == spec:
+				loaded += plane.airlift_cargo
+		_type_detail.text += "\nAIRLIFT  ·  %s on ready aircraft  ·  Cargo is issued once per aircraft." % Airlift.manifest(loaded)
+	elif spec.tanker_offload_s > 0.0 and reloads.is_empty():
+		_type_detail.text += "\nTANKER  ·  %.0f min of receiver fuel per full load" % (spec.tanker_offload_s / 60.0)
+	else:
+		_type_detail.text += "\nBASE RELOAD STOCK: %s  /  %d sonobuoys" % [", ".join(reloads) if not reloads.is_empty() else "No weapon reloads required", _base.aviation_buoys]
 	_type_detail.tooltip_text = _type_detail.text
 	var reason := simulation.aviation_manager.launch_rejection_reason(_base, _type_id)
 	var ready := 0
@@ -962,6 +1011,10 @@ func _refresh_launch() -> void:
 		if a.spec.id == _type_id:
 			ready += 1
 	var spots := maxi(_base.spec.launch_capacity() - _base.launch_spots_busy(), 0)
+	if _airlifting:
+		_refresh_airlift(spec)
+		_rebuild_deck(deck_rows(_base, _type_id))
+		return
 	if _rearming:
 		_refresh_rearm(spec, ready)
 		_rebuild_deck(deck_rows(_base, _type_id))
@@ -988,6 +1041,61 @@ func _refresh_launch() -> void:
 		_launch_hint.text = "Launch %d × %s; airborne about %.0f s after resuming." % [count, spec.short_name, ceilf(AviationManager.launch_eta(spec, _base, count))]
 	_launch.tooltip_text = _launch_hint.text
 	_rebuild_deck(deck_rows(_base, _type_id))
+
+
+func _prefer_loaded_transport() -> void:
+	if _base == null:
+		return
+	var choice := ""
+	for plane in _base.stowed_aircraft():
+		if plane.airlift_cargo <= 0:
+			continue
+		if plane.spec.id == _type_id:
+			return
+		if choice == "":
+			choice = plane.spec.id
+	if choice != "":
+		_type_id = choice
+
+
+func _refresh_airlift(spec: PlatformSpec) -> void:
+	_count.max_value = 1
+	_count.editable = false
+	_count.set_value_no_signal(1)
+	var options: Array[Unit] = []
+	if spec.airlift_capacity > 0:
+		for host in _bases:
+			if host != _base and host.alive and host.spec.can_operate(spec):
+				options.append(host)
+	# Leave the list alone on periodic refresh so that keyboard focus is stable.
+	if options != _airlift_destinations:
+		_airlift_destinations = options
+		_airlift_picker.clear()
+		for host in options:
+			_airlift_picker.add_item(host.callsign)
+	if not options.has(_airlift_destination):
+		_airlift_destination = null
+		for host in options:
+			if host.callsign == _base.airlift_to:
+				_airlift_destination = host
+				break
+		if _airlift_destination == null and not options.is_empty():
+			_airlift_destination = options[0]
+	_airlift_picker.disabled = options.is_empty()
+	if _airlift_destination != null:
+		_airlift_picker.select(options.find(_airlift_destination))
+	_airlift_picker.tooltip_text = _airlift_destination.callsign if _airlift_destination != null else "No compatible destination"
+	var quote := Airlift.preview(_base, _type_id, _airlift_destination, simulation.air_mission_manager)
+	_launch.disabled = quote.reason != ""
+	_airlift_aircraft = quote.aircraft if not _launch.disabled else null
+	_launch.text = "DISPATCH %s" % spec.short_name
+	if _launch.disabled:
+		_launch_hint.text = quote.reason
+	else:
+		_launch_hint.text = "%s  ·  %s  ·  %.0f nm  ·  about %d min to delivery" % [
+			quote.aircraft.callsign, Airlift.manifest(quote.aircraft.airlift_cargo),
+			_base.position.distance_to(_airlift_destination.position), ceili(quote.eta_s / 60.0)]
+	_launch.tooltip_text = _launch_hint.text
 
 
 func _role() -> String:
@@ -1095,12 +1203,16 @@ func _rebuild_deck(rows: Array[Unit]) -> void:
 	for i in _deck_rows.size():
 		var a := _deck_rows[i]
 		var ready := a.ready_to_launch()
+		if _airlifting:
+			selected[i] = a == _airlift_aircraft
 		_selection_labels[i].text = "NEXT" if selected[i] else "—"
 		_selection_labels[i].add_theme_color_override("font_color", UITheme.INK_GREEN if selected[i] else UITheme.INK_DIM)
 		var base_cell := DECK_COLUMNS.size() * (i + 1)
 		if ready:
 			spot += 1
 		var time_s := ceilf(AviationManager.launch_eta(a.spec, _base, spot) if ready else a.state_timer_s)
+		if ready and _airlifting:
+			time_s = ceilf(AviationManager.launch_eta(a.spec, _base)) if selected[i] else 0.0
 		if ready and _rearming:
 			time_s = SortieFit.duration(a, _base) if selected[i] and not _launch.disabled else 0.0
 		(_deck.get_child(base_cell + 2) as Label).text = "%02d:%02d" % [int(time_s) / 60, int(time_s) % 60] if time_s > 0.0 else "--:--"
@@ -1108,7 +1220,9 @@ func _rebuild_deck(rows: Array[Unit]) -> void:
 		state.text = status_text(a)
 		if ready and (_rearming or a.sortie_role != "standard"):
 			state.text = str(SortieFit.ROLES.get(a.sortie_role, "Standard")).to_upper()
-		state.tooltip_text = "%s · %s" % [status_text(a), SortieFit.ROLES.get(a.sortie_role, "Standard")]
+		if ready and _airlifting and a.spec.airlift_capacity > 0:
+			state.text = "LOADED" if a.airlift_cargo > 0 else "EMPTY"
+		state.tooltip_text = Airlift.manifest(a.airlift_cargo) if _airlifting else "%s · %s" % [status_text(a), SortieFit.ROLES.get(a.sortie_role, "Standard")]
 		state.mouse_filter = Control.MOUSE_FILTER_PASS
 		state.add_theme_color_override("font_color", UITheme.INK_GREEN if ready else UITheme.INK_AMBER if a.returning else UITheme.INK)
 		(_deck.get_child(base_cell + 4) as Label).text = "%d%%" % int(a.fuel_fraction() * 100.0)
@@ -1126,6 +1240,10 @@ func _position_text(p: Vector2) -> String:
 
 func _launch_selected() -> void:
 	if _base == null or _type_id == "" or _launch.disabled or int(_count.value) <= 0:
+		return
+	if _airlifting:
+		order_requested.emit(_base, Order.airlift(_type_id, _airlift_destination))
+		refresh()
 		return
 	if _rearming:
 		var prepare := Order.prepare_aircraft(_type_id, int(_count.value), _role())
@@ -1164,6 +1282,8 @@ static func status_text(a: Unit) -> String:
 		Unit.FlightState.TURNAROUND: return "REFUEL / REARM"
 		Unit.FlightState.RESERVE: return "RESERVE %.0f MIN" % ceilf(a.state_timer_s / 60.0)
 	if a.returning:
+		if a.airlift_target_id >= 0 and a.recovery_base != null and not AviationManager.in_marshal(a):
+			return "AIRLIFT" if a.recovery_base.id == a.airlift_target_id else "DIVERTING"
 		return "WAITING TO LAND" if AviationManager.in_marshal(a) else "RETURNING"
 	if a.tanking_on != null:
 		return "TANKING"
@@ -1192,7 +1312,7 @@ func restore_flight_history(saved: Variant) -> void:
 			continue
 		if not row.get("aircraft_id") is int or not row.get("sortie") is int:
 			continue
-		if row.get("event") in ["Departure", "Relief requested", "Return", "Landing"]:
+		if row.get("event") in ["Departure", "Relief requested", "Return", "Landing", "Airlift", "Diversion", "Delivered"]:
 			flight_history.append(row.duplicate())
 
 
@@ -1410,7 +1530,7 @@ func show_receipt(message: String, accepted: bool) -> void:
 
 
 func _launch_key() -> String:
-	return "%d|%s|%s" % [_base.id if _base != null else -1, _type_id, "rearm" if _rearming else "launch"]
+	return "%d|%s|%s" % [_base.id if _base != null else -1, _type_id, "airlift" if _airlifting else "rearm" if _rearming else "launch"]
 
 
 func _refresh_anchors() -> void:

@@ -23,6 +23,8 @@ const PLANS := {
 	"pacific_02_taiwan_strait": ["forward_cap", "strike_group"],
 	"gulf_01_hormuz": ["close_convoy", "sweep_ahead"],
 	"med_01_tartus": ["direct_transit", "screen_first"],
+	"lifeline_01_marianas": ["heavy_pair", "mixed_lift"],
+	"lifeline_02_crossdeck": ["two_decks", "single_deck"],
 }
 ## A trial that has not ended by the operation's own watch or deadline, plus a margin, stops there.
 ## Carrier Watch also needs an aircraft recovered after a sortie, and a CAP kept up with reliefs
@@ -31,6 +33,7 @@ const CAP_S := {
 	"cold_war_01_convoy": 10860.0, "cold_war_02_barrier": 21660.0, "cold_war_03_carrier": 9000.0,
 	"aegis_bastion": 14460.0, "pacific_02_taiwan_strait": 18060.0, "gulf_01_hormuz": 36060.0,
 	"med_01_tartus": 30000.0,
+	"lifeline_01_marianas": 3660.0, "lifeline_02_crossdeck": 3360.0,
 }
 ## How often the standing rules are applied, in sim seconds.
 const STEP_S := 5.0
@@ -64,6 +67,13 @@ const DORIA := "ITS Andrea Doria (D 553)"
 const PROVENCE := "FS Provence (D 652)"
 const SUFFREN := "FS Suffren (S 635)"
 const AKROTIRI := "RAF Akrotiri"
+
+const ANDERSEN := "Andersen Air Force Base"
+const SAIPAN := "Saipan International Airport"
+const PULLER := "USS Lewis B. Puller"
+const SPEARHEAD := "USNS Spearhead"
+const CLARK := "USNS Lewis and Clark"
+const MILK := "USNS Harvey Milk"
 
 var sim: Simulation
 var clock: Node
@@ -126,6 +136,8 @@ func run(tree: SceneTree) -> int:
 		"variants": sim.director.variant, "fired": sim.director.fired, "skipped": sim.director.skipped,
 		"losses": _losses(), "notes": _notes,
 	}
+	if a.has("pace"):
+		out["pace"] = snappedf(float(a["pace"]), 0.1)
 	print("[plan] " + JSON.stringify(out))
 	return 0
 
@@ -134,6 +146,21 @@ func run(tree: SceneTree) -> int:
 
 func _open() -> void:
 	match "%s/%s" % [scenario, plan]:
+		"lifeline_01_marianas/heavy_pair", "lifeline_01_marianas/mixed_lift":
+			_start_relay("USS Ohio", 19 if plan == "heavy_pair" else 15)
+			if plan == "heavy_pair":
+				_deliver(ANDERSEN, "usaf_c5m", SAIPAN)
+				_deliver(ANDERSEN, "usaf_c17a", SAIPAN)
+			else:
+				for id: String in ["usaf_c17a", "usaf_c130j30", "usn_c40a"]:
+					_deliver(ANDERSEN, id, SAIPAN)
+				_deliver("USS Blue Ridge", "usn_cmv22b", "USNS John Lewis")
+		"lifeline_02_crossdeck/two_decks", "lifeline_02_crossdeck/single_deck":
+			_start_relay("USS Seawolf", 21 if plan == "two_decks" else 16)
+			_deliver(PULLER, "usn_cmv22b", SPEARHEAD)
+			_deliver(CLARK if plan == "two_decks" else PULLER, "usn_cmv22b", MILK)
+			_order(_u(SPEARHEAD), Order.move(_box("roads")))
+			_order(_u(SPEARHEAD), Order.set_speed(24.0 if plan == "two_decks" else 18.0))
 		"cold_war_01_convoy/close_escort":
 			# Both frigates tight on the cargo ship, the Seahawk looking down the route.
 			var cargo := _u(CONVOY_CARGO)
@@ -244,7 +271,25 @@ func _open() -> void:
 			_order(_u(MISTRAL), Order.set_speed(0.0))
 
 
+func _start_relay(boat: String, speed: float) -> void:
+	_order(_u(boat), Order.move(_box("relay")))
+	_order(_u(boat), Order.set_speed(speed))
+	_follow_box("relay", [boat])
+
+
+func _deliver(base: String, type: String, destination: String) -> void:
+	var order := Order.airlift(type, _u(destination))
+	if _order(_u(base), order):
+		_note(order.receipt)
+
+
 func _step() -> void:
+	if scenario == "lifeline_01_marianas":
+		_follow_box("relay", ["USS Ohio"])
+		return
+	if scenario == "lifeline_02_crossdeck":
+		_follow_box("relay", ["USS Seawolf"])
+		return
 	var now: float = clock.sim_time
 	match "%s/%s" % [scenario, plan]:
 		"cold_war_01_convoy/close_escort":
