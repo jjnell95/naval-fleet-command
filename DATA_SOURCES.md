@@ -22,6 +22,12 @@ Woods Hole Oceanographic Institution records the [1997 delivery of R/V Atlantis]
 
 See the [1990 ledger](docs/COLD_WAR_1990.md#rescue-ships) for Pigeon and Mystic.
 
+## Passenger aircraft
+
+The [Air Force](https://www.af.mil/About-Us/Fact-Sheets/Display/article/104570/c-37ab) and [Navy](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2159292/c-37a-gulfstream-v-and-cnc-37b-gulfstream-550) describe the C-37A Gulfstream V and C-37B Gulfstream 550 as passenger transports. The modern editor represents an Air Force A and Navy B. Using these transports as small evacuation shuttles is a game scenario. Both models are unarmed. See the [1990 aircraft ledger](docs/COLD_WAR_1990.md#relief-aircraft) for the Air Force C-9A and Navy C-9B.
+
+Flight group sizes, crate counts, timing and performance are game estimates. The F7 flight strip uses the same values as Air Operations.
+
 ## Relief aviation
 
 The [109th Airlift Wing](https://www.nationalguard.mil/News/Article/3194806/new-york-air-guards-109th-airlift-wing-tests-new-lc-130-engine) describes the LC-130H's skis and eight-blade propellers. The ski model uses ordinary runways in the game. The [Coast Guard fleet page](https://dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Air-Programs/MRS-HC-144-C27J) and its [hurricane relief account](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Newsroom/Latest-Acquisition-News/Article/1650489/c-27j-spartans-assist-hurricane-relief-efforts) use C-27J Spartan. The HC-27J designation also appears in a [2023 prototype announcement](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Newsroom/Latest-Acquisition-News/Article/3517440/first-missionized-coast-guard-hc-27j-completes-inaugural-flight). The editor offers one unarmed C-27J transport.

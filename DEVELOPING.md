@@ -256,6 +256,10 @@ Replacing the engine runtime itself is a full export and needs the 4.7.2 web exp
 
 ## Rescue flights
 
+Set `awaiting_evacuation` on the departure airfield. The optional `evacuate_to` names a different friendly airfield and gives F3 a preferred destination. The computer uses only explicit routes and reserves transports for waiting passengers before assigning cargo. Automatic dispatches are crew orders. A `people_evacuated` objective takes a positive whole `count` and either departure `callsigns` or a `faction`. A gated task starts counting at unlock.
+
+Each `evacuation_seats` value is a game estimate for one group. A booking reserves seats and parking. Takeoff removes the group from the waiting list. Landing back at the origin restores the queue. Any other compatible friendly field credits the origin, including on diversion. Neither landing transfers crates or credits a sea rescue. Save coverage and the F3 playtest live in `test_air_evacuation.gd` and the `--evacuation-only` mode of `tools/air_mission_playtest.gd`.
+
 Set `awaiting_rescue` on the surface ship. A base's optional `rescue_from` is the ship callsign to offer first in F3 and to dispatch to when the computer commands that side. A `people_rescued` objective takes a whole `count` and either a `faction` or source ship `callsigns`. Score the landing once against the source ship even if the aircraft diverts. The editor checks that the people are there. The eight `rescue_seats` values are gameplay estimates.
 
 Use `--rescue-only --capture` after the `--` in the Air Operations playtest to start **After the Squall**, launch a Jayhawk from Bertholf, follow the pickup on the chart, save and reload the **Hoist** view, then verify the landing in flight history. The full save continuation check also reloads the exercise after the late arrival.

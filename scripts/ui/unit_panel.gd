@@ -91,7 +91,7 @@ func _finder() -> HBoxContainer:
 	_scope.name = "FleetScope"
 	for title: String in FleetRoster.SCOPES:
 		_scope.add_item(title)
-	_scope.tooltip_text = "Narrow the list. Rescue includes ships awaiting help and aircraft assigned to pickups."
+	_scope.tooltip_text = "Narrow the list. Rescue includes waiting people on ships and at airfields, and their flights."
 	_scope.item_selected.connect(roster.set_scope)
 	heading.add_child(_scope)
 	var count := Label.new()
@@ -406,6 +406,11 @@ func _refresh() -> void:
 			var water := Acoustics.column_summary(u)
 			if water != "":
 				lines.append(_kv("WATER", water))
+		if u.awaiting_evacuation > 0 or u.people_evacuated > 0:
+			lines.append(_kv("EVACUATION", "%d waiting  ·  %d safe" % [u.awaiting_evacuation, u.people_evacuated]))
+		if u.evacuation_party > 0:
+			var booked := "BOOKED" if u.people_aboard == 0 else "ABOARD"
+			lines.append(_kv(booked, RescueFlight.passengers(u.evacuation_party)))
 		if u.awaiting_rescue > 0 or u.people_rescued > 0:
 			lines.append(_kv("RESCUE", "%d waiting  ·  %d landed safely" % [u.awaiting_rescue, u.people_rescued]))
 		if u.rescue_ship != null:

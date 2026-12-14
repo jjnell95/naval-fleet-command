@@ -33,5 +33,6 @@ acoustic_signature = 0.0
 launch_requirement = "runway"
 source_status = "PUBLIC type name and service role. Original unarmed model. GAMEPLAY_ESTIMATE for movement, timing, capacity and deck limits."
 length_m = 30.0
+evacuation_seats = 18
 airlift_capacity = 3
 recognition_note = "Four four-bladed propellers sit under a high wing. Look for the short cabin and raised loading ramp."
