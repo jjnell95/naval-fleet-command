@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Pacific Lifeline campaign, December 2026
+
+- **Marianas Relay** pairs the Guam–Saipan air bridge with a patrol by USS Ohio. **Crossdeck at Dusk** sends Ospreys to two moving decks while USS Seawolf checks in at sea. Both exercises are original and unarmed.
+- The computer runs the other lane. Race control moves the submarine checkpoint once per exercise. Pace takes the place of attrition in these debriefs.
+- Accepted airlift orders now earn command credit. A refused dispatch leaves the order count unchanged. Radio reports distinguish airfields from ships.
+- With Carry losses on, Ohio and Blue Ridge can return in the second operation. Both are optional there.
+
 ## Airlift, December 2026
 
 - Use **Air Operations → Airlift** to send one loaded transport to a friendly field or flight deck. See the load, time estimate, delivery and any diversion in the air board.

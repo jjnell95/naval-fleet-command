@@ -278,7 +278,8 @@ func _ready() -> void:
 	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, base: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			_air_operations.record_flight(a, "Landing", base.callsign)
-			radio.flash("Recovered aboard %s" % base.callsign, "info", a))
+			var report := "Landed at %s" if base.spec.flight_facility() == "airfield" else "Recovered aboard %s"
+			radio.flash(report % base.callsign, "info", a))
 	simulation.aviation_manager.cargo_delivered.connect(func(a: Unit, base: Unit, crates: int) -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s received %s" % [base.callsign, Airlift.manifest(crates)]

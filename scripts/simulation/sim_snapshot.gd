@@ -56,7 +56,7 @@ const MANAGER_FIELDS := {
 	"AviationManager": ["_accum", "_next_buoy_id"],
 	"AirMissionManager": ["now_s", "_next_id", "_accum"],
 	"GroupAttackManager": ["now_s", "_next_id", "_accum"],
-	"MissionManager": ["result", "tasking_updates", "orders_given", "civilian_incidents", "own_fire_hits", "rounds_spent", "screen_s", "screen_short_s", "screen_last_s"],
+	"MissionManager": ["result", "tasking_updates", "orders_given", "civilian_incidents", "own_fire_hits", "rounds_spent", "screen_s", "screen_short_s", "screen_last_s", "pace_points"],
 	"OperationDirector": ["events", "fired", "skipped", "variant"],
 	"AIController": ["enabled", "_bb", "_plan_checked"],
 }
@@ -80,7 +80,7 @@ const MANAGER_TRANSIENT := {
 	"GroupAttackManager": ["unit_manager", "track_manager", "weapon_manager", "groups"],
 	# The objectives and the briefing are rebuilt from the scenario and the fired events' updates;
 	# their progress is saved under "objectives".
-	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "situation", "victory_objectives", "loss_objectives", "victory_mode", "neutral_factions"],
+	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "situation", "victory_objectives", "loss_objectives", "victory_mode", "neutral_factions", "pace_par_s"],
 	# The side and the chart come from the scenario; the stream is saved as [seed, state] under
 	# "rng"; the triggers are rebuilt from the saved events and their progress saved under "objectives".
 	"OperationDirector": ["unit_manager", "track_manager", "mission_manager", "player_faction", "anchor", "rng", "_conditions", "_vetoes"],

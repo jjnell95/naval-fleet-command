@@ -51,6 +51,16 @@ static func briefing_problem(sc: Dictionary) -> String:
 			var why := MissionObjective.problem(condition)
 			if why != "":
 				return "Invalid %s task. %s" % [key, why]
+	if sc.has("pace_par_s"):
+		var par: Variant = sc["pace_par_s"]
+		if typeof(par) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(par)) or float(par) <= 0:
+			return "pace_par_s needs a positive number of seconds"
+		var losses: Array[MissionObjective] = []
+		for condition: Dictionary in objectives.get("loss", []):
+			losses.append(MissionObjective.from_dict(condition))
+		var limit := MissionManager.time_limit(losses)
+		if not is_finite(limit) or float(par) >= limit:
+			return "pace_par_s must precede a fixed time limit"
 	return ""
 
 

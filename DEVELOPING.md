@@ -40,7 +40,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the eleven missions (JSON); data/campaigns.json orders the operations into campaigns
+data/scenarios/         the thirteen missions (JSON); data/campaigns.json orders the operations into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -163,8 +163,8 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 Slower checks that CI does not run:
 
 ```sh
-python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all eleven missions to 6,000 s, AI on both sides
-python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # seven operations until a result, two seeds
+python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all thirteen missions to 6,000 s, AI on both sides
+python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # nine operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
@@ -187,6 +187,10 @@ python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if
 `--check` is the test that `data/` is exactly what the builders write, and CI runs it first. Run it before committing any change under `data/` or `tools/scenarios/`. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
+
+### Timed exercises
+
+`build_pacific_lifeline.py` writes the two relief exercises. Each has a `pace_par_s` strictly before its unconditional time limit under `objectives.loss`. A win at or before par earns full pace credit. A later win earns the fraction of the interval between par and deadline still remaining. A defeat earns none. Both exercises use the same order, cargo and deck checks as an editor mission.
 
 ### Airlift in authored missions
 

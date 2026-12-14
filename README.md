@@ -168,7 +168,7 @@ Choose **Chart Replay** in the report to see the positions and reports available
 
 ## Missions
 
-Eleven missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
+Thirteen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -176,6 +176,8 @@ Eleven missions ship. Choose **Operations** for the two eras, **Training** for g
 | Operations | Taiwan Strait: The Picket Line | 2027 | Western Pacific | Advanced |
 | Operations | Strait of Hormuz: Tanker Transit | 2027 | Persian Gulf | Advanced |
 | Operations | Eastern Mediterranean: The Tartus Line | 2027 | Mediterranean | Advanced |
+| Operations | Marianas Relay | 2027 | Mariana Islands | Introductory |
+| Operations | Crossdeck at Dusk | 2027 | Mariana Islands | Intermediate |
 | Operations | Northern Convoy | 1990 | North Sea | Introductory |
 | Operations | The Iceland-Faroe Barrier | 1990 | North Atlantic | Intermediate |
 | Operations | Norwegian Sea: Carrier Watch | 1990 | Norwegian Sea | Advanced |
@@ -184,11 +186,13 @@ Eleven missions ship. Choose **Operations** for the two eras, **Training** for g
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
 
-The **Campaigns** shelf takes the seven operations in order as two campaigns, **Northern Flank, September 1990** and **Four Crises, 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Each operation starts fresh by default. Turn on **Carry losses** on the Campaigns shelf to keep lost ships out of later operations and retain hull or system condition at 50% or below. This applies only when the same named ship returns in the same campaign. Spruance returns in Carrier Watch and Jack H. Lucas returns in Taiwan Strait. The roster appears in the briefing. Aircraft, stocks and orders start fresh.
+The **Campaigns** shelf takes the nine operations in order as three campaigns, **Northern Flank, September 1990**, **Four Crises, 2027** and **Pacific Lifeline, September 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Each operation starts fresh by default. Turn on **Carry losses** on the Campaigns shelf to keep lost ships out of later operations and retain hull or system condition at 50% or below. This applies only when the same named ship returns in the same campaign. Spruance returns in Carrier Watch, Jack H. Lucas in Taiwan Strait, and Ohio and Blue Ridge in Crossdeck at Dusk. The roster appears in the briefing. Aircraft, stocks and orders start fresh.
 
 The most recent qualifying campaign victory sets the returning force. A loss or a win under 60% leaves it alone. Replay a step with carryover on to replace its result for returning ships. The log still keeps your best score. The Northern Flank shortcut uses your campaign setting. The Operations shelf always starts fresh and can unlock later steps without changing the returning force. A saved engagement and its restart keep the roster you accepted.
 
-Every mission ends with a **mission effectiveness** from 0 to 100%: the task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. Aircraft losses cost twice their usual platform value in the **Force** term, which stays between 0 and 20. Only new damage counts against a returning ship. The commander's log keeps each mission's best result.
+**Pacific Lifeline** is a pair of unarmed timed exercises. Open **F3 → Airlift** to send loaded transports. Plot the submarine to the named circle and watch for a revised gate. The other team sails and flies its own course. Its finish can end the exercise before the time limit. Both missions award up to 20 points for **Pace** in place of enemy losses. Finish by the time in the operation plan for full points. Credit then falls steadily to zero at the deadline.
+
+Every mission ends with a **mission effectiveness** from 0 to 100%. In a combat operation the task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. Aircraft losses cost twice their usual platform value in the **Force** term, which stays between 0 and 20. Only new damage counts against a returning ship. The commander's log keeps each mission's best result.
 
 ### Create a battle
 
