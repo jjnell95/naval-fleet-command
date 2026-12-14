@@ -216,7 +216,9 @@ Arrival times assume ordered speed, so allow time for acceleration, turns and th
 
 ### Build a custom fleet
 
-Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**, then choose **Fleet Builder**. Both sides share a budget of **300 authored units**, including reinforcements. Carriers count toward their side’s surface total. Aircraft embarked through a ship’s air wing use its hangar capacity and can take the live fleet above 300.
+Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**, then choose **Fleet Builder**. Choose **Set fleet size** for 14, 100, 300 or 1,000 hulls, then adjust either side. Both sides share **1,000 authored units**, including reinforcements. Each can have up to ten carriers within the surface total and up to 48 submarines. Embarked aircraft use the host’s hangar capacity. A thousand hulls can put several thousand units into play. At this size the clock may run below the requested speed, especially on a busy watch or in a browser.
+
+When one side has more than 48 surface ships the builder divides them into independent groups of up to ten. The chart expands to include the outer stations. On a crowded chart, a stack marked **×10** stands for ten nearby ships. Click the stack to select its group, Shift-click to add or remove a group, double-click to zoom in, or Ctrl-click to pick an individual ship. **Fleet Operations** (**J**) lists each group and independent boat. The chart shows ships individually again when you zoom in or a group spreads out.
 
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
 

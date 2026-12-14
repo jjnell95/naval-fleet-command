@@ -1417,8 +1417,10 @@ func station_handle_at(at: Vector2) -> Dictionary:
 				return {"mode": DragMode.RADIUS, "mission": m}
 			if centre.distance_to(at) <= 9.0 or Rect2(centre + Vector2(-48, -maxf(radius, 8.0) - 23.0), Vector2(96, 24)).has_point(at):
 				return {"mode": DragMode.STATION, "mission": m}
-	for u in _own_units():
-		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive:
+	var units := _own_units()
+	var packed := FleetOverview.members(FleetOverview.own(units, ppn))
+	for u in units:
+		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive and not packed.has(u):
 			if world_to_screen(escort_station_point(u)).distance_to(at) <= 9.0:
 				return {"mode": DragMode.ESCORT, "unit": u}
 	return {}
@@ -1661,8 +1663,14 @@ func _check_double_click(screen_pos: Vector2) -> void:
 	var now := Time.get_ticks_msec()
 	var is_double := now - _last_click_ms <= DOUBLE_CLICK_MS and screen_pos.distance_to(_last_click_pos) <= DRAG_THRESHOLD_PX
 	if is_double:
+		var group := _group_at(screen_pos)
 		var hit := _symbol_at(screen_pos)
-		if hit is Unit:
+		if not group.is_empty():
+			var points := PackedVector2Array()
+			for member: Unit in group:
+				points.append(SubmarineComms.reported_position(member))
+			_fit_points(points)
+		elif hit is Unit:
 			center_on(SubmarineComms.reported_position(hit))
 		elif hit is Track:
 			center_on((hit as Track).position)
@@ -1757,11 +1765,48 @@ func _finish_leg_drag(at: Vector2) -> void:
 		select_units([u])
 
 
+## A badge is a shortcut for selecting one compact group. A contact in
+## the same patch of chart must stay accessible through the symbol chooser.
+func _group_at(screen_pos: Vector2) -> Array:
+	if unit_manager == null or not FleetOverview.active(unit_manager.units.size(), ppn):
+		return []
+	var groups := FleetOverview.own(_own_units(), ppn)
+	var found: Array = []
+	for guide: Unit in groups:
+		var point := world_to_screen(SubmarineComms.reported_position(guide))
+		if FleetOverview.badge_rect(point).has_point(screen_pos):
+			if not found.is_empty() or _track_at(screen_pos) != null:
+				return []
+			found = groups[guide]
+	return found
+
+
+func _select_group(group: Array, additive: bool) -> void:
+	if not additive:
+		select_units(group)
+		return
+	var next := selected.duplicate()
+	var remove := group.all(func(u: Unit) -> bool: return selected.has(u))
+	for member: Unit in group:
+		if remove:
+			next.erase(member)
+		elif not next.has(member):
+			next.append(member)
+	select_units(next)
+
+
 ## Returns false when the click opened a chooser and should not also count as a double-click.
 func _click_select(screen_pos: Vector2, additive: bool, full_radius := false) -> bool:
 	var symbol: RefCounted
 	if interaction_mode == InteractionMode.SELECT:
+		var group := _group_at(screen_pos)
+		if not group.is_empty() and not full_radius:
+			_select_group(group, additive)
+			return true
 		var nearby := _symbols_at_click(screen_pos, full_radius)
+		for member in group:
+			if not nearby.has(member):
+				nearby.append(member)
 		if full_radius and nearby.is_empty():
 			return true  # A Ctrl-click in empty water keeps the hook.
 		if nearby.size() > 1:
@@ -3297,9 +3342,12 @@ func _draw_units() -> void:
 		var wreck: Dictionary = _wrecks[u]
 		MapSymbols.draw_ntds(self, world_to_screen(wreck["pos"]).round(), COL_DESTROYED_OWN, MapSymbols.Frame.FRIENDLY, wreck["domain"], wreck["rotary"])
 	var view := Rect2(Vector2.ZERO, size).grow(64.0)
-	for u in _own_units():
+	var units := _own_units()
+	var groups := FleetOverview.own(units, ppn)
+	var members := FleetOverview.members(groups)
+	for u in units:
 		var sp := world_to_screen(SubmarineComms.reported_position(u))
-		if show_trails and _trails.has(u):
+		if show_trails and _trails.has(u) and (not members.has(u) or groups.has(u)):
 			var arr: PackedVector2Array = _trails[u]
 			for i in arr.size():
 				var dot := world_to_screen(arr[i])
@@ -3307,7 +3355,7 @@ func _draw_units() -> void:
 					_draw_dot(dot, Color(COL_FRIENDLY, 0.1 + 0.4 * float(i + 1) / float(arr.size())))
 		if show_routes:
 			_draw_route(u, sp)
-		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive:
+		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive and not members.has(u):
 			var preview := u == _drag_escort and _drag_moved
 			var station := _mouse if preview else world_to_screen(escort_station_point(u))
 			_draw_chart_dashes(sp, station, Color(COL_ROUTE, 0.3), 1.0, 3.0)
@@ -3317,6 +3365,16 @@ func _draw_units() -> void:
 		if not view.has_point(sp):
 			continue
 		sp = sp.round()
+		if members.has(u):
+			if groups.has(u):
+				var group: Array = groups[u]
+				var hooked := group.any(func(member: Unit) -> bool: return selected.has(member))
+				FleetOverview.draw_badge(self, sp, group.size(), COL_FRIENDLY, _font, hooked)
+				# Reserve the whole badge in the label grid even when no name is shown.
+				_queue_label("u:%d" % u.id, sp, 15.0, track_number_text(u) if hooked else "", u.callsign if hooked else "", 1.0, hooked)
+			_draw_casualty_ticks(u, sp, MapSymbols.RADIUS)
+			_draw_threat_marks(u, sp)
+			continue
 		var extent := _draw_platform(sp, COL_FRIENDLY, MapSymbols.Frame.FRIENDLY, _unit_domain(u), u.spec.can_hover, u.spec.id, SubmarineComms.reported_heading(u))
 		if show_leaders:
 			MapSymbols.draw_leader(self, sp, SubmarineComms.reported_heading(u), MapSymbols.leader_px(SubmarineComms.reported_speed(u), ppn), COL_FRIENDLY, extent)
@@ -3964,6 +4022,11 @@ func _draw_hover_card() -> void:
 	for row in _air_board_rows:
 		if (row["rect"] as Rect2).has_point(_mouse):
 			return
+	var group := _group_at(_mouse)
+	if not group.is_empty():
+		_draw_card(PackedStringArray(["%s  ·  %d ships" % [group[0].callsign, group.size()],
+			"Click to select group · Double-click to zoom", "Ctrl-click to choose an individual ship"]), COL_FRIENDLY)
+		return
 	var symbol := _symbol_at(_mouse)
 	if symbol is Unit:
 		var own := own_hover_lines(symbol, SimClock.sim_time)
