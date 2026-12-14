@@ -144,6 +144,17 @@ const CLASSIC_DROPPED := ["T"]
 static var classic := false
 
 
+static func pause_key() -> String:
+	return "P" if classic else "Space"
+
+
+static func scale_keys() -> String:
+	if classic:
+		return "T"
+	var steps := SimClock.speeds().size()
+	return "1-%d" % steps if steps > 1 else "1"
+
+
 ## The board's rows with the number keys written for the time ladder in use, in the key layout
 ## in use.
 static func commands() -> Array:

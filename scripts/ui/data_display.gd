@@ -1217,9 +1217,9 @@ func _gui_input(event: InputEvent) -> void:
 
 func _get_tooltip(at_position: Vector2) -> String:
 	if _time_rect.grow(3.0).has_point(at_position):
-		return "Watch time. Click to pause or resume [Space]"
+		return "Watch time. Click to pause or resume [%s]" % KeyCommands.pause_key()
 	if _scale_rect.grow(3.0).has_point(at_position):
-		return "Time scale. Click to speed up, right-click to slow down [1-6]"
+		return "Time scale. Click to speed up, right-click to slow down [%s]" % KeyCommands.scale_keys()
 	if _lamp_rect.grow(6.0).has_point(at_position):
 		return "Messages. Click for the comms board"
 	if _threat_rect.grow(3.0).has_point(at_position):

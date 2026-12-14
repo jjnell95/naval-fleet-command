@@ -7,6 +7,7 @@ signal action_requested(id: String)
 
 var map: TacticalMap
 var buttons: Dictionary = {}
+var groups: SelectionGroups
 ## The gameplay preset on the chip ("NORMAL", "CLASSIC 4×", "CUSTOM 10×") and its options, one per
 ## line, for the tooltip. Main sets both whenever the options change.
 var options_label := "NORMAL"
@@ -25,6 +26,7 @@ const KEYS := [
 	["weapon_control", "Attack", "Weapon, salvo and target-quality control [Shift+E]"],
 	["open_defence", "Defence", "Countermeasures, evasion, interceptor policy and inbound weapon tracking"],
 	["air_operations", "Air  F3", "Launch, task and recover aircraft"],
+	["groups_menu", "Groups ▾", "Save, recall or clear selection groups. The first platform leads."],
 ]
 
 
@@ -50,6 +52,19 @@ func _ready() -> void:
 		button.pressed.connect(func() -> void: action_requested.emit(id))
 		row.add_child(button)
 		buttons[id] = button
+	# Keep optional keys out of the strip's minimum width. When the canvas
+	# shrinks, the previous row of nine must not hold the whole layout open.
+	var centre := Control.new()
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centre.clip_contents = true
+	row.add_child(centre)
+	var inner := HBoxContainer.new()
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner.add_theme_constant_override("separation", 3)
+	centre.add_child(inner)
+	groups = SelectionGroups.new()
+	inner.add_child(groups)
+	centre.resized.connect(func() -> void: groups.fit(floori(centre.size.x) - 143))
 	_hint = Label.new()
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.clip_text = true
@@ -62,7 +77,7 @@ func _ready() -> void:
 	_hint.add_theme_stylebox_override("normal", well)
 	_hint.add_theme_color_override("font_color", Color("d3ecff"))
 	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(_hint)
+	inner.add_child(_hint)
 	# The active preset, always in view: the rules this watch is being played under.
 	var chip := Button.new()
 	# Sized to its words (at most "CUSTOM 60×"), never clipped: the hint beside it gives way instead.
@@ -88,7 +103,6 @@ func _ready() -> void:
 		pause.add_theme_color_override("icon_" + state + "_color", Color.WHITE)
 	pause.focus_mode = Control.FOCUS_NONE
 	pause.add_theme_font_size_override("font_size", 14)
-	pause.tooltip_text = "Pause / resume [Space]. Orders can be issued while paused."
 	pause.pressed.connect(func() -> void: action_requested.emit("toggle_pause"))
 	row.add_child(pause)
 	buttons["toggle_pause"] = pause
@@ -132,7 +146,8 @@ func refresh() -> void:
 	var speed_tip := "Choose time acceleration. Combat returns the watch to 1×."
 	if SimClock.rate_short():
 		speed_tip += "\nRunning at %d× of the %d× asked: the battle is too heavy for this speed." % [maxi(1, roundi(SimClock.achieved_rate())), int(SimClock.multiplier())]
-	buttons["time_menu"].tooltip_text = speed_tip
+	buttons["time_menu"].tooltip_text = speed_tip + "  [%s]" % KeyCommands.scale_keys()
+	buttons["toggle_pause"].tooltip_text = "Pause / resume [%s]. Orders can be issued while paused." % KeyCommands.pause_key()
 	buttons["options_menu"].text = options_label
 	buttons["options_menu"].tooltip_text = "Gameplay options: choose Normal, Classic or single options.\n" + options_tooltip
 	buttons["open_defence"].disabled = map.selected.is_empty()
@@ -201,6 +216,7 @@ static func time_items() -> Array:
 	var ladder := SimClock.speeds()
 	for i in ladder.size():
 		var note := "  Real time" if i == 0 else ("  Ceiling" if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else "")
-		items.append(CdsMenus.item("%d×%s  [%d]" % [int(ladder[i]), note, i + 1],
+		var shortcut := "" if KeyCommands.classic else "  [%d]" % (i + 1)
+		items.append(CdsMenus.item("%d×%s%s" % [int(ladder[i]), note, shortcut],
 			{"kind": "palette", "id": "speed_%d" % i}, false, "Choosing a speed leaves a paused watch paused.", 1 if SimClock.speed_index == i else 0))
 	return items

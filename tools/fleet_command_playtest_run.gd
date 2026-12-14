@@ -60,6 +60,10 @@ func run(scene_tree: SceneTree) -> void:
 	await _chart_click(frigate.position)
 	checks["own ship selected through chart input"] = main.map.selected == [frigate]
 	await _shot("command")
+	await _selection_groups()
+	if OS.get_cmdline_user_args().has("--selection-groups-only"):
+		_finish()
+		return
 	await _chart_marks()
 	if OS.get_cmdline_user_args().has("--chart-marks-only"):
 		_finish()
@@ -513,6 +517,38 @@ func _key_in(viewport: Viewport, keycode: Key, ctrl := false, shift := false) ->
 		event.shift_pressed = shift
 		viewport.push_input(event, true)
 	await _frames()
+
+
+func _selection_groups() -> void:
+	var original := main.map.chart_view()
+	var bar := main.command_bar
+	var groups: Button = bar.buttons["groups_menu"]
+	await _chart_click(host.position, MOUSE_BUTTON_LEFT, true)
+	checks["pick the frigate first and add the second ship"] = main.map.selected == [frigate, host]
+	await _click_control(groups)
+	await _choose_action({"kind": "store_group", "number": 2})
+	await _frames()
+	checks["Groups saves the two selected ships in lead order"] = main._control_groups.get(2, []) == [frigate.id, host.id]
+	var quick := bar.groups.keys[1]
+	checks["the saved group lights its key"] = _fits(quick) and quick.button_pressed
+	await _chart_click(host.position)
+	checks["a partial selection releases the group key"] = main.map.selected == [host] and not quick.button_pressed
+	if quick.is_visible_in_tree():
+		await _click_control(quick)
+	checks["click the group key to return to both ships"] = main.map.selected == [frigate, host] and quick.button_pressed
+	checks["group recall frames the selection"] = main.map.ppn > float(original.ppn)
+	await _shot("group-recall")
+	await _chart_click(host.position)
+	await _click_control(groups)
+	await _shot("group-menu")
+	await _choose_action({"kind": "recall_group", "number": 2})
+	checks["the menu recalls the same group without opening orders"] = main.map.selected == [frigate, host] and not main.map.menu_open
+	main._run_cds_action({"kind": "clear_group", "number": 2})
+	await _frames()
+	checks["clear the slot without changing the selected ships"] = not quick.is_visible_in_tree() and main.map.selected == [frigate, host]
+	await _key_in(main.get_viewport(), KEY_BRACKETLEFT)
+	checks["one previous-view key returns to the wider chart"] = main.map.chart_view() == original
+	await _chart_click(frigate.position)
 
 
 func _chart_and_clock() -> void:

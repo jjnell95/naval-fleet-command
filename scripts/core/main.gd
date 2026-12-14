@@ -238,6 +238,7 @@ func _ready() -> void:
 	command_bar.action_requested.connect(_run_palette_action)
 	$Layout.add_child(command_bar)
 	$Layout.move_child(command_bar, 1)
+	command_bar.groups.recall_requested.connect(_recall_control_group)
 	orders_panel.unit_orders_requested.connect(_apply_unit_orders)
 	orders_panel.formation_requested.connect(_apply_formation)
 	orders_panel.move_mode_requested.connect(map.set_move_mode)
@@ -479,6 +480,8 @@ func _process(delta: float) -> void:
 	if _objective_accum < 0.5:
 		return
 	_objective_accum = 0.0
+	if not _control_groups.is_empty() and not SimClock.paused and command_bar.is_visible_in_tree():
+		command_bar.groups.refresh(_control_groups, map)
 	var t0 := Time.get_ticks_usec()
 	var hooked: Unit = map.selected[0] if not map.selected.is_empty() else null
 	SoundFx.set_ambient(_command_taken and not _menu.visible and not _editor.visible and not _report.visible, Detection.sea_state, SoundFx.hum_for(hooked))
@@ -580,6 +583,7 @@ func _refused(path: String, document: Dictionary = {}) -> bool:
 
 func _close_engagement_dialogs() -> void:
 	_control_groups.clear()
+	command_bar.groups.refresh(_control_groups, map)
 	if _mark_dialog != null:
 		_mark_dialog.hide()
 	# Clear pending picks before cancellation can reopen the previous dialog.
@@ -1845,7 +1849,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "chart_mark", "label": "Place or edit chart mark", "description": "Click the chart to label a location, or click an existing flag to edit it.", "shortcut": "Insert", "enabled": true},
 		{"id": "swap_views", "label": "Swap chart and 3D view", "description": "Put the 3D view in the top area and the chart in the bottom-centre pane, or back.", "shortcut": "G", "enabled": true, "state": "3D on top" if _views_swapped else "chart on top"},
 		{"id": "world_full", "label": "3D view full screen", "description": "Give the 3D view the whole window; press again or Escape to return.", "shortcut": "F10", "enabled": true, "state": "on" if _world_full else "off"},
-		{"id": "camera_cycle", "label": "Cycle 3D camera", "description": "Tether, fly-by, action and detached cameras in turn.", "shortcut": "T", "enabled": true, "state": _world_view.camera_mode_name()},
+		{"id": "camera_cycle", "label": "Cycle 3D camera", "description": "Tether, fly-by, action and detached cameras in turn.", "shortcut": "" if classic_keys else "T", "enabled": true, "state": _world_view.camera_mode_name()},
 		{"id": "camera_tether", "label": "Tether camera", "description": "Follow the hooked platform from behind and above.", "shortcut": "F9", "enabled": true},
 		{"id": "camera_flyby", "label": "Fly-by camera", "description": "Hold a point ahead of the hooked platform and let it pass.", "shortcut": "F11", "enabled": true},
 		{"id": "camera_action", "label": "Action camera", "description": "Cut to launches, hits and deck events you can see, then back.", "shortcut": "F12", "enabled": true},
@@ -1862,7 +1866,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "open_engagement", "label": "Engagement board", "description": "Weapon, salvo, range and time of flight for the hooked contact.", "shortcut": "", "enabled": controllable and has_target, "state": map.selected_track.id if has_target else "no target", "reason": "Hook a shooter and a contact first."},
 		{"id": "next_contact", "label": "Next priority contact", "description": "Cycle forward through plotted contacts in the Track File’s domain filter.", "shortcut": "N", "enabled": contacts > 0, "state": "%d plotted" % contacts, "reason": "No plotted contacts match the current filters."},
 		{"id": "previous_contact", "label": "Previous priority contact", "description": "Cycle backward through plotted contacts in the Track File’s domain filter.", "shortcut": "Shift+N", "enabled": contacts > 0, "state": "%d plotted" % contacts, "reason": "No plotted contacts match the current filters."},
-		{"id": "next_platform", "label": "Next own platform", "description": "Hook the next platform of the task group.", "shortcut": ".", "enabled": true},
+		{"id": "next_platform", "label": "Next own platform", "description": "Hook the next platform of the task group.", "shortcut": "Tab" if classic_keys else ".", "enabled": true},
 		{"id": "focus_selection", "label": "Centre on selection and target", "description": "Center one item or fit the complete shooter-target problem.", "shortcut": "C", "enabled": not map.selected.is_empty() or has_target, "reason": "Hook a platform or contact first."},
 		{"id": "follow_selection", "label": "Follow selection or target", "description": "Keep the hooked contact or single hooked platform centered.", "shortcut": "F", "enabled": map.can_follow_selection(), "state": "on" if map.follow_selection else "off", "reason": "Hook one platform or a contact first."},
 		{"id": "fit_fleet", "label": "Fit friendly force", "description": "Frame the force's ships and boats with sea room round them.", "shortcut": "Home", "enabled": true},
@@ -1872,7 +1876,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "toggle_radar", "label": "Toggle radar", "description": "Mixed or silent selections converge active; all-active selections go silent.", "shortcut": "R", "enabled": controllable and radar_state >= 0, "state": _state_name(radar_state, "off", "on"), "reason": "The selection has no controllable radar."},
 		{"id": "toggle_sonar", "label": "Toggle active sonar", "description": "Mixed or passive selections converge active; all-active selections go passive.", "shortcut": "" if classic_keys else "P", "enabled": controllable and sonar_state >= 0, "state": _state_name(sonar_state, "passive", "active"), "reason": "The selection has no controllable sonar."},
 		{"id": "toggle_emcon", "label": "Toggle emission control", "description": "Switch the selection between silent and free emissions.", "shortcut": "Shift+C" if classic_keys else "E", "enabled": controllable, "state": _state_name(emcon_state, "free", "silent"), "reason": "Hook a controllable platform first."},
-		{"id": "symbols", "label": "NTDS or graphic symbols", "description": "Cycle NTDS symbols and small, medium and large graphic symbols.", "shortcut": "Tab", "enabled": true, "state": ["NTDS", "small", "medium", "large"][clampi(int(layers.get("symbol_mode", 0)), 0, 3)]},
+		{"id": "symbols", "label": "NTDS or graphic symbols", "description": "Cycle NTDS symbols and small, medium and large graphic symbols.", "shortcut": "" if classic_keys else "Tab", "enabled": true, "state": ["NTDS", "small", "medium", "large"][clampi(int(layers.get("symbol_mode", 0)), 0, 3)]},
 		{"id": "toggle_leaders", "label": "Velocity leaders", "description": "Speed-scaled course lines on every symbol.", "shortcut": "Shift+V", "enabled": true, "state": _on_off(layers, "leaders")},
 		{"id": "toggle_track_numbers", "label": "Track numbers", "description": "Four-digit track numbers beside the symbols.", "shortcut": "Shift+K", "enabled": true, "state": _on_off(layers, "track_numbers")},
 		{"id": "toggle_tags", "label": "Tags", "description": "Names and classifications under the track numbers.", "shortcut": "Shift+I", "enabled": true, "state": _on_off(layers, "tags")},
@@ -1885,7 +1889,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "radar_coverage", "label": "Radar coverage on the regional map", "description": "Shade what your radiating radars cover.", "shortcut": "Ctrl+W", "enabled": true, "state": _on_off(layers, "radar_coverage")},
 		{"id": "toggle_graticule", "label": "Graticule", "description": "Latitude and longitude lines on the chart.", "shortcut": "", "enabled": true, "state": _on_off(layers, "graticule")},
 		{"id": "toggle_key", "label": "Symbol key", "description": "The NTDS symbol key.", "shortcut": "F2", "enabled": true, "state": _on_off(layers, "key")},
-		{"id": "range_circle", "label": "Range circle", "description": "A range ring from the hooked platform through the cursor; B again fixes it, then clears it.", "shortcut": "B", "enabled": true},
+		{"id": "range_circle", "label": "Range circle", "description": "Draw a circle from the selected platform to the cursor. Choose again to fix it, then clear it.", "shortcut": "" if classic_keys else "B", "enabled": true},
 		{"id": "toggle_pause", "label": "Pause or resume time", "description": "Stop or resume simulation time without changing acceleration.", "shortcut": "P" if classic_keys else "Space", "enabled": true, "state": "paused" if SimClock.paused else "running"},
 		{"id": "debrief", "label": "Debrief", "description": "Review the after-action report and replay the chart once the mission ends.", "shortcut": "F1", "enabled": not _last_report.is_empty(), "reason": "The mission is still running."},
 		{"id": "briefing", "label": "Orders and briefing", "description": "Objectives, failure conditions, environment and controls.", "shortcut": "F1", "enabled": true},
@@ -1971,14 +1975,20 @@ func _run_palette_action(id: String) -> void:
 			if aircraft != null:
 				map.select_units([aircraft])
 				map.center_on_selection()
-		"orders_menu":
+		"groups_menu", "orders_menu", "chart_menu", "time_menu", "options_menu":
 			var button: Button = command_bar.buttons[id]
-			var items := CdsMenus.orders_items(map.selected, map.selected_track, _all_controllable(map.selected), _all_movable(map.selected), simulation.weapon_manager)
-			_cds_menus.open(items, button.get_global_rect().position + Vector2(0, button.size.y))
-			map.menu_open = true
-		"chart_menu", "time_menu", "options_menu":
-			var button: Button = command_bar.buttons[id]
-			var items := CommandBar.chart_items(map) if id == "chart_menu" else (CommandBar.time_items() if id == "time_menu" else CdsMenus.options_items(_cds_state()))
+			var items: Array
+			match id:
+				"groups_menu":
+					items = SelectionGroups.menu_items(_control_groups, map)
+				"orders_menu":
+					items = CdsMenus.orders_items(map.selected, map.selected_track, _all_controllable(map.selected), _all_movable(map.selected), simulation.weapon_manager)
+				"chart_menu":
+					items = CommandBar.chart_items(map)
+				"time_menu":
+					items = CommandBar.time_items()
+				"options_menu":
+					items = CdsMenus.options_items(_cds_state())
 			_cds_menus.open(items, button.get_global_rect().position + Vector2(0, button.size.y))
 			map.menu_open = true
 		"preset_normal", "preset_classic":
@@ -2585,6 +2595,10 @@ func _mission_over() -> bool:
 func set_classic_keys(on: bool, persist := true) -> void:
 	classic_keys = on
 	KeyCommands.classic = on
+	if command_bar != null:
+		command_bar.refresh()
+	if orders_panel != null:
+		orders_panel.update_key_hints()
 	if persist:
 		UserSettings.set_value("controls", "classic_keys", on)
 
@@ -2729,6 +2743,7 @@ func _show_key_commands() -> void:
 
 
 func _on_selection_changed(units: Array) -> void:
+	command_bar.groups.refresh(_control_groups, map)
 	if map.selected_track != null and not _commander_sees_track(map.selected_track):
 		map.select_track(null)
 	unit_panel.set_units(units)
@@ -3429,6 +3444,14 @@ func _on_display_menu(viewport_pos := Vector2.INF) -> void:
 
 func _run_cds_action(action: Dictionary) -> void:
 	match str(action.get("kind", "")):
+		"store_group":
+			_store_control_group(int(action["number"]))
+		"recall_group":
+			_recall_control_group(int(action["number"]))
+		"clear_group":
+			_control_groups.erase(int(action["number"]))
+			command_bar.groups.refresh(_control_groups, map)
+			radio.advise("Group %d cleared. Selection unchanged." % action["number"])
 		"choose_symbol":
 			map.choose_plotted_symbol(action["symbol"], action["additive"])
 		"order":
@@ -3919,27 +3942,30 @@ func _apply_formation(pattern: String) -> void:
 
 
 func _store_control_group(number: int) -> void:
-	var ids: Array = []
+	var members := {}
 	for u: Unit in map.selected:
 		if u.alive and u.faction == simulation.player_faction:
-			ids.append(u.id)
+			members[u.id] = true
+	var ids := members.keys()
 	if ids.is_empty():
 		radio.advise("Select friendly platforms before saving a group")
 		return
 	_control_groups[number] = ids
-	radio.advise("Group %d saved: %d platforms. %s%d recalls it." % [number, ids.size(), "" if classic_keys else "Alt+", number])
+	command_bar.groups.refresh(_control_groups, map)
+	radio.advise("Group %d saved. Recall with Groups or %s%d." % [number, "" if classic_keys else "Alt+", number])
 
 
 func _recall_control_group(number: int) -> void:
-	var own: Array = []
-	for u in simulation.unit_manager.units:
-		if u.is_engageable() and u.faction == simulation.player_faction and _control_groups.get(number, []).has(u.id):
-			own.append(u)
+	var ids: Array = _control_groups.get(number, [])
+	var own := SelectionGroups.resolve(ids, SelectionGroups.by_id(map))
 	if own.is_empty():
+		command_bar.groups.refresh(_control_groups, map)
 		radio.advise("Group %d has no available platforms" % number)
 		return
 	map.select_units(own)
 	map.center_on_selection()
+	if own.size() < ids.size():
+		radio.advise("Group %d recalled. %d of %d available." % [number, own.size(), ids.size()])
 
 
 func _toggle_emcon_on_selection() -> void:

@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Saved groups and Classic keys, December 2026
+
+- Save and recall selections from **Groups** on the command strip. Numbered keys light up for the current selection. All nine slots stay in the menu when the strip has less room.
+- A recalled group keeps the lead ship you chose, including after a reload. Previously the first ship in roster order took the lead.
+- The clock, command strip, Actions and help text now show the active Classic or default keys and the available time scales.
+
 ## Browser release checks, December 2026
 
 - Published the rescue, freight and objective fixes below in the browser game. A new release check compares the committed game with a fresh Godot export.

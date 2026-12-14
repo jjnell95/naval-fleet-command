@@ -95,10 +95,11 @@ func _ready() -> void:
 	quick.add_child(_move_btn)
 	_radar_toggle = _quick_toggle("RADAR", "Toggle search radar for each selected platform that carries one.  [R]", _toggle_radar)
 	quick.add_child(_radar_toggle)
-	_sonar_toggle = _quick_toggle("SONAR", "Toggle active sonar for each selected platform that carries one.  [P]", _toggle_sonar)
+	_sonar_toggle = _quick_toggle("SONAR", "", _toggle_sonar)
 	quick.add_child(_sonar_toggle)
-	_emcon_toggle = _quick_toggle("EMCON", "Emission control. Silent shuts down radar, active sonar and jammers.  [E]", _toggle_emcon)
+	_emcon_toggle = _quick_toggle("EMCON", "", _toggle_emcon)
 	quick.add_child(_emcon_toggle)
+	update_key_hints()
 	_roe_btn = _quick_button("WPNS —", "Current weapons posture. Opens Doctrine + Formation to change it.", func() -> void: _tabs.current_tab = 3)
 	quick.add_child(_roe_btn)
 	_engagement_tab_btn = _quick_button("ENGAGE", "Open the engagement solution for the selected shooter and target.", open_engagement.bind(true))
@@ -280,6 +281,11 @@ func _ready() -> void:
 
 	_tabs.current_tab = 0
 	set_units([], false)
+
+
+func update_key_hints() -> void:
+	_sonar_toggle.tooltip_text = "Toggle active sonar for each selected platform that carries one." + ("" if KeyCommands.classic else "  [P]")
+	_emcon_toggle.tooltip_text = "Emission control. Silent shuts down radar, active sonar and jammers.  [%s]" % ("Shift+C" if KeyCommands.classic else "E")
 
 
 func _quick_button(text: String, tip: String, on_pressed: Callable) -> Button:
