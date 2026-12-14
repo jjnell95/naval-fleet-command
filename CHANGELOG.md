@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Coast Guard icebreakers, December 2026
+
+- Sail Polar Star, Healy and Storis in the modern editor. The 1990 palette includes the Polar class and the white and orange HH-65A Dolphin. Use the visiting pad above the bow on Storis or watch a relief flight from the bridge or deck.
+- Fixed a landing animation that could carry a helicopter through the bridge. The aircraft lines up above the landing circle before the vertical descent. Course, timing and saved flight positions are unchanged.
+
 ## Browser downloads, December 2026
 
 - The browser downloads code, models and recognition artwork in separate packs. Changes to the game can reuse cached artwork. The first download includes the same models and image quality. Saved engagements stay in the same local browser library.

@@ -205,6 +205,11 @@
     "triangles": 16360
   },
   {
+    "id": "cw90_hh65a",
+    "kind": "platform",
+    "triangles": 13048
+  },
+  {
     "id": "cw90_ka27",
     "kind": "platform",
     "triangles": 1908
@@ -313,6 +318,11 @@
     "id": "cw90_pigeon",
     "kind": "platform",
     "triangles": 14908
+  },
+  {
+    "id": "cw90_polar",
+    "kind": "platform",
+    "triangles": 19796
   },
   {
     "id": "cw90_rastrub",
@@ -1458,6 +1468,21 @@
     "id": "uscg_mh65e",
     "kind": "platform",
     "triangles": 13048
+  },
+  {
+    "id": "uscg_wagb_healy",
+    "kind": "platform",
+    "triangles": 24860
+  },
+  {
+    "id": "uscg_wagb_polar_star",
+    "kind": "platform",
+    "triangles": 19796
+  },
+  {
+    "id": "uscg_wagb_storis",
+    "kind": "platform",
+    "triangles": 21324
   },
   {
     "id": "uscg_wmsl_legend",

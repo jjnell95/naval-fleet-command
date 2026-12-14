@@ -147,10 +147,10 @@ func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
 			continue
 		var base := Rescue.destination(a)
 		if base == null:
-			if entry.height_m > AviationManager.FINAL_APPROACH_ALTITUDE_M:
+			if entry.height_m >= Pose.DECK_CEILING_M:
 				continue
 			base = Pose.nearby_base(a)
-		if base == null or base.faction != a.faction or a.position.distance_to(base.position) > 0.2:
+		if base == null or base.faction != a.faction or a.position.distance_to(base.position) > Pose.DECK_RANGE_NM:
 			continue
 		var rec: Dictionary = records.get("u:%d" % base.id, {})
 		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base or not Art.HELIPADS.has(rec.model_id):
