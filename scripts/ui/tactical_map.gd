@@ -2939,7 +2939,9 @@ func _draw_weapon_ring() -> void:
 				if row < 10:
 					row += 1
 					_shadow_text(legend + Vector2(0, row * 17), envelope_legend(ref, spec), 11, col)
-	if weapon_ring == null:
+	# Leave explicit chart layers above intact. Hundreds of automatically
+	# selected previews otherwise hide the very ships the user just selected.
+	if weapon_ring == null or selected.size() > FleetOverview.DETAIL_LIMIT:
 		return
 	var col := WeaponPresentation.color(weapon_ring)
 	for u in _own_units():

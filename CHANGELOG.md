@@ -2,6 +2,14 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Finding units in large fleets, December 2026
+
+- Press **Shift+F** to find a friendly unit by callsign, class or chart number. Filter by ship, submarine, flight, parked aircraft, shore unit or active rescue. Select every match together. The [Task Group](docs/2026-12-14-finder.png) pages through large selections in groups of twenty, with the finder always visible. The chart omits automatic previews for larger selections. **Details** still lists every unit.
+
+## Following a rescue, December 2026
+
+- The aircraft observer widens to keep a friendly ship's deck in view during pickup. **Hoist** follows the moving basket from the landing circle to the cabin and counts each lift. The crew, cable and work lights move with the aircraft and ship. Saves remember the close view and your previous orbit.
+
 ## After the Squall, December 2026
 
 - Bring 18 people home from three ships and guide Mercy into South Roads in the third Pacific Lifeline exercise. Read the late call in the radio log. Both the rival and the clock can end the exercise.

@@ -55,6 +55,7 @@ var threat_text := ""
 var grid_hidden := 0
 
 var _rows: Array = []
+var _fleet_summary := false
 var _profile_id := ""
 var _profile: Texture2D
 const DIVIDER := Color("31486a")
@@ -135,7 +136,8 @@ func _pulse_step() -> int:
 
 
 func refresh() -> void:
-	_rows = build_rows()
+	_fleet_summary = map != null and map.selected.size() > FleetOverview.DETAIL_LIMIT and map.inspection_track() == null
+	_rows = build_rows(_fleet_summary)
 	var id := profile_id()
 	if _profile_id != id:
 		_profile_id = id
@@ -159,7 +161,7 @@ func profile_id() -> String:
 
 
 ## Rows for the inspected hook, retaining the selected shooter when a contact is inspected.
-func build_rows() -> Array:
+func build_rows(compact := false) -> Array:
 	if map == null or simulation == null:
 		return []
 	var ref := map.reference_unit()
@@ -175,7 +177,7 @@ func build_rows() -> Array:
 		if u != null and is_instance_valid_unit(u):
 			return unit_rows(u, simulation.weapon_manager, map.track_number_text(u), simulation.group_attack_manager)
 	if map.selected.size() > 1:
-		return group_rows(map.selected, simulation.group_attack_manager)
+		return group_rows(map.selected, simulation.group_attack_manager, compact)
 	if map.selected_track != null:
 		return track_rows(map.selected_track, ref, SimClock.sim_time)
 	# Nothing hooked: a contact under the cursor reads out here until the cursor moves off it.
@@ -365,10 +367,10 @@ static func grid_fit(count: int, columns: int, lines: int) -> Dictionary:
 
 ## Several hooked platforms. A group attack any of them is firing in leads the list, with its budget
 ## and what it has fired, queued and in the air, so the commander reads the shared state at once.
-static func group_rows(units: Array, group_attacks: GroupAttackManager = null) -> Array:
+static func group_rows(units: Array, group_attacks: GroupAttackManager = null, compact := false) -> Array:
 	var rows: Array = []
 	rows.append([["%d units hooked" % units.size(), TITLE]])
-	if group_attacks != null:
+	if group_attacks != null and not group_attacks.groups.is_empty():
 		var shown: Array[GroupAttack] = []
 		for u: Unit in units:
 			var g := group_attacks.group_for(u) if u != null else null
@@ -376,6 +378,33 @@ static func group_rows(units: Array, group_attacks: GroupAttackManager = null) -
 				shown.append(g)
 				var s := group_attacks.status(g)
 				rows.append(_kv("GROUP ATTACK %s" % g.target_label(), "%d of %d rds · %d fired · %d queued · %d away · %s" % [int(s["spent"]), g.budget, int(s["fired"]), int(s["queued"]), int(s["airborne"]), str(s["phase"])]))
+	if compact and units.size() > FleetOverview.DETAIL_LIMIT:
+		var ships := 0
+		var boats := 0
+		var flying := 0
+		var parked := 0
+		var shore := 0
+		for u: Unit in units:
+			if u == null or u.spec == null:
+				continue
+			match u.spec.domain:
+				"surface": ships += 1
+				"subsurface": boats += 1
+				"land": shore += 1
+				"air":
+					if u.in_flight():
+						flying += 1
+					else:
+						parked += 1
+		if ships + boats > 0:
+			rows.append(_kv("SHIPS", "%d   SUBMARINES  %d" % [ships, boats]))
+		if flying + parked > 0:
+			rows.append(_kv("IN FLIGHT", "%d   ON DECK / BASE  %d" % [flying, parked]))
+		if shore > 0:
+			rows.append(_kv("SHORE", str(shore)))
+		rows.append(_kv("SHIFT+F", "Find units or page through reports"))
+		rows.append(_kv("CTRL+1–9", "Store selection"))
+		return rows
 	for u: Unit in units:
 		if u == null or u.spec == null:
 			continue
@@ -897,7 +926,9 @@ func _create_details() -> void:
 
 
 func _refresh_details() -> void:
-	var details := _rows
+	# Keep the full list of reports accessible without formatting thousands
+	# of lines four times a second while this window is closed.
+	var details := build_rows() if _fleet_summary else _rows
 	if map != null and map.selected.size() == 1 and map.inspection_track() == null and details.size() > 0:
 		var boat: Unit = map.selected[0]
 		if SubmarineComms.restricted(boat) and str(details[0][0][0]) == boat.callsign:
@@ -1029,7 +1060,7 @@ func _draw() -> void:
 		if slot.has_area():
 			draw_texture_rect(_profile, slot, false, Color(1.24, 1.32, 1.45))
 	if _details_button != null:
-		_details_button.text = "DETAILS +" if _hidden_rows > 0 or grid_hidden > 0 else "DETAILS"
+		_details_button.text = "DETAILS +" if _fleet_summary or _hidden_rows > 0 or grid_hidden > 0 else "DETAILS"
 		_details_button.tooltip_text = "Expand the complete live readout" + (" (%d shortened or hidden rows, %d additional weapon systems)" % [_hidden_rows, grid_hidden] if _hidden_rows > 0 or grid_hidden > 0 else "") + ". The clock keeps its current state."
 	# Toggling visibility off and on during every redraw cancels a mouse press before release.
 	# Keep the native button alive across refreshes and only hide it when overflow disappears.

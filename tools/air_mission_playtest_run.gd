@@ -404,13 +404,46 @@ func _rescue() -> void:
 	SimClock.set_paused(true)
 	for i in 240:
 		SimClock.advance(5)
-		if a.rescue_elapsed_s > 12:
+		if a.rescue_elapsed_s > 0:
 			break
+	var trip := RescueFlight.transfer_time(maxi(a.rescue_party, 1)) / maxf(a.rescue_party, 1)
+	if a.rescue_elapsed_s > 0.0:
+		SimClock.advance(maxf(0.0, trip * 0.51 - a.rescue_elapsed_s))
 	main.map.select_units([a])
 	await _frames()
 	checks["the pickup takes time over a moving ship"] = AirOperations.status_text(a) == "PICKUP" and ship.people_rescued == 0 and a.people_aboard == 0
 	await _shot("rescue-hover")
+	var view := main._world_view
+	checks["a working lift offers a close view in the normal pane"] = view._lift_button.visible and view._lift_button.text == "Hoist" and view._scene.rescue.visible
+	if view._lift_button.visible:
+		await _click_control(view._lift_button)
+		checks["follow the basket without changing the chart hook"] = view._lift.flight == a and main.map.selected == [a] and view._lift_button.text == "Orbit"
+		await _shot("rescue-hoist")
+		await _click_control(view._full_button)
+		checks["the full view keeps the hoist and its counter"] = main._world_full and view._lift.flight == a and view._motion_label.text.contains("Lift 1 of 4")
+		await _shot("rescue-deck")
+		var pose := view._scene.rescue.basket.transform
+		var when := SimClock.sim_time
+		await _key(KEY_S, true, true)
+		SimClock.advance(0.188 * trip)
+		await _frames()
+		checks["passenger crosses from deck to cabin"] = view._scene.rescue.basket.position.y > view._scene.rescue.handler.position.y + 3.0 and a.people_aboard == 0
+		await _shot("rescue-basket")
+		await _key(KEY_L, true, true)
+		cutter = _find("USCGC Bertholf")
+		ship = _find("USNS Pecos")
+		a = _find("Jayhawk 1")
+		checks["the hoist reloads on the new aircraft object at the saved instant"] = SimClock.sim_time == when and view._lift.flight == a and main._world_full
+		checks["the basket resumes on the same spot"] = view._scene.rescue.visible and view._scene.rescue.basket.transform.is_equal_approx(pose)
+		await _shot("rescue-restored")
+		if cutter == null or a == null or ship == null:
+			checks["all three units remain after the reload"] = false
+			return
+		await _click_control(view._full_button)
+		checks["back to the chart with the same crew"] = not main._world_full and view._lift.flight == a
 	SimClock.advance(82)
+	await _frames()
+	checks["the last pickup returns to the aircraft"] = not view._lift_button.visible and view._lift.flight == null and main.map.selected == [a]
 	checks["boarding gives no credit until touchdown"] = a.people_aboard == 4 and ship.awaiting_rescue == 2 and ship.people_rescued == 0
 	SimClock.advance(1100)
 	main.map.select_units([cutter])

@@ -3,6 +3,9 @@ extends RefCounted
 ## A compact badge represents a whole, close group of surface ships. A ship
 ## apart from the group stays individually visible. Never aggregate contacts.
 
+## Larger selections use paged reports and a fleet summary. Avoid painting a
+## separate automatic preview for each item over the same patch of chart.
+const DETAIL_LIMIT := 20
 const MIN_FLEET := 49
 const MAX_PPN := 2.5
 const MAX_SPREAD_PX := 26.0
