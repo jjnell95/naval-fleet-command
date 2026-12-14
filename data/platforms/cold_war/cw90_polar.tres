@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_polar"
+display_name = "Polar-class icebreaker (1990)"
+short_name = "Polar"
+nation = "USA"
+category = "icebreaker"
+domain = "surface"
+max_speed_kn = 17.0
+cruise_speed_kn = 12.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.44
+health = 125.0
+signature_factor = 1.0
+mast_height_m = 22.0
+sensor_ids = PackedStringArray()
+weapon_loadout = {}
+decoy_count = 0
+fire_control_channels = 0
+role = "Coast Guard polar logistics and relief"
+service_note = "Polar Star or Polar Sea carries a period Dolphin in this exercise. A second light helicopter can visit."
+length_m = 122.0
+displacement_t = 13300.0
+recognition_note = "Two tall funnels flank a broad afterdeck behind the stepped white superstructure."
+source_status = "PUBLIC historical identity. Original artwork. GAMEPLAY_ESTIMATE for scale and all movement limits."
+aviation_facility = "helicopter"
+aircraft_capacity = 2
+default_air_wing = {"cw90_hh65a": 1}
+acoustic_signature = 0.4

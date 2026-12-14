@@ -8,6 +8,9 @@ global uniform float world_daylight;
 global uniform vec4 world_sun_dir;
 uniform vec2 chart_offset;
 uniform float bottom_m;
+uniform vec3 lamp_axis;
+uniform vec3 lamp_left;
+uniform vec3 lamp_right;
 varying vec3 direction;
 
 void vertex() {
@@ -19,6 +22,29 @@ void vertex() {
 float billow(vec2 p) {
 	mat2 rot = mat2(vec2(1.61, 1.24), vec2(-1.24, 1.61));
 	return world_noise(p) * 0.55 + world_noise(rot * p) * 0.28 + world_noise(rot * rot * p) * 0.17;
+}
+
+// Closest approach between the view ray and a short work light beam.
+// Attenuate the light that passes through the water on both paths.
+float shaft_light(vec3 eye, vec3 ray, vec3 source, float limit) {
+	vec3 delta = eye - source;
+	float facing = dot(ray, lamp_axis);
+	float t = (dot(delta, lamp_axis) - dot(delta, ray) * facing) / max(0.002, 1.0 - facing * facing);
+	float along = clamp(t, 0.0, 22.0);
+	float eye_dist = dot(ray, lamp_axis * along - delta);
+	vec3 miss = delta + ray * eye_dist - lamp_axis * along;
+	float width = 0.135 + along * 0.195;
+	float power = exp(-dot(miss, miss) / (width * width)) * exp(-0.026 * max(0.0, eye_dist));
+	power *= smoothstep(0.0, 0.5, eye_dist) * (1.0 - smoothstep(limit - 0.5, limit, eye_dist));
+	return power * exp(-along * 0.124) * (1.0 - smoothstep(14.0, 22.0, along));
+}
+
+float pool_light(vec3 p, vec3 source) {
+	vec3 delta = p - source;
+	float along = dot(delta, lamp_axis);
+	vec3 offset = delta - lamp_axis * along;
+	float width = 0.45 + 0.22 * max(along, 0.0);
+	return smoothstep(0.0, 1.0, along) * exp(-dot(offset, offset) / (width * width) - 0.060 * max(0.0, along));
 }
 
 void fragment() {
@@ -65,6 +91,9 @@ void fragment() {
 		c = mix(c, surface, exp(-path * 0.006) * smoothstep(0.012,0.21,ray.y));
 	}
 	c += vec3(0.11,0.26,0.30) * rays * smoothstep(-0.26,0.43,ray.y) * exp(-0.004 * depth);
+	bool working = dot(lamp_axis, lamp_axis) > 0.5;
+	float limit = ray.y > 0.01 ? depth / ray.y : 10000.0;
+	vec3 lamps = vec3(0.0);
 	if (bottom_m > depth && ray.y < -0.01) {
 		float path = (depth - bottom_m) / ray.y;
 		vec2 floor_pos = pos + path * ray.xz;
@@ -73,10 +102,20 @@ void fragment() {
 		vec3 floor_color = mix(vec3(0.025,0.116,0.135),vec3(0.22,0.35,0.32),rock);
 		floor_color *= 0.86 + 0.14 * sand + 0.18 * world_noise(floor_pos * 1.8);
 		c = mix(c, floor_color, exp(-path * 0.011));
+		limit = path;
+		if (working && path < 95.0) {
+			vec3 point = CAMERA_POSITION_WORLD + path * ray;
+			float pool = pool_light(point, lamp_left) + pool_light(point, lamp_right);
+			lamps += pool * exp(-path * 0.026) * floor_color * vec3(1.54, 1.39, 1.18);
+		}
 	}
 	c += vec3(0.18,0.28,0.23) * pow(sunward, 12.0);
 	// Subtle screen dither avoids large stepped bands on the web renderer.
 	c *= light * (1.0 - 0.17 * dot(SCREEN_UV - 0.5, SCREEN_UV - 0.5));
+	if (working) {
+		float glow = shaft_light(CAMERA_POSITION_WORLD, ray, lamp_left, limit) + shaft_light(CAMERA_POSITION_WORLD, ray, lamp_right, limit);
+		c += lamps + vec3(0.25, 0.40, 0.45) * glow;
+	}
 	c += (world_hash(floor(FRAGCOORD.xy)) - 0.5) * 0.006;
 	ALBEDO = c;
 }

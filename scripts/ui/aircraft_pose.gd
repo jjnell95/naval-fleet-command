@@ -2,6 +2,12 @@ extends RefCounted
 ## A displayed aircraft's attitude. The model can go back to the pool, but these
 ## samples belong to this observation only. Angles are radians in the +X nose frame.
 
+# Start clearing a landing circle before a descending aircraft is
+# directly over it. The same band releases a departing helicopter.
+const DECK_BLEND_M := 60.0
+const DECK_CEILING_M := AviationManager.FINAL_APPROACH_ALTITUDE_M + DECK_BLEND_M
+const DECK_RANGE_NM := 0.2
+
 var bank := 0.0
 var pitch := 0.0
 var climb := 0.0
@@ -61,23 +67,29 @@ static func prepare(root: Node3D) -> void:
 		root.set_meta(pair[0], root.find_children(pair[1] + "*", "Node3D", true, false))
 
 
-## Mount the blur on each actual rotor. The separate nacelles turn with the
-## blade axes, while the blur turns with the blades. Only authored parts qualify.
+## The Osprey and the Sea Knight each have two three-blade rotors.
+## Put the blur on each pivot, so it tilts or counter-rotates with that hub.
 static func add_sweeps(root: Node3D, plane: PlaneMesh, material: ShaderMaterial) -> void:
-	for rotor: Node3D in root.get_meta("tilt_rotors", []):
+	var pods: Array = root.get_meta("tilt_rotors", [])
+	var vertical := pods.is_empty()
+	var hubs: Array = root.get_meta("rotors", []) if vertical else pods
+	for rotor: Node3D in hubs:
 		var blades := rotor.find_child("rubber*", true, false) as MeshInstance3D
 		if blades == null:
 			continue
 		var radius := 0.0
 		for point: Vector3 in blades.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-			radius = maxf(radius, Vector2(point.y, point.z).length())
+			radius = maxf(radius, Vector2(point.x if vertical else point.y, point.z).length())
 		var disc := MeshInstance3D.new()
 		disc.name = "Sweep"
 		disc.mesh = plane
 		disc.material_override = material
 		disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		disc.position.x = blades.get_aabb().get_center().x
-		disc.rotation.z = -PI * 0.5
+		if vertical:
+			disc.position.y = blades.get_aabb().get_center().y
+		else:
+			disc.position.x = blades.get_aabb().get_center().x
+			disc.rotation.z = -PI * 0.5
 		disc.scale = Vector3.ONE * radius
 		rotor.add_child(disc)
 		rotor.set_meta("sweep", disc)
@@ -95,7 +107,9 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool, 
 	for pivot: Node3D in root.get_meta("propellers", []):
 		pivot.rotation.x = angle
 	for pivot: Node3D in root.get_meta("rotors", []):
-		pivot.rotation.y = angle
+		pivot.rotation.y = -angle if pivot.name.begins_with("MainRotorPivotCounter") else angle
+		if pivot.has_meta("sweep"):
+			(pivot.get_meta("sweep") as MeshInstance3D).visible = flying
 	for pivot: Node3D in root.get_meta("tail_rotors", []):
 		pivot.basis = Basis(tail_axis(pivot), angle * 2.0)
 	var pairs: Array = root.get_meta("tilt_rotors", [])
@@ -168,7 +182,7 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 	const Art := preload("res://scripts/ui/world_light_points.gd")
 	var at := aircraft.position
 	var base := nearby_base(unit)
-	if base == null or not base.alive or base.departed or unit.position.distance_to(base.position) > 0.2:
+	if base == null or not base.alive or base.departed or unit.position.distance_to(base.position) > DECK_RANGE_NM:
 		return
 	var rec: Dictionary = records.get("u:%d" % base.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
@@ -215,6 +229,14 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 	var floor_height := contact.y + clearance
 	var approach := maxf(AviationManager.FINAL_APPROACH_ALTITUDE_M, floor_height + 8.0)
 	var fraction := clampf(1.0 - at.y / approach, 0.0, 1.0)
+	if unit.spec.can_hover and rec.entry.domain == "surface":
+		# The simulation starts the vertical descent within its horizontal
+		# tolerance. Close the display offset above the deck, or the flight
+		# can cross the bridge on its way to a bow or stern landing circle.
+		var gap := unit.position.distance_to(base.position)
+		var over_pad := 1.0 - smoothstep(AviationManager.LANDING_TOLERANCE_NM, DECK_RANGE_NM, gap)
+		var low := 1.0 - smoothstep(AviationManager.FINAL_APPROACH_ALTITUDE_M, DECK_CEILING_M, at.y)
+		fraction = low * over_pad
 	# The simulation accepts a small horizontal tolerance. Keep the wheels
 	# over the ship as it moves through the last few metres of descent.
 	if not unit.spec.can_hover and unit.flight_state != Unit.FlightState.RECOVERING:

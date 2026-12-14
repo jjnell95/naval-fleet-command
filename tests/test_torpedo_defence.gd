@@ -287,8 +287,8 @@ func test_which_navies_fit_what() -> void:
 		if p.domain != "subsurface":
 			continue
 		assert_eq(p.decoy_count, 0, "%s carries no chaff" % p.id)
-		if p.id in ["cw90_dolphin", "cw90_nr1"]:
-			assert_true(p.weapon_loadout.is_empty(), "%s is a research vessel" % p.id)
+		if p.id in ["cw90_dolphin", "cw90_nr1", "cw90_mystic", "us_hov_alvin"]:
+			assert_true(p.weapon_loadout.is_empty(), "%s is an unarmed research or rescue vessel" % p.id)
 			assert_eq(p.torpedo_decoy_count, 0, p.id)
 		elif p.id != "irn_ssm_ghadir":
 			assert_true(p.torpedo_decoy_count > 0 and p.torpedo_decoy_effectiveness > 0.0, "%s has countermeasure canisters" % p.id)

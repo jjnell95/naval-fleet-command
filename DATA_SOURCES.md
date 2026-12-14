@@ -12,6 +12,22 @@ tuning parameters, not claimed real-world measurements.
 
 The optional Fleet Builder list in `scripts/simulation/ship_names.gd` uses historical U.S. Navy, Coast Guard and Military Sealift Command ship names. A number labels the ship that bore it. The register spans the ships' histories, including names retired or changed since commissioning. It does not describe any year's deployments, availability or equipment. Legacy and modern versions of a class can have separate pools. A ship without a match gets a class label and exercise number.
 
+## Coast Guard icebreakers
+
+The Coast Guard's [icebreaker history](https://www.mycg.uscg.mil/News/Article/4269817/polar-icebreakingthe-short-history-of-a-big-mission) covers Polar Star and Polar Sea. Only Polar Star appears in the modern list. The [Healy profile](https://www.pacificarea.uscg.mil/Our-Organization/Cutters/cgcHealy) and [ship tour](https://www.pacificarea.uscg.mil/Our-Organization/Area-Cutters/CGC-Healy/Ship) describe her science role, aft work area and helicopter deck. The [Storis voyage announcement](https://www.news.uscg.mil/Press-Releases/Article/4205955/uscgc-storis-departs-on-maiden-voyage) and [commissioning record](https://www.news.uscg.mil/Press-Releases/Article/4270746/us-coast-guard-commissions-uscgc-storis-bolstering-arctic-presence-and-advancin) support the forward deck and the name USCGC Storis (WAGB 21). The models are original interpretations. Aircraft assignments, cargo and rescue capacity, speed and endurance are game choices.
+
+## Science and rescue at sea
+
+Woods Hole Oceanographic Institution records the [1997 delivery of R/V Atlantis](https://www.whoi.edu/what-we-do/explore/ships/ships-atlantis/), the [AGOR-25 designation](https://www.whoi.edu/wp-content/uploads/2026/09/RVAtlantis-fact-sheet.pdf) and the [history of Alvin](https://www.whoi.edu/what-we-do/explore/underwater-vehicles/hov-alvin/history-of-alvin/). Its [Oceanus feature](https://www.whoi.edu/oceanus/feature/trailblazer-in-the-ocean-depths) describes the orange-red sail. The art is original. The companion ship and the submersible start separately and can follow independent routes. The game uses a common exercise depth limit. The lights are an observer effect.
+
+See the [1990 ledger](docs/COLD_WAR_1990.md#rescue-ships) for Pigeon and Mystic.
+
+## Relief aviation
+
+The [109th Airlift Wing](https://www.nationalguard.mil/News/Article/3194806/new-york-air-guards-109th-airlift-wing-tests-new-lc-130-engine) describes the LC-130H's skis and eight-blade propellers. The ski model uses ordinary runways in the game. The [Coast Guard fleet page](https://dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Air-Programs/MRS-HC-144-C27J) and its [hurricane relief account](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Newsroom/Latest-Acquisition-News/Article/1650489/c-27j-spartans-assist-hurricane-relief-efforts) use C-27J Spartan. The HC-27J designation also appears in a [2023 prototype announcement](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Newsroom/Latest-Acquisition-News/Article/3517440/first-missionized-coast-guard-hc-27j-completes-inaugural-flight). The editor offers one unarmed C-27J transport.
+
+The [1990 source ledger](docs/COLD_WAR_1990.md#relief-aircraft) covers the six period aircraft. All eight use original art. Cargo units, rescue seats, deck availability and flight times are game estimates.
+
 ## Coast Guard and fleet services
 
 The Legend class, the Henry J. Kaiser and Supply classes, and the MH-53E, MV-22B, CV-22B, HC-130J Combat King II and HC-144B Ocean Sentry use their public names. These are unarmed exercise pieces. The two HC-130Js have separate catalogue entries and paint schemes. Crate capacity, flight deck size thresholds and detached flights follow the game rules. The year filter groups modern equipment and is not a forecast of service in 2027.

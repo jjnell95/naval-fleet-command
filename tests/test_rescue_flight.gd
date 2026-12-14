@@ -410,7 +410,7 @@ func test_a_second_rescue_holds_clear_then_moves_in_even_after_a_reload_or_recal
 	_finish()
 
 
-func test_all_eight_rescue_airframes_pick_up_at_a_turning_ship_and_come_home() -> void:
+func test_all_rescue_airframes_pick_up_at_a_turning_ship_and_come_home() -> void:
 	var types := 0
 	for spec: PlatformSpec in DataDB.all_platforms():
 		if spec.rescue_seats <= 0:
@@ -418,6 +418,9 @@ func test_all_eight_rescue_airframes_pick_up_at_a_turning_ship_and_come_home() -
 		types += 1
 		assert_true(spec.can_hover and spec.weapon_loadout.is_empty(), spec.id)
 		var doc := _doc()
+		if spec.id.begins_with("cw90_"):
+			doc.units[0].platform = "cw90_airfield"
+			doc.units[2].platform = "cw90_airfield"
 		doc.units[0].air_wing[0].platform = spec.id
 		doc.units[1].awaiting_rescue = spec.rescue_seats
 		_start(doc)
@@ -429,7 +432,7 @@ func test_all_eight_rescue_airframes_pick_up_at_a_turning_ship_and_come_home() -
 		assert_eq(flight.completed_sorties, 1, spec.id)
 		assert_eq(ship.people_rescued, spec.rescue_seats, spec.id)
 		_finish()
-	assert_eq(types, 8)
+	assert_eq(types, 11)
 
 
 func test_only_an_accepted_player_rescue_earns_command_credit() -> void:

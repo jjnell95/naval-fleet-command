@@ -128,7 +128,7 @@ def weapon(key, name, kind, targets, reach, speed, damage, **kw):
 # again. Noise grows with the fraction of full speed, so a merchantman, which steams near her
 # best speed all day, is the loudest thing in the convoy on a modest figure here.
 SURFACE_NOISE = {
-    "nanuchka": .20, "spruance": .22, "perry": .25, "ticonderoga": .25, "merchant": .30, "udaloy": .32,
+    "polar": .40, "pigeon": .30, "nanuchka": .20, "spruance": .22, "perry": .25, "ticonderoga": .25, "merchant": .30, "udaloy": .32,
     "slava": .40, "sovremenny": .42, "nimitz": .50,
 }
 
@@ -298,6 +298,27 @@ def catalogue():
              default_air_wing={"f14a":4,"e2c":1,"s3a":2,"sh3h":2},
              torpedo_decoy="AN/SLQ-25 Nixie", towed_torpedo_decoy=True, torpedo_decoy_effectiveness=0.3, role="Fleet air defence / aviation command",
              service_note="1990 recognition fit: F-14A+, E-2C, A-6E, S-3A and SH-3H, Sea Sparrow and Phalanx. A custom fleet gets a nine-aircraft default detachment; Carrier Watch fields 28, with a four-aircraft A-6E Harpoon element. Neither is the complete historical air wing: Hornet, Prowler and tanker squadrons are omitted.")
+    service = "PUBLIC historical identity. Original artwork. GAMEPLAY_ESTIMATE for scale and all movement limits."
+    platform("polar", "Polar-class icebreaker", "Polar", "USA", "icebreaker", [], {},
+             role="Coast Guard polar logistics and relief", length_m=122., displacement_t=13300.,
+             recognition_note="Two tall funnels flank a broad afterdeck behind the stepped white superstructure.",
+             service_note="Polar Star or Polar Sea carries a period Dolphin in this exercise. A second light helicopter can visit.",
+             max_speed_kn=17., cruise_speed_kn=12., turn_rate_deg_s=1.2, accel_kn_s=.44, health=125.,
+             mast_height_m=22., source_status=service, aviation_facility="helicopter", aircraft_capacity=2,
+             default_air_wing={"hh65a": 1}, fire_control_channels=0, decoy_count=0)
+    platform("pigeon", "Pigeon-class submarine rescue ship", "Pigeon", "USA", "rescue ship", [], {},
+             role="Rescue tender and exercise support", length_m=76., displacement_t=3500.,
+             recognition_note="Twin hulls carry a high shared deck, a broad bridge and two large working frames.",
+             service_note="Place Mystic separately. The ship and the rescue vehicle start on their own routes.",
+             source_status=service, max_speed_kn=15., cruise_speed_kn=10., turn_rate_deg_s=2.,
+             health=75., mast_height_m=22., has_datalink=False, fire_control_channels=0, decoy_count=0)
+    platform("mystic", "Mystic-class deep submergence rescue vehicle", "Mystic", "USA", "rescue submersible", [], {},
+             domain="subsurface", role="Underwater rescue exercise",
+             recognition_note="A narrow dark body carries two bright end caps, a small fairing and a wide skirt below.",
+             service_note="Set a short route to the exercise station. This craft starts in the water and has no docking order.",
+             source_status=service, length_m=15., max_speed_kn=5., cruise_speed_kn=3., turn_rate_deg_s=4.,
+             accel_kn_s=.30, health=19., max_depth_m=200., patrol_depth_m=60., depth_rate_m_s=1.,
+             mast_height_m=2., has_datalink=False, fire_control_channels=0, decoy_count=0)
     # The two unique research craft use conservative exercise movement
     # and depth limits. They are available for authored 1990 missions.
     for key, name, short, length, look in [
@@ -375,6 +396,47 @@ def catalogue():
                       fire_control_channels=0, decoy_count=6, acoustic_signature=0.0)
         values.update(kw)
         platform(key,name,short,nation,category,sensors,weapons,**values)
+    # Support aircraft for player-authored 1990 flights. Keep the carrier and
+    # shore detachments in the three operations exactly as originally flown.
+    estimate = ("PUBLIC type name and service role. Original unarmed model. "
+                "GAMEPLAY_ESTIMATE for movement, timing, capacity and deck limits.")
+    runway = dict(launch_requirement="runway", decoy_count=0, source_status=estimate,
+                  turn_rate_deg_s=4., cruise_altitude_m=3400., altitude_rate_m_s=18.)
+    aircraft("c130h", "C-130H Hercules", "C-130H", "USA", "transport aircraft", [], {}, 330,
+             **runway, length_m=30., cruise_speed_kn=260., airlift_capacity=3,
+             role="Air Force theater airlift",
+             recognition_note="Four four-bladed propellers sit under a high wing. Look for the short cabin and raised loading ramp.",
+             service_note="Carry three crates between air stations in the 1990 editor.")
+    aircraft("c141b", "C-141B Starlifter", "C-141B", "USA", "transport aircraft", [], {}, 490,
+             **runway, length_m=51., cruise_speed_kn=400., endurance_s=24000., airlift_capacity=4,
+             role="Air Force long-distance airlift",
+             recognition_note="A long narrow cabin hangs below a swept wing with four slim engines. A high T-tail clears the rear ramp.",
+             service_note="Carry four crates between air stations. This transport needs a runway.")
+    aircraft("kc10a", "KC-10A Extender", "KC-10A", "USA", "tanker", [], {}, 475,
+             **runway, length_m=55., cruise_speed_kn=380., endurance_s=26800., tanker_offload_s=12600.,
+             role="Air Force tanker support",
+             recognition_note="Two large engines hang below the wings. A third sits at the base of the fin, above a blue stripe.",
+             service_note="Use the 1990 air station to base this tanker. The game uses the existing finite tanker service.")
+    helicopter = dict(launch_requirement="helicopter", can_hover=True, decoy_count=0, source_status=estimate,
+                      cruise_altitude_m=550., max_altitude_m=3800., altitude_rate_m_s=8.,
+                      cruise_speed_kn=105., endurance_s=9000., minimum_deck_capacity=4)
+    aircraft("hh65a", "HH-65A Dolphin", "HH-65A", "USA", "rescue helicopter", [], {}, 145,
+             **dict(helicopter, minimum_deck_capacity=1), length_m=13.6, airlift_capacity=1, rescue_seats=2,
+             launch_time_s=90., recovery_time_s=120., health=18., turn_rate_deg_s=8.,
+             role="Coast Guard rescue and courier service",
+             recognition_note="A fenestron and a four-blade rotor distinguish this small white and orange helicopter.",
+             service_note="Use a shore station or a small deck. One flight can carry two people or deliver one crate.")
+    aircraft("ch46d", "CH-46D Sea Knight", "CH-46D", "USA", "transport helicopter", [], {}, 140,
+             **helicopter, length_m=26., airlift_capacity=2, rescue_seats=6,
+             role="Navy shipboard transport and relief",
+             recognition_note="Two three-blade rotors turn in opposite directions above the grey cabin. The aft rotor rides higher.",
+             service_note="A large flight deck or an air station can dispatch two crates or send a crew to bring six people home.")
+    aircraft("hh3f", "HH-3F Pelican", "HH-3F", "USA", "rescue helicopter", [], {}, 145,
+             **helicopter, length_m=22., airlift_capacity=1, rescue_seats=5,
+             role="Coast Guard rescue and relief",
+             recognition_note="Orange and white panels cover a boat-shaped belly. Large side floats sit below the windows.",
+             service_note="Use the hoist to pick up five people or move one crate from an air station or large deck.")
+
     aircraft("f14a","F-14A+ Tomcat","F-14A+","USA","fighter",["awg9","alr45"],
              {"aim54a":4,"aim9m":2},1200,launch_requirement="catobar",length_m=19.1,
              endurance_s=9000.0,can_refuel=True,role="Fleet air defence / long-range interception",

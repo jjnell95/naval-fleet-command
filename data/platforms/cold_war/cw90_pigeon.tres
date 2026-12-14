@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_pigeon"
+display_name = "Pigeon-class submarine rescue ship (1990)"
+short_name = "Pigeon"
+nation = "USA"
+category = "rescue ship"
+domain = "surface"
+max_speed_kn = 15.0
+cruise_speed_kn = 10.0
+turn_rate_deg_s = 2.0
+accel_kn_s = 0.22
+health = 75.0
+signature_factor = 1.0
+mast_height_m = 22.0
+sensor_ids = PackedStringArray()
+weapon_loadout = {}
+decoy_count = 0
+fire_control_channels = 0
+role = "Rescue tender and exercise support"
+service_note = "Place Mystic separately. The ship and the rescue vehicle start on their own routes."
+length_m = 76.0
+displacement_t = 3500.0
+recognition_note = "Twin hulls carry a high shared deck, a broad bridge and two large working frames."
+source_status = "PUBLIC historical identity. Original artwork. GAMEPLAY_ESTIMATE for scale and all movement limits."
+has_datalink = false
+acoustic_signature = 0.3

@@ -421,3 +421,43 @@ func test_service_ship_deck_lights_and_crew_posts_follow_each_host() -> void:
 		scene.reset()
 		_release(host)
 	scene.free()
+
+
+func test_helicopters_clear_the_superstructure_before_settling_on_either_end_of_a_ship() -> void:
+	var scene := _scene()
+	scene.paused = true
+	var donor := _carrier("cw90_polar", 2)
+	var visitor := donor.embarked[0]
+	donor.position = Vector2(5, 4)
+	for id: String in ["uscg_wagb_storis", "uscg_wagb_polar_star", "uscg_wagb_healy", "cw90_polar"]:
+		var host := _carrier(id)
+		var e := WorldPresentation.own_entry(host)
+		var a := visitor if host.embarked.is_empty() else host.embarked[0]
+		a.recovery_base = host
+		a.flight_state = Unit.FlightState.RECOVERING
+		# Recover from the opposite end of the hull. The simulation permits
+		# this offset through touchdown. The observer should close it above
+		# the bridge, then show the last 30 metres directly over the pad.
+		var pad: Vector4 = Art.HELIPADS[id]
+		assert_eq(pad.x > 0.0, id == "uscg_wagb_storis", id)
+		var offset := Vector2(0.0, -signf(pad.x) * 0.06)
+		a.position = host.position + offset
+		var last_height := INF
+		for h: float in [90., 75., 60., 45., 30., 20., 10., 5., 0.]:
+			a.altitude_m = h
+			var air := WorldPresentation.own_entry(a)
+			scene.update(0.01, [air, e], e.key)
+			var model: Node3D = scene._records[air.key].root
+			var delta := model.position - scene._flight_deck.position
+			assert_true(delta.y < last_height, id + " descends")
+			last_height = delta.y
+			if h <= AviationManager.FINAL_APPROACH_ALTITUDE_M:
+				assert_true(Vector2(delta.x, delta.z).length() < 0.5, id + " over the circle at %d m" % h)
+				assert_true(delta.y >= h, id + " above the landing surface")
+			assert_eq(a.position, host.position + offset)
+			assert_eq(a.altitude_m, h)
+		a.recovery_base = null
+		scene.reset()
+		_release(host)
+	scene.free()
+	_release(donor)

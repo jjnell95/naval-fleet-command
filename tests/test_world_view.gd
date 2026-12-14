@@ -2257,6 +2257,52 @@ func test_dive_is_only_for_the_connected_boat_even_when_the_clock_stops() -> voi
 	_free_view(f)
 
 
+func test_work_lights_follow_the_two_baked_lenses_and_clear_when_leaving_a_submersible() -> void:
+	var alvin := _unit("us_hov_alvin", "BLUE", Vector2(10, 2))
+	var mystic := _unit("cw90_mystic", "BLUE", Vector2(15, 8))
+	var boat := _unit("cw90_dolphin", "BLUE", Vector2(21, 6))
+	for u: Unit in [alvin, mystic, boat]:
+		u.depth_m = 35.0
+	var f := _live_view([alvin, mystic, boat])
+	var map: TacticalMap = f.map
+	var view: WorldView = f.view
+	var dive := view._scene.dive
+	var first: MeshInstance3D
+	for u: Unit in [alvin, boat, mystic, alvin]:
+		map.selected = [u] as Array[Unit]
+		view._process(0.016)
+		assert_eq(dive.key, "u:%d" % u.id)
+		assert_eq(dive._lenses.size(), 2)
+		if first == null:
+			first = dive._lenses[0]
+		assert_eq(dive._lenses[0], first, "only two lens sprites across the whole fleet")
+		var axis: Vector3 = dive._water_material.get_shader_parameter("lamp_axis")
+		if u == boat:
+			assert_true(axis.is_zero_approx() and not first.visible)
+			continue
+		assert_near(axis.length(), 1.0, .0001)
+		assert_true(axis.y < 0.0, "the lights rake downwards")
+		var sockets: Array = dive.Art.DIVE_LAMPS[u.spec.id]
+		for i in 2:
+			var lens: MeshInstance3D = dive._lenses[i]
+			assert_true(lens.visible and lens.layers == WorldScene.DiveObserver.LAYER)
+			var offset: Vector3 = sockets[i]
+			assert_true(lens.position.is_equal_approx(dive._hull.transform * offset))
+			var point: Vector3 = dive._water_material.get_shader_parameter("lamp_left" if i == 0 else "lamp_right")
+			assert_true(point.is_equal_approx(lens.position))
+		var before := first.transform
+		view._process(0.25)
+		assert_true(first.transform.is_equal_approx(before), "no motion on a paused frame")
+	# Move between reports and verify that the lights do not reveal the new position.
+	map.unit_manager.configure_submarine_comms("BLUE", true)
+	alvin.position = Vector2(10., 2.01)
+	alvin.depth_m = 68.
+	view._process(0.016)
+	assert_eq(dive.key, "")
+	assert_true(not first.visible)
+	_free_view(f)
+
+
 func test_submerged_orbit_flattens_at_the_surface_and_seabed_without_reversing() -> void:
 	const Dive := WorldScene.DiveObserver
 	var boat := _unit("usn_sub_ohio", "BLUE", Vector2.ZERO)

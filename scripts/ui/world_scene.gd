@@ -8,6 +8,7 @@ extends Node3D
 ## long white missile trails, black smoke over a burning ship) drawn with what a modern renderer
 ## can afford in the browser: shader sky, hand-lit sea, height-field land and pooled particles.
 
+const PolarWeather := preload("res://scripts/ui/world_polar.gd")
 const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
 const FlightDeck := preload("res://scripts/ui/world_carrier_deck.gd")
@@ -100,6 +101,7 @@ var _clouds: CloudLayer
 var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
 var _moon: DirectionalLight3D
+var _polar: PolarWeather
 var _ocean: MeshInstance3D
 var _ocean_material: ShaderMaterial
 var _wake_material: ShaderMaterial
@@ -132,7 +134,7 @@ var _bow_mesh: PlaneMesh
 var _bow_material: ShaderMaterial
 var _rotor_mesh: PlaneMesh
 var _rotor_material: ShaderMaterial
-var _tilt_material: ShaderMaterial
+var _three_blade_material: ShaderMaterial
 var _lamp_mesh: QuadMesh
 var _lamp_materials: Dictionary = {}
 var _lamps_lit := false
@@ -201,6 +203,8 @@ func build() -> void:
 	_ocean.material_override = _ocean_material
 	_ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ocean)
+	_polar = PolarWeather.new()
+	add_child(_polar)
 	_wake_material = ShaderMaterial.new()
 	_wake_material.shader = load("res://scripts/ui/world_wake.gdshader")
 	_wake_material.render_priority = 1
@@ -234,8 +238,8 @@ func build() -> void:
 	_rotor_material = ShaderMaterial.new()
 	_rotor_material.shader = load("res://scripts/ui/world_rotor.gdshader")
 	_rotor_material.render_priority = 2
-	_tilt_material = _rotor_material.duplicate()
-	_tilt_material.set_shader_parameter("blades", 3.0)
+	_three_blade_material = _rotor_material.duplicate()
+	_three_blade_material.set_shader_parameter("blades", 3.0)
 	_lamp_mesh = QuadMesh.new()
 	_lamp_mesh.size = Vector2(LAMP_SIZE, LAMP_SIZE)
 	_disc_mesh = PlaneMesh.new()
@@ -289,7 +293,7 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	var drift := _wind * maxf(0.0, wind_kn) * 0.5144 / maxf(cloud_base_m, 320.0)
 	_sky_material.set_shader_parameter("cloud_wind", drift)
 	_clouds.set_weather(cloud_cover, cloud_base_m, drift)
-	_sky_material.set_shader_parameter("rain_intensity", rain_intensity)
+	_sky_material.set_shader_parameter("rain_intensity", maxf(rain_intensity, weather.snowfall * 0.66))
 	_ocean_material.set_shader_parameter("sea_state", float(state))
 	_ocean_material.set_shader_parameter("cloud_cover", cloud_cover)
 	RenderingServer.global_shader_parameter_set("world_swell_a", _swell)
@@ -303,14 +307,18 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	_env.fog_sky_affect = sky_murk(visibility_nm)
 	_ocean_material.set_shader_parameter("fog_density", sea_fog_density(visibility_nm))
 	effects.wind = Vector3(_wind.x, 0.0, _wind.y) * wind_kn * 0.51
+	_polar.configure(weather.drift_ice, weather.snowfall, _wind * wind_kn * 0.51, cloud_base_m)
 
 
 ## Optional scenario weather: rainfall is only drawn when explicitly specified. Older scenarios
 ## receive a scattered cloud layer, with no rain inferred from rough water or poor visibility.
 static func weather_profile(env: Dictionary) -> Dictionary:
 	var rain := clampf(float(env.get("rain_intensity", 0.0)), 0.0, 1.0)
+	var snow := clampf(float(env.get("snowfall", 0.0)), 0.0, 1.0)
 	return {
-		"cloud_cover": maxf(clampf(float(env.get("cloud_cover", 0.28)), 0.0, 1.0), rain * 0.85),
+		"cloud_cover": maxf(clampf(float(env.get("cloud_cover", 0.28)), 0.0, 1.0), maxf(rain * 0.85, snow * 0.97)),
+		"snowfall": snow,
+		"drift_ice": clampf(float(env.get("drift_ice", 0.0)), 0.0, 1.0),
 		"rain_intensity": rain,
 		"cloud_base_m": maxf(float(env.get("cloud_base_m", 1800.0)), 100.0),
 	}
@@ -524,6 +532,7 @@ func camera_moved() -> void:
 	var eye := camera.global_position
 	_ocean.position = Vector3(eye.x, 0.0, eye.z)
 	_clouds.place(eye, origin_nm, weather_time)
+	_polar.place(eye, origin_nm, weather_time, daylight, _records, dive.key != "")
 	_ocean_material.set_shader_parameter("coast_window", land.coast_window())
 	RenderingServer.global_shader_parameter_set("world_origin_offset", _origin_offset())
 	RenderingServer.global_shader_parameter_set("world_swell_time", weather_time)
@@ -757,8 +766,8 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 		AircraftPose.prepare(root)
 		root.set_meta("jet_outlets", WorldModels.jet_outlets(rec["model_id"], rec["meshes"]))
 		var spec := DataDB.platform(rec["model_id"])
-		if not root.get_meta("tilt_rotors", []).is_empty():
-			AircraftPose.add_sweeps(root, _rotor_mesh, _tilt_material)
+		if not root.get_meta("tilt_rotors", []).is_empty() or root.get_meta("rotors", []).size() > 1:
+			AircraftPose.add_sweeps(root, _rotor_mesh, _three_blade_material)
 		elif spec != null and spec.can_hover:
 			var disc := MeshInstance3D.new()
 			disc.name = "Rotor"
@@ -1720,6 +1729,8 @@ func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0) -> 
 func reset() -> void:
 	_flight_deck.clear()
 	rescue.clear()
+	if _polar != null:
+		_polar.hide()
 	weather_time = 0.0
 	prop_phase = 0.0
 	_prop_seeded = false

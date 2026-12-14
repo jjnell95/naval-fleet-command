@@ -127,6 +127,14 @@ func _bake() -> void:
 	_outlines(lines, "AIRFRAMES", silhouettes)
 	lines.append("## Submerged hulls, sails and rudders in the same coordinates.")
 	_outlines(lines, "DIVE_HULLS", boats)
+	lines.append("## Forward work lights on the two small submersibles.")
+	lines.append("const DIVE_LAMPS := {")
+	var sidecar: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SIDECAR))
+	for id: String in sidecar:
+		if sidecar[id].has("dive_lamps"):
+			var lamps: Array = sidecar[id].dive_lamps
+			lines.append('	"%s": [Vector3(%.6f, %.6f, %.6f), Vector3(%.6f, %.6f, %.6f)],' % ([id] + lamps[0] + lamps[1]))
+	lines.append("}")
 	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
 	if out == null:
 		push_error("Cannot open %s" % OUTPUT)

@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "cw90_ch46d"
+display_name = "CH-46D Sea Knight (1990)"
+short_name = "CH-46D"
+nation = "USA"
+category = "transport helicopter"
+domain = "air"
+max_speed_kn = 140.0
+cruise_speed_kn = 105.0
+turn_rate_deg_s = 6.0
+accel_kn_s = 4.0
+health = 25.0
+signature_factor = 0.6
+mast_height_m = 27.0
+sensor_ids = PackedStringArray()
+weapon_loadout = {}
+decoy_count = 0
+fire_control_channels = 0
+role = "Navy shipboard transport and relief"
+service_note = "A large flight deck or an air station can dispatch two crates or send a crew to bring six people home."
+cruise_altitude_m = 550.0
+max_altitude_m = 3800.0
+altitude_rate_m_s = 8.0
+endurance_s = 9000.0
+launch_time_s = 90.0
+recovery_time_s = 120.0
+acoustic_signature = 0.0
+launch_requirement = "helicopter"
+can_hover = true
+source_status = "PUBLIC type name and service role. Original unarmed model. GAMEPLAY_ESTIMATE for movement, timing, capacity and deck limits."
+minimum_deck_capacity = 4
+length_m = 26.0
+airlift_capacity = 2
+rescue_seats = 6
+recognition_note = "Two three-blade rotors turn in opposite directions above the grey cabin. The aft rotor rides higher."

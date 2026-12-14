@@ -333,11 +333,18 @@ func test_support_aircraft_carry_one_manifest_across_a_save_and_delivery() -> vo
 		["usaf_hc130j", "shore_air_station", 3], ["uscg_hc144b", "shore_air_station", 1],
 		["uscg_mh65e", "uscg_wmsl_legend", 1], ["usaf_hh60w", "usns_tao_kaiser", 1],
 		["uscg_mh60t", "usns_aoe_supply", 1],
+		["uscg_c27j", "shore_air_station", 2], ["usaf_lc130h", "shore_air_station", 3],
+		["cw90_c130h", "cw90_airfield", 3], ["cw90_c141b", "cw90_airfield", 4],
+		["cw90_ch46d", "cw90_nimitz", 2], ["cw90_hh3f", "cw90_airfield", 1],
+		["cw90_hh65a", "cw90_polar", 1], ["uscg_mh65e", "uscg_wagb_storis", 1],
+		["uscg_mh60t", "uscg_wagb_healy", 1], ["uscg_mh65e", "uscg_wagb_polar_star", 1],
 	]:
 		var id: String = leg[0]
 		var crates: int = leg[2]
 		var doc := _doc()
 		doc.units[0].air_wing = [{"platform": id, "count": 1, "callsign": "Lift"}]
+		if id.begins_with("cw90_"):
+			doc.units[0].platform = "cw90_airfield"
 		doc.units[1].platform = leg[1]
 		doc.objectives.victory[0].count = crates
 		assert_eq(ScenarioWorkshop.validate(doc), "", id)
@@ -383,3 +390,56 @@ func test_minimum_deck_size_applies_in_the_workshop_and_to_the_receiving_ship() 
 	_finish()
 	doc.units[0].platform = small.id
 	assert_true(ScenarioWorkshop.validate(doc).contains("cannot operate"))
+
+
+func test_relief_wings_round_trip_through_the_editor_and_launch_the_period_tanker() -> void:
+	for period in [false, true]:
+		var period_ids := ["cw90_c141b", "cw90_c130h", "cw90_kc10a", "cw90_hh3f", "cw90_ch46d"]
+		var modern_ids := ["uscg_c27j", "usaf_lc130h"]
+		var ids := period_ids if period else modern_ids
+		var doc := _doc()
+		if period:
+			for base in doc.units:
+				base.platform = "cw90_airfield"
+		doc.units[0].erase("airlift_to")
+		doc.units[0].air_wing = []
+		var editor := ScenarioEditor.new()
+		(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+		editor.load_dict(doc)
+		editor.select_unit(0)
+		for id in ids:
+			var picker := editor._wing_box.find_child("AddAircraft", true, false) as OptionButton
+			var options := {}
+			for i in range(1, picker.item_count):
+				options[picker.get_item_metadata(i)] = i
+			for other in (modern_ids if period else period_ids):
+				assert_true(not options.has(other), other)
+			assert_true(options.has(id), id)
+			if options.has(id):
+				picker.item_selected.emit(options[id])
+		var saved: Dictionary = JSON.parse_string(editor.to_json())
+		editor.free()
+		assert_eq(ScenarioWorkshop.validate(saved), "")
+		_start(false, saved)
+		var wing := {}
+		for aircraft: Unit in origin.embarked:
+			wing[aircraft.spec.id] = aircraft
+			assert_true(aircraft.spec.weapon_loadout.is_empty())
+		assert_eq(wing.size(), ids.size())
+		for id in ids:
+			assert_true(wing.has(id), id)
+		if period and wing.has("cw90_kc10a"):
+			assert_true(sim.unit_manager.issue_order(origin, Order.launch_aircraft("cw90_kc10a")))
+			SimClock.advance(200.0)
+			var tanker: Unit = wing.cw90_kc10a
+			assert_true(tanker.airborne() and tanker.tanker_offload_s > 0.0)
+			var remaining := tanker.tanker_offload_s
+			var snap := sim.capture_snapshot()
+			assert_eq(sim.restore_snapshot(snap), "")
+			_find()
+			var found := false
+			for unit: Unit in sim.unit_manager.units:
+				if unit.spec.id == "cw90_kc10a":
+					found = unit.home == origin and unit.airborne() and unit.tanker_offload_s == remaining
+			assert_true(found, "restored tanker has the same home and fuel")
+		_finish()
