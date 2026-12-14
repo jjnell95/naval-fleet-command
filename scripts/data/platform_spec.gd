@@ -78,6 +78,9 @@ extends Resource
 ## receiver's own endurance-seconds; `can_refuel` says the airframe has a probe or receptacle.
 ## GAMEPLAY_ESTIMATE: a single transfer rate stands in for basket work, tanker tracks and give.
 @export var tanker_offload_s := 0.0
+## GAMEPLAY_ESTIMATE. Service crates aboard at mission start, independent of fuel
+## and stores. A crate pays for faster ground handling on one subsequent arrival.
+@export var airlift_capacity := 0
 @export var can_refuel := false
 
 ## Aircraft a ship or base sails with when a scenario does not say otherwise: platform id -> count.

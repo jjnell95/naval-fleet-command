@@ -262,6 +262,8 @@ func _update_unit(u: Unit, now: float) -> void:
 	_note_torpedo_datum(u, b, now)
 	_manage_battery(u, all_hostiles, all_unknowns)
 	if u.spec.aircraft_capacity > 0 and air_mission_manager != null:
+		if u.airlift_to != "":
+			_dispatch_airlift(u)
 		_restock_empty_aircraft(u)
 	# A plan member does its part of the plan; everything else, and every unit of a side without
 	# a plan, decides exactly as it always has.
@@ -296,6 +298,19 @@ func _update_unit(u: Unit, now: float) -> void:
 		_act(u, b, hostiles, unknowns, inbound, now)
 	else:
 		_act_plan(u, b, hostiles, unknowns, inbound, now, task)
+
+
+## Only a base given an explicit destination can commit a transport.
+## Recheck each cycle so a closed or occupied deck can become available later.
+func _dispatch_airlift(base: Unit) -> void:
+	for destination in unit_manager.units:
+		if destination.callsign != base.airlift_to or destination.faction != base.faction or not destination.alive:
+			continue
+		for a in base.stowed_aircraft():
+			if a.airlift_cargo > 0 and Airlift.preview(base, a.spec.id, destination, air_mission_manager).reason == "":
+				unit_manager.issue_order(base, Order.airlift(a.spec.id, destination))
+				return
+		return
 
 
 ## A diversion or a shortage can leave a ready aircraft empty. Once stock

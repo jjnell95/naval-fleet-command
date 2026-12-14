@@ -457,6 +457,34 @@ static func _hex(c: Color) -> String:
 	return "#" + c.to_html(false)
 
 
+## One-colour key engravings, sized for the narrow strip between panes.
+static func command_icon(id: String) -> Texture2D:
+	var path := ""
+	match id:
+		"missions":
+			path = "M3 2h10v12H3z M5 5h6 M5 8h6 M5 11h4"
+		"chart_menu":
+			path = "M1 3l5-2 4 2 5-2v12l-5 2-4-2-5 2z M6 1v12 M10 3v12"
+		"orders_menu":
+			path = "M4 11V4h8 M9 1l3 3-3 3 M2 11h4v3H2z"
+		"sailing":
+			path = "M1 8l7-3 7 3-3 5H4z M8 5v8 M4 6V3h8v3 M8 1v2"
+		"weapon_control":
+			path = "M8 2a6 6 0 1 1-.01 0 M8 1v4 M8 11v4 M1 8h4 M11 8h4"
+		"open_defence":
+			path = "M8 1l6 2v4c0 4-3 6-6 8-3-2-6-4-6-8V3z M5 8l2 2 4-5"
+		"air_operations":
+			path = "M8 1l1 1 0 4 6 3v1l-6-1v3l2 2v1l-3-1-3 1v-1l2-2V9l-6 1V9l6-3V2z"
+		_:
+			return null
+	return _svg("command-" + id, 16, 16, "<path stroke='#142b45' stroke-width='1.5' stroke-linejoin='round' stroke-linecap='round' fill='none' d='%s'/>" % path)
+
+
+static func watch_light(paused: bool) -> Texture2D:
+	var ink := "#ffc065" if paused else "#8aecaa"
+	return _svg("watch-" + ink, 9, 14, "<rect x='0' y='1' width='9' height='12' fill='#0b1b2f'/><rect x='1' y='2' width='7' height='10' fill='%s'/><path stroke='#ffffdf' d='M2 3h5'/>" % ink)
+
+
 ## A sunken square check box; `checked` puts a bold X in it.
 static func check_icon(checked: bool, disabled := false) -> Texture2D:
 	var ink := JFC_DISABLED if disabled else Color.BLACK

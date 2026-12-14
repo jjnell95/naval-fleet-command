@@ -329,7 +329,7 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			return u.airborne() and u.spec.max_altitude_m > 0.0
 		Order.Type.LAUNCH_AIRCRAFT:
 			return not u.stowed_aircraft().is_empty()
-		Order.Type.AIR_MISSION, Order.Type.PREPARE_AIRCRAFT:
+		Order.Type.AIR_MISSION, Order.Type.PREPARE_AIRCRAFT, Order.Type.AIRLIFT:
 			# The deck managers check the assignment and supply the reason.
 			return u.is_engageable() and u.spec.aircraft_capacity > 0
 		Order.Type.CANCEL_AIR_MISSION:

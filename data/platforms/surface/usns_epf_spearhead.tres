@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usns_epf_spearhead"
+display_name = "Spearhead-class expeditionary fast transport"
+short_name = "Spearhead"
+nation = "USA"
+category = "fast transport"
+domain = "surface"
+role = "High-speed sealift and visiting flight deck"
+recognition_note = "Two slim hulls carry a broad enclosed vehicle deck. A glazed bridge spans the bow and a landing circle marks the stern."
+service_note = "An unarmed transport for missions with a transit deadline. Its game deck accepts one visiting flight."
+source_status = "PUBLIC identity and general role. Unarmed support ship in the game. GAMEPLAY_ESTIMATE for scale, speed, endurance and deck capacity."
+length_m = 103.0
+displacement_t = 2400.0
+max_speed_kn = 36.0
+cruise_speed_kn = 16.0
+health = 70.0
+turn_rate_deg_s = 2.4
+accel_kn_s = 1.0
+acoustic_signature = 0.3
+signature_factor = 1.0
+mast_height_m = 25.0
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 1
+default_air_wing = {}
+aviation_facility = "helicopter"
+has_datalink = true
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

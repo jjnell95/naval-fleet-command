@@ -61,6 +61,7 @@ var _large_observer := false
 ## Dev only: seconds added to the clock for the sun, to look at dusk or night on demand.
 var sun_offset_s := 0.0
 
+var quality := ObserverQuality.new()
 var _container: SubViewportContainer
 var _viewport: SubViewport
 var _scene: WorldScene
@@ -435,7 +436,6 @@ func _build_observer() -> void:
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
-	_viewport.msaa_3d = Viewport.MSAA_4X
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_viewport.gui_disable_input = true
 	_container.add_child(_viewport)
@@ -443,6 +443,22 @@ func _build_observer() -> void:
 	_viewport.add_child(_scene)
 	_scene.build()
 	_frame_lookup = _scene.focus_frame
+
+
+func set_quality(mode: String, persist := true) -> void:
+	quality.choose(mode)
+	if persist:
+		UserSettings.set_value("display", "observer_quality", quality.mode)
+	if _viewport != null:
+		_apply_quality(_live())
+
+
+func _apply_quality(live: bool) -> void:
+	# Avoid losing the shapes of small aircraft in the lower pane. Only a larger
+	# observer has pixels to spare. HUD, rain and menus remain at canvas resolution.
+	_container.stretch_shrink = 2 if quality.reduced and size.x >= 640.0 and size.y >= 360.0 else 1
+	_viewport.msaa_3d = Viewport.MSAA_DISABLED if quality.reduced else Viewport.MSAA_4X
+	_scene.set_shadows(live and not quality.reduced and size.x >= SHADOW_MIN_WIDTH_PX)
 
 
 func _sync_visibility() -> void:
@@ -454,7 +470,8 @@ func _sync_visibility() -> void:
 	set_process(live)
 	if _scene != null:
 		_scene.set_running(live)
-		_scene.set_shadows(live and size.x >= SHADOW_MIN_WIDTH_PX)
+		quality.clear_sample()
+		_apply_quality(live)
 	if not live:
 		_dragging = false
 		SoundFx.clear_observer()
@@ -471,6 +488,8 @@ func _process(delta: float) -> void:
 		SoundFx.clear_observer()
 		return
 	var t0 := Time.get_ticks_usec()
+	if quality.sample(delta, SimClock.paused):
+		_apply_quality(true)
 	if _dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_dragging = false
 	var player := simulation.player_faction
@@ -565,6 +584,7 @@ func _process(delta: float) -> void:
 	if _rain.visible:
 		_rain_material.set_shader_parameter("weather_time", _scene.weather_time)
 		_rain_material.set_shader_parameter("intensity", _scene.rain_intensity)
+		_rain_material.set_shader_parameter("crosswind", _scene.effects.wind.dot(_scene.camera.global_basis.x))
 		_rain_material.set_shader_parameter("daylight", _scene.daylight)
 		_rain_material.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
 	Debug.time_add("world", Time.get_ticks_usec() - t0)
@@ -776,12 +796,21 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 
+## The observer may render fewer pixels than the control displays. Use the actual
+## viewport on both axes because odd-sized panes round each dimension separately.
+func _pick_entry(screen: Vector2) -> Dictionary:
+	if _scene == null or not Rect2(Vector2.ZERO, size).has_point(screen):
+		return {}
+	var pixel_scale := size / _viewport.get_visible_rect().size
+	return _scene.pick_entry(screen / pixel_scale, pixel_scale)
+
+
 ## As on the chart, a right-click on one of our own platforms hooks it first; anywhere else it
 ## opens the menu of whatever is hooked. With nothing hooked there is no menu to open.
 func _menu_at(screen: Vector2) -> void:
 	if map == null or not _live():
 		return
-	var entry := _scene.pick_entry(screen) if _scene != null else {}
+	var entry := _pick_entry(screen)
 	var held: Track = entry.get("track") if entry.get("kind") in ["visual", "plotted"] else null
 	if held != null:
 		contact_menu_requested.emit(held, get_global_transform_with_canvas() * screen)
@@ -798,7 +827,7 @@ func _menu_at(screen: Vector2) -> void:
 func _select_at(screen: Vector2) -> void:
 	if map == null or not _live():
 		return
-	var entry := _scene.pick_entry(screen)
+	var entry := _pick_entry(screen)
 	if entry.get("kind") == "own":
 		var unit := _picked_platform(entry)
 		if unit != null:
