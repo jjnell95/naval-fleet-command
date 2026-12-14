@@ -2,7 +2,10 @@ class_name BriefingPanel
 extends PanelContainer
 ## Orders first, with situation and command reference one tab away. The same board reports
 ## objective progress when reopened during a mission. Before command it is a front-end screen
-## over the dusk backdrop; during a mission it is a grey dialog drawn straight over the chart.
+## over the dusk backdrop; during a mission it is an inset board drawn over the chart.
+
+const Desk := preload("res://scripts/ui/operations_style.gd")
+
 
 signal start_pressed()
 signal plan_pressed()
@@ -47,6 +50,7 @@ var _guide: CheckBox
 
 
 func _ready() -> void:
+	theme = Desk.sheet()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_backdrop = UITheme.backdrop()
@@ -61,11 +65,11 @@ func _ready() -> void:
 	_sheet.add_child(v)
 	_eyebrow = UITheme.caption("Mission briefing")
 	v.add_child(_eyebrow)
-	_title = _label("", 32, UITheme.MENU_INK)
+	_title = _label("", 32, Desk.TEXT)
 	_title.add_theme_font_override("font", UITheme.caption_font())
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_title)
-	_meta = _label("", 11, UITheme.INK_BLUE)
+	_meta = _label("", 11, Desk.LABEL)
 	_meta.add_theme_font_override("font", UITheme.eyebrow_font())
 	_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_meta)
@@ -75,8 +79,8 @@ func _ready() -> void:
 	var intent_box := VBoxContainer.new()
 	intent_box.add_theme_constant_override("separation", 3)
 	intent_card.add_child(intent_box)
-	intent_box.add_child(_label("COMMANDER'S INTENT", 12, UITheme.INK_BLUE))
-	_intent = _label("", 17, UITheme.MENU_INK)
+	intent_box.add_child(_label("COMMANDER'S INTENT", 12, Desk.LABEL))
+	_intent = _label("", 17, Desk.TEXT)
 	_intent.add_theme_font_override("font", UITheme.data_font())
 	_intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	intent_box.add_child(_intent)
@@ -112,8 +116,8 @@ func _ready() -> void:
 	_body.focus_mode = Control.FOCUS_ALL
 	_body.accessibility_name = "Mission orders and objectives"
 	_body.accessibility_description = "Scrollable briefing. Use arrows, Page Up, or Page Down while focused."
-	_body.add_theme_color_override("default_color", UITheme.MENU_INK)
-	_body.add_theme_font_size_override("normal_font_size", 14)
+	_body.add_theme_color_override("default_color", Desk.TEXT)
+	_body.add_theme_font_size_override("normal_font_size", 16)
 	_body.add_theme_font_size_override("bold_font_size", 14)
 	_body.add_theme_constant_override("line_separation", 5)
 	card.add_child(_body)
@@ -125,7 +129,8 @@ func _ready() -> void:
 	_preview = ScenarioPreview.new()
 	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_rail.add_child(_preview)
-	_posture = _label("", 13, UITheme.MENU_INK)
+	_posture = _label("", 15, Desk.TEXT)
+	_posture.add_theme_font_override("font", Desk.body_font())
 	_posture.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_rail.add_child(_posture)
 	# A plain tick box beside its words: a switch stretched across the sheet put its lamp a
@@ -145,6 +150,7 @@ func _ready() -> void:
 	_start.pressed.connect(func() -> void:
 		SoundFx.play("click")
 		start_pressed.emit())
+	Desk.primary(_start)
 	buttons.add_child(_start)
 	_plan = _button("START PAUSED")
 	_plan.pressed.connect(func() -> void:
@@ -159,7 +165,7 @@ func _ready() -> void:
 	_menu.tooltip_text = "Return to the operations desk  [M]"
 	_menu.pressed.connect(func() -> void: menu_pressed.emit())
 	buttons.add_child(_menu)
-	_pause_note = _label("", 12, UITheme.MENU_INK)
+	_pause_note = _label("", 12, Desk.TEXT)
 	_pause_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_pause_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_pause_note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -171,7 +177,7 @@ func _ready() -> void:
 	_set_focus_cycle()
 
 
-## Front end before command, grey dialog during a mission.
+## Front end before command, inset orders during a mission.
 func _apply_style() -> void:
 	if _sheet == null:
 		return
@@ -210,6 +216,7 @@ func _apply_layout() -> void:
 	_preview.custom_minimum_size = Vector2(240 if compact else 330, 190 if compact else 280)
 	_title.add_theme_font_size_override("font_size", 26 if compact else 32)
 	_posture.visible = not compact
+	_body.add_theme_font_size_override("normal_font_size", 15 if compact else 17)
 	_layout.add_theme_constant_override("separation", 7 if compact else 10)
 	_intent.add_theme_font_size_override("font_size", 15 if compact else 17)
 
@@ -313,7 +320,7 @@ func _append_orders(out: PackedStringArray) -> void:
 	if not first_orders.is_empty():
 		out.append(_section("OPENING ORDERS"))
 		for i in first_orders.size():
-			out.append("[color=%s][b]%02d[/b][/color]   %s\n" % [UITheme.HEX_INK_BLUE, i + 1, _safe(str(first_orders[i]))])
+			out.append("[color=%s][b]%02d[/b][/color]   %s\n" % ["#75d9ed", i + 1, _safe(str(first_orders[i]))])
 	elif mission_manager.briefing != "":
 		out.append(_section("YOUR TASK"))
 		out.append(_safe(mission_manager.briefing) + "\n")
@@ -325,7 +332,7 @@ func _append_orders(out: PackedStringArray) -> void:
 		out.append(_section("TASKING UPDATES"))
 		for i in range(mission_manager.tasking_updates.size() - 1, -1, -1):
 			var update: Dictionary = mission_manager.tasking_updates[i]
-			out.append("[color=%s][b]%s[/b][/color]   %s\n" % [UITheme.HEX_INK_AMBER, Geo.format_duration(float(update["time_s"])), _safe(str(update["text"]))])
+			out.append("[color=%s][b]%s[/b][/color]   %s\n" % ["#ffcc72", Geo.format_duration(float(update["time_s"])), _safe(str(update["text"]))])
 	out.append(_section("SUCCESS CONDITIONS  /  " + ("COMPLETE EITHER" if mission_manager.victory_mode == "any" else "COMPLETE ALL")))
 	if mission_manager.victory_objectives.is_empty():
 		out.append("Free command. This operation has no fixed victory conditions.")
@@ -355,7 +362,7 @@ func _append_situation(out: PackedStringArray) -> void:
 		env_line += " · visibility %d nm" % int(_environment["visibility_nm"])
 	out.append(env_line)
 	if sea >= 3:
-		out.append("[color=%s]Rough water reduces passive sonar reach and obscures low missiles in sea clutter.[/color]" % UITheme.HEX_INK_AMBER)
+		out.append("[color=%s]Rough water reduces passive sonar reach and obscures low missiles in sea clutter.[/color]" % "#ffcc72")
 	var layer := int(_environment.get("layer_depth_m", 0))
 	var cz := int(_environment.get("cz_range_nm", 0))
 	var water := PackedStringArray()
@@ -364,7 +371,7 @@ func _append_situation(out: PackedStringArray) -> void:
 		water.append("convergence zones every %d nm in deep water" % cz)
 	out.append(" · ".join(water))
 	if layer > 0:
-		out.append("[color=%s]Submarines below the layer are harder for hull sonar to hear. Dipping sonar, deep buoys and towed bodies can search across it.[/color]" % UITheme.HEX_INK_DIM)
+		out.append("[color=%s]Submarines below the layer are harder for hull sonar to hear. Dipping sonar, deep buoys and towed bodies can search across it.[/color]" % "#a8c3d8")
 	if _scenario.has("historical_note"):
 		out.append("\n" + _section("HISTORICAL CONTEXT"))
 		out.append(_safe(str(_scenario["historical_note"])))
@@ -395,7 +402,7 @@ func _append_controls(out: PackedStringArray) -> void:
 	out.append(_section("3D VIEW"))
 	if not classic:
 		out.append("[b]T[/b] cycles the cameras.")
-	out.append("[b]F9[/b] tether, [b]F11[/b] fly-by, [b]F12[/b] action, [b]F8[/b] detached. [b]G[/b] swaps the chart and the 3D view. [b]F10[/b] gives the 3D view the whole window. Use the wheel to zoom and middle-click to reset the camera. Double-click a friendly hull to select it.\n")
+	out.append("[b]F9[/b] tether, [b]F11[/b] fly-by, [b]F12[/b] action, [b]F8[/b] detached. [b]G[/b] swaps the chart and the 3D view. [b]F10[/b] gives the 3D view the whole window. Use the wheel to zoom and middle-click to reset the camera. Double-click a friendly hull to select it. On a supported ship choose [b]On deck[/b] in Tether for Bridge, Deck or Astern. [b]Orbit[/b] returns to your previous angle.\n")
 	out.append(_section("BOARDS, AIR OPERATIONS AND SCREENS"))
 	out.append("[b]O[/b] opens Sailing Orders for ship routes and mission stations. [b]A[/b] opens the status boards: orders, task group, track file and comms. [b]F3[/b] opens air operations: choose the host deck, the aircraft type and how many, then LAUNCH NOW (the button shows the quantity and aircraft once selected), or pick a mission, place it with PICK ON CHART and ASSIGN it; below, select an airborne airframe and RETURN & LAND it on a carrier or airfield. [b]F7[/b] reference. [b]M[/b] missions, [b]Ctrl-E[/b] editor, [b]Ctrl-F10[/b] requests a restart.\n")
 	out.append(_section("TIME & DISPLAY"))
@@ -405,15 +412,15 @@ func _append_controls(out: PackedStringArray) -> void:
 
 
 func _line(o: MissionObjective, loss := false) -> String:
-	var mark := "[color=%s]COMPLETE[/color]" % UITheme.HEX_INK_GREEN if o.complete else "[color=%s]OPEN[/color]" % UITheme.HEX_INK_AMBER
+	var mark := "[color=%s]COMPLETE[/color]" % "#86daa1" if o.complete else "[color=%s]OPEN[/color]" % "#ffcc72"
 	if not o.unlocked and not o.complete:
-		mark = "[color=%s]PENDING[/color]" % UITheme.HEX_INK_FAINT
+		mark = "[color=%s]PENDING[/color]" % "#a4bdce"
 	if loss:
-		mark = "[color=%s]TRIGGERED[/color]" % UITheme.HEX_INK_RED if o.complete else "[color=%s]AVOID[/color]" % UITheme.HEX_INK_FAINT
+		mark = "[color=%s]TRIGGERED[/color]" % "#ff8f7a" if o.complete else "[color=%s]AVOID[/color]" % "#a4bdce"
 	var detail := o.progress(unit_manager, SimClock.sim_time) if unit_manager != null else ""
 	# A bonus task is credited when done and never needed for the win; say so beside it.
-	var bonus := "   [color=%s]BONUS[/color]" % UITheme.HEX_INK_BLUE if o.optional and not loss else ""
-	return "[font_size=12][b]%s[/b][/font_size]   %s%s\n[color=%s][font_size=12]%s[/font_size][/color]" % [mark, _safe(o.text), bonus, UITheme.HEX_INK_FAINT, _safe(detail)]
+	var bonus := "   [color=%s]BONUS[/color]" % "#75d9ed" if o.optional and not loss else ""
+	return "[font_size=12][b]%s[/b][/font_size]   %s%s\n[color=%s][font_size=12]%s[/font_size][/color]" % [mark, _safe(o.text), bonus, "#a4bdce", _safe(detail)]
 
 
 func set_mode(pre_mission: bool) -> void:
@@ -439,7 +446,7 @@ static func _safe(value: String) -> String:
 
 
 static func _section(value: String) -> String:
-	return UITheme.section_bb(value, true)
+	return Desk.section(value)
 
 
 static func _label(value: String, font_size: int, color: Color) -> Label:

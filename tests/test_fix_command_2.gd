@@ -788,3 +788,24 @@ func test_an_own_round_that_hits_an_unidentified_ship_it_was_not_fired_at_is_an_
 	assert_true(str(main.radio.journal[-1]).ends_with("Hit"), str(main.radio.journal[-1]))
 	assert_eq(str(main.map._radio.entries[-1]["severity"]), "good")
 	_close(main)
+
+
+func test_find_friendly_opens_from_the_chart_and_full_camera_in_both_key_layouts() -> void:
+	var main := _open("northern_passage.json")
+	var field := main.unit_panel._roster_search
+	for classic: bool in [false, true]:
+		main.classic_keys = classic
+		main.map.grab_focus()
+		_key(main, KEY_F, true)
+		assert_true(field.has_focus() and main.status_boards.visible)
+		var term := "#0001"
+		field.text = term
+		field.text_changed.emit(term)
+		assert_eq(main.unit_panel.roster._rows.size(), 1)
+		main.status_boards.close_boards()
+		main._toggle_world_full()
+		main._run_palette_action("find_friendly")
+		assert_true(field.has_focus() and not main._world_full)
+		assert_eq(field.get_selected_text(), term, "type to replace the previous search")
+		main.status_boards.close_boards()
+	_close(main)

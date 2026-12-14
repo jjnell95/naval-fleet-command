@@ -298,6 +298,21 @@ def catalogue():
              default_air_wing={"f14a":4,"e2c":1,"s3a":2,"sh3h":2},
              torpedo_decoy="AN/SLQ-25 Nixie", towed_torpedo_decoy=True, torpedo_decoy_effectiveness=0.3, role="Fleet air defence / aviation command",
              service_note="1990 recognition fit: F-14A+, E-2C, A-6E, S-3A and SH-3H, Sea Sparrow and Phalanx. A custom fleet gets a nine-aircraft default detachment; Carrier Watch fields 28, with a four-aircraft A-6E Harpoon element. Neither is the complete historical air wing: Hornet, Prowler and tanker squadrons are omitted.")
+    # The two unique research craft use conservative exercise movement
+    # and depth limits. They are available for authored 1990 missions.
+    for key, name, short, length, look in [
+        ("dolphin", "USS Dolphin (AGSS 555)", "Dolphin", 50.,
+         "A tall sail sits over a narrow cylindrical hull with a rounded bow and high rudder."),
+        ("nr1", "NR-1 deep submergence craft", "NR-1", 45.,
+         "A bright orange upper casing, a short sail and a dark lower hull make a compact silhouette."),
+    ]:
+        platform(key, name, short, "USA", "research submarine", [], {},
+                 domain="subsurface", role="Underwater research and survey", recognition_note=look,
+                 service_note="Unarmed. Use this period research craft for survey routes and timed passages.",
+                 source_status="PUBLIC historical identity. Original artwork. GAMEPLAY_ESTIMATE for scale and all movement limits.",
+                 length_m=length, max_speed_kn=8., cruise_speed_kn=5., turn_rate_deg_s=1.5,
+                 accel_kn_s=.28, health=45., max_depth_m=200., patrol_depth_m=65., depth_rate_m_s=1.5,
+                 mast_height_m=6., has_datalink=False, fire_control_channels=0, decoy_count=0)
     platform("sturgeon", "Sturgeon-class submarine", "Sturgeon", "USA", "nuclear submarine", [], {},
              domain="subsurface", role="Submerged transit and patrol",
              recognition_note="The 1990 exercise boat has a rounded bow, a short hull and a high sail.",

@@ -6,8 +6,16 @@ func test_baked_points_match_every_ship_and_aircraft() -> void:
 	var parent := Node3D.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(parent)
 	var airframes := {}
-	var measured := preload("res://tools/art/bake_light_points.gd").measure_all(parent, airframes)
+	var boats := {}
+	var measured := preload("res://tools/art/bake_light_points.gd").measure_all(parent, airframes, null, boats)
 	parent.free()
+	assert_true(boats.size() >= 20)
+	assert_eq(boats.size(), WorldScene.LightPoints.DIVE_HULLS.size())
+	for id: String in boats:
+		var points: Array = WorldScene.LightPoints.DIVE_HULLS.get(id, [])
+		assert_true(points.size() > 4 and points.size() == boats[id].size(), id)
+		for i in mini(points.size(), boats[id].size()):
+			assert_true(points[i].distance_to(boats[id][i]) < 0.001, "%s submerged point %d" % [id, i])
 	var outlines := WorldScene.LightPoints.AIRFRAMES
 	assert_eq(outlines.size(), airframes.size())
 	for id: String in airframes:
@@ -136,6 +144,9 @@ func test_hull_numbers_follow_only_named_own_ships_and_clear_on_pool_reuse() -> 
 	var marks := preload("res://scripts/ui/world_hull_marks.gd")
 	assert_eq(marks.number_from("USS Gettysburg (CG 64)"), "64")
 	assert_eq(marks.number_from("USS Truxtun (DDG-103)"), "103")
+	assert_eq(marks.number_from("USCGC Bertholf (WMSL 750)"), "750")
+	assert_eq(marks.number_from("USNS Supply (T-AOE 6)"), "6")
+	assert_eq(marks.number_from("USNS Big Horn (T-AO 198)"), "198")
 	for callsign: String in ["BLUE 01", "USS Ohio", "Track 1001", "Plane (01)", "Custom (DDG 1.25)", "Name (CG 12345)", "Alpha (+82)", "Ship (CG 0)", "Ship (DDG -42)"]:
 		assert_eq(marks.number_from(callsign), "", callsign)
 	var root := Node3D.new()
@@ -185,3 +196,18 @@ func test_observer_ensign_only_on_the_focused_own_hull() -> void:
 	marks.clear_hull(root)
 	assert_true(not flag.visible)
 	root.free()
+
+
+func test_flag_uses_the_country_of_the_host_ship() -> void:
+	var marks := preload("res://scripts/ui/world_hull_marks.gd")
+	for id: String in WorldScene.LightPoints.ENSIGNS:
+		var root := Node3D.new()
+		marks.ensign(root, id, true, Vector3.LEFT, 15)
+		var cloth: MeshInstance3D = root.get_node("Ensign")
+		var expected: int = {
+			"fra_lhd_mistral": marks.Flag.FRANCE,
+			"fra_cvn_charles_de_gaulle": marks.Flag.FRANCE,
+			"rn_cvf_queen_elizabeth": marks.Flag.UNITED_KINGDOM,
+		}.get(id, marks.Flag.UNITED_STATES)
+		assert_eq(cloth.material_override.get_shader_parameter("country"), expected, id)
+		root.free()

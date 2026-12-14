@@ -11,6 +11,7 @@ nation = "USA"
 category = "rescue helicopter"
 domain = "air"
 airlift_capacity = 1
+rescue_seats = 4
 role = "Coast Guard offshore rescue and resupply"
 recognition_note = "A white cabin with orange panels, an orange tail and a dark glazed nose. The side step runs beneath the cabin door."
 service_note = "This Coast Guard helicopter can land on small decks and deliver one supply crate."

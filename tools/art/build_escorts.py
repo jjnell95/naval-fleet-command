@@ -126,6 +126,8 @@ def marks(model, scale):
         detail["posts"] = [gltf((np.array(p[:3])-center)*scale) + list(p[3:]) for p in model.posts]
     if hasattr(model, "helipad"):
         detail["helipad"] = gltf((np.array(model.helipad)-center)*scale) + [round(float(scale), 8)]
+    if hasattr(model, "landing_offsets"):
+        detail["landing_offsets"] = [list(row) for row in model.landing_offsets]
     if hasattr(model, "deck_height"):
         origin = np.asarray([0., 0., model.deck_height])
         detail["deck_origin"] = gltf((origin-center)*scale)
@@ -136,6 +138,8 @@ def marks(model, scale):
         stripe = hull[np.abs(hull[:, 2]) <= .5]
         contact = (stripe[:, 0].min(), stripe[:, 0].max(), np.ptp(stripe[:, 1]))
         detail["water_contact"] = [round(float(v * scale), 6) for v in contact]
+    if hasattr(model, "deck_lamps"):
+        detail["deck_lamps"] = [[round(float(v), 3) for v in row] for row in model.deck_lamps]
     if hasattr(model, "island_board"):
         x, y, z, offset = model.island_board
         detail["flight_numbers"] = [
@@ -259,6 +263,7 @@ def aft_deck(m, x0, x1, z, width, hangar_x, doors):
     center = (x0+x1)*.5
     octagon(m, x0, x1, half, z-.78, z, 1.86, name="flight deck", finish="flight_deck")
     m.helipad = (center, 0, z+.045)
+    m.deck_lamps = []
     landing_circle(m, center, 0, z+.09, half*.72)
     for side in SIDES:
         y = side*(half-.6)
@@ -269,8 +274,9 @@ def aft_deck(m, x0, x1, z, width, hangar_x, doors):
         for xx in (x0+2, x1-2):
             m.cbox(xx, side*(half+.17), z, 2.73, 1.5, .34, "safety net", GREY)
         for i in range(7):
-            m.cbox(x0+2.6+(x1-x0-5)*i/6, side*(half-.19), z+.135, .33, .32, .26,
-                   "deck lamp", WHITE)
+            x = x0+2.6+(x1-x0-5)*i/6
+            m.cbox(x, side*(half-.19), z+.135, .33, .32, .26, "deck lamp", WHITE)
+            m.deck_lamps.append((x-center, .26, -side*(half-.19)))
     for i in range(doors):
         y = 3.63*(i*2-1) if doors == 2 else 0
         m.cbox(hangar_x-.06, y, z+3.11, .2, 6.32, 6.21, "hangar surround", BLACK)
@@ -421,6 +427,88 @@ def burke(m, spec):
             m.cbox(x, side*9.71, 6.82, 2.29, .18, 1.63, "front", PAINT)
 
 
+def passage(m, a, b, half, z, top):
+    """Sheltered passage with a walkway and a continuous row of portholes."""
+    octagon(m, a, b, half, z-.55, top, .83)
+    octagon(m, a-.30, b+.30, half+.42, top-.26, top+.04, .87, name="eave", finish=DECK)
+    for s in SIDES:
+        rails(m, a+1, b-1, s*(half+.21), top+.04)
+        hatch(m, a+2.34, s*half, z+1.39, s)
+        life_ring(m, a+4.19, s*(half+.17), z+1.84)
+        pipe_runs(m, a+4.84, b-1.62, s*(half+.11), z+1.86, s)
+        for x in np.arange(a+3.26, b-1.9, 1.76):
+            y = half*s
+            m.cylinder(x, top-.99, y, y+s*.12, .36, 8, "frame", "y", m=GREY)
+            m.cylinder(x, top-.99, y+s*.10, y+s*.16, .26, 8, "porthole", "y", m=GLASS)
+
+
+def perry(m, spec):
+    length = spec["length_m"]
+    section = hull(m, length, 13.8, 5.26)
+    foredeck(m, length, section, False)
+    deck = 5.61
+    aft_deck(m, -length*.491, -40.2, deck, 12.4, -39.8, 1)
+    roof = hangar(m, -39.8, -18.6, 6.25, deck, 7.67, True)
+    # One low, almost unbroken deckhouse. Leave a recess on the starboard
+    # quarter for the launch. The top of the hangar doubles as the after walk.
+    passage(m, -19.23, 23.63, 5.37, 5.65, 9.78)
+    octagon(m, -18.95, 23.18, 4.83, 9.58, roof, .78, .16)
+    octagon(m, -19.16, 23.46, 5.14, roof-.25, roof+.02, .81, finish=DECK)
+    for s in SIDES:
+        grating(m, -11.42, s*4.82, 11.69, 6.79, 2.32, s)
+        grating(m, 8.62, s*4.82, 11.69, 3.11, 1.68, s)
+        rails(m, -18.15, 10.48, s*4.95, roof+.02)
+        hatch(m, 12.26, s*4.83, 11.02, s)
+        steps(m, 1.83, s*5.27, 9.84, 3.5, s)
+        m.dome(-34.4, 2.16*s, roof, .89)
+    lifeboat(m, -4.43, -5.38, 10.46, -1, False)
+    fittings(m, -6.22, 5.21, 10.45, 3)
+    # Compact stack, with an overhanging dark collar and a narrow wake of soot.
+    exhaust(m, -12.23, roof-.12, 3.87, 6.54, -1.17, False)
+    octagon(m, 10.3, 23.2, 4.74, roof, 15.67, 1.27, .81, name="pilot house")
+    wheelhouse(m, 20.2, 15.55, 10.8)
+    signal_mast(m, 6.6, roof, 18.38, True)
+    m.cylinder(-25.46, .0, roof, roof+8.31, .42, 8, "staff", r_top=.15)
+    for i in range(3):
+        m.cbox(-25.46, 0, roof+3.15+2*i, .44, 5.24-1.34*i, .17, "cross tree", GREY)
+    m.posts = [(24.12, 3.32, 17.8, 4., -16.),
+               (-length*.465, 4.45, deck+2.03, 27., 3.8),
+               (-40.67, 1.23, roof+1.91, 178., -13.)]
+
+
+def spruance(m, spec):
+    length = spec["length_m"]
+    section = hull(m, length, 16.82, 7.19, True)
+    foredeck(m, length, section, True)
+    deck = 6.16
+    aft_deck(m, -length*.49, -55.23, deck, 14.48, -54.77, 1)
+    roof = hangar(m, -54.77, -30.12, 7.04, deck, 7.37, True)
+    passage(m, -31.66, 33.03, 5.66, 6.05, 10.54)
+    # Two widely separated stacks and a high bridge with square wings.
+    for x in (-23.83, 8.23):
+        exhaust(m, x, 10.54, 4.76, 11.52, -1.14, False)
+    octagon(m, -40, -31.12, 4.29, roof-.15, roof+2.15, 1.26, .16)
+    signal_mast(m, -35.57, roof+2, 13.78, True)
+    octagon(m, 14.2, 33.49, 6.32, 10.42, 17.61, .97, .39)
+    octagon(m, 14.4, 33.48, 6.78, 13.67, 13.96, 1.16, finish=DECK)
+    wheelhouse(m, 29.31, 17.48, 13.18, True)
+    signal_mast(m, 17.3, 17.60, 19.65, True)
+    for s in SIDES:
+        rails(m, 15.7, 31.8, 6.59*s, 13.96)
+        grating(m, 21.3, 6.29*s, 12.46, 7.1, 2.29, s)
+        hatch(m, 28.68, 6.12*s, 15.21, s)
+        life_ring(m, 26.97, 6.24*s, 15.57)
+        pipe_runs(m, 15.4, 25.83, 6.17*s, 16.56, s)
+        steps(m, -.23, 6.71*s, 6.04, 4.57, s)
+        lifeboat(m, -8.81, s*6.79, 9.12, s, False)
+        m.dome(-45., 3.53*s, roof, 1.38)
+    fittings(m, -16.2, 5.88, 11.17, 3)
+    fittings(m, 4.31, 5.88, 11.17, 4)
+    m.posts = [(33.36, 4.11, 19.73, 5., -16.),
+               (-length*.46, 5.14, deck+2., 25., 3.5),
+               (-55.58, 1.1, roof+1.91, 178., -11.)]
+
+
 def ticonderoga(m, spec):
     length = spec["length_m"]
     section = hull(m, length, 17.6, 7.23, True)
@@ -444,7 +532,12 @@ def ticonderoga(m, spec):
         pipe_runs(m, 14.45, 28.53, s*7.59, 11.38, s)
         life_ring(m, -14.63, s*5.39, 8.06)
         life_ring(m, 24.45, s*7.74, 8.06)
-        m.dome(-42.3, s*4.35, 19.5, 1.33)
+        if spec["id"] == "cw90_ticonderoga":
+            m.cylinder(-42.1, s*3.49, 19.49, 21.84, .89, 10, "pedestal", m=GREY)
+            m.dome(-42.1, s*3.49, 21.79, 1.03)
+            rails(m, -43.1, -34.4, s*6.74, 19.53)
+        else:
+            m.dome(-42.3, s*4.35, 19.5, 1.33)
         m.cbox(-36.79, s*6.66, 16.87, 4.94, .3, 3.55, "panel", GREY)
     octagon(m, 10.3, 35.52, 7.57, 5.79, 19.51, 1.25, .44, name="forward house")
     octagon(m, 10.2, 35.8, 7.66, 12.22, 12.52, 1.28, name="ledge", finish=DECK)
@@ -466,6 +559,9 @@ def ticonderoga(m, spec):
 
 
 BUILDERS = {
+    "cw90_perry": perry,
+    "cw90_spruance": spruance,
+    "cw90_ticonderoga": ticonderoga,
     "usn_ddg_arleigh_burke_iia": burke,
     "usn_ddg_burke_iii": burke,
     "usn_cg_ticonderoga": ticonderoga,

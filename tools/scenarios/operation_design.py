@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Bumped when the pass changes. A file already at or past it is left alone, so running this module
 # on its own only re-encodes the shipped files; regenerate through the five builders.
 REVISION = 30
-LIFELINE = {'lifeline_01_marianas', 'lifeline_02_crossdeck'}
+LIFELINE = {'lifeline_01_marianas', 'lifeline_02_crossdeck', 'lifeline_03_squall'}
 # Each operation has a distinct command problem: one 2027 operation per chart region and three
 # 1990 operations. M35 cut the overlapping missions; the two exercises stay on the Training shelf.
 PLANS = {

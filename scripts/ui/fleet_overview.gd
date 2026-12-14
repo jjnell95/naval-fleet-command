@@ -3,6 +3,9 @@ extends RefCounted
 ## A compact badge represents a whole, close group of surface ships. A ship
 ## apart from the group stays individually visible. Never aggregate contacts.
 
+## Larger selections use paged reports and a fleet summary. Avoid painting a
+## separate automatic preview for each item over the same patch of chart.
+const DETAIL_LIMIT := 20
 const MIN_FLEET := 49
 const MAX_PPN := 2.5
 const MAX_SPREAD_PX := 26.0
@@ -22,10 +25,10 @@ static func own(units: Array[Unit], ppn: float) -> Dictionary:
 		visible[u] = true
 	var apart := {}
 	for u in units:
-		if u.spec.domain != "surface" or not u.in_formation():
+		if u.spec.domain != "surface" or not u.in_formation() or u.awaiting_rescue > 0:
 			continue
 		var guide := u.formation_leader
-		if not visible.has(guide) or guide.in_formation() or guide.faction != u.faction or guide.spec.domain != "surface":
+		if not visible.has(guide) or guide.awaiting_rescue > 0 or guide.in_formation() or guide.faction != u.faction or guide.spec.domain != "surface":
 			continue
 		if SubmarineComms.reported_position(u).distance_to(SubmarineComms.reported_position(guide)) * ppn > MAX_SPREAD_PX:
 			apart[guide] = true

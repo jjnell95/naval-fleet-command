@@ -28,3 +28,29 @@ func assert_near(a: float, b: float, tol := 1e-4, msg := "") -> void:
 ## A private, editable chart with an airfield, three aircraft and named stations.
 static func coastal_mission() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/coastal_mission.json"))
+
+
+## Check every opening and scheduled position, including mutually exclusive event variants.
+## Only names shared by every option can support an unconditional objective.
+static func authored_units(sc: Dictionary, guaranteed_only := false) -> Array:
+	var roster: Array = sc.get("units", []).duplicate()
+	for event: Dictionary in sc.get("events", []):
+		var base: Array = event.get("reinforcements", [])
+		var options: Array = event.get("variants", [])
+		if options.is_empty():
+			roster.append_array(base)
+			continue
+		var common: Array = options[0].get("reinforcements", base).duplicate()
+		for option: Dictionary in options:
+			var arrivals: Array = option.get("reinforcements", base)
+			if not guaranteed_only:
+				roster.append_array(arrivals)
+				continue
+			var names := {}
+			for row: Dictionary in arrivals:
+				names[row["callsign"]] = row["faction"]
+			common = common.filter(func(row: Dictionary) -> bool:
+				return names.get(row["callsign"]) == row["faction"])
+		if guaranteed_only:
+			roster.append_array(common)
+	return roster

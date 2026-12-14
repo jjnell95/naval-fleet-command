@@ -95,10 +95,12 @@ def john_lewis(m, spec):
             m.cbox(x, y, z-.75, 2.17, 1.83, .85, "stripe", YELLOW)
             m.rod((x-6.5, y, 11), (x, y, 19), .5, "brace", STEEL)
             m.rod((x, y, z), (x+11, y, 11), .085, "stay", "rubber")
+            def hose(t):
+                return (x+1.25, y-side*8*t, z-2-10*math.sin(math.pi*t)-5*t)
             for k in range(8):
-                def hose(t):
-                    return (x+1.25, y-side*8*t, z-2-10*math.sin(math.pi*t)-5*t)
                 m.rod(hose(k/8), hose((k+1)/8), .21, "hose", "rubber")
+            m.rod(hose(1.), (x+1.25, y-side*8, 10.4), .25, "riser", "titanium")
+            m.rod(hose(0.), (x+1.25, y, z-.2), .22, "bracket", "titanium")
     m.cbox(69, 0, 13.5, 14, 19, 6.0, "forward house", STEEL)
     m.cbox(69, 0, 16.6, 14.5, 19.6, .4, "roof", DARK)
     mast(m, 70, 16.9, 12)
@@ -124,7 +126,7 @@ def puller(m, spec):
             m.cbox(x, y, 14, 1.9, 1.7, 10.4, "support", STEEL)
             m.rod((x, y, 9), (x+7, y, 19), .42, "truss", STEEL)
         for x in (-36, 27):
-            landing_circle(m, x, side*11.5, 20.25, 9.1)
+            landing_circle(m, x, side*12.5, 20.25, 9.1)
             for dx in (-14, 14):
                 m.cbox(x+dx, side*11.5, 20.27, .32, 21.5, .07, "edge stripe", YELLOW)
         for x in (-52, -31, 1, 25):

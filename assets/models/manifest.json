@@ -160,6 +160,11 @@
     "triangles": 1460
   },
   {
+    "id": "cw90_dolphin",
+    "kind": "platform",
+    "triangles": 6076
+  },
+  {
     "id": "cw90_e2c",
     "kind": "platform",
     "triangles": 4796
@@ -240,6 +245,11 @@
     "triangles": 21948
   },
   {
+    "id": "cw90_nr1",
+    "kind": "platform",
+    "triangles": 7668
+  },
+  {
     "id": "cw90_osa_m",
     "kind": "weapon",
     "triangles": 1424
@@ -262,7 +272,7 @@
   {
     "id": "cw90_perry",
     "kind": "platform",
-    "triangles": 9132
+    "triangles": 15660
   },
   {
     "id": "cw90_phalanx",
@@ -297,7 +307,7 @@
   {
     "id": "cw90_sh60b",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 12564
   },
   {
     "id": "cw90_shtil",
@@ -327,7 +337,7 @@
   {
     "id": "cw90_spruance",
     "kind": "platform",
-    "triangles": 13284
+    "triangles": 19332
   },
   {
     "id": "cw90_sturgeon",
@@ -342,7 +352,7 @@
   {
     "id": "cw90_ticonderoga",
     "kind": "platform",
-    "triangles": 11860
+    "triangles": 16072
   },
   {
     "id": "cw90_tu22m3",
@@ -402,7 +412,7 @@
   {
     "id": "fra_cvn_charles_de_gaulle",
     "kind": "platform",
-    "triangles": 10278
+    "triangles": 12556
   },
   {
     "id": "fra_ffg_fremm",
@@ -412,17 +422,17 @@
   {
     "id": "fra_fighter_rafale_m",
     "kind": "platform",
-    "triangles": 2320
+    "triangles": 6152
   },
   {
     "id": "fra_helo_panther",
     "kind": "platform",
-    "triangles": 4852
+    "triangles": 13304
   },
   {
     "id": "fra_lhd_mistral",
     "kind": "platform",
-    "triangles": 6864
+    "triangles": 16752
   },
   {
     "id": "fra_mpa_atlantic2",
@@ -572,7 +582,7 @@
   {
     "id": "jasdf_fighter_f35b",
     "kind": "platform",
-    "triangles": 2248
+    "triangles": 6092
   },
   {
     "id": "jgsdf_type12_battery",
@@ -752,7 +762,7 @@
   {
     "id": "nato_helo_nh90_nfh",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 12876
   },
   {
     "id": "nsm_strike_missile",
@@ -1187,12 +1197,12 @@
   {
     "id": "rn_aew_crowsnest",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 15670
   },
   {
     "id": "rn_cvf_queen_elizabeth",
     "kind": "platform",
-    "triangles": 13632
+    "triangles": 17704
   },
   {
     "id": "rn_ddg_type45",
@@ -1207,17 +1217,17 @@
   {
     "id": "rn_fighter_f35b",
     "kind": "platform",
-    "triangles": 2248
+    "triangles": 6092
   },
   {
     "id": "rn_helo_merlin_hm2",
     "kind": "platform",
-    "triangles": 1800
+    "triangles": 15130
   },
   {
     "id": "rn_helo_wildcat",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 11556
   },
   {
     "id": "rn_ssn_astute",
@@ -1345,9 +1355,19 @@
     "triangles": 16460
   },
   {
+    "id": "usaf_cv22b",
+    "kind": "platform",
+    "triangles": 10692
+  },
+  {
     "id": "usaf_fighter_f16c",
     "kind": "platform",
     "triangles": 2192
+  },
+  {
+    "id": "usaf_hc130j",
+    "kind": "platform",
+    "triangles": 15984
   },
   {
     "id": "usaf_hh60w",
@@ -1370,6 +1390,11 @@
     "triangles": 12052
   },
   {
+    "id": "uscg_hc144b",
+    "kind": "platform",
+    "triangles": 16900
+  },
+  {
     "id": "uscg_mh60t",
     "kind": "platform",
     "triangles": 13596
@@ -1378,6 +1403,11 @@
     "id": "uscg_mh65e",
     "kind": "platform",
     "triangles": 13048
+  },
+  {
+    "id": "uscg_wmsl_legend",
+    "kind": "platform",
+    "triangles": 14368
   },
   {
     "id": "usmc_ch53k",
@@ -1393,6 +1423,11 @@
     "id": "usmc_kc130j",
     "kind": "platform",
     "triangles": 15528
+  },
+  {
+    "id": "usmc_mv22b",
+    "kind": "platform",
+    "triangles": 10580
   },
   {
     "id": "usn_aew_e2d",
@@ -1447,7 +1482,7 @@
   {
     "id": "usn_esb_puller",
     "kind": "platform",
-    "triangles": 10984
+    "triangles": 19368
   },
   {
     "id": "usn_ffg_constellation",
@@ -1457,7 +1492,7 @@
   {
     "id": "usn_fighter_f35c",
     "kind": "platform",
-    "triangles": 2000
+    "triangles": 5844
   },
   {
     "id": "usn_fighter_fa18e",
@@ -1482,7 +1517,7 @@
   {
     "id": "usn_lcc_blue_ridge",
     "kind": "platform",
-    "triangles": 10964
+    "triangles": 15156
   },
   {
     "id": "usn_lcs_freedom",
@@ -1497,7 +1532,7 @@
   {
     "id": "usn_lha_america",
     "kind": "platform",
-    "triangles": 12498
+    "triangles": 17228
   },
   {
     "id": "usn_lhd_wasp",
@@ -1507,7 +1542,7 @@
   {
     "id": "usn_lpd_san_antonio",
     "kind": "platform",
-    "triangles": 5832
+    "triangles": 12176
   },
   {
     "id": "usn_lsd_harpers_ferry",
@@ -1518,6 +1553,11 @@
     "id": "usn_lsd_whidbey_island",
     "kind": "platform",
     "triangles": 15524
+  },
+  {
+    "id": "usn_mh53e",
+    "kind": "platform",
+    "triangles": 13348
   },
   {
     "id": "usn_mpa_p8a",
@@ -1572,22 +1612,32 @@
   {
     "id": "usns_ah_mercy",
     "kind": "platform",
-    "triangles": 9484
+    "triangles": 15556
+  },
+  {
+    "id": "usns_aoe_supply",
+    "kind": "platform",
+    "triangles": 24508
   },
   {
     "id": "usns_epf_spearhead",
     "kind": "platform",
-    "triangles": 4556
+    "triangles": 9656
   },
   {
     "id": "usns_take_lewis_clark",
     "kind": "platform",
-    "triangles": 8096
+    "triangles": 12128
   },
   {
     "id": "usns_tao_john_lewis",
     "kind": "platform",
-    "triangles": 10084
+    "triangles": 14432
+  },
+  {
+    "id": "usns_tao_kaiser",
+    "kind": "platform",
+    "triangles": 21440
   },
   {
     "id": "zircon_3m22",

@@ -120,10 +120,13 @@ static func decode(v: int) -> float:
 ## Binds the active region's rasters, and the uniforms every chart layer shares, to a material
 ## built from chart_floor.gdshader or chart_land.gdshader. `with_sea` adds the floor's own rasters.
 static func bind(material: ShaderMaterial, with_sea: bool) -> void:
-	var active := Bathymetry.active
-	material.set_shader_parameter("dry_land", regional_tint(Bathymetry.region) if active else 0.0)
-	var r := region_rasters(Bathymetry.region) if active else {}
-	var world := Bathymetry.world_rect()
+	var region := Bathymetry.region if Bathymetry.active else ""
+	bind_region(material, with_sea, region, Bathymetry.world_rect(), Bathymetry.uniform_m)
+
+
+static func bind_region(material: ShaderMaterial, with_sea: bool, region: String, world: Rect2, uniform_m: float) -> void:
+	material.set_shader_parameter("dry_land", regional_tint(region) if region != "" else 0.0)
+	var r := region_rasters(region) if region != "" else {}
 	material.set_shader_parameter("world_rect", Vector4(world.position.x, world.position.y, maxf(world.size.x, 0.001), maxf(world.size.y, 0.001)))
 	var land: Texture2D = r.get("land")
 	var land_relief: Texture2D = r.get("land_relief")
@@ -145,7 +148,7 @@ static func bind(material: ShaderMaterial, with_sea: bool) -> void:
 	material.set_shader_parameter("sea_relief_tex", sea_relief)
 	material.set_shader_parameter("sea_relief_texel", _texel(sea_relief))
 	material.set_shader_parameter("sea_relief", SEA_RELIEF if sea_relief != null else 0.0)
-	material.set_shader_parameter("uniform_depth_m", Bathymetry.uniform_m if not active and Bathymetry.uniform_m >= 0.0 else 2000.0)
+	material.set_shader_parameter("uniform_depth_m", uniform_m if region == "" and uniform_m >= 0.0 else 2000.0)
 
 
 static func regional_tint(region: String) -> float:

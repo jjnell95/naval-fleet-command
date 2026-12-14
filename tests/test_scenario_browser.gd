@@ -188,3 +188,93 @@ func test_search_preserves_campaign_locks_and_shortcuts_clear_incompatible_filte
 	assert_eq(menu._selected_path(), ScenarioMenu.INTRO_PATH)
 	assert_true(menu._reset.disabled)
 	_close(menu)
+
+
+func test_campaign_progress_does_not_push_accept_off_a_compact_desk() -> void:
+	var port := SubViewport.new()
+	port.size = Vector2i(1280, 720)
+	port.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	(Engine.get_main_loop() as SceneTree).root.add_child(port)
+	var menu := ScenarioMenu.new()
+	port.add_child(menu)
+	for shelf in ["operations", "training", "campaigns", "battles", "custom", "operations"]:
+		menu._set_era(shelf)
+		for i in 4:
+			for label in menu.find_children("*", "Label", true, false):
+				label.update_minimum_size()
+			menu.propagate_notification(Container.NOTIFICATION_SORT_CHILDREN)
+		assert_true(menu.size.x <= port.size.x and menu.size.y <= port.size.y, shelf + " must fit the window")
+		for control: Control in [menu._play, menu._new_battle, menu._preview, menu._options_menu]:
+			if control.is_visible_in_tree():
+				assert_true(port.get_visible_rect().encloses(control.get_global_rect()), shelf + " " + control.name)
+	port.free()
+
+
+func test_preview_has_its_own_regional_floor_even_during_another_operation() -> void:
+	var sc := ScenarioLoader.load_file("res://data/scenarios/aegis_bastion.json")
+	var gulf := ScenarioLoader.load_file("res://data/scenarios/gulf_01_hormuz.json")
+	Bathymetry.load_for(sc)
+	var active := Bathymetry.region
+	var shape := Bathymetry.world_rect()
+	var before := Bathymetry.generation
+	var preview := ScenarioPreview.new()
+	preview.set_scenario(gulf)
+	(Engine.get_main_loop() as SceneTree).root.add_child(preview)
+	preview.size = Vector2(412, 240)
+	assert_eq(preview._source.region, gulf.map.chart_region)
+	assert_true(preview._source.region != active)
+	assert_true(preview._land.mesh != null)
+	assert_eq(preview._bathymetry.get_shader_parameter("depth_raster"), 1.0)
+	var image: Texture2D = preview._bathymetry.get_shader_parameter("land_tex")
+	assert_eq(image, ChartRelief.region_rasters(gulf.map.chart_region).land)
+	assert_eq(preview._hypsometry.get_shader_parameter("land_tex"), image)
+	var origin: Vector2 = preview._bathymetry.get_shader_parameter("view_origin_nm")
+	var ppn: float = preview._bathymetry.get_shader_parameter("px_per_nm")
+	assert_true(preview._land.position.is_equal_approx(Vector2(-origin.x, origin.y) * ppn))
+	for u: Dictionary in preview.label_layout().force:
+		assert_true(not u.rival)
+	gulf.map.open_water = true
+	gulf.terrain.land = []
+	preview.set_scenario(gulf)
+	assert_eq(preview._bathymetry.get_shader_parameter("depth_raster"), 0.0)
+	assert_true(preview._land.mesh == null)
+	preview.set_scenario({})
+	assert_true(not preview._sea.visible)
+	assert_eq(Bathymetry.region, active)
+	assert_eq(Bathymetry.world_rect(), shape)
+	assert_eq(Bathymetry.generation, before)
+	preview.free()
+	Bathymetry.clear()
+
+
+func test_creation_choices_keep_one_action_when_switching_empty_shelves() -> void:
+	var menu := _open()
+	menu._all_entries = menu._all_entries.filter(func(e: Dictionary) -> bool: return not e["custom"])
+	var actions := []
+	menu.battle_plans_requested.connect(func() -> void: actions.append("battle"))
+	menu.editor_requested.connect(func() -> void: actions.append("editor"))
+	var home := menu._new_battle.get_parent()
+	var order := home.get_children()
+	for tab in ["custom", "battles", "custom"]:
+		menu._set_era(tab)
+		assert_true(menu._starters.visible and not menu._detail.visible)
+		assert_true(menu._starters.is_ancestor_of(menu._new_battle))
+		var pictures := menu._starters.find_children("*", "TextureRect", true, false)
+		assert_eq(pictures.size(), 2)
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		for picture: TextureRect in pictures:
+			assert_true(picture.texture != null)
+			picture.gui_input.emit(click)
+		assert_eq(actions, ["battle", "editor"])
+		actions.clear()
+		_search_for(menu, "a missing mission")
+		assert_true(not menu._starters.visible and menu._detail.visible)
+		assert_eq(home.get_children(), order)
+		_search_for(menu, "")
+		assert_true(menu._starters.visible)
+		menu._set_era("operations")
+		assert_eq(home.get_children(), order)
+		assert_true(not menu._new_battle.visible and not menu._play.disabled)
+	_close(menu)

@@ -1,5 +1,5 @@
 extends SceneTree
-## Bake light attachments, waterlines, bow markings and aircraft silhouettes.
+## Bake light attachments, waterlines, bow markings and camera silhouettes.
 ## After reimporting changed models, run godot --headless --script tools/art/bake_light_points.gd
 ## so first sight of a ship in a browser never has to read back and walk its vertex arrays.
 
@@ -16,7 +16,8 @@ func _bake() -> void:
 	root.add_child(parent)
 	var silhouettes := {}
 	var rest := {}
-	var points := measure_all(parent, silhouettes, rest)
+	var boats := {}
+	var points := measure_all(parent, silhouettes, rest, boats)
 	parent.free()
 	if points.is_empty():
 		push_error("No ship or aircraft meshes found. Run the project import first.")
@@ -76,12 +77,30 @@ func _bake() -> void:
 		if surfaces[id].has("helipad"):
 			lines.append('	"%s": Vector4(%.6f, %.6f, %.6f, %.8f),' % ([id] + surfaces[id].helipad))
 	lines.append("}")
+	lines.append("## Additional spots relative to the first landing circle, in metres.")
+	lines.append("const LANDING_OFFSETS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("landing_offsets"):
+			var pads := PackedStringArray()
+			for offset: Array in surfaces[id].landing_offsets:
+				pads.append("Vector3(%.3f, %.3f, %.3f)" % offset)
+			lines.append('	"%s": [%s],' % [id, ", ".join(pads)])
+	lines.append("}")
 	lines.append("## Centreline, flight deck height and model units per metre.")
 	lines.append("const FLIGHT_DECKS := {")
 	for id: String in surfaces:
 		if surfaces[id].has("deck_origin"):
 			var deck: Array = surfaces[id].deck_origin
 			lines.append('	"%s": Vector4(%.6f, %.6f, %.6f, %.8f),' % ([id] + deck + [surfaces[id].deck_scale]))
+	lines.append("}")
+	lines.append("## Flight deck edge lamps in metres relative to the deck centre.")
+	lines.append("const DECK_LAMPS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("deck_lamps"):
+			lines.append('\t"%s": [' % id)
+			for point: Array in surfaces[id].deck_lamps:
+				lines.append('\t\tVector3(%.3f, %.3f, %.3f),' % point)
+			lines.append("\t],")
 	lines.append("}")
 	lines.append("## Stern, stem and beam where the hull meets the water.")
 	lines.append("const WATER_CONTACT := {")
@@ -105,10 +124,25 @@ func _bake() -> void:
 			lines.append('	"%s": Vector2(%.7f, %.7f),' % [id, rest[id].x, rest[id].y])
 	lines.append("}")
 	lines.append("## Extreme points of the aircraft for camera framing.")
-	lines.append("const AIRFRAMES := {")
+	_outlines(lines, "AIRFRAMES", silhouettes)
+	lines.append("## Submerged hulls, sails and rudders in the same coordinates.")
+	_outlines(lines, "DIVE_HULLS", boats)
+	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
+	if out == null:
+		push_error("Cannot open %s" % OUTPUT)
+		quit(1)
+		return
+	out.store_line("\n".join(lines))
+	out.close()
+	print("Baked four lights on each of %d models." % ids.size())
+	quit()
+
+
+static func _outlines(lines: PackedStringArray, name: String, silhouettes: Dictionary) -> void:
+	var ids := silhouettes.keys()
+	ids.sort()
+	lines.append("const " + name + " := {")
 	for id: String in ids:
-		if not silhouettes.has(id):
-			continue
 		lines.append('	"%s": [' % id)
 		var row := PackedStringArray()
 		for v: Vector3 in silhouettes[id]:
@@ -120,15 +154,6 @@ func _bake() -> void:
 			lines.append("		" + ", ".join(row) + ",")
 		lines.append("	],")
 	lines.append("}")
-	var out := FileAccess.open(OUTPUT, FileAccess.WRITE)
-	if out == null:
-		push_error("Cannot open %s" % OUTPUT)
-		quit(1)
-		return
-	out.store_line("\n".join(lines))
-	out.close()
-	print("Baked four lights on each of %d models." % ids.size())
-	quit()
 
 
 static func surface_data() -> Dictionary:
@@ -143,17 +168,24 @@ static func surface_data() -> Dictionary:
 	return out
 
 
-static func measure_all(parent: Node3D, airframes: Variant = null, rest: Variant = null) -> Dictionary:
+static func measure_all(parent: Node3D, airframes: Variant = null, rest: Variant = null, boats: Variant = null) -> Dictionary:
 	var results := {}
 	var models := WorldModels.new()
 	for spec: PlatformSpec in DataDB.all_platforms():
-		if spec.domain not in ["surface", "air"] or not ResourceLoader.exists("res://assets/models/%s.glb" % spec.id):
+		var hull := spec.domain == "subsurface" and boats is Dictionary
+		if not hull and spec.domain not in ["surface", "air"]:
+			continue
+		if not ResourceLoader.exists("res://assets/models/%s.glb" % spec.id):
 			continue
 		var model: Node3D = models.acquire(spec.id, parent).node
+		if hull:
+			boats[spec.id] = _extremes(model, false)
+			model.free()
+			continue
 		results[spec.id] = _measure(model, spec.domain)
 		if spec.domain == "air" and airframes is Dictionary:
 			airframes[spec.id] = _extremes(model)
-		if rest is Dictionary and spec.id in ["usn_helo_mh60r", "usn_helo_mh60s", "uscg_mh60t", "usaf_hh60w"]:
+		if rest is Dictionary and spec.id in ["cw90_sh60b", "usn_helo_mh60r", "usn_helo_mh60s", "uscg_mh60t", "usaf_hh60w"]:
 			rest[spec.id] = _resting_pose(model)
 		model.free()
 	return results
@@ -226,10 +258,10 @@ static func _measure(model: Node3D, domain: String) -> PackedVector3Array:
 	return result
 
 
-## Sample the support function of the airframe. The extra steep angles
+## Sample the support function of a hull or airframe. The extra steep angles
 ## capture a low tail or a wingtip just off the vertical in a wide pane.
 ## Keep only the distinct extrema for the game.
-static func _extremes(model: Node3D) -> Array:
+static func _extremes(model: Node3D, moving := true) -> Array:
 	var unique := {}
 	var inverse := model.global_transform.affine_inverse()
 	for mi: MeshInstance3D in model.get_meta("model_meshes", []):
@@ -240,12 +272,20 @@ static func _extremes(model: Node3D) -> Array:
 			var verts: PackedVector3Array = mi.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
 			for p in to_root * verts:
 				unique[p] = true
-	_rotor_sweeps(model, unique)
+	if moving:
+		_rotor_sweeps(model, unique)
 	var points := PackedVector3Array(unique.keys())
 	var selected := {}
-	for i in 16:
-		var across := Vector2.from_angle(i * TAU / 16.0)
-		for slope: float in [-9.0, -5.0, -3.0, -1.6, -0.8, -0.37, 0.0, 0.37, 0.8, 1.6, 3.0, 5.0, 9.0]:
+	var slopes := [-9.0, -5.0, -3.0, -1.6, -0.8, -0.37, 0.0, 0.37, 0.8, 1.6, 3.0, 5.0, 9.0]
+	var steps := 16
+	if not moving:
+		# Narrow underwater hulls need the upper and lower edges
+		# at the sail and keel as well as the bow and stern.
+		steps = 32
+		slopes.append_array([-1000.0, -26.0, -14.0, -0.15, 0.15, 14.0, 26.0, 1000.0])
+	for i in steps:
+		var across := Vector2.from_angle(i * TAU / steps)
+		for slope: float in slopes:
 			var normal := Vector3(across.x, slope, across.y)
 			var furthest := -INF
 			var pick := Vector3.ZERO
@@ -261,11 +301,14 @@ static func _extremes(model: Node3D) -> Array:
 ## The parked mesh misses the moving blade tips. Bound the disc and the
 ## range through which it tilts so the camera never tracks each revolution.
 static func _rotor_sweeps(model: Node3D, unique: Dictionary) -> void:
-	preload("res://scripts/ui/aircraft_pose.gd").prepare(model)
-	for group: String in ["rotors", "tilt_rotors", "propellers"]:
+	const Pose := preload("res://scripts/ui/aircraft_pose.gd")
+	Pose.prepare(model)
+	for group: String in ["rotors", "tail_rotors", "tilt_rotors", "propellers"]:
 		for hub: Node3D in model.get_meta(group, []):
 			var rim := Vector3.ZERO
 			var axis := Vector3.UP if group == "rotors" else Vector3.RIGHT
+			if group == "tail_rotors":
+				axis = Pose.tail_axis(hub)
 			var radius := 0.0
 			for part: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
 				var relative := hub.global_transform.affine_inverse() * part.global_transform

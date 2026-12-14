@@ -7,7 +7,7 @@ static func run(main: Main) -> void:
 	main._show_menu()
 	await main.get_tree().process_frame
 	checks["authored operations are the default front door"] = main._menu._era == "operations"
-	checks["operations shelf holds only authored operations, newest era first"] = main._menu._entries.size() == 9 and main._menu._entries.all(func(e: Dictionary) -> bool: return not e["custom"]) and int(main._menu._entries[0]["year"]) == 2027 and int(main._menu._entries[-1]["year"]) == 1990
+	checks["operations shelf holds only authored operations, newest era first"] = main._menu._entries.size() == 10 and main._menu._entries.all(func(e: Dictionary) -> bool: return not e["custom"]) and int(main._menu._entries[0]["year"]) == 2027 and int(main._menu._entries[-1]["year"]) == 1990
 	checks["no return to the chart before taking command"] = not main._menu._close.visible
 	main._menu._list.select(5)
 	main._menu._on_selected(5)
@@ -33,7 +33,7 @@ static func run(main: Main) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(CommanderLog.path()))
 	main._menu._set_era("campaigns")
 	var campaign := main._menu._entries
-	checks["campaign shelf lists all three campaigns in order"] = campaign.size() == 9 and campaign[0]["id"] == "cold_war_01_convoy" and campaign[3]["id"] == "aegis_bastion" and campaign[7]["id"] == "lifeline_01_marianas" and campaign[8]["id"] == "lifeline_02_crossdeck"
+	checks["campaign shelf lists all three campaigns in order"] = campaign.size() == 10 and campaign[0]["id"] == "cold_war_01_convoy" and campaign[3]["id"] == "aegis_bastion" and campaign[7]["id"] == "lifeline_01_marianas" and campaign[8]["id"] == "lifeline_02_crossdeck" and campaign[9]["id"] == "lifeline_03_squall"
 	main._menu._list.select(0)
 	main._menu._on_selected(0)
 	checks["the first campaign operation is open"] = not main._menu._play.disabled and main._menu._detail.text.contains("CAMPAIGN")
@@ -49,7 +49,8 @@ static func run(main: Main) -> void:
 	main._menu.scenario_chosen.disconnect(catch_choice)
 	main._menu._list.select(1)
 	main._menu._on_selected(1)
-	checks["a clean win opens the next operation"] = not main._menu._play.disabled and main._menu._entries[1]["campaign_state"] == CampaignBook.OPEN and main._menu._count.text.contains("1990  1 OF 3 WON")
+	checks["a clean win opens the next operation"] = not main._menu._play.disabled and main._menu._entries[1]["campaign_state"] == CampaignBook.OPEN
+	checks["campaign progress shows wins and names the campaign"] = main._menu._count.text.begins_with("1990 1/3 · ") and main._menu._count.tooltip_text.begins_with("NORTHERN FLANK, SEPTEMBER 1990   1/3 won\n")
 	checks["campaign shortcut reflects the next mission"] = main._menu._campaign_1990.text.contains("CONTINUE") and main._menu._campaign_1990.text.contains("2 OF 3")
 	await _shot(main, "workshop-campaigns")
 	var preset := main._menu._options.preset()

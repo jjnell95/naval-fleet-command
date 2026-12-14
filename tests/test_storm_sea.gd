@@ -10,11 +10,12 @@ func _build_scene() -> WorldScene:
 
 
 func test_waterline_and_wake_follow_ship_and_speed() -> void:
-	_check_waterline_and_wake("civ_fishing_trawler")
-	_check_waterline_and_wake("cw90_perry")
+	_check_waterline_and_wake("civ_fishing_trawler", true)
+	_check_waterline_and_wake("cw90_perry", true)
+	_check_waterline_and_wake("cw90_merchant", false)
 
 
-func _check_waterline_and_wake(id: String) -> void:
+func _check_waterline_and_wake(id: String, authored: bool) -> void:
 	var scene := _build_scene()
 	scene.paused = true
 	var ship := Unit.new()
@@ -27,9 +28,10 @@ func _check_waterline_and_wake(id: String) -> void:
 	var model: Node3D = record.root
 	var bounds: AABB = record.bounds
 	var metadata := preload("res://tools/art/bake_light_points.gd").surface_data()
-	if id == "civ_fishing_trawler":
+	if authored:
+		assert_true(metadata.has(id), id + " carries an authored waterline")
 		assert_near(model.position.y + float(metadata[id].waterline_y) * model.scale.y, 0.0, 0.01,
-				"in calm water the trawler's authored waterline lies on the surface")
+				id + " rests at its authored waterline in calm water")
 	else:
 		assert_true(not metadata.has(id), "an older model exercises the standard waterline")
 		assert_near(model.position.y, WorldPresentation.hull_lift_m(bounds.size.y, model.scale.y), 0.01,

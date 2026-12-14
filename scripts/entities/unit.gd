@@ -265,8 +265,21 @@ var airlift_target_id := -1
 ## On a base, the computer's forwarding instruction and two independent counters.
 ## Spending a crate must never undo a completed delivery.
 var airlift_to := ""
+var rescue_from := ""
 var cargo_received := 0
 var service_crates := 0
+## Counts on the source ship. Waiting includes those with an aircraft en route.
+## Credit is historical and follows this source, even after a diversion.
+var awaiting_rescue := 0
+var people_rescued := 0
+## Rescue sortie. The party is reserved until pickup, then travels aboard
+## the aircraft until it actually lands. SimSnapshot preserves the ship link.
+var rescue_ship: Unit
+var rescue_party := 0
+var rescue_elapsed_s := 0.0
+## -1 en route, 0 owns the pickup, positive numbers wait clear in arrival order.
+var rescue_slot := -1
+var people_aboard := 0
 var tanker_offload_s := 0.0  # give remaining, in receiver endurance-seconds
 
 
@@ -651,6 +664,8 @@ func apply_order(order: Order) -> void:
 	DippingSonar.on_order(self, order)
 	TowedArray.on_order(self, order)
 	SubmarinePower.on_order(self, order)
+	if rescue_ship != null and people_aboard == 0 and (order.type in NAVIGATION_ORDERS or order.type in [Order.Type.SET_SPEED, Order.Type.SET_ALTITUDE]):
+		RescueFlight.release(self)
 	if order.type in NAVIGATION_ORDERS:
 		# A new route replaces the generated hold even on Shift-append. Temporary
 		# tasks release it in take_steering() only if they actually take the helm.
@@ -850,7 +865,7 @@ func apply_order(order: Order) -> void:
 				radar_on = has_radar()
 		Order.Type.SET_ALTITUDE:
 			ordered_altitude_m = clampf(order.altitude_m, minf(min_altitude_m(), spec.max_altitude_m), spec.max_altitude_m)
-		Order.Type.PREPARE_AIRCRAFT, Order.Type.AIRLIFT, Order.Type.LAUNCH_AIRCRAFT, Order.Type.RETURN_TO_BASE, Order.Type.DEPLOY_SONOBUOY:
+		Order.Type.PREPARE_AIRCRAFT, Order.Type.AIRLIFT, Order.Type.RESCUE, Order.Type.LAUNCH_AIRCRAFT, Order.Type.RETURN_TO_BASE, Order.Type.DEPLOY_SONOBUOY:
 			pass  # routed to AviationManager by Simulation
 		Order.Type.AIR_MISSION, Order.Type.CANCEL_AIR_MISSION:
 			pass  # routed to AirMissionManager by Simulation

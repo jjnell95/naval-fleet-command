@@ -36,7 +36,10 @@ import build_transport_planes as transport_planes  # noqa: E402
 import build_airfields as airfields  # noqa: E402
 import build_escorts as escorts  # noqa: E402
 import build_lifeline_ships as lifeline_ships  # noqa: E402
+import build_working_decks as working_decks  # noqa: E402
+import build_maritime as maritime  # noqa: E402
 import build_fleet_hulls as fleet_hulls  # noqa: E402
+import build_deck_air as deck_air  # noqa: E402
 import build_rescue_air as rescue_air  # noqa: E402
 import build_lifeline_air as lifeline_air  # noqa: E402
 
@@ -1275,7 +1278,9 @@ BUILDERS.update(transport_planes.BUILDERS)
 BUILDERS.update(lifeline_ships.BUILDERS)
 BUILDERS.update(lifeline_air.BUILDERS)
 BUILDERS.update(rescue_air.BUILDERS)
+BUILDERS.update(deck_air.BUILDERS)
 BUILDERS.update(fleet_hulls.BUILDERS)
+BUILDERS.update(maritime.BUILDERS)
 BUILDERS.update(airfields.BUILDERS)
 BUILDERS.update(escorts.BUILDERS)
 
@@ -1308,6 +1313,8 @@ def build_one(sid, spec, is_weapon):
         if builder is None:
             raise KeyError("no builder for " + sid)
         builder(m, spec)
+        if sid in working_decks.BUILDERS:
+            working_decks.BUILDERS[sid](m, spec["length_m"])
     MODELS.mkdir(parents=True, exist_ok=True)
     info = m.export(str(MODELS / (sid + ".glb")))
     if info["triangles"] > TRIANGLE_BUDGET:
@@ -1320,9 +1327,10 @@ def build_one(sid, spec, is_weapon):
         if sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"
         elif sid in ("usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
+                     "usn_fighter_f35c", "rn_fighter_f35b", "fra_fighter_rafale_m",
                      "usn_aew_e2d", "fra_aew_e2c", "cw90_e2c", "cw90_s3a"):
             entry["recognition_revision"] = "2026-12-14"
-        elif hasattr(m, "deck_height") or any(sid in source.BUILDERS for source in (airfields, escorts, rescue_air, fleet_hulls)):
+        elif hasattr(m, "deck_height") or hasattr(m, "posts") or any(sid in source.BUILDERS for source in (airfields, escorts, deck_air, rescue_air, fleet_hulls, maritime)):
             entry["recognition_revision"] = "2026-12-14"
         elif sid in lifeline_ships.BUILDERS or sid in lifeline_air.BUILDERS:
             entry["recognition_revision"] = "2026-12-13"
@@ -1354,9 +1362,12 @@ def copy_asset(sid, donor, specs, sidecar, rows):
         s = art / ("%s_%s.png" % (donor, view))
         if s.exists():
             shutil.copyfile(s, art / ("%s_%s.png" % (sid, view)))
-    donor_rows = [r for r in load_json(MODELS / "manifest.json", []) if r["id"] == donor]
-    triangles = donor_rows[0]["triangles"] if donor_rows else 0
-    rows.append({"id": sid, "kind": kind, "triangles": triangles})
+    # The destination manifest is still the previous build on disk.
+    source = next((row for row in rows if row["id"] == donor), None)
+    if source is None:
+        existing = load_json(MODELS / "manifest.json", [])
+        source = next(row for row in existing if row["id"] == donor)
+    rows.append({"id": sid, "kind": kind, "triangles": source["triangles"]})
     entry = {"kind": kind, "copy_of": donor}
     if kind == "platform":
         entry["domain"] = specs[sid]["domain"]
@@ -1378,9 +1389,15 @@ def main(argv):
     sidecar = load_json(SIDECAR, {})
     rows = []
     failures = []
-    for sid in wanted:
+    # Rebuild shared geometry once, before any aliases, in either CLI
+    # order. A failed build must not silently fall back to yesterday's GLB.
+    originals = [sid for sid in dict.fromkeys(wanted) if sid not in COPIES]
+    aliases = [sid for sid, donor in COPIES.items() if sid in wanted or donor in originals]
+    for sid in originals + aliases:
         try:
             if sid in COPIES:
+                if any(failed == COPIES[sid] for failed, _ in failures):
+                    raise ValueError("could not rebuild " + COPIES[sid])
                 copy_asset(sid, COPIES[sid], specs, sidecar, rows)
                 continue
             if sid in weapons and sid not in specs:

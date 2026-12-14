@@ -5,4 +5,7 @@ log = result.stdout + result.stderr
 if result.returncode != 1 or "FAIL  runtime_error.gd::test_exception_before_assertion" not in log or "1 tests, 1 failed" not in log or "Unexpected engine error:" not in log:
     print(log)
     raise SystemExit("Runner self-check did not detect the intended runtime exception")
-print("PASS: runtime exception before assertions makes the real runner fail")
+if "resources still in use at exit" in log or "instances were leaked at exit" in log:
+    print(log)
+    raise SystemExit("Test runner left resources or objects in use after a failure")
+print("PASS: runtime exception before assertions makes the real runner fail and releases playback")

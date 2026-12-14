@@ -38,10 +38,11 @@ func _release(host: Unit) -> void:
 	host.embarked.clear()
 
 
-func test_single_surface_per_parked_aircraft_and_deck_roll_on_all_four_hulls() -> void:
+func test_single_surface_per_parked_aircraft_and_deck_roll_on_every_hull() -> void:
 	var scene := _scene()
 	var deck := scene._flight_deck
-	for id: String in ["cw90_nimitz", "usn_cvn_nimitz", "usn_cvn_ford", "usn_lhd_wasp"]:
+	assert_true(Art.FLIGHT_DECKS.size() >= 8)
+	for id: String in Art.FLIGHT_DECKS:
 		var host := _carrier(id)
 		host.flooding = 0.2
 		var e := WorldPresentation.own_entry(host)
@@ -51,7 +52,12 @@ func test_single_surface_per_parked_aircraft_and_deck_roll_on_all_four_hulls() -
 		var markings: Vector4 = Art.FLIGHT_DECKS[id]
 		var offset := Vector3(markings.x, markings.y, markings.z)
 		assert_true(deck.transform.is_equal_approx(hull.transform.translated_local(offset)), id)
-		assert_eq(deck.parked.size(), mini(host.embarked.size(), 8), id)
+		assert_eq(deck.parked.size(), mini(host.embarked.size(), deck._layout.size()), id)
+		if Art.DECK_LAMPS.has(id):
+			deck._light_deck(id)
+			assert_eq(deck._edge.multimesh.instance_count, 48, id)
+			for point: Vector3 in Art.DECK_LAMPS[id]:
+				assert_true(absf(point.x) < host.spec.length_m * 0.5 and point.y > 0.0, id)
 		var types := {}
 		for a: Unit in deck.parked:
 			types[a.spec.id] = true
@@ -285,7 +291,7 @@ func test_single_helipad_is_vacated_for_launch_and_for_an_incoming_aircraft() ->
 func test_parked_and_departing_helicopters_rest_on_both_sets_of_wheels() -> void:
 	var scene := _scene()
 	var deck := scene._flight_deck
-	for id: String in ["usn_helo_mh60r", "usn_helo_mh60s", "usaf_hh60w", "uscg_mh60t"]:
+	for id: String in ["cw90_sh60b", "usn_helo_mh60r", "usn_helo_mh60s", "usaf_hh60w", "uscg_mh60t"]:
 		var host := _carrier("usn_ddg_burke_iii")
 		host.flooding = 0.33
 		var a := host.embarked[0]
@@ -324,3 +330,94 @@ func _check_wheels(parts: Array, deck: Node3D, id: String) -> void:
 					aft = minf(aft, above)
 	assert_near(forward, 0.0, 0.04, id + " front wheels")
 	assert_near(aft, 0.0, 0.04, id + " aft wheels")
+
+
+func test_parallel_departures_and_a_visitor_each_have_their_own_circle() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var ship := _carrier("usn_esb_puller")
+	var entry := WorldPresentation.own_entry(ship)
+	var a := ship.embarked[0]
+	var b := ship.embarked[1]
+	scene.update(0.01, [entry], entry.key)
+	var layout: Array = Art.LANDING_OFFSETS[ship.spec.id]
+	assert_eq(deck.parked.size(), 4)
+	assert_eq(layout.size(), 4)
+	for i in ship.embarked.size():
+		var parked: Node3D = deck.parked[ship.embarked[i]].node
+		assert_near(parked.position.x / deck._deck.w, layout[i].x, 0.001)
+		assert_near(parked.position.z / deck._deck.w, layout[i].y, 0.001)
+		for j in i:
+			assert_true(layout[i].distance_to(layout[j]) >= 25.0, "opposing tiltrotors have space to turn")
+	# Two preparations, then one cancellation. The second aircraft
+	# returns to its single-mesh parked model without a lingering rotor.
+	a.flight_state = Unit.FlightState.LAUNCHING
+	b.flight_state = Unit.FlightState.LAUNCHING
+	scene.update(0.01, [entry], entry.key)
+	assert_true(deck.parked[a].moving and deck.parked[b].moving)
+	assert_true(deck.parked[a].node.position != deck.parked[b].node.position)
+	b.flight_state = Unit.FlightState.STOWED
+	scene.update(0.01, [entry], entry.key)
+	assert_true(deck.parked[a].moving and not deck.parked[b].moving, "only active departures animate")
+	var donor := _carrier("uscg_wmsl_legend", 2)
+	donor.position = Vector2(10., 10.)
+	var visitor := donor.embarked[0]
+	visitor.recovery_base = ship
+	visitor.flight_state = Unit.FlightState.RECOVERING
+	visitor.position = ship.position
+	visitor.altitude_m = 0.
+	var guest := WorldPresentation.own_entry(visitor)
+	scene.update(0.01, [guest, entry], entry.key)
+	assert_eq(deck.parked.size(), 3)
+	assert_true(deck.parked.has(a) and deck.parked[a].moving)
+	assert_true(not deck.parked.has(b))
+	# The incoming aircraft and the departing one must remain separate
+	# through the handoff to airborne presentation, even in reverse order.
+	a.flight_state = Unit.FlightState.AIRBORNE
+	a.altitude_m = 1.
+	a.position = ship.position
+	var air := WorldPresentation.own_entry(a)
+	for entries in [[air, guest, entry], [entry, guest, air]]:
+		scene.update(0.01, entries, entry.key)
+		var pos1: Vector3 = scene._records[air.key].root.position
+		var pos2: Vector3 = scene._records[guest.key].root.position
+		assert_true(pos1.distance_to(pos2) > 10., "no coincident rotors")
+		var local := deck.transform.affine_inverse() * pos2 / deck._deck.w
+		assert_near(local.x, layout[1].x, 0.001, "visitor keeps the same circle")
+		assert_near(local.z, layout[1].y, 0.001)
+		assert_true(not deck.parked.has(a) and not deck.parked.has(b))
+		assert_eq(deck.parked.size(), 2)
+	visitor.recovery_base = null
+	scene.update(0.01, [entry], entry.key)
+	assert_true(deck.parked.has(b) and not deck.parked[b].moving)
+	scene.free()
+	_release(donor)
+	_release(ship)
+
+
+func test_service_ship_deck_lights_and_crew_posts_follow_each_host() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var extra := {"usn_esb_puller": 4, "usn_lpd_san_antonio": 2, "usn_lsd_whidbey_island": 2, "usn_lsd_harpers_ferry": 2}
+	assert_true(Art.HELIPADS.size() >= 21)
+	for id: String in Art.HELIPADS:
+		var host := _carrier(id)
+		var entry := WorldPresentation.own_entry(host)
+		scene.update(0.01, [entry], entry.key)
+		assert_eq(deck.ship, host, id)
+		assert_eq(Art.POSTS[id].size(), 3)
+		assert_true(Art.BOW_MARKS.has(id) and Art.ENSIGNS.has(id))
+		var circle: Vector4 = Art.HELIPADS[id]
+		var root: Node3D = scene._records[entry.key].root
+		assert_true(deck.transform.is_equal_approx(root.transform.translated_local(Vector3(circle.x, circle.y, circle.z))))
+		deck._light_deck(id)
+		assert_eq(deck._edge.multimesh.instance_count, Art.DECK_LAMPS[id].size())
+		var posts: int = deck._edge.multimesh.instance_count
+		assert_true(posts >= 14, id)
+		if id in ["usn_lpd_san_antonio", "usn_esb_puller", "usns_ah_mercy", "usn_lcc_blue_ridge",
+				"usns_take_lewis_clark", "usns_tao_john_lewis", "usns_epf_spearhead"]:
+			assert_true(posts >= 16, id)
+		assert_eq(deck._layout.size(), extra.get(id, 1), id)
+		scene.reset()
+		_release(host)
+	scene.free()
