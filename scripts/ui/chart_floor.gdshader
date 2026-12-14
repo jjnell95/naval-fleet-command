@@ -26,7 +26,7 @@ uniform float depth_raster = 0.0;             // 1 once depth_tex and water_tex 
 uniform float uniform_depth_m = 2000.0;       // the floor where there is no raster
 uniform vec4 charted_uv = vec4(-10.0, -10.0, -9.0, -9.0); // where polygons own the coast: x0, y0, x1, y1
 
-const vec3 COASTLINE = vec3(0.0, 58.0, 6.0) / 255.0; // TacticalMap.COL_COASTLINE
+const vec3 COASTLINE = vec3(14.0, 40.0, 39.0) / 255.0; // TacticalMap.COL_COASTLINE
 
 varying vec2 world;
 
@@ -43,9 +43,16 @@ void fragment() {
 	float water = raster ? smooth_sample(water_tex, uv, water_texel) : 1.0;
 	float fm = max(fwidth(water), 0.0001);
 	vec3 col = sea_colour(d, fw);
+	// A quiet variation of the printed blue, fixed to the chart. No false
+	// depth lines on open-water maps or beyond a raster's boundary.
+	vec2 flow = mat2(vec2(0.93, 0.37), vec2(-0.37, 0.93)) * world;
+	float wash = 0.046 * value_noise(flow * vec2(0.06, 0.13))
+		+ 0.026 * value_noise(flow * vec2(0.31, 0.72));
+	col *= 1.0 + wash * relief;
 	if (raster) {
 		float shade = (smooth_sample(sea_relief_tex, uv, sea_relief_texel) * 255.0 - 128.0) / 128.0;
-		col *= 1.0 + shade * sea_relief * relief;
+		col *= 1.0 + shade * sea_relief * 1.28 * relief;
+		col += vec3(0.027, 0.074, 0.088) * soundings(d, fw) * relief;
 		bool charted = uv.x >= charted_uv.x && uv.y >= charted_uv.y && uv.x <= charted_uv.z && uv.y <= charted_uv.w;
 		if (!charted) {
 			float land = 1.0 - clamp((water - 0.5) / fm + 0.5, 0.0, 1.0);

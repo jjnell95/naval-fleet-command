@@ -4,7 +4,9 @@ Command a task force from a four-pane display in this single-player naval game b
 
 It is in the tradition of the late-1990s fleet-command games. The art and code are original, with no assets from any commercial game and no affiliation with one.
 
-![North Cape in Classic, with the tactical chart above the regional map, 3D ship view and data display](docs/2026-12-11-classic-command.png)
+![North Cape in Classic, with the tactical chart above the regional map, 3D ship view and data display](docs/2026-12-14-command-chart.png)
+
+The main chart is north-up. The longer ticks along its edges are one scale bar apart, with five equal subdivisions. The upper-left compass shows the theatre and the sea state, wind and visibility supplied by the mission. **Ctrl+S** hides these instruments and the scale bar. The compact chart keeps just the bar and position readout. On charts with depth data, thin contours trace the seabed. The data panel shows a side view of a single selected friendly unit whenever it fits beside the text.
 
 Click a ship or positioned contact on the regional map to center its report on the chart. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
 
@@ -27,7 +29,11 @@ Choose **Start Paused** in the briefing to plot your first orders before time ad
 
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
 
-## Below the surface and in the air
+## The 3D observer
+
+Select a ship and press **F10** to open the full-screen observer. Drag to orbit and turn the wheel to zoom. Both modern Arleigh Burke variants and Ticonderoga have new hulls, bridges, hangars and detailed decks. On your own ships the observer can also show the number from the mission callsign and a flag that moves with the wind.
+
+![USS Jack H. Lucas in the North Cape observer with her own bow number, bridge and wake](docs/2026-12-14-ship-view.png)
 
 Select one of your submarines and choose **Full** in the 3D pane to watch the boat under water. In the **Tether** camera the view follows a connected boat beneath the waves. Drag to orbit and scroll to zoom. Select **Surface** to watch from above the water, and **Dive** to go back under.
 
@@ -138,6 +144,8 @@ These are the default controls. Press **H** to see the bindings for the layout i
 - **The chart with nothing hooked:** symbols and symbol controls, **Filters** (hostile, allied, neutral and unknown contacts, routes, range grid), **Chart marks** (a labelled mark, a range circle fixed on the point, a corridor between two points; they are saved with the engagement), map layers, sound (crew voice, ambient sea and machinery), **Gameplay** (the presets, each option, **Classic keys** and the interface size), the **Battle assessment** board, and every screen.
 - **The 3D view:** a right-click opens the hooked platform's orders, or a contact's attack and investigate menu when it is on a contact.
 
+**3D quality.** In **Options → 3D quality**, **Automatic** starts at full detail. It lightens the 3D workload after sustained slow frames, restores detail for inspection on pause and returns to the previous setting on resume. **Full detail** keeps smooth edges and shadows in large views. **Performance** disables both and halves the width and height of the 3D render target in large views. Small panes keep every pixel. The chart, text and controls stay sharp. The setting is saved on this device and applies across missions.
+
 **Classic keys.** **Classic keys** in the Gameplay menu (off by default, and remembered) puts a late-1990s key layout in front of the default one: **P** pauses, **T** steps the time scale, **Tab** hooks the next own platform, **B** or **L** sends hooked aircraft home, **E** arms an engage cursor, **R** and **Shift+C** set radar and emission control, the number row **1** to **9** recalls the groups saved with **Ctrl+1** to **9**, **Space** hooks the platform heard last on the radio, **Shift+1** to **3** set a third, two thirds or all of each platform's top speed, **Shift+7** to **9** set aircraft low, cruise or high and boats periscope, patrol or deep, and **Ctrl+click** or **Ctrl+right-click** zooms the chart in or out on the point. Every other key keeps its default meaning. What the layout takes those keys from (the number-key time scales, the range circle, active sonar, the camera cycle, the symbol style) stays in the right-click menus and Actions, and **H** lists the layout in use.
 
 **Gameplay presets.** **NORMAL** has the full time ladder to 60x, automatic missile defence and ships that attack only when ordered. **CLASSIC** has an 8x ceiling, missile defence on your orders (**X**), attacks on orders, submarine communication windows, and crew voice and ambient sound on. **OPTIONS** sets each rule on its own. A saved engagement keeps the rules it was saved under.
@@ -214,7 +222,9 @@ Arrival times assume ordered speed, so allow time for acceleration, turns and th
 
 ### Build a custom fleet
 
-Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**, then choose **Fleet Builder**. Both sides share a budget of **300 authored units**, including reinforcements. Carriers count toward their side’s surface total. Aircraft embarked through a ship’s air wing use its hangar capacity and can take the live fleet above 300.
+Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**, then choose **Fleet Builder**. Choose **Set fleet size** for 14, 100, 300 or 1,000 hulls, then adjust either side. Both sides share **1,000 authored units**, including reinforcements. Each can have up to ten carriers within the surface total and up to 48 submarines. Embarked aircraft use the host’s hangar capacity. A thousand hulls can put several thousand units into play. At this size the clock may run below the requested speed, especially on a busy watch or in a browser.
+
+When one side has more than 48 surface ships the builder divides them into independent groups of up to ten. The chart expands to include the outer stations. On a crowded chart, a stack marked **×10** stands for ten nearby ships. Click the stack to select its group, Shift-click to add or remove a group, double-click to zoom in, or Ctrl-click to pick an individual ship. **Fleet Operations** (**J**) lists each group and independent boat. The chart shows ships individually again when you zoom in or a group spreads out.
 
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
 

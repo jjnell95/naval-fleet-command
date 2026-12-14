@@ -10,6 +10,7 @@
 // region shares these bounds and a north-first row order, so one transform samples them all.
 uniform vec4 world_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float px_per_nm = 4.0;         // screen pixels per nautical mile, for grain and fades
+uniform float dry_land = 0.0;          // regional land tint shared by raster and polygons
 uniform float relief = 1.0;            // 0 turns hill shading off (the chart's relief toggle)
 
 // Land: height code (metres = 6000 * v^2) and its hill-shade (0.5 = flat), full raster resolution.
@@ -33,8 +34,8 @@ const float COVER_FEATHER_PX = 5.0;     // soft edge of a lit disc, on screen
 
 const float LAND_SCALE_M = 6000.0;
 const float GRAIN_PX = 1.6;            // grain cell size on screen
-const float GRAIN = 0.018;              // +/- brightness of the grain
-const float DETAIL = 0.035;             // +/- brightness of the close-zoom land texture
+const float GRAIN = 0.033;              // +/- brightness of the grain
+const float DETAIL = 0.060;             // +/- brightness of the close-zoom land texture
 
 // World nautical miles to raster UV (north row first).
 vec2 raster_uv(vec2 w) {
@@ -106,23 +107,43 @@ float sharp_sample(sampler2D tex, vec2 uv, vec2 texel) {
 	return r;
 }
 
-// One stepped band edge, one screen pixel wide: fw is the depth change across a pixel.
+// Shallow water picks up green, deep water grades through blue to ink. Keep
+// a narrow step at each contour plus a broader wash either side of the edge.
 vec3 band(vec3 c, float d, float fw, float from_m, vec3 rgb) {
-	return mix(c, rgb / 255.0, clamp((d - from_m) / fw + 0.5, 0.0, 1.0));
+	float span = max(fw, from_m * 0.32);
+	float wash = smoothstep(from_m - span, from_m + span, d);
+	float cut = clamp((d - from_m) / fw + 0.5, 0.0, 1.0);
+	return mix(c, rgb / 255.0, mix(wash, cut, 0.28));
 }
 
-// Nautical depth tints: a brighter shelf at the coast grades into deep blue offshore.
 vec3 sea_colour(float d, float fw) {
-	vec3 c = vec3(47.0, 100.0, 166.0) / 255.0;
-	c = band(c, d, fw, 20.0, vec3(39.0, 86.0, 155.0));
-	c = band(c, d, fw, 50.0, vec3(32.0, 73.0, 144.0));
-	c = band(c, d, fw, 100.0, vec3(26.0, 62.0, 133.0));
-	c = band(c, d, fw, 200.0, vec3(22.0, 53.0, 122.0));
-	c = band(c, d, fw, 500.0, vec3(18.0, 46.0, 114.0));
-	c = band(c, d, fw, 1000.0, vec3(15.0, 40.0, 106.0));
-	c = band(c, d, fw, 2000.0, vec3(12.0, 34.0, 98.0));
-	c = band(c, d, fw, 3000.0, vec3(10.0, 29.0, 89.0));
-	return band(c, d, fw, 4000.0, vec3(8.0, 25.0, 81.0));
+	vec3 c = vec3(40.0, 113.0, 137.0) / 255.0;
+	c = band(c, d, fw, 20.0, vec3(28.0, 91.0, 128.0));
+	c = band(c, d, fw, 50.0, vec3(19.0, 74.0, 117.0));
+	c = band(c, d, fw, 100.0, vec3(15.0, 59.0, 103.0));
+	c = band(c, d, fw, 200.0, vec3(12.0, 49.0, 92.0));
+	c = band(c, d, fw, 500.0, vec3(10.0, 42.0, 85.0));
+	c = band(c, d, fw, 1000.0, vec3(9.0, 36.0, 76.0));
+	c = band(c, d, fw, 2000.0, vec3(8.0, 30.0, 67.0));
+	c = band(c, d, fw, 3000.0, vec3(7.0, 26.0, 57.0));
+	return band(c, d, fw, 4000.0, vec3(6.0, 22.0, 49.0));
+}
+
+// Thin isobaths only where the bathymetry actually crosses the marked
+// depth. Fade them out when the slope packs many contours into a pixel.
+float isobath(float depth_m, float fw, float line_m) {
+	float dist = abs(depth_m - line_m) / fw;
+	float resolved = smoothstep(0.002, 0.025, fw) * (1.0 - smoothstep(0.16, 0.46, fw / line_m));
+	return (1.0 - smoothstep(0.12, 0.98, dist)) * resolved;
+}
+
+float soundings(float depth_m, float fw) {
+	float width = max(fw, 0.001);
+	return isobath(depth_m, width, 20.0) + isobath(depth_m, width, 50.0)
+		+ isobath(depth_m, width, 100.0) + isobath(depth_m, width, 200.0)
+		+ isobath(depth_m, width, 500.0) + isobath(depth_m, width, 1000.0)
+		+ isobath(depth_m, width, 2000.0) + isobath(depth_m, width, 3000.0)
+		+ isobath(depth_m, width, 4000.0);
 }
 
 vec3 ramp(vec3 c, float h, float from_m, float to_m, vec3 rgb) {
@@ -131,12 +152,12 @@ vec3 ramp(vec3 c, float h, float from_m, float to_m, vec3 rgb) {
 
 // Hypsometric land tint, interpolated smoothly between stops (metres).
 vec3 land_tint(float h) {
-	vec3 c = vec3(32.0, 76.0, 35.0) / 255.0;
-	c = ramp(c, h, 0.0, 60.0, vec3(40.0, 86.0, 40.0));
-	c = ramp(c, h, 60.0, 200.0, vec3(51.0, 94.0, 46.0));
-	c = ramp(c, h, 200.0, 500.0, vec3(68.0, 102.0, 50.0));
-	c = ramp(c, h, 500.0, 900.0, vec3(88.0, 110.0, 58.0));
-	c = ramp(c, h, 900.0, 1500.0, vec3(112.0, 116.0, 73.0));
+	vec3 c = vec3(46.0, 78.0, 57.0) / 255.0;
+	c = ramp(c, h, 0.0, 60.0, vec3(60.0, 91.0, 62.0));
+	c = ramp(c, h, 60.0, 200.0, vec3(77.0, 102.0, 66.0));
+	c = ramp(c, h, 200.0, 500.0, vec3(99.0, 113.0, 74.0));
+	c = ramp(c, h, 500.0, 900.0, vec3(117.0, 122.0, 79.0));
+	c = ramp(c, h, 900.0, 1500.0, vec3(132.0, 123.0, 84.0));
 	c = ramp(c, h, 1500.0, 2200.0, vec3(134.0, 125.0, 93.0));
 	c = ramp(c, h, 2200.0, 3200.0, vec3(176.0, 160.0, 120.0));
 	return ramp(c, h, 3200.0, 4500.0, vec3(210.0, 205.0, 190.0));
@@ -219,7 +240,12 @@ vec3 land_colour(vec2 uv, vec2 w) {
 		shade = clamp((sharp_sample(land_relief_tex, uv, land_texel) * 255.0 - 128.0) / 128.0, -1.0, 1.0);
 	}
 	vec3 c = land_tint(h);
-	c *= 1.0 + shade * (shade > 0.0 ? 0.55 : 0.5) * relief;
+	vec3 sand = mix(vec3(0.49, 0.396, 0.245), vec3(0.65, 0.556, 0.408), smoothstep(0.0, 1350.0, h));
+	c = mix(c, sand, dry_land * (1.0 - smoothstep(1500.0, 3400.0, h)));
+	// Cool the shaded face of a ridge and keep the lit face warm.
+	c *= 1.0 + shade * (shade > 0.0 ? vec3(0.67, 0.60, 0.49) : vec3(0.60, 0.51, 0.36)) * relief;
+	float vegetation = value_noise(w * 0.37 + 6.8) * 0.055 + value_noise(w * 1.9) * 0.022;
+	c *= 1.0 + vegetation * relief * smoothstep(0.7, 3.0, px_per_nm);
 	float rugged = smoothstep(80.0, 900.0, h) * relief;
 	return c * (1.0 + land_detail(w, rugged) * DETAIL);
 }

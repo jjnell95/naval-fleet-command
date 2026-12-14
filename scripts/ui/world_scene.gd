@@ -9,6 +9,8 @@ extends Node3D
 ## can afford in the browser: shader sky, hand-lit sea, height-field land and pooled particles.
 
 const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
+const HullMarks := preload("res://scripts/ui/world_hull_marks.gd")
+const LightPoints := preload("res://scripts/ui/world_light_points.gd")
 const ORIGIN_WRAP_M := 65536.0
 const WAKE_SAMPLES := 26
 const WAKE_LIFE_S := 150.0
@@ -110,7 +112,6 @@ var _wind := Vector2.RIGHT
 var _wind2 := Vector2(0.8, 0.6)
 var _visibility_nm := WorldPresentation.DEFAULT_VISIBILITY_NM
 var _ring_mesh: ArrayMesh
-var _plinth_mesh: ArrayMesh
 var _disc_mesh: PlaneMesh
 var _disc_material: StandardMaterial3D
 var _materials: Dictionary = {}
@@ -205,7 +206,6 @@ func build() -> void:
 	effects = WorldEffects.new()
 	add_child(effects)
 	_ring_mesh = WorldMeshes.ring()
-	_plinth_mesh = WorldMeshes.plinth()
 	_bow_mesh = PlaneMesh.new()
 	_bow_mesh.size = Vector2.ONE
 	_bow_mesh.subdivide_width = 23
@@ -365,7 +365,7 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 		_sun.look_at_from_position(sun_dir * 1000.0, Vector3.ZERO, up)
 	_moon.light_energy = 0.18 * (1.0 - twilight)
 	var moon_dir := Vector3(-sun_dir.x, 0.65, -sun_dir.z).normalized()
-	_moon.look_at_from_position(moon_dir * 1000.0, Vector3.ZERO, Vector3.UP)
+	_moon.look_at_from_position(moon_dir * 1000.0, Vector3.ZERO, Vector3.UP if absf(moon_dir.y) < 0.999 else Vector3.FORWARD)
 	_env.ambient_light_color = Color(0.10, 0.11, 0.20).lerp(Color(0.44, 0.40, 0.60), twilight).lerp(Color(0.57, 0.64, 0.72), day)
 	_env.ambient_light_energy = 0.28 + 0.14 * twilight + 0.16 * day
 	_env.fog_light_color = pal[4]
@@ -553,6 +553,14 @@ func _render_position(e: Dictionary) -> Vector2:
 	return pos + Geo.heading_to_vector(e["heading_deg"]) * speed_nm_s * lead_s
 
 
+## Prefer the authored waterplane. A taller mast must not add to a
+## model's draught. Early models lack this metadata and use the old fit.
+static func surface_lift(model_id: String, height_units: float, scale: float) -> float:
+	if LightPoints.WATERLINES.has(model_id):
+		return -float(LightPoints.WATERLINES[model_id]) * scale
+	return WorldPresentation.hull_lift_m(height_units, scale)
+
+
 func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	var key: String = e["key"]
 	var model_id := _model_for(e)
@@ -594,7 +602,8 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 	root.scale = Vector3.ONE * scale
 	match domain:
 		"surface":
-			lift = WorldPresentation.hull_lift_m(height_units, scale)
+			lift = surface_lift(model_id, height_units, scale)
+			HullMarks.paint(root, model_id, e)
 			var motion := _sea_motion(base, heading, length, scale)
 			lift += motion.x
 			pitch = motion.y
@@ -642,6 +651,9 @@ func _apply_entry(e: Dictionary, focus_key: String) -> void:
 				pitch = deg_to_rad(38.0) * (1.0 if _ballistic_climbing(e) else -1.0)
 	root.position = base + Vector3(0.0, lift, 0.0)
 	root.rotation = Vector3(roll, yaw, pitch)
+	if domain == "surface":
+		var fly: bool = key == focus_key and unit != null and e["kind"] == "own"
+		HullMarks.ensign(root, model_id, fly, effects.wind, unit.speed_kn if fly else 0.0)
 	rec["anchor"] = root.position + Vector3(0.0, rec["height_m"] * 0.5 + 2.0, 0.0)
 	WorldFittings.apply(root, e, bounds, scale)
 	if key == focus_key:
@@ -677,12 +689,16 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 	if domain == "land" and root.get_node_or_null("Plinth") == null:
 		var plinth := MeshInstance3D.new()
 		plinth.name = "Plinth"
-		plinth.mesh = _plinth_mesh
-		plinth.material_override = WorldMaterials.material_for("earth", "")
 		var scale := WorldPresentation.model_scale(float(e["length_m"]))
+		var span := Vector2(bounds.size.x, bounds.size.z) * scale
+		span += (span * 0.02).min(Vector2(4.0, 4.0))
+		plinth.mesh = WorldMeshes.plinth(span)
+		var site := DataDB.platform(rec["model_id"])
+		var airfield := site != null and site.flight_facility() == "airfield"
+		plinth.material_override = WorldMaterials.material_for("field_turf" if airfield else "earth", "")
 		# Just under the model's lowest face, so a pad modelled as a single sheet does not flicker.
 		plinth.position = Vector3(bounds.get_center().x, bounds.position.y - 0.05 / scale, bounds.get_center().z)
-		plinth.scale = Vector3(bounds.size.x * 1.02, PLINTH_DEPTH_M / scale, bounds.size.z * 1.02)
+		plinth.scale = Vector3(span.x, PLINTH_DEPTH_M, span.y) / scale
 		root.add_child(plinth)
 	if domain == "air" and not root.has_meta("propellers"):
 		root.rotation_order = EULER_ORDER_YZX
@@ -703,7 +719,7 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 			root.add_child(disc)
 			root.set_meta("rotor_disc", disc)
 	if domain in ["surface", "air"] and not root.has_meta("lamps"):
-		root.set_meta("lamps", _lamps_for(root, bounds, domain))
+		root.set_meta("lamps", _lamps_for(root, rec["model_id"], domain))
 	# A pooled model can come back as a different flight. The unit key, not
 	# the allocation order, fixes the beacon phase on both sides of a reload.
 	if root.has_meta("beacon"):
@@ -711,25 +727,26 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 		beacon.material_override = _lamp_material("beacon", LAMP_ALL_ROUND, str(rec.key).hash() % BEACON_PHASES)
 
 
-## Navigation lights on a model's node, placed from its bounds (bow along +X, starboard +Z).
-func _lamps_for(root: Node3D, b: AABB, domain: String) -> Array:
-	var c := b.get_center()
+## Each light sits on a fixed point of the imported geometry. Deck width,
+## the mast and the wingtips can all be far off the center of the bounding box.
+func _lamps_for(root: Node3D, model_id: String, domain: String) -> Array:
+	var fixed: Array = LightPoints.ANCHORS.get(model_id, [])
+	if fixed.is_empty():
+		return []
 	var spots: Array = []
 	if domain == "surface":
-		# Arcs as the rules of the road give them: masthead over 225 degrees ahead, each sidelight from
-		# dead ahead to 22.5 degrees abaft its beam, the stern light over the 135 degrees astern.
 		spots = [
-			["white", Vector3(c.x + b.size.x * 0.1, b.end.y - b.size.y * 0.03, c.z), LAMP_MASTHEAD],
-			["red", Vector3(c.x + b.size.x * 0.12, b.position.y + b.size.y * 0.6, b.position.z + b.size.z * 0.06), LAMP_PORT],
-			["green", Vector3(c.x + b.size.x * 0.12, b.position.y + b.size.y * 0.6, b.end.z - b.size.z * 0.06), LAMP_STARBOARD],
-			["white", Vector3(b.position.x + b.size.x * 0.005, b.position.y + b.size.y * 0.42, c.z), LAMP_STERN],
+			["white", fixed[0], LAMP_MASTHEAD],
+			["red", fixed[1], LAMP_PORT],
+			["green", fixed[2], LAMP_STARBOARD],
+			["white", fixed[3], LAMP_STERN],
 		]
 	else:
 		spots = [
-			["red", Vector3(c.x - b.size.x * 0.06, c.y, b.position.z)],
-			["green", Vector3(c.x - b.size.x * 0.06, c.y, b.end.z)],
-			["white", Vector3(b.position.x, c.y, c.z)],
-			["beacon", Vector3(c.x, c.y + b.size.y * 0.3, c.z)],
+			["red", fixed[1]],
+			["green", fixed[2]],
+			["white", fixed[3]],
+			["beacon", fixed[0]],
 		]
 	var lamps: Array = []
 	for spot: Array in spots:
@@ -1395,7 +1412,7 @@ func _animate_dying(rec: Dictionary, e: Dictionary, unit: Unit) -> bool:
 	else:
 		var ease := p * p * (3.0 - 2.0 * p)
 		var height: float = rec["height_m"]
-		var lift := WorldPresentation.hull_lift_m(rec["bounds"].size.y, root.scale.x) - height * 0.85 * p * p
+		var lift := surface_lift(rec["model_id"], rec["bounds"].size.y, root.scale.x) - height * 0.85 * p * p
 		root.position = base + Vector3(0.0, lift + swell_at(base), 0.0)
 		root.rotation = Vector3(sign * deg_to_rad(38.0) * ease, yaw, deg_to_rad(-11.0) * ease)
 		if rec["fire"] == null:
@@ -1453,6 +1470,7 @@ func _release_model(rec: Dictionary) -> void:
 		lamp.visible = false
 	rec.erase("pose")
 	_release_jet_lights(rec)
+	HullMarks.clear_hull(node)
 	_models.release(rec["model_id"], node)
 	rec["root"] = null
 
@@ -1522,7 +1540,7 @@ func focus_frame(key: String) -> Dictionary:
 
 ## Pick from the drawn models, including unlabelled hulls that can obscure a held contact.
 ## A direct hit wins over the small cursor allowance; overlapping hits resolve front to back.
-func pick_entry(screen: Vector2) -> Dictionary:
+func pick_entry(screen: Vector2, display_scale := Vector2.ONE) -> Dictionary:
 	if camera == null or not camera.get_viewport().get_visible_rect().has_point(screen):
 		return {}
 	var eye := camera.project_ray_origin(screen)
@@ -1549,7 +1567,7 @@ func pick_entry(screen: Vector2) -> Dictionary:
 			var kind: String = rec["entry"]["kind"]
 			if kind not in ["own", "visual", "plotted"]:
 				continue
-			gap = camera.unproject_position(point).distance_to(screen)
+			gap = ((camera.unproject_position(point) - screen) * display_scale).length()
 			if gap > (30.0 if kind == "own" else 10.0):
 				continue
 		var depth := eye.distance_squared_to(point)

@@ -30,6 +30,33 @@ godot --headless --path . --editor --import --quit
 
 The pipeline was verified with Blender 5.2.1 and Godot 4.7.2. `ModelStage` uses a single visible SubViewport, simple studio lighting and a low-resolution procedural reflection sky. It stops viewport updates when hidden. Lists use thumbnails instead of loading all full-resolution portraits. The largest current model is under 24,000 triangles; the asset test limits each model to 20 material surfaces.
 
+## Shore air stations
+
+`tools/art/build_airfields.py` builds two fictional, reusable layouts for the modern and Cold War rosters. They share a runway footprint and differ in their buildings and aprons. Neither models a particular installation. Lights and paint are part of the model. The live view adds pavement wear and fades the lights in daylight. Terrain under each site is fitted by the viewer at runtime.
+
+```sh
+models="shore_air_station cw90_airfield"
+python3 tools/art/build_models.py $models
+godot --headless --path . --import --quit
+xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- $models
+godot --headless --path . --import --quit
+```
+
+## Escort models and observer markings
+
+`tools/art/build_escorts.py` builds both modern Arleigh Burke variants and the modern Ticonderoga. The two destroyers have different bridges, roof details and masts. The meshes include a curved shell with a rising bow, a glazed wheelhouse, side boats, lifelines, deck markings and a hangar. The builder records a waterline, bow tangent and flagstaff point in the render manifest. The bake step converts these to model space constants for the observer. Older ships without a recorded waterline still use the height-based fit.
+
+The 3D observer paints an individual number only on an owned ship with a numbered callsign and a marked hull. It flies a wind-driven ensign on the focused ship. The class gallery remains unnumbered. These details are presentation only.
+
+```sh
+models="usn_ddg_arleigh_burke_iia usn_ddg_burke_iii usn_cg_ticonderoga"
+python3 tools/art/build_models.py $models
+godot --headless --path . --import --quit
+xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- $models
+godot --headless --path . --import --quit
+godot --headless --path . --script tools/art/bake_light_points.gd
+```
+
 ## Pacific Lifeline
 
 The two submarine classes and five surface ships in `tools/art/build_lifeline_ships.py` include distinct underwater silhouettes, a twin-hull fast transport and a sea base with a raised flight deck. The seven airframes are in `tools/art/build_lifeline_air.py`. Each Osprey wingtip uses two pivots with a shared origin. The pod tilts as the aircraft accelerates and the rotor turns about the tilted axis. The viewer and the recognition cards use the parked pose.
@@ -111,10 +138,13 @@ pass, a normal pass and a depth pass: `tools/art/compose_renders.py` (Pillow, nu
 plane so a hull is cut at the waterline sitting at 80% of the image height, adds the white outline on
 silhouettes, creases and depth steps, and downsamples every view with a premultiplied Lanczos filter.
 `tools/art/render_manifest.json` carries the per-model domain and waterline height from the build to
-the renderer. Regenerate everything with two commands, then let Godot import the new files:
+the renderer. Import changed meshes before rendering. Bake navigation lights from fixed vertices
+after the import so the first sight of a model in play needs no geometry scan.
 
 ```sh
 python3 tools/art/build_models.py                      # or a list of ids
+godot --headless --path . --import --quit
+godot --headless --path . --script tools/art/bake_light_points.gd
 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --script tools/art/render_assets.gd -- --all-new
 godot --headless --path . --import --quit
 ```

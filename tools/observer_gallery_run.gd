@@ -35,6 +35,8 @@ func run(scene_tree: SceneTree) -> void:
 		await _clip()
 	elif OS.get_cmdline_user_args().has("--horizon"):
 		await _horizon()
+		await _night_watch()
+		await _quality_check()
 	else:
 		await _stills()
 	view.free()
@@ -82,6 +84,72 @@ func _horizon() -> void:
 	print("[Observer] Horizon rows %d to %d, peak step %.2f / 255" % [level, edge, peak * 255.0])
 	_check(first - previous > 0.06, "daylight fades to blue water")
 	_check(peak * 255.0 < 8.0, "no horizontal band at either boundary")
+
+
+## Compare a patch of the cargo ship's side with the unbroken water immediately
+## below. Sampling the projected hull keeps this check independent of the HUD.
+func _night_watch() -> void:
+	simulation.unit_manager.clear()
+	simulation.scenario["map"] = {"anchor_lat": 12.0, "anchor_lon": 0.0}
+	view.sun_offset_s = 14.0 * 3600.0
+	var ship := _platform("usns_take_lewis_clark", "Night watch", Vector2.ZERO)
+	await _frame("night-starboard", ship, 90.0, 8.0, 1.0)
+	_check_side(0.72)
+	await _frame("night-port", ship, 270.0, 8.0, 1.0)
+	_check_side(-0.72)
+
+
+## Pick the actual model in the large view at each resolution. Include a round
+## trip to catch a render target or input transform left at the reduced size.
+func _quality_check() -> void:
+	simulation.unit_manager.clear()
+	view.sun_offset_s = 0.0
+	var ship := _platform("usn_esb_puller", "Lewis B. Puller", Vector2.ZERO)
+	var native := view.size
+	for mode: String in [ObserverQuality.PERFORMANCE, ObserverQuality.FULL]:
+		view.set_quality(mode, false)
+		await _frame("quality-" + mode, ship, 240.0, 15.0, 1.0)
+		var rendered := view._viewport.get_visible_rect().size
+		var reduced := mode == ObserverQuality.PERFORMANCE and native.x >= 640.0 and native.y >= 360.0
+		var expected := native * 0.5 if reduced else native
+		_check(rendered.distance_to(expected) < 1.5, mode + " render size")
+		_check(view._hud.size == native, mode + " native HUD")
+		var scene := view._scene
+		var model: Node3D = scene._records[view._focus_key].root
+		var at := scene.camera.unproject_position(model.global_position) * native / rendered
+		_check(view._pick_entry(at).get("key", "") == view._focus_key, mode + " displayed ship picks correctly")
+		chart.clear_selection()
+		view._select_at(at)
+		_check(chart.selected == [ship], mode + " click selects the ship on the chart")
+		print("[Observer] %s %s in %s" % [mode, rendered, native])
+
+
+func _check_side(z: float) -> void:
+	var scene := view._scene
+	_check(scene.daylight < 0.12, "night watch is after dark")
+	var model: Node3D = scene._records[view._focus_key].root
+	var frame := tree.root.get_texture().get_image()
+	var size := Vector2(frame.get_size())
+	var pixel := scene.camera.unproject_position(model.to_global(Vector3(0.0, -0.56, z)))
+	var center := Vector2i(pixel * size / scene.camera.get_viewport().get_visible_rect().size)
+	var patch := Vector2i(int(size.x * 0.06), 4)
+	var hull := Rect2i(center - patch / 2, patch)
+	var sea := Rect2i(hull.position + Vector2i(0, int(size.y * 0.14)), patch)
+	if not Rect2i(Vector2i.ZERO, frame.get_size()).encloses(hull.merge(sea)):
+		_check(false, "ship and ocean are in the frame")
+		return
+	var side := _brightness(frame, hull)
+	var water := _brightness(frame, sea)
+	print("[Observer] Night hull at %s %.1f, sea %.1f / 255" % [center, side, water])
+	_check(side > water + 10.0 and side < 68.0, "moonlit hull separates from the sea and stays dark")
+
+
+func _brightness(frame: Image, patch: Rect2i) -> float:
+	var total := 0.0
+	for y in range(patch.position.y, patch.end.y):
+		for x in range(patch.position.x, patch.end.x):
+			total += frame.get_pixel(x, y).get_luminance()
+	return 255.0 * total / float(patch.get_area())
 
 
 func _stills() -> void:
