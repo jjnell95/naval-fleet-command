@@ -146,6 +146,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_c
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/air_mission_playtest.gd -- --output-dir=res://work/ci-air-1280   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_priorities_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-priorities-720   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/readout_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-readout
@@ -154,6 +155,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fidelit
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/operational_fittings_playtest.gd -- --output-dir=res://work/ci-operational-fittings
 godot --path . --resolution 1600x1000 -- --aviation-smoke                                                               # air operations
 godot --path . --resolution 1600x900 -- --fleet-workshop-smoke --scenario-storage=res://work/ci-workshop-1600           # also at 1280x720
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --fleet-scale-only --seed=31 --scenario-storage=res://work/scale-missions --output-dir=res://work/fleet-scale --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --large-workshop-only --seed=31 --scenario-storage=res://work/ci-large-missions --output-dir=res://work/ci-large-workshop   # a 262-hull fleet: build, roster, save, play
 godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storage=res://work/ci-weapons-1600            # also at 1280x720
 ```
@@ -172,6 +174,8 @@ godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
 ```
 
+Append `--timings` to the `--fleet-scale-only` command to measure 200 individual simulation ticks after reloading the same fleet. The JSON report gives the median, 95th percentile and slowest tick in milliseconds, separately from save and load time. It excludes drawing. Compare the same seed, build type and machine.
+
 `tools/measure_sensor_cycle.gd` times the shipped sensor cycle against the original pair-by-pair passes in `tools/measure_sensor_cycle_reference.gd`, which `SensorManager` runs instead of its own while its development switch `reference_path` is on. `tests/test_sensor_cycle.gd` uses the same switch to check that both make the same reports in the same order. `tools/autosave_frames.gd` (with `tools/autosave_frames_run.gd`) forces an autosave on the command screen through `SaveGame.force_next_autosave` and prints the longest frame beside the longest without one; `--no-worker` writes it a stage a frame, as the browser build does. The sound mix has its own playback check, `tools/audio/audio_playtest.gd`, described with the audio build in `assets/audio/README.md`; `tools/web/audio_check.cjs` checks sound in the browser build.
 
 ## Data builders
@@ -186,6 +190,8 @@ python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if
 
 `--check` is the test that `data/` is exactly what the builders write, and CI runs it first. Run it before committing any change under `data/` or `tools/scenarios/`. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
 
+After reimporting a ship or aircraft, run `godot --headless --script tools/art/bake_light_points.gd`. Include the resulting `scripts/ui/world_light_points.gd` in the change. The world view reads those positions directly. The test in `tests/test_world_finishes.gd` checks them against the model vertices.
+
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
 
 ### Timed exercises
@@ -199,6 +205,8 @@ A base with a loaded transport can be given `"airlift_to": "East Field"` to let 
 The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a positive whole `count` of crates and either a `faction` or the receiving hosts in `callsigns`. A task with `after` counts deliveries from unlock. The task uses the cumulative `cargo_received` at each base independently of the remaining `service_crates`. Both counters, the remaining cargo and the original destination ID survive a save.
 
 ## The dev harness
+
+For a chart regression pass, use [the earlier Classic frame](docs/2026-12-11-classic-command.png) to check the space available to each pane. [The current North Cape frame](docs/2026-12-14-command-chart.png) shows the distance rails, inset readout and ship profile. Check their clearance at both interface scales, then swap the chart and observer. The smaller chart should release the compass and keep its scale bar.
 
 To reach a tactical picture without playing to it, pass flags after a bare `--`. All of them are listed at the top of `scripts/core/dev_harness.gd`.
 

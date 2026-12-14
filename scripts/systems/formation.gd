@@ -51,7 +51,8 @@ static func step(u: Unit) -> void:
 	var gap := to_station.length()
 	u.waypoints.clear()
 	var top := u.effective_max_speed()
-	var guide_v := Geo.heading_to_vector(leader.heading_deg) * leader.speed_kn
+	var ahead := Geo.heading_to_vector(leader.heading_deg)
+	var guide_v := ahead * leader.speed_kn
 	var want := guide_v
 	if gap > 1e-6:
 		var toward := to_station / gap
@@ -62,7 +63,6 @@ static func step(u: Unit) -> void:
 			var disc := along * along - guide_v.length_squared() + top * top
 			want = guide_v + toward * maxf(sqrt(disc) - along, 0.0) if disc >= 0.0 else toward * top
 	if leader.speed_kn >= STEERAGE_KN and gap <= STATIONING_FULL_NM:
-		var ahead := Geo.heading_to_vector(leader.heading_deg)
 		var forward := want.dot(ahead)
 		if forward < STEERAGE_KN:
 			want += ahead * (STEERAGE_KN - forward)
@@ -227,10 +227,16 @@ static func update_speed_caps(units: Array) -> void:
 	for u: Unit in units:
 		if u.alive and u.in_formation() and u.evasion_remaining_s <= 0:
 			var leader := u.formation_leader
+			var cap := stationing_cap(u)
+			# Most groups are one level deep. Reserve cycle checks for
+			# nested formations instead of allocating a set for every ship.
+			if leader.formation_leader == null:
+				leader.formation_speed_cap_kn = minf(leader.formation_speed_cap_kn, cap)
+				continue
 			var seen: Dictionary = {}
 			while leader != null and leader.alive and not seen.has(leader):
 				seen[leader] = true
-				leader.formation_speed_cap_kn = minf(leader.formation_speed_cap_kn, stationing_cap(u))
+				leader.formation_speed_cap_kn = minf(leader.formation_speed_cap_kn, cap)
 				leader = leader.formation_leader
 
 

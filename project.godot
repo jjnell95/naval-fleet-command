@@ -55,6 +55,10 @@ world_ambient={
 "type": "float",
 "value": 0.5
 }
+world_haze_density={
+"type": "float",
+"value": 0.0
+}
 world_daylight={
 "type": "float",
 "value": 1.0
