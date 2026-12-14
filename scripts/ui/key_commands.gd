@@ -15,6 +15,7 @@ const COMMANDS := [
 		["1 - 6", "Time scale 1x, 2x, 5x, 10x, 30x, 60x"],
 	]],
 	["CHART", [
+		["Shift+F", "Find friendly unit by name, class or #number"],
 		["Left-click", "Hook a symbol · Shift adds · Ctrl-click lists overlaps"],
 		["Right-click", "Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept"],
 		["Shift+right-click", "Contact menu: weapons, salvos, investigate, cancel fire"],

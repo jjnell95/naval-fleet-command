@@ -1,4 +1,4 @@
-"""Two fictional, unarmed logistics trials in the Marianas.
+"""Three fictional, unarmed logistics and rescue trials in the Marianas.
 
 Public platform names and the existing Natural Earth regional chart. Positions, dates,
 weather, schedules and aircraft detachments are invented for this single-player campaign.
@@ -155,6 +155,61 @@ def deck_relay():
           ("Finish the run", "Adjust Seawolf's course when Sound Gate moves. Finish in 32 minutes for full pace credit. Red can finish before the 55-minute limit.")])
 
 
+def after_the_squall():
+    cutter, wasp, mercy = "USCGC Bertholf", "USS Wasp", "USNS Mercy"
+    oiler, stores, ferry = "USNS Pecos", "USNS Alan Shepard", "USNS Choctaw County"
+    s = Scenario("lifeline_03_squall", "AFTER THE SQUALL", 14.3, 145.3, 150, 33,
+                 start="2027-09-18T07:52:00", sea_state=4, wind_kn=22, visibility_nm=8,
+                 neutral_factions=["NEUTRAL"], seed=9023,
+                 description=("Three crews west of Guam are taking part in a dusk evacuation exercise. "
+                              "Pecos has six people waiting and Alan Shepard has eight. A further four will call from a fast transport. "
+                              "Send Mercy to South Roads. Red is running a separate supply relay east of the islands."))
+    s.d["environment"]["rain_intensity"] = 0.38
+    s.meta("Mariana Islands", "Advanced", 18, "Rescue coordinator",
+           "Coordinate ship and shore crews, stagger pickups from moving ships and bring the hospital ship to the rendezvous.",
+           "Land all eighteen people safely and bring Mercy to South Roads. Finish before Red or the one-hour limit.",
+           ["Plot Mercy to South Roads. Check the time to arrival and increase speed if needed.",
+            "Open F3 and choose Rescue. Send Bertholf’s two helicopters to Pecos. Send Wasp’s CH-53K to Alan Shepard.",
+            "Keep a helicopter at Andersen for the late call. The pickups count only when the people land safely."], SETTING)
+    s.forces("USCGC Bertholf with a Jayhawk and a Dolphin, USS Wasp with Marine Corps aircraft, "
+             "USNS Mercy and the Air Force rescue detachment at Andersen. Red flies a separate supply route.")
+    s.unit("uscg_wmsl_legend", cutter, BLUE, [-54, -19], heading=22, speed=10, rescue_from=oiler,
+           air_wing=[wing("uscg_mh60t", "Jayhawk"), wing("uscg_mh65e", "Dolphin")])
+    s.unit("usn_lhd_wasp", wasp, BLUE, [-39, 4], heading=340, speed=9, rescue_from=stores,
+           air_wing=[wing("usmc_ch53k", "King Stallion"), wing("usmc_mv22b", "Osprey")])
+    s.site(FIELD, GUAM, BLUE, 13.584, 144.930, rescue_from=ferry,
+           air_wing=[wing("usaf_hh60w", "Jolly", 2), wing("usaf_cv22b", "Air Force")])
+    roads = [-37, -14]
+    s.unit("usns_ah_mercy", mercy, BLUE, [-40, -24], heading=4, speed=8, air_wing=[])
+    s.unit("usns_tao_kaiser", oiler, BLUE, [-47, -7], heading=285, speed=9, awaiting_rescue=6, air_wing=[])
+    s.unit("usns_take_lewis_clark", stores, BLUE, [-20, 16], heading=5, speed=8, awaiting_rescue=8, air_wing=[])
+    # These returning units are optional under Carry losses. Neither the
+    # evacuation nor the hospital rendezvous depends on their presence.
+    s.unit("usn_esb_puller", PULLER, BLUE, [-33, -1], heading=275, speed=9, air_wing=[wing(TILT, "Navy", ready_after_s=360)])
+    rival = "USNS Fall River"
+    s.site(FIELD, "Tinian International Airport", RED, 14.999, 145.619, airlift_to=rival, air_wing=[wing(TILT, "Red Lift")])
+    s.d["events"] = [
+        computer_courses((mercy, roads)),
+        dict(id="ferry_call", at_s_window=[265, 450],
+             reinforcements=[dict(platform="usns_epf_spearhead", callsign=ferry, faction=BLUE,
+                                  position_nm=[-42, -36], heading_deg=325, speed_kn=12, awaiting_rescue=4, air_wing=[])],
+             message="Choctaw County has checked in west of Guam. Four people need a flight. Send an HH-60W from Andersen in F3."),
+        dict(id="first_group", when=dict(type="people_rescued", faction=BLUE, count=1),
+             message="The first group is safe. Check F1 for each crew’s progress and F3 for people still waiting."),
+        dict(id="all_safe", after=["oiler", "stores", "transport"], message="All eighteen people landed safely. Check Mercy at South Roads.")]
+    def evacuate(key, ship, number):
+        return dict(id=key, type="people_rescued", callsigns=[ship], count=number,
+                    text=f"Land {number} people from {ship} safely")
+    race(s, rival, (14.05, 146.05), [43.7, 21.8], 3600, 2250,
+         "Eighteen people landed safely and Mercy made South Roads.",
+         [evacuate("oiler", oiler, 6), evacuate("stores", stores, 8), evacuate("transport", ferry, 4),
+          dict(reach([mercy], roads, 1.7), id="roads", chart_label="South Roads", text="Bring USNS Mercy to South Roads")],
+         [("Send the first crews", "In F3 choose Rescue. Pecos needs both helicopters from Bertholf. Wasp’s King Stallion can take all eight people from Alan Shepard."),
+          ("Answer the late call", "Choose Andersen when Choctaw County calls. Send a rescue aircraft for four. Follow a flight in F3 to watch its pickup and landing."),
+          ("Meet Mercy", "Plot Mercy to South Roads. Finish in 37 min 30 s for full pace credit. Red can finish before the one-hour limit.")])
+
+
 if __name__ == "__main__":
     marianas_relay()
     deck_relay()
+    after_the_squall()

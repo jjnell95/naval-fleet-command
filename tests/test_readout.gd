@@ -425,3 +425,40 @@ func test_reference_basing_matches_the_flight_deck() -> void:
 	assert_eq(PlatformLibrary.basing_options(DataDB.platform("cw90_f14a")), PackedStringArray(["Airfield", "Catapult carrier"]))
 	var helicopter := PlatformLibrary.basing_options(DataDB.platform("usn_helo_mh60r"))
 	assert_true(helicopter.has("Airfield") and helicopter.has("Helicopter deck") and helicopter.has("Catapult carrier"))
+
+
+func test_large_selection_shows_totals_and_retains_all_names_in_details() -> void:
+	var map := TacticalMap.new()
+	var sim := Simulation.new()
+	var display := DataDisplay.new()
+	display.map = map
+	display.simulation = sim
+	var units: Array[Unit] = []
+	for i in FleetOverview.DETAIL_LIMIT:
+		units.append(_unit(_spec("Ferry " + str(i)), "BLUE", Vector2.ZERO))
+	map.select_units(units)
+	display.refresh()
+	assert_true(not display._fleet_summary and display._rows.size() == 1 + units.size())
+	var boat := _unit(_spec("Boat"), "BLUE", Vector2.ZERO)
+	boat.spec.domain = "subsurface"
+	var flight := _unit(_spec("Flight"), "BLUE", Vector2.ZERO)
+	flight.spec.domain = "air"
+	flight.flight_state = Unit.FlightState.STOWED
+	units.append(boat)
+	units.append(flight)
+	map.select_units(units)
+	display.refresh()
+	assert_true(display._fleet_summary and display._rows.size() < 10)
+	assert_true(display.accessibility_description.contains("SUBMARINES  1"))
+	assert_true(display.accessibility_description.contains("ON DECK / BASE  1"))
+	flight.flight_state = Unit.FlightState.AIRBORNE
+	display.refresh()
+	assert_true(display.accessibility_description.contains("IN FLIGHT: 1"))
+	var full := display.build_rows()
+	assert_eq(full.size(), units.size() + 1)
+	var details := DataDisplay.rows_text(full)
+	for u: Unit in units:
+		assert_true(details.contains(u.callsign))
+	display.free()
+	sim.free()
+	map.free()

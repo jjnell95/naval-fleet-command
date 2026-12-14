@@ -142,6 +142,7 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Ctrl+1..9 / Alt+1..9 | Save / recall a fleet selection group |
 | Shift+E / Shift+R | Weapon control / weapon ranges by role |
 | R / P / E | Radar / active sonar / emission control |
+| Shift+F | Find friendly unit by name, class or #number |
 | A | Status boards: orders, task group, track file, comms |
 | F3 | Air operations |
 | F1 | Orders and briefing during play, or the report and replay from the final chart |
@@ -163,6 +164,8 @@ These are the default controls. Press **H** to see the bindings for the layout i
 - **The 3D view:** a right-click opens the hooked platform's orders, or a contact's attack and investigate menu when it is on a contact.
 
 **3D quality.** In **Options → 3D quality**, **Automatic** starts at full detail. It lightens the 3D workload after sustained slow frames, restores detail for inspection on pause and returns to the previous setting on resume. **Full detail** keeps smooth edges and shadows in large views. **Performance** disables both and halves the width and height of the 3D render target in large views. Small panes keep every pixel. The chart, text and controls stay sharp. The setting is saved on this device and applies across missions.
+
+**Finding a unit.** **Shift+F** opens the Task Group search. Enter part of a callsign or class, or type a chart number like `#8` or `#0008`. Choose **In flight**, **Submarines** or another filter to narrow the results. **Rescue** shows ships waiting for a pickup and aircraft on the job. Press **Enter** to select a unique result or exact callsign, then **Enter** again to center the chart. **Select listed** replaces the selection with all matches. With more than 20 selected, the chart omits automatic previews and the data display summarizes the group. **Details** still lists every unit. Select one unit and open **Readiness** to see its status bars. Save a group with **Ctrl+1** through **Ctrl+9**. **Previous** and **Next** page through the details of a large selection without changing who receives an order.
 
 **Classic keys.** **Classic keys** in the Gameplay menu (off by default, and remembered) puts a late-1990s key layout in front of the default one: **P** pauses, **T** steps the time scale, **Tab** hooks the next own platform, **B** or **L** sends hooked aircraft home, **E** arms an engage cursor, **R** and **Shift+C** set radar and emission control, the number row **1** to **9** recalls the groups saved with **Ctrl+1** to **9**, **Space** hooks the platform heard last on the radio, **Shift+1** to **3** set a third, two thirds or all of each platform's top speed, **Shift+7** to **9** set aircraft low, cruise or high and boats periscope, patrol or deep, and **Ctrl+click** or **Ctrl+right-click** zooms the chart in or out on the point. Every other key keeps its default meaning. What the layout takes those keys from (the number-key time scales, the range circle, active sonar, the camera cycle, the symbol style) stays in the right-click menus and Actions, and **H** lists the layout in use.
 
@@ -194,6 +197,8 @@ These are game values. A delivery spends the load once. Each crate shortens one 
 
 On [**Rescue**](docs/2026-12-14-rescue.png), select the ship that needs help. The board shows how many people still need a flight, how many have one on the way and how many have landed. Review the aircraft and round-trip estimate, then choose **Rescue** to send it. The aircraft follows the moving ship, waits clear if another pickup is in progress, then brings the group home. Check **Flight History** for the pickup and the safe landing.
 
+During a pickup, select the aircraft and choose **Tether**. On a ship with a marked deck, the view widens to show both aircraft and landing spot. Choose [**Hoist**](docs/2026-12-14-hoist.png) to follow the basket. Drag to look around, use the wheel to zoom and middle-click to reset. Choose **Orbit** to return to your earlier view. The camera returns automatically when the last passenger boards.
+
 **Return & Land** cancels a pickup before boarding. After boarding you can divert to another compatible deck or field. Only a safe landing counts. Losing the ship after boarding does not undo the pickup. Losing the aircraft before touchdown earns no credit. Rescue flights can also fly after delivering their cargo.
 
 | People per flight in the game | Aircraft |
@@ -215,7 +220,7 @@ Choose **Chart Replay** in the report to see the positions and reports available
 
 ## Missions
 
-Thirteen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
+Fourteen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -225,6 +230,7 @@ Thirteen missions ship. Choose **Operations** for the two eras, **Training** for
 | Operations | Eastern Mediterranean: The Tartus Line | 2027 | Mediterranean | Advanced |
 | Operations | Marianas Relay | 2027 | Mariana Islands | Introductory |
 | Operations | Crossdeck at Dusk | 2027 | Mariana Islands | Intermediate |
+| Operations | After the Squall | 2027 | Mariana Islands | Advanced |
 | Operations | Northern Convoy | 1990 | North Sea | Introductory |
 | Operations | The Iceland-Faroe Barrier | 1990 | North Atlantic | Intermediate |
 | Operations | Norwegian Sea: Carrier Watch | 1990 | Norwegian Sea | Advanced |
@@ -233,11 +239,13 @@ Thirteen missions ship. Choose **Operations** for the two eras, **Training** for
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
 
-The **Campaigns** shelf takes the nine operations in order as three campaigns, **Northern Flank, September 1990**, **Four Crises, 2027** and **Pacific Lifeline, September 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Each operation starts fresh by default. Turn on **Carry losses** on the Campaigns shelf to keep lost ships out of later operations and retain hull or system condition at 50% or below. This applies only when the same named ship returns in the same campaign. Spruance returns in Carrier Watch, Jack H. Lucas in Taiwan Strait, and Ohio and Blue Ridge in Crossdeck at Dusk. The roster appears in the briefing. Aircraft, stocks and orders start fresh.
+The **Campaigns** shelf takes the ten operations in order as three campaigns, **Northern Flank, September 1990**, **Four Crises, 2027** and **Pacific Lifeline, September 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Each operation starts fresh by default. Turn on **Carry losses** on the Campaigns shelf to keep lost ships out of later operations and retain hull or system condition at 50% or below. This applies only when the same named ship returns in the same campaign. Spruance returns in Carrier Watch, Jack H. Lucas in Taiwan Strait, and Ohio and Blue Ridge in Crossdeck at Dusk. The roster appears in the briefing. Aircraft, stocks and orders start fresh.
 
 The most recent qualifying campaign victory sets the returning force. A loss or a win under 60% leaves it alone. Replay a step with carryover on to replace its result for returning ships. The log still keeps your best score. The Northern Flank shortcut uses your campaign setting. The Operations shelf always starts fresh and can unlock later steps without changing the returning force. A saved engagement and its restart keep the roster you accepted.
 
-**Pacific Lifeline** is a pair of unarmed timed exercises. Open **F3 → Airlift** to send loaded transports. Plot the submarine to the named circle and watch for a revised gate. The other team sails and flies its own course. Its finish can end the exercise before the time limit. Both missions award up to 20 points for **Pace** in place of enemy losses. Finish by the time in the operation plan for full points. Credit then falls steadily to zero at the deadline.
+**Pacific Lifeline** has three unarmed timed exercises. In the first two, open **F3 → Airlift** to send loaded transports. Plot the submarine to the named circle and watch for a revised gate. The other team sails and flies its own course. Its finish can end the exercise before the time limit. In **After the Squall**, choose **F3 → Rescue**. Bertholf can send two helicopters for the six people on Pecos. Wasp’s King Stallion can pick up all eight on Alan Shepard. Keep a crew ready at Andersen for Choctaw County’s call. Plot Mercy to South Roads while the aircraft are away.
+
+All three missions award up to 20 points for **Pace** in place of enemy losses. Finish by the time in the operation plan for full points. Credit then falls steadily to zero at the deadline.
 
 Every mission ends with a **mission effectiveness** from 0 to 100%. In a combat operation the task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. Aircraft losses cost twice their usual platform value in the **Force** term, which stays between 0 and 20. Only new damage counts against a returning ship. The commander's log keeps each mission's best result.
 

@@ -18,6 +18,7 @@ signal platform_menu_requested(viewport_pos: Vector2)
 ## A right-click on a contact the plot holds: that contact's menu, as the chart gives it.
 signal contact_menu_requested(track: Track, viewport_pos: Vector2)
 
+const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const DeckCamera := preload("res://scripts/ui/world_deck_camera.gd")
 const CAM_TETHER := WorldCamera.TETHER
 const CAM_FLYBY := WorldCamera.FLYBY
@@ -70,6 +71,8 @@ var _hud: Control
 var _camera_select: OptionButton
 var _dive_button: Button
 var _board_button: Button
+var _lift_button: Button
+var _lift := Rescue.CloseUp.new()
 var _posts: OptionButton
 var _deck := DeckCamera.new()
 var _dive_enabled := true
@@ -173,6 +176,7 @@ func set_camera_mode(next: int) -> void:
 	var before := rig.mode
 	rig.set_mode(next)
 	if rig.mode != before:
+		_lift.choose(null)
 		_leave_deck()
 		_dragging = false
 		# "F12 to watch": the event the tether was pointing to is the first thing Action shows.
@@ -233,6 +237,8 @@ func capture_camera_view() -> Dictionary:
 		saved["surface_only"] = true
 	if _deck.ship != null:
 		saved["aboard"] = _deck.save()
+	elif _lift.flight != null:
+		saved["lift"] = _lift.save()
 	if _followed_aircraft != null:
 		saved["followed_aircraft"] = _followed_aircraft.id
 	return saved
@@ -264,9 +270,12 @@ func restore_camera_view(saved: Dictionary) -> void:
 	rig.restore_lenses(saved)
 	_focus = _pick_focus(simulation.unit_manager.get_faction_units(simulation.player_faction), true)
 	rig.restore_station(saved, _focus.get("key", ""))
+	_lift.choose(null)
 	_leave_deck()
 	if rig.mode == CAM_TETHER and saved.has("aboard"):
 		_deck.restore(_focus.get("unit"), saved.aboard)
+	elif rig.mode == CAM_TETHER and saved.has("lift"):
+		_lift.restore(_focus.get("unit"), saved.lift)
 
 
 ## The hook changed: if that changes the subject, the next frame cuts to it instead of sweeping.
@@ -405,6 +414,7 @@ func reset_presentation() -> void:
 	_focus = {}
 	_focus_key = ""
 	_entries = []
+	_lift.choose(null)
 	_leave_deck()
 	_dive_enabled = true
 	if _waterline != null:
@@ -736,6 +746,34 @@ func _deck_controls(tether: bool, shot: Dictionary) -> void:
 		_hud.queue_redraw()
 
 
+func _toggle_lift() -> void:
+	if _lift.flight == null and rig.mode == CAM_TETHER:
+		_lift.choose(_scene.rescue.aircraft)
+	else:
+		_lift.choose(null)
+		rig.cut()
+	_hud.queue_redraw()
+
+
+func _lift_controls(subject: Dictionary, shot: Dictionary, tether: bool) -> void:
+	var crew := _scene.rescue
+	var available: bool = tether and crew.aircraft != null and crew.aircraft == _focus.get("unit") and subject.has("pickup") and not shot.is_empty()
+	if _lift.flight != null and (not available or crew.aircraft != _lift.flight):
+		_toggle_lift()
+	var close := _lift.flight != null
+	_lift_button.visible = available and (size.x >= 390.0 or close)
+	if not available:
+		return
+	_lift_button.text = "Orbit" if close else "Hoist"
+	_lift_button.tooltip_text = "Return to the aircraft" if close else "Follow the rescue basket"
+	var counter := "Lift %d of %d" % [crew.index, crew.aircraft.rescue_party]
+	if close:
+		_lift.place(shot, crew.basket.position, subject.pickup.spot, rig.viewport_aspect)
+		_motion_label.text = "%s  ·  %s" % [counter, crew.aircraft.rescue_ship.callsign]
+	else:
+		_motion_label.text += "  ·  " + counter
+
+
 func _update_camera(delta: float) -> void:
 	rig.viewport_aspect = size.x / maxf(size.y, 1.0)
 	var subject := _scene.focus_frame(_focus_key)
@@ -752,6 +790,7 @@ func _update_camera(delta: float) -> void:
 	_motion_label.visible = not _motion_label.text.is_empty()
 	var shot := rig.frame_shot(delta, _origin_nm, subject, _frame_lookup)
 	_deck_controls(tether, shot)
+	_lift_controls(subject, shot, tether)
 	if shot.is_empty():
 		SoundFx.clear_observer()
 		return
@@ -810,7 +849,9 @@ func _point_frame(focus: Dictionary) -> Dictionary:
 # --- Input ---------------------------------------------------------------------------------
 
 func _zoom_by(factor: float) -> void:
-	if _deck.ship != null:
+	if _lift.flight != null:
+		_lift.zoom_by(factor)
+	elif _deck.ship != null:
 		_deck.zoom_by(factor)
 	else:
 		rig.zoom_by(factor)
@@ -834,7 +875,9 @@ func _gui_input(event: InputEvent) -> void:
 					_menu_at(e.position)
 			MOUSE_BUTTON_MIDDLE:
 				if e.pressed:
-					if _deck.ship != null:
+					if _lift.flight != null:
+						_lift.choose(_lift.flight)
+					elif _deck.ship != null:
 						_set_post(_deck.post)
 					else:
 						rig.reset_framing()
@@ -848,7 +891,9 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
 		if _dragging and (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-			if _deck.ship != null:
+			if _lift.flight != null:
+				_lift.drag(m.relative.x, m.relative.y)
+			elif _deck.ship != null:
 				_deck.drag(m.relative.x, m.relative.y)
 			else:
 				rig.orbit(m.relative.x, m.relative.y)
@@ -943,6 +988,9 @@ func _build_camera_controls() -> void:
 	_board_button = _view_button("On deck", "Watch from aboard your ship", _toggle_deck)
 	_board_button.hide()
 	row.add_child(_board_button)
+	_lift_button = _view_button("Hoist", "Follow the rescue basket", _toggle_lift)
+	_lift_button.hide()
+	row.add_child(_lift_button)
 	_posts = OptionButton.new()
 	_posts.name = "Viewpoint"
 	_posts.custom_minimum_size = _camera_select.custom_minimum_size
@@ -1077,7 +1125,9 @@ func _draw_hud() -> void:
 	var font := label_font if label_font != null else _default_label_font()
 	var ascent := font.get_ascent(LABEL_SIZE)
 	var label := rig.mode_name().to_upper()
-	if _deck.ship != null:
+	if _lift.flight != null:
+		label = "HOIST"
+	elif _deck.ship != null:
 		label = DeckCamera.NAMES[_deck.post].to_upper()
 		_deck.draw_compass(_hud, font)
 	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).x
