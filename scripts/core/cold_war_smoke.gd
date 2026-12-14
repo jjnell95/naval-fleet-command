@@ -24,9 +24,13 @@ static func run(main: Main) -> void:
 	menu._set_era("modern")
 	var modern_ids := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	modern_ids.sort()
-	checks["modern operations and exercises remain available"] = modern_ids == ["aegis_bastion", "carrier_qualification", "gulf_01_hormuz", "med_01_tartus", "northern_passage", "pacific_02_taiwan_strait", "training_asw", "training_missile_defence"] and menu._entries.all(func(e: Dictionary) -> bool: return int(e["year"]) != 1990)
+	checks["modern operations and exercises remain available"] = modern_ids == [
+		"aegis_bastion", "carrier_qualification", "gulf_01_hormuz", "lifeline_01_marianas",
+		"lifeline_02_crossdeck", "med_01_tartus", "northern_passage", "pacific_02_taiwan_strait",
+		"training_asw", "training_missile_defence",
+	] and menu._entries.all(func(e: Dictionary) -> bool: return int(e["year"]) != 1990)
 	menu._set_era("all")
-	checks["all operations includes both eras"] = menu._entries.size() >= 11
+	checks["all operations includes both eras"] = menu._entries.size() >= 13
 	menu._set_era("cold_war")
 	menu._play.pressed.emit()
 	await main.get_tree().process_frame
