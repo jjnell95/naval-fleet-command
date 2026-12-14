@@ -105,12 +105,12 @@ const ANCHORS := {
 	"usmc_fighter_av8b": [Vector3(1.56997, 0.13683, -0.00001), Vector3(-2.29444, -0.21988, -3.26200), Vector3(-2.29444, -0.21988, 3.26200), Vector3(-5.01200, -0.53440, 0.02772)],
 	"usn_aew_e2d": [Vector3(0.15929, 0.92898, -0.00002), Vector3(0.25145, 0.23121, -5.01200), Vector3(0.25145, 0.23121, 5.01200), Vector3(-3.59506, -0.19039, -0.00008)],
 	"usn_c40a": [Vector3(-3.82220, 1.78968, 0.06425), Vector3(-1.70820, 0.37136, -5.01200), Vector3(-1.70820, 0.37136, 5.01200), Vector3(-4.67264, 0.97651, 0.06012)],
-	"usn_cg_ticonderoga": [Vector3(0.53964, 1.22586, 0.06125), Vector3(1.22934, 0.08355, -0.43531), Vector3(1.22934, 0.08355, 0.43531), Vector3(-5.00941, -0.38613, -0.00001)],
+	"usn_cg_ticonderoga": [Vector3(0.79758, 1.38951, -0.00001), Vector3(1.26032, 0.24373, -0.48090), Vector3(1.26032, 0.24373, 0.48089), Vector3(-5.01200, -0.56547, 0.35944)],
 	"usn_cmv22b": [Vector3(-0.42753, -0.07555, -0.16460), Vector3(0.83450, 0.05696, -2.62718), Vector3(0.83450, 0.05696, 3.30771), Vector3(-3.46205, 0.73683, -0.88104)],
 	"usn_cvn_ford": [Vector3(-1.53880, 0.93259, 1.02702), Vector3(0.20989, -0.07477, -1.19663), Vector3(0.30129, -0.07477, 1.19706), Vector3(-5.01078, -0.07477, -0.50153)],
 	"usn_cvn_nimitz": [Vector3(-0.41936, 0.95116, 0.98063), Vector3(0.20943, -0.08315, -1.21086), Vector3(0.30068, -0.08315, 1.21134), Vector3(-5.01200, -0.08315, -0.50750)],
-	"usn_ddg_arleigh_burke_iia": [Vector3(0.71450, 1.29545, 0.01344), Vector3(0.83429, -0.65049, -0.67194), Vector3(0.83429, -0.65049, 0.67192), Vector3(-5.00910, -0.52860, -0.00001)],
-	"usn_ddg_burke_iii": [Vector3(0.71435, 1.29298, 0.01342), Vector3(0.83429, -0.64924, -0.67067), Vector3(0.83429, -0.64924, 0.67065), Vector3(-5.00910, -0.52758, -0.00001)],
+	"usn_ddg_arleigh_burke_iia": [Vector3(0.68454, 1.46103, -0.00001), Vector3(1.02197, -0.47667, -0.64372), Vector3(1.02197, -0.47667, 0.64370), Vector3(-5.01200, -0.56403, 0.46135)],
+	"usn_ddg_burke_iii": [Vector3(0.68317, 1.50134, -0.00001), Vector3(0.97147, 0.20394, -0.57227), Vector3(0.97147, 0.20394, 0.57225), Vector3(-5.01200, -0.60604, 0.46046)],
 	"usn_ea_ea18g": [Vector3(0.15804, -0.07033, -0.00006), Vector3(-1.06723, -0.44242, -3.81338), Vector3(-1.06723, -0.44242, 3.81338), Vector3(-5.01200, -0.47071, 0.22223)],
 	"usn_esb_puller": [Vector3(-3.47284, 1.21388, -0.00002), Vector3(2.46862, 0.02092, -1.03710), Vector3(2.46862, 0.02092, 1.03710), Vector3(-5.01200, -0.41294, -0.00001)],
 	"usn_ffg_constellation": [Vector3(-0.35500, 1.25544, 0.08871), Vector3(0.77020, -0.24211, -0.60531), Vector3(0.77020, -0.24211, 0.60529), Vector3(-5.00910, -0.33377, -0.00001)],
@@ -132,4 +132,41 @@ const ANCHORS := {
 	"usns_epf_spearhead": [Vector3(0.58249, 1.63093, -0.00002), Vector3(1.06306, 0.15145, -1.33530), Vector3(1.06306, 0.15145, 1.33530), Vector3(-5.01200, -0.40534, 0.67523)],
 	"usns_take_lewis_clark": [Vector3(-2.04770, 1.39890, -0.00001), Vector3(1.09236, 0.60475, -0.76676), Vector3(1.09236, 0.60475, 0.76676), Vector3(-5.01200, -0.26786, -0.00001)],
 	"usns_tao_john_lewis": [Vector3(-2.60972, 1.14687, -0.00001), Vector3(1.85410, 0.62828, -0.63481), Vector3(1.85410, 0.62828, 0.63481), Vector3(-4.98568, -0.09058, 0.00613)],
+}
+## Waterplane Y in the centred, normalised model.
+const WATERLINES := {
+	"civ_fishing_trawler": -1.200900,
+	"cw90_nimitz": -0.601500,
+	"fra_cvn_charles_de_gaulle": -0.696600,
+	"fra_lhd_mistral": -0.869300,
+	"rfn_ffg_admiral_gorshkov": -1.024300,
+	"rfn_fsg_steregushchiy": -1.061200,
+	"rn_cvf_queen_elizabeth": -0.711800,
+	"rnon_aux_maud": -0.619300,
+	"rnon_ffg_fridtjof_nansen": -0.927900,
+	"usn_cg_ticonderoga": -0.959900,
+	"usn_cvn_ford": -0.586600,
+	"usn_cvn_nimitz": -0.601200,
+	"usn_ddg_arleigh_burke_iia": -0.968800,
+	"usn_ddg_burke_iii": -1.010000,
+	"usn_esb_puller": -0.825300,
+	"usn_lcc_blue_ridge": -0.961300,
+	"usn_lha_america": -0.679200,
+	"usn_lpd_san_antonio": -0.935600,
+	"usns_ah_mercy": -0.582400,
+	"usns_epf_spearhead": -1.240300,
+	"usns_take_lewis_clark": -0.934500,
+	"usns_tao_john_lewis": -0.727000,
+}
+## One point and outward normal on the port bow.
+const BOW_MARKS := {
+	"usn_cg_ticonderoga": [Vector3(3.482247, -0.709294, -0.227661), Vector3(0.137071, -0.082049, -0.987157)],
+	"usn_ddg_arleigh_burke_iia": [Vector3(3.475353, -0.708599, -0.291610), Vector3(0.175563, -0.108644, -0.978455)],
+	"usn_ddg_burke_iii": [Vector3(3.475481, -0.750336, -0.291047), Vector3(0.175214, -0.108523, -0.978531)],
+}
+## Flagstaff head on the upper yard.
+const ENSIGNS := {
+	"usn_cg_ticonderoga": Vector3(0.801996, 1.315176, -0.182513),
+	"usn_ddg_arleigh_burke_iia": Vector3(0.689425, 1.409261, -0.203690),
+	"usn_ddg_burke_iii": Vector3(0.688094, 1.429818, -0.203296),
 }

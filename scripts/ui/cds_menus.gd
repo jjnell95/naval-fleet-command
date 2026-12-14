@@ -656,7 +656,7 @@ static func cds_items(state: Dictionary) -> Array:
 	var overlays: Array = [
 		item("Relief shading  [F6]", {"kind": "layer", "name": "relief"}, false, "", _on(state, "relief")),
 		item("Lat/long readout  [Ctrl+L]", {"kind": "layer", "name": "latlon"}, false, "", _on(state, "latlon")),
-		item("Scale  [Ctrl+S]", {"kind": "layer", "name": "scale"}, false, "", _on(state, "scale")),
+		item("Scale  [Ctrl+S]", {"kind": "layer", "name": "scale"}, false, "Show the scale bar, distance ticks and local weather. Compact charts show only the bar.", _on(state, "scale")),
 		item("Weapon ranges by role  [Shift+R]", {"kind": "layer", "name": "weapon_ranges"}, false, "", _on(state, "weapon_ranges")),
 		item("Sensor rings  [F4]", {"kind": "layer", "name": "sensors"}, false, "", _on(state, "sensors")),
 		item("Graticule", {"kind": "layer", "name": "graticule"}, false, "", _on(state, "graticule")),

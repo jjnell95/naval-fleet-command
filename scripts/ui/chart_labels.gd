@@ -166,6 +166,19 @@ static func place(labels: Array, bounds := Rect2(), captions: Array = [], obstac
 	return slots
 
 
+## Other maps with different label rules can use the same screen-space index.
+class Reservations:
+	var cells := {}
+	var rects: Array[Rect2] = []
+	var owners := PackedInt32Array()
+
+	func add(area: Rect2) -> void:
+		ChartLabels._insert(cells, rects, owners, area, _OWNER_OBSTACLE)
+
+	func overlaps(area: Rect2) -> bool:
+		return not ChartLabels._clear(cells, rects, owners, area, _OWNER_CAPTION)
+
+
 static func _cells(r: Rect2) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var x0 := floori(r.position.x / CELL_PX)
