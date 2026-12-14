@@ -38,7 +38,9 @@ func sample(unit: Unit, heading: float, height: float, now: float, lead: float, 
 		gear = 1.0 if recovering or departing else 0.0
 		nacelle = maxf(gear, vertical)
 		return
-	if paused:
+	# A single step while paused still advances simulation time. Only
+	# freeze when looking again at the exact same instant.
+	if paused and dt == 0.0:
 		return
 	if dt > 0.0:
 		var speed := unit.speed_kn * 0.514444
@@ -178,14 +180,23 @@ static func pad_z(id: String, hover: bool) -> float:
 ## Flight altitude reaches zero at touchdown. A rendered deck can sit well above
 ## sea level. Ease the last few metres onto its actual surface, using only a
 ## friendly base already present in the displayed picture.
-static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float, landings: Dictionary = {}) -> void:
+static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float, landings: Dictionary = {}, lead := 0.0) -> void:
+	const Field := preload("res://scripts/ui/world_airfield.gd")
 	const Art := preload("res://scripts/ui/world_light_points.gd")
 	var at := aircraft.position
 	var base := nearby_base(unit)
-	if base == null or not base.alive or base.departed or unit.position.distance_to(base.position) > DECK_RANGE_NM:
+	if base == null or not base.alive or base.departed:
+		return
+	var shore := base.spec != null and Field.supports(base.spec.id)
+	if not shore and unit.position.distance_to(base.position) > DECK_RANGE_NM:
 		return
 	var rec: Dictionary = records.get("u:%d" % base.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
+		return
+	if shore:
+		if rec.entry.domain == "land" and rec.get("model_id") == base.spec.id and base.faction == unit.faction:
+			var slot: int = landings[base].get(unit, 0) if landings.has(base) else 0
+			Field.settle(unit, base, rec, aircraft, clearance, slot, lead)
 		return
 	var host: Node3D = rec.root
 	var contact := at

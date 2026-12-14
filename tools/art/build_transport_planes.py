@@ -3,6 +3,7 @@ import math
 
 import numpy as np
 
+from build_transport_gear import carriage
 from build_air_subs import foil, glazed_panel, loft
 
 
@@ -102,6 +103,7 @@ def greyhound(m, spec):
                 for u, v in ((.06, .32), (.22, .50), (.48, .39), (.78, .19), (.98, .02))]
         for a, b in zip(fold, fold[1:]):
             m.rod(a, b, .016, "wing_fold_seam", "airframe", 6)
+        carriage(m, (-.49, 3.57*side, .84), (-.64, 3.73*side, -1.92), .47, (1,))
         _engine(m, 2.91, side * 3.57, .81, 5.25, .66, 2.06, 8,
                 side * .19, "airframe_light", "marking_yellow")
         foil(m, [(0, -.31 * length, 2.36, .96, .27),
@@ -119,6 +121,7 @@ def greyhound(m, spec):
             _vertical_foil(m, stations[:3], side * span, "fin", "marking_white")
             _vertical_foil(m, stations[2:4], side * span, "fin_band", "insignia_blue")
             _vertical_foil(m, stations[3:], side * span, "fin_cap", "marking_yellow")
+    carriage(m, (5.79, 0, -.89), (6.02, 0, -2.04), .35, (2,), nose=True)
 
 
 def _shell_point(body, x, angle, side, clearance):
@@ -188,6 +191,7 @@ def hercules(m, spec):
         for x in (-.20, -.10, .04):
             m.ellipsoid(x * length, side * 1.86, .12, .23, .08, .23,
                         16, 8, "cabin_porthole", "glazing")
+        carriage(m, (-1.32, 1.72*side, -1.13), (-1.54, 1.92*side, -2.49), .55, (1, 1))
         # The long undercarriage blisters and upswept rear hold give the transport its side profile.
         sponson = _loft_stations(length, [(-.225, .05, .08, -.82), (-.19, .40, .32, -.85),
                                           (-.12, .70, .61, -.91), (.03, .71, .62, -.92),
@@ -205,6 +209,7 @@ def hercules(m, spec):
                 (7.82, -.381 * length, 2.23, 1.60, .15)]
         foil(m, tail[:2], "tailplane", "marking_white", side)
         foil(m, tail[1:], "tailplane_tip", "rescue_orange", side)
+    carriage(m, (9.32, 0, -1.27), (9.72, 0, -2.58), .46, (2,), nose=True)
     fin = [(1.17, -.185 * length, .285 * length, .48),
            (2.45, -.243 * length, .220 * length, .42),
            (3.06, -.300 * length, .165 * length, .37),

@@ -26,6 +26,25 @@ For tailwheel helicopters the bake finds the lowest supporting edge below the ca
 
 The older US escorts use the same bow, flag and pad conventions as the modern ships. A French ship flies a tricolour. Queen Elizabeth flies a White Ensign. The shipboard helicopter builders in `build_deck_air.py` share glazing, hinges and lettering with `build_rescue_air.py`. The 1990 SH-60B and the Panther also use the latter.
 
+## Shading on the selected hull
+
+`tools/art/bake_hull_shade.py` reads the game's GLBs and measures how much of the space near a point is covered by nearby surfaces. Each sheet in `observer/shade/` holds 96 horizontal sections in 12 rows of eight. The hull spans ten model units, with five empty voxels at each end. Leave mipmaps off so neighbouring sections stay separate. These greyscale values are linear data.
+
+The observer samples two adjacent sections a short distance out from each visible surface. Only the camera subject loads a sheet. The ship retains its texture through speed changes, and the pool retains the original shared materials. Performance mode skips the effect.
+
+Regenerate and check from the project root with NumPy, SciPy, trimesh and Pillow installed.
+
+```sh
+python3 tools/art/bake_hull_shade.py usn_sub_ohio
+python3 tools/art/bake_hull_shade.py --check
+```
+
+## Landing surfaces
+
+The observer draws contact shadows from the stance and shape of each aircraft. On ships, an outline from the upward-facing flight deck triangles clips them at the deck edge. The origin matches the landing area stored in `tools/art/render_manifest.json`. Each mask holds four samples per metre along X and Z. A black margin around the outside keeps a wing projecting over the sea from casting a shadow there.
+
+Regenerate with `python3 tools/art/bake_deck_masks.py` and verify with `--check`. Keep these single-channel images lossless. Leave mipmaps and 3D compression detection off.
+
 ## Weather and observer framing
 
 Run `python3 tools/art/build_cloud_field.py` to reproduce `ui/cloud_field.png`. The three seamless channels describe banks, billows and fine turbulence. Leave mipmaps on in the import settings. The observer combines the channels with the mission weather and sun direction.
@@ -119,7 +138,13 @@ godot --headless --path . --import --quit
 
 `tools/art/build_deep_sea.py` builds the four research and rescue models and records two work lights on each submersible. These points are transformed with the rest of the mesh at export. The observer uses the same locations for the lenses and the light scattered by the water. The stern gantry, open well and twin hulls use actual geometry.
 
-The 1990 relief aircraft, C-27J and LC-130H come from `tools/art/build_relief_air.py`. The polar variant has three hinged skis. The Sea Knight turns its two rotors in opposite directions. Run `python3 tools/art/check_airframes.py` to check the connections between the wings, pylons and engine pods on the transport jets.
+The 1990 relief aircraft, C-27J and LC-130H come from `tools/art/build_relief_air.py`. The polar variant has three hinged skis. The Sea Knight turns its two rotors in opposite directions.
+
+`tools/art/build_transport_gear.py` groups visible wheels by hinge. Row sizes run from front to back. Each group moves as a unit. The observer uses the shape of each group to put a soft shadow on the apron or strip, including the last seconds before touchdown. The shapes, colour schemes and hinge motion are artistic approximations.
+
+Run `python3 tools/art/check_airframes.py` to check engine attachments and landing gear before the exporter merges surfaces. It checks wheel groups, ground contact, attachment to the airframe, clearance from skis and adjacent tyres, and lettering across doors or windows. Run `tests/test_aircraft_pose.gd` and `tests/test_airfield_activity.gd` for motion and placement in Godot. The latter also checks the uploaded graphics buffer when a display is available.
+
+Visual references for the wheel groups include the [Travis museum C-5](https://www.travisafbaviationmuseum.org/c-5a), [Galaxy photographs](https://theaviationist.com/2012/11/19/galaxy-gear/), [C-17](https://www.theaviationzone.com/boeing-c-17-globemaster-iii) and [KC-135](https://www.108thwing.ang.af.mil/About-Us/Fact-Sheets/Display/Article/438073/kc-135-stratotanker-fun-facts/). See also the [DC-10](https://www.aircraftrecognitionguide.com/mcdonnell-douglas-dc-10-md-11), [Starlifter](https://www.aircraftrecognitionguide.com/lockheed-c-141-starlifter) and [CN235](https://www.aircraftrecognitionguide.com/cn235-c295) photo guides. All meshes are original.
 
 The San Antonio-class transport dock and Mercy-class hospital ship are built in `tools/art/build_support_ships.py`. The C-2A Greyhound and Coast Guard HC-130J use `tools/art/build_transport_planes.py`. Each aircraft groups its propeller blades around the engine shafts. Recognition and the 2D art show the parked blades. The live view turns each propeller with the mission clock.
 

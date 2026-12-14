@@ -2495,3 +2495,47 @@ func test_bridge_pick_can_reach_another_ship_but_not_through_the_deck() -> void:
 	view._process(0.016)
 	assert_eq(view._pick_entry(view.size / 2).get("unit"), a)
 	_free_view(f)
+
+
+func test_friendly_airfields_offer_three_ground_posts_and_restore_the_sight_line() -> void:
+	const Field := preload("res://scripts/ui/world_airfield.gd")
+	for id: String in [Field.MODERN, Field.PERIOD]:
+		var base := _unit(id, "BLUE", Vector2.ZERO)
+		var ship := _unit("usn_cvn_ford", "BLUE", Vector2(1, 1))
+		var f := _live_view([base, ship])
+		var view: WorldView = f.view
+		f.map.selected = [base] as Array[Unit]
+		base.heading_deg = 37.0
+		view._process(0.016)
+		assert_true(view._board_button.visible)
+		assert_eq(view._board_button.text, "At base")
+		var orbit := view.capture_camera_view()
+		view._board_button.pressed.emit()
+		for i in 3:
+			view._posts.item_selected.emit(i)
+			view._process(0.016)
+			assert_eq(view._posts.get_item_text(i), Field.POSTS[i])
+			assert_eq(view._deck.ship, base)
+			var rec: Dictionary = view._scene._records[view._focus_key]
+			var here: Vector3 = rec.root.transform * Field.anchor(id, i, rec.bounds)[0]
+			assert_true(here.distance_to(view._scene.camera.position) < 0.01)
+		view._deck.drag(-39.0, 30.0)
+		view._deck.zoom_by(0.61)
+		view._process(0.016)
+		var camera := view._scene.camera.transform
+		var saved := view.capture_camera_view()
+		view._board_button.pressed.emit()
+		view._process(0.016)
+		assert_eq(view.capture_camera_view(), orbit)
+		view.restore_camera_view(saved)
+		view._process(0.016)
+		assert_true(camera.is_equal_approx(view._scene.camera.transform))
+		assert_eq(view.capture_camera_view().aboard, saved.aboard)
+		f.map.selected = [ship] as Array[Unit]
+		view._process(0.016)
+		assert_true(view._deck.ship == null and not view._posts.visible)
+		assert_eq(view._board_button.text, "On deck")
+		view._board_button.pressed.emit()
+		view._process(0.016)
+		assert_eq(view._posts.get_item_text(0), "Bridge")
+		_free_view(f)

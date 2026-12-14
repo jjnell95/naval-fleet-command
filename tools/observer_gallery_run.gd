@@ -84,7 +84,8 @@ func _board_click() -> void:
 	await tree.process_frame
 
 
-## Use the actual pane and default wing, including the single helicopter pad.
+## Use the actual pane and each ship's default wing. Give the two
+## fields mixed parking so a test post also catches an empty apron.
 func _aboard() -> void:
 	view.set_quality(ObserverQuality.FULL, false)
 	var examples := {
@@ -92,13 +93,20 @@ func _aboard() -> void:
 		"usn_ddg_arleigh_burke_iia": "USS Paul Ignatius (DDG 117)",
 		"usn_lhd_wasp": "USS Wasp (LHD 1)",
 		"usn_cvn_ford": "USS Gerald R. Ford (CVN 78)",
+		"shore_air_station": "Andersen Air Force Base",
+		"cw90_airfield": "Keflavik Air Base",
+	}
+	var aprons := {
+		"shore_air_station": {"usaf_c5m": 2, "usaf_c17a": 3, "usaf_hh60w": 2},
+		"cw90_airfield": {"cw90_c141b": 2, "cw90_hh3f": 3},
 	}
 	for id: String in examples:
 		simulation.unit_manager.clear()
 		var ship := _platform(id, examples[id], Vector2.ZERO)
-		ship.speed_kn = 21.0
-		for type: String in ship.spec.default_air_wing:
-			for i in int(ship.spec.default_air_wing[type]):
+		ship.speed_kn = 0.0 if aprons.has(id) else 21.0
+		var wing: Dictionary = aprons.get(id, ship.spec.default_air_wing)
+		for type: String in wing:
+			for i in int(wing[type]):
 				var a := _platform(type, "%s-%d" % [type, i], Vector2.ZERO)
 				a.home = ship
 				a.flight_state = Unit.FlightState.STOWED
@@ -109,6 +117,9 @@ func _aboard() -> void:
 		for i in 4:
 			await tree.process_frame
 		_check(view._board_button.visible, "deck control on " + id)
+		if aprons.has(id):
+			_check(view._board_button.text == "At base", "airfield camera")
+			_check(view._scene._flight_deck.parked.size() == ship.embarked.size(), "visible aircraft")
 		var orbit := view.capture_camera_view()
 		await _board_click()
 		for index in view._posts.item_count:
@@ -123,8 +134,6 @@ func _aboard() -> void:
 		_check(view._deck.ship == null and view.capture_camera_view() == orbit, "back in orbit")
 
 
-## The dummy renderer cannot verify that custom instance data reaches the
-## shader. Compare a paused image before, during and after two splashes.
 ## A visible batch can still render nearly transparent flakes if the viewport
 ## projection flips its vertical axis. Compare the actual frozen pictures,
 ## keeping cloud cover, sunlight and the camera identical across both.
@@ -162,6 +171,7 @@ func _polar() -> void:
 	_check(floes > samples * 0.01, "floating ice")
 
 
+## Compare a paused image before, during and after two splashes.
 func _surface_spray() -> void:
 	view.set_quality(ObserverQuality.FULL, false)
 	var ship := _platform("usns_epf_spearhead", "USNS Spearhead", Vector2.ZERO)
@@ -522,6 +532,8 @@ func _frame(id: String, u: Unit, az: float, pitch: float, zoom: float) -> void:
 		await tree.create_timer(0.50).timeout
 	await RenderingServer.frame_post_draw
 	var frame := tree.root.get_texture().get_image()
+	var sky := view._scene._env.sky
+	_check(sky != null and sky.sky_material == view._scene._sky_material, "weather applied to sky in " + id)
 	_check(frame.save_png(output.path_join(id + ".png")) == OK, "write " + id)
 
 

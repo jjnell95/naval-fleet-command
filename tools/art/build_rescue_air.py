@@ -5,6 +5,7 @@ the game's observer. The moving assemblies are separate from the livery.
 """
 import math
 
+from build_transport_gear import carriage
 from build_air_subs import body_panel, foil, landing_leg, loft
 from build_lifeline_air import (BLUE, DARK, GREY, METAL, SIDES, SKIN, WHITE,
                                 YELLOW, cabin, fin_flash, panel_lines)
@@ -326,8 +327,8 @@ def hercules(m, spec):
         foil(m, [(.06, -8.16, 5.19, 1.29, .67), (4.7, -9.71, 3.45, 1.62, .41),
                  (7.97, -11.43, 2.67, 1.89, .21)], "tail", SKIN, s)
         fin_flash(m, (-10.55, 0, 2.22), s, 0, .20, 3.34, BLUE if blades == 6 and air_force else GREY)
-        landing_leg(m, (-1.32, 1.86*s, -1.16), (-1.54, 2.05*s, -2.65), .55)
-    landing_leg(m, (9.32, 0, -1.27), (9.72, 0, -2.74), .46, True)
+        carriage(m, (-1.32, 1.86*s, -1.16), (-1.54, 2.05*s, -2.65), .55, (1, 1))
+    carriage(m, (9.32, 0, -1.27), (9.72, 0, -2.74), .46, (2,), nose=True)
 
 
 def sentry(m, spec):
@@ -353,8 +354,8 @@ def sentry(m, spec):
         for x in (-4.01, -2.56, -1.21, .14, 1.49):
             body_panel(m, 1, shell, [(x,51),(x+.36,51),(x+.36,68),(x,68)], s, GLASS, "window")
         m.ellipsoid(-.34, 1.42*s, -.92, 3.13, .61, .65, 22, 8, "wheel housing", WHITE)
-        landing_leg(m, (-.63,1.42*s,-1.09), (-.91,1.66*s,-2.05), .417)
-    landing_leg(m, (6.60,0,-1.06), (6.96,0,-2.15), .317, True)
+        carriage(m, (-.63,1.42*s,-1.09), (-.91,1.66*s,-2.05), .417, (1, 1))
+    carriage(m, (6.60,0,-1.06), (6.96,0,-2.15), .317, (2,), nose=True)
 
 
 BUILDERS = {

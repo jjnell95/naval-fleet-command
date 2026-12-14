@@ -132,7 +132,7 @@
   {
     "id": "cw90_airfield",
     "kind": "platform",
-    "triangles": 6336
+    "triangles": 10872
   },
   {
     "id": "cw90_ak100",
@@ -162,12 +162,12 @@
   {
     "id": "cw90_c130h",
     "kind": "platform",
-    "triangles": 14864
+    "triangles": 15040
   },
   {
     "id": "cw90_c141b",
     "kind": "platform",
-    "triangles": 19044
+    "triangles": 20148
   },
   {
     "id": "cw90_ch46d",
@@ -217,7 +217,7 @@
   {
     "id": "cw90_kc10a",
     "kind": "platform",
-    "triangles": 18488
+    "triangles": 20204
   },
   {
     "id": "cw90_kh22",
@@ -1307,7 +1307,7 @@
   {
     "id": "shore_air_station",
     "kind": "platform",
-    "triangles": 5792
+    "triangles": 11228
   },
   {
     "id": "shtil1",
@@ -1397,17 +1397,17 @@
   {
     "id": "usaf_c130j30",
     "kind": "platform",
-    "triangles": 14304
+    "triangles": 14480
   },
   {
     "id": "usaf_c17a",
     "kind": "platform",
-    "triangles": 15104
+    "triangles": 18744
   },
   {
     "id": "usaf_c5m",
     "kind": "platform",
-    "triangles": 16460
+    "triangles": 23508
   },
   {
     "id": "usaf_cv22b",
@@ -1422,7 +1422,7 @@
   {
     "id": "usaf_hc130j",
     "kind": "platform",
-    "triangles": 15984
+    "triangles": 16160
   },
   {
     "id": "usaf_hh60w",
@@ -1432,32 +1432,32 @@
   {
     "id": "usaf_kc135r",
     "kind": "platform",
-    "triangles": 15804
+    "triangles": 18300
   },
   {
     "id": "usaf_kc46a",
     "kind": "platform",
-    "triangles": 12456
+    "triangles": 14952
   },
   {
     "id": "usaf_lc130h",
     "kind": "platform",
-    "triangles": 16936
+    "triangles": 17196
   },
   {
     "id": "uscg_c27j",
     "kind": "platform",
-    "triangles": 15388
+    "triangles": 15564
   },
   {
     "id": "uscg_hc130j",
     "kind": "platform",
-    "triangles": 12052
+    "triangles": 13968
   },
   {
     "id": "uscg_hc144b",
     "kind": "platform",
-    "triangles": 16900
+    "triangles": 17076
   },
   {
     "id": "uscg_mh60t",
@@ -1502,7 +1502,7 @@
   {
     "id": "usmc_kc130j",
     "kind": "platform",
-    "triangles": 15528
+    "triangles": 15704
   },
   {
     "id": "usmc_mv22b",
@@ -1517,7 +1517,7 @@
   {
     "id": "usn_c40a",
     "kind": "platform",
-    "triangles": 15940
+    "triangles": 16372
   },
   {
     "id": "usn_cg_ticonderoga",
@@ -1667,7 +1667,7 @@
   {
     "id": "usn_transport_c2a",
     "kind": "platform",
-    "triangles": 7512
+    "triangles": 8884
   },
   {
     "id": "usn_uas_scaneagle",

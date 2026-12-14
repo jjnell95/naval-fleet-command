@@ -56,6 +56,7 @@ func run(scene_tree: SceneTree) -> void:
 			chosen += 1
 	checks["the two previews showed the generated lead ships"] = expected == [first.BLUE, first.RED]
 	checks["the editor contains the eight chosen boats"] = chosen == 8
+	await _check_ruler(editor)
 	await _shot("scale-editor")
 	await _name_guide(editor)
 	start = Time.get_ticks_msec()
@@ -280,3 +281,25 @@ func _count_hulls(um: UnitManager) -> int:
 	for u: Unit in um.units:
 		count += int(not u.is_aircraft())
 	return count
+
+
+func _check_ruler(editor: ScenarioEditor) -> void:
+	var chart := editor._chart
+	var control := chart.ruler
+	var initial := chart.ppn
+	var midpoint := chart.center
+	var origin := chart.get_global_rect().position
+	await _move(origin + Vector2(18, 29))
+	var first := control.position_label.text
+	var counter := [0]
+	var on_draw := func() -> void: counter[0] += 1
+	chart.draw.connect(on_draw)
+	await _move(origin + Vector2(39, 29))
+	chart.draw.disconnect(on_draw)
+	var second := control.position_label.text
+	checks["the ruler follows the pointer above a thousand hulls"] = first.begins_with("CURSOR") and second != first
+	checks["moving over clear water updates the ruler without rebuilding the fleet"] = counter[0] == 0
+	await _click_control(control.get_node("ZoomIn"))
+	checks["zoom button enlarges the chart around the same point"] = is_equal_approx(chart.ppn, initial * 1.25) and chart.center.is_equal_approx(midpoint)
+	await _click_control(control.get_node("Fit"))
+	checks["fit restores the chart and ruler without changing the fleet"] = chart._auto_fit and is_equal_approx(chart.ppn, initial) and editor.scenario.units.size() == 1000

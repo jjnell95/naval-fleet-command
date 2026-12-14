@@ -8,6 +8,7 @@ func test_sky_sea_and_land_share_the_weather_across_the_horizon() -> void:
 	var root := (Engine.get_main_loop() as SceneTree).root
 	root.add_child(scene)
 	scene.build()
+	assert_true(scene._env.sky == null, "a short-lived view allocates no sky texture before the first draw")
 	var surfaces: Array[ShaderMaterial] = [scene._sky_material, scene._ocean_material, scene.land._material]
 	var lights: Array = []
 	for visibility: float in [25.0, 4.0, 0.75]:
