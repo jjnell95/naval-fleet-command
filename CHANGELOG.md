@@ -2,6 +2,10 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Browser release checks, December 2026
+
+- Published the rescue, freight and objective fixes below in the browser game. A new release check compares the committed game with a fresh Godot export.
+
 ## Rescue landings and gated tasks, December 2026
 
 - People set back down on the ship they were lifted from wait for rescue again. Before, a helicopter sent back to that ship, or diverted there when its own deck closed, scored them as landed safely.
