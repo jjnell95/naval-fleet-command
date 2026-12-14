@@ -9,7 +9,7 @@ Every trial is one Godot process running tools/opening_plans.gd: the plan's real
 UnitManager.issue_order, the AI flying the other side, to the end of the mission or its watch or
 deadline. The table gives the result and MissionManager.assessment() for each trial, and what the
 operation drew for that seed (event variants, windows, chances), so the same plan can be compared
-across draws. Not part of CI: the full sweep (seven operations, two plans, two seeds) is about two
+across draws. Not part of CI: the full sweep (nine operations, two plans, two seeds) is about two
 hours of simulation on one core. A plan counts as viable when it wins, or holds a reasonable
 effectiveness, on both seeds.
 """
@@ -75,7 +75,7 @@ def main():
         results = list(pool.map(lambda j: trial(godot, *j), jobs))
     if 'out' in opts:
         Path(opts['out']).write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in results))
-    print('| Operation | Plan | Seed | Result | End | Effectiveness | Task / Force / Attrition / Bonus | Losses (BLUE / RED) | Draws |')
+    print('| Operation | Plan | Seed | Result | End | Effectiveness | Task / Force / Attrition or pace / Bonus | Losses (BLUE / RED) | Draws |')
     print('|---|---|---|---|---|---|---|---|---|')
     for r in results:
         if 'percent' not in r:
@@ -88,7 +88,7 @@ def main():
             return '%d ships, %d aircraft' % (len(s.get('ships', [])), s.get('aircraft', 0))
         print('| %s | %s | %d | %s | %d s | %d%% | %.0f / %.0f / %.0f / %.0f | %s / %s | %s |' % (
             r['scenario'], r['plan'], r['seed'], r['result'], r['end_s'], r['percent'], r['task'], r['force'],
-            r['attrition'], r['bonus'], side('BLUE'), side('RED'), draws(r)))
+            r.get('pace', r['attrition']), r['bonus'], side('BLUE'), side('RED'), draws(r)))
     return 0
 
 

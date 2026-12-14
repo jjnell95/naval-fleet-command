@@ -121,6 +121,7 @@ static func decode(v: int) -> float:
 ## built from chart_floor.gdshader or chart_land.gdshader. `with_sea` adds the floor's own rasters.
 static func bind(material: ShaderMaterial, with_sea: bool) -> void:
 	var active := Bathymetry.active
+	material.set_shader_parameter("dry_land", regional_tint(Bathymetry.region) if active else 0.0)
 	var r := region_rasters(Bathymetry.region) if active else {}
 	var world := Bathymetry.world_rect()
 	material.set_shader_parameter("world_rect", Vector4(world.position.x, world.position.y, maxf(world.size.x, 0.001), maxf(world.size.y, 0.001)))
@@ -145,6 +146,13 @@ static func bind(material: ShaderMaterial, with_sea: bool) -> void:
 	material.set_shader_parameter("sea_relief_texel", _texel(sea_relief))
 	material.set_shader_parameter("sea_relief", SEA_RELIEF if sea_relief != null else 0.0)
 	material.set_shader_parameter("uniform_depth_m", Bathymetry.uniform_m if not active and Bathymetry.uniform_m >= 0.0 else 2000.0)
+
+
+static func regional_tint(region: String) -> float:
+	match region:
+		"arabian_sea": return 0.92
+		"mediterranean": return 0.48
+	return 0.0
 
 
 static func _texel(tex: Texture2D) -> Vector2:

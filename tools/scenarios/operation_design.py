@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Bumped when the pass changes. A file already at or past it is left alone, so running this module
 # on its own only re-encodes the shipped files; regenerate through the five builders.
 REVISION = 30
+LIFELINE = {'lifeline_01_marianas', 'lifeline_02_crossdeck'}
 # Each operation has a distinct command problem: one 2027 operation per chart region and three
 # 1990 operations. M35 cut the overlapping missions; the two exercises stay on the Training shelf.
 PLANS = {
@@ -644,6 +645,11 @@ def enhance(d):
         return d
     sid = d['id']
     d['operation_revision'] = REVISION
+    if sid in LIFELINE:
+        # The relay builder supplies its own exercise teams, time trials and tasks.
+        _check_geometry(d)
+        unique_wing_callsigns(d)
+        return d
     d['collection'] = 'operations' if sid in PLANS else 'exercises'
     if sid not in PLANS:
         return d
@@ -741,6 +747,6 @@ if __name__ == '__main__':
         d = json.loads(path.read_text())
         enhance(d)
         path.write_text(json.dumps(d, indent=2, ensure_ascii=False)+'\n')
-    ops = sum(path.stem in PLANS for path in (ROOT/'data/scenarios').glob('*.json'))
+    ops = sum(path.stem in PLANS or path.stem in LIFELINE for path in (ROOT/'data/scenarios').glob('*.json'))
     total = len(list((ROOT/'data/scenarios').glob('*.json')))
     print(f'Updated {ops} operations; retained {total - ops} exercises.')

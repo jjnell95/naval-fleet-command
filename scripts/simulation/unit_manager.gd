@@ -296,7 +296,7 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			# The round itself is checked by Simulation, which holds the threat picture.
 			return AirDefence.intercept_rejection(u) == ""
 		Order.Type.SET_REPAIR_PRIORITY:
-			return u.needs_sea_room() and (order.repair_priority == "balanced" or order.repair_priority in Unit.COMPONENTS)
+			return u.needs_sea_room() and (order.repair_priority == "balanced" or order.repair_priority in u.repairable_systems())
 		Order.Type.SET_DEFENCE_POLICY:
 			return u.is_engageable() and order.defence_policy in ["balanced", "conserve", "saturation"]
 		Order.Type.SET_SPEED:
@@ -329,8 +329,8 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			return u.airborne() and u.spec.max_altitude_m > 0.0
 		Order.Type.LAUNCH_AIRCRAFT:
 			return not u.stowed_aircraft().is_empty()
-		Order.Type.AIR_MISSION:
-			# The deck's own checks, and the reasons, are AirMissionManager's.
+		Order.Type.AIR_MISSION, Order.Type.PREPARE_AIRCRAFT, Order.Type.AIRLIFT:
+			# The deck managers check the assignment and supply the reason.
 			return u.is_engageable() and u.spec.aircraft_capacity > 0
 		Order.Type.CANCEL_AIR_MISSION:
 			return u.alive

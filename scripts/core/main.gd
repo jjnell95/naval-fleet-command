@@ -278,9 +278,18 @@ func _ready() -> void:
 	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, base: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			_air_operations.record_flight(a, "Landing", base.callsign)
-			radio.flash("Recovered aboard %s" % base.callsign, "info", a))
+			var report := "Landed at %s" if base.spec.flight_facility() == "airfield" else "Recovered aboard %s"
+			radio.flash(report % base.callsign, "info", a))
+	simulation.aviation_manager.cargo_delivered.connect(func(a: Unit, base: Unit, crates: int) -> void:
+		if a.faction == simulation.player_faction:
+			var text := "%s received %s" % [base.callsign, Airlift.manifest(crates)]
+			_air_operations.record_flight(a, "Delivered", text)
+			radio.flash(text, "good", base))
 	simulation.aviation_manager.recovery_requested.connect(func(a: Unit, base: Unit) -> void:
-		_air_operations.record_flight(a, "Return", base.callsign if base != null else "Off-map base"))
+		var event := "Return"
+		if a.airlift_target_id >= 0:
+			event = "Airlift" if base != null and base.id == a.airlift_target_id else "Diversion"
+		_air_operations.record_flight(a, event, base.callsign if base != null else "Off-map base"))
 	simulation.air_mission_manager.relief_requested.connect(func(m: AirMission, a: Unit) -> void:
 		_air_operations.record_flight(a, "Relief requested", m.label()))
 	simulation.aviation_manager.aircraft_bingo.connect(func(a: Unit) -> void:
@@ -404,7 +413,7 @@ func _ready() -> void:
 	for a in args:
 		if a.begins_with("--scenario="):
 			start_path = a.get_slice("=", 1)
-		elif a.begins_with("--fastforward=") or a.begins_with("--perf="):
+		elif a.begins_with("--fastforward=") or a.begins_with("--perf=") or a.begins_with("--screenshot="):
 			scripted = true
 	_scripted_session = scripted
 	if args.has("--autopilot"):
@@ -421,6 +430,7 @@ func _ready() -> void:
 	# crew audio playback.
 	_driven_run = scripted or CrewVoice.automated_run() or not args.is_empty()
 	InterfaceScale.initialize(get_window(), _driven_run, args)
+	_world_view.set_quality(ObserverQuality.preference(_driven_run, args), false)
 	set_classic_keys(args.has("--classic-keys") or (not _driven_run and bool(UserSettings.get_value("controls", "classic_keys", false))), false)
 	if _driven_run:
 		UserSettings.writable = false
@@ -543,7 +553,7 @@ func _refused(path: String, document: Dictionary = {}) -> bool:
 	var why := ScenarioLoader.file_refusal(path) if document.is_empty() else ScenarioLoader.refusal(document)
 	if why == "":
 		return false
-	why += ". Open it in the editor to correct the unit or its fit."
+	why += ". Check the mission file before starting it."
 	radio.advise(why)
 	if _menu != null and _menu.visible:
 		_menu.show_refusal(why)
@@ -678,7 +688,10 @@ func save_engagement(slot: String, kind: String, label: String) -> String:
 	var why := save_refusal()
 	if why != "":
 		return why
-	var snapshot := simulation.capture_snapshot()
+	return _write_engagement(slot, kind, label, simulation.capture_snapshot())
+
+
+func _write_engagement(slot: String, kind: String, label: String, snapshot: Dictionary, screen := {}) -> String:
 	if snapshot.is_empty() or not (snapshot.get("errors", []) as Array).is_empty():
 		return "The engagement could not be captured: %s" % ", ".join(snapshot.get("errors", ["mid-step"]))
 	var header := {
@@ -696,7 +709,7 @@ func save_engagement(slot: String, kind: String, label: String) -> String:
 		"note": _objective_summary(),
 		"gameplay": options.label(),
 	}
-	var payload := {"simulation": snapshot, "presentation": _capture_presentation()}
+	var payload := {"simulation": snapshot, "presentation": _capture_presentation() if screen.is_empty() else screen}
 	if slot == "":
 		SaveGame.begin_autosave(header, payload)
 		return ""
@@ -729,16 +742,17 @@ func load_engagement(path: String) -> String:
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
 	var payload: Dictionary = file["payload"]
-	var validation := SimSnapshot.validate(payload.get("simulation"))
-	if validation != "":
-		return validation
+	var checked := SimSnapshot.Checked.new(payload.get("simulation"))
+	if checked.error != "":
+		return checked.error
+	payload["simulation"] = checked
 	# Validation checks the save's shape and every reference before anything changes, but the
 	# restore still replaces the running engagement before it finishes. Keep a copy to put back,
 	# and autosave it, as every other way of leaving an engagement does.
 	var kept := {}
 	if save_refusal() == "":
-		_autosave_if_due(true)
 		kept = {"simulation": simulation.capture_snapshot(), "presentation": _capture_presentation()}
+		_autosave_if_due(true, kept)
 	var why := _install_engagement(payload)
 	if why == "":
 		var own_rules := " under its own gameplay options, %s," % options.label() if _options_from_engagement else ""
@@ -779,7 +793,7 @@ func _install_engagement(payload: Dictionary) -> String:
 ## `leaving` saves now, paused or not, and has the file on disk before it returns, because the
 ## engagement is about to be replaced. SaveGame.force_next_autosave makes the next check due in any
 ## session, so a measuring run or a test can exercise it.
-func _autosave_if_due(leaving := false) -> void:
+func _autosave_if_due(leaving := false, kept := {}) -> void:
 	var forced := SaveGame.force_next_autosave
 	if not forced and (not _autosave_enabled or _scripted_session):
 		return
@@ -789,7 +803,11 @@ func _autosave_if_due(leaving := false) -> void:
 		return
 	SaveGame.force_next_autosave = false
 	_autosaved_at = SimClock.sim_time
-	if save_engagement("", "auto", "Autosave %s" % Geo.format_duration(SimClock.sim_time)) == "" and leaving:
+	var label := "Autosave %s" % Geo.format_duration(SimClock.sim_time)
+	# A load already holds an exact fallback copy of the current engagement.
+	# Finish writing it before replacing the engagement or using that copy.
+	var why := save_engagement("", "auto", label) if kept.is_empty() else _write_engagement("", "auto", label, kept.simulation, kept.presentation)
+	if why == "" and leaving:
 		SaveGame.finish_writing()
 
 
@@ -1652,10 +1670,16 @@ func _issue_air_order(u: Unit, order: Order) -> void:
 			message = "Mission refused: " + message
 	elif order.type == Order.Type.CANCEL_AIR_MISSION:
 		message = "Mission %d cancelled: queued launches struck off, its aircraft returning." % order.mission_id if accepted else "That mission has already ended."
+	elif order.type == Order.Type.AIRLIFT:
+		message = order.receipt if order.receipt != "" else "This host cannot dispatch an airlift."
+	elif order.type == Order.Type.PREPARE_AIRCRAFT:
+		message = order.receipt if order.receipt != "" else "This host cannot rearm aircraft."
 	elif order.type == Order.Type.LAUNCH_AIRCRAFT:
 		var launched := u.launch_spots_busy() - before
 		var spec := DataDB.platform(order.aircraft_id)
 		message = "%s: launching %d of %d × %s. Resume time to fly the sortie." % [u.callsign, launched, order.aircraft_count, spec.short_name if spec != null else order.aircraft_id] if accepted else simulation.aviation_manager.launch_rejection_reason(u, order.aircraft_id)
+	elif order.type == Order.Type.RETURN_TO_BASE and accepted and order.recovery_base == null and u.recovery_base != null:
+		message = "%s will wait at %s for a landing spot." % [u.callsign, u.recovery_base.callsign]
 	else:
 		message = "%s: return and land at %s. Recovery includes approach, landing, refuelling and rearming." % [u.callsign, order.recovery_base.callsign] if accepted and order.recovery_base != null else "Return order rejected: " + simulation.aviation_manager.recovery_rejection_reason(u, order.recovery_base)
 	_air_operations.show_receipt(message, accepted)
@@ -1855,6 +1879,8 @@ func _palette_actions() -> Array[Dictionary]:
 	]
 	for key: String in ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array"]:
 		actions.append({"id": "option_" + key, "label": GameOptions.option_text(key), "description": GameOptions.option_tooltip(key), "shortcut": "", "enabled": true, "state": "on" if options.option_on(key) else "off"})
+	for mode: String in ObserverQuality.LABELS:
+		actions.append({"id": ObserverQuality.ACTION_PREFIX + mode, "label": "3D quality · " + ObserverQuality.LABELS[mode], "description": ObserverQuality.HINTS[mode], "shortcut": "", "enabled": true, "state": "selected" if _world_view.quality.mode == mode else ""})
 	for percent: int in InterfaceScale.PERCENTAGES:
 		actions.append({"id": "ui_scale_%d" % percent, "label": "Interface size: %d%%" % percent, "description": "Scale text, chart labels and controls together.", "shortcut": "", "enabled": true, "state": "selected" if InterfaceScale.percent == percent else ""})
 	var ladder := SimClock.speeds()
@@ -1882,7 +1908,8 @@ static func _on_off(state: Dictionary, key: String) -> String:
 ## What the chart and the regional map are currently showing, for the menus' check marks.
 func _cds_state() -> Dictionary:
 	var state := {"symbol_mode": map.symbol_mode, "radar_coverage": regional.show_radar_coverage, "sound": SoundFx.enabled, "voice": voice.enabled, "ambient": SoundFx.ambient_enabled,
-		"options": options, "debrief": not _last_report.is_empty(), "classic_keys": classic_keys}
+		"options": options, "debrief": not _last_report.is_empty(), "classic_keys": classic_keys,
+		"observer_quality": _world_view.quality.mode}
 	for layer in ["leaders", "track_numbers", "tags", "trails", "relief", "latlon", "scale", "sensors", "coverage", "graticule", "key", "weapon_ranges"]:
 		state[layer] = map.has_layer(layer)
 	state.merge(CommandBar.filter_state(map))
@@ -1898,6 +1925,11 @@ func _state_name(state: int, off_name: String, on_name: String) -> String:
 
 
 func _run_palette_action(id: String) -> void:
+	if id.begins_with(ObserverQuality.ACTION_PREFIX):
+		var mode := id.trim_prefix(ObserverQuality.ACTION_PREFIX)
+		if ObserverQuality.LABELS.has(mode):
+			_world_view.set_quality(mode)
+		return
 	if id.begins_with("ui_scale_"):
 		InterfaceScale.apply(get_window(), int(id.trim_prefix("ui_scale_")))
 		return

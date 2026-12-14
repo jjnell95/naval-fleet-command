@@ -15,6 +15,7 @@ extends Node
 
 signal aircraft_launched(aircraft: Unit, parent: Unit)
 signal aircraft_recovered(aircraft: Unit, parent: Unit)
+signal cargo_delivered(aircraft: Unit, base: Unit, crates: int)
 signal recovery_requested(aircraft: Unit, destination: Unit)
 signal aircraft_lost(aircraft: Unit, reason: String)
 signal aircraft_bingo(aircraft: Unit)
@@ -57,6 +58,7 @@ const MARSHAL_HELO_ALTITUDE_M := 150.0
 const MARSHAL_FUEL_BAND_S := 600.0
 ## A deck this badly on fire suspends flight operations both ways.
 const DECK_FIRE_LIMIT := 0.35
+const DECK_CLOSED_BELOW := 0.35
 ## An aircraft launched without orders holds this far ahead of its ship until it is given some.
 const DEPARTURE_HOLD_NM := 6.0
 const HELICOPTER_TURNAROUND_S := 1800.0
@@ -83,12 +85,59 @@ func clear() -> void:
 	_accum = 0.0
 
 
+## Deck times are gameplay estimates. Sample the conditions when work
+## starts and save the remaining seconds as usual. Shore bases ignore waves.
+static func cycle_factor(base: Unit) -> float:
+	if base == null:
+		return 1.0
+	var sea := 0.0 if base.spec.flight_facility() == "airfield" else maxf(0.0, Detection.sea_state - 3.0) * 0.06
+	var rain := clampf(float(Detection.environment.get("rain_intensity", 0.0)), 0.0, 1.0)
+	var visibility := float(Detection.environment.get("visibility_nm", 20.0))
+	var weather := rain * 0.10 + clampf((8.0 - visibility) / 8.0, 0.0, 1.0) * 0.10
+	var night := (1.0 - Detection.light) * 0.12
+	return 1.0 + (sea + weather + night) * clampf(base.spec.deck_weather_factor, 0.0, 2.0)
+
+
+static func launch_time(spec: PlatformSpec, base: Unit) -> float:
+	return spec.launch_time_s * cycle_factor(base)
+
+
+## Last aircraft in the chosen section, allowing for launches already in progress.
+static func launch_eta(spec: PlatformSpec, base: Unit, count := 1) -> float:
+	var last_off := -INF
+	for other in base.embarked:
+		if other.alive and other.flight_state == Unit.FlightState.LAUNCHING:
+			last_off = maxf(last_off, other.state_timer_s)
+	var interval := LAUNCH_INTERVAL_S * cycle_factor(base)
+	return maxf(launch_time(spec, base), last_off + interval) + maxi(0, count - 1) * interval
+
+
+static func approach_time(spec: PlatformSpec, base: Unit) -> float:
+	return spec.recovery_time_s * cycle_factor(base)
+
+
+static func deck_closure(base: Unit) -> String:
+	if base == null or not base.alive:
+		return "BASE LOST"
+	if base.fire >= DECK_FIRE_LIMIT:
+		return "FLIGHT DECK CLOSED BY FIRE"
+	if base.component("flight_deck") < DECK_CLOSED_BELOW:
+		return "FLIGHT DECK CLOSED BY DAMAGE"
+	return ""
+
+
+static func launch_suspension(base: Unit) -> String:
+	var why := deck_closure(base)
+	if why != "":
+		return why
+	return "FLIGHT OPERATIONS SUSPENDED BY DAMAGE" if base.component("weapons") <= 0.15 else ""
+
+
 ## Preview and execution share this predicate: selecting a type must never launch a different one.
 func launch_rejection_reason(parent: Unit, which := "") -> String:
-	if parent == null or not parent.alive:
-		return "BASE LOST"
-	if parent.fire >= 0.35 or float(parent.components.get("weapons", 1.0)) <= 0.15:
-		return "FLIGHT OPERATIONS SUSPENDED BY DAMAGE"
+	var suspended := launch_suspension(parent)
+	if suspended != "":
+		return suspended
 	var chosen := _launch_candidate(parent, which)
 	if chosen == null:
 		return "REQUESTED AIRCRAFT NOT READY" if which != "" else "NO AIRCRAFT AVAILABLE"
@@ -126,6 +175,48 @@ func _launch_candidate(parent: Unit, which: String) -> Unit:
 	return null
 
 
+## Reserve stores at acceptance, so the next order cannot spend them again.
+## A subsequent landing still uses the chosen role until Standard is ordered.
+func prepare_aircraft(base: Unit, order: Order, missions: AirMissionManager) -> bool:
+	var quote := SortieFit.preview(base, order.aircraft_id, order.aircraft_count, order.sortie_role, missions)
+	if quote.reason != "":
+		order.receipt = quote.reason
+		return false
+	base.aviation_stores = quote.stock
+	for i in quote.aircraft.size():
+		var a := quote.aircraft[i]
+		if a.sortie_original.is_empty():
+			a.sortie_original = a.sortie_loadout.duplicate()
+		a.sortie_role = order.sortie_role
+		a.sortie_loadout = quote.fits[i]
+		a.magazines = a.sortie_loadout.duplicate()
+		a.weapons.clear()
+		for id: String in a.sortie_loadout:
+			a.weapons.append(DataDB.weapon(id))
+		a.flight_state = Unit.FlightState.TURNAROUND
+		a.state_timer_s = quote.duration_s
+	order.receipt = "Rearming %d × %s for %s. %s" % [order.aircraft_count, quote.aircraft[0].spec.short_name, SortieFit.ROLES[order.sortie_role], quote.summary()]
+	return true
+
+
+## Book the parking spot with the departure. The occupied spot is visible
+## to another dispatch, diversion or return order in this same simulation tick.
+func dispatch_airlift(base: Unit, order: Order, missions: AirMissionManager) -> bool:
+	var dest := order.recovery_base
+	var quote := Airlift.preview(base, order.aircraft_id, dest, missions)
+	if quote.reason != "":
+		order.receipt = quote.reason
+		return false
+	var a := launch(base, quote.aircraft.callsign)
+	if a == null:
+		order.receipt = "Departure no longer available."
+		return false
+	a.airlift_target_id = dest.id
+	_set_recovery_base(a, dest)
+	order.receipt = "%s departing for %s with %s." % [a.callsign, dest.callsign, Airlift.manifest(a.airlift_cargo)]
+	return true
+
+
 ## Sends one requested airframe off the deck. Returns null with a reason on rejection.
 func launch(parent: Unit, which := "") -> Unit:
 	var reason := launch_rejection_reason(parent, which)
@@ -133,12 +224,8 @@ func launch(parent: Unit, which := "") -> Unit:
 		launch_rejected.emit(parent, reason)
 		return null
 	var chosen := _launch_candidate(parent, which)
-	var last_off := -INF
-	for other in parent.embarked:
-		if other.alive and other.flight_state == Unit.FlightState.LAUNCHING:
-			last_off = maxf(last_off, other.state_timer_s)
+	chosen.state_timer_s = launch_eta(chosen.spec, parent)
 	chosen.flight_state = Unit.FlightState.LAUNCHING
-	chosen.state_timer_s = maxf(chosen.spec.launch_time_s, last_off + LAUNCH_INTERVAL_S)
 	chosen.position = parent.position
 	chosen.heading_deg = parent.heading_deg
 	chosen.ordered_heading_deg = parent.heading_deg
@@ -183,7 +270,7 @@ func launch_flight(parent: Unit, count: int, platform_id := "") -> Array[Unit]:
 
 ## A destination accepts compatible friendly aircraft and reserves a parking spot immediately.
 ## Occupancy includes airframes still assigned here and accepted diversions from other bases.
-static func recovery_rejection_reason(a: Unit, base: Unit) -> String:
+static func recovery_rejection_reason(a: Unit, base: Unit, allow_wait := false) -> String:
 	if a == null or not a.alive or not a.is_aircraft():
 		return "AIRCRAFT UNAVAILABLE"
 	if base == null or not base.alive:
@@ -192,6 +279,8 @@ static func recovery_rejection_reason(a: Unit, base: Unit) -> String:
 		return "BASE NOT FRIENDLY"
 	if not base.spec.can_operate(a.spec):
 		return "INCOMPATIBLE FLIGHT FACILITY"
+	if not allow_wait and deck_closure(base) != "":
+		return deck_closure(base)
 	var occupied := 0
 	for other in base.embarked:
 		if other != a and other.alive and (other.recovery_base == null or other.recovery_base == base):
@@ -253,7 +342,17 @@ func _set_recovery_base(a: Unit, base: Unit) -> void:
 func _preferred_base(a: Unit) -> Unit:
 	if recovery_rejection_reason(a, a.home) == "":
 		return a.home
-	return _nearest_deck(a)
+	var open := _nearest_deck(a)
+	return open if open != null else waiting_base(a)
+
+
+## A temporary closure is not a lost base. Hold nearby and check
+## again each cycle if there is no open field to divert to.
+static func waiting_base(a: Unit) -> Unit:
+	for waiting: Unit in [a.recovery_base, a.home]:
+		if recovery_rejection_reason(a, waiting, true) == "" and deck_closure(waiting) != "":
+			return waiting
+	return null
 
 
 func deploy_sonobuoy(a: Unit, now: float) -> Sonobuoy:
@@ -310,6 +409,8 @@ func _run_cycle(dt: float, now: float) -> void:
 
 
 func _step_launch(a: Unit, dt: float) -> void:
+	if a.home != null and launch_suspension(a.home) != "":
+		return
 	a.state_timer_s -= dt
 	if a.state_timer_s > 0.0:
 		return
@@ -328,6 +429,11 @@ func _step_launch(a: Unit, dt: float) -> void:
 		a.altitude_m = maxf(a.altitude_m, DEPARTURE_ALTITUDE_M)
 	a.tanker_offload_s = a.spec.tanker_offload_s
 	a.tanking_on = null
+	if a.airlift_target_id >= 0:
+		aircraft_launched.emit(a, a.home)
+		if a.recovery_base == null or not request_return(a, a.recovery_base):
+			request_return(a)
+		return
 	# Launched with no task: it holds ahead of its ship where the commander can see it, rather than
 	# flying the ship's heading until it reaches bingo. A mission or an order replaces this at once.
 	if a.waypoints.is_empty() and not a.has_station() and a.investigation_track == null and a.attack_track == null and a.home != null:
@@ -365,10 +471,14 @@ func return_fuel_required(a: Unit, base: Unit) -> float:
 	var minimum := a.spec.endurance_s * BINGO_FRACTION
 	if base == null:
 		return minimum
-	var cruise_nm_s := Geo.knots_to_nm_per_s(maxf(a.spec.flight_speed("transit"), 1.0))
-	var travel_s := a.position.distance_to(base.position) / cruise_nm_s
-	var approach_s := maxf(a.spec.recovery_time_s, a.altitude_m / maxf(a.spec.altitude_rate_m_s, 1.0))
-	return maxf(minimum, travel_s * a.spec.fuel_burn_rate(a.spec.flight_speed("transit")) + approach_s * a.spec.fuel_burn_rate(a.spec.flight_speed("transit") * 0.5) + a.spec.endurance_s * LANDING_RESERVE_FRACTION)
+	return maxf(minimum, transit_fuel_required(a.spec, a.position, a.altitude_m, base))
+
+
+static func transit_fuel_required(spec: PlatformSpec, origin: Vector2, altitude_m: float, base: Unit) -> float:
+	var speed := spec.flight_speed("transit")
+	var travel_s := origin.distance_to(base.position) / Geo.knots_to_nm_per_s(maxf(speed, 1.0))
+	var approach_s := maxf(approach_time(spec, base), altitude_m / maxf(spec.altitude_rate_m_s, 1.0))
+	return travel_s * spec.fuel_burn_rate(speed) + approach_s * spec.fuel_burn_rate(speed * 0.5) + spec.endurance_s * LANDING_RESERVE_FRACTION
 
 
 func _step_airborne(a: Unit, dt: float) -> void:
@@ -393,7 +503,9 @@ func _step_airborne(a: Unit, dt: float) -> void:
 	var base := a.recovery_base
 	if recovery_rejection_reason(a, base) != "":
 		base = _preferred_base(a)
-		_set_recovery_base(a, base)
+		if base != a.recovery_base:
+			_set_recovery_base(a, base)
+			recovery_requested.emit(a, base)
 	if base == null:
 		_step_off_map_return(a)
 		return
@@ -407,7 +519,7 @@ func _step_airborne(a: Unit, dt: float) -> void:
 		return
 	if gap <= RECOVERY_RANGE_NM and deck_open:
 		a.flight_state = Unit.FlightState.RECOVERING
-		a.state_timer_s = a.spec.recovery_time_s
+		a.state_timer_s = approach_time(a.spec, base)
 		a.waypoints.clear()
 		a.ordered_altitude_m = 0.0
 
@@ -417,18 +529,18 @@ func _step_airborne(a: Unit, dt: float) -> void:
 ## helicopter coming home to a carrier uses the carrier's helicopter spot, clear of the angled deck
 ## and the catapults; with no aircraft named, the question is about the landing area.
 static func deck_can_recover(base: Unit, a: Unit = null) -> bool:
-	if base == null:
+	if deck_closure(base) != "":
 		return false
 	var helo_spots := base.spec.helicopter_recovery_spots()
 	if a != null and a.spec.can_hover and helo_spots > 0:
-		return base.fire < DECK_FIRE_LIMIT and _recovering(base, true) < helo_spots
+		return _recovering(base, true) < helo_spots
 	var busy := base.recovery_spots_busy() - (_recovering(base, true) if helo_spots > 0 else 0)
 	if busy >= base.spec.recovery_capacity():
 		return false
 	var field := base.spec.flight_facility() == "airfield"
 	if base.launch_spots_busy() > 0 and not field:
 		return false
-	return field or base.fire < DECK_FIRE_LIMIT
+	return true
 
 
 ## Airframes on their approach to this deck, helicopters or not.
@@ -472,7 +584,7 @@ static func cleared_to_land(a: Unit, base: Unit) -> bool:
 ## Seconds this aircraft could hold before it had to be on the deck: what it has left at its
 ## economical speed, less the approach itself.
 static func fuel_margin_s(a: Unit) -> float:
-	return a.fuel_s / maxf(a.spec.fuel_burn_rate(a.spec.flight_speed("patrol")), 0.01) - a.spec.recovery_time_s
+	return a.fuel_s / maxf(a.spec.fuel_burn_rate(a.spec.flight_speed("patrol")), 0.01) - approach_time(a.spec, a.recovery_base)
 
 
 ## Holding in the marshal stack for this deck: back at the ship and waiting for it.
@@ -542,6 +654,13 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.altitude_m = move_toward(a.altitude_m, a.ordered_altitude_m, maxf(a.spec.altitude_rate_m_s, 1.0) * dt)
 	if not at_touchdown or a.altitude_m > 0.0:
 		return
+	var delivered := 0
+	if a.airlift_target_id == base.id and a.airlift_target_id >= 0 and a.home != base and a.airlift_cargo > 0:
+		delivered = a.airlift_cargo
+		base.cargo_received += delivered
+		base.service_crates += delivered
+		a.airlift_cargo = 0
+	a.airlift_target_id = -1
 	if a.home != null and a.home != base:
 		a.home.embarked.erase(a)
 	a.home = base
@@ -553,6 +672,9 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.heading_deg = base.heading_deg
 	a.flight_state = Unit.FlightState.TURNAROUND
 	a.state_timer_s = turnaround_for(a, base)
+	if base.service_crates > 0 and a.spec.airlift_capacity == 0:
+		a.state_timer_s *= Airlift.SERVICE_FACTOR
+		base.service_crates -= 1
 	a.returning = false
 	a.tanking_on = null
 	a.clear_station()  # the sortie is over; any relief is the air mission's to send
@@ -566,6 +688,8 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	var facility := base.spec.flight_facility()
 	a.completed_sorties_by_facility[facility] = int(a.completed_sorties_by_facility.get(facility, 0)) + 1
 	aircraft_recovered.emit(a, base)
+	if delivered > 0:
+		cargo_delivered.emit(a, base, delivered)
 
 
 ## Deck time for this airframe aboard this base. The deck's figure is for its own air wing; a
@@ -574,13 +698,15 @@ func _step_recovery(a: Unit, dt: float) -> void:
 static func turnaround_for(a: Unit, base: Unit) -> float:
 	var deck := base.spec.turnaround_time_s()
 	if a.spec.can_hover:
-		return minf(deck, HELICOPTER_TURNAROUND_S)
-	return deck
+		deck = minf(deck, HELICOPTER_TURNAROUND_S)
+	return deck * cycle_factor(base)
 
 
 ## Fuel, ordnance and a spot on the deck. Until this finishes the airframe is aboard but is not a
 ## sortie anyone can fly, which is the constraint that makes deck size mean something.
 func _step_turnaround(a: Unit, dt: float) -> void:
+	if a.home != null and deck_closure(a.home) != "":
+		return
 	a.state_timer_s -= dt
 	if a.state_timer_s > 0.0:
 		return
@@ -588,7 +714,7 @@ func _step_turnaround(a: Unit, dt: float) -> void:
 	a.state_timer_s = 0.0
 	a.fuel_s = a.spec.endurance_s
 	a.tanker_offload_s = a.spec.tanker_offload_s
-	# Keep the authored mission fit. A diversion cannot conjure weapons its alternate lacks.
+	# Keep the selected mission fit. A diversion cannot conjure weapons its alternate lacks.
 	var fit: Dictionary = a.sortie_loadout
 	if a.home != null:
 		for wid: String in fit:

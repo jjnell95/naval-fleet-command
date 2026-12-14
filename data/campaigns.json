@@ -25,6 +25,14 @@
         }
       },
       "operations": ["aegis_bastion", "pacific_02_taiwan_strait", "gulf_01_hormuz", "med_01_tartus"]
+    },
+    {
+      "id": "pacific_lifeline_2027",
+      "name": "PACIFIC LIFELINE, SEPTEMBER 2027",
+      "short_name": "LIFT",
+      "summary": "Two timed relief exercises in the Marianas. Fly a mixed air bridge from Guam, then coordinate moving decks off Saipan. Ohio and Seawolf must report at revised checkpoints. The rival team runs its own course.",
+      "gate_percent": 60,
+      "operations": ["lifeline_01_marianas", "lifeline_02_crossdeck"]
     }
   ]
 }

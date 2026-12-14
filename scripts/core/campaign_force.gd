@@ -95,7 +95,7 @@ static func apply(path: String, sc: Dictionary, units: Array) -> void:
 		u.opening_hull = entry.hull
 		u.health = u.opening_hull * u.spec.health
 		for name in entry.systems:
-			if u.components.has(name):
+			if name in u.repairable_systems():
 				u.components[name] = entry.systems[name]
 
 

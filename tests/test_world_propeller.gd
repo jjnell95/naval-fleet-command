@@ -61,3 +61,26 @@ func test_propellers_turn_forward_and_readably_at_every_clock_rate() -> void:
 	scene.update(frame, [entry], key)
 	assert_near(_angle(scene, key), 0.5 * WorldScene.PROPELLER_RAD_S, 1e-5, "a reopened scene starts them from the mission time")
 	scene.free()
+
+
+func test_super_hercules_has_four_independent_propeller_pivots() -> void:
+	var made := _airborne_scene("usaf_c130j30")
+	var scene: WorldScene = made[0]
+	var entry: Dictionary = made[1]
+	scene.paused = false
+	scene.update(0.01, [entry], entry.key)
+	var pivots: Array = (scene._records[entry.key].root as Node3D).get_meta("propellers", [])
+	assert_eq(pivots.size(), 4)
+	var first := {}
+	for pivot: Node3D in pivots:
+		first[pivot.position] = pivot.rotation.x
+	assert_eq(first.size(), 4)
+	scene.update(0.04, [entry], entry.key)
+	for pivot: Node3D in pivots:
+		assert_true(first[pivot.position] != pivot.rotation.x)
+		first[pivot.position] = pivot.rotation.x
+	scene.paused = true
+	scene.update(0.2, [entry], entry.key)
+	for pivot: Node3D in pivots:
+		assert_eq(first[pivot.position], pivot.rotation.x)
+	scene.free()

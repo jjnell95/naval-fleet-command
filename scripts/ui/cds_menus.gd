@@ -196,8 +196,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 	var hulls := units.filter(func(u: Unit) -> bool: return u.alive and u.needs_sea_room())
 	if not hulls.is_empty():
 		var repairs: Array = []
-		for priority: String in ["balanced"] + Unit.COMPONENTS:
-			var tip := "Repair damaged systems together." if priority == "balanced" else "Repair %s first, then resume work on the other systems." % priority
+		var common := Unit.DECK_COMPONENTS if _all(hulls, func(u: Unit) -> bool: return u.spec.aircraft_capacity > 0) else Unit.COMPONENTS
+		for priority: String in ["balanced"] + common:
+			var tip := "Repair damaged systems together." if priority == "balanced" else "Repair %s first, then resume work on the other systems." % priority.replace("_", " ")
 			if hulls.size() == 1:
 				var ship: Unit = hulls[0]
 				if SubmarineComms.connected(ship):
@@ -345,6 +346,11 @@ static func options_items(state: Dictionary) -> Array:
 	items.append(sep())
 	items.append(item("Classic keys", {"kind": "palette", "id": "classic_keys"}, false, "P pauses, T steps the time scale, Tab hooks the next platform, B sends aircraft home, Shift+C sets emission control, Shift+1 to 3 and 7 to 9 set speed and height, Ctrl+click zooms. H lists them.", 1 if bool(state.get("classic_keys", false)) else 0))
 	items.append(sep())
+	var quality: Array = []
+	for mode: String in ObserverQuality.LABELS:
+		var checked := 1 if state.get("observer_quality", ObserverQuality.AUTO) == mode else 0
+		quality.append(item(ObserverQuality.LABELS[mode], {"kind": "palette", "id": ObserverQuality.ACTION_PREFIX + mode}, false, ObserverQuality.HINTS[mode], checked))
+	items.append(submenu("3D quality", quality))
 	for percent: int in InterfaceScale.PERCENTAGES:
 		items.append(item("Interface size: %d%%" % percent, {"kind": "palette", "id": "ui_scale_%d" % percent}, false, "Scale text, chart labels and controls together.", 1 if InterfaceScale.percent == percent else 0))
 	return items
@@ -650,7 +656,7 @@ static func cds_items(state: Dictionary) -> Array:
 	var overlays: Array = [
 		item("Relief shading  [F6]", {"kind": "layer", "name": "relief"}, false, "", _on(state, "relief")),
 		item("Lat/long readout  [Ctrl+L]", {"kind": "layer", "name": "latlon"}, false, "", _on(state, "latlon")),
-		item("Scale  [Ctrl+S]", {"kind": "layer", "name": "scale"}, false, "", _on(state, "scale")),
+		item("Scale  [Ctrl+S]", {"kind": "layer", "name": "scale"}, false, "Show the scale bar, distance ticks and local weather. Compact charts show only the bar.", _on(state, "scale")),
 		item("Weapon ranges by role  [Shift+R]", {"kind": "layer", "name": "weapon_ranges"}, false, "", _on(state, "weapon_ranges")),
 		item("Sensor rings  [F4]", {"kind": "layer", "name": "sensors"}, false, "", _on(state, "sensors")),
 		item("Graticule", {"kind": "layer", "name": "graticule"}, false, "", _on(state, "graticule")),

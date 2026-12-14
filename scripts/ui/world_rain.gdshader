@@ -7,6 +7,7 @@ uniform float weather_time = 0.0;
 uniform float intensity : hint_range(0.0, 1.0) = 0.0;
 uniform float daylight : hint_range(0.0, 1.0) = 1.0;
 uniform float aspect = 2.0;
+uniform float crosswind = 0.0;  // metres per second along the camera's right axis
 
 // The lattice hash of world_swell.gdshaderinc, in integers. weather_time is mission seconds, so
 // the cells a layer scrolls through number in the hundreds of thousands after a few hours; a float
@@ -24,7 +25,9 @@ const float WRAP_CELLS = 1024.0;
 float drops(vec2 p, float scale, float speed, float seed) {
 	vec2 s = vec2(scale, scale * 0.3);
 	float scroll = mod(weather_time * speed * s.y, WRAP_CELLS);
-	vec2 q = vec2((p.x + p.y * 0.15) * s.x, p.y * s.y - scroll);
+	// The two layers have slightly different apparent terminal speeds.
+	float tilt = clamp(crosswind / (18.0 + 3.0 * speed), -0.75, 0.75);
+	vec2 q = vec2((p.x - (p.y - 0.5) * tilt) * s.x, p.y * s.y - scroll);
 	vec2 cell = floor(q);
 	vec2 f = fract(q);
 	cell.y = mod(cell.y, WRAP_CELLS);
@@ -37,7 +40,7 @@ float drops(vec2 p, float scale, float speed, float seed) {
 
 void fragment() {
 	vec2 p = UV * vec2(aspect, 1.0);
-	float near = drops(p, 35.0, 1.5, 5.0);
-	float far = drops(p, 68.0, 0.95, 17.0);
+	float near = drops(p, 42.0, 1.5, 5.0);
+	float far = drops(p, 84.0, 0.95, 17.0);
 	COLOR = vec4(vec3(0.65, 0.73, 0.8) * (0.35 + daylight * 0.65), (near * 0.22 + far * 0.12) * intensity);
 }

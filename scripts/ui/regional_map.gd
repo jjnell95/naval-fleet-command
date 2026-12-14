@@ -332,6 +332,30 @@ func _update_dots(own: Array[Unit]) -> void:
 
 func _draw() -> void:
 	var t0 := Time.get_ticks_usec()
+	# Keep the footprint brighter than its surroundings. Draw the dots last
+	# at full strength, including ships outside the current detailed view.
+	if _view_box.has_area():
+		var pane := Rect2(Vector2.ZERO, size)
+		var inner := pane.intersection(_view_box)
+		if inner.has_area():
+			var wash := Color(0.008, 0.02, 0.06, 0.23)
+			draw_rect(Rect2(0, 0, size.x, inner.position.y), wash)
+			draw_rect(Rect2(0, inner.end.y, size.x, size.y - inner.end.y), wash)
+			draw_rect(Rect2(0, inner.position.y, inner.position.x, inner.size.y), wash)
+			draw_rect(Rect2(inner.end.x, inner.position.y, size.x - inner.end.x, inner.size.y), wash)
+	if _view_box != Rect2():
+		if _view_box.size.x >= 4.0 and _view_box.size.y >= 4.0:
+			draw_rect(_view_box, COL_VIEW_EDGE, false, 4.0)
+			draw_rect(_view_box, COL_VIEW, false, 2.0)
+			if minf(_view_box.size.x, _view_box.size.y) >= 24.0:
+				for dx: int in [-1, 1]:
+					for dy: int in [-1, 1]:
+						var corner := _view_box.get_center() + _view_box.size * Vector2(dx, dy) * 0.5
+						var tips := PackedVector2Array([corner - Vector2(dx * 7, 0), corner, corner - Vector2(0, dy * 7)])
+						draw_polyline(tips, Color("ffd5fa"), 2.0)
+		else:
+			draw_circle(_view_box.get_center(), 3.0, COL_VIEW_EDGE)
+			draw_circle(_view_box.get_center(), 2.0, COL_VIEW)
 	for i in _points.size():
 		if _held[i]:
 			draw_circle(_points[i], DOT_RADIUS, _colors[i])
@@ -339,11 +363,4 @@ func _draw() -> void:
 			draw_circle(_points[i], DOT_RADIUS + 0.5, Color(_colors[i], 0.75), false, 1.0, true)
 		if _hooked[i]:
 			draw_arc(_points[i], DOT_RADIUS + 2.5, 0.0, TAU, 16, COL_HOOK, 1.0, true)
-	if _view_box != Rect2():
-		if _view_box.size.x >= 4.0 and _view_box.size.y >= 4.0:
-			draw_rect(_view_box, COL_VIEW_EDGE, false, 4.0)
-			draw_rect(_view_box, COL_VIEW, false, 2.0)
-		else:
-			draw_circle(_view_box.get_center(), 3.0, COL_VIEW_EDGE)
-			draw_circle(_view_box.get_center(), 2.0, COL_VIEW)
 	Debug.time_add("regional", Time.get_ticks_usec() - t0)
