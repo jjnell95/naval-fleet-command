@@ -132,3 +132,11 @@ func test_automatic_flight_names_yield_to_an_authored_flight_and_an_earlier_wave
 	assert_eq(um.units[-1].callsign, "Point Hill 61")
 	um.clear()
 	um.free()
+
+
+func test_research_craft_coast_guard_and_sealift_keep_their_own_prefixes() -> void:
+	assert_eq(Names.choices("cw90_nr1"), PackedStringArray(["NR-1"]))
+	assert_eq(Names.choices("cw90_dolphin"), PackedStringArray(["USS Dolphin (AGSS 555)"]))
+	assert_true("USCGC Bertholf (WMSL 750)" in Names.choices("uscg_wmsl_legend"))
+	assert_true("USNS Bridge (T-AOE 10)" in Names.choices("usns_aoe_supply"))
+	assert_true("USNS Rappahannock (T-AO 204)" in Names.choices("usns_tao_kaiser"))

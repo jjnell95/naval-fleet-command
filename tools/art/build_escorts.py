@@ -126,6 +126,8 @@ def marks(model, scale):
         detail["posts"] = [gltf((np.array(p[:3])-center)*scale) + list(p[3:]) for p in model.posts]
     if hasattr(model, "helipad"):
         detail["helipad"] = gltf((np.array(model.helipad)-center)*scale) + [round(float(scale), 8)]
+    if hasattr(model, "landing_offsets"):
+        detail["landing_offsets"] = [list(row) for row in model.landing_offsets]
     if hasattr(model, "deck_height"):
         origin = np.asarray([0., 0., model.deck_height])
         detail["deck_origin"] = gltf((origin-center)*scale)
@@ -261,6 +263,7 @@ def aft_deck(m, x0, x1, z, width, hangar_x, doors):
     center = (x0+x1)*.5
     octagon(m, x0, x1, half, z-.78, z, 1.86, name="flight deck", finish="flight_deck")
     m.helipad = (center, 0, z+.045)
+    m.deck_lamps = []
     landing_circle(m, center, 0, z+.09, half*.72)
     for side in SIDES:
         y = side*(half-.6)
@@ -271,8 +274,9 @@ def aft_deck(m, x0, x1, z, width, hangar_x, doors):
         for xx in (x0+2, x1-2):
             m.cbox(xx, side*(half+.17), z, 2.73, 1.5, .34, "safety net", GREY)
         for i in range(7):
-            m.cbox(x0+2.6+(x1-x0-5)*i/6, side*(half-.19), z+.135, .33, .32, .26,
-                   "deck lamp", WHITE)
+            x = x0+2.6+(x1-x0-5)*i/6
+            m.cbox(x, side*(half-.19), z+.135, .33, .32, .26, "deck lamp", WHITE)
+            m.deck_lamps.append((x-center, .26, -side*(half-.19)))
     for i in range(doors):
         y = 3.63*(i*2-1) if doors == 2 else 0
         m.cbox(hangar_x-.06, y, z+3.11, .2, 6.32, 6.21, "hangar surround", BLACK)

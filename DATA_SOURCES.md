@@ -10,7 +10,11 @@ tuning parameters, not claimed real-world measurements.
 
 ## Ship names
 
-The optional Fleet Builder list in `scripts/simulation/ship_names.gd` uses historical U.S. Navy and Military Sealift Command ship names. A number labels the ship that bore it. The register spans the ships' histories, including names retired or changed since commissioning. It does not describe any year's deployments, availability or equipment. Legacy and modern versions of a class can have separate pools. A ship without a match gets a class label and exercise number.
+The optional Fleet Builder list in `scripts/simulation/ship_names.gd` uses historical U.S. Navy, Coast Guard and Military Sealift Command ship names. A number labels the ship that bore it. The register spans the ships' histories, including names retired or changed since commissioning. It does not describe any year's deployments, availability or equipment. Legacy and modern versions of a class can have separate pools. A ship without a match gets a class label and exercise number.
+
+## Coast Guard and fleet services
+
+The Legend class, the Henry J. Kaiser and Supply classes, and the MH-53E, MV-22B, CV-22B, HC-130J Combat King II and HC-144B Ocean Sentry use their public names. These are unarmed exercise pieces. The two HC-130Js have separate catalogue entries and paint schemes. Crate capacity, flight deck size thresholds and detached flights follow the game rules. The year filter groups modern equipment and is not a forecast of service in 2027.
 
 ## Fleet Builder hulls
 

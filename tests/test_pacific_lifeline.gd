@@ -51,7 +51,7 @@ func test_ship_and_shore_facilities_match_the_new_airframes() -> void:
 
 func test_patrol_classes_keep_their_course_and_depth_across_a_save() -> void:
 	SimClock.set_paused(true)
-	for pid in ["usn_sub_ohio", "usn_sub_seawolf", "usn_sub_los_angeles", "cw90_sturgeon"]:
+	for pid in ["usn_sub_ohio", "usn_sub_seawolf", "usn_sub_los_angeles", "cw90_sturgeon", "cw90_dolphin", "cw90_nr1"]:
 		var doc := {
 			"id": "patrol_run", "name": "Patrol run", "player_faction": "BLUE",
 			"map": {"extent_nm": 120, "center_nm": [0, 0], "open_water": true},
@@ -94,7 +94,8 @@ func test_maritime_detachment_can_be_assigned_and_reopened_in_the_air_station_ed
 	sc.units[0].air_wing = []
 	editor.load_dict(sc)
 	editor.select_unit(0)
-	var ids := ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k", "usmc_kc130j"]
+	var ids := ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k", "usmc_kc130j",
+			"usmc_mv22b", "usaf_cv22b", "usn_mh53e", "usaf_hc130j", "uscg_hc144b"]
 	for id: String in ids:
 		var picker := editor._wing_box.find_child("AddAircraft", true, false) as OptionButton
 		var found := false
@@ -130,13 +131,18 @@ func test_period_and_modern_patrol_boats_have_distinct_editor_entries() -> void:
 		editor._palette_search.text = "Sturgeon"
 		editor._fill_palette()
 		assert_eq(editor.palette_platform, "cw90_sturgeon" if era == 2 else "")
+		for id: String in ["cw90_dolphin", "cw90_nr1"]:
+			editor._palette_search.text = DataDB.platform(id).display_name
+			editor._fill_palette()
+			assert_eq(editor.palette_platform, id if era == 2 else "")
 	editor.free()
 
 
 func test_mixed_surface_decks_keep_their_aircraft_after_editor_and_engagement_reload() -> void:
 	SimClock.set_paused(true)
 	var ids := ["usn_lhd_wasp", "usn_lsd_whidbey_island", "usn_lsd_harpers_ferry",
-			"usn_lcs_independence", "usn_lcs_freedom", "usn_ddg_zumwalt"]
+			"usn_lcs_independence", "usn_lcs_freedom", "usn_ddg_zumwalt",
+			"uscg_wmsl_legend", "usns_tao_kaiser", "usns_aoe_supply"]
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
 	editor.load_dict(ScenarioWorkshop.generate({"aircraft_per_carrier": 0, "seed": 3}))
@@ -164,6 +170,10 @@ func test_mixed_surface_decks_keep_their_aircraft_after_editor_and_engagement_re
 		if u.spec.id in ids:
 			seen[u.spec.id] = u
 	assert_eq(seen.size(), ids.size())
+	assert_eq(seen.uscg_wmsl_legend.embarked.size(), 1)
+	assert_eq(seen.uscg_wmsl_legend.embarked[0].spec.id, "uscg_mh65e")
+	assert_eq(seen.usns_tao_kaiser.embarked.size(), 0)
+	assert_eq(seen.usns_aoe_supply.embarked.size(), 0)
 	var training: Unit = seen["usn_ddg_zumwalt"]
 	assert_eq(training.spec.category, "training ship")
 	assert_true(training.spec.display_name.begins_with("Zumwalt-class destroyer"))
@@ -181,3 +191,24 @@ func test_mixed_surface_decks_keep_their_aircraft_after_editor_and_engagement_re
 			assert_eq(u.inbound_aircraft[0].spec.id, "usn_cmv22b")
 	sim.unit_manager.clear()
 	sim.free()
+
+
+func test_rescue_support_types_offer_the_right_flight_decks_in_the_editor() -> void:
+	var airfield := DataDB.platform("shore_air_station")
+	var platforms := ["usns_tao_kaiser", "usns_aoe_supply", "uscg_wmsl_legend", "usn_esb_puller"]
+	for id: String in ["usmc_mv22b", "usaf_cv22b", "usn_mh53e", "usaf_hc130j", "uscg_hc144b"]:
+		var spec := DataDB.platform(id)
+		assert_true(spec != null, id)
+		if spec == null:
+			continue
+		assert_true(airfield.can_operate(spec) and spec.airlift_capacity > 0, id)
+		assert_true(spec.weapon_loadout.is_empty() and spec.nation == "USA", id)
+		var rotary := id not in ["usaf_hc130j", "uscg_hc144b"]
+		assert_eq(spec.can_hover, rotary, id)
+		for ship: String in platforms:
+			var deck := DataDB.platform(ship)
+			assert_true(deck != null and deck.aircraft_capacity > 0, ship)
+			if deck == null:
+				continue
+			assert_true(deck.can_operate(DataDB.platform("uscg_mh65e")))
+			assert_eq(deck.can_operate(spec), rotary and ship == "usn_esb_puller", id + " aboard " + ship)

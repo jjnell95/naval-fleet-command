@@ -6,6 +6,12 @@ All meshes are original procedural game art. They show public recognition featur
 
 The operations desk uses 960 × 480 WebP stills from the running observer, including the selected class's own starting air wing. Keep the WebP sources lossless. Godot imports each one with lossy compression at 0.88 for the game. The stills carry no unit names. A mission whose featured class has no still uses its regular reference art. After changing a featured model or the sea and sky, use the `--portraits` command in [DEVELOPING.md](../DEVELOPING.md). Inspect the result before copying the images to `assets/ui/operations/` and reimporting.
 
+## Rescue crew
+
+Rebuild `assets/observer/rescue.glb` with `python3 tools/art/build_rescue_props.py`, then run the Godot import. The basket, winch, crew and cabin entrance use the same palette and metres as our deck models. The body and limb pivots are named in the builder. The transfer uses a common set of props for eight aircraft and represents the progress of a game order. Its timing and layout are illustrative.
+
+When changing a rescue airframe, check the attachment points in `scripts/ui/world_rescue.gd`. The camera projects the model's outline and its ship's painted landing circle in one shot. Run `tests/test_world_rescue.gd` and the Air Operations playtest with `--rescue-only --capture` to check the view, including a save on deck.
+
 ## Carrier decks
 
 Both Nimitz models, Ford, America, Mistral, Charles de Gaulle and Queen Elizabeth use `tools/art/carrier_detail.py` with the deck plan from `build_flattops.py`. Their class portraits show an empty deck. The observer adds the assigned wing to these ships and Wasp. It combines each stationary type into one mesh in the parked pose and animates the departing aircraft separately. Only the friendly ship in focus or a nearby base of the followed aircraft uses the deck pool.
@@ -14,17 +20,17 @@ After changing a hull, rebuild its model and portraits and reimport. Then run `g
 
 ## Shipboard cameras and small decks
 
-The hull builders set three posts in the model's local metre coordinates. The bake converts these to the same frame as the light points and deck markings. A separate helipad anchor places a single helicopter on smaller ships. Keep the pad and the painted circle together when moving either.
+The hull builders set three posts in the model's local metre coordinates. The bake converts these to the same frame as the light points and deck markings. `tools/art/build_working_decks.py` details the seven hospital, landing and support ships built in `build_models.py` and `build_lifeline_ships.py`. The bake records pad centres in `HELIPADS` and additional spots relative to that point in `LANDING_OFFSETS`. Keep the aircraft positions, painted circles and `DECK_LAMPS` together when changing a deck. The display assigns departures in roster order and visiting flights in ID order.
 
 For tailwheel helicopters the bake finds the lowest supporting edge below the cabin, then records its angle and height. The parked mesh, departure and final touchdown use these same two numbers. Check both sets of tires on a listing deck with `tests/test_carrier_deck.gd`. To inspect the three eye positions on four different ships, run the observer gallery with `--aboard`.
 
 The older US escorts use the same bow, flag and pad conventions as the modern ships. A French ship flies a tricolour. Queen Elizabeth flies a White Ensign. The shipboard helicopter builders in `build_deck_air.py` share glazing, hinges and lettering with `build_rescue_air.py`. The 1990 SH-60B and the Panther also use the latter.
 
-## Weather and aircraft framing
+## Weather and observer framing
 
 Run `python3 tools/art/build_cloud_field.py` to reproduce `ui/cloud_field.png`. The three seamless channels describe banks, billows and fine turbulence. Leave mipmaps on in the import settings. The observer combines the channels with the mission weather and sun direction.
 
-The light-point bake also writes a set of extreme vertices for each aircraft, including the discs swept by its moving blades. Re-run `godot --headless --script tools/art/bake_light_points.gd` after importing changed aircraft. The camera reads the small outline at runtime, so a change of view never has to scan a whole mesh.
+The light-point bake also writes a set of extreme vertices for each aircraft, including the discs swept by its moving blades. Re-run `godot --headless --script tools/art/bake_light_points.gd` after importing changed aircraft. The bake also stores extreme vertices of each submarine in `DIVE_HULLS`. Both cameras read these small outlines at runtime, so a change of view never has to scan a whole mesh. Run the observer gallery with `--submerged` for hull clearance at different depths and angles, or `--airframes` for aircraft.
 
 ## Runtime assets
 
@@ -38,7 +44,7 @@ The light-point bake also writes a set of extreme vertices for each aircraft, in
 | `models/<id>.glb` | Interactive inspection model; centred, longest dimension normalised to 10 units |
 | `models/manifest.json` | Model type and triangle count for each asset |
 
-The presentation set contains 171 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
+The presentation set contains 181 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
 
 The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck. America has a straight STOVL deck, Juan Carlos I has a ski jump and Mistral has helicopter landing spots. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
 
@@ -83,7 +89,9 @@ godot --headless --path . --script tools/art/bake_light_points.gd
 
 ## Fleet hulls
 
-The eight new exteriors in `tools/art/build_fleet_hulls.py` share the existing pipeline. The three hulls of Independence have separate outlines. Wasp has two outboard lifts. The paired dock ships share their lower hull and differ above the working deck. The boat models have separate sails, deck fittings and profiles. Use the import, render, import and light steps above with the following list.
+The Coast Guard cutter, two auxiliary ships and two period research craft are built in `tools/art/build_maritime.py`. The cutter shares its vector lettering with the aircraft in `build_livery.py`. The bow number comes from the friendly callsign at runtime. Flight decks, bridge positions and ensigns use the same export transform as the hull.
+
+The eight exteriors in `tools/art/build_fleet_hulls.py` share the existing pipeline. The three hulls of Independence have separate outlines. Wasp has two outboard lifts. The paired dock ships share their lower hull and differ above the working deck. The boat models have separate sails, deck fittings and profiles. Use the import, render, import and light steps above with the following list.
 
 ```sh
 models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_independence usn_lcs_freedom usn_ddg_zumwalt usn_sub_los_angeles cw90_sturgeon"
@@ -95,7 +103,7 @@ models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_indepe
 
 ## Pacific Lifeline
 
-The two submarine classes and five surface ships in `tools/art/build_lifeline_ships.py` include distinct underwater silhouettes, a twin-hull fast transport and a sea base with a raised flight deck. The seven airframes are in `tools/art/build_lifeline_air.py`. Each Osprey wingtip uses two pivots with a shared origin. The pod tilts as the aircraft accelerates and the rotor turns about the tilted axis. The viewer and the recognition cards use the parked pose.
+The two submarine classes and five surface ships in `tools/art/build_lifeline_ships.py` include distinct underwater silhouettes, a twin-hull fast transport and a sea base with a raised flight deck. The transports and three Osprey variants are in `tools/art/build_lifeline_air.py`. Each Osprey wingtip uses two pivots with a shared origin. The pod tilts as the aircraft accelerates and the rotor turns about the tilted axis. The viewer and the recognition cards use the parked pose.
 
 ```sh
 models="usn_sub_ohio usn_sub_seawolf usn_lcc_blue_ridge usns_take_lewis_clark usaf_c130j30 usaf_c5m usaf_kc135r usn_c40a usaf_c17a usaf_kc46a usn_cmv22b usn_esb_puller usns_epf_spearhead usns_tao_john_lewis"

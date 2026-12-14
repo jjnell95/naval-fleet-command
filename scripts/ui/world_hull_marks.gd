@@ -5,7 +5,8 @@ extends RefCounted
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
 enum Flag { UNITED_STATES, FRANCE, UNITED_KINGDOM }
-const PREFIXES := ["DDG", "CG", "LHD", "LSD", "LCS", "DD", "FFG", "LPD", "LHA", "CVN"]
+const PREFIXES := ["DDG", "CG", "LHD", "LSD", "LCS", "DD", "FFG", "LPD", "LHA", "CVN",
+		"WMSL", "T-AO", "T-AOE", "LCC", "ESB", "T-AH", "T-EPF", "T-AKE"]
 
 
 static func number_from(callsign: String) -> String:
@@ -66,6 +67,9 @@ static func paint(root: Node3D, model_id: String, entry: Dictionary) -> void:
 				marks.append(_number(root, point, normal, Vector3.UP.cross(normal).normalized(), 0.0038))
 		root.set_meta("bow_numbers", marks)
 	for panel: Label3D in root.get_meta("bow_numbers"):
+		if model_id in ["uscg_wmsl_legend", "usns_ah_mercy"]:
+			panel.modulate = Color("182839")
+			panel.outline_modulate = Color("e9e9df")
 		panel.text = number
 		panel.visible = true
 

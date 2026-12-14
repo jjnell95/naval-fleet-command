@@ -4,6 +4,7 @@ extends Node3D
 ## Nothing here changes the roster or the timing of a departure.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
+const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const Pose := preload("res://scripts/ui/aircraft_pose.gd")
 # Along the centreline, to starboard (metres), then yaw of a display model.
 const CARRIER := [
@@ -60,12 +61,14 @@ func clear() -> void:
 	next_off = null
 
 
-func update(records: Dictionary, focus: String, phase: float, lead: float, lamps: bool) -> void:
+func update(records: Dictionary, focus: String, phase: float, lead: float, lamps: bool, occupied: Dictionary) -> void:
 	var rec: Dictionary = records.get(focus, {})
 	var entry: Dictionary = rec.get("entry", {})
 	var owner: Unit = entry.get("unit") if entry.get("kind") == "own" else null
 	if owner != null and owner.in_flight():
-		var base := Pose.nearby_base(owner)
+		var base := Rescue.destination(owner)
+		if base == null:
+			base = Pose.nearby_base(owner)
 		owner = base if base != null and base.position.distance_squared_to(owner.position) <= 4.0 else null
 		if owner != null:
 			rec = records.get("u:%d" % owner.id, {})
@@ -73,8 +76,8 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 			if entry.get("kind") != "own" or entry.get("unit") != owner:
 				owner = null
 	var id: String = rec.get("model_id", "")
-	var single := Art.HELIPADS.has(id)
-	if owner == null or not owner.alive or owner.departed or not (single or Art.FLIGHT_DECKS.has(id)) or rec.get("root") == null:
+	var rotary := Art.HELIPADS.has(id)
+	if owner == null or not owner.alive or owner.departed or not (rotary or Art.FLIGHT_DECKS.has(id)) or rec.get("root") == null:
 		if ship != null:
 			clear()
 		return
@@ -82,12 +85,11 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 	if owner != ship or roster != owner.embarked:
 		clear()
 		ship = owner
-		_deck = Art.HELIPADS[id] if single else Art.FLIGHT_DECKS[id]
-		_layout = HELIPAD if single else PARKING.get(id, CARRIER)
+		_deck = Art.HELIPADS[id] if rotary else Art.FLIGHT_DECKS[id]
+		_layout = Art.LANDING_OFFSETS.get(id, HELIPAD) if rotary else PARKING.get(id, CARRIER)
 		_assign_spots()
 		if _edge != null:
 			_edge.multimesh = null
-	lamps = lamps and not single
 	if lamps and (_edge == null or _edge.multimesh == null):
 		_light_deck(id)
 	if _edge != null:
@@ -103,11 +105,11 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 	if first != next_off and next_off != null:
 		_store(next_off)
 	next_off = first
-	# One circle on a small deck. Keep it clear for the moving aircraft,
-	# including a visitor that still belongs to another ship's roster.
-	var busy := single and (first != null or _near_deck(records))
+	if rotary:
+		_update_circles(occupied[ship] if occupied.has(ship) else _assign_circles(ship, []), phase)
+		return
 	for a: Unit in spots:
-		if not _aboard(a) or (busy and a != first):
+		if not _aboard(a):
 			_store(a)
 		elif a != first and not parked.has(a):
 			_place(a, _layout[spots[a]], 0.0, false)
@@ -125,15 +127,86 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 			roll.position.y += 7.6 * rotation_fraction * _deck.w
 
 
-func _near_deck(records: Dictionary) -> bool:
-	for key: String in records:
-		var e: Dictionary = records[key].entry
-		if e.kind != "own" or e.domain != "air" or e.height_m > AviationManager.FINAL_APPROACH_ALTITUDE_M:
+## A launch starts where the aircraft was parked when possible. A visiting
+## flight or one from below deck takes a free circle. This does not allocate
+## simulation slots or give the observer access to any other ship's roster.
+static func _vacant(mask: int, preferred: int, count: int) -> int:
+	if preferred >= 0 and preferred < count and not (mask & (1 << preferred)):
+		return preferred
+	for i in count:
+		if not (mask & (1 << i)):
+			return i
+	return -1
+
+
+func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
+	var arrivals := {}
+	for entry in airborne:
+		var a: Unit = entry.get("unit")
+		if a == null or not a.alive or not a.in_flight() or not a.spec.can_hover:
 			continue
-		var a: Unit = e.get("unit")
-		if a != null and a.alive and a.in_flight() and a.position.distance_to(ship.position) <= 0.2 and Pose.nearby_base(a) == ship:
-			return true
-	return false
+		var base := Rescue.destination(a)
+		if base == null:
+			if entry.height_m > AviationManager.FINAL_APPROACH_ALTITUDE_M:
+				continue
+			base = Pose.nearby_base(a)
+		if base == null or base.faction != a.faction or a.position.distance_to(base.position) > 0.2:
+			continue
+		var rec: Dictionary = records.get("u:%d" % base.id, {})
+		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base or not Art.HELIPADS.has(rec.model_id):
+			continue
+		if not arrivals.has(base):
+			arrivals[base] = []
+		arrivals[base].append(a)
+	var result := {}
+	for base: Unit in arrivals:
+		result[base] = _assign_circles(base, arrivals[base])
+	return result
+
+
+## Allocate in roster order, then visitor id order. A focus change or a
+## different order from the chart must not shuffle aircraft between pads.
+static func _assign_circles(base: Unit, arriving: Array) -> Dictionary:
+	var count: int = Art.LANDING_OFFSETS.get(base.spec.id, HELIPAD).size()
+	var allocations := {}
+	var mask := 0
+	for i in base.embarked.size():
+		var a := base.embarked[i]
+		if not a.alive or a.departed or a.home != base or a.faction != base.faction or not a.spec.can_hover:
+			continue
+		if a.flight_state != Unit.FlightState.LAUNCHING and a not in arriving:
+			continue
+		var slot := _vacant(mask, i, count)
+		if slot < 0:
+			break
+		allocations[a] = slot
+		mask |= 1 << slot
+	if arriving.size() > 1:
+		arriving.sort_custom(func(a: Unit, b: Unit) -> bool: return a.id < b.id)
+	for a: Unit in arriving:
+		if allocations.has(a):
+			continue
+		var slot := _vacant(mask, -1, count)
+		if slot < 0:
+			break
+		allocations[a] = slot
+		mask |= 1 << slot
+	return allocations
+
+
+func _update_circles(allocations: Dictionary, phase: float) -> void:
+	var busy := allocations.values()
+	for a: Unit in parked.keys():
+		if allocations.has(a) and _aboard(a):
+			continue
+		if parked[a].moving or not spots.has(a) or not _aboard(a) or spots[a] in busy:
+			_store(a)
+	for a: Unit in spots:
+		if _aboard(a) and not parked.has(a) and a.flight_state != Unit.FlightState.LAUNCHING and spots[a] not in busy:
+			_place(a, _layout[spots[a]], 0.0, false)
+	for a: Unit in allocations:
+		if _aboard(a):
+			_place(a, _layout[allocations[a]], phase, true)
 
 
 ## Reuse the navigation light shader. One batch for the low edge lights.
@@ -148,7 +221,7 @@ func _light_deck(id: String) -> void:
 		_edge.material_override = material
 		add_child(_edge)
 	var quad := QuadMesh.new()
-	quad.size = Vector2.ONE * 0.009
+	quad.size = Vector2.ONE * 0.012
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = quad
@@ -184,6 +257,12 @@ func _aboard(a: Unit) -> bool:
 ## still available in F3, even when the visible spots are full.
 func _assign_spots() -> void:
 	roster.assign(ship.embarked)
+	if Art.LANDING_OFFSETS.has(ship.spec.id):
+		# Match the index used for a departure and its return.
+		for i in mini(roster.size(), _layout.size()):
+			if roster[i].spec.can_hover:
+				spots[roster[i]] = i
+		return
 	var types := {}
 	var spare: Array[Unit] = []
 	for a in roster:

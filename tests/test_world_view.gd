@@ -2257,6 +2257,39 @@ func test_dive_is_only_for_the_connected_boat_even_when_the_clock_stops() -> voi
 	_free_view(f)
 
 
+func test_submerged_orbit_flattens_at_the_surface_and_seabed_without_reversing() -> void:
+	const Dive := WorldScene.DiveObserver
+	var boat := _unit("usn_sub_ohio", "BLUE", Vector2.ZERO)
+	var f := _live_view([boat])
+	var view: WorldView = f.view
+	f.map.selected = [boat] as Array[Unit]
+	Bathymetry.load_for({"environment": {"bottom_m": 96.0}})
+	for depth: float in [6., 55., 91.]:
+		boat.depth_m = depth
+		view._process(0.016)
+		var subject := view._scene.focus_frame(view._focus_key)
+		assert_true(not subject.hull_outline.is_empty())
+		for aspect: float in [16./9., 3.5]:
+			var last := -INF
+			for pitch in range(2, 86, 2):
+				var shot := {"eye": subject.position + WorldCamera.orbit_offset(70., pitch, subject.length)}
+				Dive.frame(shot, subject, Vector2.ZERO, aspect)
+				assert_true(shot.eye.y <= -Dive.MIN_CLEARANCE and shot.eye.y >= Dive.MIN_CLEARANCE - 96.0)
+				assert_true(shot.eye.distance_to(subject.position) > subject.length * 0.97)
+				var ray: Vector3 = (shot.eye - shot.look).normalized()
+				assert_true(ray.y >= last - 0.001, "tilting up must never pull the eye back down")
+				last = maxf(last, ray.y)
+	view.set_orbit(0., 9., 1.0)
+	view._process(0.016)
+	var at: Vector3 = view._scene.focus_frame(view._focus_key).position
+	var home := view._scene.camera.position.distance_to(at)
+	view.set_orbit(0., 9., 0.6)
+	view._process(0.016)
+	assert_true(view._scene.camera.position.distance_to(at) < home * 0.84, "deliberate close-up still works")
+	Bathymetry.clear()
+	_free_view(f)
+
+
 func test_waterline_toggle_roundtrips_and_survives_close_orbits() -> void:
 	var boat := _unit("usn_ssn_virginia", "BLUE", Vector2.ZERO)
 	boat.depth_m = 8.0

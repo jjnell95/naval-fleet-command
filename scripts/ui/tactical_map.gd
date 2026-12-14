@@ -2939,7 +2939,9 @@ func _draw_weapon_ring() -> void:
 				if row < 10:
 					row += 1
 					_shadow_text(legend + Vector2(0, row * 17), envelope_legend(ref, spec), 11, col)
-	if weapon_ring == null:
+	# Leave explicit chart layers above intact. Hundreds of automatically
+	# selected previews otherwise hide the very ships the user just selected.
+	if weapon_ring == null or selected.size() > FleetOverview.DETAIL_LIMIT:
 		return
 	var col := WeaponPresentation.color(weapon_ring)
 	for u in _own_units():
@@ -3256,11 +3258,20 @@ func _merge_coincident_labels(queue: Array) -> Array:
 		if numbers.size() < 2:
 			continue
 		var l: Dictionary = (out[head] as Dictionary).duplicate()
-		l.number = "/".join(numbers) if numbers.size() == 2 else "%s +%d" % [numbers[0], numbers.size() - 1]
 		l.tag = ""
+		if numbers.size() == 2 and (numbers[0].contains(" · ") or numbers[1].contains(" · ")):
+			# A pickup puts the helicopter and ship on the same spot. Keep each
+			# report beside its number and reserve room for both lines together.
+			l.number = numbers[0]
+			l.tag = numbers[1]
+		else:
+			l.number = "/".join(numbers) if numbers.size() == 2 else "%s +%d" % [numbers[0], numbers.size() - 1]
 		var font := _readout_font()
 		l.ascent = font.get_ascent(TRACK_NUMBER_FONT_SIZE)
 		l.size = Vector2(_text_width(l.number, TRACK_NUMBER_FONT_SIZE), l.ascent + font.get_descent(TRACK_NUMBER_FONT_SIZE))
+		if l.tag != "":
+			l.size.x = maxf(l.size.x, _text_width(l.tag, TAG_FONT_SIZE))
+			l.size.y += TRACK_NUMBER_FONT_SIZE + 1.0
 		out[head] = l
 	return out
 
@@ -3348,6 +3359,20 @@ func _draw_uncertainty(sp: Vector2, t: Track, col: Color) -> void:
 	draw_polyline(pts, Color(col, col.a * UNCERTAINTY_ALPHA), 1.0, true)
 
 
+## Put short rescue reports beside the number on a classic chart. A
+## names-only chart gets them beside the callsign. Both switches still work.
+static func rescue_annotation(u: Unit) -> String:
+	if u.awaiting_rescue > 0:
+		return " · %d WAITING" % u.awaiting_rescue
+	if u.people_aboard > 0:
+		return " · %d ABOARD" % u.people_aboard
+	if u.rescue_ship != null:
+		if u.rescue_slot > 0:
+			return " · QUEUED"
+		return " · PICKUP" if u.rescue_elapsed_s > 0.0 else " · RESCUE"
+	return ""
+
+
 func _draw_units() -> void:
 	for u: Unit in _wrecks:
 		var wreck: Dictionary = _wrecks[u]
@@ -3393,7 +3418,16 @@ func _draw_units() -> void:
 			MapSymbols.draw_brackets(self, sp, COL_SELECT, _bracket_box(extent))
 		_draw_casualty_ticks(u, sp, extent)
 		_draw_threat_marks(u, sp)
-		_queue_label("u:%d" % u.id, sp, extent, track_number_text(u), u.callsign + (" · LAST REPORT" if u.comms_enabled and not SubmarineComms.connected(u) else ""), 1.0, selected.has(u))
+		var label := u.callsign
+		var number := track_number_text(u)
+		if u.comms_enabled and not SubmarineComms.connected(u):
+			label += " · LAST REPORT"
+		elif u.awaiting_rescue > 0 or u.rescue_ship != null:
+			if show_track_numbers:
+				number += rescue_annotation(u)
+			else:
+				label += rescue_annotation(u)
+		_queue_label("u:%d" % u.id, sp, extent, number, label, 1.0, selected.has(u))
 
 
 ## A route as PIM legs: thin white lines from the symbol's edge through small white + waypoints.

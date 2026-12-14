@@ -358,6 +358,13 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	var target: Vector3 = subject["position"]
 	var want_az := wrapf(float(subject.get("heading", 0.0)) + orbit_az, 0.0, 360.0)
 	var want_pitch := framed_pitch(orbit_pitch, viewport_aspect)
+	# Compose the descending aircraft and the painted landing circle together.
+	# A deliberate close zoom returns to the airframe. Do not move the saved orbit.
+	var pickup: Dictionary = subject.get("pickup", {})
+	var share := float(pickup.get("weight", 0.0)) * smoothstep(0.43, 0.98, zoom)
+	if share > 0.0:
+		var bow := smoothstep(0.42, 1.0, cos(deg_to_rad(orbit_az)))
+		want_pitch += (15.0 + bow * 19.0) * share * smoothstep(MIN_PITCH, 8.0, orbit_pitch) * (1.0 - smoothstep(14.0, 42.0, orbit_pitch))
 	var frame_span := framing_length(subject)
 	var span := float(subject.get("length", 150.0))
 	var rate := 1.0 if _cut or not _valid else 1.0 - exp(-FOLLOW_RATE * delta)
@@ -366,19 +373,42 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	var direction := orbit_offset(_az, _pitch, 1.0)
 	var want_dist := tether_distance(frame_span, zoom, want_pitch, viewport_aspect)
 	var shift := Vector3.ZERO
-	if subject.has("airframe"):
+	if subject.has("hull_outline"):
+		# Smooth the requested zoom. DiveObserver must choose the actual
+		# range after accounting for the room above and below the boat.
+		want_dist = span * zoom
+	elif subject.has("airframe"):
 		# Ease out of the wider shot as a flight leaves its own deck.
 		var free := 1.0 - smoothstep(span, span * 1.55, frame_span)
 		if free > 0.0:
-			var fit := aircraft_fit(subject, direction, viewport_aspect)
+			var fit := outline_fit(subject.airframe, subject.attitude, direction, viewport_aspect, 0.80, span * 1.32)
 			shift = Vector3(fit.x, fit.y, fit.z) * free
 			want_dist = lerpf(want_dist, maxf(span * 0.62, fit.w * zoom), free)
+		if share > 0.0:
+			var pair := pickup_fit(subject, direction, viewport_aspect)
+			shift = shift.lerp(Vector3(pair.x, pair.y, pair.z), share)
+			# Reduce the effect of zoom while acquiring the airframe again so
+			# it stays visible throughout the move from deck to door.
+			want_dist = lerpf(want_dist, pair.w * maxf(zoom, 0.97), share)
 	_dist = lerpf(_dist, want_dist, minf(rate * 2.0, 1.0))
 	_valid = true
 	# Test clearance along the same orbit ray, including the framing shift.
 	target += shift
 	var distance := deck_clearance_distance(subject, direction, _dist, shift)
 	return {"eye": target + direction * distance, "look": target}
+
+
+static func pickup_fit(subject: Dictionary, direction: Vector3, aspect: float) -> Vector4:
+	var service: Dictionary = subject.pickup
+	var spot: Vector3 = service.spot - subject.position
+	var axes: Basis = service.axes
+	var points: Array[Vector3] = []
+	for v: Vector3 in subject.airframe:
+		points.append(subject.attitude * v)
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			points.append(spot + axes * Vector3(8.0 * x, -1.6, 8.0 * z))
+	return outline_fit(points, Basis.IDENTITY, direction, aspect, 0.75, subject.length * 1.4)
 
 
 func _flyby_shot(origin_nm: Vector2, subject: Dictionary) -> Dictionary:
@@ -485,21 +515,22 @@ static func tether_distance(length_m: float, zoom_factor: float, pitch_deg := 0.
 	return clampf(home * zoom_factor, TETHER_MIN_HOME_M * MIN_ZOOM, TETHER_MAX_M)
 
 
-## Fit the actual wing and tail extremities between four perspective planes.
+## Fit a model outline between four perspective planes.
 ## Along the orbit ray, each vertex needs its depth plus its distance
 ## across the frame divided by that side's slope. Opposite requirements
 ## balance at the midpoint. Return the framing shift and home distance.
-static func aircraft_fit(subject: Dictionary, ray: Vector3, aspect: float) -> Vector4:
+static func outline_fit(points: Array, axes: Basis, ray: Vector3, aspect: float, fill: float, minimum: float) -> Vector4:
+	if points.is_empty():
+		return Vector4(0.0, 0.0, 0.0, minimum)
 	var right := Vector3.UP.cross(ray).normalized()
 	var up := ray.cross(right)
-	var horizontal := tan(deg_to_rad(FOV_DEG * 0.5)) * 0.80
+	var horizontal := tan(deg_to_rad(FOV_DEG * 0.5)) * fill
 	var vertical := horizontal / maxf(aspect, 0.1)
-	var axes: Basis = subject["attitude"]
 	var left := -INF
 	var rightmost := -INF
 	var bottom := -INF
 	var top := -INF
-	for v: Vector3 in subject["airframe"]:
+	for v: Vector3 in points:
 		var p := axes * v
 		var depth := ray.dot(p)
 		var x := p.dot(right) / horizontal
@@ -509,7 +540,7 @@ static func aircraft_fit(subject: Dictionary, ray: Vector3, aspect: float) -> Ve
 		bottom = maxf(bottom, depth - y)
 		top = maxf(top, depth + y)
 	var shift := right * ((rightmost - left) * horizontal * 0.5) + up * ((top - bottom) * vertical * 0.5)
-	var distance := maxf(float(subject["length"]) * 1.32, maxf(rightmost + left, top + bottom) * 0.5)
+	var distance := maxf(minimum, maxf(rightmost + left, top + bottom) * 0.5)
 	return Vector4(shift.x, shift.y, shift.z, distance)
 
 

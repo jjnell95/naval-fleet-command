@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "uscg_hc144b"
+display_name = "HC-144B Ocean Sentry"
+short_name = "HC-144B"
+nation = "USA"
+category = "transport aircraft"
+domain = "air"
+role = "Coast Guard maritime support and runway airlift"
+recognition_note = "Two propellers hang below the high wing of a short, white transport. The orange tail carries a dark band."
+service_note = "Carry one crate between shore stations. This small fixed-wing aircraft needs a runway."
+source_status = "PUBLIC name and broad service role. Original unarmed game model. GAMEPLAY_ESTIMATE for scale, movement, decks and payload."
+launch_requirement = "runway"
+health = 26.0
+turn_rate_deg_s = 4.0
+accel_kn_s = 4.0
+cruise_altitude_m = 3400.0
+max_altitude_m = 9000.0
+altitude_rate_m_s = 18.0
+endurance_s = 18000.0
+acoustic_signature = 0.0
+launch_time_s = 90.0
+recovery_time_s = 90.0
+length_m = 21.0
+max_speed_kn = 230.0
+cruise_speed_kn = 185.0
+airlift_capacity = 1
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

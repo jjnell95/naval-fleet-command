@@ -181,6 +181,18 @@ async function playAndSave(page, report, out) {
   await page.waitForTimeout(5000);
   await page.keyboard.press('Space');
   await shot(page, report, out, 'browser-command.png');
+  // Find the same ship using actual browser keystrokes. The first Enter
+  // selects the row. The second returns keyboard focus to the chart.
+  await page.keyboard.press('Shift+f');
+  await frames(page);
+  await page.keyboard.type('#0001');
+  await frames(page);
+  await page.keyboard.press('Enter');
+  await frames(page);
+  await shot(page, report, out, 'browser-finder.png');
+  await page.keyboard.press('Enter');
+  await frames(page);
+  await shot(page, report, out, 'browser-centered.png');
   // Resizing the observer redraws the coastline masks. Wait for real
   // frames on both sides of the transition, including on software WebGL.
   for (let i = 0; i < 2; i++) {

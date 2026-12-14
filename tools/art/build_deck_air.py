@@ -5,8 +5,8 @@ follow the cabin skin. The folded and running models share pivot points.
 """
 from build_air_subs import body_panel, foil, landing_leg, loft
 from build_lifeline_air import BLUE, DARK, GREY, METAL, SIDES, SKIN, WHITE, YELLOW
-from build_rescue_air import (blade_set, cabin_door, fixed_wheel, hoist, pod,
-                              stencil, windows)
+from build_livery import stencil
+from build_rescue_air import blade_set, cabin_door, fixed_wheel, hoist, pod, windows
 
 
 def tail(m, root, tip, width, blade, cap, side):

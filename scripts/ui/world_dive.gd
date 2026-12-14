@@ -4,6 +4,8 @@ extends RefCounted
 const LAYER := 1 << 18
 const MIN_DEPTH := 3.0
 const MIN_CLEARANCE := 1.6
+const LOW_ANGLE := -0.25
+const HIGH_ANGLE := 1.24
 
 var key := ""
 var _hull: Node3D
@@ -44,23 +46,47 @@ static func frame(shot: Dictionary, subject: Dictionary, origin_nm: Vector2, asp
 	var target: Vector3 = subject["position"]
 	var ray: Vector3 = shot["eye"] - target
 	var length_m := float(subject["length"])
-	var pitch := clampf(asin(clampf(ray.normalized().y, -1.0, 1.0)) - 0.185, -0.25, 1.24)
-	# At a steep viewing angle keep the full vertical fit of the orbit rig.
-	var steep := smoothstep(0.16, 0.95, absf(pitch) * aspect)
-	var reach := maxf(length_m * 0.59, ray.length() * lerpf(0.625, 1.0, steep))
+	var pitch := clampf(asin(clampf(ray.normalized().y, -1.0, 1.0)) - 0.185, LOW_ANGLE, HIGH_ANGLE)
 	var along := Vector3(ray.x, 0.0, ray.z).normalized().rotated(Vector3.UP, deg_to_rad(-78.0))
-	var eye := target + (along * cos(pitch) + Vector3.UP * sin(pitch)) * reach
-	var point := WorldCamera.to_chart(eye, origin_nm)
-	var bottom := Bathymetry.depth_at(Vector2(point.x, point.y))
-	if bottom > MIN_CLEARANCE * 2.0:
-		eye.y = maxf(eye.y, MIN_CLEARANCE - bottom)
-	eye.y = minf(eye.y, -MIN_CLEARANCE)
-	# A shallow ceiling or shoal can shorten the orbit drastically near vertical.
-	var separation := eye.distance_to(target)
-	if separation < length_m * 0.59:
-		eye += along * (sqrt(pow(length_m * 0.59, 2.0) - pow(eye.y - target.y, 2.0)) - Vector2(eye.x - target.x, eye.z - target.z).length())
+	var zoom := ray.length() / maxf(1.0, length_m)
+	# Recenter perspective as the player zooms in. Beyond the first two
+	# wheel steps a deliberate close-up may crop the ends of a boat.
+	var framing := clampf(zoom, 0.76, 1.0)
+	var bottom := 0.0
+	var eye := target
+	var aim := target
+	# Normally one fit. If the eye reaches the surface or seabed, solve
+	# for the pitch that just touches it. Range changes with the angle,
+	# so a single adjustment can reverse the drag as the view tilts up.
+	var low := LOW_ANGLE
+	var high := HIGH_ANGLE
+	var surface := false
+	var floor_y := -INF
+	for i in 14:
+		var direction := along * cos(pitch) + Vector3.UP * sin(pitch)
+		var fit := WorldCamera.outline_fit(subject.hull_outline, subject.attitude, direction,
+				aspect, 0.696 / framing, length_m * 1.02 * framing)
+		aim = target + Vector3(fit.x, fit.y, fit.z)
+		var reach := maxf(length_m * 0.61, fit.w * zoom / framing)
+		eye = aim + direction * reach
+		var point := WorldCamera.to_chart(eye, origin_nm)
+		bottom = Bathymetry.depth_at(Vector2(point.x, point.y))
+		floor_y = MIN_CLEARANCE - bottom if bottom > MIN_CLEARANCE * 2.0 else -INF
+		if i == 0:
+			if eye.y >= floor_y and eye.y <= -MIN_CLEARANCE:
+				break
+			surface = eye.y > -MIN_CLEARANCE
+		var boundary := -MIN_CLEARANCE if surface else floor_y
+		if absf(eye.y - boundary) < reach * 0.0001:
+			break
+		if eye.y > boundary:
+			high = pitch
+		else:
+			low = pitch
+		pitch = (low + high) * 0.5
+	eye.y = clampf(eye.y, floor_y, -MIN_CLEARANCE)
 	shot["eye"] = eye
-	shot["look"] = target
+	shot["look"] = aim
 	shot["bottom"] = bottom
 
 

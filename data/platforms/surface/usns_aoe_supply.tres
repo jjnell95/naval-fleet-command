@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usns_aoe_supply"
+display_name = "Supply-class fast combat support ship"
+short_name = "Supply"
+nation = "USA"
+category = "support ship"
+domain = "surface"
+role = "Military Sealift Command fast fleet support"
+recognition_note = "Two broad silver stacks rise from a deep stern block. A double hangar opens onto the flight deck."
+service_note = "Two helicopter spaces. Exercise roles include convoy duty, air deliveries and flight support."
+source_status = "PUBLIC name and broad service role. Original unarmed game model. GAMEPLAY_ESTIMATE for scale, movement, decks and payload."
+max_speed_kn = 24.0
+cruise_speed_kn = 19.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.6
+acoustic_signature = 0.42
+mast_height_m = 25.0
+aviation_facility = "helicopter"
+has_datalink = true
+length_m = 230.0
+displacement_t = 49000.0
+health = 175.0
+aircraft_capacity = 2
+default_air_wing = {}
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

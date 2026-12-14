@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usns_tao_kaiser"
+display_name = "Henry J. Kaiser-class fleet oiler"
+short_name = "Henry J. Kaiser"
+nation = "USA"
+category = "fleet oiler"
+domain = "surface"
+role = "Military Sealift Command convoy and flight support"
+recognition_note = "The long grey hull has groups of upright transfer frames and an aft house with two stacks."
+service_note = "One visiting helicopter space. The oiler can receive air deliveries and act as a convoy objective. Ship-to-ship transfer is outside the exercise."
+source_status = "PUBLIC name and broad service role. Original unarmed game model. GAMEPLAY_ESTIMATE for scale, movement, decks and payload."
+max_speed_kn = 20.0
+cruise_speed_kn = 16.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.6
+acoustic_signature = 0.42
+mast_height_m = 25.0
+aviation_facility = "helicopter"
+has_datalink = true
+length_m = 206.0
+displacement_t = 41000.0
+health = 165.0
+aircraft_capacity = 1
+default_air_wing = {}
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

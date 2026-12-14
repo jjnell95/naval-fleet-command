@@ -228,7 +228,7 @@ func _board(u: Unit) -> Dictionary:
 func _update_unit(u: Unit, now: float) -> void:
 	if u.is_aircraft() and not u.airborne():
 		return  # in the hangar or on the deck cycle; the aviation layer owns it
-	if u.is_aircraft() and (u.returning or u.tanking_on != null):
+	if u.is_aircraft() and (u.returning or u.tanking_on != null or u.rescue_ship != null):
 		return  # heading home or to the tanker on its own; leave it alone
 	if u.is_aircraft() and air_mission_manager != null and air_mission_manager.mission_for(u) != null:
 		return  # flying a mission: the mission steers it, under the same ROE and fuel rules
@@ -262,6 +262,8 @@ func _update_unit(u: Unit, now: float) -> void:
 	_note_torpedo_datum(u, b, now)
 	_manage_battery(u, all_hostiles, all_unknowns)
 	if u.spec.aircraft_capacity > 0 and air_mission_manager != null:
+		if u.rescue_from != "":
+			_dispatch_rescue(u)
 		if u.airlift_to != "":
 			_dispatch_airlift(u)
 		_restock_empty_aircraft(u)
@@ -298,6 +300,21 @@ func _update_unit(u: Unit, now: float) -> void:
 		_act(u, b, hostiles, unknowns, inbound, now)
 	else:
 		_act_plan(u, b, hostiles, unknowns, inbound, now, task)
+
+
+## Rescue is an authored assignment. The computer has the same ready
+## aircraft, passenger bookings and weather restrictions as a human player.
+func _dispatch_rescue(base: Unit) -> void:
+	for ship in unit_manager.units:
+		if ship.callsign != base.rescue_from or not RescueFlight.eligible(ship, base):
+			continue
+		for a in base.stowed_aircraft():
+			if a.spec.rescue_seats > 0 and RescueFlight.plan(base, a.spec.id, ship, air_mission_manager).reason == "":
+				var order := Order.rescue(a.spec.id, ship)
+				order.origin = "crew"
+				unit_manager.issue_order(base, order)
+				return
+		return
 
 
 ## Only a base given an explicit destination can commit a transport.

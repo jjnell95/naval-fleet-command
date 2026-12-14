@@ -6,7 +6,7 @@
 script = ExtResource("1_spec")
 id = "usn_uas_scaneagle"
 display_name = "Shipboard catapult UAS (ScanEagle family)"
-short_name = "UAS Det"
+short_name = "ScanEagle"
 nation = "USA"
 category = "small shipboard drone"
 domain = "air"

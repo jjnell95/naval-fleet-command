@@ -2,6 +2,7 @@
 import math
 
 from build_transport_planes import _engine
+from build_livery import stencil
 from build_air_subs import body_panel, duct, foil, landing_leg, loft, wing_panel
 
 SIDES = (-1, 1)
@@ -140,27 +141,43 @@ def pegasus(m, spec):
 def osprey(m, spec):
     """Pods and their rotors have matching local origins at the wing hinge."""
     L = spec["length_m"]
-    cabin(m, L, 1.62, .74, SKIN)
-    m.cbox(1, 0, 1.31, 4.25, 2.48, .71, "wing fairing", SKIN)
+    marine = spec["id"] == "usmc_mv22b"
+    air_force = spec["id"] == "usaf_cv22b"
+    skin = BLUE if air_force else GREY if marine else SKIN
+    flash = GREY if air_force else BLUE
+    shell = cabin(m, L, 1.62, .74, skin)
+    m.cbox(1, 0, 1.31, 4.25, 2.48, .71, "wing fairing", skin)
     for side in SIDES:
         stations = [(.01, 2.87, 4.3, 1.49, .63), (7.26, 2.6, 2.84, 1.82, .4)]
-        foil(m, stations, side=side)
-        panel_lines(m, stations, side, 7.26, BLUE)
-        fin_flash(m, (-6.9,side*3.12,1.4), side, 0, .105, 1.64, BLUE)
-        foil(m, [(.1, -5.27, 3.2, 1.16, .45), (3.38, -6.4, 2.5, 1.26, .35)], "tail", SKIN, side)
-        m.fin(-6.1, 2.52, 1.55, 2.87, .8, y=side*3.12, z0=.55, thickness=.21, m=SKIN)
-        m.fin(-6.86, 1.62, 1.59, .31, .10, y=side*3.12, z0=3.38, thickness=.24, m=BLUE)
-        m.ellipsoid(-.55, side*1.55, -.66, 4.04, .58, .69, 18, 8, "sponson", SKIN)
+        foil(m, stations, material=skin, side=side)
+        if marine or air_force:
+            stencil(m, "MARINES" if marine else "USAF", shell, .27, 3.7, 82, 13, side, flash)
+            for cabin_x in (-2.28, -1.26, -.24, .78, 1.8):
+                body_panel(m, 1, shell, [(cabin_x, 53), (cabin_x+.41, 53),
+                           (cabin_x+.41, 67), (cabin_x, 67)], side, "glazing", "portlight", 5)
+            for z in [.08, .53]:
+                m.rod((-6.31, side*.89, z), (-4.79, side*1.19, z-.44), .041, "ramp seam", METAL)
+            if air_force:
+                m.ellipsoid(-.54, side*1.78, -.68, 3.66, .51, .60, 16, 8, "outer blister", skin)
+            else:
+                m.vplate([(-6.66, 2.13), (-8.56, 2.13), (-8.58, 2.37), (-6.71, 2.37)],
+                         side*3.23, side*3.25, "tail stripe", "hazard_red")
+        panel_lines(m, stations, side, 7.26, flash)
+        fin_flash(m, (-6.9,side*3.12,1.4), side, 0, .105, 1.64, flash)
+        foil(m, [(.1, -5.27, 3.2, 1.16, .45), (3.38, -6.4, 2.5, 1.26, .35)], "tail", skin, side)
+        m.fin(-6.1, 2.52, 1.55, 2.87, .8, y=side*3.12, z0=.55, thickness=.21, m=skin)
+        m.fin(-6.86, 1.62, 1.59, .31, .10, y=side*3.12, z0=3.38, thickness=.24, m=flash)
+        m.ellipsoid(-.55, side*1.55, -.66, 4.04, .58, .69, 18, 8, "sponson", skin)
         pivot = (1.32, side*7.52, 1.88)
         x, y, z = pivot
         mark = m.mark()
         m.revolve([(-1.6, .35), (-.88, .76), (.5, .78), (1.48, .69), (1.87, .51)],
-                  20, "tilt pod", SKIN).translate(pivot)
+                  20, "tilt pod", skin).translate(pivot)
         m.cylinder(y, z, x-1.76, x-1.52, .39, 18, "pod exhaust", "x", m=DARK)
         m.add_pivot("TiltPodPivot", pivot, m.since(mark))
         mark = m.mark()
         hub = (x+2.1,y,z)
-        m.ellipsoid(*hub, .55, .47, .47, 16, 8, "prop hub", SKIN)
+        m.ellipsoid(*hub, .55, .47, .47, 16, 8, "prop hub", skin)
         for i in range(3):
             phase = math.tau*i/3+side*.22
             blade = m.plate([(x+2.06,y+.27),(x+2.35,y+.81),(x+2.13,y+5.55),(x+1.77,y+5.72),(x+1.82,y+.66)],
@@ -281,6 +298,8 @@ BUILDERS = {
     "usaf_c17a": globemaster,
     "usaf_kc46a": pegasus,
     "usn_cmv22b": osprey,
+    "usmc_mv22b": osprey,
+    "usaf_cv22b": osprey,
     "usaf_c5m": galaxy,
     "usaf_c130j30": hercules,
     "usaf_kc135r": runway_jet,
