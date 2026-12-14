@@ -55,8 +55,13 @@ func run(scene_tree: SceneTree) -> void:
 		checks["Escape closes only readout %d" % percent] = not display._details.visible and not main._menu.visible
 		checks["focus returns to details %d" % percent] = display._details_button.has_focus()
 	# Running, too: this is an information window, never an implicit pause or resume order.
+	# The first reports arrive at one second and legitimately reset compression.
+	# Deliver them before the window check, independent of the render frame time.
 	SimClock.set_speed_index(1)
 	SimClock.set_paused(false)
+	SimClock.advance(2.0)
+	checks["the opening reports restore real time"] = not SimClock.paused and SimClock.speed_index == 0
+	SimClock.set_speed_index(1)
 	var speed := SimClock.speed_index
 	display.open_details()
 	await _frames()

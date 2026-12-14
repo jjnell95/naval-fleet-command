@@ -21,6 +21,11 @@
  "cw90_agm84": {
   "kind": "weapon"
  },
+ "cw90_airfield": {
+  "kind": "platform",
+  "domain": "land",
+  "recognition_revision": "2026-12-14"
+ },
  "cw90_e2c": {
   "kind": "platform",
   "domain": "air",
@@ -281,6 +286,11 @@
   "domain": "surface",
   "waterline_y": -0.9279
  },
+ "shore_air_station": {
+  "kind": "platform",
+  "domain": "land",
+  "recognition_revision": "2026-12-14"
+ },
  "sm39_exocet": {
   "kind": "weapon"
  },
@@ -298,10 +308,35 @@
  "tomahawk_tlam_v": {
   "kind": "weapon"
  },
+ "usaf_c130j30": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
+ "usaf_c17a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
+ "usaf_c5m": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
  "usaf_fighter_f16c": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "usaf_kc135r": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
+ "usaf_kc46a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
  },
  "uscg_hc130j": {
   "kind": "platform",
@@ -313,6 +348,39 @@
   "domain": "air",
   "recognition_revision": "2026-10-02"
  },
+ "usn_c40a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
+ "usn_cg_ticonderoga": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.9599,
+  "bow_mark": [
+   [
+    3.482247,
+    -0.709294,
+    -0.227661
+   ],
+   [
+    0.137071,
+    -0.082049,
+    -0.987157
+   ]
+  ],
+  "ensign": [
+   0.801996,
+   1.315176,
+   -0.182513
+  ]
+ },
+ "usn_cmv22b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-13"
+ },
  "usn_cvn_ford": {
   "kind": "platform",
   "domain": "surface",
@@ -323,15 +391,62 @@
   "domain": "surface",
   "waterline_y": -0.6012
  },
+ "usn_ddg_arleigh_burke_iia": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.9688,
+  "bow_mark": [
+   [
+    3.475353,
+    -0.708599,
+    -0.29161
+   ],
+   [
+    0.175563,
+    -0.108644,
+    -0.978455
+   ]
+  ],
+  "ensign": [
+   0.689425,
+   1.409261,
+   -0.20369
+  ]
+ },
  "usn_ddg_burke_iii": {
   "kind": "platform",
   "domain": "surface",
-  "waterline_y": -0.832258064516129
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -1.01,
+  "bow_mark": [
+   [
+    3.475481,
+    -0.750336,
+    -0.291047
+   ],
+   [
+    0.175214,
+    -0.108523,
+    -0.978531
+   ]
+  ],
+  "ensign": [
+   0.688094,
+   1.429818,
+   -0.203296
+  ]
  },
  "usn_ea_ea18g": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "usn_esb_puller": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -0.8253
  },
  "usn_fighter_f35c": {
   "kind": "platform",
@@ -352,6 +467,12 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-12-11"
+ },
+ "usn_lcc_blue_ridge": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -0.9613
  },
  "usn_lha_america": {
   "kind": "platform",
@@ -375,6 +496,18 @@
   "recognition_revision": "2026-12-11",
   "waterline_y": 0.2463
  },
+ "usn_sub_ohio": {
+  "kind": "platform",
+  "domain": "subsurface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -0.0206
+ },
+ "usn_sub_seawolf": {
+  "kind": "platform",
+  "domain": "subsurface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": 0.0149
+ },
  "usn_transport_c2a": {
   "kind": "platform",
   "domain": "air",
@@ -385,5 +518,23 @@
   "domain": "surface",
   "recognition_revision": "2026-11-29",
   "waterline_y": -0.5824
+ },
+ "usns_epf_spearhead": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -1.2403
+ },
+ "usns_take_lewis_clark": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -0.9345
+ },
+ "usns_tao_john_lewis": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-13",
+  "waterline_y": -0.727
  }
 }

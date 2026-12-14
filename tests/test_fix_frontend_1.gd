@@ -72,11 +72,11 @@ func test_a_disabled_desk_button_looks_out_of_use() -> void:
 
 # --- The GAMEPLAY summary ------------------------------------------------------------------
 
-## Every summary the desk can show: both presets and every mix of the four gameplay options.
+## Every summary the desk can show: both presets and every mix of the gameplay options.
 static func _every_option_mix() -> Array[GameOptions]:
 	var out: Array[GameOptions] = [GameOptions.normal(), GameOptions.classic()]
-	var keys := ["ceiling", "manual_defence", "engage_on_id", "submarine_comms"]
-	for mask in 16:
+	var keys := ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array"]
+	for mask in (1 << keys.size()):
 		var o := GameOptions.normal()
 		for bit in keys.size():
 			if mask & (1 << bit):

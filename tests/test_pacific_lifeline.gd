@@ -1,0 +1,86 @@
+extends TestCase
+## The same aircraft should be accessible to the player and the scenario builder.
+
+func test_neutral_air_station_can_assign_a_modern_air_wing_in_the_editor() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	var sc := ScenarioWorkshop.generate({"aircraft_per_carrier": 0})
+	var host: Dictionary = sc.units[0]
+	host["platform"] = "shore_air_station"
+	host["air_wing"] = []
+	editor.load_dict(sc)
+	editor.select_unit(0)
+	var picker := editor._wing_box.find_child("AddAircraft", true, false) as OptionButton
+	assert_true(picker != null, "a generic airfield with no nationality can choose a detachment")
+	if picker != null:
+		var options := {}
+		for i in range(1, picker.item_count):
+			options[picker.get_item_metadata(i)] = i
+		assert_true(options.has("usaf_c17a") and options.has("usaf_kc46a") and options.has("usaf_c5m"))
+		assert_true(not options.has("cw90_f14a") and not options.has("usns_epf_spearhead"))
+		if options.has("usaf_c17a"):
+			picker.item_selected.emit(options.usaf_c17a)
+			var saved: Dictionary = JSON.parse_string(editor.to_json())
+			assert_eq(saved.units[0].air_wing.size(), 1)
+			assert_eq(saved.units[0].air_wing[0].platform, "usaf_c17a")
+			assert_eq(saved.units[0].air_wing[0].count, 1)
+			assert_eq(editor._wing_box.find_children("*", "SpinBox", true, false).size(), 1)
+			editor.undo()
+			assert_true(editor.scenario.units[0].air_wing.is_empty())
+	editor.free()
+
+
+func test_ship_and_shore_facilities_match_the_new_airframes() -> void:
+	var shore := DataDB.platform("shore_air_station")
+	var carrier := DataDB.platform("usn_cvn_ford")
+	for id in ["usaf_c17a", "usaf_kc46a", "usaf_c5m", "usaf_c130j30", "usaf_kc135r", "usn_c40a"]:
+		var plane := DataDB.platform(id)
+		assert_true(shore.can_operate(plane) and not carrier.can_operate(plane))
+	assert_true(DataDB.platform("usaf_kc46a").tanker_offload_s > 0.0)
+	assert_true(DataDB.platform("usaf_kc135r").tanker_offload_s > 0.0)
+	for id in ["usn_esb_puller", "usns_epf_spearhead", "usns_tao_john_lewis", "usn_lcc_blue_ridge", "usns_take_lewis_clark"]:
+		var ship := DataDB.platform(id)
+		assert_true(ship.can_operate(DataDB.platform("usn_cmv22b")))
+		assert_true(not ship.can_operate(DataDB.platform("usaf_c17a")))
+		for pid in ship.default_air_wing:
+			assert_true(ship.can_operate(DataDB.platform(pid)))
+		assert_true(ship.weapon_loadout.is_empty())
+	for id in ["usaf_c17a", "usaf_kc46a", "usn_cmv22b"]:
+		assert_true(DataDB.platform(id).weapon_loadout.is_empty())
+
+
+func test_patrol_classes_keep_their_course_and_depth_across_a_save() -> void:
+	SimClock.set_paused(true)
+	for pid in ["usn_sub_ohio", "usn_sub_seawolf"]:
+		var doc := {
+			"id": "patrol_run", "name": "Patrol run", "player_faction": "BLUE",
+			"map": {"extent_nm": 120, "center_nm": [0, 0], "open_water": true},
+			"units": [{"platform": pid, "callsign": "Patrol", "faction": "BLUE",
+					"position_nm": [0, 0], "depth_m": 20, "speed_kn": 10, "heading_deg": 90}],
+			"objectives": {"victory": [{"id": "watch", "type": "time_elapsed", "seconds": 3600}]},
+		}
+		var sim := Simulation.new()
+		sim.seed_override = 7
+		(Engine.get_main_loop() as SceneTree).root.add_child(sim)
+		assert_true(sim.load_scenario("res://work/patrol_run.json", doc))
+		var boat: Unit = sim.unit_manager.units[0]
+		assert_eq(boat.spec.id, pid)
+		assert_true(boat.spec.weapon_loadout.is_empty())
+		assert_true(sim.unit_manager.issue_order(boat, Order.move(Vector2(5, 0))))
+		assert_true(sim.unit_manager.issue_order(boat, Order.set_depth(55.0)))
+		SimClock.advance(10.0)
+		assert_true(boat.position.x > 0.0)
+		assert_true(boat.depth_m > 20.0 and boat.depth_m < 55.0)
+		var saved := SimSnapshot.capture(sim)
+		assert_eq(SimSnapshot.validate(saved), "")
+		SimClock.advance(30.0)
+		var expected := boat.position
+		assert_near(boat.depth_m, 55.0, 0.001)
+		assert_eq(sim.restore_snapshot(saved), "")
+		boat = sim.unit_manager.units[0]
+		assert_eq(boat.spec.id, pid)
+		SimClock.advance(30.0)
+		assert_eq(boat.position, expected)
+		assert_near(boat.depth_m, 55.0, 0.001)
+		sim.unit_manager.clear()
+		sim.free()

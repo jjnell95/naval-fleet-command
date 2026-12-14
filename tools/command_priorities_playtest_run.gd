@@ -40,6 +40,9 @@ func run(scene_tree: SceneTree) -> void:
 		await _click(bar.global_position + bar.get_tab_rect(1).get_center())
 		checks["mission plan fits at %d" % percent] = _fits(air._mission_picker) and _fits(air._station_button) and _fits(air._back) and _fits(air._launch)
 		await _shot("mission-plan-%d" % percent)
+		await _click(bar.global_position + bar.get_tab_rect(2).get_center())
+		checks["rearm fits at %d" % percent] = _fits(air._role_picker) and _fits(air._launch_hint) and _fits(air._back) and air._launch.text.begins_with("REARM")
+		await _shot("rearm-%d" % percent)
 		await _click_control(air._back)
 		checks["Close preserves pause and sends no launch %d" % percent] = SimClock.paused and not air.visible and main.simulation.unit_manager.units.filter(func(u: Unit) -> bool: return u.flight_state == Unit.FlightState.LAUNCHING).is_empty()
 	# Preserve a running clock and its chosen compression across the modal.
@@ -59,7 +62,7 @@ func run(scene_tree: SceneTree) -> void:
 	await _click_control(air._back)
 	for u: Unit in main.simulation.unit_manager.get_faction_units("BLUE"):
 		if u.is_aircraft(): helo = u
-	for second in int(helo.spec.launch_time_s) + 1: SimClock.advance(1.0)
+	for second in ceili(helo.state_timer_s) + 1: SimClock.advance(1.0)
 	checks["one explicit launch completes a deck cycle"] = helo.airborne()
 	main.map.select_units([helo])
 	main.map.center_on_selection()

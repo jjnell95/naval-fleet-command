@@ -10,6 +10,7 @@ short_name = "C-2A Greyhound"
 nation = "USA"
 category = "transport aircraft"
 domain = "air"
+airlift_capacity = 1
 role = "Carrier onboard delivery of mail, passengers and cargo"
 recognition_note = "A high wing carries two turboprops above a deep cargo fuselage. Four vertical fins span the tail above the rear loading ramp."
 service_note = "Available for fictional modern missions. Fly it between a shore runway and a carrier with catapults."
