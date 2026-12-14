@@ -266,6 +266,8 @@ Design notes that still describe the game: [the CDS screen](docs/2026-09-27-cds-
 
 ## Battle Plans checks
 
+Fleet Builder sets `us_ship_names` for a new recipe. An absent key means numbered identifiers, preserving existing recipes. `scripts/simulation/ship_names.gd` uses an independent seeded draw. Add names in blocks of consecutive hull numbers. Include the step for nonconsecutive numbers or open a separate block after a gap. The editor offers the same list and excludes names taken in any reinforcement branch. The graphical `--fleet-scale-only` test clicks the switch, renames a guide and checks objective and formation links before the save round trip.
+
 `scripts/simulation/battle_plans.gd` builds ordinary workshop documents. The author preview shows both forces. The desk and briefing show only the player’s side. A battle saved from the planner keeps its `battle_plan` recipe, which is how the desk knows to list it on the Battles shelf as well as on My Missions. The editor still supports contested holds (`opposed_by`, `advantage`). A tie banks hold progress until the lead is restored, and being outnumbered resets it. Keep those rules in MissionObjective so the editor, director and save system share one implementation.
 
 Run the graphical journey under a desktop or Xvfb. Use a test scenario directory for the save and launch path.

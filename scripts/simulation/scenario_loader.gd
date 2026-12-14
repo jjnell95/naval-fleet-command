@@ -222,8 +222,9 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 		hosts.append({"unit": u, "data": ud})
 	_link_aircraft(um)
 	_link_formations(um, hosts)
+	var reserved := _reserved_callsigns(um, hosts)
 	for host: Dictionary in hosts:
-		_embark_air_wing(um, host["unit"], host["data"])
+		_embark_air_wing(um, host["unit"], host["data"], reserved)
 	for host: Dictionary in hosts:
 		_stock_aviation(host["unit"], host["data"])
 	_launch_off_map_aircraft(um)
@@ -284,7 +285,34 @@ static func _link_aircraft(um: UnitManager) -> void:
 
 ## Puts a ship's aircraft in its hangar. This is where "a destroyer carries a helicopter" stops
 ## being a property of the data model and becomes something the player actually has.
-static func _embark_air_wing(um: UnitManager, host: Unit, data: Dictionary) -> void:
+## Give explicitly named flights priority even if they belong to a later
+## host. A reinforcement wave can arrive after the first detachments flew.
+static func _reserved_callsigns(um: UnitManager, hosts: Array[Dictionary]) -> Dictionary:
+	var taken := {}
+	for u: Unit in um.units:
+		taken[u.callsign] = true
+	for row in hosts:
+		var host: Unit = row.unit
+		var places := host.spec.aircraft_capacity
+		for entry in row.data.get("air_wing", []):
+			if places <= 0:
+				break
+			if not entry is Dictionary:
+				continue
+			var base := str(entry.get("callsign", ""))
+			if base.is_empty():
+				base = str(entry.get("squadron", ""))
+			var count := clampi(int(entry.get("count", 1)), 0, places)
+			places -= count
+			if base.is_empty():
+				continue
+			var first := int(entry.get("first_modex", 1))
+			for i in count:
+				taken["%s %d" % [base, first+i]] = true
+	return taken
+
+
+static func _embark_air_wing(um: UnitManager, host: Unit, data: Dictionary, reserved: Dictionary) -> void:
 	if host.spec.aircraft_capacity <= 0:
 		return
 	var authored: bool = data.has("air_wing")
@@ -303,17 +331,31 @@ static func _embark_air_wing(um: UnitManager, host: Unit, data: Dictionary) -> v
 			continue
 		var squadron := str(entry.get("squadron", ""))
 		var base_call := str(entry.get("callsign", ""))
+		var automatic := base_call.is_empty() and squadron.is_empty()
 		if base_call == "":
 			base_call = squadron if squadron != "" else _det_callsign(host)
 		var first := int(entry.get("first_modex", 1 if entry.has("callsign") or squadron != "" else 60))
-		for i in maxi(int(entry.get("count", 1)), 0):
+		var count := maxi(int(entry.get("count", 1)), 0)
+		# Bunker Hill and Harry W. Hill both shorten to Hill. If even
+		# one number conflicts, keep the whole detachment together.
+		if automatic:
+			for i in mini(count, host.spec.aircraft_capacity):
+				if reserved.has("%s %d" % [base_call, first+i]):
+					base_call = host.callsign
+					break
+		for i in count:
 			if host.embarked.size() >= host.spec.aircraft_capacity:
 				# An authored wing that does not fit is an error worth seeing. A default
 				# detachment simply takes whatever room a scenario's own airframes left it.
 				if authored:
 					push_warning("ScenarioLoader: %s air wing exceeds capacity %d" % [host.callsign, host.spec.aircraft_capacity])
 				return
-			var a := _spawn_aircraft(spec, host, "%s %d" % [base_call, first + i], squadron)
+			if automatic:
+				while reserved.has("%s %d" % [base_call, first+i]):
+					first += 1
+			var label := "%s %d" % [base_call, first+i]
+			reserved[label] = true
+			var a := _spawn_aircraft(spec, host, label, squadron)
 			if entry.has("loadout"):
 				a.weapons.clear()
 				a.magazines.clear()
@@ -342,7 +384,8 @@ static func _default_wing(spec: PlatformSpec) -> Array:
 	for pid in spec.default_air_wing:
 		var n := int(spec.default_air_wing[pid])
 		out.append({"platform": pid, "count": n, "first_modex": modex})
-		modex += 10  # each type in the det gets its own block, the way a ship numbers its flight
+		# Ten numbers per block. Large default air wings can span several.
+		modex += 10 * maxi(1, ceili(n / 10.0))
 	return out
 
 

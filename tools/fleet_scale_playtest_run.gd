@@ -15,6 +15,11 @@ func run(scene_tree: SceneTree) -> void:
 	var editor := main._editor
 	await _click_control(_button_named(editor, "FLEET BUILDER"))
 	var popup := editor._recipe_popup
+	var use_names := popup.find_child("UseShipNames", true, false) as CheckBox
+	await _window_click(popup, use_names.get_global_rect().get_center())
+	checks["numbered names are available"] = not editor._recipe.us_ship_names
+	await _window_click(popup, use_names.get_global_rect().get_center())
+	checks["ship names can be restored"] = editor._recipe.us_ship_names
 	var sizes := popup.find_child("FleetSize", true, false) as MenuButton
 	await _window_click(popup, sizes.get_global_rect().get_center())
 	var choices := sizes.get_popup()
@@ -36,6 +41,7 @@ func run(scene_tree: SceneTree) -> void:
 		_finish()
 		return
 	await _shot("scale-editor")
+	await _name_guide(editor)
 	start = Time.get_ticks_msec()
 	await _click_control(_button_named(editor, "SAVE AND PLAY"))
 	facts["briefing_ms"] = Time.get_ticks_msec() - start
@@ -112,6 +118,39 @@ func _measure_ticks() -> void:
 	facts["tick_median_ms"] = (samples[99] + samples[100]) / 2000.0
 	facts["tick_p95_ms"] = samples[189] / 1000.0
 	facts["tick_max_ms"] = samples[-1] / 1000.0
+
+
+func _name_guide(editor: ScenarioEditor) -> void:
+	editor.select_unit(0)
+	await _frames()
+	var original: String = editor.scenario.units[0].callsign
+	checks["generated carrier has a ship name"] = original.begins_with("USS ") and original.contains("(CVN ")
+	checks["selecting a chart unit reveals the inspector"] = editor._properties_scroll.get_global_rect().encloses(editor._callsign.get_global_rect())
+	await _click_control(editor._ship_names)
+	var menu := editor._ship_names.get_popup()
+	checks["ship name picker opens in the inspector"] = menu.visible and menu.item_count == 10
+	if not checks["ship name picker opens in the inspector"]:
+		await _shot("scale-missing-picker")
+		return
+	await _shot("scale-picker")
+	var free := -1
+	var taken := 0
+	for i in menu.item_count:
+		if menu.is_item_disabled(i):
+			taken += 1
+		elif free == -1:
+			free = i
+	checks["six carriers reserve six distinct names"] = taken == 6
+	if free < 0:
+		menu.hide()
+		return
+	var chosen := menu.get_item_text(free)
+	await _popup_click(menu, free)
+	checks["rename follows the first group and flagship objective"] = (
+			editor.scenario.units[0].callsign == chosen
+			and editor.scenario.units[1].formation_leader == chosen
+			and editor.scenario.objectives.loss[0].callsigns == [chosen])
+	await _shot("scale-named")
 
 
 func _selected() -> PackedStringArray:

@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## U.S. ship names, December 2026
+
+- Fleet Builder can assign historical U.S. ship names and hull numbers. Extra ships in large exercises get class labels. Existing saves, authored missions and numbered Battle Plans keep their names.
+- Select a ship on the editor chart to see its controls. **Names** offers unused names from that ship's class. Renaming a guide updates its followers and named objectives.
+- Embarked flights with the same shortened ship name no longer share a callsign. Explicitly named flights keep priority.
+
 ## Fleet Builder hulls, December 2026
 
 - Add a Wasp flight deck or a Whidbey Island, Harpers Ferry, Independence, Freedom or Zumwalt ship to a mission. The new decks can receive Airlift deliveries.

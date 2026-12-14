@@ -61,6 +61,7 @@ var _unit_box: VBoxContainer
 var _properties_scroll: ScrollContainer
 var _unit_title: Label
 var _callsign: LineEdit
+var _ship_names: MenuButton
 var _faction: OptionButton
 var _heading: SpinBox
 var _speed: SpinBox
@@ -107,7 +108,7 @@ const FLEET_PRESETS := {
 	14: [6, 1, 1], 100: [46, 2, 4], 300: [140, 3, 10], 1000: [480, 6, 20],
 }
 var _recipe_generate: Button
-var _recipe := {"seed": 29, "year": 2027, "region": 0, "blue_ships": 6, "red_ships": 6, "blue_carriers": 1, "red_carriers": 0, "blue_subs": 1, "red_subs": 1, "aircraft_per_carrier": 24, "formation": "screen", "sea_state": 2, "coastlines": false}
+var _recipe := {"seed": 29, "year": 2027, "region": 0, "blue_ships": 6, "red_ships": 6, "blue_carriers": 1, "red_carriers": 0, "blue_subs": 1, "red_subs": 1, "aircraft_per_carrier": 24, "formation": "screen", "sea_state": 2, "coastlines": false, "us_ship_names": true}
 var _history: Array[Dictionary] = []
 var _redo: Array[Dictionary] = []
 ## Beside each undo and redo step, the file to go back to with it: null keeps the file open now;
@@ -310,7 +311,17 @@ func _ready() -> void:
 	_callsign.placeholder_text = "Callsign"
 	_callsign.text_submitted.connect(_commit_callsign)
 	_callsign.focus_exited.connect(func() -> void: _commit_callsign(_callsign.text))
-	_unit_box.add_child(_callsign)
+	var names := HBoxContainer.new()
+	_unit_box.add_child(names)
+	_callsign.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_child(_callsign)
+	_ship_names = MenuButton.new()
+	_ship_names.name = "ShipNames"
+	_ship_names.text = "NAMES ▾"
+	_ship_names.tooltip_text = "Choose a U.S. ship name from this class’s history. Some vessels have retired."
+	_ship_names.get_popup().about_to_popup.connect(_build_ship_names)
+	_ship_names.get_popup().index_pressed.connect(_choose_ship_name)
+	names.add_child(_ship_names)
 	_faction = OptionButton.new()
 	_faction.focus_mode = Control.FOCUS_ALL
 	for f in FACTIONS:
@@ -1059,6 +1070,10 @@ func select_unit(i: int) -> void:
 	selected_index = i
 	_sync_unit()
 	_chart.queue_redraw()
+	# Chart clicks and batch placement should expose the same inspector as
+	# Unit Roster. Let container layout finish before taking the scroll offset.
+	if is_visible_in_tree() and _unit_box.visible and not get_tree().process_frame.is_connected(_scroll_to_unit):
+		get_tree().process_frame.connect(_scroll_to_unit, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 
 
 func move_selected(world: Vector2, record_undo := true) -> bool:
@@ -1246,6 +1261,32 @@ func _unit_set(key: String, value) -> void:
 	_chart.queue_redraw()
 
 
+func _build_ship_names() -> void:
+	var menu := _ship_names.get_popup()
+	menu.clear()
+	if selected_index < 0 or selected_index >= scenario.units.size():
+		return
+	var unit: Dictionary = scenario.units[selected_index]
+	var taken: Dictionary = ScenarioWorkshop.authored_roster(scenario).names
+	for label in ScenarioWorkshop.ShipNames.choices(unit.platform):
+		var index := menu.item_count
+		menu.add_check_item(label)
+		menu.set_item_checked(index, label == unit.callsign)
+		menu.set_item_disabled(index, taken.has(label))
+		menu.set_item_metadata(index, [unit.platform, unit.callsign])
+
+
+func _choose_ship_name(index: int) -> void:
+	var menu := _ship_names.get_popup()
+	if index < 0 or index >= menu.item_count or menu.is_item_disabled(index):
+		return
+	if selected_index < 0 or selected_index >= scenario.units.size():
+		return
+	var unit: Dictionary = scenario.units[selected_index]
+	if menu.get_item_metadata(index) == [unit.platform, unit.callsign]:
+		_commit_callsign(menu.get_item_text(index))
+
+
 func _commit_callsign(text: String) -> void:
 	if _syncing or selected_index < 0 or selected_index >= scenario["units"].size():
 		return
@@ -1264,6 +1305,7 @@ func _commit_callsign(text: String) -> void:
 		return
 	_push_history(before, null)
 	_callsign.text = new_name
+	_callsign.tooltip_text = new_name
 	_sync_task()
 	_refresh_roster()
 	_chart.queue_redraw()
@@ -1313,6 +1355,8 @@ func _sync_unit() -> void:
 		var spec := DataDB.platform(u.get("platform", ""))
 		_unit_title.text = spec.display_name if spec != null else str(u.get("platform", ""))
 		_callsign.text = str(u.get("callsign", ""))
+		_callsign.tooltip_text = _callsign.text
+		_ship_names.visible = spec != null and ScenarioWorkshop.ShipNames.POOL.has(spec.id)
 		_faction.select(maxi(FACTIONS.find(u.get("faction", "BLUE")), 0))
 		_heading.value = float(u.get("heading_deg", 0))
 		_speed.value = float(u.get("speed_kn", 0))
@@ -1728,7 +1772,16 @@ func _build_recipe_popup() -> void:
 	coast.text = "Use charted coastlines"
 	coast.tooltip_text = "Leave unchecked for an open-water battle."
 	coast.toggled.connect(func(on: bool) -> void: _recipe["coastlines"] = on)
-	box.add_child(coast)
+	var toggles := HBoxContainer.new()
+	box.add_child(toggles)
+	toggles.add_child(coast)
+	var use_names := CheckBox.new()
+	use_names.name = "UseShipNames"
+	use_names.text = "Use U.S. ship names"
+	use_names.tooltip_text = "Use historical names, including retired ships, then number the remaining ships by class. Clear for BLUE 01, BLUE 02 and so on."
+	use_names.button_pressed = _recipe.us_ship_names
+	use_names.toggled.connect(func(on: bool) -> void: _recipe.us_ship_names = on)
+	toggles.add_child(use_names)
 	_recipe_total = Label.new()
 	_recipe_total.name = "RecipeUnitCount"
 	box.add_child(_recipe_total)
@@ -1833,13 +1886,11 @@ func _inspect_roster_unit(row: int) -> void:
 	_chart.center = unit_position(scenario["units"][index])
 	_chart.queue_redraw()
 	_set_mode(Mode.MOVE)
-	await get_tree().process_frame
-	if _unit_box.visible:
-		_scroll_to_unit.call_deferred()
 
 
 func _scroll_to_unit() -> void:
-	_properties_scroll.scroll_vertical = roundi(_unit_box.position.y)
+	if _unit_box.is_visible_in_tree():
+		_properties_scroll.scroll_vertical = roundi(_unit_box.position.y)
 
 
 func _set_fleet_size(total: int) -> void:

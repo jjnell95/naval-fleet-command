@@ -2,6 +2,7 @@ class_name ScenarioWorkshop
 ## Reproducible custom fleets and shared authoring validation. Recipes choose a force, not a
 ## scripted battle. Geography can be reused without inheriting a template's story or enemies.
 
+const ShipNames := preload("res://scripts/simulation/ship_names.gd")
 const REGIONS := ["north_atlantic", "west_pacific", "arabian_sea", "mediterranean"]
 const MAX_AUTHORED_UNITS := 1000
 const STANDARD_FLEET_OFFSET := Vector2(38, 6)
@@ -86,7 +87,10 @@ static func generate(recipe: Dictionary) -> Dictionary:
 		var heading := 90.0 if faction == "BLUE" else 270.0
 		if extension > 0.0:
 			heading = Geo.vector_to_heading(-origin)
-		var leader_name := "%s 01" % faction
+		# Old recipes and Battle Plans use numbered callsigns as objective keys.
+		var named := faction == "BLUE" and bool(recipe.get("us_ship_names", false))
+		var register := ShipNames.new(seed_value) if named else null
+		var names := PackedStringArray()
 		var stations := FleetLayout.stations(count, carriers, str(recipe.get("formation", "screen")))
 		var ahead := Geo.heading_to_vector(heading)
 		var starboard := Geo.heading_to_vector(heading + 90.0)
@@ -96,7 +100,7 @@ static func generate(recipe: Dictionary) -> Dictionary:
 			var pid: String = carrier_id if berth.carrier else choices[rng.randi_range(0, choices.size() - 1)]
 			var spec := DataDB.platform(pid)
 			if spec == null:
-				continue
+				return {}
 			var offset: Vector2 = berth.offset
 			if berth.guide == i:
 				guide = origin + ahead * berth.center.y + starboard * berth.center.x
@@ -109,7 +113,8 @@ static func generate(recipe: Dictionary) -> Dictionary:
 				# adjusted station when time starts instead of steering back onto land.
 				offset = Vector2((world - guide).dot(starboard), (world - guide).dot(ahead))
 			occupied.append(world)
-			var unit := {"platform": pid, "callsign": "%s %02d" % [faction, i + 1], "faction": faction,
+			names.append(register.next_name(spec) if named else "%s %02d" % [faction, i + 1])
+			var unit := {"platform": pid, "callsign": names[i], "faction": faction,
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": minf(spec.cruise_speed_kn, 16),
 				"radar_on": true, "defence_policy": str(recipe.get("defence_policy", "balanced")),
 				"defence_priority": 2 if berth.carrier else 0}
@@ -119,13 +124,13 @@ static func generate(recipe: Dictionary) -> Dictionary:
 				unit["patrol_nm"] = [[exit.x, exit.y], [origin.x, origin.y]]
 				unit["ai_posture"] = "breakout"
 			if berth.guide != i:
-				unit["formation_leader"] = "%s %02d" % [faction, berth.guide + 1]
+				unit["formation_leader"] = names[berth.guide]
 				unit["formation_offset_nm"] = [offset.x, offset.y]
 			if berth.carrier:
 				unit["air_wing"] = scaled_wing(spec, clampi(int(recipe.get("aircraft_per_carrier", 24)), 0, spec.aircraft_capacity), unit["callsign"])
 			sc["units"].append(unit)
 		if faction == "BLUE":
-			sc["objectives"]["loss"].append({"id": "flagship_lost", "type": "unit_lost", "callsigns": [leader_name], "text": "Keep the flagship afloat"})
+			sc["objectives"]["loss"].append({"id": "flagship_lost", "type": "unit_lost", "callsigns": [names[0]], "text": "Keep the flagship afloat"})
 		var boats := clampi(int(recipe.get(prefix + "_subs", 1)), 0, FleetLayout.MAX_BOATS)
 		for i in boats:
 			var pid := "cw90_los_angeles" if cold else "usn_ssn_virginia"
@@ -137,7 +142,8 @@ static func generate(recipe: Dictionary) -> Dictionary:
 				berth.x = -berth.x
 			var world := _water_point(origin + berth, land, occupied)
 			occupied.append(world)
-			sc["units"].append({"platform": pid, "callsign": "%s SUB %02d" % [faction, i + 1], "faction": faction,
+			var callsign := register.next_name(spec) if named else "%s SUB %02d" % [faction, i + 1]
+			sc["units"].append({"platform": pid, "callsign": callsign, "faction": faction,
 				"position_nm": [world.x, world.y], "heading_deg": heading, "speed_kn": 8, "depth_m": spec.patrol_depth_m, "radar_on": false})
 	FleetLayout.fit_chart(map_data, sc.units)
 	return sc
@@ -405,6 +411,13 @@ static func rename_unit(sc: Dictionary, unit: Dictionary, new_name: String) -> S
 	# An imported unnamed or duplicate unit can be repaired without taking another unit's links.
 	if not unique_old:
 		return ""
+	# Only follow the ship for exact workshop-generated flight names.
+	# A manually assigned flight or squadron keeps its own name.
+	if sc.has("recipe"):
+		for det: Dictionary in _records(unit.get("air_wing")):
+			var plane := DataDB.platform(str(det.get("platform", "")))
+			if plane != null and det.get("callsign", "") == "%s %s" % [old, plane.short_name]:
+				det.callsign = "%s %s" % [new_name, plane.short_name]
 	for member: Dictionary in units:
 		for key: String in ["home", "formation_leader", "airlift_to"]:
 			if member.get(key) == old:
