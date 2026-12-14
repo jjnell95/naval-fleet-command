@@ -7,7 +7,7 @@
   "map": {
     "center_nm": [
       27.1,
-      -4.5
+      -6.6
     ],
     "extent_nm": 130,
     "anchor_lat": 15.0,
@@ -290,9 +290,9 @@
     "chart_region": "west_pacific",
     "charted_nm": [
       -137.9,
-      -169.5,
+      -171.6,
       192.1,
-      160.5
+      158.4
     ],
     "chart_note": "Natural Earth 1:10m land and bathymetry · local projection · not for navigation",
     "projection": "local_equirectangular"
@@ -809,12 +809,6 @@
       ],
       "heading_deg": 350,
       "speed_kn": 9,
-      "patrol_nm": [
-        [
-          6,
-          22
-        ]
-      ],
       "air_wing": []
     },
     {
@@ -839,12 +833,6 @@
       ],
       "heading_deg": 0,
       "speed_kn": 0.0,
-      "patrol_nm": [
-        [
-          24,
-          16
-        ]
-      ],
       "depth_m": 45
     },
     {
@@ -938,6 +926,34 @@
   "setting_note": "A fictional joint exercise on the Marianas chart. Both teams fly unarmed. Ship assignments, aircraft complements and transfer times are game estimates.",
   "forces": "USS Lewis B. Puller and USNS Lewis and Clark supply the Ospreys. USNS Spearhead and USNS Harvey Milk receive them. USS Seawolf reports at Sound Gate.",
   "events": [
+    {
+      "id": "opening_courses",
+      "at_s": 0,
+      "ai": [
+        {
+          "units": [
+            "USS Seawolf"
+          ],
+          "patrol_nm": [
+            [
+              24,
+              16
+            ]
+          ]
+        },
+        {
+          "units": [
+            "USNS Spearhead"
+          ],
+          "patrol_nm": [
+            [
+              6,
+              22
+            ]
+          ]
+        }
+      ]
+    },
     {
       "id": "revised_gate",
       "at_s_window": [

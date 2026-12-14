@@ -28,6 +28,12 @@ def gate(unit, point, radius, label):
     return dict(reach([unit], point, radius), id="relay", chart_label=label, text=f"Bring {unit} to {label}")
 
 
+def computer_courses(*assignments):
+    """Only an AI commander plots the opening legs. Players have the helm from the start."""
+    return dict(id="opening_courses", at_s=0, ai=[dict(units=[unit], patrol_nm=[point])
+                                                 for unit, point in assignments])
+
+
 def move_gate(unit, label, first, second, at_s):
     """The referee changes the check-in point. Only a computer commander gets a new route."""
     shapes = []
@@ -80,13 +86,14 @@ def marianas_relay():
                      wing("usn_c40a", "C-40A"), wing("usaf_kc46a", "KC-46A")])
     s.site(FIELD, SAIPAN, BLUE, 15.119, 145.729, air_wing=[])
     relay = [-50, -19]
-    s.unit("usn_sub_ohio", OHIO, BLUE, [-50, -29], heading=0, depth_m=35, patrol=[relay])
+    s.unit("usn_sub_ohio", OHIO, BLUE, [-50, -29], heading=0, depth_m=35)
     s.unit("usn_lcc_blue_ridge", RIDGE, BLUE, [-42, -5], air_wing=[wing(TILT, "Navy")], airlift_to=JOHN)
     s.unit("usns_tao_john_lewis", JOHN, BLUE, [-31, 14], heading=350, speed=10, air_wing=[])
     rival = "USNS Millinocket"
     s.site(FIELD, "Tinian International Airport", RED, 14.999, 145.619, airlift_to=rival,
            air_wing=[wing(TILT, "Red Lift")])
     s.d["events"] = [
+        computer_courses((OHIO, relay)),
         move_gate(OHIO, "Relay Gate", [-46, -19], [-54, -19], [240, 400]),
         dict(id="first_receipt", when=crates(SAIPAN, 1),
              message="Saipan reports the first load on the ground. F1 shows the total received."),
@@ -121,9 +128,9 @@ def deck_relay():
            air_wing=[wing(TILT, "Navy", 2)])
     s.unit("usns_take_lewis_clark", CLARK, BLUE, [27, -15], heading=10, airlift_to=milk, air_wing=[wing(TILT, "Fleet")])
     roads, relay = [6, 22], [24, 16]
-    s.unit("usns_epf_spearhead", SPEARHEAD, BLUE, [7, 9], heading=350, speed=9, air_wing=[], patrol=[roads])
+    s.unit("usns_epf_spearhead", SPEARHEAD, BLUE, [7, 9], heading=350, speed=9, air_wing=[])
     s.unit("usns_tao_john_lewis", milk, BLUE, [35, 7], heading=12, speed=12, air_wing=[])
-    s.unit("usn_sub_seawolf", SEAWOLF, BLUE, [24, 6], heading=0, depth_m=45, patrol=[relay])
+    s.unit("usn_sub_seawolf", SEAWOLF, BLUE, [24, 6], heading=0, depth_m=45)
     # These returning units are additional resources. Either can be absent under Carry losses.
     s.unit("usn_sub_ohio", OHIO, BLUE, [-1, -9], heading=45, depth_m=60)
     s.unit("usn_lcc_blue_ridge", RIDGE, BLUE, [4, -12], air_wing=[wing(TILT, "Reserve", ready_after_s=600)])
@@ -131,6 +138,7 @@ def deck_relay():
     s.unit("usns_take_lewis_clark", "USNS Carl Brashear", RED, [55, -31], heading=0,
            air_wing=[wing(TILT, "Red Lift")], airlift_to=rival)
     s.d["events"] = [
+        computer_courses((SEAWOLF, relay), (SPEARHEAD, roads)),
         move_gate(SEAWOLF, "Sound Gate", [28, 16], [20, 16], [360, 605]),
         dict(id="spearhead_loaded", after=["fast_load"],
              message="Spearhead has the crates. Bring her inside North Roads for handover."),

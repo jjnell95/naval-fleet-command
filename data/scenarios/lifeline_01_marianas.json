@@ -782,12 +782,6 @@
       ],
       "heading_deg": 0,
       "speed_kn": 0.0,
-      "patrol_nm": [
-        [
-          -50,
-          -19
-        ]
-      ],
       "depth_m": 35
     },
     {
@@ -881,6 +875,23 @@
   "setting_note": "A fictional joint exercise on the Marianas chart. Both teams fly unarmed. Ship assignments, aircraft complements and transfer times are game estimates.",
   "forces": "USS Ohio, USS Blue Ridge, USNS John Lewis and the Andersen airlift detachment. Red runs a separate lane.",
   "events": [
+    {
+      "id": "opening_courses",
+      "at_s": 0,
+      "ai": [
+        {
+          "units": [
+            "USS Ohio"
+          ],
+          "patrol_nm": [
+            [
+              -50,
+              -19
+            ]
+          ]
+        }
+      ]
+    },
     {
       "id": "revised_gate",
       "at_s_window": [
