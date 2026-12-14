@@ -24,6 +24,8 @@ const TABLE := {
 	"hull_black": [Finish.FITTING, Color("30353a"), 0.70, 0.0],
 	"cutter_red": [Finish.PAINT, Color("c72d26"), 0.58, 0.01],
 	"hull_red": [Finish.PAINT, Color("6e2a1f"), 0.6, 0.0],
+	"merchant_blue": [Finish.PAINT, Color("234862"), 0.65, 0.0],
+	"working_green": [Finish.DECK, Color("356956"), 0.83, 0.0],
 	"deck_non_skid": [Finish.DECK, Color("3c4247"), 0.93, 0.0],
 	"flight_deck": [Finish.DECK, Color("363a3e"), 0.9, 0.0],
 	"antifouling": [Finish.BOTTOM, Color("6a2a20"), 0.8, 0.0],

@@ -213,3 +213,39 @@ func test_flag_uses_the_country_of_the_host_ship() -> void:
 		}.get(id, marks.Flag.UNITED_STATES)
 		assert_eq(cloth.material_override.get_shader_parameter("country"), expected, id)
 		root.free()
+
+
+func test_merchant_waterlines_follow_the_hull_and_sighted_ships_have_no_deck_camera() -> void:
+	var art := WorldScene.LightPoints
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	for id: String in ["civ_merchant_bulk", "cw90_merchant", "civ_tanker_vlcc", "civ_fishing_trawler"]:
+		var ship := Unit.new()
+		ship.spec = DataDB.platform(id)
+		ship.id = 1
+		ship.faction = "BLUE"
+		ship.health = ship.spec.health
+		ship.heading_deg = 132.0
+		ship.speed_kn = 12.0
+		assert_true(not art.BOW_MARKS.has(id) and not art.ENSIGNS.has(id), id)
+		assert_eq(art.POSTS[id].size(), 3)
+		var own := WorldPresentation.own_entry(ship)
+		var visible := WorldPresentation.visual_entry(ship, null, true)
+		for entry: Dictionary in [own, visible]:
+			scene.update(0.01, [entry], entry.key)
+			var rec: Dictionary = scene._records[entry.key]
+			var root: Node3D = rec.root
+			var wave: MeshInstance3D = rec.bow
+			assert_true(wave != null and wave.visible, id)
+			if wave != null:
+				var wet: Vector3 = art.WATER_CONTACT[id] * root.scale.x
+				var heading := WorldPresentation.heading_vector(ship.heading_deg)
+				assert_near(wave.position.dot(heading), (wet.x + wet.y) * 0.5, 0.001, id)
+				assert_near(wave.scale.x, (wet.y - wet.x) * 1.5, 0.01, id)
+				assert_true(wet.y - wet.x > 0.9 * ship.spec.length_m)
+				assert_near(rec.bow_beam, wet.z, 0.01)
+			var expected := ship if entry.kind == "own" else null
+			assert_eq(WorldView.DeckCamera.available(rec, own), expected)
+		scene.reset()
+	scene.free()

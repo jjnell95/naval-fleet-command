@@ -112,14 +112,16 @@ def hull(m, length, beam, draft, tall=False):
 def marks(model, scale):
     """Use the same centring and axis change as artkit.Model.export."""
     lo, hi = model.bounds()
-    p, n = model.bow_mark
     center = (lo + hi) * .5
 
     def gltf(v):
         return [round(float(k), 6) for k in (v[0], v[2], -v[1])]
 
-    detail = {"bow_mark": [gltf((p - center)*scale), gltf(n)],
-              "ensign": gltf((model.flag_top - center)*scale)}
+    detail = {}
+    if hasattr(model, "bow_mark"):
+        p, n = model.bow_mark
+        detail["bow_mark"] = [gltf((p - center)*scale), gltf(n)]
+        detail["ensign"] = gltf((model.flag_top - center)*scale)
     # Each observer post is authored on the ship in metres. Store only
     # the resulting camera position and two angles, in GLB coordinates.
     if hasattr(model, "posts"):
@@ -132,10 +134,13 @@ def marks(model, scale):
         origin = np.asarray([0., 0., model.deck_height])
         detail["deck_origin"] = gltf((origin-center)*scale)
         detail["deck_scale"] = round(float(scale), 8)
-        # The angled flight deck is wider and longer than the waterplane.
+    if hasattr(model, "deck_height") or hasattr(model, "merchant"):
+        # Deck overhangs and flared bows extend beyond the waterplane.
         # Use the moulded hull's boot stripe to place both ends of the wake.
         hull = model.named("hull")[-1].verts
         stripe = hull[np.abs(hull[:, 2]) <= .5]
+        if hasattr(model, "merchant"):
+            stripe = stripe - center
         contact = (stripe[:, 0].min(), stripe[:, 0].max(), np.ptp(stripe[:, 1]))
         detail["water_contact"] = [round(float(v * scale), 6) for v in contact]
     if hasattr(model, "deck_lamps"):
@@ -170,7 +175,7 @@ def steps(m, x, y, z, rise, side, run=2.5):
     n = math.ceil(rise/.37)
     for i in range(n):
         f = (i+.5)/n
-        m.cbox(x+f*run, y, z+f*rise, run/n+.14, .94, .12, "tread", DECK)
+        m.cbox(x+f*run, y, z+f*rise, abs(run)/n+.14, .94, .12, "tread", DECK)
     for f in (0, .5, 1):
         m.rod((x+f*run, y+side*.47, z+f*rise), (x+f*run, y+side*.47, z+1+f*rise),
               .065, "upright", PAINT, 4)

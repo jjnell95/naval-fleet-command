@@ -16,6 +16,7 @@ const FlightDeck := preload("res://scripts/ui/world_carrier_deck.gd")
 const HullMarks := preload("res://scripts/ui/world_hull_marks.gd")
 const LightPoints := preload("res://scripts/ui/world_light_points.gd")
 const ORIGIN_WRAP_M := 65536.0
+const CAMERA_NEAR_M := 2.0
 const WAKE_SAMPLES := 26
 const WAKE_LIFE_S := 150.0
 const KELVIN_SPREAD := 0.18  # half-width growth per metre astern at cruise
@@ -201,7 +202,7 @@ func build() -> void:
 	camera.name = "Camera"
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = WorldCamera.FOV_DEG
-	camera.near = 2.0
+	camera.near = CAMERA_NEAR_M
 	camera.far = 420000.0
 	add_child(camera)
 	camera.current = true
@@ -902,7 +903,9 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 	var centre := root.position
 	if LightPoints.WATER_CONTACT.has(rec.model_id):
 		var wet: Vector3 = LightPoints.WATER_CONTACT[rec.model_id] * scale
-		var deck: Vector4 = LightPoints.FLIGHT_DECKS[rec.model_id]
+		# Civilian waterlines use the model origin. A flight deck
+		# can have an island that offsets its centre from the hull.
+		var deck: Vector4 = LightPoints.FLIGHT_DECKS.get(rec.model_id, Vector4.ZERO)
 		centre += root.basis * Vector3(deck.x, 0.0, deck.z)
 		centre += Basis(Vector3.UP, yaw).x * ((wet.x + wet.y) * 0.5)
 		beam = wet.z

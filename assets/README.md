@@ -18,6 +18,20 @@ Both Nimitz models, Ford, America, Mistral, Charles de Gaulle and Queen Elizabet
 
 After changing a hull, rebuild its model and portraits and reimport. Then run `godot --headless --script tools/art/bake_light_points.gd` to update the ship centreline, waterline contact, deck elevation and paint anchors. The tests in `tests/test_carrier_deck.gd` use actual ship and aircraft models.
 
+## Civilian vessels
+
+`tools/art/build_merchants.py` builds the original bulk carrier, period freighter, crude tanker and trawler. The models depict generic trades. They have no military bow numbers, flag or implied nationality. The merchant waterline is relative to the centre of the exported model. Each deck camera uses that same frame.
+
+```sh
+models="civ_merchant_bulk cw90_merchant civ_tanker_vlcc civ_fishing_trawler"
+python3 tools/art/build_models.py $models
+python3 tools/art/bake_hull_shade.py $models
+godot --headless --import --quit
+godot --headless --script tools/art/bake_light_points.gd
+godot --audio-driver Dummy --resolution 1600x900 --script tools/art/render_assets.gd -- --raw-dir=res://work/civil $models
+godot --headless --import --quit
+```
+
 ## Shipboard cameras and small decks
 
 The hull builders set three posts in the model's local metre coordinates. The bake converts these to the same frame as the light points and deck markings. `tools/art/build_working_decks.py` details the seven hospital, landing and support ships built in `build_models.py` and `build_lifeline_ships.py`. The bake records pad centres in `HELIPADS` and additional spots relative to that point in `LANDING_OFFSETS`. Keep the aircraft positions, painted circles and `DECK_LAMPS` together when changing a deck. The display assigns departures in roster order and visiting flights in ID order.
@@ -189,7 +203,7 @@ The script requires Python with numpy/trimesh/Pillow, Godot 4.7.2 and Xvfb. Set 
 engine. It imports before rendering and copies the Japanese F-35B and Iranian Kilo **after** their
 donor renders are refreshed. Preserve each plan texture's 384-pixel import limit. The render sidecar marks the revised models with `recognition_revision`. The Reference playtest opens each tagged model and checks framing in three-quarter, profile, plan and front views.
 
-The November revisions add the MH-60R and Tu-142 to the aircraft builder. The fishing trawler and Maud use dedicated hulls in `tools/art/build_models.py`. Each produces a GLB shared by Reference and the live view, plus a matching portrait, thumbnail, profile and plan.
+The November revisions add the MH-60R and Tu-142 to the aircraft builder. The trawler now uses the civilian builder above. Maud has a dedicated hull in `tools/art/build_models.py`. Each produces a GLB shared by Reference and the live view, plus a matching portrait, thumbnail, profile and plan.
 
 ## Blender-free pipeline (2027 theatre catalogue)
 

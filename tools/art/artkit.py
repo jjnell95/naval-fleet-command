@@ -61,6 +61,8 @@ PALETTE = {
     "hull_black": ((.03, .035, .04), .70, .0),
     "cutter_red": ((.60, .038, .024), .56, .01),
     "hull_red": ((.36, .09, .06), .62, .0),
+    "merchant_blue": ((.026, .095, .157), .65, .0),
+    "working_green": ((.048, .178, .127), .83, .0),
 }
 
 SMOOTH = 62.0  # degrees: round bodies shade smoothly, box corners stay hard

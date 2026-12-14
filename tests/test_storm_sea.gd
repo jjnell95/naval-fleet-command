@@ -12,7 +12,8 @@ func _build_scene() -> WorldScene:
 func test_waterline_and_wake_follow_ship_and_speed() -> void:
 	_check_waterline_and_wake("civ_fishing_trawler", true)
 	_check_waterline_and_wake("cw90_perry", true)
-	_check_waterline_and_wake("cw90_merchant", false)
+	_check_waterline_and_wake("cw90_merchant", true)
+	_check_waterline_and_wake("cw90_udaloy", false)
 
 
 func _check_waterline_and_wake(id: String, authored: bool) -> void:

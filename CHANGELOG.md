@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Civilian traffic, December 2026
+
+- The two freighters, tanker and fishing vessel have distinct original hulls, deck fittings and matching Reference illustrations. The tanker appears in the briefing with its new silhouette.
+- On a ship you control, choose On deck to look forward from the bridge, along the working deck or over the stern. Nearby rails, supports and winches stay in view.
+- The observer measures the wake at these ships' waterlines and keeps their names and camera posts private when sighted.
+
 ## Moving flight decks, December 2026
 
 - Contact shadows now follow the hull as it pitches and rolls. Watch the wheels settle on return and the shadow soften as an aircraft lifts away.

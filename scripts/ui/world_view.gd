@@ -799,6 +799,12 @@ func _update_camera(delta: float) -> void:
 	var shot := rig.frame_shot(delta, _origin_nm, subject, _frame_lookup)
 	_deck_controls(tether, shot)
 	_lift_controls(subject, shot, tether)
+	# The normal two-metre cut removes nearby stanchions and the
+	# bottom of a trawler's gantry when the eye is on the deck.
+	if _scene.dive.key.is_empty():
+		var near := 0.35 if _deck.ship != null else WorldScene.CAMERA_NEAR_M
+		if not is_equal_approx(_scene.camera.near, near):
+			_scene.camera.near = near
 	if shot.is_empty():
 		SoundFx.clear_observer()
 		return

@@ -2401,6 +2401,7 @@ func test_shipboard_eyes_are_authored_in_the_moving_model_frame() -> void:
 			var eye := root.transform * (posts[id][i][0] as Vector3)
 			var cam := view._scene.camera
 			assert_true(cam.position.distance_to(eye) < 0.001, id + " " + str(i) + " stays on the hull")
+			assert_true(cam.near < 0.5, "close handrails remain in view on " + id)
 			assert_true(cam.basis.is_finite() and is_finite(view._deck.bearing))
 		_free_view(f)
 
@@ -2434,6 +2435,7 @@ func test_shipboard_controls_round_trip_independently_of_orbit() -> void:
 	view._process(0.016)
 	assert_true(view._camera_select.visible and not view._posts.visible)
 	assert_eq(view._board_button.text, "On deck")
+	assert_near(view._scene.camera.near, WorldScene.CAMERA_NEAR_M, 0.001)
 	assert_eq(view.capture_camera_view(), orbit)
 	view.restore_camera_view(saved)
 	view._process(0.016)

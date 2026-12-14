@@ -55,7 +55,9 @@ In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to
 
 ![On deck aboard USS George Washington](docs/2026-12-14-aboard.png)
 
-The camera is available on both Arleigh Burke variants, both Ticonderoga entries, Zumwalt, Freedom, Independence, Wasp, Whidbey Island, Harpers Ferry, Ford, both Nimitz entries, Oliver Hazard Perry, Spruance, America, Queen Elizabeth, Charles de Gaulle, Mistral, Legend, Henry J. Kaiser, Supply, San Antonio, Mercy, Lewis B. Puller, Blue Ridge, Spearhead, John Lewis and Lewis and Clark.
+The camera is available on both Arleigh Burke variants, both Ticonderoga entries, Zumwalt, Freedom, Independence, Wasp, Whidbey Island, Harpers Ferry, Ford, both Nimitz entries, Oliver Hazard Perry, Spruance, America, Queen Elizabeth, Charles de Gaulle, Mistral, Legend, Henry J. Kaiser, Supply, San Antonio, Mercy, Lewis B. Puller, Blue Ridge, Spearhead, John Lewis and Lewis and Clark. The icebreakers, Atlantis and Pigeon have their own posts too.
+
+When you control a civilian vessel, you can also look out from the bridge, working deck or stern. The [modern bulk carrier](docs/2026-12-14-bulk-carrier.png) has five covered holds and four deck cranes. The period freighter carries containers alongside its derricks. Try the tanker for a view down the catwalk or the trawler to see the net drum and stern gantry.
 
 The eight large flight decks above show a sample of the assigned air wing, with an empty space when that aircraft is away. A [single helicopter pad](docs/2026-12-14-helicopter-pad.png) clears for a departure or arrival. Puller can show four aircraft on its working deck. San Antonio, Whidbey Island and Harpers Ferry have two marked spots each. Aircraft cast a soft shadow where they meet the deck. It fades as they lift off and stops at the ship's edge. Low lights mark deck edges after dark. These are views of the assigned aircraft. The number of visible spots does not change the ship's capacity.
 

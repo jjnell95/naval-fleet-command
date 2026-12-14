@@ -92,17 +92,17 @@
   {
     "id": "civ_fishing_trawler",
     "kind": "platform",
-    "triangles": 2844
+    "triangles": 10556
   },
   {
     "id": "civ_merchant_bulk",
     "kind": "platform",
-    "triangles": 7540
+    "triangles": 19504
   },
   {
     "id": "civ_tanker_vlcc",
     "kind": "platform",
-    "triangles": 3356
+    "triangles": 24816
   },
   {
     "id": "cw90_53_65",
@@ -237,7 +237,7 @@
   {
     "id": "cw90_merchant",
     "kind": "platform",
-    "triangles": 7312
+    "triangles": 19092
   },
   {
     "id": "cw90_mk45",
