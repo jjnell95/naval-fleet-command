@@ -173,7 +173,7 @@ func _in_scope(u: Unit) -> bool:
 		Scope.FLYING: return u.in_flight()
 		Scope.PARKED: return u.is_aircraft() and not u.in_flight()
 		Scope.SHORE: return u.spec.domain == "land"
-		Scope.RESCUE: return u.awaiting_rescue > 0 or u.rescue_ship != null or u.people_aboard > 0
+		Scope.RESCUE: return u.awaiting_evacuation > 0 or u.evacuation_party > 0 or u.awaiting_rescue > 0 or u.rescue_ship != null or u.people_aboard > 0
 	return true
 
 
@@ -209,6 +209,8 @@ func _process(delta: float) -> void:
 
 
 static func _state(u: Unit) -> String:
+	if u.awaiting_evacuation > 0:
+		return "%d WAIT" % u.awaiting_evacuation
 	if u.awaiting_rescue > 0:
 		return "%d WAIT" % u.awaiting_rescue
 	if not u.is_aircraft():

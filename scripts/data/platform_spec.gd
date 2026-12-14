@@ -81,6 +81,8 @@ extends Resource
 ## GAMEPLAY_ESTIMATE. Service crates aboard at mission start, independent of fuel
 ## and stores. A crate pays for faster ground handling on one subsequent arrival.
 @export var airlift_capacity := 0
+## Fictional boarding group for the evacuation game mode. No seating data.
+@export var evacuation_seats := 0
 ## People one rescue flight can bring back. Scenario balance, not seating data.
 @export var rescue_seats := 0
 @export var can_refuel := false

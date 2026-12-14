@@ -2,6 +2,27 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Passenger jets and flight reference, December 2026
+
+- Added the C-9A Nightingale and C-9B Skytrain II to the 1990 editor and the Air Force C-37A and Navy C-37B to the modern roster. All four have original models, service markings and moving landing gear.
+- F7 lists passenger groups, service crates and rescue seats on unarmed aircraft. Search by flight and era, for example `evacuate 1990`. Empty sensor headings are hidden.
+
+## Evacuation flights, December 2026
+
+- Choose **F3 → Airlift → Evacuate to** to send passengers between friendly airfields. Eight transports can take a group. The board shows waiting, booked and evacuated counts.
+- Build evacuation tasks in the editor. A diversion can still take people to safety. Turning back puts the group back in the queue.
+- Automatic cargo and evacuation flights no longer count as player orders. The computer keeps seats free until everyone on its evacuation route has a flight.
+
+## Paused observer, December 2026
+
+- The observer now keeps a still frame while paused. Panning, zooming, changing the hook, changing light or weather, and stepping time all update the picture. The chart, labels and controls stay live.
+- Resuming play restores continuous rendering. Moving cameras and sinking ships keep updating even on pause.
+
+## Mission editor history, December 2026
+
+- Protect now shows all units whose loss would immediately end the mission. Adding one keeps named and conditional rules separate. Removing a unit clears its name from the relevant loss lists.
+- Undo and Redo cover protection, mission name, briefing, statement, chart width, victory mode and the first task on an empty list. A rejected patrol leg or a delete with no selection keeps the redo history.
+
 ## Watching the flight line, December 2026
 
 - Choose Aircraft at a friendly airfield or aboard a ship with a landing area to see the next flight at close range. The chart selection stays with the ship or base. Saving a game also saves this post and its zoom.

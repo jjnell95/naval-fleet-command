@@ -3366,6 +3366,8 @@ func _draw_uncertainty(sp: Vector2, t: Track, col: Color) -> void:
 ## Put short rescue reports beside the number on a classic chart. A
 ## names-only chart gets them beside the callsign. Both switches still work.
 static func rescue_annotation(u: Unit) -> String:
+	if u.awaiting_evacuation > 0:
+		return " · %d TO EVACUATE" % u.awaiting_evacuation
 	if u.awaiting_rescue > 0:
 		return " · %d WAITING" % u.awaiting_rescue
 	if u.people_aboard > 0:

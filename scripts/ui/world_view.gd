@@ -65,6 +65,7 @@ var sun_offset_s := 0.0
 
 var quality := ObserverQuality.new()
 var _container: SubViewportContainer
+var _pause_frames := preload("res://scripts/ui/world_pause.gd").new()
 var _viewport: SubViewport
 var _scene: WorldScene
 var _hud: Control
@@ -407,6 +408,7 @@ func _unit_at(pos: Vector2) -> Unit:
 
 ## A new scenario: forget wakes, smoke, sinking hulls and the camera's memory of the last one.
 func reset_presentation() -> void:
+	_pause_frames.clear()
 	SoundFx.clear_observer()
 	_followed_aircraft = null
 	if _scene != null:
@@ -484,6 +486,7 @@ func _apply_quality(live: bool) -> void:
 
 
 func _sync_visibility() -> void:
+	_pause_frames.clear()
 	var live := _live()
 	if live and _viewport == null:
 		_build_observer()
@@ -550,6 +553,7 @@ func _process(delta: float) -> void:
 	var threat_revision := simulation.threat_manager.revision if simulation.threat_manager != null else -1
 	var datalink := reference != null and reference.datalink_connected()
 	if SimClock.sim_time != _entries_time or reference != _entries_reference or weapon_revision != _entries_weapon_revision or threat_revision != _entries_threat_revision or datalink != _entries_datalink or focus_changed or hooked_anew or action_serial != _entries_action_serial or Debug.enabled:
+		_pause_frames.clear()
 		_entries_time = SimClock.sim_time
 		_entries_reference = reference
 		_entries_weapon_revision = weapon_revision
@@ -612,6 +616,7 @@ func _process(delta: float) -> void:
 		_rain_material.set_shader_parameter("crosswind", _scene.effects.wind.dot(_scene.camera.global_basis.x))
 		_rain_material.set_shader_parameter("daylight", _scene.daylight)
 		_rain_material.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	_pause_frames.update(_viewport, _scene)
 	Debug.time_add("world", Time.get_ticks_usec() - t0)
 
 
