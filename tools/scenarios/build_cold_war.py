@@ -412,6 +412,16 @@ def catalogue():
              role="Air Force long-distance airlift",
              recognition_note="A long narrow cabin hangs below a swept wing with four slim engines. A high T-tail clears the rear ramp.",
              service_note="Carry four crates between air stations. This transport needs a runway.")
+    aircraft("c9a", "C-9A Nightingale", "C-9A", "USA", "transport aircraft", [], {}, 425,
+             **runway, length_m=36.4, cruise_speed_kn=355., endurance_s=16000., evacuation_seats=18,
+             role="Air Force medical airlift",
+             recognition_note="A long white cabin ends in a T-tail above two slim engines. The upper cabin carries Air Force lettering.",
+             service_note="Choose Airlift and Evacuate to in F3. This medical transport moves one group between airfields.")
+    aircraft("c9b", "C-9B Skytrain II", "C-9B", "USA", "transport aircraft", [], {}, 425,
+             **runway, length_m=36.4, cruise_speed_kn=355., endurance_s=16000., evacuation_seats=20,
+             airlift_capacity=2, role="Navy passenger and cargo transport",
+             recognition_note="A low swept wing and T-tail frame a long white cabin with a large forward door and Navy lettering.",
+             service_note="Choose a passenger group or two service crates in F3. This Navy transport needs a runway.")
     aircraft("kc10a", "KC-10A Extender", "KC-10A", "USA", "tanker", [], {}, 475,
              **runway, length_m=55., cruise_speed_kn=380., endurance_s=26800., tanker_offload_s=12600.,
              role="Air Force tanker support",

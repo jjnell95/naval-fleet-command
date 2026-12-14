@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Passenger jets and flight reference, December 2026
+
+- Added the C-9A Nightingale and C-9B Skytrain II to the 1990 editor and the Air Force C-37A and Navy C-37B to the modern roster. All four have original models, service markings and moving landing gear.
+- F7 lists passenger groups, service crates and rescue seats on unarmed aircraft. Search by flight and era, for example `evacuate 1990`. Empty sensor headings are hidden.
+
 ## Evacuation flights, December 2026
 
 - Choose **F3 → Airlift → Evacuate to** to send passengers between friendly airfields. Eight transports can take a group. The board shows waiting, booked and evacuated counts.

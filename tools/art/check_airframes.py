@@ -16,8 +16,12 @@ AIRCRAFT = {
 }
 
 
+# Twinjets supported by mounts on the sides of the cabin.
+AFT_ENGINES = {"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b"}
+
 # Number of tyres on the nose, then on each main assembly (sorted).
 WHEELS = {
+    **{sid: (2, 2, 2) for sid in AFT_ENGINES},
     "usaf_c5m": (4, 6, 6, 6, 6), "usaf_c17a": (2, 3, 3, 3, 3),
     "usaf_kc46a": (2, 4, 4), "usaf_kc135r": (2, 4, 4), "cw90_c141b": (2, 4, 4),
     "cw90_kc10a": (2, 2, 4, 4), "usn_transport_c2a": (2, 1, 1),
@@ -79,6 +83,21 @@ def inspect(model, wing_count, tail_count):
         yield "tail engine misses the fin"
 
 
+def inspect_fuselage_mounts(model):
+    mounts = model.named("fuselage mount")
+    pods = model.named("fan cowling")
+    if len(mounts) != 2 or len(pods) != 2:
+        yield "expected two engine pods on the aft cabin"
+    for i, part in enumerate(mounts, 1):
+        if not any(touches(part, cabin) for cabin in model.named("cabin")):
+            yield f"mount {i} misses the cabin"
+        if sum(touches(part, pod) for pod in pods) != 1:
+            yield f"mount {i} must support one pod"
+    for i, pod in enumerate(pods, 1):
+        if sum(touches(part, pod) for part in mounts) != 1:
+            yield f"pod {i} needs its own mount"
+
+
 def inspect_gear(model, wanted):
     tyres = model.named("tyre")
     fixed = [p for p in model.parts if p.pivot is None]
@@ -121,12 +140,14 @@ def main():
         BUILDERS[key](model, specs[key])
         if key in AIRCRAFT:
             problems.extend(f"{key}: {item}" for item in inspect(model, *AIRCRAFT[key]))
+        if key in AFT_ENGINES:
+            problems.extend(f"{key}: {item}" for item in inspect_fuselage_mounts(model))
         if key in WHEELS:
             problems.extend(f"{key}: {item}" for item in inspect_gear(model, WHEELS[key]))
         problems.extend(f"{key}: {item}" for item in inspect_lettering(model))
     if problems:
         raise SystemExit("\n".join(problems))
-    print(f"Checked {sum(map(sum, AIRCRAFT.values()))} engines, "
+    print(f"Checked {sum(map(sum, AIRCRAFT.values())) + 2*len(AFT_ENGINES)} engines, "
           f"{sum(map(sum, WHEELS.values()))} wheels on {len(WHEELS)} airframes.")
 
 

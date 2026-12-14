@@ -290,9 +290,19 @@ func test_only_flights_after_a_task_opens_count_toward_its_target() -> void:
 
 func test_every_evacuation_transport_can_fly_with_an_empty_hold() -> void:
 	var seats := {"usaf_c5m": 40, "usaf_c17a": 32, "usaf_c130j30": 18, "usaf_lc130h": 12,
-			"usn_c40a": 20, "uscg_c27j": 12, "cw90_c130h": 18, "cw90_c141b": 22}
+			"usn_c40a": 20, "uscg_c27j": 12, "cw90_c130h": 18, "cw90_c141b": 22,
+			"cw90_c9a": 18, "cw90_c9b": 20, "usaf_c37a": 6, "usn_c37b": 6}
 	for id: String in seats:
-		_start(_doc(seats[id] + 1, id))
+		var sc := _doc(seats[id] + 1, id)
+		if id.begins_with("cw90_"):
+			for field in sc.units:
+				field.platform = "cw90_airfield"
+			sc.units[0].air_wing.pop_back()
+		assert_eq(ScenarioWorkshop.validate(sc), "", id)
+		_start(sc)
+		if id in ["cw90_c9a", "usaf_c37a", "usn_c37b"]:
+			assert_eq(plane.airlift_cargo, 0)
+			assert_true(not sim.unit_manager.issue_order(origin, Order.airlift(id, dest)), id)
 		plane.airlift_cargo = 0
 		assert_true(_order(), id)
 		assert_eq(Airlift.waiting(origin), 1, id)

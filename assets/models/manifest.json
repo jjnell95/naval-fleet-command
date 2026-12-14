@@ -170,6 +170,16 @@
     "triangles": 20148
   },
   {
+    "id": "cw90_c9a",
+    "kind": "platform",
+    "triangles": 20494
+  },
+  {
+    "id": "cw90_c9b",
+    "kind": "platform",
+    "triangles": 19822
+  },
+  {
     "id": "cw90_ch46d",
     "kind": "platform",
     "triangles": 15452
@@ -1405,6 +1415,11 @@
     "triangles": 18744
   },
   {
+    "id": "usaf_c37a",
+    "kind": "platform",
+    "triangles": 14162
+  },
+  {
     "id": "usaf_c5m",
     "kind": "platform",
     "triangles": 23508
@@ -1513,6 +1528,11 @@
     "id": "usn_aew_e2d",
     "kind": "platform",
     "triangles": 4924
+  },
+  {
+    "id": "usn_c37b",
+    "kind": "platform",
+    "triangles": 13346
   },
   {
     "id": "usn_c40a",

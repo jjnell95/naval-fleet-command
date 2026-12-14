@@ -85,7 +85,8 @@ func test_parked_aircraft_fit_the_painted_stands_in_both_periods() -> void:
 func test_the_last_launch_frame_and_first_flying_frame_match() -> void:
 	var scene := _scene()
 	var deck := scene._flight_deck
-	for id: String in ["usaf_c5m", "usaf_c17a", "usaf_hh60w", "usmc_mv22b", "cw90_c141b", "cw90_hh3f"]:
+	for id: String in ["usaf_c5m", "usaf_c17a", "usaf_hh60w", "usmc_mv22b", "cw90_c141b", "cw90_hh3f",
+			"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b"]:
 		var field := _base(Field.PERIOD if id.begins_with("cw90") else Field.MODERN)
 		var a := _assign(field, id)
 		a.flight_state = Unit.FlightState.LAUNCHING
