@@ -16,9 +16,10 @@ const COMMANDS := [
 	]],
 	["CHART", [
 		["Shift+F", "Find friendly unit by name, class or #number"],
-		["Left-click", "Hook or drag a box · Shift adds · Ctrl lists overlaps"],
+		["Left-click", "Hook or drag a box · Shift adds · Ctrl-click lists overlaps"],
 		["Right-click", "Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept"],
 		["Shift+right-click", "Contact menu: weapons, salvos, investigate, cancel fire"],
+		["Alt-click", "Choose a ship from a group or pick an overlapping symbol"],
 		["Right-drag, arrows", "Pan"],
 		["Wheel, + / -", "Zoom · Ctrl-drag to zoom into a box"],
 		["Home / C / F", "Fit force / centre / follow"],

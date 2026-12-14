@@ -2,12 +2,13 @@ extends "res://tests/command_case.gd"
 ## Route mouse gestures through the real viewport, including release outside the chart.
 
 
-func _button(main: Main, at: Vector2, button: MouseButton, down: bool, ctrl := false, shift := false) -> void:
+func _button(main: Main, at: Vector2, button: MouseButton, down: bool, ctrl := false, shift := false, alt := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.position = at
 	event.global_position = at
 	event.button_index = button
 	event.pressed = down
+	event.alt_pressed = alt
 	event.ctrl_pressed = ctrl
 	event.shift_pressed = shift
 	main.get_viewport().push_input(event)
@@ -244,3 +245,72 @@ func test_reverse_drags_and_the_readout_stay_within_the_chart() -> void:
 		assert_true(panel.encloses(ChartBox.plate(chart.size, box, 215.0)))
 		assert_true(panel.encloses(ChartBox.plate(chart.size, box, 410.0)))
 	chart.free()
+
+
+func test_alt_click_lists_individual_symbols_in_either_layout_without_moving_the_chart() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var own := m._own_units()
+	var lead := own[0]
+	var second := own[1]
+	m.ppn = 0.5
+	m.center_nm = lead.position
+	var at := m.world_to_screen(lead.position)
+	var seen: Array[Dictionary] = []
+	m.context_menu_requested.connect(func(_at: Vector2, info: Dictionary) -> void: seen.append(info))
+	for classic in [true, false]:
+		main.set_classic_keys(classic, false)
+		assert_true(KeyCommands.all_keys().has("Alt-click"))
+		for additive in [false, true]:
+			seen.clear()
+			m.select_units([lead])
+			var view := m.chart_view()
+			_button(main, at, MOUSE_BUTTON_LEFT, true, false, additive, true)
+			# Some window systems release the modifier before the mouse button.
+			_button(main, at, MOUSE_BUTTON_LEFT, false)
+			assert_eq(m.chart_view(), view, "the symbol picker must never zoom")
+			assert_eq(m.selected, [lead], "decide only after a row is chosen")
+			assert_eq(seen.size(), 1, "both layouts let the player choose from a dense stack")
+			if seen.size() == 1:
+				assert_eq(seen[0].kind, "symbol_stack")
+				assert_true(seen[0].symbols.has(lead) and seen[0].symbols.has(second))
+				assert_eq(seen[0].additive, additive)
+				assert_true(main._cds_menus.is_open() and m.menu_open)
+				main._cds_menus._root.hide()
+				assert_true(not m.menu_open)
+				m.choose_plotted_symbol(second, seen[0].additive)
+				assert_eq(m.selected, [lead, second] if additive else [second])
+	seen.clear()
+	main.set_classic_keys(false, false)
+	_button(main, at, MOUSE_BUTTON_LEFT, true, true, true)
+	_button(main, at, MOUSE_BUTTON_LEFT, false)
+	assert_true(seen.size() == 1 and seen[0].additive, "Ctrl+Shift-click also remembers Shift")
+	if main._cds_menus.is_open():
+		main._cds_menus._root.hide()
+	_close(main)
+
+
+func test_alt_drag_and_alt_click_do_not_disturb_chart_work() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var original := m.selected.duplicate()
+	var start := Vector2(400, 214)
+	var end := start + Vector2(88, 17)
+	var anchor := m.screen_to_world(start)
+	var seen: Array = []
+	m.context_menu_requested.connect(func(_at: Vector2, info: Dictionary) -> void: seen.append(info))
+	_button(main, start, MOUSE_BUTTON_LEFT, true, false, false, true)
+	_button(main, end, MOUSE_BUTTON_LEFT, false)
+	assert_true(m.screen_to_world(end).is_equal_approx(anchor), "Option drag pans even with no motion event")
+	assert_eq(m.selected, original)
+	var at := m.world_to_screen(m._own_units()[0].position)
+	_key(main, KEY_B, true)
+	_click(main, start)
+	_button(main, at, MOUSE_BUTTON_LEFT, true, false, false, true)
+	_button(main, at, MOUSE_BUTTON_LEFT, false)
+	assert_true(m.ruler.waiting_for_end())
+	assert_eq(m.selected, original)
+	assert_true(seen.is_empty(), "panning and measuring do not open a picker")
+	_close(main)

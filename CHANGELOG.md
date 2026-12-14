@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Choosing ships in a group, December 2026
+
+- **Alt-click** a fleet badge or overlapping symbols to choose an individual ship on either layout. The hover card and key guide give the same shortcut. Classic **Ctrl-click** keeps its zoom.
+- **Shift+Alt-click** adds or removes a ship even if you release Shift before the mouse button. The Normal **Ctrl-click** picker also remembers Shift.
+
 ## Chart ruler, December 2026
 
 - Press **Shift+B** or open **Chart → Measure distance and bearing**. Drag or click two points. The ruler stays fixed to the chart while you zoom or pan. The command strip keeps the reading visible when both points are off screen.

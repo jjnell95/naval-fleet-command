@@ -78,6 +78,7 @@ func run(scene_tree: SceneTree) -> void:
 	await _find_friendly(guide)
 	await _chart_click(guide.position)
 	checks["one click on the count selects the group"] = main.map.selected == first_groups[10].members
+	await _choose_member(guide, first_groups[10].members)
 	await _select_box(guide, first_groups[10].members)
 	main._toggle_fleet_operations()
 	var board := main._fleet_operations
@@ -123,6 +124,31 @@ func run(scene_tree: SceneTree) -> void:
 		if failure == "" and OS.get_cmdline_user_args().has("--timings"):
 			_measure_ticks()
 	_finish()
+
+
+func _choose_member(guide: Unit, members: Array) -> void:
+	var chart := main.map
+	var was_classic := main.classic_keys
+	main.set_classic_keys(true, false)
+	var view := chart.chart_view()
+	var point := chart.get_global_transform_with_canvas() * chart.world_to_screen(guide.position)
+	await _move(point)
+	var viewport := main.get_viewport()
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.alt_pressed = true
+		event.position = point
+		event.pressed = down
+		viewport.push_input(event, true)
+		await tree.process_frame
+	await _frames()
+	checks["Alt-click in Classic opens a choice without zooming"] = main._cds_menus.is_open() and chart.chart_view() == view and chart.selected == members
+	if main._cds_menus.is_open():
+		await _shot("scale-choice")
+		await _choose_action({"kind": "choose_symbol", "symbol": members[-1]})
+		checks["an individual ship is reachable from a count"] = chart.selected == [members[-1]] and not chart.menu_open
+	main.set_classic_keys(was_classic, false)
 
 
 func _select_box(guide: Unit, members: Array) -> void:

@@ -108,7 +108,8 @@ These are the default controls. Press **H** to see the bindings for the layout i
 |---|---|
 | Left-click | Hook a platform or contact. Shift-click adds a friendly platform to the group |
 | Left-drag | Box-select friendly platforms and preview the count. Shift adds to your group. Esc cancels |
-| Ctrl-click | Choose from a list of overlapping symbols |
+| Alt-click | Choose one symbol or one ship in a group. Hold Shift to change an existing selection |
+| Ctrl-click | List nearby symbols in Normal, zoom in at the pointer in Classic |
 | Ctrl-drag | Zoom into a rectangle on either keyboard layout |
 | Shift+B | Measure between points. Drag or click twice. Esc or right-click puts the ruler away |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
@@ -317,7 +318,7 @@ Search by class, country, type or a historical ship name. Enter opens the matchi
 
 **Use U.S. ship names** starts on for new fleets. It draws from the history of each class, including retired ships. Extra hulls use a class name and an exercise number. Clear the box to use BLUE 01, BLUE 02 and so on. The choice leaves the seed, stations and aircraft counts alone. Select a U.S. ship on the chart and open **Names** next to its callsign to choose another available name. Ships reserved for later arrivals count as taken. You can always type a custom callsign.
 
-When one side has more than 48 surface ships the builder divides them into independent groups of up to ten. The chart expands to include the outer stations. On a crowded chart, a stack marked **×10** stands for ten nearby ships. Click the stack to select its group, Shift-click to add or remove a group, double-click to zoom in, or Ctrl-click to pick an individual ship. **Fleet Operations** (**J**) lists each group and independent boat. The chart shows ships individually again when you zoom in or a group spreads out.
+When one side has more than 48 surface ships the builder divides them into independent groups of up to ten. The chart expands to include the outer stations. On a crowded chart, a stack marked **×10** stands for ten nearby ships. Click the stack to select its group, Shift-click to add or remove a group, double-click to zoom in, or Alt-click to pick an individual ship on either keyboard layout. **Fleet Operations** (**J**) lists each group and independent boat. The chart shows ships individually again when you zoom in or a group spreads out.
 
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
 

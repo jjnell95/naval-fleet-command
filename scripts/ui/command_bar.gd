@@ -24,7 +24,7 @@ const ICON_THRESHOLD := 1200.0
 
 const KEYS := [
 	["missions", "Mission", "Operations desk [M]"],
-	["chart_menu", "Chart ▾", "Click overlapping symbols to choose one. See H for zoom controls."],
+	["chart_menu", "Chart ▾", "Alt-click to pick from a group or overlapping symbols. See H for zoom controls."],
 	["orders_menu", "Orders ▾", "Route, patrol, return to station and platform settings. Status boards [A]"],
 	["sailing", "Sail", "Sailing Orders [O] · Ship routes, arrival times and mission stations"],
 	["weapon_control", "Attack", "Weapon, salvo and target-quality control [Shift+E]"],

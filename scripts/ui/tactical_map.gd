@@ -19,7 +19,8 @@ extends Control
 ## aircraft) orders it there at once (Shift appends a leg); on anything else it asks the shell for
 ## a menu (context_menu_requested), hooking the track or own unit under the cursor first. Ctrl/Cmd
 ## + right-click on a track engages it under the default layout. Classic Ctrl+click zooms
-## on a point. In Plot Move, right-click cancels the move.
+## on a point. Alt-click chooses individual symbols on both layouts. In Plot Move, right-click
+## cancels the move.
 
 signal selection_changed(units: Array)
 signal track_selected(track: Track)
@@ -1441,10 +1442,17 @@ func _pan_to(at: Vector2) -> void:
 func _finish_pan(e: InputEventMouseButton) -> void:
 	var clicked := not _drag_moved and _chart_accepts_point(e.position)
 	var zoom_out := _classic_click
+	var additive := _shift_at_press or e.shift_pressed
 	if _drag_moved:
 		_pan_to(e.position)
 	_end_drag()
-	if clicked and e.button_index == MOUSE_BUTTON_RIGHT:
+	if not clicked:
+		return
+	# An undecided left pan began with Alt/Option. Leave every plotting tool
+	# alone, even when its first point is on a symbol.
+	if e.button_index == MOUSE_BUTTON_LEFT and interaction_mode == InteractionMode.SELECT:
+		_click_select(e.position, additive, true)
+	elif e.button_index == MOUSE_BUTTON_RIGHT:
 		if zoom_out:
 			_zoom_at(e.position, 0.5)
 		else:
@@ -1666,7 +1674,7 @@ func _track_at(screen_pos: Vector2) -> Track:
 	return best
 
 
-## Plain clicks offer comparably close symbols. Ctrl-click offers everything under
+## Plain clicks offer comparably close symbols. Alt-click offers everything under
 ## the pointer, using the same reported positions and chart filters in either case.
 func _symbols_at_click(screen_pos: Vector2, full_radius := false) -> Array:
 	var distances := {}
@@ -1778,6 +1786,7 @@ func _finish_zoom_or_pick(e: InputEventMouseButton) -> void:
 	var box := ChartBox.visible_box(self, Rect2(_drag_start, e.position - _drag_start))
 	var moved := _drag_moved
 	var zoom_in := _classic_click
+	var additive := _shift_at_press or e.shift_pressed
 	_end_drag()
 	if moved:
 		if minf(box.size.x, box.size.y) <= DRAG_THRESHOLD_PX:
@@ -1794,7 +1803,7 @@ func _finish_zoom_or_pick(e: InputEventMouseButton) -> void:
 		if zoom_in:
 			_zoom_at(e.position, 2.0)
 		else:
-			_click_select(e.position, e.shift_pressed, true)
+			_click_select(e.position, additive, true)
 
 
 ## Mid-leg handles appear on a single selected route. Patrol handles belong
@@ -1960,7 +1969,7 @@ func _click_select(screen_pos: Vector2, additive: bool, full_radius := false) ->
 			if not nearby.has(member):
 				nearby.append(member)
 		if full_radius and nearby.is_empty():
-			return true  # A Ctrl-click in empty water keeps the hook.
+			return true  # Asking for a list in empty water keeps the hook.
 		if nearby.size() > 1:
 			context_menu_requested.emit(screen_pos, {"kind": "symbol_stack", "symbols": nearby, "additive": additive})
 			return false
@@ -4273,7 +4282,7 @@ func _draw_hover_card() -> void:
 	var group := _group_at(_mouse)
 	if not group.is_empty():
 		_draw_card(PackedStringArray(["%s  ·  %d ships" % [group[0].callsign, group.size()],
-			"Click to select group · Double-click to zoom", "Ctrl-click to choose an individual ship"]), COL_FRIENDLY)
+			"Click to select group · Double-click to zoom", "Alt-click to choose an individual ship"]), COL_FRIENDLY)
 		return
 	var symbol := _symbol_at(_mouse)
 	if symbol is Unit:
@@ -4337,7 +4346,7 @@ func track_hover_lines(t: Track) -> PackedStringArray:
 func _append_stack_hint(lines: PackedStringArray) -> void:
 	var count := _symbols_at_click(_mouse, true).size()
 	if count > 1:
-		lines.append("%d symbols here  ·  Ctrl-click to choose" % count)
+		lines.append("%d symbols here  ·  Alt-click to choose" % count)
 
 
 ## The hover card's last line says what a right-click on this contact will do now.
