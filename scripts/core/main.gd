@@ -1835,6 +1835,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "camera_flyby", "label": "Fly-by camera", "description": "Hold a point ahead of the hooked platform and let it pass.", "shortcut": "F11", "enabled": true},
 		{"id": "camera_action", "label": "Action camera", "description": "Cut to launches, hits and deck events you can see, then back.", "shortcut": "F12", "enabled": true},
 		{"id": "camera_detached", "label": "Detached camera", "description": "Stop the camera where it is and watch the platform move away.", "shortcut": "F8", "enabled": true},
+		{"id": "find_friendly", "label": "Find friendly unit", "description": "Search the task group by callsign, class or chart number.", "shortcut": "Shift+F", "enabled": true},
 		{"id": "status_boards", "label": "Status boards", "description": "Orders, task group, track file, comms and assessment boards over the chart.", "shortcut": "A", "enabled": true, "state": "open" if status_boards.visible else "closed"},
 		{"id": "battle_assessment", "label": "Battle assessment", "description": "Mission effectiveness so far, losses on both sides and each task's state.", "shortcut": "", "enabled": true},
 		{"id": "plot_move", "label": "Plot route", "description": "Arm a left-click route; Shift chains waypoints. Right-click water moves the hooked platform at once.", "shortcut": "W", "enabled": movable, "state": "armed" if map.interaction_mode == TacticalMap.InteractionMode.MOVE else "off", "reason": "Hook a deployed mobile platform first."},
@@ -2007,6 +2008,11 @@ func _run_palette_action(id: String) -> void:
 			_world_view.set_camera_mode(WorldView.CAM_ACTION)
 		"camera_detached":
 			_world_view.set_camera_mode(WorldView.CAM_DETACHED)
+		"find_friendly":
+			if _world_full:
+				_toggle_world_full()
+			status_boards.open_board(StatusBoards.BOARD_TASK_GROUP)
+			unit_panel.find_unit()
 		"status_boards":
 			_toggle_boards()
 		"battle_assessment":
@@ -2338,6 +2344,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				map.toggle_layer("tags")
 			KEY_N:
 				_cycle_priority_track(-1)
+			KEY_F:
+				_run_palette_action("find_friendly")
 			KEY_F4:
 				_run_palette_action("toggle_coverage")
 			_:
