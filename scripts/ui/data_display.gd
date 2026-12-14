@@ -248,6 +248,10 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 		var fuel := int(round(u.fuel_fraction() * 100.0))
 		rows.append(_kv("%FUEL", str(fuel), ALERT if fuel <= 20 else VALUE))
 	rows.append(_kv("ORDERS", orders_text(u, weapon_manager, group_attacks)))
+	if u.awaiting_rescue > 0 or u.people_rescued > 0:
+		rows.append(_kv("RESCUE", "%d waiting · %d landed safely" % [u.awaiting_rescue, u.people_rescued]))
+	if u.people_aboard > 0:
+		rows.append(_kv("ABOARD", RescueFlight.passengers(u.people_aboard)))
 	if u.comms_enabled and u.is_submarine():
 		rows.append(_kv("COMMS", SubmarineComms.status(u, SimClock.sim_time)))
 		rows.append_array(comms_rows(u))
@@ -450,6 +454,12 @@ static func orders_text(u: Unit, weapon_manager: WeaponManager = null, group_att
 				return "Reserve preparation"
 		if u.returning:
 			return "Return to base" if u.recovery_base == null else "Return to %s" % u.recovery_base.callsign
+		if u.rescue_ship != null:
+			if u.rescue_slot > 0:
+				return "Waiting for pickup at %s" % u.rescue_ship.callsign
+			if u.rescue_elapsed_s > 0:
+				return "Pickup · %d s left" % ceili(RescueFlight.transfer_time(u.rescue_party) - u.rescue_elapsed_s)
+			return "Rescue %s from %s" % [RescueFlight.passengers(u.rescue_party), u.rescue_ship.callsign]
 		if u.tanking_on != null:
 			return "Tanking on %s" % u.tanking_on.callsign
 		if u.patrol_active:
@@ -796,7 +806,7 @@ static func _append_span(line: Array, text: String, key: String) -> void:
 static func summary_rows(rows: Array) -> Array:
 	if rows.is_empty(): return []
 	var result: Array = [rows[0]]
-	var priority := ["STATUS: ", "DEFENCE: ", "COMMS: ", "PENDING: ", "CONFIRMED: ", "LAST REPORT: ", "RECEIPT: ", "ORDERS: ", "IDENTITY: ", "PLOT: ", "POSITION: ", "%DAMAGE: ", "REPAIRS: "]
+	var priority := ["STATUS: ", "DEFENCE: ", "COMMS: ", "PENDING: ", "CONFIRMED: ", "LAST REPORT: ", "RECEIPT: ", "ORDERS: ", "RESCUE: ", "ABOARD: ", "IDENTITY: ", "PLOT: ", "POSITION: ", "%DAMAGE: ", "REPAIRS: "]
 	for label: String in priority:
 		for index in range(1, rows.size()):
 			if rows[index].size() > 0 and str(rows[index][0][0]) == label:

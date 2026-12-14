@@ -281,7 +281,7 @@ static func structural_problem(sc: Dictionary) -> String:
 			return "Every unit must be an object"
 		if unit.has("follow_route") and typeof(unit["follow_route"]) != TYPE_BOOL:
 			return "Unit follow_route must be true or false"
-		for key: String in ["callsign", "platform", "faction", "home", "formation_leader", "defence_policy", "ai_plan", "ai_role", "airlift_to"]:
+		for key: String in ["callsign", "platform", "faction", "home", "formation_leader", "defence_policy", "ai_plan", "ai_role", "airlift_to", "rescue_from"]:
 			if unit.has(key) and typeof(unit[key]) != TYPE_STRING:
 				return "Unit %s must be text" % key
 		for key: String in ["heading_deg", "speed_kn", "depth_m", "editor_arrival_s", "decoys", "torpedo_decoys"]:
@@ -419,7 +419,7 @@ static func rename_unit(sc: Dictionary, unit: Dictionary, new_name: String) -> S
 			if plane != null and det.get("callsign", "") == "%s %s" % [old, plane.short_name]:
 				det.callsign = "%s %s" % [new_name, plane.short_name]
 	for member: Dictionary in units:
-		for key: String in ["home", "formation_leader", "airlift_to"]:
+		for key: String in ["home", "formation_leader", "airlift_to", "rescue_from"]:
 			if member.get(key) == old:
 				member[key] = new_name
 	var objectives: Dictionary = sc.get("objectives", {})
@@ -609,6 +609,12 @@ static func validate(sc: Dictionary) -> String:
 				embarked += 1
 		if embarked > spec.aircraft_capacity:
 			return "%s air wing exceeds %d aircraft" % [u["callsign"], spec.aircraft_capacity]
+		var source := str(u.get("rescue_from", ""))
+		if source != "":
+			if not names.has(source) or source == u["callsign"] or names[source].get("faction", "BLUE") != u.get("faction", "BLUE"):
+				return "%s needs a different friendly rescue ship" % u["callsign"]
+			if spec.aircraft_capacity <= 0 or int(names[source].get("awaiting_rescue", 0)) <= 0:
+				return "%s needs a departure base and people awaiting rescue on %s" % [u["callsign"], source]
 		var delivery := str(u.get("airlift_to", ""))
 		if delivery != "":
 			if not names.has(delivery) or delivery == u["callsign"] or names[delivery].get("faction", "BLUE") != u.get("faction", "BLUE"):
@@ -679,6 +685,20 @@ static func validate(sc: Dictionary) -> String:
 ## Leave whole-faction tasks to the referee, since launches can add eligible units.
 static func _named_task_problem(task: Dictionary, names: Dictionary, events: Array) -> String:
 	var selected: Array = task.get("callsigns", [])
+	if task.type == "people_rescued":
+		var waiting := 0
+		for name in names:
+			var ship: Dictionary = names[name]
+			if selected.is_empty() and ship.get("faction", "") != task.get("faction", ""):
+				continue
+			if not selected.is_empty() and not selected.has(name):
+				continue
+			if selected.has(name) and DataDB.platform(str(ship.platform)).domain != "surface":
+				return "%s must be a surface ship to supply a rescue task" % name
+			waiting += int(ship.get("awaiting_rescue", 0))
+		if waiting < int(task.get("count", 1)):
+			return "Only %d people awaiting rescue in this group" % waiting
+		return ""
 	if task.type == "supplies_delivered":
 		for name in selected:
 			if DataDB.platform(str(names[name].platform)).aircraft_capacity <= 0:

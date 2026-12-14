@@ -22,10 +22,10 @@ static func own(units: Array[Unit], ppn: float) -> Dictionary:
 		visible[u] = true
 	var apart := {}
 	for u in units:
-		if u.spec.domain != "surface" or not u.in_formation():
+		if u.spec.domain != "surface" or not u.in_formation() or u.awaiting_rescue > 0:
 			continue
 		var guide := u.formation_leader
-		if not visible.has(guide) or guide.in_formation() or guide.faction != u.faction or guide.spec.domain != "surface":
+		if not visible.has(guide) or guide.awaiting_rescue > 0 or guide.in_formation() or guide.faction != u.faction or guide.spec.domain != "surface":
 			continue
 		if SubmarineComms.reported_position(u).distance_to(SubmarineComms.reported_position(guide)) * ppn > MAX_SPREAD_PX:
 			apart[guide] = true

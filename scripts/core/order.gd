@@ -7,7 +7,7 @@ extends RefCounted
 ## so members are only ever appended and none is removed. RETIRED_45 holds the number of an order
 ## for exercise equipment the game no longer has: nothing creates it and no unit acts on it, and it
 ## stays so that SET_REPAIR_PRIORITY and WITHDRAW_SUB_ORDER keep the numbers saved engagements hold.
-enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, RETIRED_45, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER, SET_AIR_INITIATIVE, SET_AUTO_ARRAY, PREPARE_AIRCRAFT, AIRLIFT }
+enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, RETIRED_45, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER, SET_AIR_INITIATIVE, SET_AUTO_ARRAY, PREPARE_AIRCRAFT, AIRLIFT, RESCUE }
 
 var type: Type = Type.STOP
 var target_pos := Vector2.ZERO
@@ -25,6 +25,7 @@ var aircraft_id := ""
 var aircraft_count := 1
 var sortie_role := "standard"
 var recovery_base: Unit
+var rescue_ship: Unit
 var emcon_silent := false
 var roe := 2
 var leader: Unit
@@ -402,6 +403,15 @@ static func launch_flight(first_aircraft: String, count: int) -> Order:
 	return o
 
 
+static func rescue(type_id: String, ship: Unit) -> Order:
+	var o := Order.new()
+	o.type = Type.RESCUE
+	o.execution_accepted = false
+	o.aircraft_id = type_id
+	o.rescue_ship = ship
+	return o
+
+
 static func airlift(type_id: String, destination: Unit) -> Order:
 	var o := Order.new()
 	o.type = Type.AIRLIFT
@@ -595,6 +605,8 @@ func describe() -> String:
 			return "SONAR PASSIVE"
 		Type.SET_ALTITUDE:
 			return "ALTITUDE %.0f m" % altitude_m
+		Type.RESCUE:
+			return "RESCUE %s FROM %s" % [aircraft_id, rescue_ship.callsign if rescue_ship != null else "SHIP"]
 		Type.AIRLIFT:
 			return "AIRLIFT %s TO %s" % [aircraft_id, recovery_base.callsign if recovery_base != null else "BASE"]
 		Type.PREPARE_AIRCRAFT:

@@ -186,11 +186,22 @@ Each transport starts with a fixed load.
 | ---: | --- |
 | 6 | C-5M |
 | 4 | C-17A |
-| 3 | C-130J-30, KC-130J, CH-53K |
-| 2 | C-40A, CMV-22B |
-| 1 | C-2A, HH-60W, MH-60T, MH-65E |
+| 3 | C-130J-30, KC-130J, HC-130J, CH-53K, MH-53E |
+| 2 | C-40A, CMV-22B, CV-22B, MV-22B |
+| 1 | C-2A, HH-60W, MH-60T, MH-65E, HC-144B |
 
 These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
+
+On [**Rescue**](docs/2026-12-14-rescue.png), select the ship that needs help. The board shows how many people still need a flight, how many have one on the way and how many have landed. Review the aircraft and round-trip estimate, then choose **Rescue** to send it. The aircraft follows the moving ship, waits clear if another pickup is in progress, then brings the group home. Check **Flight History** for the pickup and the safe landing.
+
+**Return & Land** cancels a pickup before boarding. After boarding you can divert to another compatible deck or field. Only a safe landing counts. Losing the ship after boarding does not undo the pickup. Losing the aircraft before touchdown earns no credit. Rescue flights can also fly after delivering their cargo.
+
+| People per flight in the game | Aircraft |
+| ---: | --- |
+| 2 | MH-65E |
+| 4 | MH-60T, HH-60W |
+| 6 | CV-22B, MV-22B, CMV-22B |
+| 8 | CH-53K, MH-53E |
 
 On **Rearm**, choose a role and a quantity. The rows marked **NEXT** show which ready aircraft will change. Check the completion time and how much stock goes into or comes back from the group. Rearming takes half a normal turnaround by default. A closed deck pauses the work.
 
@@ -269,6 +280,8 @@ Use **Build a Fleet / Edit Mission** to add **Ohio**, **Seawolf** and **Los Ange
 For a moving flight deck, try **Wasp** with its starting detachment of King Stallions and Ospreys. **Whidbey Island**, **Harpers Ferry**, **Independence** and **Zumwalt** have two open places each. **Freedom** has one. These six ships are unarmed in the game. The Zumwalt entry appears under training ships for flight deck exercises. Their visiting flight capacity is a gameplay estimate.
 
 Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
+
+To build a rescue, select a friendly surface ship and set **Awaiting rescue**. Assign a rescue aircraft at another friendly base. Add a **Rescue people at sea** task and set **People to rescue**. Count everyone on your side or choose the ship they leave. Each task counts people who land after it opens.
 
 The [**Legend** cutter](docs/2026-12-14-cutter.png) starts with an MH-65E and room for a second small helicopter. **Henry J. Kaiser** has one open spot and **Supply** has two. Use **On deck** on each to see arrivals.
 

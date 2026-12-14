@@ -280,6 +280,16 @@ func _ready() -> void:
 			_air_operations.record_flight(a, "Landing", base.callsign)
 			var report := "Landed at %s" if base.spec.flight_facility() == "airfield" else "Recovered aboard %s"
 			radio.flash(report % base.callsign, "info", a))
+	simulation.aviation_manager.people_picked_up.connect(func(a: Unit, ship: Unit, count: int) -> void:
+		if a.faction == simulation.player_faction:
+			var text := "%s aboard from %s" % [RescueFlight.passengers(count), ship.callsign]
+			_air_operations.record_flight(a, "Pickup", text)
+			radio.flash(text, "good", a))
+	simulation.aviation_manager.people_landed.connect(func(a: Unit, base: Unit, count: int) -> void:
+		if a.faction == simulation.player_faction:
+			var text := "%s landed safely at %s" % [RescueFlight.passengers(count), base.callsign]
+			_air_operations.record_flight(a, "Rescued", text)
+			radio.flash(text, "good", base))
 	simulation.aviation_manager.cargo_delivered.connect(func(a: Unit, base: Unit, crates: int) -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s received %s" % [base.callsign, Airlift.manifest(crates)]
@@ -1670,6 +1680,8 @@ func _issue_air_order(u: Unit, order: Order) -> void:
 			message = "Mission refused: " + message
 	elif order.type == Order.Type.CANCEL_AIR_MISSION:
 		message = "Mission %d cancelled: queued launches struck off, its aircraft returning." % order.mission_id if accepted else "That mission has already ended."
+	elif order.type == Order.Type.RESCUE:
+		message = order.receipt if order.receipt != "" else "This host cannot dispatch a rescue."
 	elif order.type == Order.Type.AIRLIFT:
 		message = order.receipt if order.receipt != "" else "This host cannot dispatch an airlift."
 	elif order.type == Order.Type.PREPARE_AIRCRAFT:

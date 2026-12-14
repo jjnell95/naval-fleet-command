@@ -298,6 +298,14 @@ func _refresh() -> void:
 			var water := Acoustics.column_summary(u)
 			if water != "":
 				lines.append(_kv("WATER", water))
+		if u.awaiting_rescue > 0 or u.people_rescued > 0:
+			lines.append(_kv("RESCUE", "%d waiting  ·  %d landed safely" % [u.awaiting_rescue, u.people_rescued]))
+		if u.rescue_ship != null:
+			var source := u.rescue_ship.callsign.replace("[", "[lb]")
+			if u.people_aboard > 0:
+				lines.append(_kv("ABOARD", "%s from %s" % [RescueFlight.passengers(u.people_aboard), source]))
+			else:
+				lines.append(_kv("PICKUP", "%s from %s" % [RescueFlight.passengers(u.rescue_party), source]))
 		if u.is_aircraft():
 			lines.append(_kv("ALT", "%.0f m   ordered %.0f · ceiling %.0f" % [u.altitude_m, u.ordered_altitude_m, u.spec.max_altitude_m]))
 			lines.append(_kv("FLIGHT", _flight_state_text(u)))

@@ -236,6 +236,12 @@ GODOT=/path/to/godot tools/web/build_web.sh
 
 The script writes only the data pack (`--export-pack`), which needs the Godot 4.7.2 binary and nothing else; it runs on the cloud container. Replacing the engine runtime itself is a full export and needs the 4.7.2 web export templates (the `web_*.zip` files and `version.txt` from the official `export_templates.tpz`) in `~/.local/share/godot/export_templates/4.7.2.stable/`. `export_presets.cfg` keeps the tests, tools, docs and the four smoke suites that only their flags load (`cold_war_smoke.gd`, `aviation_smoke.gd`, `fleet_workshop_smoke.gd`, `weapon_control_smoke.gd`) out of the pack, and a test checks that nothing a shipped script names or preloads is left out.
 
+## Rescue flights
+
+Set `awaiting_rescue` on the surface ship. A base's optional `rescue_from` is the ship callsign to offer first in F3 and to dispatch to when the computer commands that side. A `people_rescued` objective takes a whole `count` and either a `faction` or source ship `callsigns`. Score the landing once against the source ship even if the aircraft diverts. The editor checks that the people are there. The eight `rescue_seats` values are gameplay estimates.
+
+`RescueFlight.plan` shares ready aircraft and queue checks with `Airlift`. Only an accepted `Order.rescue` reserves passengers. The saved aircraft owns the reservation, its place at the ship and the party aboard. `tests/test_rescue_flight.gd` exercises recall, loss, concurrent arrivals, landing after a diversion and save continuation both during pickup and on the way home.
+
 ## Conventions that bite
 
 - **Order an action, do not perform it.** The presentation never sets a unit's fields; it issues an `Order`.

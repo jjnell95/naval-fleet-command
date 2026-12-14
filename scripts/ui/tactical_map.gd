@@ -3348,6 +3348,20 @@ func _draw_uncertainty(sp: Vector2, t: Track, col: Color) -> void:
 	draw_polyline(pts, Color(col, col.a * UNCERTAINTY_ALPHA), 1.0, true)
 
 
+## Put short rescue reports beside the number on a classic chart. A
+## names-only chart gets them beside the callsign. Both switches still work.
+static func rescue_annotation(u: Unit) -> String:
+	if u.awaiting_rescue > 0:
+		return " · %d WAITING" % u.awaiting_rescue
+	if u.people_aboard > 0:
+		return " · %d ABOARD" % u.people_aboard
+	if u.rescue_ship != null:
+		if u.rescue_slot > 0:
+			return " · QUEUED"
+		return " · PICKUP" if u.rescue_elapsed_s > 0.0 else " · RESCUE"
+	return ""
+
+
 func _draw_units() -> void:
 	for u: Unit in _wrecks:
 		var wreck: Dictionary = _wrecks[u]
@@ -3393,7 +3407,16 @@ func _draw_units() -> void:
 			MapSymbols.draw_brackets(self, sp, COL_SELECT, _bracket_box(extent))
 		_draw_casualty_ticks(u, sp, extent)
 		_draw_threat_marks(u, sp)
-		_queue_label("u:%d" % u.id, sp, extent, track_number_text(u), u.callsign + (" · LAST REPORT" if u.comms_enabled and not SubmarineComms.connected(u) else ""), 1.0, selected.has(u))
+		var label := u.callsign
+		var number := track_number_text(u)
+		if u.comms_enabled and not SubmarineComms.connected(u):
+			label += " · LAST REPORT"
+		elif u.awaiting_rescue > 0 or u.rescue_ship != null:
+			if show_track_numbers:
+				number += rescue_annotation(u)
+			else:
+				label += rescue_annotation(u)
+		_queue_label("u:%d" % u.id, sp, extent, number, label, 1.0, selected.has(u))
 
 
 ## A route as PIM legs: thin white lines from the symbol's edge through small white + waypoints.
