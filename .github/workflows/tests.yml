@@ -116,7 +116,7 @@ jobs:
       - name: Mission editing and submarine communications (720p, 125 percent)
         run: timeout 600 xvfb-run -a -s "-screen 0 1280x720x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fidelity_playtest.gd -- --seed=31 --ui-scale=125 --capture --output-dir=res://work/ci-fidelity
 
-      - name: Daylight horizon from the aircraft camera (1600 x 900)
+      - name: Daylight horizon and night hull contrast (1600 x 900)
         run: timeout 360 xvfb-run -a -s "-screen 0 1600x900x24" ~/godot/godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/ci-horizon
 
       - name: Operating state aircraft and submarine models (1280 x 720)

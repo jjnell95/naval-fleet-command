@@ -146,7 +146,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_c
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
-godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # measure the light across eye level and the outer ocean ring
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/air_mission_playtest.gd -- --output-dir=res://work/ci-air-1280   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_priorities_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-priorities-720   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/readout_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-readout
@@ -186,6 +186,8 @@ python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if
 ```
 
 `--check` is the test that `data/` is exactly what the builders write, and CI runs it first. Run it before committing any change under `data/` or `tools/scenarios/`. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
+
+After reimporting a ship or aircraft, run `godot --headless --script tools/art/bake_light_points.gd`. Include the resulting `scripts/ui/world_light_points.gd` in the change. The world view reads those positions directly. The test in `tests/test_world_finishes.gd` checks them against the model vertices.
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
 

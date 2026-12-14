@@ -90,7 +90,7 @@ void fragment() {
 	if (finish == PAINT || finish == BOTTOM) {
 		// Strakes and butts of the shell plating.
 		float plates = max(seam(v_local.y, 2.4, 0.035), seam(v_local.x, 7.2, 0.035)) * vertical;
-		base *= 1.0 - 0.13 * plates;
+		base *= 1.0 - 0.058 * plates;
 		// Grime and rust running down from scuppers and fittings.
 		float run = world_noise(vec2(side * 1.6, v_local.y * 0.085));
 		float run2 = world_noise(vec2((v_local.x - v_local.z) * 0.55 + 11.0, v_local.y * 0.03));
@@ -114,7 +114,7 @@ void fragment() {
 		float lines = max(seam(panel.x, 1.0, 0.012), seam(panel.y, 1.0, 0.014));
 		float resolved = 1.0 - smoothstep(0.12, 0.55, max(fwidth(panel.x), fwidth(panel.y)));
 		float repaint = (world_hash(floor(panel + 0.5)) - 0.5) * resolved;
-		base *= mix(1.22, 0.93, upper) * (1.0 + 0.06 * repaint - 0.095 * lines * resolved);
+		base *= mix(1.22, 0.93, upper) * (1.0 + 0.04 * repaint - 0.05 * lines * resolved);
 		base *= 1.0 - 0.13 * (1.0 - smoothstep(-0.48, -0.25, v_local.x / max(v_half_length * 2.0, 1.0))) * world_noise(v_local.xz * 1.4);
 		rough = clamp(rough + 0.10 * repaint, 0.0, 1.0);
 	} else if (finish == ANECHOIC && submarine_finish) {
@@ -126,7 +126,7 @@ void fragment() {
 		float joints = max(seam(tile.x, 1.0, 0.024), seam(tile.y, 1.0, 0.022));
 		float resolved = 1.0 - smoothstep(0.16, 0.6, max(fwidth(v_local.x / 0.94), fwidth(tile.y)));
 		float tile_value = (world_hash(floor(tile + 0.5)) - 0.5) * resolved;
-		base *= 1.0 + tile_value * 0.17 - joints * 0.22;
+		base *= 1.0 + tile_value * 0.13 - joints * 0.14;
 		rough = clamp(rough + 0.12 * tile_value + 0.08 * joints, 0.0, 1.0);
 	} else if (finish == MARKING) {
 		// Sample along the painted face. A deck projection on a vertical hospital hull
@@ -175,6 +175,11 @@ void fragment() {
 	float turned = dot(face, sunward) / max(length(sunward), 1e-4);
 	hemi *= 1.0 + SKY_AZIMUTH_CONTRAST * turned * world_sun_dir.w;
 	vec3 lit = base * hemi * world_ambient * (1.0 - 0.85 * metal);
+	// Preserve the curve of a hull in shadow. At dusk the sky still fills
+	// the deck, and a little cool bounce reaches the side away from the moon.
+	float fill = 1.0 - smoothstep(0.38, 0.98, world_daylight);
+	float sky_fill = clamp(0.74 + 0.39 * nw.y, 0.3, 1.0);
+	lit += base * vec3(0.14, 0.18, 0.245) * fill * sky_fill * (1.0 - 0.7 * metal);
 	// The sky mirrored at a grazing angle, by what a reflection off this face would see.
 	vec3 r = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
 	vec3 seen = mix(world_sea_color.rgb * 0.6, world_horizon_color.rgb, smoothstep(-0.12, 0.04, r.y));
@@ -202,6 +207,19 @@ void fragment() {
 		tint = mix(mix(vec3(1.0), coating, 0.57), vec3(0.82, 0.94, 1.0), grazing);
 	}
 	EMISSION = lit + seen * tint * strength * world_ambient * 1.25;
+	// Thin sky reflection where the surface turns away from the eye. Deck
+	// paint and windows keep a little colour after the direct sun is gone.
+	float rim = pow(1.0 - ndv, 3.0) * (0.27 + 0.73 * sky_fill);
+	EMISSION += vec3(0.055, 0.084, 0.113) * rim * (0.64 + 0.36 * fill);
+	if (finish == GLASS && at_sea > 0.5) {
+		// A few warm cabin windows among cool reflections. Work in model
+		// space so the same windows stay lit while the ship turns and rolls.
+		vec2 cabin = floor(vec2(side, v_local.y) / vec2(3.8, 2.7));
+		float dusk = 1.0 - smoothstep(0.32, 0.69, world_daylight);
+		float room = smoothstep(0.38, 0.82, world_hash(cabin));
+		vec3 inside = mix(vec3(0.038, 0.091, 0.128), vec3(0.69, 0.48, 0.25), room);
+		EMISSION += inside * dusk * smoothstep(0.0, 0.25, ndv);
+	}
 	if (underwater) {
 		// Light enters from above. At increasing depth the moving surface pattern
 		// dies away, while diffuse blue light still describes the sail and shoulders.
@@ -217,6 +235,10 @@ void fragment() {
 		EMISSION = base * water_light * (0.64 + upper_light * (0.62 + 0.95 * surface_light * caustic));
 		EMISSION += vec3(0.038, 0.105, 0.132) * (0.25 + dome * 0.75);
 		EMISSION += vec3(0.065, 0.17, 0.19) * (edge * (0.3 + 0.7 * upper_light) + smoothstep(0.1, 0.85, r.y) * upper_light);
-		EMISSION *= mix(0.66, 1.0, world_daylight);
+		// A soft reflected band describes the shoulders at depth. Broken
+		// moving light near the surface fades, leaving a cool silhouette.
+		float sheen = exp(-abs(r.y - 0.44) * 5.5) * dome;
+		EMISSION += vec3(0.065, 0.14, 0.16) * (sheen + 0.6 * surface_light * caustic * upper_light);
+		EMISSION *= mix(0.75, 1.0, world_daylight);
 	}
 }

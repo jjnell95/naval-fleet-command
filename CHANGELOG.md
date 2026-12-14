@@ -7,6 +7,8 @@ Most recent first. The earlier history is compressed to a line or two per milest
 - The coast, sky and water now meet in a common layer of haze from a ship or an aircraft. Distant lights fade without drawing bright rectangles.
 - Winds move the cloud layers and turn the rain across the camera. High-altitude views show broad changes in water color under the clouds. Breaking waves concentrate foam on the crests.
 - Stars have soft edges. Aircraft beacons keep their timing through pause, load and model reuse.
+- Lights follow the mast, deck corners, wingtips and tail of each model. Soft fill light and warm windows keep a ship visible at night. A faint reflection moves over a submerged boat as the camera turns.
+- Water close to the camera follows the swell more closely. Wide wakes keep a continuous band of broken foam across the crests.
 
 ## Pacific Lifeline campaign, December 2026
 

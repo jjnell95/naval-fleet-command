@@ -111,10 +111,13 @@ pass, a normal pass and a depth pass: `tools/art/compose_renders.py` (Pillow, nu
 plane so a hull is cut at the waterline sitting at 80% of the image height, adds the white outline on
 silhouettes, creases and depth steps, and downsamples every view with a premultiplied Lanczos filter.
 `tools/art/render_manifest.json` carries the per-model domain and waterline height from the build to
-the renderer. Regenerate everything with two commands, then let Godot import the new files:
+the renderer. Import changed meshes before rendering. Bake navigation lights from fixed vertices
+after the import so the first sight of a model in play needs no geometry scan.
 
 ```sh
 python3 tools/art/build_models.py                      # or a list of ids
+godot --headless --path . --import --quit
+godot --headless --path . --script tools/art/bake_light_points.gd
 xvfb-run -a -s "-screen 0 1600x900x24" godot --path . --script tools/art/render_assets.gd -- --all-new
 godot --headless --path . --import --quit
 ```

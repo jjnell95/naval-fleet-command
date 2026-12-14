@@ -9,6 +9,7 @@ extends Node3D
 ## can afford in the browser: shader sky, hand-lit sea, height-field land and pooled particles.
 
 const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
+const LightPoints := preload("res://scripts/ui/world_light_points.gd")
 const ORIGIN_WRAP_M := 65536.0
 const WAKE_SAMPLES := 26
 const WAKE_LIFE_S := 150.0
@@ -365,7 +366,7 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 		_sun.look_at_from_position(sun_dir * 1000.0, Vector3.ZERO, up)
 	_moon.light_energy = 0.18 * (1.0 - twilight)
 	var moon_dir := Vector3(-sun_dir.x, 0.65, -sun_dir.z).normalized()
-	_moon.look_at_from_position(moon_dir * 1000.0, Vector3.ZERO, Vector3.UP)
+	_moon.look_at_from_position(moon_dir * 1000.0, Vector3.ZERO, Vector3.UP if absf(moon_dir.y) < 0.999 else Vector3.FORWARD)
 	_env.ambient_light_color = Color(0.10, 0.11, 0.20).lerp(Color(0.44, 0.40, 0.60), twilight).lerp(Color(0.57, 0.64, 0.72), day)
 	_env.ambient_light_energy = 0.28 + 0.14 * twilight + 0.16 * day
 	_env.fog_light_color = pal[4]
@@ -703,7 +704,7 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 			root.add_child(disc)
 			root.set_meta("rotor_disc", disc)
 	if domain in ["surface", "air"] and not root.has_meta("lamps"):
-		root.set_meta("lamps", _lamps_for(root, bounds, domain))
+		root.set_meta("lamps", _lamps_for(root, rec["model_id"], domain))
 	# A pooled model can come back as a different flight. The unit key, not
 	# the allocation order, fixes the beacon phase on both sides of a reload.
 	if root.has_meta("beacon"):
@@ -711,25 +712,26 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 		beacon.material_override = _lamp_material("beacon", LAMP_ALL_ROUND, str(rec.key).hash() % BEACON_PHASES)
 
 
-## Navigation lights on a model's node, placed from its bounds (bow along +X, starboard +Z).
-func _lamps_for(root: Node3D, b: AABB, domain: String) -> Array:
-	var c := b.get_center()
+## Each light sits on a fixed point of the imported geometry. Deck width,
+## the mast and the wingtips can all be far off the center of the bounding box.
+func _lamps_for(root: Node3D, model_id: String, domain: String) -> Array:
+	var fixed: Array = LightPoints.ANCHORS.get(model_id, [])
+	if fixed.is_empty():
+		return []
 	var spots: Array = []
 	if domain == "surface":
-		# Arcs as the rules of the road give them: masthead over 225 degrees ahead, each sidelight from
-		# dead ahead to 22.5 degrees abaft its beam, the stern light over the 135 degrees astern.
 		spots = [
-			["white", Vector3(c.x + b.size.x * 0.1, b.end.y - b.size.y * 0.03, c.z), LAMP_MASTHEAD],
-			["red", Vector3(c.x + b.size.x * 0.12, b.position.y + b.size.y * 0.6, b.position.z + b.size.z * 0.06), LAMP_PORT],
-			["green", Vector3(c.x + b.size.x * 0.12, b.position.y + b.size.y * 0.6, b.end.z - b.size.z * 0.06), LAMP_STARBOARD],
-			["white", Vector3(b.position.x + b.size.x * 0.005, b.position.y + b.size.y * 0.42, c.z), LAMP_STERN],
+			["white", fixed[0], LAMP_MASTHEAD],
+			["red", fixed[1], LAMP_PORT],
+			["green", fixed[2], LAMP_STARBOARD],
+			["white", fixed[3], LAMP_STERN],
 		]
 	else:
 		spots = [
-			["red", Vector3(c.x - b.size.x * 0.06, c.y, b.position.z)],
-			["green", Vector3(c.x - b.size.x * 0.06, c.y, b.end.z)],
-			["white", Vector3(b.position.x, c.y, c.z)],
-			["beacon", Vector3(c.x, c.y + b.size.y * 0.3, c.z)],
+			["red", fixed[1]],
+			["green", fixed[2]],
+			["white", fixed[3]],
+			["beacon", fixed[0]],
 		]
 	var lamps: Array = []
 	for spot: Array in spots:
