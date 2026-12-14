@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Browser downloads, December 2026
+
+- The browser downloads code, models and recognition artwork in separate packs. Changes to the game can reuse cached artwork. The first download includes the same models and image quality. Saved engagements stay in the same local browser library.
+- A failed download now names the part that was interrupted. Choose **Try again** to reload it.
+
 ## Deep-sea craft, December 2026
 
 - Place R/V Atlantis and [Alvin](docs/2026-12-14-alvin.png) in a modern mission or a Pigeon-class tender and Mystic in 1990. Select a submersible to see its work lights underwater. Each tender adds three deck views.
