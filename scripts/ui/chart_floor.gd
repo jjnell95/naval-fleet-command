@@ -55,7 +55,11 @@ static func charted_box(sim: Simulation) -> Rect2:
 static func stated_charted_box(sim: Simulation) -> Rect2:
 	if Terrain.is_empty() or sim == null:
 		return Rect2()
-	var box = sim.scenario.get("map", {}).get("charted_nm", [])
+	return charted_bounds(sim.scenario)
+
+
+static func charted_bounds(sc: Dictionary) -> Rect2:
+	var box = sc.get("map", {}).get("charted_nm", [])
 	if typeof(box) != TYPE_ARRAY or box.size() != 4:
 		return Rect2()
 	return Rect2(float(box[0]), float(box[1]), float(box[2]) - float(box[0]), float(box[3]) - float(box[1]))
@@ -64,7 +68,11 @@ static func stated_charted_box(sim: Simulation) -> Rect2:
 ## Where the polygons own the coast: the charted box less the clip margin, inside which the raster
 ## keeps its own land because the polygons often stop short of the box. Empty when too small.
 func owned_rect() -> Rect2:
-	var owned := _charted.grow(-CLIP_MARGIN_NM)
+	return within_margin(_charted)
+
+
+static func within_margin(box: Rect2) -> Rect2:
+	var owned := box.grow(-CLIP_MARGIN_NM)
 	return owned if owned.size.x > 0.0 and owned.size.y > 0.0 else Rect2()
 
 
@@ -73,15 +81,17 @@ func _draw() -> void:
 		return
 	_material.set_shader_parameter("view_origin_nm", local_to_world(Vector2.ZERO))
 	_material.set_shader_parameter("nm_per_px", 1.0 / maxf(px_per_nm, 0.0001))
-	var world := Bathymetry.world_rect()
+	_material.set_shader_parameter("charted_uv", charted_uv(owned_rect(), Bathymetry.world_rect()))
+	draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
+
+
+static func charted_uv(owned: Rect2, world: Rect2) -> Vector4:
 	var box := Vector4(-10.0, -10.0, -9.0, -9.0)
-	var owned := owned_rect()
-	if owned.has_area() and world.size.x > 0.0:
+	if owned.has_area() and world.has_area():
 		var a := _to_uv(Vector2(owned.position.x, owned.end.y), world)
 		var b := _to_uv(Vector2(owned.end.x, owned.position.y), world)
 		box = Vector4(a.x, a.y, b.x, b.y)
-	_material.set_shader_parameter("charted_uv", box)
-	draw_rect(Rect2(Vector2.ZERO, size), Color.WHITE)
+	return box
 
 
 static func _to_uv(w: Vector2, world: Rect2) -> Vector2:

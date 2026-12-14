@@ -65,6 +65,7 @@ func _open() -> Main:
 	main._on_briefing_start()
 	SimClock.set_paused(true)
 	# Headless, nothing lays the screen out: give the chart the size a window would.
+	main.map.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	main.map.size = Vector2(1200, 600)
 	main.map.fit_to(main.map.center_nm, 60.0)
 	return main
@@ -164,6 +165,7 @@ func test_the_commander_lays_marks_fixed_range_circles_and_corridors_from_the_ch
 	map.annotations.clear()
 	var view := map.chart_view()
 	main._restore_presentation(saved)
+	map.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	map.size = Vector2(1200, 600)  # the restore lays the views out again
 	map.restore_chart_view(view)
 	assert_eq(map.annotations.items.size(), 3, "a load puts the marks back")

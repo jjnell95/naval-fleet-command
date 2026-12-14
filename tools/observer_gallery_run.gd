@@ -186,7 +186,7 @@ func _horizon() -> void:
 	_check_aircraft_frame(camera)
 
 
-func _visible_vertices() -> PackedVector3Array:
+func _visible_vertices(sweep_tail := false) -> PackedVector3Array:
 	var vertices := PackedVector3Array()
 	var model: Node3D = view._scene._records[view._focus_key].root
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -195,6 +195,21 @@ func _visible_vertices() -> PackedVector3Array:
 		for i in part.mesh.get_surface_count():
 			var points: PackedVector3Array = part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
 			vertices.append_array(part.global_transform * points)
+	if sweep_tail:
+		# A single still can miss the lower blade tip in an oblique view.
+		# Rotate the imported vertices about the actual pivot without
+		# changing the running model or consulting the baked outline.
+		const Pose := preload("res://scripts/ui/aircraft_pose.gd")
+		for hub: Node3D in model.get_meta("tail_rotors", []):
+			for part: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
+				if not part.is_visible_in_tree() or part.mesh == null:
+					continue
+				var local := hub.global_transform.affine_inverse() * part.global_transform
+				for i in part.mesh.get_surface_count():
+					var points: PackedVector3Array = part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+					for step in range(1, 16):
+						var turn := Transform3D(Basis(Pose.tail_axis(hub), step * TAU / 16), Vector3.ZERO)
+						vertices.append_array(hub.global_transform * turn * local * points)
 	return vertices
 
 
@@ -225,7 +240,7 @@ func _all_airframes() -> void:
 		for i in 2:
 			await tree.process_frame
 		var camera := view._scene.camera
-		var vertices := _visible_vertices()
+		var vertices := _visible_vertices(true)
 		_check(not vertices.is_empty(), spec.id + " has visible geometry")
 		count += 1
 		for aspect: float in [16.0 / 9.0, 3.5]:

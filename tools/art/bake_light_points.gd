@@ -83,6 +83,15 @@ func _bake() -> void:
 			var deck: Array = surfaces[id].deck_origin
 			lines.append('	"%s": Vector4(%.6f, %.6f, %.6f, %.8f),' % ([id] + deck + [surfaces[id].deck_scale]))
 	lines.append("}")
+	lines.append("## Flight deck edge lamps in metres relative to the deck centre.")
+	lines.append("const DECK_LAMPS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("deck_lamps"):
+			lines.append('\t"%s": [' % id)
+			for point: Array in surfaces[id].deck_lamps:
+				lines.append('\t\tVector3(%.3f, %.3f, %.3f),' % point)
+			lines.append("\t],")
+	lines.append("}")
 	lines.append("## Stern, stem and beam where the hull meets the water.")
 	lines.append("const WATER_CONTACT := {")
 	for id: String in surfaces:
@@ -153,7 +162,7 @@ static func measure_all(parent: Node3D, airframes: Variant = null, rest: Variant
 		results[spec.id] = _measure(model, spec.domain)
 		if spec.domain == "air" and airframes is Dictionary:
 			airframes[spec.id] = _extremes(model)
-		if rest is Dictionary and spec.id in ["usn_helo_mh60r", "usn_helo_mh60s", "uscg_mh60t", "usaf_hh60w"]:
+		if rest is Dictionary and spec.id in ["cw90_sh60b", "usn_helo_mh60r", "usn_helo_mh60s", "uscg_mh60t", "usaf_hh60w"]:
 			rest[spec.id] = _resting_pose(model)
 		model.free()
 	return results
@@ -261,11 +270,14 @@ static func _extremes(model: Node3D) -> Array:
 ## The parked mesh misses the moving blade tips. Bound the disc and the
 ## range through which it tilts so the camera never tracks each revolution.
 static func _rotor_sweeps(model: Node3D, unique: Dictionary) -> void:
-	preload("res://scripts/ui/aircraft_pose.gd").prepare(model)
-	for group: String in ["rotors", "tilt_rotors", "propellers"]:
+	const Pose := preload("res://scripts/ui/aircraft_pose.gd")
+	Pose.prepare(model)
+	for group: String in ["rotors", "tail_rotors", "tilt_rotors", "propellers"]:
 		for hub: Node3D in model.get_meta(group, []):
 			var rim := Vector3.ZERO
 			var axis := Vector3.UP if group == "rotors" else Vector3.RIGHT
+			if group == "tail_rotors":
+				axis = Pose.tail_axis(hub)
 			var radius := 0.0
 			for part: MeshInstance3D in hub.find_children("*", "MeshInstance3D", true, false):
 				var relative := hub.global_transform.affine_inverse() * part.global_transform

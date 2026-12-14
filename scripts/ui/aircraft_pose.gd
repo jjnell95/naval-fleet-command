@@ -83,6 +83,13 @@ static func add_sweeps(root: Node3D, plane: PlaneMesh, material: ShaderMaterial)
 		rotor.set_meta("sweep", disc)
 
 
+## Keep the view's motion and the silhouette bake on the same axis.
+static func tail_axis(pivot: Node3D) -> Vector3:
+	if pivot.name.begins_with("TailRotorPivotFlat"):
+		return Vector3.BACK
+	return Vector3.BACK.rotated(Vector3.RIGHT, deg_to_rad(-16.0))
+
+
 static func animate(root: Node3D, phase: float, extension: float, flying: bool, nacelle := 0.0) -> void:
 	var angle := phase if flying else 0.0
 	for pivot: Node3D in root.get_meta("propellers", []):
@@ -90,10 +97,7 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool, 
 	for pivot: Node3D in root.get_meta("rotors", []):
 		pivot.rotation.y = angle
 	for pivot: Node3D in root.get_meta("tail_rotors", []):
-		var axis := Vector3.BACK
-		if not pivot.name.begins_with("TailRotorPivotFlat"):
-			axis = axis.rotated(Vector3.RIGHT, deg_to_rad(-16.0))
-		pivot.basis = Basis(axis, angle * 2.0)
+		pivot.basis = Basis(tail_axis(pivot), angle * 2.0)
 	var pairs: Array = root.get_meta("tilt_rotors", [])
 	if not pairs.is_empty():
 		var tilt := Basis(Vector3.BACK, PI * 0.5 * smoothstep(0.0, 1.0, nacelle)) if flying else Basis.IDENTITY
@@ -148,7 +152,13 @@ static func nearby_base(unit: Unit) -> Unit:
 
 
 static func pad_z(id: String, hover: bool) -> float:
-	return -7.65 if id == "usn_lhd_wasp" and hover else 0.0
+	if hover:
+		match id:
+			"usn_lhd_wasp": return -7.65
+			"usn_lha_america": return -7.0
+			"fra_lhd_mistral": return -2.0
+			"rn_cvf_queen_elizabeth": return -14.0
+	return 0.0
 
 
 ## Flight altitude reaches zero at touchdown. A rendered deck can sit well above

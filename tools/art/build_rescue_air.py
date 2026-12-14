@@ -129,10 +129,13 @@ def fixed_wheel(m, hinge, axle, radius):
 
 def hawk(m, spec):
     coast = spec["id"] == "uscg_mh60t"
-    navy = spec["id"] == "usn_helo_mh60s"
+    historical = spec["id"] == "cw90_sh60b"
+    navy = historical or spec["id"] == "usn_helo_mh60s"
     skin, band, trim = (WHITE, ORANGE, BLUE) if coast else (BLUE, GREY, METAL)
     if navy:
         skin, band, trim = SKIN, GREY, BLUE
+    if historical:
+        band, trim = BLUE, WHITE
     shell = [(-3.73, .34, .36, .46), (-3.08, .75, .75, .24), (-2.18, 1.08, 1., .09),
              (-1.26, 1.25, 1.16, .02), (-.6, 1.29, 1.18, .01), (2.3, 1.29, 1.18, .01),
              (3.59, 1.26, 1.15, .03), (4.52, 1.20, 1.13, .01),
@@ -173,19 +176,19 @@ def hawk(m, spec):
         for x in (-.64, -.39, -.14, .11, .36):
             m.cbox(x, 1.38*s, 1.28, .067, .059, .28, "grille", METAL)
     hoist(m, (1.74, -1.48, .90), 1.)
-    if coast:
+    if coast or historical:
         fixed_wheel(m, (-2.45, 0, .04), (-2.71, 0, -.93), .24)
     else:
         fixed_wheel(m, (-7.08, 0, .86), (-7.41, 0, -.21), .25)
     m.fin(-7.88, 1.04, .62, 2.20, .55, z0=.81, thickness=.27, m=band if coast else skin)
     m.vplate([(-8.18, 1.95), (-8.94, 1.95), (-8.96, 2.19), (-8.24, 2.19)],
-             -.14, .14, "fin stripe", skin if coast else band)
+             -.14, .14, "fin stripe", YELLOW if historical else skin if coast else band)
     m.cylinder(1.18, 0, 1.12, 2.36, .17, 18, "rotor shaft", m=METAL)
     blade_set(m, (1.18, 0, 2.36), 4, 8.18, .49, YELLOW)
     blade_set(m, (-8.69, -.39, 2.71), 4, 1.68, .24, WHITE, True)
 
 
-def shroud(m, centre):
+def shroud(m, centre, paint=ORANGE):
     """A hollow fin with a bevel around the fan. Both sides have a real opening."""
     x, y, z = centre
     count = 40
@@ -201,7 +204,7 @@ def shroud(m, centre):
             a, b = i*count, ((i+1) % len(profile))*count
             n = (k+1) % count
             faces.append((a+k, b+k, b+n, a+n))
-    m.add("fenestron rim", vertices, faces, ORANGE, 60)
+    m.add("fenestron rim", vertices, faces, paint, 60)
     m.rod((x-.61, .14, z), (x+.61, .14, z), .05, "fan brace", WHITE)
     m.rod((x, .14, z+.6), (x, .14, z-.6), .05, "fan brace", WHITE)
     m.cylinder(x, z, -.14, .19, .12, 16, "hub", "y", m=GREY)
@@ -214,15 +217,17 @@ def shroud(m, centre):
 
 
 def dolphin(m, spec):
+    panther = spec["id"] == "fra_helo_panther"
+    skin = SKIN if panther else ORANGE
     shell = [(-2.39, .28, .32, .39), (-1.81, .62, .64, .10),
              (-1.15, .90, .85, -.05), (-.5, 1.03, .93, -.05), (.6, 1.06, .94, -.06),
              (1.78, 1.03, .96, -.05), (2.41, .98, .92, -.08), (2.82, .92, .83, -.16),
              (3.16, .79, .68, -.25), (3.44, .57, .48, -.36), (3.61, .33, .33, -.39),
              (3.68, .04, .07, -.39)]
-    loft(m, shell, "cabin", ORANGE, 36)
+    loft(m, shell, "cabin", skin, 36)
     loft(m, [(-5.93, .21, .21, .83), (-4.1, .23, .25, .66),
-             (-2.32, .32, .31, .41), (-1.74, .44, .43, .31)], "boom", ORANGE, 22)
-    m.ellipsoid(.28, 0, .89, 1.86, .88, .49, 24, 10, "engine deck", ORANGE)
+             (-2.32, .32, .31, .41), (-1.74, .44, .43, .31)], "boom", skin, 22)
+    m.ellipsoid(.28, 0, .89, 1.86, .88, .49, 24, 10, "engine deck", skin)
     panes = [[(2.06, 3), (3.14, 3), (3.1, 41), (2.22, 45)],
              [(2.18, 49), (3.08, 45), (2.90, 88), (1.76, 92)],
              [(.97, 49), (2.06, 50), (1.67, 92), (.99, 92)],
@@ -230,30 +235,32 @@ def dolphin(m, spec):
              [(-.05, 56), (.72, 56), (.73, 93), (-.05, 93)],
              [(-.89, 56), (-.19, 56), (-.18, 93), (-.88, 93)]]
     for s in SIDES:
-        pod(m, (.04, s*.55, .95), 2.13, .32, ORANGE)
+        pod(m, (.04, s*.55, .95), 2.13, .32, skin)
         windows(m, shell, panes, s)
         cabin_door(m, shell, -1., .84, s, .95, 1.04)
         body_panel(m, 1, shell, [(-1.78, 42), (-1.25, 42), (-1.63, 142), (-2.11, 142)],
-                   s, WHITE, "diagonal stripe", 9)
+                   s, GREY if panther else WHITE, "diagonal stripe", 9)
         body_panel(m, 1, shell, [(-1.18, 42), (-1.07, 42), (-1.44, 142), (-1.54, 142)],
                    s, BLUE, "diagonal stripe", 7)
         foil(m, [(.14, -3.77, .74, .73, .15), (1.68, -4.07, .52, .85, .08)],
-             "tailplane", ORANGE, s)
-        m.fin(-4.01, .61, .28, .83, .23, y=1.63*s, z0=.72, thickness=.056, m=ORANGE)
-        m.ellipsoid(-.59, .87*s, -.59, 1., .22, .27, 18, 6, "sponson", ORANGE)
+             "tailplane", skin, s)
+        m.fin(-4.01, .61, .28, .83, .23, y=1.63*s, z0=.72, thickness=.056, m=skin)
+        m.ellipsoid(-.59, .87*s, -.59, 1., .22, .27, 18, 6, "sponson", skin)
         landing_leg(m, (-.75, .81*s, -.58), (-.86, s*1.09, -1.26), .23)
-        stencil(m, "USCG", shell, -.094, 1.17, 106, 13, s, DARK)
+        stencil(m, "MARINE" if panther else "USCG", shell, -.094, 1.28, 106, 13, s, DARK)
         body_panel(m, 1, shell, [(3.12, 64), (3.56, 48), (3.52, 98), (3.23, 87)],
                    s, DARK, "nose inset", 7)
         for x in (-.71, -.51, -.31, -.11):
             m.cbox(x, .86*s, .97, .064, .058, .23, "grille", DARK)
     hoist(m, (.57, -1.23, .75), .73)
     landing_leg(m, (2.54, 0, -.59), (2.76, 0, -1.3), .19, True)
-    shroud(m, (-6.56, 0, 1.06))
+    if panther:
+        m.ellipsoid(3.44, 0, -.40, .68, .68, .56, 20, 8, "nose", BLUE)
+    shroud(m, (-6.56, 0, 1.06), skin)
     m.vplate([(-5.94, 1.35), (-6.54, 2.48), (-7.16, 2.48), (-7.27, 1.39),
-              (-6.86, 1.76), (-6.33, 1.76)], -.118, .118, "fin", ORANGE)
+              (-6.86, 1.76), (-6.33, 1.76)], -.118, .118, "fin", skin)
     m.vplate([(-6.44, 2.31), (-7.17, 2.31), (-7.15, 2.51), (-6.55, 2.51)],
-             -.122, .122, "fin cap", WHITE)
+             -.122, .122, "fin cap", "hazard_red" if panther else WHITE)
     m.cylinder(.48, 0, 1.21, 1.86, .125, 18, "rotor shaft", m=METAL)
     blade_set(m, (.48, 0, 1.86), 4, 5.82, .36, YELLOW)
 
@@ -332,10 +339,12 @@ def hercules(m, spec):
 
 
 BUILDERS = {
+    "cw90_sh60b": hawk,
     "usn_helo_mh60s": hawk,
     "usaf_hh60w": hawk,
     "uscg_mh60t": hawk,
     "uscg_mh65e": dolphin,
+    "fra_helo_panther": dolphin,
     "usmc_ch53k": stallion,
     "usmc_kc130j": hercules,
 }

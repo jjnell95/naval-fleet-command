@@ -185,3 +185,18 @@ func test_observer_ensign_only_on_the_focused_own_hull() -> void:
 	marks.clear_hull(root)
 	assert_true(not flag.visible)
 	root.free()
+
+
+func test_flag_uses_the_country_of_the_host_ship() -> void:
+	var marks := preload("res://scripts/ui/world_hull_marks.gd")
+	for id: String in WorldScene.LightPoints.ENSIGNS:
+		var root := Node3D.new()
+		marks.ensign(root, id, true, Vector3.LEFT, 15)
+		var cloth: MeshInstance3D = root.get_node("Ensign")
+		var expected: int = {
+			"fra_lhd_mistral": marks.Flag.FRANCE,
+			"fra_cvn_charles_de_gaulle": marks.Flag.FRANCE,
+			"rn_cvf_queen_elizabeth": marks.Flag.UNITED_KINGDOM,
+		}.get(id, marks.Flag.UNITED_STATES)
+		assert_eq(cloth.material_override.get_shader_parameter("country"), expected, id)
+		root.free()

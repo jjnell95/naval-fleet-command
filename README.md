@@ -25,6 +25,10 @@ The screen is laid out for 1600 × 900 or larger. The operations desk's **Option
 
 For your first mission, choose **First Mission · Northern Passage** at the operations desk. For the Cold War campaign, **Northern Flank 1990** shows your next mission. **Saved Engagements** opens your saved engagements and autosaves.
 
+Choose a mission to preview the area and your own starting force. Each grid square matches the scale bar. Select **Accept** to open the briefing. **Battles** and **My Missions** offer **New Battle** and **Mission Editor** when you have no saved missions there.
+
+![Operations desk with starting positions off North Cape](docs/2026-12-14-operations.png)
+
 Choose **Start Paused** in the briefing to plot your first orders before time advances. Press **Space** to start the clock, or choose **Take Command** in the briefing to start immediately at 1×.
 
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
@@ -47,7 +51,9 @@ In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to
 
 ![On deck aboard USS George Washington](docs/2026-12-14-aboard.png)
 
-These views are available on the two modern Arleigh Burke variants, Ticonderoga, Zumwalt, Freedom, Independence, Wasp, Whidbey Island, Harpers Ferry, Ford and both Nimitz entries. A [single helicopter pad](docs/2026-12-14-helicopter-pad.png) clears for a departure or arrival. The camera and aircraft are part of the normal 3D view.
+The camera is available on both Arleigh Burke variants, both Ticonderoga entries, Zumwalt, Freedom, Independence, Wasp, Whidbey Island, Harpers Ferry, Ford, both Nimitz entries, Oliver Hazard Perry, Spruance, America, Queen Elizabeth, Charles de Gaulle and Mistral.
+
+The eight large flight decks above show a sample of the assigned air wing, with an empty space when that aircraft is away. A [single helicopter pad](docs/2026-12-14-helicopter-pad.png) clears for a departure or arrival. The camera and aircraft are part of the normal 3D view.
 
 In missions with communication windows, the observer switches to the last report when the link drops. The crew log separates requests at the desk from orders the boat has acknowledged.
 

@@ -2,9 +2,13 @@
 
 All meshes are original procedural game art. They show public recognition features and approximate class proportions; they are not engineering models or exact representations of an individual hull, airframe or weapon variant. No Jane's assets, downloaded military meshes or technical drawings are included.
 
+## Mission portraits
+
+The operations desk uses 960 × 480 WebP stills from the running observer, including the selected class's own starting air wing. Keep the WebP sources lossless. Godot imports each one with lossy compression at 0.88 for the game. The stills carry no unit names. A mission whose featured class has no still uses its regular reference art. After changing a featured model or the sea and sky, use the `--portraits` command in [DEVELOPING.md](../DEVELOPING.md). Inspect the result before copying the images to `assets/ui/operations/` and reimporting.
+
 ## Carrier decks
 
-The two Nimitz models and Ford use `tools/art/carrier_detail.py` with the deck plan from `build_flattops.py`. Their class portraits show an empty deck. The observer adds the assigned wing to these ships and Wasp. It combines each stationary type into one mesh in the parked pose and animates the departing aircraft separately. Only the friendly ship in focus or a nearby base of the followed aircraft uses the deck pool.
+Both Nimitz models, Ford, America, Mistral, Charles de Gaulle and Queen Elizabeth use `tools/art/carrier_detail.py` with the deck plan from `build_flattops.py`. Their class portraits show an empty deck. The observer adds the assigned wing to these ships and Wasp. It combines each stationary type into one mesh in the parked pose and animates the departing aircraft separately. Only the friendly ship in focus or a nearby base of the followed aircraft uses the deck pool.
 
 After changing a hull, rebuild its model and portraits and reimport. Then run `godot --headless --script tools/art/bake_light_points.gd` to update the ship centreline, waterline contact, deck elevation and paint anchors. The tests in `tests/test_carrier_deck.gd` use actual ship and aircraft models.
 
@@ -13,6 +17,8 @@ After changing a hull, rebuild its model and portraits and reimport. Then run `g
 The hull builders set three posts in the model's local metre coordinates. The bake converts these to the same frame as the light points and deck markings. A separate helipad anchor places a single helicopter on smaller ships. Keep the pad and the painted circle together when moving either.
 
 For tailwheel helicopters the bake finds the lowest supporting edge below the cabin, then records its angle and height. The parked mesh, departure and final touchdown use these same two numbers. Check both sets of tires on a listing deck with `tests/test_carrier_deck.gd`. To inspect the three eye positions on four different ships, run the observer gallery with `--aboard`.
+
+The older US escorts use the same bow, flag and pad conventions as the modern ships. A French ship flies a tricolour. Queen Elizabeth flies a White Ensign. The shipboard helicopter builders in `build_deck_air.py` share glazing, hinges and lettering with `build_rescue_air.py`. The 1990 SH-60B and the Panther also use the latter.
 
 ## Weather and aircraft framing
 
@@ -34,7 +40,7 @@ The light-point bake also writes a set of extreme vertices for each aircraft, in
 
 The presentation set contains 171 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
 
-The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck and parked Rafales; America has a straight STOVL deck; Juan Carlos I has a ski jump and Harriers; Mistral has helicopter landing spots and Panthers. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
+The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck. America has a straight STOVL deck, Juan Carlos I has a ski jump and Mistral has helicopter landing spots. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
 
 The earlier recognition geometry is in `tools/blender/build_platform_art.py`. Its additional geometry, materials, colour renders, thumbnails and GLB export are in `tools/blender/build_presentation_assets.py`. Revised models listed below are maintained in `tools/art/`; rebuilding them with the older Blender builders would overwrite their improvements. Blender is an authoring dependency only. The committed assets load directly in Godot and the exported web game.
 
@@ -62,7 +68,7 @@ godot --headless --path . --import --quit
 
 ## Escort models and observer markings
 
-`tools/art/build_escorts.py` builds both modern Arleigh Burke variants and the modern Ticonderoga. The two destroyers have different bridges, roof details and masts. The meshes include a curved shell with a rising bow, a glazed wheelhouse, side boats, lifelines, deck markings and a hangar. The builder records a waterline, bow tangent and flagstaff point in the render manifest. The bake step converts these to model space constants for the observer. Older ships without a recorded waterline still use the height-based fit.
+`tools/art/build_escorts.py` builds both Arleigh Burke variants, both Ticonderoga entries and the 1990 Oliver Hazard Perry and Spruance. The two destroyers have different bridges, roof details and masts. The meshes include a curved shell with a rising bow, a glazed wheelhouse, side boats, lifelines, deck markings and a hangar. The builder records a waterline, bow tangent and flagstaff point in the render manifest. The bake step converts these to model space constants for the observer. Older ships without a recorded waterline still use the height-based fit.
 
 The 3D observer paints an individual number only on an owned ship with a numbered callsign and a marked hull. It flies a wind-driven ensign on the focused ship. The class gallery remains unnumbered. These details are presentation only.
 
@@ -234,6 +240,7 @@ Godot hints at runtime). Licence files sit beside the fonts in `fonts/`.
 | File | Family | Used for | Licence | Source |
 |---|---|---|---|---|
 | `DejaVuSans-Bold.ttf` | DejaVu Sans Bold | the data face: data display, chart readouts, track numbers, table figures | Bitstream Vera licence with the DejaVu changes in the public domain (`DejaVu-LICENSE.txt`); the subset keeps the DejaVu name, which the licence allows (it restricts only the names "Bitstream" and "Vera") | npm `dejavu-fonts-ttf` 2.37.3 |
+| `DejaVuSansCondensed.ttf` | DejaVu Sans Condensed | mission summaries and briefing text | as above | DejaVu 2.37 |
 | `DejaVuSansCondensed-Bold.ttf` | DejaVu Sans Condensed Bold | the interface face: dialogs, menus, lists, buttons, briefings | as above | as above |
 | `BarlowSemiCondensed-BlackItalic.ttf` | Barlow Semi Condensed Black Italic | the wordmark, NAVAL FLEET COMMAND | SIL Open Font License 1.1, no Reserved Font Name (`Barlow-OFL.txt`) | [google/fonts](https://github.com/google/fonts/tree/main/ofl/barlowsemicondensed) |
 | `BarlowCondensed-ExtraBoldItalic.ttf` | Barlow Condensed ExtraBold Italic | yellow front-end captions, the big menu buttons, dialog titles | as above | [google/fonts](https://github.com/google/fonts/tree/main/ofl/barlowcondensed) |

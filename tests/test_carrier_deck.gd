@@ -38,10 +38,11 @@ func _release(host: Unit) -> void:
 	host.embarked.clear()
 
 
-func test_single_surface_per_parked_aircraft_and_deck_roll_on_all_four_hulls() -> void:
+func test_single_surface_per_parked_aircraft_and_deck_roll_on_every_hull() -> void:
 	var scene := _scene()
 	var deck := scene._flight_deck
-	for id: String in ["cw90_nimitz", "usn_cvn_nimitz", "usn_cvn_ford", "usn_lhd_wasp"]:
+	assert_true(Art.FLIGHT_DECKS.size() >= 8)
+	for id: String in Art.FLIGHT_DECKS:
 		var host := _carrier(id)
 		host.flooding = 0.2
 		var e := WorldPresentation.own_entry(host)
@@ -51,7 +52,12 @@ func test_single_surface_per_parked_aircraft_and_deck_roll_on_all_four_hulls() -
 		var markings: Vector4 = Art.FLIGHT_DECKS[id]
 		var offset := Vector3(markings.x, markings.y, markings.z)
 		assert_true(deck.transform.is_equal_approx(hull.transform.translated_local(offset)), id)
-		assert_eq(deck.parked.size(), mini(host.embarked.size(), 8), id)
+		assert_eq(deck.parked.size(), mini(host.embarked.size(), deck._layout.size()), id)
+		if Art.DECK_LAMPS.has(id):
+			deck._light_deck(id)
+			assert_eq(deck._edge.multimesh.instance_count, 48, id)
+			for point: Vector3 in Art.DECK_LAMPS[id]:
+				assert_true(absf(point.x) < host.spec.length_m * 0.5 and point.y > 0.0, id)
 		var types := {}
 		for a: Unit in deck.parked:
 			types[a.spec.id] = true
@@ -285,7 +291,7 @@ func test_single_helipad_is_vacated_for_launch_and_for_an_incoming_aircraft() ->
 func test_parked_and_departing_helicopters_rest_on_both_sets_of_wheels() -> void:
 	var scene := _scene()
 	var deck := scene._flight_deck
-	for id: String in ["usn_helo_mh60r", "usn_helo_mh60s", "usaf_hh60w", "uscg_mh60t"]:
+	for id: String in ["cw90_sh60b", "usn_helo_mh60r", "usn_helo_mh60s", "usaf_hh60w", "uscg_mh60t"]:
 		var host := _carrier("usn_ddg_burke_iii")
 		host.flooding = 0.33
 		var a := host.embarked[0]

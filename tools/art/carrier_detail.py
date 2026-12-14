@@ -1,4 +1,4 @@
-"""Original exterior details for the three US carrier models.
+"""Original exterior details for flight decks, crews and islands.
 
 Use a few strong colour bands at the size of the command pane. Balconies,
 gallery openings and small deck vehicles stand up to a closer orbit.
@@ -13,7 +13,11 @@ from build_fleet_hulls import RED, YELLOW, consoles, shell, staff, tower
 from build_lifeline_ships import rails
 
 
-def waterline(m, length, beam, draft, top):
+def waterline(m, length, beam, draft, top, high_sides=False):
+    if high_sides:
+        shell(m, length, beam, draft, top-.74, top, end=.70, stern=.96,
+              flare=1.01, bow=1.3, rake=.033)
+        return
     shell(m, length, beam, draft, top-2.0, top, end=.56, stern=.93,
           flare=1.11, bow=1.48, rake=.048)
 
@@ -224,3 +228,96 @@ def tractor(m, x, y, z):
             for offset, width, radius, paint in [(1.03, .35, .436, BLACK), (1.21, .06, .214, GREY)]:
                 yy = y+side*offset
                 m.cylinder(x+dx, z+.434, yy-width*.5, yy+width*.5, radius, 10, "wheel", "y", m=paint)
+
+
+def small_island(m, aft, fore, y, width, z, h, start, flag=True):
+    """Terraced island with a separate overhanging wheelhouse and gallery."""
+    mid, w = .5*(aft+fore), width*.5
+    octagon(m, aft, fore, w, z-.24, z+h, 1.31, .23, y=y)
+    balcony(m, aft-.49, fore+.63, y, z+3.21, width+1.12, False)
+    balcony(m, aft-.42, fore+.5, y, z+h-.19, width+1.84, False)
+    consoles(m, (start+fore)*.5, y, z+h+.39, fore-start, width+1.14)
+    for sign in SIDES:
+        face = y+sign*w
+        hatch(m, aft+2.73, face, z+1.37, sign)
+        hatch(m, fore-3.18, face, z+1.37, sign)
+        grating(m, mid, face, z+1.75, 7.6, 2.18, sign)
+        grating(m, aft+5.4, face, z+5.55, 5.17, 2.84, sign, 6)
+        for xx in np.arange(mid+.5, fore-1.56, 1.86):
+            m.cbox(xx, face, z+h-2.17, 1.35, .34, 1.06, "window", GLASS)
+        for xx in [mid-4.12, mid+4.12]:
+            m.cylinder(xx, face, z+.1, z+h-.17, .16, 6, "drain", m=GREY)
+        rails(m, aft+.26, fore-.25, face+.68*sign, z+h+.34)
+        if h >= 11.:
+            rails(m, aft+.26, fore-.25, face+.31*sign, z+3.74)
+    if flag:
+        staff(m, fore-2.45, y+w-.26, z+h+4.05, 6.24)
+
+
+def small_deck(c, lane, at, lifts, high_sides=False):
+    """Scale the gallery and edge lighting to this ship's actual deck outline."""
+    m, z, x = c.m, c.top, c.x
+    m.deck_height = z
+    m.deck_lamps = []
+    for sign in SIDES:
+        for i in range(1, 25):
+            t = i/25
+            edge = c._edge_y(t, sign)
+            m.deck_lamps.append((x(t), .26, -sign*(edge-1.26)))
+            # Scupper openings, coamings and safety walk on the outside
+            # of the deck. Match the angle of the narrowing bow.
+            if t < .073 or t > .90 or any(a-.037 < t < b+.037 and s == sign for a, b, s in lifts):
+                continue
+            slope = sign*(c._edge_y(t+.014, sign)-c._edge_y(t-.014, sign))/(.028*c.L)
+            y = sign*(edge-.16)
+            span = c.L*.0375
+            start = m.mark()
+            m.cbox(0, 0, z-3.44, span*.81, .48, 1.77, "gallery", GREY)
+            m.cbox(0, sign*.19, z-3.46, span*.72, .21, 1.32, "opening", BLACK)
+            for d in (-.27, .04, .26):
+                m.cbox(d*span, sign*.43, z-3.42, .27, .45, 1.79, "divider", PAINT)
+            m.cbox(0, sign*.77, z-4.44, span, 1.98, .29, "walk", DECK)
+            m.cbox(0, sign*1.52, z-3.44, span, .104, .11, "rail", GREY)
+            for d in (-.39, 0, .39):
+                m.cbox(d*span, sign*1.52, z-3.96, .12, .11, 1.06, "upright", PAINT)
+            for part in m.since(start):
+                part.rotate((0, 0, 1), math.atan(slope))
+                part.translate((x(t), y, 0))
+            if edge > c.B*.56 and t < .7 and i%2 == 0:
+                m.rod((x(t), sign*c.B*.47, 6.26), (x(t), y, z-4.59), .56, "support", PAINT, 6)
+        for t in (.154, .30, .417, .56, .663):
+            if any(a-.06 < t < b+.06 and s == sign for a, b, s in lifts):
+                continue
+            y = sign*c.B*(.494 if high_sides else .523)
+            xx = x(t)
+            m.cbox(xx, y, z-9.18, 14.26, 1.1, 5.25, "recess", PAINT)
+            if high_sides and .26 < t < .62:
+                m.cbox(xx, y+sign*.57, z-9.18, 13.26, .26, 4.43, "boat bay", BLACK)
+                m.ellipsoid(xx, y+sign*.79, z-9.86, 5.09, 1.13, 1.32, 12, 6, "lifeboat", RED)
+                m.cbox(xx-.17, y+sign*1.11, z-8.97, 5.33, 1.17, 1.11, "canopy", WHITE)
+                m.cbox(xx-.17, y+sign*1.64, z-8.96, 4.96, .16, .71, "windows", GLASS)
+                for s in SIDES:
+                    m.cbox(xx+3.2*s, y+sign*1.13, z-7.96, .25, .35, 2.98, "davit", GREY)
+                    m.cbox(xx+3.2*s, y+sign*.52, z-6.66, .36, 1.53, .3, "arm", PAINT)
+            else:
+                grating(m, xx, y+sign*.57, z-9.11, 11.97, 3.17, sign)
+        for j in range(11):
+            xx = x(.063+j*.064)
+            y = sign*(c._edge_y(.063+j*.064, sign)-2.)
+            m.stripe((xx, y, z+.09), (xx+2.41, y, z+.09), .3, YELLOW)
+    for t0, t1, s in lifts:
+        t = .5*(t0+t1)
+        y = s*(c._edge_y(t, s)-.21)
+        size = (t1-t0)*c.L
+        m.cbox(x(t), y, z-5.77, size, 1.16, 6.88, "recess", BLACK)
+        for i in range(6):
+            m.cbox(x(t), y+s*.65, z-2.39-.37*i, size, .19, .29, "shutter", GREY)
+        for sign in SIDES:
+            m.cbox(x(t)+sign*.48*size, y+s*.76, z-5.97, .87, .85, 7.85, "lift guide", PAINT)
+        m.cbox(x(t), y+s*.42, z-9.4, size+.5, 1.97, .37, "platform", DECK)
+    for k in range(19):
+        y = (k-9)*.74
+        m.stripe((x(.002), y, z+.12), (x(.012), y+.33, z+.12), .57, YELLOW if k%2 else RED)
+    tractor(m, x(at), lane, z+.03)
+    for dx, dy, coat in [(3.18, .19, RED), (4.56, .78, YELLOW), (-2.8, .17, WHITE)]:
+        crew(m, x(at)+dx, lane+dy, z+.03, -1 if dx>4 else 1, coat)

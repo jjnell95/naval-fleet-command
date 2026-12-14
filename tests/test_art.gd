@@ -161,3 +161,33 @@ func test_the_two_air_station_models_keep_an_open_lit_strip_and_a_separate_apron
 		assert_true(roof.size.x > 1.0 and roof.end.z < runway.position.z and tower.position.y > roof.end.y,
 				id + " the tower overlooks hangars clear of the runway")
 		model.free()
+
+
+## Count triangles in the shipped mesh headers. The previous generator
+## read a donor's old count even when both models had just been rebuilt.
+func test_model_catalogue_counts_match_the_generated_geometry() -> void:
+	var entries: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/manifest.json"))
+	var found := {}
+	for row: Dictionary in entries:
+		var id: String = row.id
+		assert_true(not found.has(id), "duplicate entry for " + id)
+		found[id] = true
+		var path := "res://assets/models/%s.glb" % id
+		var glb := FileAccess.open(path, FileAccess.READ)
+		if glb == null:
+			assert_true(false, "missing model " + path)
+			continue
+		glb.seek(12)
+		var size := glb.get_32()
+		assert_eq(glb.get_32(), 0x4e4f534a, "expected GLB JSON chunk in " + path)
+		var doc: Dictionary = JSON.parse_string(glb.get_buffer(size).get_string_from_utf8())
+		glb.close()
+		var triangles := 0
+		for mesh: Dictionary in doc.meshes:
+			for primitive: Dictionary in mesh.primitives:
+				assert_eq(int(primitive.get("mode", 4)), 4, id + " must use triangle faces")
+				var accessor := int(primitive.get("indices", primitive.attributes.POSITION))
+				triangles += int(doc.accessors[accessor].count) / 3
+		assert_eq(int(row.triangles), triangles, id)
+	for spec: PlatformSpec in DataDB.all_platforms():
+		assert_true(found.has(spec.id), "missing platform in the catalogue " + spec.id)

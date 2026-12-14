@@ -4,6 +4,7 @@ extends RefCounted
 ## an observed contact, can supply an individual number.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
+enum Flag { UNITED_STATES, FRANCE, UNITED_KINGDOM }
 const PREFIXES := ["DDG", "CG", "LHD", "LSD", "LCS", "DD", "FFG", "LPD", "LHA", "CVN"]
 
 
@@ -106,6 +107,12 @@ static func ensign(root: Node3D, model_id: String, owned_focus: bool, wind: Vect
 		cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var material := ShaderMaterial.new()
 		material.shader = preload("res://scripts/ui/world_ensign.gdshader")
+		var country := Flag.UNITED_STATES
+		if model_id.begins_with("fra_"):
+			country = Flag.FRANCE
+		elif model_id.begins_with("rn_"):
+			country = Flag.UNITED_KINGDOM
+		material.set_shader_parameter("country", country)
 		cloth.material_override = material
 		root.add_child(cloth)
 		root.set_meta("ensign", cloth)

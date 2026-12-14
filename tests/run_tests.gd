@@ -100,6 +100,23 @@ func _run() -> void:
 				print("FAIL  %s::%s" % [path.get_file(), n])
 				for f in t.failures:
 					print("      " + f)
+	# A short run can end while the last selection or impact cue is
+	# playing. Release it before the tree dismantles the audio server.
+	var sound := root.get_node_or_null("SoundFx")
+	if sound != null and sound.enabled:
+		sound.toggle()
+		# Headless frames can outrun the audio worker. Observe real mix
+		# cycles for the stop and retirement of playback references.
+		# Keep shutdown bounded even on a driver with no clock.
+		var previous := Time.get_ticks_usec()
+		var deadline := previous + 1000000
+		var remaining := 3
+		while remaining > 0 and Time.get_ticks_usec() < deadline:
+			await process_frame
+			var mixed := Time.get_ticks_usec() - roundi(AudioServer.get_time_since_last_mix() * 1e6)
+			if mixed > previous + 1000:
+				remaining -= 1
+				previous = mixed
 	print("---- %d tests, %d failed ----" % [total, failed])
 	OS.remove_logger(errors)
 	# The runner only owns this fresh directory. No recursion into user content.

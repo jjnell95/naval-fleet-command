@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Mission selection and the air wing, December 2026
+
+- The operations desk pairs the starting chart with a still from the 3D observer. The small chart shows relief in the selected region without moving the map of an engagement in progress. Campaign progress fits at 1280 × 720. Empty Battles and My Missions shelves open directly into creation choices.
+- The bridge, deck and astern cameras now work on 19 ships. Oliver Hazard Perry, Spruance and the 1990 Ticonderoga get new hulls and an SH-60B on deck.
+- America, Queen Elizabeth, Charles de Gaulle and Mistral show aircraft from the player's own air wing. Their decks have new crews, night lighting, bridges and ensigns. The F-35B, F-35C and Rafale M lower their landing gear. Five more shipboard helicopters have new models and moving rotors.
+- The regression runner lets the last sounds finish before quitting, including when a test raises an error.
+
 ## Aboard ship, December 2026
 
 - In Tether, select one of twelve supported friendly ships and choose **On deck**. Look out from the bridge, stand beside the parked aircraft or watch the wake. Drag, zoom and reset each view without changing the chart selection or orbit. Saved games remember the view.

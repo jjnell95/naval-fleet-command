@@ -13,6 +13,28 @@ const CARRIER := [
 ]
 const HELIPAD := [Vector3.ZERO]
 const SHORT := [Vector3(81, -7.65, 0), Vector3(-81, -7.65, 0), Vector3(-54, -7.65, 0), Vector3(-108, -7.65, 0)]
+# Keep the centre of each deck open, including the short roll of fixed-wing
+# aircraft. Reserve the ramp on Queen Elizabeth and the island on Mistral.
+const PARKING := {
+	"usn_lhd_wasp": SHORT,
+	"usn_lha_america": [
+		Vector3(92, 9.2, 125), Vector3(-95, 9, 83), Vector3(-73, 9, 83),
+		Vector3(70, 9.5, 125), Vector3(-105, -9, -100), Vector3(92, -8.8, -117),
+	],
+	"fra_lhd_mistral": [
+		Vector3(-73, 7.1, 90), Vector3(-48, 7.1, 88),
+		Vector3(49, -6.3, -90), Vector3(-23, 7.1, 88),
+	],
+	"fra_cvn_charles_de_gaulle": [
+		Vector3(92, 8, 126), Vector3(0, 14, 86), Vector3(-102, 10, 68),
+		Vector3(-79, 10, 72), Vector3(73, 11, 125), Vector3(-26, -27, -80),
+	],
+	"rn_cvf_queen_elizabeth": [
+		Vector3(88, 12, 124), Vector3(-110, 12, 80), Vector3(-91, -17.5, -90),
+		Vector3(-78, 13, 90), Vector3(64, 14, 123), Vector3(13, -25, -86),
+		Vector3(-13, -25, -90), Vector3(78, -16, -105),
+	],
+}
 const ROLL_TIME_S := 5.0
 
 var ship: Unit
@@ -61,7 +83,7 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 		clear()
 		ship = owner
 		_deck = Art.HELIPADS[id] if single else Art.FLIGHT_DECKS[id]
-		_layout = HELIPAD if single else SHORT if id == "usn_lhd_wasp" else CARRIER
+		_layout = HELIPAD if single else PARKING.get(id, CARRIER)
 		_assign_spots()
 		if _edge != null:
 			_edge.multimesh = null
@@ -131,7 +153,9 @@ func _light_deck(id: String) -> void:
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = quad
 	var points := PackedVector3Array()
-	if id == "usn_lhd_wasp":
+	if Art.DECK_LAMPS.has(id):
+		points = PackedVector3Array(Art.DECK_LAMPS[id])
+	elif id == "usn_lhd_wasp":
 		for x in range(-120, 121, 12):
 			points.append(Vector3(x, 0.26, -16.8 if x < 74 else -12.2))
 			if x < -41 or x > 55:

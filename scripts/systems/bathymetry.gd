@@ -53,32 +53,47 @@ static var _cell_lat := 1.0 / 60.0
 static var _data := PackedByteArray()
 static var _w := 0
 static var _h := 0
+static var _world := Rect2()
 ## Bumped whenever the floor changes, so the renderer can rebuild its texture and transform.
 static var generation := 0
 
 
 static func clear() -> void:
 	active = false
+	_world = Rect2()
 	uniform_m = UNKNOWN
 	generation += 1
 
 
 ## Reads the scenario's map anchor and environment. Absent or out of range means an unknown floor.
 static func load_for(scenario: Dictionary) -> void:
-	clear()
+	var source := chart_source(scenario)
+	if source.has("region"):
+		_activate(source.region, source.lat, source.lon, source.world)
+	else:
+		clear()
+		uniform_m = source.get("uniform_m", UNKNOWN)
+
+
+## Resolve any mission without switching the active simulation to its chart.
+## Used by the desk, including when a different operation is in progress.
+static func chart_source(scenario: Dictionary) -> Dictionary:
 	var m = scenario.get("map", {})
 	var recipe = scenario.get("recipe", {})
 	# Explicit exercise mode also repairs missions saved by the original fleet builder.
 	if (typeof(m) == TYPE_DICTIONARY and m.get("open_water", false) == true) or (typeof(recipe) == TYPE_DICTIONARY and recipe.has("coastlines") and recipe["coastlines"] == false):
-		uniform_m = 2000.0
-		return
+		return {"uniform_m": 2000.0}
 	var env = scenario.get("environment", {})
 	if typeof(env) == TYPE_DICTIONARY and env.has("bottom_m"):
-		uniform_m = maxf(float(env["bottom_m"]), 0.0)
-		return
+		return {"uniform_m": maxf(float(env["bottom_m"]), 0.0)}
 	if typeof(m) != TYPE_DICTIONARY or not m.has("anchor_lat") or not m.has("anchor_lon"):
-		return
-	set_anchor(float(m["anchor_lat"]), float(m["anchor_lon"]), str(m.get("chart_region", "")))
+		return {}
+	var lat := float(m["anchor_lat"])
+	var lon := float(m["anchor_lon"])
+	var name := _region_at(lat, lon, str(m.get("chart_region", "")))
+	if name.is_empty():
+		return {}
+	return {"region": name, "lat": lat, "lon": lon, "world": _bounds_at(name, lat, lon)}
 
 
 ## The region whose bounds hold the point with the most margin to an edge, or "" for none.
@@ -94,14 +109,28 @@ static func region_for(lat: float, lon: float) -> String:
 	return best
 
 
-static func set_anchor(lat: float, lon: float, preferred := "") -> void:
-	clear()
+static func _region_at(lat: float, lon: float, preferred: String) -> String:
 	var name := preferred if REGIONS.has(preferred) else region_for(lat, lon)
-	if name == "" or not _ensure_source(name):
-		return
+	if name.is_empty() or not is_finite(lat) or not is_finite(lon):
+		return ""
 	var r: Dictionary = REGIONS[name]
 	if lon < float(r["lon_min"]) or lon > float(r["lon_max"]) or lat > float(r["lat_max"]) or lat < float(r["lat_min"]):
+		return ""
+	return name if _ensure_source(name) else ""
+
+
+static func set_anchor(lat: float, lon: float, preferred := "") -> void:
+	var name := _region_at(lat, lon, preferred)
+	if name.is_empty():
+		clear()
 		return
+	_activate(name, lat, lon, _bounds_at(name, lat, lon))
+
+
+static func _activate(name: String, lat: float, lon: float, world: Rect2) -> void:
+	clear()
+	_world = world
+	var r: Dictionary = REGIONS[name]
 	region = name
 	_lon_min = float(r["lon_min"])
 	_lat_max = float(r["lat_max"])
@@ -169,12 +198,17 @@ static func source_image(name := "") -> Image:
 
 ## World rectangle, in nautical miles, that the active raster covers under the current anchor.
 static func world_rect() -> Rect2:
-	if not active:
-		return Rect2()
-	var x0 := (_lon_min - anchor_lon) * _nm_per_deg_lon
-	var x1 := (_lon_min + _w * _cell_lon - anchor_lon) * _nm_per_deg_lon
-	var y1 := (_lat_max - anchor_lat) * 60.0
-	var y0 := (_lat_max - _h * _cell_lat - anchor_lat) * 60.0
+	return _world
+
+
+static func _bounds_at(name: String, lat: float, lon: float) -> Rect2:
+	var r: Dictionary = REGIONS[name]
+	var pixels: Dictionary = _rasters[name]
+	var scale := 60.0 * maxf(cos(deg_to_rad(lat)), 0.001)
+	var x0 := (float(r.lon_min) - lon) * scale
+	var x1 := (float(r.lon_min) + int(pixels.w) * float(r.cell_lon) - lon) * scale
+	var y1 := (float(r.lat_max) - lat) * 60.0
+	var y0 := (float(r.lat_max) - int(pixels.h) * float(r.cell_lat) - lat) * 60.0
 	return Rect2(x0, y0, x1 - x0, y1 - y0)
 
 

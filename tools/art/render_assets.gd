@@ -106,6 +106,12 @@ func _parse_args() -> bool:
 					continue  # build_models.py copied the donor's renders along with its GLB
 				if not _ids.has(id):
 					_ids.append(id)
+	# When changing shared geometry, render every alias from that build.
+	# A previous thumbnail copied before the donor was rendered is stale.
+	for id: String in _sidecar:
+		var donor: String = _sidecar[id].get("copy_of", "")
+		if donor in _ids and id not in _ids:
+			_ids.append(id)
 	if _ids.is_empty():
 		push_error("nothing to render: pass ids or --all-new")
 		return false

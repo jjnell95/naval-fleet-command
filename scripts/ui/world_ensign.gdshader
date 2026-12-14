@@ -7,6 +7,7 @@ global uniform float world_swell_time;
 global uniform float world_daylight;
 uniform vec2 apparent_wind = vec2(-5.0, 0.0);
 uniform float flag_length = 0.31;
+uniform int country = 0;
 varying float fold;
 
 void vertex() {
@@ -21,20 +22,21 @@ void vertex() {
 	float angle = mix(1.26, 0.08, taut);
 	float flap = u * (0.089 * sin(wave) + 0.035 * sin(wave * 1.82 + 2.3 * v));
 	vec2 p = along * (u * cos(angle) - 0.03 * u * u) + normal * flap;
-	float h = -v / 1.9 - u * sin(angle) + 0.042 * u * sin(wave + 1.2);
+	float aspect = country == 1 ? 1.5 : (country == 2 ? 2.0 : 1.9);
+	float h = -v / aspect - u * sin(angle) + 0.042 * u * sin(wave + 1.2);
 	VERTEX = vec3(p.x, h, p.y) * flag_length;
 	NORMAL = normalize(vec3(normal.x, 0.24 * cos(wave), normal.y));
 	fold = 0.86 + 0.14 * cos(wave + 0.2) * sqrt(u);
 }
 
-void fragment() {
+vec3 american_flag(vec2 uv) {
 	// Averages at a distance to avoid strobing as the ship turns.
-	float row_width = fwidth(UV.y) * 13.0;
-	float stripe = -sin(UV.y * 13.0 * PI);
+	float row_width = fwidth(uv.y) * 13.0;
+	float stripe = -sin(uv.y * 13.0 * PI);
 	float white = smoothstep(-0.12, 0.12, stripe);
 	white = mix(white, 0.46, smoothstep(0.3, 1.2, row_width));
 	vec3 fabric = mix(vec3(0.66, 0.04, 0.055), vec3(0.96, 0.94, 0.87), white);
-	vec2 canton = UV * vec2(2.5, 13.0 / 7.0);
+	vec2 canton = uv * vec2(2.5, 13.0 / 7.0);
 	vec2 place = canton * vec2(6.0, 9.0);
 	float stagger = mod(floor(place.y), 2.0);
 	float spot = length(fract(place + vec2(stagger * 0.5, 0.0)) - 0.5);
@@ -43,6 +45,35 @@ void fragment() {
 	dot_light = mix(dot_light, 0.15, smoothstep(0.15, 0.85, fwidth(place.y)));
 	vec3 blue = vec3(0.04, 0.085, 0.20) + vec3(0.81 * dot_light);
 	fabric = mix(fabric, blue, step(canton.x, 1.0) * step(canton.y, 1.0));
+	return fabric;
+}
+
+vec3 white_ensign(vec2 uv) {
+	vec3 white = vec3(0.96, 0.94, 0.87);
+	vec3 red = vec3(0.75, 0.047, 0.081);
+	vec3 blue = vec3(0.022, 0.083, 0.245);
+	vec2 p = uv * 2.0 - 0.5;
+	float diagonal = abs(abs(p.x) - abs(p.y));
+	float cross_bar = min(abs(2.0*p.x), abs(p.y));
+	vec3 jack = mix(blue, white, step(diagonal, 0.12));
+	jack = mix(jack, red, step(abs(abs(p.x) - abs(p.y) + 0.041*sign(p.x*p.y)), 0.05));
+	jack = mix(jack, white, step(cross_bar, 0.17));
+	jack = mix(jack, red, step(cross_bar, 0.10));
+	vec3 ground = uv.x < 0.5 && uv.y < 0.5 ? jack : white;
+	return mix(ground, red, step(min(abs(uv.x-0.5)*2.0, abs(uv.y-0.5)), 0.058));
+}
+
+void fragment() {
+	vec3 fabric;
+	if (country == 1) {
+		// The naval tricolour is a little wider at the fly.
+		fabric = UV.x < 0.30 ? vec3(0.012, 0.064, 0.19) :
+			(UV.x < 0.63 ? vec3(0.96, 0.95, 0.90) : vec3(0.77, 0.04, 0.076));
+	} else if (country == 2) {
+		fabric = white_ensign(UV);
+	} else {
+		fabric = american_flag(UV);
+	}
 	ALBEDO = fabric * fold * 0.63;
 	EMISSION = fabric * fold * (0.065 + 0.32 * world_daylight);
 	ROUGHNESS = 1.0;

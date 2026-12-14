@@ -149,6 +149,7 @@ godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observe
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # click On deck and verify Bridge, Deck and Astern on four ships
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --splashes --output-dir=res://work/water   # check the spray, foam and return to clear water
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --portraits --output-dir=res://work/mission-portraits   # review before updating assets/ui/operations
 godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --airframes   # project the full aircraft catalogue into both observer sizes
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/air_mission_playtest.gd -- --output-dir=res://work/ci-air-1280   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/command_priorities_playtest.gd -- --seed=31 --capture --output-dir=res://work/ci-priorities-720   # also at 1920x1080

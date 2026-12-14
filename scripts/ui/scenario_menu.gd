@@ -3,6 +3,9 @@ extends PanelContainer
 ## Operations desk. Scenario files supply the briefing and period, including custom missions.
 ## The desk previews the assignment. Opening a briefing gives the player the detailed orders.
 
+const Desk := preload("res://scripts/ui/operations_style.gd")
+const Starters := preload("res://scripts/ui/operation_starters.gd")
+
 signal scenario_chosen(path: String)
 signal dismissed()
 signal editor_requested()
@@ -15,7 +18,7 @@ signal saves_requested()
 signal options_requested(options: GameOptions)
 
 const RowList = preload("res://scripts/ui/tactical_row_list.gd")
-## Difficulty as green stars, the way mission lists showed it.
+## Difficulty stars beside each operation.
 const STARS := {"Introductory": "★", "Intermediate": "★★", "Advanced": "★★★"}
 const INTRO_PATH := "res://data/scenarios/northern_passage.json"
 ## The period campaign's own front door. 1990 is a setting (an alternate-history Cold War pack),
@@ -33,6 +36,7 @@ var _play: Button
 var _close: Button
 var _saves: Button
 var _new_battle: Button
+var _starters: Starters
 var _carry: CheckBox
 var _edit_copy: Button
 var _search: LineEdit
@@ -55,6 +59,7 @@ var _entries: Array = []
 var _shelf_entries: Array = []
 var _log: Dictionary = {}
 var _campaign_progress := ""
+var _campaign_tip := ""
 var _all_entries: Array = []
 ## The shelf on view. The authored operations are the front door, as the mission list was in
 ## the late-1990s fleet-command games; the player's own missions have their own shelf.
@@ -72,6 +77,7 @@ var _ship_caption: Label
 var _margin: MarginContainer
 var _left: VBoxContainer
 var _rail: VBoxContainer
+var _plate_width := 400.0
 var _title: TitleMark
 var _initial_refresh := true
 var _layout: VBoxContainer
@@ -89,6 +95,7 @@ var _options_summary: Label
 
 
 func _ready() -> void:
+	theme = Desk.sheet()
 	theme_type_variation = "OverlayPanel"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -155,7 +162,7 @@ func _ready() -> void:
 	popup.id_pressed.connect(_toggle_option)
 	style_row.add_child(_options_menu)
 	# Wraps rather than clips: a right-aligned clipped line loses its head, the ceiling, first.
-	_options_summary = _label("", 12, UITheme.INK_BLUE)
+	_options_summary = _label("", 12, Desk.LABEL)
 	_options_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_options_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_options_summary.max_lines_visible = SUMMARY_LINES
@@ -249,8 +256,9 @@ func _ready() -> void:
 		_filter_shelf()
 		_search.grab_focus())
 	list_head.add_child(_reset)
-	_count = _label("", 11, UITheme.MENU_INK)
+	_count = _label("", 11, Desk.TEXT)
 	_count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_count.mouse_filter = Control.MOUSE_FILTER_PASS
 	list_head.add_child(_count)
 	_list = RowList.new()
 	_list.theme_type_variation = "MenuList"
@@ -270,32 +278,41 @@ func _ready() -> void:
 	_top.add_child(_preview)
 	_rail = VBoxContainer.new()
 	_rail.add_theme_constant_override("separation", 6)
-	_top.add_child(_rail)
-	_portrait = PlatformPortrait.new()
+	# The map and ship illustration share a column. A short shelf
+	# releases the rest of the height to the orders and the image.
+	var summary := HBoxContainer.new()
+	summary.add_theme_constant_override("separation", 16)
+	summary.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(summary)
+	_portrait = preload("res://scripts/ui/operation_portrait.gd").new()
 	_portrait.show_captions = false
 	_portrait.framed = true
 	_portrait.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_rail.add_child(_portrait)
-	_ship_caption = _label("", 12, UITheme.MENU_INK)
+	_ship_caption = _label("", 12, Desk.TEXT)
 	_ship_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ship_caption.max_lines_visible = 2
+	_ship_caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_ship_caption.add_theme_font_override("font", UITheme.data_font())
 	_rail.add_child(_ship_caption)
 
 	var detail_card := PanelContainer.new()
 	detail_card.theme_type_variation = "CardPanel"
-	detail_card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(detail_card)
+	detail_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	summary.add_child(detail_card)
+	summary.add_child(_rail)
 	var operation := VBoxContainer.new()
-	operation.add_theme_constant_override("separation", 4)
+	operation.add_theme_constant_override("separation", 6)
 	detail_card.add_child(operation)
-	_mission_title = _label("", 26, UITheme.MENU_INK)
+	_mission_title = _label("", 26, Desk.TEXT)
 	_mission_title.add_theme_font_override("font", UITheme.caption_font())
 	_mission_title.clip_text = true
 	operation.add_child(_mission_title)
-	_mission_meta = _label("", 11, UITheme.INK_BLUE)
+	_mission_meta = _label("", 11, Desk.LABEL)
 	_mission_meta.add_theme_font_override("font", UITheme.eyebrow_font())
 	_mission_meta.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	operation.add_child(_mission_meta)
-	_intent = _label("", 15, UITheme.MENU_INK)
+	_intent = _label("", 15, Desk.TEXT)
 	_intent.add_theme_font_override("font", UITheme.data_font())
 	_intent.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_intent.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -307,11 +324,13 @@ func _ready() -> void:
 	_detail.focus_mode = Control.FOCUS_ALL
 	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_detail.accessibility_name = "Mission summary"
-	_detail.add_theme_color_override("default_color", UITheme.MENU_INK)
-	_detail.add_theme_font_size_override("normal_font_size", 16)
+	_detail.add_theme_color_override("default_color", Desk.TEXT)
+	_detail.add_theme_font_size_override("normal_font_size", 17)
 	_detail.add_theme_font_size_override("bold_font_size", 15)
-	_detail.add_theme_constant_override("line_separation", 4)
+	_detail.add_theme_constant_override("line_separation", 3)
 	operation.add_child(_detail)
+	_starters = Starters.new()
+	operation.add_child(_starters)
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 12)
@@ -343,7 +362,7 @@ func _ready() -> void:
 	library.pressed.connect(func() -> void: library_requested.emit())
 	buttons.add_child(library)
 	# Why ACCEPT is out, beside it, so a locked campaign step says which win opens it.
-	_play_reason = _label("", 14, UITheme.MENU_INK)
+	_play_reason = _label("", 14, Desk.AMBER)
 	_play_reason.add_theme_font_override("font", UITheme.caption_font())
 	_play_reason.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_play_reason.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -357,6 +376,7 @@ func _ready() -> void:
 	_play.accessibility_name = "Open briefing"
 	_play.tooltip_text = "Open the briefing for the selected mission  [Enter]"
 	_play.pressed.connect(_on_play)
+	Desk.primary(_play)
 	buttons.add_child(_play)
 	_close = _button("CANCEL")
 	_close.add_theme_font_size_override("font_size", 18)
@@ -365,6 +385,7 @@ func _ready() -> void:
 	_close.tooltip_text = "Return to the current engagement  [Esc]"
 	_close.pressed.connect(func() -> void: dismissed.emit())
 	buttons.add_child(_close)
+	_starters.setup(_new_battle, edit)
 	allow_back(false)
 	resized.connect(_apply_layout)
 	_apply_layout()
@@ -378,7 +399,7 @@ func _apply_layout() -> void:
 	var compact := viewport_size.x < 1400.0 or viewport_size.y < 850.0
 	var small_window := get_window().size.x <= 1366
 	var side := 24 if compact or small_window else maxi(int((viewport_size.x - 1320.0) * 0.5), 40)
-	var edge := 14 if compact else 26
+	var edge := 10 if compact else 26
 	for key in ["left", "right"]:
 		_margin.add_theme_constant_override("margin_" + key, side)
 	for key in ["top", "bottom"]:
@@ -391,9 +412,11 @@ func _apply_layout() -> void:
 	_list.add_theme_constant_override("v_separation", 2 if compact else 3)
 	_map_side = 240.0 if compact else 262.0
 	_map_min_side = MAP_MIN_SIDE_COMPACT if compact else MAP_MIN_SIDE
+	var body_width := viewport_size.x - 2.0 * side - 44.0
+	_plate_width = clampf(floorf(body_width * (0.32 if compact else 0.35)), 210.0, 446.0)
 	_fit_list()
-	_rail.custom_minimum_size.x = 0.0 if compact else 250.0
-	_rail.visible = not compact and _portrait.spec_override != null
+	_rail.custom_minimum_size.x = _plate_width
+	_rail.visible = body_width >= 1080.0 and _portrait.spec_override != null
 	_options_summary.custom_minimum_size.x = SUMMARY_WIDTH_COMPACT if compact else SUMMARY_WIDTH
 	_layout.add_theme_constant_override("separation", 8 if compact else 12)
 	_intent.max_lines_visible = 2
@@ -417,7 +440,7 @@ func _fit_list() -> void:
 	var list_height := minf(ceilf(rows), _map_side - head)
 	_list.custom_minimum_size.y = maxf(list_height, 0.0)
 	var side := clampf(head + list_height, _map_min_side, _map_side)
-	_preview.custom_minimum_size = Vector2(side, side)
+	_preview.custom_minimum_size = Vector2(_plate_width, side)
 
 
 ## `played` says the current operation was actually commanded, not merely loaded at start-up:
@@ -575,10 +598,14 @@ func _populate(current_path := "") -> void:
 	if _era == "campaigns":
 		_shelf_entries = _campaign_entries(_log)
 		var parts := PackedStringArray()
+		var titles := PackedStringArray()
 		for c: Dictionary in CampaignBook.load_all():
 			var done := CampaignBook.progress(c, _log)
-			parts.append("%s  %d OF %d WON" % [str(c.get("short_name", c.get("name", ""))), int(done["won"]), int(done["total"])])
+			var count := "%d/%d" % [int(done["won"]), int(done["total"])]
+			parts.append("%s %s" % [str(c.get("short_name", "")), count])
+			titles.append("%s   %s won" % [c.get("name", ""), count])
 		_campaign_progress = " · ".join(parts)
+		_campaign_tip = "\n".join(titles)
 	for entry: Dictionary in ([] if _era == "campaigns" else _all_entries):
 		if _era == "battles":
 			if not is_saved_battle(entry):
@@ -693,8 +720,17 @@ func _filter_shelf(current_path := "", fresh := false) -> void:
 		if first_open < 0 and e.get("campaign_state") == CampaignBook.OPEN:
 			first_open = i
 	_count.text = "%d OF %d" % [_entries.size(), _shelf_entries.size()] if filtered else "%d MISSION%s" % [_entries.size(), "" if _entries.size() == 1 else "S"]
+	_count.tooltip_text = ""
 	if _era == "campaigns" and not filtered:
 		_count.text = _campaign_progress
+		_count.tooltip_text = _campaign_tip
+	var starting := _entries.is_empty() and not filtered and _era in ["battles", "custom"]
+	_starters.show_actions(starting)
+	_top.visible = not starting
+	_list.visible = not _entries.is_empty()
+	_preview.visible = not _entries.is_empty()
+	_detail.visible = not starting
+	_intent.visible = not _entries.is_empty()
 	_fit_list()
 	if not _entries.is_empty():
 		if selected < 0:
@@ -713,11 +749,11 @@ func _filter_shelf(current_path := "", fresh := false) -> void:
 			_detail.text = ""
 		elif _era == "battles":
 			_mission_title.text = "SET UP A BATTLE"
-			_mission_meta.text = "Choose NEW BATTLE to pick the goal, both forces, the region and the weather."
+			_mission_meta.text = "Choose NEW BATTLE for a quick setup. Save a Battle Plan to return to it here or under My Missions."
 			_detail.text = "A battle you save from Battle Plans is listed here and on My Missions."
 		elif _era == "custom":
 			_mission_title.text = "CREATE YOUR FIRST MISSION"
-			_mission_meta.text = "Choose NEW BATTLE for a quick setup or BUILD A FLEET / EDIT MISSION for the full editor."
+			_mission_meta.text = "Start with NEW BATTLE or BUILD A FLEET / EDIT MISSION. To adapt an existing mission, select it under Operations and choose EDIT COPY."
 			_detail.text = "To start from an existing mission, select it on another shelf and choose EDIT COPY. Save your draft in the editor to list it here."
 		else:
 			_mission_title.text = "NO MISSIONS ON THIS SHELF"
@@ -824,7 +860,12 @@ func allow_back(can_go_back: bool) -> void:
 
 func focus_default() -> void:
 	if visible and _list != null:
-		_list.grab_focus()
+		if _starters.visible:
+			_new_battle.grab_focus()
+		elif _list.visible:
+			_list.grab_focus()
+		else:
+			_search.grab_focus()
 
 
 func _carry_toggled(enabled: bool) -> void:
@@ -902,7 +943,7 @@ func _on_selected(i: int) -> void:
 	if not risks.is_empty():
 		lines.append(_section("Failure conditions"))
 		lines.append_array(risks)
-	# The recognition portrait shows the first surface platform under the player's command.
+	# Show the first mobile unit under the player's command. Never use the opposing side.
 	_portrait.spec_override = null
 	_ship_caption.text = ""
 	var player: String = sc.get("player_faction", "BLUE")
@@ -910,9 +951,10 @@ func _on_selected(i: int) -> void:
 		if placement.get("faction", "BLUE") != player:
 			continue
 		var spec := DataDB.platform(placement.get("platform", ""))
-		if spec != null and spec.domain == "surface":
+		if spec != null and spec.domain in ["surface", "subsurface", "air"]:
 			_portrait.spec_override = spec
-			_ship_caption.text = "%s\n%s" % [placement.get("callsign", spec.short_name), spec.short_name]
+			_ship_caption.text = "%s   ·   %s" % [placement.get("callsign", spec.short_name), spec.short_name]
+			_ship_caption.tooltip_text = _ship_caption.text
 			break
 	_detail.text = "\n".join(lines)
 	_detail.scroll_to_line(0)
@@ -974,7 +1016,7 @@ static func _safe(value: String) -> String:
 
 
 static func _section(value: String) -> String:
-	return UITheme.section_bb(value, true)
+	return Desk.section(value)
 
 
 static func _label(value: String, font_size: int, color: Color) -> Label:

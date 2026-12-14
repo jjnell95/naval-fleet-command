@@ -243,14 +243,39 @@ def twin_fighter(m, spec, kind="hornet", twin=False, canards=False):
             m.cbox(-L * .14, s * L * .20, -.45, 1.0, .15, .65, "pod_pylon", "airframe")
 
 
+def deck_trim(m, body, L, wing, side, accent):
+    """Flush lines, walkways and paint bands that follow the curved skin."""
+    root, end = max(1.41, wing[0][0]), wing[-1][0]
+    for a, b, mat in ((.074, .098, "airframe_light"), (.73, .753, "array_face")):
+        wing_panel(m, wing, [(root, a), (end-.16, a), (end-.16, b), (root, b)],
+                   side, mat, "seam")
+    for span in [end*.44, end*.68, end*.86]:
+        wing_panel(m, wing, [(span, .743), (span+.036, .74), (span+.036, .97), (span, .97)],
+                   side, "array_face", "flap")
+    for start, width in [(.65, .091), (.783, .026)]:
+        a, b = start*end, (start+width)*end
+        wing_panel(m, wing, [(a, .30), (b, .30), (b+.05*end, .48), (a+.05*end, .48)],
+                   side, accent, "flash")
+    body_panel(m, L, body, [(.291, 3), (.393, 4), (.329, 19), (.285, 31)],
+               side, "airframe_blue", "windscreen trim")
+    body_panel(m, L, body, [(.29, 50), (.315, 50), (.303, 80), (.269, 80)],
+               side, accent, "stencil")
+    for x in [.05, -.085, -.26]:
+        body_panel(m, L, body, [(x, 1), (x+.0025, 1), (x+.004, 48), (x+.0015, 48)],
+                   side, "array_face", "panel line", 6)
+
+
 def lightning(m, spec, carrier=False):
     L = spec["length_m"]
     span = 13.1 if carrier else 10.7
-    jet_body(m, L, width=.056, height=.055, broad=.086)
+    body = jet_body(m, L, width=.056, height=.055, broad=.086)
     for s in (-1, 1):
-        foil(m, [(L * .046, L * .15, L * .42, -.05, .46),
-                 (1.85, L * .05, L * .35, -.05, .24),
-                 (span / 2, -L * .17, L * .083, -.02, .065)], side=s)
+        wing = [(L * .046, L * .15, L * .42, -.05, .46),
+                (1.85, L * .05, L * .35, -.05, .24),
+                (span / 2, -L * .17, L * .083, -.02, .065)]
+        foil(m, wing, side=s)
+        deck_trim(m, body, L, wing, s, "airframe_blue")
+        landing_leg(m, (-.58, s*1.00, -.32), (-1.59, s*1.59, -1.91), .385)
         foil(m, [(L * .045, -L * .255, L * .235, -.02, .18),
                  (L * .235, -L * .395, L * .10, .02, .065)], "stabilator", side=s)
         m.fin(-L * .22, L * .235, L * .09, L * .16, L * .155,
@@ -262,6 +287,14 @@ def lightning(m, spec, carrier=False):
             # Outboard wing fold, drawn flush in the flight pose.
             m.rod((-L * .10, s * 4.4, .055), (-L * .24, s * 4.4, .055), .012,
                   "wing_fold", "array_face", 5)
+        for v, height, paint in [(.753, .054, "airframe_light"), (.822, .165, "airframe_blue")]:
+            points = []
+            for t, u in [(v, .01), (v, .99), (v+height, .99), (v+height, .01)]:
+                xx = -L*(.22+.155*t+(.235-.145*t)*u)
+                points.append((xx, .23+L*.16*t))
+            mark = m.vplate(points, -.061, .061, "fin cap", paint)
+            mark.rotate((1,0,0), -s*.46, (0,0,.23)).translate((0,s*L*.078,0))
+    landing_leg(m, (3.99, 0, -.59), (4.36, 0, -2.0), .295, nose=True)
     intake(m, L, .19, L * .068, -.20, .58, .67)
     jet_engine(m, L, 0, -.10, L * .045)
     cockpit(m, L, x=.22, length=.21, width=.084, base=.057, height=.049)
@@ -273,13 +306,24 @@ def lightning(m, spec, carrier=False):
 def delta_fighter(m, spec, kind="rafale"):
     L = spec["length_m"]
     span = {"rafale": 10.9, "typhoon": 10.95, "gripen": 8.4}[kind]
-    jet_body(m, L, width=.040, height=.043, broad=.052)
+    body = jet_body(m, L, width=.040, height=.043, broad=.052)
     for s in (-1, 1):
-        foil(m, [(L * .03, L * .19, L * .53, -.06, .31),
-                 (span / 2, -L * .255, L * .06, .06, .05)], side=s)
+        wing = [(L * .03, L * .19, L * .53, -.06, .31),
+                (span / 2, -L * .255, L * .06, .06, .05)]
+        foil(m, wing, side=s)
+        if kind == "rafale":
+            deck_trim(m, body, L, wing, s, "airframe_blue")
+            landing_leg(m, (-.33, .59*s, -.18), (-1.06, 1.53*s, -1.79), .364)
         foil(m, [(L * .034, L * .31, L * .13, .25, .13),
                  (L * .16, L * .225, L * .045, .25, .05)], "canard", side=s)
     m.fin(-L * .23, L * .26, L * .075, L * .215, L * .15, z0=.2, thickness=.13, m="airframe")
+    if kind == "rafale":
+        landing_leg(m, (3.45, 0, -.47), (3.79, 0, -1.88), .274, nose=True)
+        for i, mat in enumerate(["airframe_blue", "marking_white", "hazard_red"]):
+            a, b = .69+.095*i, .785+.095*i
+            points = [(-L*(.23+.15*t+(.26-.185*t)*u), .2+L*.215*t)
+                      for t, u in [(a,.03),(a,.99),(b,.99),(b,.03)]]
+            m.vplate(points, -.072, .072, "fin band", mat)
     if kind == "gripen":
         jet_engine(m, L, 0, -.08, L * .034)
     else:

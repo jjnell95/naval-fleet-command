@@ -262,7 +262,7 @@
   {
     "id": "cw90_perry",
     "kind": "platform",
-    "triangles": 9132
+    "triangles": 15660
   },
   {
     "id": "cw90_phalanx",
@@ -297,7 +297,7 @@
   {
     "id": "cw90_sh60b",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 12564
   },
   {
     "id": "cw90_shtil",
@@ -327,7 +327,7 @@
   {
     "id": "cw90_spruance",
     "kind": "platform",
-    "triangles": 13284
+    "triangles": 19332
   },
   {
     "id": "cw90_sturgeon",
@@ -342,7 +342,7 @@
   {
     "id": "cw90_ticonderoga",
     "kind": "platform",
-    "triangles": 11860
+    "triangles": 16072
   },
   {
     "id": "cw90_tu22m3",
@@ -402,7 +402,7 @@
   {
     "id": "fra_cvn_charles_de_gaulle",
     "kind": "platform",
-    "triangles": 10278
+    "triangles": 12556
   },
   {
     "id": "fra_ffg_fremm",
@@ -412,17 +412,17 @@
   {
     "id": "fra_fighter_rafale_m",
     "kind": "platform",
-    "triangles": 2320
+    "triangles": 6152
   },
   {
     "id": "fra_helo_panther",
     "kind": "platform",
-    "triangles": 4852
+    "triangles": 13304
   },
   {
     "id": "fra_lhd_mistral",
     "kind": "platform",
-    "triangles": 6864
+    "triangles": 16752
   },
   {
     "id": "fra_mpa_atlantic2",
@@ -572,7 +572,7 @@
   {
     "id": "jasdf_fighter_f35b",
     "kind": "platform",
-    "triangles": 2248
+    "triangles": 6092
   },
   {
     "id": "jgsdf_type12_battery",
@@ -752,7 +752,7 @@
   {
     "id": "nato_helo_nh90_nfh",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 12876
   },
   {
     "id": "nsm_strike_missile",
@@ -1187,12 +1187,12 @@
   {
     "id": "rn_aew_crowsnest",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 15670
   },
   {
     "id": "rn_cvf_queen_elizabeth",
     "kind": "platform",
-    "triangles": 13632
+    "triangles": 17704
   },
   {
     "id": "rn_ddg_type45",
@@ -1207,17 +1207,17 @@
   {
     "id": "rn_fighter_f35b",
     "kind": "platform",
-    "triangles": 2248
+    "triangles": 6092
   },
   {
     "id": "rn_helo_merlin_hm2",
     "kind": "platform",
-    "triangles": 1800
+    "triangles": 15130
   },
   {
     "id": "rn_helo_wildcat",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 11556
   },
   {
     "id": "rn_ssn_astute",
@@ -1457,7 +1457,7 @@
   {
     "id": "usn_fighter_f35c",
     "kind": "platform",
-    "triangles": 2000
+    "triangles": 5844
   },
   {
     "id": "usn_fighter_fa18e",
@@ -1497,7 +1497,7 @@
   {
     "id": "usn_lha_america",
     "kind": "platform",
-    "triangles": 12498
+    "triangles": 17228
   },
   {
     "id": "usn_lhd_wasp",

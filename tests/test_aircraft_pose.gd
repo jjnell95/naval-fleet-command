@@ -119,7 +119,9 @@ func test_a_hover_climb_holds_the_cabin_level_and_pauses_rotor_motion() -> void:
 func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 	var scene := _scene()
 	for id in ["cw90_f14a", "cw90_s3a", "cw90_e2c", "usn_aew_e2d", "fra_aew_e2c",
-			"usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g"]:
+			"usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
+			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
+			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther"]:
 		var u := _aircraft(id)
 		var root: Node3D = _show(scene, u, 0.0).root
 		var legs: Array = root.get_meta("gear")
@@ -206,7 +208,8 @@ func test_tiltrotor_converts_from_hover_to_cruise_and_back_on_recovery() -> void
 
 
 func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
-	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k"]:
+	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "usmc_ch53k", "cw90_sh60b",
+			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "rn_helo_wildcat", "fra_helo_panther"]:
 		var scene := _scene()
 		var u := _aircraft(id)
 		scene.paused = false
@@ -221,7 +224,7 @@ func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
 		_show(scene, u, 0.03)
 		assert_true(tail.basis != initial)
 		assert_eq(main.basis.y, Vector3.UP)
-		if id in ["uscg_mh65e", "usmc_ch53k"]:
+		if id not in ["usaf_hh60w", "uscg_mh60t", "cw90_sh60b"]:
 			assert_near(tail.basis.z.dot(Vector3.BACK), 1.0, 0.0001, id)
 		else:
 			assert_true(tail.basis.z.distance_to(Vector3.BACK) > 0.001, id)

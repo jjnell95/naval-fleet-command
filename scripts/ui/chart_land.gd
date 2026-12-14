@@ -21,14 +21,14 @@ func _shader() -> Shader:
 ## The triangulated fill of the current coastline, built once per Terrain generation.
 static func land_mesh() -> ArrayMesh:
 	if _mesh_generation != Terrain.generation:
-		_mesh = _build(Terrain.landmasses)
+		_mesh = mesh_for(Terrain.landmasses)
 		_mesh_generation = Terrain.generation
 	return _mesh
 
 
 ## Every landmass's triangulation in one surface. Triangulated in world space, one polygon at a
 ## time, never simplified (see ChartMesh); a polygon that will not triangulate is left out.
-static func _build(landmasses: Array[Landmass]) -> ArrayMesh:
+static func mesh_for(landmasses: Array[Landmass]) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var indices := PackedInt32Array()
 	for l: Landmass in landmasses:
