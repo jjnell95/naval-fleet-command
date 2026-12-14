@@ -2,6 +2,26 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Arctic Service, December 2026
+
+- Added Ice Edge Relay and Svalbard Soundings. Change flight decks, retrieve four people in a single lift and collect two water samples with HOV Alvin. Each fictional exercise has an independent Red relay and a time limit.
+- Sailing Orders now shows research craft. Dispatch to a sampling station, set its depth and pause on completion. The chart shows the active depth and time remaining. The editor can set sampling depths on named research craft.
+- Both sides use the same flight and sampling rules. Computer crews keep the assigned scientific depth. The player retains manual control of the dive.
+
+## Polar weather, December 2026
+
+- **Weather & Time** in the mission editor now has separate controls for snowfall and drift ice. Snow falls below the clouds, floes ride the swell and loose ice parts around ships. Both effects follow the mission clock. Existing missions and ship speeds are unchanged.
+
+## Coast Guard icebreakers, December 2026
+
+- Sail Polar Star, Healy and Storis in the modern editor. The 1990 palette includes the Polar class and the white and orange HH-65A Dolphin. Use the visiting pad above the bow on Storis or watch a relief flight from the bridge or deck.
+- Fixed a landing animation that could carry a helicopter through the bridge. The aircraft lines up above the landing circle before the vertical descent. Course, timing and saved flight positions are unchanged.
+
+## Browser downloads, December 2026
+
+- The browser downloads code, models and recognition artwork in separate packs. Changes to the game can reuse cached artwork. The first download includes the same models and image quality. Saved engagements stay in the same local browser library.
+- A failed download now names the part that was interrupted. Choose **Try again** to reload it.
+
 ## Deep-sea craft, December 2026
 
 - Place R/V Atlantis and [Alvin](docs/2026-12-14-alvin.png) in a modern mission or a Pigeon-class tender and Mystic in 1990. Select a submersible to see its work lights underwater. Each tender adds three deck views.

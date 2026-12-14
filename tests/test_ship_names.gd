@@ -144,3 +144,11 @@ func test_research_craft_coast_guard_and_sealift_keep_their_own_prefixes() -> vo
 	assert_true("USCGC Bertholf (WMSL 750)" in Names.choices("uscg_wmsl_legend"))
 	assert_true("USNS Bridge (T-AOE 10)" in Names.choices("usns_aoe_supply"))
 	assert_true("USNS Rappahannock (T-AO 204)" in Names.choices("usns_tao_kaiser"))
+
+
+func test_polar_sea_is_a_period_choice_and_newer_cutters_keep_their_numbers() -> void:
+	var star := "USCGC Polar Star (WAGB 10)"
+	assert_eq(Names.choices("cw90_polar"), PackedStringArray([star, "USCGC Polar Sea (WAGB 11)"]))
+	assert_eq(Names.choices("uscg_wagb_polar_star"), PackedStringArray([star]))
+	assert_eq(Names.choices("uscg_wagb_healy"), PackedStringArray(["USCGC Healy (WAGB 20)"]))
+	assert_eq(Names.choices("uscg_wagb_storis"), PackedStringArray(["USCGC Storis (WAGB 21)"]))

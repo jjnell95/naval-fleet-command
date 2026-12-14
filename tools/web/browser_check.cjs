@@ -57,6 +57,14 @@ page.on('console', m => {
     if (/WebGL: INVALID_OPERATION/.test(m.text())) report.errors.push(m.text());
   }
 });
+const downloads = new Set();
+page.on('response', response => {
+  const u = new URL(response.url());
+  if (response.ok() && u.pathname.endsWith('.pck')) {
+    if (!u.searchParams.get('v')) report.errors.push('Unversioned resource pack ' + u.pathname);
+    downloads.add(path.basename(u.pathname));
+  }
+});
 const t0 = Date.now();
 await page.goto(url);
 // The engine replaces the status overlay with the canvas when the pack has loaded and main has run.
@@ -66,6 +74,10 @@ try {
     return document.getElementById('status') === null;
   }, null, { timeout: 180000 });
   report.started = true;
+  report.packs = Array.from(downloads).sort();
+  for (const pack of ['index.pck', 'models.pck', 'portraits.pck']) {
+    if (!downloads.has(pack)) report.errors.push('Missing web download ' + pack);
+  }
 } catch (e) {
   report.errors.push('engine did not start within 180 s');
 }
@@ -89,7 +101,7 @@ server.close();
 const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
-process.exit(report.started && saved && report.errors.length === 0 ? 0 : 1);
+process.exit(report.started && saved && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
 // Godot's web build keeps user:// in Emscripten's IDBFS: an IndexedDB database named after the

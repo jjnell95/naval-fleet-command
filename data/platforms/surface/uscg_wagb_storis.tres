@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "uscg_wagb_storis"
+display_name = "USCGC Storis (WAGB 21)"
+short_name = "Storis"
+nation = "USA"
+category = "icebreaker"
+domain = "surface"
+role = "Coast Guard polar science and relief"
+recognition_note = "Look for a high forward flight deck over the bow, a wide white bridge and the long open afterdeck between two side walls."
+service_note = "The bow pad has one visiting space. Assign a light helicopter in the editor or send one from another base."
+source_status = "PUBLIC ship name and general role. Original unarmed representation. GAMEPLAY_ESTIMATE for scale, movement and deck capacity."
+length_m = 110.0
+displacement_t = 12300.0
+health = 115.0
+max_speed_kn = 17.0
+cruise_speed_kn = 12.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.44
+mast_height_m = 22.0
+acoustic_signature = 0.4
+aviation_facility = "helicopter"
+aircraft_capacity = 1
+default_air_wing = {}
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}

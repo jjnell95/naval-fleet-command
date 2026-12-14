@@ -26,6 +26,8 @@ CASES = [
     ("gulf_01_hormuz", 45, 900.25, 1500.0),
     ("pacific_02_taiwan_strait", 42, 1200.75, 1800.0),
     ("lifeline_03_squall", 31, 665.75, 2500.0),
+    ("arctic_01_ice_edge", 31, 540.25, 2700.0),
+    ("arctic_02_soundings", 31, 2300.25, 2950.0),
 ]
 
 

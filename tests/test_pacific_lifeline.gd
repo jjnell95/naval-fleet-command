@@ -257,3 +257,52 @@ func test_science_and_rescue_pairs_can_steer_and_resume_independently() -> void:
 		assert_near(sub.depth_m, 52.0, .001)
 		sim.unit_manager.clear()
 		sim.free()
+
+
+func test_icebreakers_keep_their_era_and_flight_after_editor_and_save_round_trips() -> void:
+	SimClock.set_paused(true)
+	var wings := {"cw90_polar": "cw90_hh65a", "uscg_wagb_polar_star": "uscg_mh65e",
+			"uscg_wagb_healy": "uscg_mh60t", "uscg_wagb_storis": ""}
+	var editor := ScenarioEditor.new()
+	var root := (Engine.get_main_loop() as SceneTree).root
+	root.add_child(editor)
+	editor.load_dict(ScenarioWorkshop.generate({"aircraft_per_carrier": 0, "seed": 3}))
+	var index: int = editor.scenario.units.size()
+	for era in [1, 2]:
+		editor._palette_era.select(era)
+		for id: String in wings.keys() + ["cw90_hh65a", "uscg_mh65e"]:
+			editor._palette_search.text = DataDB.platform(id).display_name
+			editor._fill_palette()
+			if id.begins_with("cw90_") != (era == 2):
+				assert_eq(editor.palette_platform, "", id)
+				continue
+			assert_eq(editor.palette_platform, id, id)
+			if not id in wings:
+				continue
+			editor.place(Vector2(30, 4 * index))
+			index += 1
+			assert_eq(editor.scenario.units.size(), index, id)
+	var doc: Dictionary = JSON.parse_string(editor.to_json())
+	editor.load_dict(doc)
+	doc = JSON.parse_string(editor.to_json())
+	editor.free()
+	assert_eq(ScenarioWorkshop.validate(doc), "")
+	var sim := Simulation.new()
+	root.add_child(sim)
+	assert_true(sim.load_scenario("res://work/icebreakers.json", doc))
+	var saved := sim.capture_snapshot()
+	assert_eq(sim.restore_snapshot(saved), "")
+	for u: Unit in sim.unit_manager.units:
+		if not u.spec.id in wings:
+			continue
+		var expected: String = wings[u.spec.id]
+		assert_eq(u.spec.category, "icebreaker")
+		assert_true(u.spec.weapon_loadout.is_empty())
+		assert_eq(u.embarked.size(), 0 if expected.is_empty() else 1, u.spec.id)
+		if not u.embarked.is_empty():
+			assert_eq(u.embarked[0].spec.id, expected, u.spec.id)
+			assert_eq(u.embarked[0].home, u, u.spec.id)
+		wings.erase(u.spec.id)
+	assert_true(wings.is_empty())
+	sim.unit_manager.clear()
+	sim.free()

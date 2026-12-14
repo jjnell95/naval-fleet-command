@@ -22,6 +22,7 @@ enum Finish { PAINT, DECK, BOTTOM, GLASS, AIRFRAME, ANECHOIC, METAL, MARKING, FI
 const TABLE := {
 	"naval_paint": [Finish.PAINT, null, 0.62, 0.0],
 	"hull_black": [Finish.FITTING, Color("30353a"), 0.70, 0.0],
+	"cutter_red": [Finish.PAINT, Color("c72d26"), 0.58, 0.01],
 	"hull_red": [Finish.PAINT, Color("6e2a1f"), 0.6, 0.0],
 	"deck_non_skid": [Finish.DECK, Color("3c4247"), 0.93, 0.0],
 	"flight_deck": [Finish.DECK, Color("363a3e"), 0.9, 0.0],

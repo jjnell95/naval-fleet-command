@@ -37,6 +37,7 @@ import build_airfields as airfields  # noqa: E402
 import build_escorts as escorts  # noqa: E402
 import build_lifeline_ships as lifeline_ships  # noqa: E402
 import build_working_decks as working_decks  # noqa: E402
+import build_polar as polar  # noqa: E402
 import build_deep_sea as deep_sea  # noqa: E402
 import build_maritime as maritime  # noqa: E402
 import build_fleet_hulls as fleet_hulls  # noqa: E402
@@ -1285,6 +1286,7 @@ BUILDERS.update(deck_air.BUILDERS)
 BUILDERS.update(fleet_hulls.BUILDERS)
 BUILDERS.update(maritime.BUILDERS)
 BUILDERS.update(deep_sea.BUILDERS)
+BUILDERS.update(polar.BUILDERS)
 BUILDERS.update(airfields.BUILDERS)
 BUILDERS.update(escorts.BUILDERS)
 

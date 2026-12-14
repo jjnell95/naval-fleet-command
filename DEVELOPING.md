@@ -40,7 +40,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the fourteen missions (JSON); data/campaigns.json orders the operations into campaigns
+data/scenarios/         the sixteen missions (JSON); data/campaigns.json orders the operations into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -148,6 +148,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recogni
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # click On deck and verify Bridge, Deck and Astern on four ships
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --polar --output-dir=res://work/polar   # compare snowfall, drift ice and open water at one instant
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --splashes --output-dir=res://work/water   # check the spray, foam and return to clear water
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --portraits --output-dir=res://work/mission-portraits   # review before updating assets/ui/operations
 godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --airframes   # project the full aircraft catalogue into both observer sizes
@@ -170,8 +171,8 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 Slower checks that CI does not run:
 
 ```sh
-python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all fourteen missions to 6,000 s, AI on both sides
-python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # ten operations until a result, two seeds
+python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all sixteen missions to 6,000 s, AI on both sides
+python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # twelve operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
@@ -227,14 +228,20 @@ The ones used most: `--scenario=`, `--seed=` (pins every generator), `--fastforw
 
 ## The browser build
 
-`docs/play/` is the browser build that GitHub Pages serves from `main:/docs`, so merging to `main` publishes it. The engine runtime there (`index.js`, `index.wasm` and the audio worklets) is the official Godot 4.7.2 web build and does not change with the game; only the data pack does.
+`docs/play/` is the browser build that GitHub Pages serves from `main:/docs`, so merging to `main` publishes it. The engine runtime there (`index.js`, `index.wasm` and the audio worklets) is the official Godot 4.7.2 web build and does not change with the game; the exported data and artwork have separate packs.
 
 ```sh
-tools/web/build_web.sh                       # rebuild docs/play/index.pck and record its size in the loader page
+tools/web/build_web.sh                       # build three packs and record sizes and versions
+python3 tools/web/split_pack.py --check      # verify the release without Godot
+python3 tools/web/test_split_pack.py         # binary round trips and negative controls
 GODOT=/path/to/godot tools/web/build_web.sh
 ```
 
-The script writes only the data pack (`--export-pack`), which needs the Godot 4.7.2 binary and nothing else; it runs on the cloud container. Replacing the engine runtime itself is a full export and needs the 4.7.2 web export templates (the `web_*.zip` files and `version.txt` from the official `export_templates.tpz`) in `~/.local/share/godot/export_templates/4.7.2.stable/`. `export_presets.cfg` keeps the tests, tools, docs and the four smoke suites that only their flags load (`cold_war_smoke.gd`, `aviation_smoke.gd`, `fleet_workshop_smoke.gd`, `weapon_control_smoke.gd`) out of the pack, and a test checks that nothing a shipped script names or preloads is left out.
+The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into three regular PCKs. Commit `index.pck`, `models.pck`, `portraits.pck` and `index.html` together. The first contains code, data, audio, maps, import paths and UID remaps. The others contain imported GLB scenes and recognition textures. Only the web loader passes `--web-art`. Its first autoload mounts both art packs before the desk opens. Each URL carries a version from the file content. Changes to code alone can reuse both cached art downloads.
+
+The parser in `tools/web/split_pack.py` checks for standalone v4 packs with relative offsets, no encryption and no patch records. A format change fails before publication. Recheck the reader and the writer when upgrading Godot.
+
+Replacing the engine runtime itself is a full export and needs the 4.7.2 web export templates (the `web_*.zip` files and `version.txt` from the official `export_templates.tpz`) in `~/.local/share/godot/export_templates/4.7.2.stable/`. `export_presets.cfg` keeps the tests, tools, docs and the four smoke suites that only their flags load (`cold_war_smoke.gd`, `aviation_smoke.gd`, `fleet_workshop_smoke.gd`, `weapon_control_smoke.gd`) out of the pack, and a test checks that nothing a shipped script names or preloads is left out.
 
 ## Rescue flights
 
@@ -272,7 +279,7 @@ Use `--rescue-only --capture` after the `--` in the Air Operations playtest to s
 3. The interface suites that cover what you touched pass (all of them run in CI).
 4. A change to the model: the operations still play to an end with `tools/smoke_scenarios.py`, and a change that could move balance is flown with `tools/opening_plans.py` and compared with `main`.
 5. A change to the screen: take a screenshot with the dev harness in at least one operation per theatre and look at it. The tests cover the model and the text of the screen; only a screenshot shows the chart.
-6. A change that ships: rebuild the browser build, boot it with `tools/web/browser_check.cjs`, and commit `docs/play/index.pck` with its size in the loader page.
+6. For a change that ships, rebuild the browser build, boot it with `tools/web/browser_check.cjs`, and commit the updated packs and loader together.
 7. Say what changed in [CHANGELOG.md](CHANGELOG.md).
 
 Design notes that still describe the game: [the CDS screen](docs/2026-09-27-cds-screen.md) and [the command loop](docs/2026-10-01-fleet-command-command-loop.md). The catalogue's source ledgers are listed in [DATA_SOURCES.md](DATA_SOURCES.md).

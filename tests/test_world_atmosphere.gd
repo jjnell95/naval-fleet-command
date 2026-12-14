@@ -97,3 +97,87 @@ func test_clouds_pass_below_the_observer_and_follow_a_moving_chart_origin() -> v
 	scene.camera_moved()
 	assert_true(not deck.visible, "clear skies have no cloud layer")
 	scene.free()
+
+
+func test_polar_weather_is_opt_in_reusable_and_below_the_clouds() -> void:
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	var tile := scene._polar
+	scene.set_weather(4, 8.0, {"rain_intensity": 1.0})
+	assert_true(tile.snow == null and tile.brash == null and tile.floes == null)
+	assert_true(not tile.visible)
+	var env := {"snowfall": 2.0, "drift_ice": 0.5, "cloud_base_m": 980.0, "wind_kn": 11}
+	scene.set_weather(4, 8.0, env)
+	assert_eq(scene.rain_intensity, 0.0)
+	assert_true(scene.cloud_cover >= 0.96)
+	assert_eq(tile.snow.multimesh.visible_instance_count, tile.SNOW_COUNT)
+	assert_eq(tile.floes.multimesh.visible_instance_count * 2, tile.floes.multimesh.instance_count)
+	assert_eq(tile.brash.multimesh.visible_instance_count * 2, tile.brash.multimesh.instance_count)
+	var batch := tile.floes.multimesh
+	var pos := Vector3(47.0, 1050.0, 90.0)
+	tile.place(pos, Vector2.ZERO, 8000.0, 0.9, {}, false)
+	assert_true(tile.visible and not tile.snow.visible and tile.floes.visible)
+	pos.y = 150.0
+	tile.place(pos, Vector2.ZERO, 8000.0, 0.9, {}, false)
+	assert_true(tile.snow.visible)
+	tile.place(pos, Vector2.ZERO, 8000.0, 0.9, {}, true)
+	assert_true(not tile.visible)
+	scene.set_weather(4, 8.0, {"snowfall": -1.0})
+	assert_true(not tile.visible)
+	assert_eq(tile.snow.multimesh.visible_instance_count, 0)
+	scene.set_weather(4, 8.0, env)
+	assert_eq(tile.floes.multimesh, batch)
+	scene.reset()
+	assert_true(not tile.visible)
+	scene.free()
+
+
+func test_ice_and_snow_stay_on_the_chart_during_pause_and_origin_changes() -> void:
+	var tile := WorldScene.PolarWeather.new()
+	tile.configure(1.0, 1.0, Vector2(5.0, -2.0), 980.0)
+	var eye := Vector3(500., 155., -650.)
+	var origin := Vector2(3., -7.)
+	var now := 16484.0
+	tile.place(eye, origin, now, 0.3, {}, false)
+	var phase := {}
+	for field: MultiMeshInstance3D in [tile.snow, tile.floes, tile.brash]:
+		var mat := field.material_override as ShaderMaterial
+		var extent := float(mat.get_shader_parameter("extent"))
+		phase[field] = (Vector2(eye.x, eye.z) + mat.get_shader_parameter("offset_m")).posmod(extent)
+	# Shift the floating origin by half a nautical mile in both directions,
+	# keeping the camera at the same chart point. The fall clock has
+	# already wrapped several times on this long watch.
+	var shift := Vector2(0.5, -0.5)
+	eye -= Vector3(shift.x, 0., -shift.y) * WorldPresentation.NM_TO_M
+	origin += shift
+	tile.place(eye, origin, now, 0.3, {}, false)
+	assert_near(tile.snow.material_override.get_shader_parameter("clock_s"), fmod(now, 2048.), 0.001)
+	for field: MultiMeshInstance3D in [tile.snow, tile.floes, tile.brash]:
+		var mat := field.material_override as ShaderMaterial
+		var extent := float(mat.get_shader_parameter("extent"))
+		var offset: Vector2 = mat.get_shader_parameter("offset_m")
+		assert_true(phase[field].distance_to((Vector2(eye.x, eye.z) + offset).posmod(extent)) < 0.01)
+	tile.place(eye, origin, now + 2.0, 0.3, {}, false)
+	for field: MultiMeshInstance3D in [tile.snow, tile.floes, tile.brash]:
+		var mat := field.material_override as ShaderMaterial
+		var extent := float(mat.get_shader_parameter("extent"))
+		var offset: Vector2 = mat.get_shader_parameter("offset_m")
+		assert_true(phase[field].distance_to((Vector2(eye.x, eye.z) + offset).posmod(extent)) > 0.01)
+	tile.free()
+
+
+func test_only_displayed_surface_hulls_disturb_ice_and_the_work_is_bounded() -> void:
+	var records := {}
+	for i in range(9, -1, -1):
+		var ship := Node3D.new()
+		ship.position = Vector3(float(i), 0., 0.)
+		ship.visible = i != 2
+		records[i] = {"root": ship, "entry": {"kind": "plotted" if i == 0 else "own",
+				"domain": "air" if i == 1 else "surface", "length_m": 60.0}}
+	var channels := WorldScene.PolarWeather.channels(Vector3.ZERO, records)
+	assert_eq(channels.size(), 4)
+	for i in 4:
+		assert_eq(channels[i], Vector4(i + 3.0, 0.0, 30.0, 0.0))
+	for rec: Dictionary in records.values():
+		rec.root.free()

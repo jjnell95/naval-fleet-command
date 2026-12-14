@@ -113,3 +113,37 @@ func test_station_pause_follows_the_saved_watch_only() -> void:
 	main._restore_presentation(save.presentation)
 	assert_true(not main._sailing._pause_at_station.button_pressed, "older saves use the original default")
 	_close(main)
+
+
+func test_sailing_orders_can_route_alvin_and_set_only_the_open_sample_depth() -> void:
+	var main := _open()
+	main.start_scenario("res://data/scenarios/arctic_02_soundings.json")
+	main._on_briefing_start(true)
+	var alvin: Unit = main.simulation.unit_manager.units[0]
+	var tender: Unit = main.simulation.unit_manager.units[1]
+	main.map.select_units([alvin])
+	main._open_sailing()
+	var board := main._sailing
+	assert_true(board.visible and board._sample.visible)
+	assert_eq(board._ship, alvin)
+	assert_eq(board._station.id, "shallow")
+	assert_eq(board._sample.text, "SET 60 M")
+	assert_true(not board._sample.disabled and not board._send.disabled)
+	assert_true(not board.sample_order_allowed(tender, 60.0))
+	assert_true(not board.sample_order_allowed(alvin, 200.0))
+	main._issue_sailing_order(alvin, Order.set_depth(200.0))
+	assert_eq(alvin.ordered_depth_m, 0.0)
+	board._sample.pressed.emit()
+	assert_eq(alvin.ordered_depth_m, 60.0)
+	assert_true(board._sample.disabled)
+	board._send.pressed.emit()
+	assert_true(not alvin.waypoints.is_empty() and board._send.disabled)
+	var mm := main.simulation.mission_manager
+	var station := mm.objective("shallow")
+	board.pause_at_station = true
+	assert_true(board.requests_pause(station))
+	var marks := TacticalMap.objective_marks(mm.victory_objectives, mm.loss_objectives)
+	assert_true(marks.any(func(x: Dictionary) -> bool: return x.text.contains("60 m · 3:00")))
+	assert_true(not marks.any(func(x: Dictionary) -> bool: return x.text.contains("200 m")))
+	assert_eq(SimClock.sim_time, 0.0)
+	_close(main)
