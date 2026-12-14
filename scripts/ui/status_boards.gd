@@ -135,7 +135,12 @@ func content_height() -> float:
 	if page != null and page.name == "AssessmentPage":
 		return _assessment.get_content_height() + 8.0
 	if page is ScrollContainer and page.get_child_count() > 0:
-		return (page.get_child(0) as Control).get_combined_minimum_size().y
+		var panel := page.get_child(0) as Control
+		# Let the roster and reports scroll independently inside the board.
+		# Extra space shows more rows without moving the filter controls.
+		if panel is UnitPanel:
+			return maxf(400.0, panel.get_combined_minimum_size().y)
+		return panel.get_combined_minimum_size().y
 	return 0.0
 
 

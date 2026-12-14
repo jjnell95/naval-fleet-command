@@ -4,6 +4,7 @@ extends Node3D
 ## Nothing here changes the roster or the timing of a departure.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
+const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const Pose := preload("res://scripts/ui/aircraft_pose.gd")
 # Along the centreline, to starboard (metres), then yaw of a display model.
 const CARRIER := [
@@ -65,7 +66,9 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 	var entry: Dictionary = rec.get("entry", {})
 	var owner: Unit = entry.get("unit") if entry.get("kind") == "own" else null
 	if owner != null and owner.in_flight():
-		var base := Pose.nearby_base(owner)
+		var base := Rescue.destination(owner)
+		if base == null:
+			base = Pose.nearby_base(owner)
 		owner = base if base != null and base.position.distance_squared_to(owner.position) <= 4.0 else null
 		if owner != null:
 			rec = records.get("u:%d" % owner.id, {})
@@ -139,12 +142,14 @@ static func _vacant(mask: int, preferred: int, count: int) -> int:
 func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
 	var arrivals := {}
 	for entry in airborne:
-		if entry.height_m > AviationManager.FINAL_APPROACH_ALTITUDE_M:
-			continue
 		var a: Unit = entry.get("unit")
 		if a == null or not a.alive or not a.in_flight() or not a.spec.can_hover:
 			continue
-		var base := Pose.nearby_base(a)
+		var base := Rescue.destination(a)
+		if base == null:
+			if entry.height_m > AviationManager.FINAL_APPROACH_ALTITUDE_M:
+				continue
+			base = Pose.nearby_base(a)
 		if base == null or base.faction != a.faction or a.position.distance_to(base.position) > 0.2:
 			continue
 		var rec: Dictionary = records.get("u:%d" % base.id, {})

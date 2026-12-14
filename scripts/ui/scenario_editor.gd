@@ -13,8 +13,8 @@ enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
 const RadioEditor := preload("res://scripts/ui/scenario_radio.gd")
 const EMPTY_PALETTE_HINT := "No platforms match. Change the search or equipment era to place a unit."
-const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft", "Deliver supplies by air"]
-const OBJECTIVE_TYPES := ["time_elapsed", "force_destroyed", "reach_area", "hold_area", "aircraft_recovered", "supplies_delivered"]
+const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft", "Deliver supplies by air", "Rescue people at sea"]
+const OBJECTIVE_TYPES := ["time_elapsed", "force_destroyed", "reach_area", "hold_area", "aircraft_recovered", "supplies_delivered", "people_rescued"]
 ## Coastline vertices are snapped much finer than units: half a mile either way is nothing to a
 ## ship's start position and everything to the shape of a headland.
 const COAST_SNAP_NM := 0.1
@@ -65,6 +65,7 @@ var _ship_names: MenuButton
 var _faction: OptionButton
 var _heading: SpinBox
 var _speed: SpinBox
+var _rescue_count: SpinBox
 var _depth: SpinBox
 var _radar: CheckBox
 var _protect: CheckBox
@@ -329,6 +330,8 @@ func _ready() -> void:
 	_faction.item_selected.connect(func(i: int) -> void: _unit_set("faction", FACTIONS[i]))
 	_unit_box.add_child(_faction)
 	_heading = _spin(_unit_box, "Heading (°)", 0, 359, 1, func(v: float) -> void: _unit_set("heading_deg", v))
+	_rescue_count = _spin(_unit_box, "Awaiting rescue", 0, RescueFlight.MAX_WAITING, 1, func(v: float) -> void: _unit_set("awaiting_rescue", int(v)))
+	_rescue_count.tooltip_text = "People to pick up from this ship. Use Rescue in Air Operations to bring them back."
 	_speed = _spin(_unit_box, "Speed (kn)", 0, 1500, 1, func(v: float) -> void: _unit_set("speed_kn", v))
 	_depth = _spin(_unit_box, "Depth (m, submarines)", 0, 600, 5, func(v: float) -> void: _unit_set("depth_m", v))
 	_radar = CheckBox.new()
@@ -545,7 +548,7 @@ func _build_task_properties(props: VBoxContainer) -> void:
 		if _area_label.visible:
 			_edit_task_field("chart_label", _area_label.text.strip_edges()))
 	props.add_child(_area_label)
-	_objective_count = _spin(props, "Units, sorties or crates required", 1, 96, 1, func(v: float) -> void: _edit_task_field("count", int(v)))
+	_objective_count = _spin(props, "Number required", 1, 96, 1, func(v: float) -> void: _edit_task_field("count", int(v)))
 	_max_opponents = _spin(props, "Opponents allowed to remain", 0, ScenarioWorkshop.MAX_AUTHORED_UNITS, 1, func(v: float) -> void: _edit_task_field("max_alive", int(v)))
 	_max_opponents.allow_greater = true
 	_sequence = CheckBox.new()
@@ -828,6 +831,9 @@ func _edit_task_field(field: String, value: Variant) -> void:
 	if field == "count" and task.get("type") == "aircraft_recovered":
 		if task.get("text") == "Complete %d aircraft recoveries" % int(task.get("count", 1)):
 			task["text"] = "Complete %d aircraft recoveries" % int(value)
+	elif field == "count" and task.get("type") == "people_rescued":
+		if task.get("text") == "Rescue %s" % RescueFlight.passengers(int(task.get("count", 1))):
+			task["text"] = "Rescue %s" % RescueFlight.passengers(int(value))
 	elif field == "count" and task.get("type") == "supplies_delivered":
 		if task.get("text") == "Deliver %s" % Airlift.manifest(int(task.get("count", 1))):
 			task["text"] = "Deliver %s" % Airlift.manifest(int(value))
@@ -890,6 +896,9 @@ func _apply_objective(record_undo := true) -> void:
 		5:
 			objective = {"type": "supplies_delivered", "faction": str(scenario.get("player_faction", "BLUE")),
 					"count": int(_objective_count.value), "text": "Deliver %s" % Airlift.manifest(int(_objective_count.value))}
+		6:
+			objective = {"type": "people_rescued", "faction": str(scenario.get("player_faction", "BLUE")),
+					"count": int(_objective_count.value), "text": "Rescue %s" % RescueFlight.passengers(int(_objective_count.value))}
 	objective["id"] = original.get("id", "task_%d" % (_task_index + 1))
 	if original.get("phase_only", false):
 		objective["phase_only"] = true
@@ -1360,6 +1369,8 @@ func _sync_unit() -> void:
 		_faction.select(maxi(FACTIONS.find(u.get("faction", "BLUE")), 0))
 		_heading.value = float(u.get("heading_deg", 0))
 		_speed.value = float(u.get("speed_kn", 0))
+		_rescue_count.get_parent().visible = spec != null and spec.domain == "surface"
+		_rescue_count.value = int(u.get("awaiting_rescue", 0))
 		_depth.value = float(u.get("depth_m", 0))
 		_radar.button_pressed = bool(u.get("radar_on", true))
 		_protect.button_pressed = _protected_names().has(u.get("callsign", ""))
@@ -1485,19 +1496,22 @@ func _sync_task() -> void:
 	_objective_radius.get_parent().visible = kind in [2, 3]
 	_area_label.text = str(o.get("chart_label", ""))
 	_area_label.visible = kind in [2, 3]
+	_objective_count.max_value = RescueFlight.MAX_WAITING * ScenarioWorkshop.MAX_AUTHORED_UNITS if kind == 6 else maxi(96, int(o.get("count", 1)))
 	_objective_count.value = int(o.get("count", 1))
-	_objective_count.get_parent().visible = kind in [2, 3, 4, 5]
+	_objective_count.get_parent().visible = kind in [2, 3, 4, 5, 6]
+	var quantity := _objective_count.get_parent().get_child(0) as Label
+	quantity.text = {4: "Sorties required", 5: "Crates required", 6: "People to rescue"}.get(kind, "Units required")
 	_max_opponents.value = int(o.get("max_alive", 0))
 	_max_opponents.get_parent().visible = kind == 1
 	_scope.clear()
-	_scope.add_item("Any friendly air base or deck" if kind == 5 else "Any player platform")
+	_scope.add_item({5: "Any friendly air base or deck", 6: "Any friendly ship"}.get(kind, "Any player platform"))
 	var names: Array = o.get("callsigns", [])
 	for u: Dictionary in scenario.get("units", []):
 		var callsign := str(u.get("callsign", ""))
 		if callsign != "" and u.get("faction", "BLUE") == scenario.get("player_faction", "BLUE"):
-			if kind == 5:
+			if kind in [5, 6]:
 				var host := DataDB.platform(str(u.get("platform", "")))
-				if host == null or host.aircraft_capacity <= 0:
+				if host == null or (kind == 5 and host.aircraft_capacity <= 0) or (kind == 6 and host.domain != "surface"):
 					continue
 			_scope.add_item(callsign)
 			if names.has(callsign):
@@ -1508,7 +1522,7 @@ func _sync_task() -> void:
 		_scope.set_item_tooltip(group_index, ", ".join(names))
 		_scope.set_item_disabled(group_index, true)
 		_scope.select(group_index)
-	_scope.visible = kind in [2, 3, 4, 5]
+	_scope.visible = kind in [2, 3, 4, 5, 6]
 	var after: Array = o.get("after", [])
 	_sequence.disabled = _task_index == 0
 	_sequence.text = "After the preceding task"

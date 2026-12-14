@@ -11,6 +11,7 @@ nation = "USA"
 category = "heavy transport helicopter"
 domain = "air"
 airlift_capacity = 3
+rescue_seats = 8
 role = "Marine Corps heavy lift"
 recognition_note = "A wide cargo cabin with side sponsons, a rear ramp and a large seven-blade rotor."
 service_note = "This helicopter needs a flight deck with at least four aircraft places or a shore air station. It carries three crates."

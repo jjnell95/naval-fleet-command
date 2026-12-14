@@ -11,6 +11,7 @@ nation = "USA"
 category = "rescue helicopter"
 domain = "air"
 airlift_capacity = 1
+rescue_seats = 4
 role = "Air Force recovery and medical resupply"
 recognition_note = "Dark utility finish with a pale cabin stripe and a raised tail. The wheels stay down in flight."
 service_note = "Assign to a shore air station or a flight deck. The rescue cabin can carry one supply crate."

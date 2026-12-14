@@ -25,6 +25,7 @@ CASES = [
     ("northern_passage", 31, 500.75, 900.0),
     ("gulf_01_hormuz", 45, 900.25, 1500.0),
     ("pacific_02_taiwan_strait", 42, 1200.75, 1800.0),
+    ("lifeline_03_squall", 31, 665.75, 2500.0),
 ]
 
 

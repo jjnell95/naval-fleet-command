@@ -165,6 +165,9 @@ static func step(u: Unit, dt: float) -> void:
 		u.speed_kn = 0.0
 		u.altitude_m = 0.0
 		return
+	if u.rescue_ship != null and RescueFlight.approach(u, dt):
+		_step_altitude(u, dt)
+		return
 	if DippingSonar.step_motion(u, dt):
 		return
 	TowedArray.step(u, dt)

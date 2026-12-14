@@ -81,6 +81,8 @@ extends Resource
 ## GAMEPLAY_ESTIMATE. Service crates aboard at mission start, independent of fuel
 ## and stores. A crate pays for faster ground handling on one subsequent arrival.
 @export var airlift_capacity := 0
+## People one rescue flight can bring back. Scenario balance, not seating data.
+@export var rescue_seats := 0
 @export var can_refuel := false
 
 ## Aircraft a ship or base sails with when a scenario does not say otherwise: platform id -> count.

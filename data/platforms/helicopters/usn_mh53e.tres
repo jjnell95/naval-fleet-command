@@ -31,6 +31,7 @@ max_altitude_m = 3800.0
 altitude_rate_m_s = 8.0
 endurance_s = 9200.0
 airlift_capacity = 3
+rescue_seats = 8
 fire_control_channels = 0
 decoy_count = 0
 weapon_loadout = {}

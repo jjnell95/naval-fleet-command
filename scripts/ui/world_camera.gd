@@ -358,6 +358,13 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	var target: Vector3 = subject["position"]
 	var want_az := wrapf(float(subject.get("heading", 0.0)) + orbit_az, 0.0, 360.0)
 	var want_pitch := framed_pitch(orbit_pitch, viewport_aspect)
+	# Compose the descending aircraft and the painted landing circle together.
+	# A deliberate close zoom returns to the airframe. Do not move the saved orbit.
+	var pickup: Dictionary = subject.get("pickup", {})
+	var share := float(pickup.get("weight", 0.0)) * smoothstep(0.43, 0.98, zoom)
+	if share > 0.0:
+		var bow := smoothstep(0.42, 1.0, cos(deg_to_rad(orbit_az)))
+		want_pitch += (15.0 + bow * 19.0) * share * smoothstep(MIN_PITCH, 8.0, orbit_pitch) * (1.0 - smoothstep(14.0, 42.0, orbit_pitch))
 	var frame_span := framing_length(subject)
 	var span := float(subject.get("length", 150.0))
 	var rate := 1.0 if _cut or not _valid else 1.0 - exp(-FOLLOW_RATE * delta)
@@ -377,12 +384,31 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 			var fit := outline_fit(subject.airframe, subject.attitude, direction, viewport_aspect, 0.80, span * 1.32)
 			shift = Vector3(fit.x, fit.y, fit.z) * free
 			want_dist = lerpf(want_dist, maxf(span * 0.62, fit.w * zoom), free)
+		if share > 0.0:
+			var pair := pickup_fit(subject, direction, viewport_aspect)
+			shift = shift.lerp(Vector3(pair.x, pair.y, pair.z), share)
+			# Reduce the effect of zoom while acquiring the airframe again so
+			# it stays visible throughout the move from deck to door.
+			want_dist = lerpf(want_dist, pair.w * maxf(zoom, 0.97), share)
 	_dist = lerpf(_dist, want_dist, minf(rate * 2.0, 1.0))
 	_valid = true
 	# Test clearance along the same orbit ray, including the framing shift.
 	target += shift
 	var distance := deck_clearance_distance(subject, direction, _dist, shift)
 	return {"eye": target + direction * distance, "look": target}
+
+
+static func pickup_fit(subject: Dictionary, direction: Vector3, aspect: float) -> Vector4:
+	var service: Dictionary = subject.pickup
+	var spot: Vector3 = service.spot - subject.position
+	var axes: Basis = service.axes
+	var points: Array[Vector3] = []
+	for v: Vector3 in subject.airframe:
+		points.append(subject.attitude * v)
+	for x in [-1.0, 1.0]:
+		for z in [-1.0, 1.0]:
+			points.append(spot + axes * Vector3(8.0 * x, -1.6, 8.0 * z))
+	return outline_fit(points, Basis.IDENTITY, direction, aspect, 0.75, subject.length * 1.4)
 
 
 func _flyby_shot(origin_nm: Vector2, subject: Dictionary) -> Dictionary:

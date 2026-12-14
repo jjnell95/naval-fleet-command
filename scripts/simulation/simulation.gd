@@ -289,6 +289,8 @@ func _on_order_issued(u: Unit, o: Order) -> void:
 			# the commander or the AI is always the platform's own fire.
 			var group := o.group_id if o.origin == "crew" else -1
 			o.execution_accepted = spec != null and weapon_manager.launch(u, spec, o.track, o.salvo, SimClock.sim_time, group)
+		Order.Type.RESCUE:
+			o.execution_accepted = RescueFlight.dispatch(u, o, air_mission_manager)
 		Order.Type.AIRLIFT:
 			o.execution_accepted = aviation_manager.dispatch_airlift(u, o, air_mission_manager)
 		Order.Type.PREPARE_AIRCRAFT:

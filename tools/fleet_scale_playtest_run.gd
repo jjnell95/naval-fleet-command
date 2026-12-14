@@ -58,6 +58,7 @@ func run(scene_tree: SceneTree) -> void:
 	await _shot("scale-command")
 	var first_groups := FleetOperations.groups_for(units, main.simulation.player_faction)
 	var guide: Unit = first_groups[10].leader
+	await _find_friendly(guide)
 	await _chart_click(guide.position)
 	checks["one click on the count selects the group"] = main.map.selected == first_groups[10].members
 	main._toggle_fleet_operations()
@@ -98,11 +99,69 @@ func run(scene_tree: SceneTree) -> void:
 		checks["save reload restores the watch"] = failure == "" and SimClock.sim_time == saved_at and SimClock.paused
 		checks["save reload restores all platforms"] = _roster(main.simulation.unit_manager) == ids
 		checks["save reload restores the selected group"] = _selected() == selected
+		checks["saved engagement starts with a clean search"] = not main.unit_panel.roster.filtered() and main.unit_panel._roster_search.text.is_empty()
 		await _frames()
 		await _shot("scale-reloaded")
 		if failure == "" and OS.get_cmdline_user_args().has("--timings"):
 			_measure_ticks()
 	_finish()
+
+
+func _find_friendly(guide: Unit) -> void:
+	var view := main.map.chart_view()
+	var selected := main.map.selected.duplicate()
+	var panel := main.unit_panel
+	var field := panel._roster_search
+	var button := panel.find_child("SelectListed", true, false) as Button
+	var window := main.get_viewport()
+	await _key_in(window, KEY_F, false, true)
+	checks["Shift+F finds the search box"] = main.status_boards.visible and field.has_focus() and _fits(button) and _fits(panel._scope)
+	if not checks["Shift+F finds the search box"]:
+		await _shot("scale-no-finder")
+		main.status_boards.close_boards()
+		return
+	await _click_control(panel._scope)
+	var popup := panel._scope.get_popup()
+	if popup.visible:
+		await _popup_click(popup, FleetRoster.Scope.SHIPS)
+	checks["fleet filter finds all surface ships"] = panel.roster._rows.size() == 480
+	await _click_control(button)
+	checks["select listed selects every ship"] = main.map.selected.size() == 480 and panel._pages.visible and _fits(panel._next)
+	await _shot("scale-finder")
+	main.data_display.refresh()
+	checks["compact readout counts every ship"] = main.data_display._fleet_summary and main.data_display._rows.size() < 10 and DataDisplay.rows_text(main.data_display._rows).contains("480")
+	main.status_boards.close_boards()
+	await _shot("scale-all-ships")
+	await _click_control(main.data_display._details_button)
+	var details := main.data_display._details
+	if details != null and details.visible:
+		var report := main.data_display._details_text.get_parsed_text()
+		checks["Details includes first and last selected ships"] = report.contains(main.map.selected.front().callsign) and report.contains(main.map.selected.back().callsign)
+		main.data_display.close_details()
+		await _frames()
+	else:
+		checks["Details opens for a large selection"] = false
+	await _key_in(window, KEY_F, false, true)
+	await _click_control(panel._next)
+	checks["page retains the full selection"] = panel._page == 1 and main.map.selected.size() == 480
+	await _type_in(field, "#" + main.map.track_number_text(guide))
+	checks["number identifies the guide without changing selection"] = panel.roster._rows == [guide] and main.map.selected.size() == 480
+	await _key_in(window, KEY_ENTER)
+	checks["first Enter selects the guide"] = panel.roster.has_focus() and main.map.selected == [guide] and main.status_boards.visible
+	await _shot("scale-found")
+	await _key_in(window, KEY_ENTER)
+	checks["second Enter centers the guide"] = not main.status_boards.visible and main.map.world_to_screen(guide.position).distance_to(main.map.unobstructed_chart_rect().get_center()) < 1.0
+	main.status_boards.close_boards()
+	await _key_in(window, KEY_F, false, true)
+	var tabs := panel._tabs.get_tab_bar()
+	await _click(tabs.get_global_transform_with_canvas() * tabs.get_tab_rect(2).get_center())
+	checks["readiness is accessible beside the search"] = panel._bars.is_visible_in_tree() and _fits(field) and panel._bars.unit == guide
+	await _shot("scale-ready")
+	await _click(tabs.get_global_transform_with_canvas() * tabs.get_tab_rect(0).get_center())
+	main.status_boards.close_boards()
+	main.map.restore_chart_view(view)
+	main.map.select_units(selected)
+	await _frames()
 
 
 ## Keep drawing, loading and serialization outside the timed samples. One call

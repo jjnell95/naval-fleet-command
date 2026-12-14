@@ -407,9 +407,9 @@ func _apply_layout() -> void:
 	# At 125% the gameplay summary can wrap. Keep the orders readable below the list.
 	_intro.custom_minimum_size.y = 36 if compact else 44
 	_campaign_1990.custom_minimum_size.y = _intro.custom_minimum_size.y
-	# Nine operations plus the filters fit even at 1280 x 720. Short shelves still
-	# give their unused space to the orders, and longer custom lists scroll.
-	_list.add_theme_constant_override("v_separation", 2 if compact else 3)
+	# Keep all ten campaign rows and the filters visible at 1280 x 720.
+	# Short shelves give their spare space to orders and long custom lists scroll.
+	_list.add_theme_constant_override("v_separation", 0 if compact else 2)
 	_map_side = 240.0 if compact else 262.0
 	_map_min_side = MAP_MIN_SIDE_COMPACT if compact else MAP_MIN_SIDE
 	var body_width := viewport_size.x - 2.0 * side - 44.0

@@ -11,6 +11,7 @@ nation = "USA"
 category = "rescue helicopter"
 domain = "air"
 airlift_capacity = 1
+rescue_seats = 2
 role = "Coast Guard coastal rescue and courier service"
 recognition_note = "Compact orange cabin with a curved windscreen. The tail rotor turns inside the circular fin opening."
 service_note = "This light Coast Guard helicopter has a shorter game endurance. It can deliver one supply crate."
