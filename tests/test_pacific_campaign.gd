@@ -81,6 +81,25 @@ func test_a_revised_relay_and_the_reserved_load_round_trip() -> void:
 	_finish(sim)
 
 
+func test_the_race_officials_never_plot_a_course_for_the_player() -> void:
+	for path in [FIRST, SECOND]:
+		var sim := _start(path)
+		var sub := _find(sim, "USS Ohio" if path == FIRST else "USS Seawolf")
+		var gate := sim.mission_manager.objective("relay")
+		var original := gate.center
+		SimClock.advance(1.0)
+		assert_true(sub.waypoints.is_empty())
+		assert_eq(sub.patrol_route, [original], "computer commander has an opening leg")
+		if path == SECOND:
+			assert_true(_find(sim, "USNS Spearhead").waypoints.is_empty())
+		assert_true(sim.unit_manager.issue_order(sub, Order.move(original)))
+		SimClock.advance(630.0)
+		assert_true(gate.center != original)
+		assert_eq(sub.patrol_route, [gate.center], "computer commander sees the update")
+		assert_eq(sub.waypoints, [original], "the player's order stands until revised")
+		_finish(sim)
+
+
 func test_both_rivals_can_finish_before_timeout_if_left_unopposed() -> void:
 	for path in [FIRST, SECOND]:
 		var sim := _start(path)
