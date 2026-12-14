@@ -332,6 +332,8 @@ func show_report(result: String, summary: String, stats: Dictionary, objectives:
 			var line := campaign_line(scenario_id, CommanderLog.load_all())
 			if line != "":
 				lines.append(line)
+			if log_entry.has("carry_note"):
+				lines.append("Campaign roster · " + _safe(str(log_entry.carry_note)))
 	lines.append((GAP if not lines.is_empty() else "") + UITheme.section_bb("Objectives", true))
 	for o in objectives:
 		var mo: MissionObjective = o

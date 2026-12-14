@@ -72,11 +72,11 @@ func test_a_disabled_desk_button_looks_out_of_use() -> void:
 
 # --- The GAMEPLAY summary ------------------------------------------------------------------
 
-## Every summary the desk can show: both presets and every mix of the four gameplay options.
+## Every summary the desk can show: both presets and every mix of the gameplay options.
 static func _every_option_mix() -> Array[GameOptions]:
 	var out: Array[GameOptions] = [GameOptions.normal(), GameOptions.classic()]
-	var keys := ["ceiling", "manual_defence", "engage_on_id", "submarine_comms"]
-	for mask in 16:
+	var keys := ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array"]
+	for mask in (1 << keys.size()):
 		var o := GameOptions.normal()
 		for bit in keys.size():
 			if mask & (1 << bit):
@@ -373,7 +373,7 @@ func _editor_mission(id: String) -> Dictionary:
 func test_one_chart_drag_records_one_undo_and_rejected_moves_do_not_use_history() -> void:
 	var editor := ScenarioEditor.new()
 	_root().add_child(editor)
-	editor.load_dict(ScenarioWorkshop.harbor_relief())
+	editor.load_dict(coastal_mission())
 	var chart := editor._chart
 	chart.size = Vector2(700, 550)
 	chart.ppn = 15
@@ -399,7 +399,7 @@ func test_one_chart_drag_records_one_undo_and_rejected_moves_do_not_use_history(
 func test_editing_a_relief_task_preserves_its_scope_facility_and_authored_instructions() -> void:
 	var editor := ScenarioEditor.new()
 	_root().add_child(editor)
-	var mission := ScenarioWorkshop.harbor_relief()
+	var mission := coastal_mission()
 	var fleet: Array = ["Greyhound 21", "Coast Guard 14"]
 	var watch := {"id": "watch", "type": "time_elapsed", "seconds": 120}
 	var task := {"id": "recover", "type": "aircraft_recovered", "facility": "airfield", "optional": true,
@@ -421,7 +421,7 @@ func test_editing_a_relief_task_preserves_its_scope_facility_and_authored_instru
 func test_repositioning_a_hold_area_keeps_its_instructions_and_land_click_is_inert() -> void:
 	var editor := ScenarioEditor.new()
 	_root().add_child(editor)
-	var mission := ScenarioWorkshop.harbor_relief()
+	var mission := coastal_mission()
 	var task := {"id": "station", "type": "hold_area", "center_nm": [1, 0], "radius_nm": 2, "chart_label": "Inner harbor",
 		"seconds": 90, "callsigns": ["USNS Mercy"], "text": "Keep the medical anchorage open"}
 	mission.objectives.victory = [task]

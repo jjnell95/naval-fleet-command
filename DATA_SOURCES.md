@@ -8,6 +8,19 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Pacific Lifeline catalogue
+
+The catalogue uses public U.S. class and aircraft names. The art is original. The game does not represent any specific vessel's current configuration or location.
+
+| Group | Names | Representation in the game |
+| --- | --- | --- |
+| Navy submarines | Ohio, Seawolf | Patrol and transit pieces with original underwater models and a shared, simplified movement profile |
+| Navy and Military Sealift Command | Blue Ridge, Lewis B. Puller, Spearhead, Lewis and Clark, John Lewis | Command, aviation, cargo and transport support with playable deck capacity |
+| Naval aviation | C-40A Clipper, CMV-22B Osprey | Shore and shipboard transport |
+| Air Force | C-5M Super Galaxy, C-17A Globemaster III, C-130J-30 Super Hercules, KC-46A Pegasus, KC-135R Stratotanker | Shore-based airlift and tankers with finite fuel |
+
+All 14 additions are unarmed in the game. Movement, scale, capacity and cycle times are gameplay estimates. The ship names in a scenario represent an imagined assignment.
+
 ## Support ships and transports
 
 San Antonio’s twin enclosed masts and aft flight deck represent the early ships of the class. Mercy’s tanker hull, white paint and hospital markings follow the Navy’s photographs. [San Antonio-class transport docks](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2222713/amphibious-transport-dock-lpd/) · [USNS Mercy](https://www.msc.usff.navy.mil/ships/mercy/)
@@ -21,7 +34,7 @@ San Antonio carries her class’s self-defence fit, recorded the way the America
 | Decoys | `decoy_count` 14; AN/SLQ-25 Nixie, towed | Mk 36 SRBOC, Mk 53 Nulka and AN/SLQ-25A Nixie (same). The count and effectiveness are America’s |
 | `fire_control_channels` | 2 | An engagement for each launcher. RAM guides itself and does not hold a channel |
 
-The C-2A’s high wing and four tail fins and the HC-130J’s four propellers and Coast Guard livery are visual recognition features. All four models use original geometry. Mercy, the C-2A and the HC-130J are modelled unarmed. No operation uses the four; the editor’s modern palette and its Harbor Relief starter do. Deck capacity, flight times and movement are game estimates.
+The C-2A’s high wing and four tail fins and the HC-130J’s four propellers and Coast Guard livery are visual recognition features. All four models use original geometry. Mercy, the C-2A and the HC-130J are modelled unarmed. All four are available in the modern editor palette. Deck capacity, flight times and movement are game estimates.
 
 The HC-130J keeps the civil navigation radar. The Coast Guard describes a 360-degree, belly-mounted, multimode surface-search radar on the aircraft ([HC-130J profile](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Air-Programs/LRS-HC-130J/LRS-HC-130J-Profile/)). The catalogue has no entry for it, and each airborne maritime radar it does have is another aircraft’s set by name (AN/APY-10, AN/APS-153, AN/ZPY-3, Seaspray 7400E, Searchmaster, Searchwater 2000), so none is fitted in its place. `tests/test_fits.gd` pins both decisions. [C-2A Greyhound](https://www.usna.edu/NavalAviation/FixedWingAircraft/C2A_Greyhound.php) · [Coast Guard HC-130J](https://www.dcms.uscg.mil/Our-Organization/Assistant-Commandant-for-Acquisitions-CG-9/Programs/Air-Programs/LRS-HC-130J/)
 

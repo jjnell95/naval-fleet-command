@@ -113,8 +113,8 @@ func _ready() -> void:
 	SimClock.tick.connect(_on_tick)
 
 
-func load_scenario(path: String) -> bool:
-	var loaded := ScenarioLoader.load_file(path)
+func load_scenario(path: String, document: Dictionary = {}) -> bool:
+	var loaded := ScenarioLoader.load_file(path) if document.is_empty() else document.duplicate(true)
 	if loaded.is_empty():
 		return false
 	# Refused before the running engagement is touched: a mission that names a platform this build
@@ -132,6 +132,7 @@ func load_scenario(path: String) -> bool:
 	# preset gives each arriving unit (Classic's manual missile defence) is a recorded order.
 	mission_manager.configure(scenario)
 	ScenarioLoader.populate(unit_manager, scenario)
+	CampaignForce.apply(path, scenario, unit_manager.units)
 	director.configure(scenario, variation_seed if variation_seed >= 0 else base_seed)
 	_build_ai()
 	SimClock.reset(ScenarioLoader.start_unix_time(scenario))
@@ -188,10 +189,10 @@ func capture_snapshot() -> Dictionary:
 func restore_snapshot(snap: Variant) -> String:
 	if _in_tick:
 		return "Cannot load while the simulation is stepping"
-	var why := SimSnapshot.validate(snap)
-	if why != "":
-		return why
-	var data: Dictionary = SimSnapshot.migrate(snap)
+	var checked: SimSnapshot.Checked = snap if snap is SimSnapshot.Checked else SimSnapshot.Checked.new(snap)
+	if checked.error != "":
+		return checked.error
+	var data: Dictionary = SimSnapshot.migrate(checked.data)
 	SimClock.set_paused(true)
 	_install_scenario(data["scenario"].duplicate(true), str(data.get("scenario_path", "")))
 	mission_manager.configure(scenario)
@@ -207,8 +208,18 @@ func _resolve_seed(sc: Dictionary) -> int:
 	return randi()
 
 
+## Prefer the author's latest saved mission. When the source is gone, the
+## original document inside the engagement still describes its opening state.
+func restart_document() -> Dictionary:
+	if scenario.has("campaign_start"):
+		return scenario
+	if scenario_path != "" and FileAccess.file_exists(ScenarioLoader.StagedFile.readable_path(scenario_path)):
+		return {}
+	return scenario
+
+
 func reload() -> bool:
-	return load_scenario(scenario_path) if scenario_path != "" else false
+	return load_scenario(scenario_path, restart_document()) if not scenario.is_empty() else false
 
 
 ## One controller per faction the player does not command. Each sees only its own picture.
@@ -278,6 +289,10 @@ func _on_order_issued(u: Unit, o: Order) -> void:
 			# the commander or the AI is always the platform's own fire.
 			var group := o.group_id if o.origin == "crew" else -1
 			o.execution_accepted = spec != null and weapon_manager.launch(u, spec, o.track, o.salvo, SimClock.sim_time, group)
+		Order.Type.AIRLIFT:
+			o.execution_accepted = aviation_manager.dispatch_airlift(u, o, air_mission_manager)
+		Order.Type.PREPARE_AIRCRAFT:
+			o.execution_accepted = aviation_manager.prepare_aircraft(u, o, air_mission_manager)
 		Order.Type.LAUNCH_AIRCRAFT:
 			if o.aircraft_count > 1:
 				# A section flies one type. The lead names it, so a mixed hangar does not put a
@@ -376,6 +391,7 @@ func _step(dt: float) -> void:
 		# The sides with no AI commander (the player's): their ships on Weapons Free answer hostile
 		# aircraft in their envelope. An AI side does this through its own controller.
 		if not ai_controllers.has(player_faction):
+			_crew_choices()
 			AirDefence.engage_hostile_aircraft(unit_manager, track_manager, weapon_manager, SimClock.sim_time, [player_faction])
 		TorpedoDefence.run_cycle(unit_manager, threat_manager, weapon_manager, SimClock.sim_time)
 		SubmarineInitiative.run_cycle(unit_manager, threat_manager)
@@ -396,6 +412,46 @@ func _step(dt: float) -> void:
 	Debug.time_add("sim/ai", Time.get_ticks_usec() - profile_at)
 	CommandTraining.tick(self)
 	mission_manager.tick(SimClock.sim_time)
+
+
+## The computer already manages its own aircraft and arrays. Player assistance
+## uses the same order path and saved cadence, without taking over navigation.
+func _crew_choices() -> void:
+	for u: Unit in unit_manager.units:
+		if not u.alive or u.faction != player_faction:
+			continue
+		if u.auto_array and not u.array_manual_hold and u.array_phase == TowedArray.Phase.STOWED:
+			if maxf(u.speed_kn, u.ordered_speed_kn) <= TowedArray.QUIET_SPEED_KN and TowedArray.rejection(u) == "":
+				var order := Order.asw_search()
+				order.origin = "crew"
+				unit_manager.issue_order(u, order)
+		if u.air_initiative and not u.initiative_paused and u.airborne():
+			_idle_aircraft(u)
+
+
+## Only idle flights. An existing task, a return or a commander's plot always
+## takes priority. A single action cannot send the aircraft on a pursuit.
+func _idle_aircraft(u: Unit) -> void:
+	if u.returning or u.tanking_on != null or u.evasion_remaining_s > 0.0 or u.roe == Unit.Roe.HOLD:
+		return
+	if u.has_route() or u.has_station() or u.in_formation() or u.station_identify_only or u.patrol_active:
+		return
+	if u.attack_track != null or u.investigation_track != null or u.plan_kept or u.weapons.is_empty():
+		return
+	if air_mission_manager.mission_for(u) != null or group_attack_manager.group_for(u) != null:
+		return
+	for track: Track in track_manager.tracks_for(u):
+		if track.identity != "HOSTILE" or track.status != Track.Status.ACTIVE or track.reported or track.is_bearing_only():
+			continue
+		if track.confirmed_destroyed or not track.visible_to(u) or weapon_manager.faction_commitment(u.faction, track) > 0:
+			continue
+		for spec: WeaponSpec in u.weapons_for_track(track):
+			if not weapon_manager.engagement_check(u, spec, track, SimClock.sim_time).ok:
+				continue
+			var order := Order.engage(track, spec.id, 1)
+			order.origin = "crew"
+			if unit_manager.issue_order(u, order):
+				return
 
 
 ## Whether an accumulator, emptied each time its step runs, has just passed half a second since.

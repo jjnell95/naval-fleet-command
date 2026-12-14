@@ -1,8 +1,8 @@
 extends TestCase
 
 
-func test_starter_is_an_independent_editable_coastal_chart() -> void:
-	var sc := ScenarioWorkshop.harbor_relief()
+func test_fixture_is_an_independent_editable_coastal_chart() -> void:
+	var sc := coastal_mission()
 	assert_eq(ScenarioWorkshop.validate(sc), "")
 	var restored: Dictionary = JSON.parse_string(JSON.stringify(ScenarioWorkshop.export_scenario(sc)))
 	assert_eq(ScenarioWorkshop.validate(restored), "")
@@ -20,13 +20,13 @@ func test_starter_is_an_independent_editable_coastal_chart() -> void:
 	assert_eq(restored.units[3].home, "North Field")
 	assert_eq(sc.units[3].home, "Gull Harbor Field")
 	sc.units[0].position_nm[0] = 100
-	assert_eq(ScenarioWorkshop.harbor_relief().units[0].position_nm, [-3, -1])
+	assert_eq(coastal_mission().units[0].position_nm, [-3.0, -1.0])
 
 
 func _load_exercise() -> Simulation:
-	var path := "user://harbor-relief-test-%d.json" % OS.get_process_id()
+	var path := "user://coastal-test-%d.json" % OS.get_process_id()
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	file.store_string(JSON.stringify(ScenarioWorkshop.export_scenario(ScenarioWorkshop.harbor_relief())))
+	file.store_string(JSON.stringify(ScenarioWorkshop.export_scenario(coastal_mission())))
 	file.close()
 	var sim := Simulation.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(sim)
@@ -46,8 +46,8 @@ func test_save_and_play_keeps_based_aircraft_selectable_and_launch_ready() -> vo
 	var root := (Engine.get_main_loop() as SceneTree).root
 	var editor := ScenarioEditor.new()
 	root.add_child(editor)
-	var sc := ScenarioWorkshop.harbor_relief()
-	sc.id = "test_harbor_relief_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
+	var sc := coastal_mission()
+	sc.id = "test_coastal_%d_%d" % [OS.get_process_id(), Time.get_ticks_usec()]
 	assert_true(editor.load_dict(sc))
 	assert_eq(editor.validate(), "")
 	var chart := editor._chart
@@ -88,7 +88,7 @@ func test_opening_places_unarmed_aircraft_on_the_runway_and_leaves_ship_decks_fr
 	assert_eq(field.embarked.size(), 3)
 	for u: Unit in sim.unit_manager.units:
 		assert_eq(u.faction, "BLUE")
-		# The starter empties every aircraft's racks and Mercy has no fit. It leaves San Antonio's
+		# The fixture empties every aircraft's racks and Mercy has no fit. It leaves San Antonio's
 		# fit alone, so she sails with her class's own RAM magazine and nothing else.
 		if u.spec.id == "usn_lpd_san_antonio":
 			assert_eq(u.magazines, {"ram_block2": 42}, u.callsign)
@@ -179,10 +179,9 @@ func test_commanded_relief_flights_and_ship_transits_complete_the_watch() -> voi
 	sim.free()
 
 
-## The starter's harbour has a charted floor, not the unknown floor the chart paints as 2000 m
-## ocean.
-func test_starter_harbour_has_a_shallow_floor() -> void:
-	var sc: Dictionary = JSON.parse_string(JSON.stringify(ScenarioWorkshop.export_scenario(ScenarioWorkshop.harbor_relief())))
+## The fixture uses a charted shallow floor.
+func test_fixture_harbour_has_a_shallow_floor() -> void:
+	var sc: Dictionary = JSON.parse_string(JSON.stringify(ScenarioWorkshop.export_scenario(coastal_mission())))
 	Bathymetry.load_for(sc)
 	assert_true(Bathymetry.uniform_m >= 0.0, "the harbour floor is known (uniform_m %.0f)" % Bathymetry.uniform_m)
 	assert_true(Bathymetry.uniform_m < 200.0, "the harbour is shallow water")

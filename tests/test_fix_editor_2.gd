@@ -36,11 +36,11 @@ func test_an_area_without_a_radius_shows_the_radius_the_game_uses() -> void:
 
 func test_a_sub_mile_radius_is_shown_and_kept() -> void:
 	var editor := _editor()
-	editor._open_harbor_relief()
+	assert_true(editor.load_dict(coastal_mission()))
 	editor._task_index = 0
 	editor._sync_task()
 	var task: Dictionary = editor.scenario["objectives"]["victory"][0]
-	assert_near(float(task["radius_nm"]), 0.65, 1e-6, "Harbor Relief's first task is a sub-mile area")
+	assert_near(float(task["radius_nm"]), 0.65, 1e-6, "The fixture's first task is a sub-mile area")
 	assert_near(editor._objective_radius.value, 0.65, 1e-6, "the inspector shows it")
 	editor._objective_radius.value = 1.5
 	assert_near(float(task["radius_nm"]), 1.5, 1e-6, "an authored 1.5 nm is kept")

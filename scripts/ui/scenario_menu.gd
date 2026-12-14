@@ -23,8 +23,8 @@ const INTRO_PATH := "res://data/scenarios/northern_passage.json"
 const CAMPAIGN_1990_ID := "northern_flank_1990"
 const CAMPAIGN_1990_TEXT := "NORTHERN FLANK 1990"
 ## Beside ACCEPT, and in the orders, for a mission that places a platform this build does not have.
-const REFUSED_REASON := "PLATFORM NOT IN THIS BUILD: USE EDIT COPY"
-const REFUSED_REMEDY := "Choose EDIT COPY, or open the mission in the editor, then replace or delete that unit and save."
+const REFUSED_REASON := "UNAVAILABLE EQUIPMENT · USE EDIT COPY"
+const REFUSED_REMEDY := "Choose EDIT COPY or open the mission in the editor. Correct the unit or its fit and save."
 
 var _list: RowList
 var _detail: RichTextLabel
@@ -33,6 +33,7 @@ var _play: Button
 var _close: Button
 var _saves: Button
 var _new_battle: Button
+var _carry: CheckBox
 var _edit_copy: Button
 var _search: LineEdit
 var _year: OptionButton
@@ -262,7 +263,6 @@ func _ready() -> void:
 	_list.accessibility_description = "Select a mission to preview its assignment. Enter opens its briefing."
 	_list.max_columns = 1
 	_list.configure_rows(16, 13, 20)
-	_list.add_theme_constant_override("v_separation", 3)
 	_list.item_selected.connect(_on_selected)
 	_list.item_activated.connect(func(_i: int) -> void: _on_play())
 	_left.add_child(_list)
@@ -321,6 +321,13 @@ func _ready() -> void:
 	_new_battle.tooltip_text = "Set up a new battle to play or edit"
 	_new_battle.pressed.connect(func() -> void: battle_plans_requested.emit())
 	buttons.add_child(_new_battle)
+	_carry = CheckBox.new()
+	_carry.name = "CarryLosses"
+	_carry.text = "Carry losses"
+	_carry.tooltip_text = "Returning ships keep losses and serious damage after a qualifying win. Individual operations always start fresh."
+	_carry.set_pressed_no_signal(UserSettings.get_value("campaign", "losses", false) == true)
+	_carry.toggled.connect(_carry_toggled)
+	buttons.add_child(_carry)
 	var edit := _button("BUILD A FLEET / EDIT MISSION")
 	edit.add_theme_font_size_override("font_size", 18)
 	edit.tooltip_text = "Build or modify a mission  [Ctrl+E]"
@@ -371,7 +378,7 @@ func _apply_layout() -> void:
 	var compact := viewport_size.x < 1400.0 or viewport_size.y < 850.0
 	var small_window := get_window().size.x <= 1366
 	var side := 24 if compact or small_window else maxi(int((viewport_size.x - 1320.0) * 0.5), 40)
-	var edge := 16 if compact else 26
+	var edge := 14 if compact else 26
 	for key in ["left", "right"]:
 		_margin.add_theme_constant_override("margin_" + key, side)
 	for key in ["top", "bottom"]:
@@ -379,7 +386,10 @@ func _apply_layout() -> void:
 	# At 125% the gameplay summary can wrap. Keep the orders readable below the list.
 	_intro.custom_minimum_size.y = 36 if compact else 44
 	_campaign_1990.custom_minimum_size.y = _intro.custom_minimum_size.y
-	_map_side = 200.0 if compact else 262.0
+	# Nine operations plus the filters fit even at 1280 x 720. Short shelves still
+	# give their unused space to the orders, and longer custom lists scroll.
+	_list.add_theme_constant_override("v_separation", 2 if compact else 3)
+	_map_side = 240.0 if compact else 262.0
 	_map_min_side = MAP_MIN_SIDE_COMPACT if compact else MAP_MIN_SIDE
 	_fit_list()
 	_rail.custom_minimum_size.x = 0.0 if compact else 250.0
@@ -555,6 +565,7 @@ func _set_era(era: String) -> void:
 func _populate(current_path := "") -> void:
 	_shelf_entries.clear()
 	_new_battle.visible = _era in ["battles", "custom"]
+	_carry.visible = _era == "campaigns"
 	for key: String in _filters:
 		var button: Button = _filters[key]
 		button.set_pressed_no_signal(key == _era)
@@ -674,7 +685,7 @@ func _filter_shelf(current_path := "", fresh := false) -> void:
 			elif e["campaign_state"] == CampaignBook.OPEN and record is Dictionary and record.is_empty():
 				period = "OPEN"
 		_list.add_row(mission_name, period, Color.TRANSPARENT, stars(str(e.get("difficulty", ""))))
-		_list.set_item_tooltip(i, "%s\n%s  ·  %s\n%s" % [e["name"], e.get("role", "Task force command"), e.get("difficulty", "Open command"), e["description"]])
+		_list.set_item_tooltip(i, "%s\n%s  ·  %s\n%s" % [e["name"], e.get("role", "Task force command"), e.get("difficulty", "Open command"), e.get("campaign_name", e["description"])])
 		if e["path"] == current_path:
 			selected = i
 		if e["path"] == _shelf_selection.get(_era, ""):
@@ -816,12 +827,28 @@ func focus_default() -> void:
 		_list.grab_focus()
 
 
+func _carry_toggled(enabled: bool) -> void:
+	UserSettings.set_value("campaign", "losses", enabled)
+	var selected := _list.get_selected_items()
+	if not selected.is_empty():
+		_on_selected(selected[0])
+
+
+## Both the front-door campaign shortcut and the shelf use this path.
+func campaign_document(path: String) -> Dictionary:
+	if _era != "campaigns" or not _carry.button_pressed:
+		return {}
+	return CampaignForce.prepare(path, ScenarioLoader.load_file(path), _log)
+
+
 func _on_selected(i: int) -> void:
 	if i < 0 or i >= _entries.size():
 		return
 	var e: Dictionary = _entries[i]
 	_shelf_selection[_era] = str(e["path"])
-	var sc := ScenarioLoader.load_file(e["path"])
+	var sc := campaign_document(e["path"])
+	if sc.is_empty():
+		sc = ScenarioLoader.load_file(e["path"])
 	_preview.set_scenario(sc)
 	_mission_title.text = str(e["name"]).replace(" — ", " / ").to_upper()
 	var details := PackedStringArray()
@@ -859,9 +886,14 @@ func _on_selected(i: int) -> void:
 	if e.has("campaign_state"):
 		lines.append(_section("CAMPAIGN"))
 		lines.append(campaign_note(e))
-	if str(e["forces"]) != "":
+		if _carry.button_pressed and sc.has("campaign_start"):
+			lines.append("[b]Carry losses on.[/b] " + _safe(CampaignForce.summary(sc.campaign_start.changes)) + "\n")
+		else:
+			lines.append("Fresh force. Select Carry losses to keep ship losses and serious damage between operations.\n")
+	var forces := str(sc.get("forces", e["forces"]))
+	if forces != "":
 		lines.append(_section("Briefed forces"))
-		lines.append(_safe(str(e["forces"])) + "\n")
+		lines.append(_safe(forces) + "\n")
 	var risks := PackedStringArray()
 	for condition: Dictionary in objective.get("loss", []):
 		var description := str(condition.get("text", ""))

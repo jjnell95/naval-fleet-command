@@ -53,6 +53,7 @@ static func search(u: Unit) -> void:
 
 
 static func recover(u: Unit) -> void:
+	u.array_crew_started = false
 	u.array_search_active = false
 	if u.array_phase in [Phase.STOWED, Phase.RECOVERING]: return
 	u.array_phase = Phase.RECOVERING
@@ -63,9 +64,18 @@ static func recover(u: Unit) -> void:
 ## with the array streamed, which is how a towed-array ship works. It comes in only for what the
 ## cable will not take: an evasion, or a speed above the towing limit.
 static func on_order(u: Unit, order: Order) -> void:
-	if order.type == Order.Type.ASW_SEARCH:
+	if order.type == Order.Type.SET_AUTO_ARRAY:
+		u.auto_array = order.automatic
+		u.array_manual_hold = false
+		if not u.auto_array and u.array_crew_started:
+			recover_announced(u)
+	elif order.type == Order.Type.ASW_SEARCH:
+		u.array_manual_hold = false
+		u.array_crew_started = order.origin == "crew"
 		search(u)
 	elif order.type == Order.Type.RECOVER_TOWED_ARRAY:
+		if order.origin == "player" and u.auto_array:
+			u.array_manual_hold = true
 		recover(u)
 	elif order.type == Order.Type.EVADE or (order.type == Order.Type.SET_SPEED and order.speed_kn > QUIET_SPEED_KN + 0.1):
 		recover_announced(u)

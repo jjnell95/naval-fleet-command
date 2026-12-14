@@ -338,3 +338,92 @@ func test_starting_a_mission_that_places_a_removed_craft_leaves_the_running_enga
 	SimClock.set_speed_index(0)
 	SimClock.set_paused(true)
 	_end()
+
+
+func test_unknown_equipment_is_refused_before_any_side_is_spawned() -> void:
+	_begin()
+	var invalid := _retired_mission()
+	invalid.units[1].loadout = {"retired_round": 3}
+	var why := ScenarioLoader.refusal(invalid)
+	assert_true(why.contains("retired_round") and why.contains("San Antonio"), why)
+	var aircraft := {"platform": "usn_helo_mh60r", "count": 1, "loadout": {"obsolete_stores": 1}}
+	var arrival: Dictionary = _retired_mission().units[1]
+	arrival.air_wing = [aircraft]
+	assert_true(ScenarioLoader.refusal({"units": [arrival]}).contains("obsolete_stores"))
+	for event in [{"reinforcements": [arrival]}, {"variants": [{}, {"reinforcements": [arrival]}]}]:
+		var reason := ScenarioLoader.refusal({"events": [event]})
+		assert_true(reason.contains("San Antonio") and reason.contains("obsolete_stores"), reason)
+	arrival.air_wing = []
+	arrival.aviation_stores = {"retired_stock": 2}
+	assert_true(ScenarioLoader.refusal({"units": [arrival]}).contains("retired_stock"))
+	var custom := _retired_mission()
+	custom.units[1] = arrival
+	assert_true(ScenarioWorkshop.validate(custom).contains("retired_stock"), "the editor catches obsolete stock before export")
+	for value in ["bad", -1, 0.5]:
+		arrival.aviation_stores = {"aim9x_family": value}
+		assert_true(ScenarioLoader.refusal({"units": [arrival]}).contains("aim9x_family"))
+	arrival.aviation_stores = {"aim9x_family": 2}
+	assert_eq(ScenarioLoader.refusal({"units": [arrival]}), "", "an alias with a replacement still resolves")
+	arrival.aviation_stores = {}
+	arrival.loadout = {}
+	assert_eq(ScenarioLoader.refusal({"units": [arrival]}), "", "empty fit remains a valid choice")
+	var main: Main = preload("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	var before := main.simulation.unit_manager.units.duplicate()
+	var path := _write("bad_fit.json", invalid)
+	assert_true(not main.start_scenario(path))
+	assert_eq(main.simulation.unit_manager.units, before)
+	assert_true(main.radio.last_advice.contains("retired_round"))
+	main.free()
+	_end()
+
+
+func test_restart_after_loading_a_save_uses_the_embedded_mission_if_the_file_is_gone() -> void:
+	_begin()
+	var source := _load(_retired_mission())
+	source.scenario_path = RETIRED_PATH
+	SimClock.advance(20.0)
+	var payload := {"simulation": source.capture_snapshot(), "presentation": {}}
+	source.free()
+	var main: Main = preload("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	assert_eq(main._install_engagement(payload), "")
+	assert_eq(SimClock.sim_time, 20.0)
+	assert_true(main.simulation.mission_manager.objective("pier").held_seconds > 0)
+	var old: Unit = main.simulation.unit_manager.units[0]
+	main.restart_scenario()
+	assert_eq(main.simulation.scenario_name, "Harbour Watch")
+	assert_eq(main.simulation.scenario_path, RETIRED_PATH)
+	assert_eq(SimClock.sim_time, 0.0)
+	assert_true(main.simulation.unit_manager.units[0] != old)
+	assert_true(not main._command_taken and main._briefing.visible and SimClock.paused)
+	assert_eq(main.simulation.mission_manager.objective("pier").held_seconds, 0.0)
+	assert_true(not FileAccess.file_exists(RETIRED_PATH))
+	main.free()
+	_end()
+
+
+func test_bad_briefing_or_nested_condition_is_refused_before_leaving_the_desk() -> void:
+	_begin()
+	for field in ["forces", "description", "commander_intent", "theatre"]:
+		var malformed := _retired_mission()
+		malformed[field] = {}
+		assert_true(ScenarioLoader.refusal(malformed).contains(field), field + " must be text before the game starts")
+		assert_true(ScenarioWorkshop.structural_problem(malformed).contains(field))
+	var invalid := _retired_mission()
+	invalid.objectives.victory = [{"id": "nested", "type": "all", "of": [{"type": "survive"}]}]
+	assert_true(ScenarioLoader.refusal(invalid).contains("survive"))
+	assert_true(ScenarioWorkshop.structural_problem(invalid).contains("survive"))
+	invalid.objectives.victory[0].of = [{"type": "time_elapsed", "seconds": 50}]
+	assert_eq(ScenarioLoader.refusal(invalid), "")
+	invalid.objectives.victory[0].of[0]["center_nm"] = [5]
+	assert_true(not ScenarioLoader.refusal(invalid).is_empty(), "malformed position in a nested task")
+	var main: Main = preload("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	var before := main.simulation.unit_manager.units.duplicate()
+	for broken in [invalid, {"forces": {}}, {"operation_plan": [{}]}, {"first_orders": 7}]:
+		assert_true(not main.start_scenario(_write("bad_brief.json", broken)))
+		assert_true(not main.start_scenario("", broken))
+		assert_eq(main.simulation.unit_manager.units, before)
+	main.free()
+	_end()

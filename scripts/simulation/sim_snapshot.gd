@@ -56,7 +56,7 @@ const MANAGER_FIELDS := {
 	"AviationManager": ["_accum", "_next_buoy_id"],
 	"AirMissionManager": ["now_s", "_next_id", "_accum"],
 	"GroupAttackManager": ["now_s", "_next_id", "_accum"],
-	"MissionManager": ["result", "tasking_updates", "orders_given", "civilian_incidents", "own_fire_hits", "rounds_spent", "screen_s", "screen_short_s", "screen_last_s"],
+	"MissionManager": ["result", "tasking_updates", "orders_given", "civilian_incidents", "own_fire_hits", "rounds_spent", "screen_s", "screen_short_s", "screen_last_s", "pace_points"],
 	"OperationDirector": ["events", "fired", "skipped", "variant"],
 	"AIController": ["enabled", "_bb", "_plan_checked"],
 }
@@ -80,7 +80,7 @@ const MANAGER_TRANSIENT := {
 	"GroupAttackManager": ["unit_manager", "track_manager", "weapon_manager", "groups"],
 	# The objectives and the briefing are rebuilt from the scenario and the fired events' updates;
 	# their progress is saved under "objectives".
-	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "situation", "victory_objectives", "loss_objectives", "victory_mode", "neutral_factions"],
+	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "situation", "victory_objectives", "loss_objectives", "victory_mode", "neutral_factions", "pace_par_s"],
 	# The side and the chart come from the scenario; the stream is saved as [seed, state] under
 	# "rng"; the triggers are rebuilt from the saved events and their progress saved under "objectives".
 	"OperationDirector": ["unit_manager", "track_manager", "mission_manager", "player_faction", "anchor", "rng", "_conditions", "_vetoes"],
@@ -377,12 +377,28 @@ static func scenario_digest(scenario: Dictionary) -> String:
 
 # --- Validation ----------------------------------------------------------------------------
 
+## A synchronous load checks the incoming file before pausing or replacing
+## the current engagement. Keep that result for the install step so a large
+## graph is visited once. No saved or decoded file can contain this object.
+class Checked:
+	extends RefCounted
+	var error: String
+	var data: Dictionary = {}
+
+	func _init(source: Variant) -> void:
+		error = SimSnapshot.validate(source)
+		if error == "":
+			data = source
+
+
 ## Why this snapshot cannot be restored, or "". Checked before the running engagement is touched.
 static func validate(snap: Variant) -> String:
 	if typeof(snap) != TYPE_DICTIONARY:
 		return "Not a saved engagement"
 	if str(snap.get("format", "")) != FORMAT:
 		return "Not a saved engagement (unknown format)"
+	if typeof(snap.get("version", 0)) != TYPE_INT:
+		return "Saved engagement is damaged (version)"
 	var version := int(snap.get("version", 0))
 	if version > VERSION:
 		return "Saved by a newer version of the game (format %d; this build reads up to %d)" % [version, VERSION]
@@ -395,12 +411,18 @@ static func validate(snap: Variant) -> String:
 		return "Saved engagement has no scenario"
 	if scenario_digest(snap["scenario"]) != str(snap.get("scenario_digest", "")):
 		return "Saved engagement is damaged (scenario does not match its checksum)"
-	if not (snap.get("errors", []) as Array).is_empty():
+	var errors: Variant = snap.get("errors", [])
+	if not (errors is Array or errors is PackedStringArray):
+		return "Saved engagement is damaged (errors)"
+	if not errors.is_empty():
 		return "Saved engagement was written with errors: %s" % ", ".join(snap["errors"])
 	var damaged := _shape_problem(snap)
 	if damaged != "":
 		return "Saved engagement is damaged (%s)" % damaged
-	if int(snap["managers"].get("MissionManager", {}).get("result", MissionManager.Result.RUNNING)) != MissionManager.Result.RUNNING:
+	var result: Variant = snap["managers"].get("MissionManager", {}).get("result", MissionManager.Result.RUNNING)
+	if typeof(result) != TYPE_INT:
+		return "Saved engagement is damaged (mission result)"
+	if result != MissionManager.Result.RUNNING:
 		return "That engagement had already ended"
 	var missing := _missing_catalogue(snap)
 	if missing != "":
@@ -499,11 +521,16 @@ static func _reference_problem(v: Variant, ids: Dictionary, track_count: int) ->
 							return ""
 					return "unknown reference %s" % key
 			for k in v:
-				var bad := _reference_problem(v[k], ids, track_count)
+				var field: Variant = v[k]
+				if not (field is Dictionary or field is Array):
+					continue
+				var bad := _reference_problem(field, ids, track_count)
 				if bad != "":
 					return bad
 		TYPE_ARRAY:
 			for x in v:
+				if not (x is Dictionary or x is Array):
+					continue
 				var bad := _reference_problem(x, ids, track_count)
 				if bad != "":
 					return bad
@@ -527,11 +554,16 @@ static func _missing_catalogue(v: Variant) -> String:
 			for k in v:
 				if typeof(k) == TYPE_OBJECT:
 					return "an object reference"
-				var found := _missing_catalogue(v[k])
+				var field: Variant = v[k]
+				if typeof(field) < TYPE_OBJECT:
+					continue
+				var found := _missing_catalogue(field)
 				if found != "":
 					return found
 		TYPE_ARRAY:
 			for x in v:
+				if typeof(x) < TYPE_OBJECT:
+					continue
 				var found := _missing_catalogue(x)
 				if found != "":
 					return found
@@ -692,8 +724,15 @@ static func _restore_plans(c: AIController, saved: Array, refs: Refs) -> void:
 
 static func _fill(obj: Object, data: Dictionary, refs: Refs) -> void:
 	for name in data:
-		if name != "bottom_cache_valid":
-			_assign(obj, name, refs.dec(data[name]))
+		if name == "bottom_cache_valid":
+			continue
+		# Match fields_of. Ordinary value types never encode a reference
+		# and need neither a recursive decode nor a typed-array assignment.
+		var value: Variant = data[name]
+		if typeof(value) < TYPE_OBJECT:
+			obj.set(name, value)
+		else:
+			_assign(obj, name, refs.dec(value))
 
 
 static func _fill_manager(node: Object, data: Dictionary, refs: Refs) -> void:

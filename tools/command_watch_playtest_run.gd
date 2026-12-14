@@ -84,7 +84,7 @@ func run(scene_tree: SceneTree) -> void:
 	# Restore the escort with ordinary formation orders, then exercise the same task on an aircraft.
 	main.simulation.unit_manager.issue_order(frigate, Order.form_up(escort_leader, escort_offset))
 	main.simulation.unit_manager.issue_order(host, Order.launch_aircraft())
-	for second in int(helo.spec.launch_time_s) + 1:
+	for second in ceili(helo.state_timer_s) + 1:
 		SimClock.advance(1.0)
 	checks["actual deck cycle launches the helicopter"] = helo.airborne()
 	main.map.select_units([helo])

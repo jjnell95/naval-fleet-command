@@ -11,6 +11,8 @@ var _controls := {}
 var _roll: SpinBox
 var _title: LineEdit
 var _window: SpinBox
+var _passage_minutes := Plans.PASSAGE_DEFAULT
+var _survival_minutes := 45
 var _coasts: CheckBox
 var _preview: ScenarioPreview
 var _name: Label
@@ -71,7 +73,7 @@ func _ready() -> void:
 	_choice(grid, "Start time", "hour", Plans.HOURS)
 	_window = _number(grid, "Time limit", 15, 120, 45)
 	_window.suffix = "min"
-	_window.tooltip_text = "Applies to Breakthrough, Sea control and Hold out"
+	_window.tooltip_text = "Applies to Breakthrough and Hold out"
 	grid.add_child(_label("Seed"))
 	var dice := HBoxContainer.new()
 	grid.add_child(dice)
@@ -186,7 +188,23 @@ func _generate() -> void:
 	for key in _controls:
 		settings[key] = _controls[key].selected
 	settings.year = 1990 if settings.year == 1 else 2027
-	_window.editable = settings.goal >= Plans.Goal.PASSAGE
+	_window.editable = settings.goal in [Plans.Goal.PASSAGE, Plans.Goal.ENDURANCE]
+	var passage: bool = settings.goal == Plans.Goal.PASSAGE
+	if passage != (_window.min_value == Plans.PASSAGE_MIN):
+		_window.set_block_signals(true)
+		if passage:
+			_survival_minutes = settings.minutes
+			_window.max_value = Plans.PASSAGE_MAX
+			_window.min_value = Plans.PASSAGE_MIN
+			_window.value = _passage_minutes
+		else:
+			_passage_minutes = settings.minutes
+			_window.min_value = 15
+			_window.max_value = 120
+			_window.value = _survival_minutes
+		_window.set_block_signals(false)
+		settings.minutes = int(_window.value)
+	_window.tooltip_text = "Minutes to reach Passage, 80 nm away" if passage else "Hold out starts on the first hostile surface fix"
 	_draft = Plans.build(settings)
 	var issue := "No clear passage here. Change the region or use open water." if _draft.is_empty() else ScenarioWorkshop.validate(_draft)
 	_problem.text = issue
@@ -197,6 +215,9 @@ func _generate() -> void:
 		var bounds := Rect2()
 		for unit: Dictionary in _draft.units:
 			bounds = bounds.expand(Vector2(unit.position_nm[0], unit.position_nm[1]))
+		for task: Dictionary in _draft.objectives.victory:
+			if task.has("center_nm"):
+				bounds = bounds.expand(Vector2(task.center_nm[0], task.center_nm[1]))
 		var framing: Dictionary = _draft.map.duplicate()
 		framing["extent_nm"] = maxf(20.0, maxf(bounds.size.x * 0.82, bounds.size.y * 1.25))
 		framing["center_nm"] = [bounds.get_center().x, bounds.get_center().y]

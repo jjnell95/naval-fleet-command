@@ -335,7 +335,7 @@ func test_only_opposed_station_tasks_accept_a_positive_integer_advantage() -> vo
 	task.type = "reach_area"
 	task.opposed_by = "RED"
 	assert_true(not MissionObjective.problem(task).is_empty())
-	var sc := ScenarioWorkshop.harbor_relief()
+	var sc := coastal_mission()
 	var station: Dictionary = sc.objectives.victory[0]
 	station.type = "hold_area"
 	station.opposed_by = "RED"
@@ -488,7 +488,7 @@ func test_each_operation_draws_its_shape_from_the_engagement_seed() -> void:
 			director.free()
 		assert_true(not draws[2].is_empty(), "%s draws part of its shape per engagement" % entry.id)
 		assert_true(draws[2] != draws[13], "%s: seeds 2 and 13 draw different operations: %s / %s" % [entry.id, draws[2], draws[13]])
-	assert_eq(operations, 7)
+	assert_eq(operations, 9)
 
 
 ## Every operation gives the opposing force a mission of its own (an AIPlan) instead of leaving it to
@@ -533,7 +533,7 @@ func test_each_operation_gives_the_enemy_a_mission_plan() -> void:
 						assert_true(defs.any(func(d: Dictionary) -> bool: return d["id"] == r["ai_plan"]), "%s: %s joins a plan that exists" % [entry.id, r["callsign"]])
 		sim.unit_manager.clear()
 		sim.free()
-	assert_eq(operations, 7)
+	assert_eq(operations, 9)
 
 
 ## The acceptance case in a shipped operation: in Carrier Watch the Soviet force is after the

@@ -2,6 +2,92 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Large fleets, December 2026
+
+- The clock does less work on large formations and on groups far apart. A save is checked once when you load it. Leaving a mission now uses one copy for both the autosave and recovery if loading fails.
+- Fleet Builder supports 1,000 authored units across both sides. Four starting sizes set the force counts while leaving the theatre, seed and weather alone. Embarked aircraft are additional units.
+- Large fleets start in independent task groups. Their chart fits the entire opening roster, and a displacement around land is reflected in the ship’s assigned station.
+- In a wide view, the number on a stack shows how many ships are together. Click to select that group, double-click to zoom in, or Ctrl-click to choose one ship. The editor uses the same counts and indexes label positions by screen area.
+
+## 3D quality, December 2026
+
+- Choose **Options → 3D quality** or search for “3D quality” in the command palette. Automatic adjusts the observer after sustained slow frames and restores full detail on pause. Full detail and Performance hold a fixed setting.
+- Chart symbols, text and controls keep their normal resolution in every mode. Selection and right-click menus follow the displayed model, even on an odd-sized pane.
+
+## Shore air stations, December 2026
+
+- Modern and Cold War airfields have distinct hangars, aprons, towers and service roads. Painted thresholds, worn paving and rows of lights make the runway easier to see as the sun sets.
+- The ground slopes away near the edge of a site. Large airfields no longer sit on a shelf extending hundreds of meters beyond the runway.
+
+## Weather and visibility in the 3D view, December 2026
+
+- The coast, sky and water now meet in a common layer of haze from a ship or an aircraft. Distant lights fade without drawing bright rectangles.
+- Winds move the cloud layers and turn the rain across the camera. High-altitude views show broad changes in water color under the clouds. Breaking waves concentrate foam on the crests.
+- Stars have soft edges. Aircraft beacons keep their timing through pause, load and model reuse.
+- Lights follow the mast, deck corners, wingtips and tail of each model. Soft fill light and warm windows keep a ship visible at night. A faint reflection moves over a submerged boat as the camera turns.
+- Water close to the camera follows the swell more closely. Wide wakes keep a continuous band of broken foam across the crests.
+
+## Pacific Lifeline campaign, December 2026
+
+- **Marianas Relay** pairs the Guam–Saipan air bridge with a patrol by USS Ohio. **Crossdeck at Dusk** sends Ospreys to two moving decks while USS Seawolf checks in at sea. Both exercises are original and unarmed.
+- The computer runs the other lane. Race control moves the submarine checkpoint once per exercise. Pace takes the place of attrition in these debriefs.
+- Accepted airlift orders now earn command credit. A refused dispatch leaves the order count unchanged. Radio reports distinguish airfields from ships.
+- With Carry losses on, Ohio and Blue Ridge can return in the second operation. Both are optional there.
+
+## Airlift, December 2026
+
+- Use **Air Operations → Airlift** to send one loaded transport to a friendly field or flight deck. See the load, time estimate, delivery and any diversion in the air board.
+- A service crate shortens a later turnaround by a quarter. Each transport has a finite load. A diversion keeps the cargo aboard.
+- Fleet Builder can set a delivery goal for a named base or the entire side. The computer follows a mission's airlift assignment when a suitable flight and parking space become available.
+
+## Pacific Lifeline fleet, December 2026
+
+- Fleet Builder adds Ohio and Seawolf submarines for patrols, plus Blue Ridge, Lewis B. Puller, Spearhead, Lewis and Clark and John Lewis support ships. All have original 3D models and reference views.
+- Naval aviation adds the CMV-22B and C-40A. The Air Force adds the C-5M, C-17A, C-130J-30, KC-46A and KC-135R. The Osprey's nacelles turn as it lifts off, accelerates and comes home.
+- A shore air station can now choose aircraft in the wing inspector. Previously its empty nation field hid the national aircraft.
+- Invalid briefing fields and malformed nested objectives are caught before the current engagement is replaced. The editor shares those checks. Screenshots open on the selected mission unless the desk is requested.
+
+## Sortie loadouts, December 2026
+
+- **Air Operations → Rearm** changes the role of a ready group without launching it. The preview shows the time and stock required. Standard restores the original mission loadout.
+- The whole group must fit the available stock. Its aircraft stay unavailable during service. An engagement saved during rearming keeps the chosen roles, remaining time and stock already reserved.
+
+## Flight deck conditions, December 2026
+
+- Rough seas, rain, restricted visibility and night change deck times on both sides. The air board reports the delay and includes the existing queue in launch estimates.
+- A closed flight deck pauses departures and deck work. Aircraft go around and divert, or wait nearby when there is no open alternative. The board offers **Return & Hold** in that case.
+- Flight decks have their own condition and can receive repair priority aboard ship. The condition, aircraft timers and recovery reservations continue through a save.
+
+## Optional crew actions, December 2026
+
+- **Aircraft initiative** lets idle flights act on identified hostiles in their own current picture. Assigned tasks and return flights keep priority. Cancel Fire pauses the option for that sortie.
+- **Automatic towed arrays** lets crews handle their arrays at low speed. A manual recovery keeps the array stowed.
+- Both options start off in Normal and Classic. The desk, command menu and action list share these choices. Saved engagements retain them and their manual overrides.
+
+## Moved stations, December 2026
+
+- In Northern Convoy and Tartus a revised handover also updates the computer commander's route. Your own course remains yours to plot.
+- The scenario smoke tool now offers a full watch check in addition to its short sample.
+
+## Campaign losses and Force scoring, December 2026
+
+- Select **Carry losses** on Campaigns to retain losses and serious damage on returning ships. It starts off. The desk, briefing and debrief show the effects. A save or restart keeps the accepted roster.
+- The most recent campaign win at 60% or better sets that operation's returning ships. Score records still keep the best result. Single operations always start fresh.
+- Each aircraft lost costs double its usual value in Force. The 20-point total and enemy Attrition are unchanged. The assessment only charges damage suffered on this watch.
+
+## Mission files and restarts, December 2026
+
+- A mission that names unknown equipment now tells you which entry needs attention. The check includes embarked aircraft, stock and alternate arrivals. An unavailable mission leaves the current game untouched.
+- After loading a saved engagement, Restart can use the copy inside the save if its source mission was removed. An available source still takes precedence.
+- Headless tests run with their own library, log, saves and settings.
+
+## Opposed Battle Plans, December 2026
+
+- The two computer commanders in a generated battle now have a recognition brief and routes that bring the fleets together. They still need their own sightings. A class that either side might use in 1990 has no automatic allegiance.
+- Breakthrough sends BLUE 01 past the opposing column to an exit 80 nm away. Choose a four to six hour deadline. Hold out starts its countdown at the first hostile surface fix and saves that start time.
+- Sea control leaves the generator. Contested holds remain available in the editor and in saved missions. The largest fleet size is now Task force.
+- Fleet Builder no longer offers Harbor Relief. Missions you saved or edited continue to open. The coastal chart used by the editor tests is a private fixture outside the game.
+
 ## Filler content removed, December 2026
 
 The no-opponent missions, toy equipment and invented craft that arrived over the last few releases are cut, Survey Relay among them. They were not fleet command: nothing in them fought back, and one rule written for them had changed air combat everywhere.

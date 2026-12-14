@@ -17,6 +17,7 @@ enum Emcon { FREE, SILENT }
 enum Roe { HOLD, TIGHT, FREE }
 
 const COMPONENTS := ["propulsion", "sensors", "weapons"]
+const DECK_COMPONENTS := ["propulsion", "sensors", "weapons", "flight_deck"]
 ## Weapon choice. A shot inside this fraction of a weapon's reach, and beyond this multiple of its
 ## minimum range, is one it makes with margin. A surface contact whose reported class is no
 ## stronger than SMALL_CRAFT_HEALTH is small craft, for the gun. A missile that strikes ashore from
@@ -129,6 +130,11 @@ var dip_listen_s := 0.0
 var array_phase: int = 0
 var array_timer_s := 0.0
 var array_search_active := false
+var auto_array := false
+var array_manual_hold := false
+var array_crew_started := false
+var air_initiative := false
+var initiative_paused := false
 ## Optional submarine communications. Pending orders are plain dictionaries for save continuity.
 var comms_enabled := false
 var comms_interval_s := 7200.0
@@ -189,9 +195,13 @@ var bottom_depth_m := -1.0
 var bottom_sampled_at := Vector2.INF
 var bottom_generation := -1
 var health := 100.0
+## Fraction available at the start. Pre-existing damage has already been graded.
+var opening_hull := 1.0
 var weapons: Array[WeaponSpec] = []  # resolved from spec.weapon_loadout at spawn
 var magazines: Dictionary = {}  # weapon id -> rounds remaining
-var sortie_loadout: Dictionary = {}  # authored aircraft fit, retained on every turnaround
+var sortie_loadout: Dictionary = {}  # current fit, retained on every turnaround
+var sortie_original: Dictionary = {}  # authored fit before the first change
+var sortie_role := "standard"
 var aviation_stores: Dictionary = {}  # host reload rounds, separate from its own launchers
 var aviation_buoys := 0
 var decoys := 0
@@ -248,6 +258,15 @@ var squadron := ""
 ## The tanker this aircraft is currently joining on, if any. Set by the aviation layer when a
 ## receiver decides it can reach a basket instead of the deck.
 var tanking_on: Unit
+## The manifest stays with the airframe until it lands at the ordered destination.
+## Keep the intended base ID separate from recovery_base, which can change on diversion.
+var airlift_cargo := 0
+var airlift_target_id := -1
+## On a base, the computer's forwarding instruction and two independent counters.
+## Spending a crate must never undo a completed delivery.
+var airlift_to := ""
+var cargo_received := 0
+var service_crates := 0
 var tanker_offload_s := 0.0  # give remaining, in receiver endurance-seconds
 
 
@@ -357,6 +376,10 @@ func recovery_spots_busy() -> int:
 
 var inbound_aircraft: Array[Unit] = []  # landing reservations from other decks or fields
 var embarked: Array[Unit] = []  # aircraft that call this unit home
+
+
+func repairable_systems() -> Array:
+	return DECK_COMPONENTS if spec != null and spec.aircraft_capacity > 0 else COMPONENTS
 
 
 func component(name: String) -> float:
@@ -782,6 +805,9 @@ func apply_order(order: Order) -> void:
 			defence_policy = order.defence_policy
 		Order.Type.SET_AUTO_COUNTERMEASURES:
 			auto_countermeasures = order.automatic
+		Order.Type.SET_AIR_INITIATIVE:
+			air_initiative = order.automatic
+			initiative_paused = false
 		Order.Type.SET_AIR_DEFENCE_MODE:
 			auto_air_defence = order.automatic
 		Order.Type.INTERCEPT:
@@ -789,6 +815,9 @@ func apply_order(order: Order) -> void:
 		Order.Type.RESUME_PLAN:
 			evasion_remaining_s = 0.0
 		Order.Type.CANCEL_FIRE:
+			if air_initiative and not initiative_paused and order.origin == "player" and airborne():
+				initiative_paused = true
+				order.stopped_attack = true
 			# Cancelling fire on the contact under attack ends the attack too; otherwise the task
 			# would simply fire again after its assessment. Rounds already away continue.
 			if attack_track != null and (order.track == null or order.track == attack_track):
@@ -821,7 +850,7 @@ func apply_order(order: Order) -> void:
 				radar_on = has_radar()
 		Order.Type.SET_ALTITUDE:
 			ordered_altitude_m = clampf(order.altitude_m, minf(min_altitude_m(), spec.max_altitude_m), spec.max_altitude_m)
-		Order.Type.LAUNCH_AIRCRAFT, Order.Type.RETURN_TO_BASE, Order.Type.DEPLOY_SONOBUOY:
+		Order.Type.PREPARE_AIRCRAFT, Order.Type.AIRLIFT, Order.Type.LAUNCH_AIRCRAFT, Order.Type.RETURN_TO_BASE, Order.Type.DEPLOY_SONOBUOY:
 			pass  # routed to AviationManager by Simulation
 		Order.Type.AIR_MISSION, Order.Type.CANCEL_AIR_MISSION:
 			pass  # routed to AirMissionManager by Simulation

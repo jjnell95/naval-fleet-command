@@ -68,12 +68,19 @@ extends Resource
 ## not for real cyclic operations, air plans or pilot qualification.
 @export var launch_spots := 0  # airframes that can be on the catapults / spots at once
 @export var recovery_spots := 0  # airframes that can be in the groove at once
+## Scale the extra deck time for weather and darkness. GAMEPLAY_ESTIMATE.
+@export_range(0.0, 2.0) var deck_weather_factor := 1.0
+## Time for a role change as a fraction of a full deck cycle. GAMEPLAY_ESTIMATE.
+@export_range(0.1, 1.0) var rearm_fraction := 0.5
 @export var turnaround_s := 0.0  # deck time to refuel, rearm and respot after a recovery
 
 ## Air-to-air refuelling. `tanker_offload_s` is fuel a tanker can give away, counted in the
 ## receiver's own endurance-seconds; `can_refuel` says the airframe has a probe or receptacle.
 ## GAMEPLAY_ESTIMATE: a single transfer rate stands in for basket work, tanker tracks and give.
 @export var tanker_offload_s := 0.0
+## GAMEPLAY_ESTIMATE. Service crates aboard at mission start, independent of fuel
+## and stores. A crate pays for faster ground handling on one subsequent arrival.
+@export var airlift_capacity := 0
 @export var can_refuel := false
 
 ## Aircraft a ship or base sails with when a scenario does not say otherwise: platform id -> count.

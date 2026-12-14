@@ -26,12 +26,53 @@ static func load_file(path: String) -> Dictionary:
 	return parsed
 
 
+## Called by the editor and at launch, before a new briefing can displace
+## the running watch. Validate composite objectives all the way down.
+static func briefing_problem(sc: Dictionary) -> String:
+	for key: String in ["id", "name", "description", "forces", "commander_intent", "theatre", "learning", "role", "force_note", "setting_note"]:
+		if sc.has(key) and not sc[key] is String:
+			return "%s must be text" % key
+	if not sc.get("environment", {}) is Dictionary:
+		return "environment must be an object"
+	if not sc.get("first_orders", []) is Array:
+		return "first_orders must be an array"
+	if not sc.get("operation_plan", []) is Array:
+		return "operation_plan must be an array"
+	for phase in sc.get("operation_plan", []):
+		if not phase is Dictionary or not phase.has_all(["title", "task"]):
+			return "Each operation_plan phase needs a title and task"
+	var objectives: Variant = sc.get("objectives", {})
+	if not objectives is Dictionary or not objectives.get("text", "") is String:
+		return "The objectives must be an object with a text briefing"
+	for key: String in ["victory", "loss"]:
+		if not objectives.get(key, []) is Array:
+			return "objectives.%s must be an array" % key
+		for condition in objectives.get(key, []):
+			var why := MissionObjective.problem(condition)
+			if why != "":
+				return "Invalid %s task. %s" % [key, why]
+	if sc.has("pace_par_s"):
+		var par: Variant = sc["pace_par_s"]
+		if typeof(par) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(par)) or float(par) <= 0:
+			return "pace_par_s needs a positive number of seconds"
+		var losses: Array[MissionObjective] = []
+		for condition: Dictionary in objectives.get("loss", []):
+			losses.append(MissionObjective.from_dict(condition))
+		var limit := MissionManager.time_limit(losses)
+		if not is_finite(limit) or float(par) >= limit:
+			return "pace_par_s must precede a fixed time limit"
+	return ""
+
+
 ## Why this scenario cannot be started in this build, or "": the first unit, reinforcement or
-## air-wing entry whose platform the catalogue does not hold. A mission is written against the
+## air-wing entry whose platform or fit the catalogue does not hold. A mission is written against the
 ## catalogue of its day, so one the player kept can name a craft that has since been removed.
 ## `populate` would sail it with those units missing; whoever starts an engagement asks this first
 ## and refuses instead, as SimSnapshot.validate does for a saved engagement.
 static func refusal(scenario: Dictionary) -> String:
+	var briefing := briefing_problem(scenario)
+	if briefing != "":
+		return briefing
 	var groups: Array = [scenario.get("units", [])]
 	var events: Variant = scenario.get("events", [])
 	if events is Array:
@@ -54,12 +95,39 @@ static func refusal(scenario: Dictionary) -> String:
 			var callsign := str(placed.get("callsign", "")).strip_edges()
 			if DataDB.platform(id) == null:
 				return "Mission uses platform '%s'%s, which this build does not have" % [id, " (%s)" % callsign if callsign != "" else ""]
+			if not placed.get("airlift_to", "") is String:
+				return "%s needs a destination callsign in airlift_to" % callsign
+			var fit := _fit_refusal(placed, callsign if callsign != "" else id)
+			if fit != "":
+				return fit
 			var wing: Variant = placed.get("air_wing", [])
 			if not (wing is Array):
 				continue
 			for entry: Variant in wing:
-				if entry is Dictionary and DataDB.platform(str(entry.get("platform", ""))) == null:
+				if not entry is Dictionary:
+					continue
+				if DataDB.platform(str(entry.get("platform", ""))) == null:
 					return "Mission uses platform '%s'%s, which this build does not have" % [str(entry.get("platform", "")), " (%s air wing)" % callsign if callsign != "" else ""]
+				fit = _fit_refusal(entry, "%s air wing" % (callsign if callsign != "" else id))
+				if fit != "":
+					return fit
+	return ""
+
+
+## Include empty magazines and reserve stock. A retired id with a catalogue alias
+## still resolves to its replacement, just as it does in a saved engagement.
+static func _fit_refusal(placed: Dictionary, name: String) -> String:
+	for field: String in ["loadout", "aviation_stores"]:
+		if not placed.has(field):
+			continue
+		if not placed[field] is Dictionary:
+			return "%s needs a valid %s" % [name, field]
+		for id in placed[field]:
+			if DataDB.weapon(str(id)) == null:
+				return "Mission uses weapon '%s' (%s), which this build does not have" % [id, name]
+			var count: Variant = placed[field][id]
+			if typeof(count) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(count)) or float(count) < 0 or floorf(float(count)) != float(count):
+				return "%s needs a whole, non-negative count for %s" % [name, id]
 	return ""
 
 
@@ -114,6 +182,7 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 				u.roe = roe_level as Unit.Roe
 		u.ai_plan_id = str(ud.get("ai_plan", ""))
 		u.ai_role = str(ud.get("ai_role", ""))
+		u.airlift_to = str(ud.get("airlift_to", ""))
 		u.auto_countermeasures = bool(ud.get("auto_countermeasures", true))
 		u.defence_policy = str(ud.get("defence_policy", "balanced"))
 		if u.defence_policy not in ["balanced", "conserve", "saturation"]:
@@ -126,6 +195,7 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 			u.fuel_s = spec.endurance_s
 			u.sonobuoys = spec.sonobuoy_count
 			u.tanker_offload_s = spec.tanker_offload_s
+			u.airlift_cargo = spec.airlift_capacity
 			u.ordered_altitude_m = spec.cruise_altitude_m
 		for leg in ud.get("patrol_nm", []):
 			u.patrol_route.append(Vector2(leg[0], leg[1]))
@@ -145,7 +215,7 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 				push_warning("ScenarioLoader: unknown weapon '%s' on %s" % [wid, spec.id])
 				continue
 			u.weapons.append(wspec)
-			u.magazines[wid] = int(loadout[wid])
+			u.magazines[wspec.id] = int(loadout[wid])
 		if u.is_aircraft():
 			u.sortie_loadout = u.magazines.duplicate()
 		um.add_unit(u)
@@ -249,9 +319,9 @@ static func _embark_air_wing(um: UnitManager, host: Unit, data: Dictionary) -> v
 				a.magazines.clear()
 				for wid: String in entry["loadout"]:
 					var weapon := DataDB.weapon(wid)
-					if weapon != null and spec.weapon_loadout.has(wid):
+					if weapon != null and spec.weapon_loadout.has(weapon.id):
 						a.weapons.append(weapon)
-						a.magazines[wid] = maxi(int(entry["loadout"][wid]), 0)
+						a.magazines[weapon.id] = maxi(int(entry["loadout"][wid]), 0)
 			a.sortie_loadout = a.magazines.duplicate()
 			if float(entry.get("ready_after_s", 0.0)) > 0.0:
 				a.flight_state = Unit.FlightState.RESERVE
@@ -309,6 +379,7 @@ static func _spawn_aircraft(spec: PlatformSpec, host: Unit, callsign: String, sq
 	a.fuel_s = spec.endurance_s
 	a.sonobuoys = spec.sonobuoy_count
 	a.tanker_offload_s = spec.tanker_offload_s
+	a.airlift_cargo = spec.airlift_capacity
 	a.ordered_altitude_m = spec.cruise_altitude_m
 	a.home = host
 	a.home_callsign = host.callsign
@@ -359,7 +430,7 @@ static func _stock_aviation(host: Unit, data: Dictionary) -> void:
 	if data.has("aviation_stores"):
 		host.aviation_stores.clear()
 		for wid: String in data["aviation_stores"]:
-			host.aviation_stores[wid] = maxi(int(data["aviation_stores"][wid]), 0)
+			host.aviation_stores[DataDB.RETIRED_WEAPONS.get(wid, wid)] = maxi(int(data["aviation_stores"][wid]), 0)
 	host.aviation_buoys = maxi(int(data.get("aviation_buoys", host.aviation_buoys)), 0)
 
 

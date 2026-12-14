@@ -259,7 +259,7 @@ func refresh(message: String) -> void:
 	var deadline := INF
 	for o in simulation.mission_manager.loss_objectives:
 		if o.kind == MissionObjective.Kind.TIME_ELAPSED and o.unlocked and not o.complete:
-			deadline = minf(deadline, o.seconds)
+			deadline = minf(deadline, o.deadline())
 	if is_finite(deadline):
 		_summary.text += "    /    %s LEFT" % Geo.format_duration(maxf(0.0, deadline - SimClock.sim_time)).trim_prefix("D+0 ")
 	root = _tasks.create_item()
