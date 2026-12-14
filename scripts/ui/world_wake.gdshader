@@ -54,16 +54,24 @@ void fragment() {
 	vec2 cell = vec2(UV2.x * 0.38, UV.y * 0.21 - t * 0.8) + vec2(eddy, drift) * 3.2;
 	float detail = 1.0 - smoothstep(0.38, 1.2, max(fwidth(cell.x), fwidth(cell.y)));
 	float froth_detail = (world_noise(cell) - 0.5) * detail;
-	float field = 0.57 * eddy + 0.43 * bubbles + froth_detail * 0.52;
+	// Turbulence carries a finer white filament around the colder wash.
+	// Fade the fine spray before its cells become smaller than a pixel.
+	vec2 flow = vec2(UV2.x * 1.4, UV.y * 0.69 - t * 2.14);
+	float micro = 1.0 - smoothstep(0.48, 1.25, max(fwidth(flow.x), fwidth(flow.y)));
+	float spray = (world_noise(flow + vec2(bubbles, eddy) * 3.1) - 0.5) * micro;
+	float vein = 1.0 - smoothstep(0.012, 0.19, abs(froth_detail - spray * 0.48));
+	float field = 0.39 * eddy + 0.33 * bubbles + 0.28 * (0.5 + froth_detail)
+		+ 0.35 * froth_detail + 0.5 * spray + 0.12 * (vein - 0.45) * detail;
 	float fresh = 1.0 - smoothstep(0.0, 140.0, UV.y);
-	float surface_foam = smoothstep(0.41 - fresh * 0.07, 0.66, field);
+	float surface_foam = smoothstep(0.43 - fresh * 0.05, 0.74, field);
 	// A distant pixel covers several patches. Average their light before they flicker.
 	float footprint = max(fwidth(eddy_uv.x), fwidth(eddy_uv.y));
 	surface_foam = mix(surface_foam, 0.45 + fresh * 0.15, smoothstep(0.35, 1.3, footprint));
 	surface_foam += (1.0 - surface_foam) * 0.45 * (1.0 - smoothstep(0.0, 40.0, UV.y));
 	surface_foam += (1.0 - surface_foam) * froth * 0.42;
 	float white = clamp(wash * surface_foam + arms * (0.16 + 0.69 * surface_foam), 0.0, 1.0);
-	white *= 0.85 + 0.3 * froth_detail;
+	white *= 0.77 + 0.41 * froth_detail + 0.34 * spray;
+	white += (1.0 - white) * vein * wash * detail * 0.29;
 	ALBEDO = mix(aerated, vec3(1.0), white) * COLOR.rgb;
-	ALPHA = clamp(wash * 0.53 + white * 0.78, 0.0, 1.0) * COLOR.a * (1.0 - smoothstep(0.86, 1.0, across));
+	ALPHA = clamp(wash * 0.45 + white * 0.80, 0.0, 1.0) * COLOR.a * (1.0 - smoothstep(0.86, 1.0, across));
 }

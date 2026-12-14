@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Open water and aircraft views, December 2026
+
+- The sea has broken wind crests, a sharper horizon from deck height and finer foam in the stern wake. The grid that showed through the water under aircraft is gone.
+- Clouds drift with the wind. Climb above the mission's cloud base to see the tops below the aircraft in Tether view.
+- The aircraft camera now fits nose, wings, tail and moving rotors to the pane at default zoom. It follows the outline through a turn and eases away from the wider deck view during departure.
+
 ## U.S. ship names, December 2026
 
 - Fleet Builder can assign historical U.S. ship names and hull numbers. Extra ships in large exercises get class labels. Existing saves, authored missions and numbered Battle Plans keep their names.

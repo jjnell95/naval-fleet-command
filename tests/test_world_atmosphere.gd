@@ -60,3 +60,40 @@ func test_a_reused_aircraft_recovers_the_right_beacon_phase() -> void:
 		assert_eq(beacon.material_override.get_shader_parameter("phase"), expected)
 		scene.update(0.0, [], "")
 	scene.free()
+
+
+func test_clouds_pass_below_the_observer_and_follow_a_moving_chart_origin() -> void:
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	var sky := scene._sky_material
+	var deck := scene._clouds
+	var tops := deck.tops
+	scene.set_weather(3, 18.0, {"cloud_cover": 0.57, "cloud_base_m": 1350.0, "wind_kn": 16.0})
+	scene.set_time_of_day(Vector3(0.8, 0.6, 0.0), 36.87)
+	scene.camera.position = Vector3(1852.0, 90.0, -3704.0)
+	scene.camera_moved()
+	assert_true(not deck.visible, "a low observer only draws the sky")
+	assert_eq(sky.get_shader_parameter("above_cloud"), 0.0)
+	scene.camera.position.y = 1490.0
+	scene.camera_moved()
+	var fade: float = sky.get_shader_parameter("above_cloud")
+	assert_true(deck.visible and fade > 0.0 and fade < 1.0, "the handover is gradual")
+	scene.weather_time = 41252.25
+	scene.camera.position.y = 6700.0
+	scene.camera_moved()
+	assert_eq(sky.get_shader_parameter("above_cloud"), 1.0)
+	assert_eq(deck.position, Vector3(1852.0, 1350.0, -3704.0))
+	for param: String in ["cloud_field", "sun_dir", "cloud_cover", "cloud_wind", "cloud_light", "cloud_shadow", "cloud_origin"]:
+		assert_true(tops.get_shader_parameter(param) != null, param + " is set")
+		assert_eq(tops.get_shader_parameter(param), sky.get_shader_parameter(param))
+	assert_eq(tops.get_shader_parameter("weather_time"), scene.weather_time)
+	var prior: Vector2 = tops.get_shader_parameter("cloud_origin")
+	scene.origin_nm = Vector2(1.0, 2.0)
+	scene.camera.position = Vector3(0.0, 6700.0, 0.0)
+	scene.camera_moved()
+	assert_eq(tops.get_shader_parameter("cloud_origin"), prior, "a floating-origin change keeps the same cloud")
+	scene.set_weather(3, 25.0, {"cloud_cover": 0.0})
+	scene.camera_moved()
+	assert_true(not deck.visible, "clear skies have no cloud layer")
+	scene.free()

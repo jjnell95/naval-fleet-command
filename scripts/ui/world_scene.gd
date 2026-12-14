@@ -93,6 +93,8 @@ var prop_phase := 0.0
 var _prop_seeded := false
 
 var _env: Environment
+const CloudLayer := preload("res://scripts/ui/world_cloud_layer.gd")
+var _clouds: CloudLayer
 var _sky_material: ShaderMaterial
 var _sun: DirectionalLight3D
 var _moon: DirectionalLight3D
@@ -145,6 +147,8 @@ func build() -> void:
 	_env.background_mode = Environment.BG_SKY
 	_sky_material = ShaderMaterial.new()
 	_sky_material.shader = load("res://scripts/ui/world_sky.gdshader")
+	_clouds = CloudLayer.new(_sky_material)
+	add_child(_clouds)
 	var sky := Sky.new()
 	sky.sky_material = _sky_material
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
@@ -272,6 +276,7 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	# Cloud motion is angular. Nearby low banks cross the pane faster.
 	var drift := _wind * maxf(0.0, wind_kn) * 0.5144 / maxf(cloud_base_m, 320.0)
 	_sky_material.set_shader_parameter("cloud_wind", drift)
+	_clouds.set_weather(cloud_cover, cloud_base_m, drift)
 	_sky_material.set_shader_parameter("rain_intensity", rain_intensity)
 	_ocean_material.set_shader_parameter("sea_state", float(state))
 	_ocean_material.set_shader_parameter("cloud_cover", cloud_cover)
@@ -355,6 +360,7 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	_sky_material.set_shader_parameter("sun_visible", smoothstep(-2.0, 0.5, elevation_deg))
 	_sky_material.set_shader_parameter("sun_glow", lerpf(0.55, 0.22, day))
 	_sky_material.set_shader_parameter("stars", 0.8 * (1.0 - twilight))
+	_clouds.set_light()
 	_sun.light_color = sun_color
 	var direct_light := 1.0 - overcast * 0.79
 	_sun.light_energy = 1.15 * sun_up * direct_light
@@ -487,6 +493,7 @@ func camera_moved() -> void:
 		return
 	var eye := camera.global_position
 	_ocean.position = Vector3(eye.x, 0.0, eye.z)
+	_clouds.place(eye, origin_nm, weather_time)
 	_ocean_material.set_shader_parameter("coast_window", land.coast_window())
 	RenderingServer.global_shader_parameter_set("world_origin_offset", _origin_offset())
 	RenderingServer.global_shader_parameter_set("world_swell_time", weather_time)
@@ -1525,6 +1532,10 @@ func focus_frame(key: String) -> Dictionary:
 	if e["domain"] == "air":
 		var bounds: AABB = rec["bounds"]
 		frame["length"] = maxf(float(e["length_m"]), bounds.size.z * root.scale.x)
+		if frame.get("live", false) and LightPoints.AIRFRAMES.has(rec.model_id):
+			frame["position"] = root.position
+			frame["airframe"] = LightPoints.AIRFRAMES[rec.model_id]
+			frame["attitude"] = root.basis
 	# A camera on a tiny airframe at deck level otherwise places its eye inside the host's hull.
 	# Use only our aircraft's own already-rendered home/recovery ship; plotted contacts never
 	# acquire this extra context and no hostile home or location is consulted.

@@ -5,8 +5,16 @@ extends TestCase
 func test_baked_points_match_every_ship_and_aircraft() -> void:
 	var parent := Node3D.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(parent)
-	var measured := preload("res://tools/art/bake_light_points.gd").measure_all(parent)
+	var airframes := {}
+	var measured := preload("res://tools/art/bake_light_points.gd").measure_all(parent, airframes)
 	parent.free()
+	var outlines := WorldScene.LightPoints.AIRFRAMES
+	assert_eq(outlines.size(), airframes.size())
+	for id: String in airframes:
+		var outline: Array = outlines.get(id, [])
+		assert_true(outline.size() > 4 and outline.size() == airframes[id].size(), id + " needs its camera outline")
+		for i in mini(outline.size(), airframes[id].size()):
+			assert_true(outline[i].distance_to(airframes[id][i]) < 0.001, "%s framing point %d needs baking" % [id, i])
 	var baked := WorldScene.LightPoints.ANCHORS
 	assert_true(measured.size() > 100)
 	assert_eq(baked.size(), measured.size())
