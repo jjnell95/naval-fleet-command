@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Chart performance, December 2026
+
+- Moving the mouse over a paused fleet now updates the coordinates, depth, route highlights and hover card without redrawing every ship for every movement. The readout follows the cursor even during a box selection or measurement.
+- A ship takes priority over a route handle directly beneath it. Moving the pointer off a row of the air board clears its highlight. Clicks still use current positions.
+
 ## Choosing ships in a group, December 2026
 
 - **Alt-click** a fleet badge or overlapping symbols to choose an individual ship on either layout. The hover card and key guide give the same shortcut. Classic **Ctrl-click** keeps its zoom.

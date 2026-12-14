@@ -299,9 +299,15 @@ var _hit_flash := 0.0
 ## The moving marks, drawn every frame above the plot (see ChartMarks), and where this plot draw
 ## put the pulsing ring of each round inbound on an own ship.
 var _marks: ChartMarks
+var _grid: Control
+var _ring_origin := Vector2.INF
+var _ring_radii := PackedFloat32Array()
+var _coordinates: Control
+var _cursor: Control
 var _threat_ring_points := PackedVector2Array()
 var _marks_shown := false
 var _own_cache: Array[Unit] = []
+var _hover := ChartHover.new()
 var _own_in_draw := false
 var show_range_grid := false
 var _floor: ChartFloor
@@ -341,10 +347,10 @@ func _ready() -> void:
 	_font = UITheme.body_font()
 	mouse_entered.connect(func() -> void:
 		_mouse_inside = true
-		queue_redraw())
+		_refresh_pointer())
 	mouse_exited.connect(func() -> void:
 		_mouse_inside = false
-		queue_redraw())
+		_refresh_pointer())
 	resized.connect(_apply_pending_fit)
 	resized.connect(_labels.clear)
 	selection_changed.connect(func(_units: Array) -> void:
@@ -370,10 +376,26 @@ func _ready() -> void:
 	_coast_layer.map = self
 	add_child(_coast_layer)
 	move_child(_coast_layer, 2)
+	# The grid stays below the coordinate plate. Symbols sit above both
+	# layers, below the cursor card. Only the map handles pointer input.
+	_grid = _add_chart_layer("ChartGrid", true, _draw_grid_layer)
+	_coordinates = _add_chart_layer("Coordinates", true, _draw_coordinates)
+	_cursor = _add_chart_layer("ChartCursor", false, _draw_cursor)
 	_marks = ChartMarks.new()
 	_marks.name = "ChartMarks"
 	_marks.map = self
 	add_child(_marks)
+
+
+func _add_chart_layer(title: String, behind: bool, paint: Callable) -> Control:
+	var layer := Control.new()
+	layer.name = title
+	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.show_behind_parent = behind
+	add_child(layer)
+	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.draw.connect(paint)
+	return layer
 
 
 func zoom_at_center(factor: float) -> void:
@@ -830,6 +852,7 @@ func reset_presentation() -> void:
 	set_move_mode(false)
 	_last_click_ms = -1000000
 	_air_board_rows.clear()
+	_hover.clear()
 	_threats.clear()
 	_threat_candidates.clear()
 	_threat_cache_time = -1.0
@@ -1060,11 +1083,29 @@ func _keyboard_zoom(delta: float) -> void:
 
 # --- Input ------------------------------------------------------------------------------
 
-func _gui_input(event: InputEvent) -> void:
-	var overlay := _drag_mode in [DragMode.BOX, DragMode.ZOOM] or (interaction_mode == InteractionMode.RULER and _drag_mode != DragMode.PAN)
-	if event is InputEventMouseMotion and overlay and _marks != null:
-		# The retained plot already has the fleet. Only the chart tool follows the cursor.
+## Position, depth, hover cards, highlights and drag overlays move at pointer
+## speed. A pan, an active range circle or a plotted preview changes the chart.
+func _pointer_only() -> bool:
+	if range_circle == RangeCircle.ARMED:
+		return false
+	if _drag_mode in [DragMode.BOX, DragMode.ZOOM, DragMode.RULER]:
+		return true
+	return _drag_mode == DragMode.NONE and interaction_mode in [InteractionMode.SELECT, InteractionMode.RULER]
+
+
+func _refresh_pointer() -> void:
+	if _cursor == null or not _pointer_only():
+		queue_redraw()
+		return
+	_coordinates.queue_redraw()
+	_cursor.queue_redraw()
+	if _drag_mode != DragMode.NONE or interaction_mode == InteractionMode.RULER:
 		_marks.queue_redraw()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_refresh_pointer()
 	else:
 		queue_redraw()
 	if event is InputEventMouseButton:
@@ -1100,7 +1141,7 @@ func _chart_accepts_point(point: Vector2) -> bool:
 func _get_tooltip(at: Vector2) -> String:
 	if interaction_mode == InteractionMode.RULER:
 		return ""
-	var handle := station_handle_at(at)
+	var handle := station_handle_at(at, _hover_sample())
 	if not handle.is_empty():
 		return "Drag to resize the area; Escape or right-click cancels." if handle["mode"] == DragMode.RADIUS else "Drag to move this station, keeping assigned units. Escape or right-click cancels."
 	var w := _weapon_at(at)
@@ -1363,8 +1404,9 @@ static func default_contact_verb(t: Track) -> String:
 func hover_cursor_shape(screen_pos: Vector2) -> Control.CursorShape:
 	if interaction_mode != InteractionMode.SELECT:
 		return Control.CURSOR_CROSS
-	var hit := _symbol_at(screen_pos, true)
-	if hit == null and (not station_handle_at(screen_pos).is_empty() or not _editable_leg(screen_pos).is_empty()):
+	var sample := _hover_sample()
+	var hit := _symbol_at(screen_pos, true, sample)
+	if hit == null and (not station_handle_at(screen_pos, sample).is_empty() or not _editable_leg(screen_pos, sample).is_empty()):
 		return Control.CURSOR_DRAG
 	if not _has_controllable_selection():
 		return Control.CURSOR_ARROW
@@ -1508,8 +1550,8 @@ func _end_drag() -> void:
 ## Explicit handles avoid stealing platform or contact selection. A station's label remains
 ## reachable when an aircraft or a contact is sitting directly over its centre. East-edge handles
 ## resize the area.
-func station_handle_at(at: Vector2) -> Dictionary:
-	if interaction_mode != InteractionMode.SELECT or _unit_at(at) != null or _track_at(at) != null:
+func station_handle_at(at: Vector2, sample: ChartHover = null) -> Dictionary:
+	if interaction_mode != InteractionMode.SELECT or _unit_at(at, sample) != null or _track_at(at, sample) != null:
 		return {}
 	if simulation != null and simulation.air_mission_manager != null:
 		for m: AirMission in simulation.air_mission_manager.active_missions(player_faction):
@@ -1521,6 +1563,8 @@ func station_handle_at(at: Vector2) -> Dictionary:
 				return {"mode": DragMode.RADIUS, "mission": m}
 			if centre.distance_to(at) <= 9.0 or Rect2(centre + Vector2(-48, -maxf(radius, 8.0) - 23.0), Vector2(96, 24)).has_point(at):
 				return {"mode": DragMode.STATION, "mission": m}
+	if sample != null:
+		return sample.escort_at(at)
 	var units := _own_units()
 	var packed := FleetOverview.members(FleetOverview.own(units, ppn))
 	for u in units:
@@ -1618,12 +1662,18 @@ func cycle_priority_track(step := 1) -> Track:
 	return next
 
 
-func _unit_at(screen_pos: Vector2) -> Unit:
+## Only passive pointer feedback can reuse the friendly positions on the
+## retained plot. Clicks and releases always query the fleet again.
+func _hover_sample() -> ChartHover:
+	return _hover if _hover.matches(self) else null
+
+
+func _unit_at(screen_pos: Vector2, sample: ChartHover = null) -> Unit:
 	var best: Unit = null
 	var best_d := CLICK_RADIUS_PX
 	var chosen: Unit = selected[0] if selected.size() == 1 else null
 	var chosen_d := INF
-	for u in _own_units():
+	for u: Unit in (sample.near(screen_pos) if sample != null else _own_units()):
 		var d := world_to_screen(SubmarineComms.reported_position(u)).distance_to(screen_pos)
 		if d <= best_d:
 			best = u
@@ -1656,12 +1706,12 @@ func identity_shown(identity: String) -> bool:
 	return show_unknowns
 
 
-func _track_at(screen_pos: Vector2) -> Track:
+func _track_at(screen_pos: Vector2, sample: ChartHover = null) -> Track:
 	var best: Track = null
 	var best_d := CLICK_RADIUS_PX
 	var selected_d := INF
-	for t: Track in _plotted_tracks():
-		if t.confirmed_destroyed or t.status == Track.Status.LOST:
+	for t: Track in (sample.reports if sample != null else _plotted_tracks()):
+		if t.confirmed_destroyed or t.status == Track.Status.LOST or not identity_shown(t.identity):
 			continue
 		var d := world_to_screen(t.position).distance_to(screen_pos)
 		if d <= best_d:
@@ -1676,16 +1726,16 @@ func _track_at(screen_pos: Vector2) -> Track:
 
 ## Plain clicks offer comparably close symbols. Alt-click offers everything under
 ## the pointer, using the same reported positions and chart filters in either case.
-func _symbols_at_click(screen_pos: Vector2, full_radius := false) -> Array:
+func _symbols_at_click(screen_pos: Vector2, full_radius := false, sample: ChartHover = null) -> Array:
 	var distances := {}
 	var nearest := CLICK_RADIUS_PX
-	for u: Unit in _own_units():
+	for u: Unit in (sample.near(screen_pos) if sample != null else _own_units()):
 		var d := world_to_screen(SubmarineComms.reported_position(u)).distance_to(screen_pos)
 		if d <= CLICK_RADIUS_PX:
 			distances[u] = d
 			nearest = minf(nearest, d)
-	for t: Track in _plotted_tracks():
-		if t.confirmed_destroyed or t.status == Track.Status.LOST:
+	for t: Track in (sample.reports if sample != null else _plotted_tracks()):
+		if t.confirmed_destroyed or t.status == Track.Status.LOST or not identity_shown(t.identity):
 			continue
 		var d := world_to_screen(t.position).distance_to(screen_pos)
 		if d <= CLICK_RADIUS_PX:
@@ -1713,8 +1763,8 @@ func choose_plotted_symbol(symbol: RefCounted, additive: bool) -> void:
 
 ## Choose by screen distance so clicking the centre of a contact still works in a tight
 ## formation. Keep an inspected contact in a tied stack. Otherwise an own unit wins ties.
-func _symbol_at(screen_pos: Vector2, include_inbound := false) -> RefCounted:
-	var closest: RefCounted = _track_at(screen_pos)
+func _symbol_at(screen_pos: Vector2, include_inbound := false, sample: ChartHover = null) -> RefCounted:
+	var closest: RefCounted = _track_at(screen_pos, sample)
 	var distance := INF
 	if closest is Track:
 		distance = world_to_screen((closest as Track).position).distance_squared_to(screen_pos)
@@ -1725,7 +1775,7 @@ func _symbol_at(screen_pos: Vector2, include_inbound := false) -> RefCounted:
 			if d <= distance:
 				closest = inbound
 				distance = d
-	var unit := _unit_at(screen_pos)
+	var unit := _unit_at(screen_pos, sample)
 	if unit != null:
 		var unit_distance := world_to_screen(SubmarineComms.reported_position(unit)).distance_squared_to(screen_pos)
 		if unit_distance <= distance:
@@ -1743,12 +1793,12 @@ static func patrol_approach_size(u: Unit) -> int:
 
 ## The nearest own waypoint marker to the cursor, if any is close enough to act on. Shared by the
 ## right-click handler (delete that leg) and the hover card (hint that it is clickable).
-func _waypoint_at(screen_pos: Vector2) -> Dictionary:
+func _waypoint_at(screen_pos: Vector2, sample: ChartHover = null) -> Dictionary:
 	var best := {}
 	if not show_routes:
 		return best
 	var best_d := WAYPOINT_HIT_PX
-	for u in _own_units():
+	for u: Unit in (sample.routes if sample != null else _own_units()):
 		if not SubmarineComms.connected(u) or not u.has_route():
 			continue
 		for i in range(patrol_approach_size(u), u.waypoints.size()):
@@ -1837,15 +1887,15 @@ func _insert_at(at: Vector2) -> Dictionary:
 		var gap := at.distance_to(handles[index])
 		if gap <= distance:
 			distance = gap
-			best = {"unit": selected[0], "index": index, "insert": true}
+			best = {"unit": selected[0], "index": index, "insert": true, "center": handles[index]}
 	return best
 
 
-func _editable_leg(at: Vector2) -> Dictionary:
-	var leg := _waypoint_at(at)
+func _editable_leg(at: Vector2, sample: ChartHover = null) -> Dictionary:
+	var leg := _waypoint_at(at, sample)
 	if leg.is_empty():
 		leg = _insert_at(at)
-	if leg.is_empty() or _symbol_at(at, true) != null:
+	if leg.is_empty() or _symbol_at(at, true, sample) != null:
 		return {}
 	return leg if CourseEdit.editable(leg["unit"]) else {}
 
@@ -1928,15 +1978,15 @@ func _finish_leg_drag(at: Vector2) -> void:
 
 ## A badge is a shortcut for selecting one compact group. A contact in
 ## the same patch of chart must stay accessible through the symbol chooser.
-func _group_at(screen_pos: Vector2) -> Array:
+func _group_at(screen_pos: Vector2, sample: ChartHover = null) -> Array:
 	if unit_manager == null or not FleetOverview.active(unit_manager.units.size(), ppn):
 		return []
-	var groups := FleetOverview.own(_own_units(), ppn)
+	var groups := sample.groups if sample != null else FleetOverview.own(_own_units(), ppn)
 	var found: Array = []
 	for guide: Unit in groups:
 		var point := world_to_screen(SubmarineComms.reported_position(guide))
 		if FleetOverview.badge_rect(point).has_point(screen_pos):
-			if not found.is_empty() or _track_at(screen_pos) != null:
+			if not found.is_empty() or _track_at(screen_pos, sample) != null:
 				return []
 			found = groups[guide]
 	return found
@@ -2041,7 +2091,7 @@ func select_track(t: Track, inspect := true) -> void:
 func hovered_track() -> Track:
 	if not _mouse_inside or _drag_mode != DragMode.NONE or menu_open or interaction_mode != InteractionMode.SELECT:
 		return null
-	return _symbol_at(_mouse) as Track
+	return _symbol_at(_mouse, false, _hover_sample()) as Track
 
 
 ## Which contact the player is inspecting, independently of the retained command selection.
@@ -2145,10 +2195,14 @@ func _draw() -> void:
 	var t1 := Time.get_ticks_usec()
 	_draw_ocean()
 	_draw_land()
-	if show_graticule:
-		_draw_grid()
+	_ring_origin = Vector2.INF
+	_ring_radii.clear()
 	if show_range_grid:
-		_draw_range_rings()
+		_prepare_range_rings()
+	if _grid != null:
+		_grid.visible = show_graticule or _ring_origin.is_finite()
+		if _grid.visible:
+			_grid.queue_redraw()
 	var t2 := Time.get_ticks_usec()
 	_draw_instruments()
 	_draw_annotations()
@@ -2170,6 +2224,7 @@ func _draw() -> void:
 		_draw_sonobuoys()
 		_draw_relative_motion()
 		var plot_start := Time.get_ticks_usec()
+		_hover.begin(self)
 		_draw_tracks()
 		var tracks_end := Time.get_ticks_usec()
 		_draw_units()
@@ -2189,11 +2244,9 @@ func _draw() -> void:
 	if not overlay_covered:
 		_draw_key()
 		_draw_air_board()
-		# Routes, track names and layer captions must not overprint the steering card.
-		if not _preview_lines.is_empty():
-			_draw_card(_preview_lines, _preview_color)
-		else:
-			_draw_hover_card()
+	if _cursor != null:
+		_coordinates.queue_redraw()
+		_cursor.queue_redraw()
 	_awaiting_symbol_art = MapSymbols.deferred_graphics_frame == Engine.get_process_frames()
 	if _marks != null:
 		_marks.queue_redraw()  # its rings and flashes sit on what this draw placed
@@ -2701,50 +2754,65 @@ func _draw_grid() -> void:
 		var x := floorf(tl.x / minor) * minor
 		while x <= br.x:
 			var sx := world_to_screen(Vector2(x, 0.0)).x
-			draw_line(Vector2(sx, 0.0), Vector2(sx, size.y), COL_GRID_MINOR, 1.0)
+			_grid.draw_line(Vector2(sx, 0.0), Vector2(sx, size.y), COL_GRID_MINOR, 1.0)
 			x += minor
 		var y := floorf(br.y / minor) * minor
 		while y <= tl.y:
 			var sy := world_to_screen(Vector2(0.0, y)).y
 			if sy > 0.0:
-				draw_line(Vector2(0.0, sy), Vector2(size.x, sy), COL_GRID_MINOR, 1.0)
+				_grid.draw_line(Vector2(0.0, sy), Vector2(size.x, sy), COL_GRID_MINOR, 1.0)
 			y += minor
 	var x := floorf(tl.x / step) * step
 	while x <= br.x:
 		var sx := world_to_screen(Vector2(x, 0.0)).x
-		draw_line(Vector2(sx, 0.0), Vector2(sx, size.y), COL_GRID, 1.0)
+		_grid.draw_line(Vector2(sx, 0.0), Vector2(sx, size.y), COL_GRID, 1.0)
 		var label := _chart_axis(x, "E", "W")
-		draw_string(_font, Vector2(sx + 4.0, 14.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_GRID_TEXT)
+		_grid.draw_string(_font, Vector2(sx + 4.0, 14.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_GRID_TEXT)
 		x += step
 	var y := floorf(br.y / step) * step
 	while y <= tl.y:
 		var sy := world_to_screen(Vector2(0.0, y)).y
 		if sy > 20.0:
-			draw_line(Vector2(0.0, sy), Vector2(size.x, sy), COL_GRID, 1.0)
-			draw_string(_font, Vector2(5.0, sy - 4.0), _chart_axis(y, "N", "S"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_GRID_TEXT)
+			_grid.draw_line(Vector2(0.0, sy), Vector2(size.x, sy), COL_GRID, 1.0)
+			_grid.draw_string(_font, Vector2(5.0, sy - 4.0), _chart_axis(y, "N", "S"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_GRID_TEXT)
 		y += step
 
 
 ## Own-ship-centred range rings and bearing spokes, the way a console keeps the picture
 ## relative to the ship it is aboard.
-func _draw_range_rings() -> void:
+func _prepare_range_rings() -> void:
 	var ref := reference_unit()
 	if ref == null:
 		return
 	var c := world_to_screen(SubmarineComms.reported_position(ref))
+	_ring_origin = c
 	var step := _nice_step(140.0)
 	var max_r := maxf(size.x, size.y) * 1.2
 	var i := 1
 	while step * i * ppn < max_r and i <= 12:
 		var r := step * i * ppn
-		draw_arc(c, r, 0.0, TAU, 160, COL_RINGS, 1.0, true)
+		_ring_radii.append(r)
 		var lp := c + Vector2(sin(deg_to_rad(45.0)), -cos(deg_to_rad(45.0))) * r
 		if Rect2(Vector2.ZERO, size).has_point(lp):
 			_queue_caption(lp + Vector2(3, -3), "%d m" % int(roundf(step * i * 1852.0)) if step < 0.5 else Geo.format_nm(step * i), 9, Color(COL_GRID_TEXT, 0.7))
 		i += 1
-	for deg in range(0, 360, 90):
-		var d := Vector2(sin(deg_to_rad(deg)), -cos(deg_to_rad(deg)))
-		draw_line(c + d * 24.0, c + d * max_r, Color(COL_RINGS, 0.055), 1.0, true)
+
+
+## Ring captions join the other chart labels during the plot. The grid and
+## rings themselves only redraw with the plot, never on pointer motion.
+func _draw_grid_layer() -> void:
+	var t0 := Time.get_ticks_usec()
+	if show_graticule:
+		_draw_grid()
+	if _ring_origin.is_finite():
+		for radius in _ring_radii:
+			_grid.draw_arc(_ring_origin, radius, 0.0, TAU, 160, COL_RINGS, 1.0, true)
+		var limit := maxf(size.x, size.y) * 1.2
+		for axis: Vector2 in [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]:
+			_grid.draw_line(_ring_origin + axis * 24.0, _ring_origin + axis * limit, Color(COL_RINGS, 0.055), 1.0, true)
+	var elapsed := Time.get_ticks_usec() - t0
+	Debug.time_add("chart", elapsed)
+	Debug.time_add("chart/coast", elapsed)
 
 
 func _draw_graticule() -> void:
@@ -2769,15 +2837,15 @@ func _draw_graticule() -> void:
 	while lat <= tl.x:
 		var y := world_to_screen(Vector2(0, (lat - lat0)*60)).y
 		if y > 22 and y < size.y - 85:
-			draw_line(Vector2(0, y), Vector2(size.x, y), COL_GRID, 1)
-			draw_string(_font, Vector2(7, y-5), Geo.format_latlon(lat), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_GRID_TEXT)
+			_grid.draw_line(Vector2(0, y), Vector2(size.x, y), COL_GRID, 1)
+			_grid.draw_string(_font, Vector2(7, y-5), Geo.format_latlon(lat), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_GRID_TEXT)
 		lat += lat_step
 	var lon := ceilf(tl.y / lon_step) * lon_step
 	while lon <= br.y:
 		var x := world_to_screen(Vector2((lon-lon0)*60*coslat, 0)).x
-		draw_line(Vector2(x, 0.0), Vector2(x, size.y), COL_GRID, 1)
+		_grid.draw_line(Vector2(x, 0.0), Vector2(x, size.y), COL_GRID, 1)
 		if x > 90 and x < size.x-100:
-			draw_string(_font, Vector2(x+4, 15), Geo.format_latlon(lon, false), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_GRID_TEXT)
+			_grid.draw_string(_font, Vector2(x+4, 15), Geo.format_latlon(lon, false), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, COL_GRID_TEXT)
 		lon += lon_step
 
 
@@ -3219,6 +3287,7 @@ func _draw_tracks() -> void:
 	var ref := reference_unit()
 	var view := Rect2(Vector2.ZERO, size).grow(64.0)
 	for t: Track in _plotted_tracks():
+		_hover.reports.append(t)
 		var sp := world_to_screen(t.position)
 		var col := track_color(t)
 		if t.status == Track.Status.STALE:
@@ -3546,11 +3615,13 @@ func _draw_units() -> void:
 	var view := Rect2(Vector2.ZERO, size).grow(64.0)
 	var units := _own_units()
 	var groups := FleetOverview.own(units, ppn)
+	_hover.groups = groups
 	var members := FleetOverview.members(groups)
 	if _drag_mode == DragMode.BOX:
 		_box_preview.capture(self, units, groups, members)
 	for u in units:
 		var sp := world_to_screen(SubmarineComms.reported_position(u))
+		_hover.add(u, sp)
 		if show_trails and _trails.has(u) and (not members.has(u) or groups.has(u)):
 			var arr: PackedVector2Array = _trails[u]
 			for i in arr.size():
@@ -3562,6 +3633,7 @@ func _draw_units() -> void:
 		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive and not members.has(u):
 			var preview := u == _drag_escort and _drag_moved
 			var station := _mouse if preview else world_to_screen(escort_station_point(u))
+			_hover.stations[u] = station
 			_draw_chart_dashes(sp, station, Color(COL_ROUTE, 0.3), 1.0, 3.0)
 			draw_rect(Rect2(station - Vector2(4, 4), Vector2(8, 8)), COL_SELECT if preview else Color(COL_ROUTE, 0.7), false, 1.0)
 			if preview:
@@ -3604,6 +3676,7 @@ func _draw_units() -> void:
 func _draw_route(u: Unit, sp: Vector2) -> void:
 	if not SubmarineComms.connected(u) or u.waypoints.is_empty():
 		return
+	_hover.routes.append(u)
 	var prev := sp
 	var first := world_to_screen(u.waypoints[0])
 	if first.distance_to(sp) > MapSymbols.RADIUS:
@@ -3635,8 +3708,7 @@ func _draw_route(u: Unit, sp: Vector2) -> void:
 			draw_line(prev, wsp, COL_ROUTE, 1.0, true)
 		var moving := editing and not inserting and leg - 1 == edited
 		if leg > approach and not moving:
-			var hovered := _mouse_inside and _drag_mode == DragMode.NONE and wsp.distance_to(_mouse) <= WAYPOINT_HIT_PX
-			_draw_plus(wsp, 5.0 if hovered else 3.5, COL_ROUTE, 2.0 if hovered else 1.0)
+			_draw_plus(wsp, 3.5, COL_ROUTE)
 		if leg > approach and not moving and selected.size() == 1 and selected[0] == u and u.has_route() and (inserting or u.waypoints.size() > 1) and wsp.distance_to(prev) > 38.0:
 			var waypoint_name := "W%d" % (leg - approach + int(inserting and leg - 1 >= edited))
 			_queue_caption(wsp + Vector2(7.0, -7.0), waypoint_name, 11, COL_ROUTE, false, Vector2.INF, _corner_alts(waypoint_name, 11, 7.0))
@@ -3649,12 +3721,15 @@ func _draw_route(u: Unit, sp: Vector2) -> void:
 		_queue_patrol_caption(u, corner)
 	if selected.size() == 1 and selected[0] == u and _drag_mode == DragMode.NONE and not overlay_covered:
 		for at: Vector2 in _insertion_handles(u).values():
-			var hover := _mouse_inside and at.distance_to(_mouse) <= CourseEdit.HANDLE_RADIUS
-			var box := Rect2(at.round() - Vector2(6, 6), Vector2(13, 13))
-			var ink := COL_SELECT if hover else COL_FRIENDLY
-			draw_rect(box, Color("102338"))
-			draw_rect(box, ink, false, 1.0)
-			_draw_plus(at, 3.5, ink, 2.0 if hover else 1.0)
+			_draw_insert_handle(self, at, false)
+
+
+func _draw_insert_handle(on: CanvasItem, at: Vector2, hover: bool) -> void:
+	var box := Rect2(at.round() - Vector2(6, 6), Vector2(13, 13))
+	var ink := COL_SELECT if hover else COL_FRIENDLY
+	on.draw_rect(box, Color("102338"))
+	on.draw_rect(box, ink, false, 1.0)
+	_draw_plus(at, 3.5, ink, 2.0 if hover else 1.0, false, on)
 
 
 ## The name a patrol circuit carries on the chart, or "" for an airframe flying its own side's air
@@ -3682,14 +3757,15 @@ func _draw_dot(at: Vector2, col: Color) -> void:
 
 
 ## A small + mark: waypoints and place names.
-func _draw_plus(c: Vector2, arm: float, col: Color, width := 1.0, shadow := false) -> void:
+func _draw_plus(c: Vector2, arm: float, col: Color, width := 1.0, shadow := false, canvas: CanvasItem = null) -> void:
+	var on: CanvasItem = canvas if canvas != null else self
 	var p := c.round() + Vector2(0.5, 0.5)
 	if shadow:
 		var s := Color(COL_READOUT_SHADOW, COL_READOUT_SHADOW.a * col.a)
-		draw_line(p + Vector2(1.0 - arm, 1.0), p + Vector2(1.0 + arm, 1.0), s, width)
-		draw_line(p + Vector2(1.0, 1.0 - arm), p + Vector2(1.0, 1.0 + arm), s, width)
-	draw_line(p + Vector2(-arm, 0.0), p + Vector2(arm, 0.0), col, width)
-	draw_line(p + Vector2(0.0, -arm), p + Vector2(0.0, arm), col, width)
+		on.draw_line(p + Vector2(1.0 - arm, 1.0), p + Vector2(1.0 + arm, 1.0), s, width)
+		on.draw_line(p + Vector2(1.0, 1.0 - arm), p + Vector2(1.0, 1.0 + arm), s, width)
+	on.draw_line(p + Vector2(-arm, 0.0), p + Vector2(arm, 0.0), col, width)
+	on.draw_line(p + Vector2(0.0, -arm), p + Vector2(0.0, arm), col, width)
 
 
 ## Fire and flooding aboard: a short orange and a short red tick left of the symbol. The rest of
@@ -4000,36 +4076,41 @@ func _draw_instruments() -> void:
 		ChartInstruments.rails(self, size, world_to_screen(Vector2.ZERO), nm * ppn)
 	if _show_stamp():
 		ChartInstruments.stamp(self, _readout_font(), simulation.scenario)
-	if not show_scale and not show_latlon:
+	if not full or (not show_scale and not show_latlon):
 		return
-	var w := _readout_point()
-	var position_text := _position_text(w) if show_latlon else ""
-	var depth := _depth_readout(w) if show_latlon else ""
-	var scale_text := ChartReadout.format_nmi(nm) if show_scale else ""
-	var width := 0.0
-	for line: String in [position_text, depth, scale_text]:
-		if line != "":
-			width = maxf(width, _text_width(line, READOUT_FONT_SIZE))
-	var px := roundf(nm * ppn)
+	# Reserve a stable label obstacle, including the depth line over land.
+	var width := 172.0 if show_latlon else 80.0
+	if show_scale:
+		width = maxf(width, roundf(nm * ppn))
+	if show_latlon and not _geo_map().has("anchor_lat"):
+		var extent := center_nm.abs() + size * 0.5 / ppn
+		width = maxf(width, _text_width(ChartReadout.format_offset(Vector2(-extent.x, extent.y)), READOUT_FONT_SIZE))
+	var height := (32.0 if show_latlon else 0.0) + (28.0 if show_scale else 0.0)
+	_instrument_box = Rect2(14.0, size.y - 24.0 - height, ceilf(width) + 20.0, height + 10.0)
+
+
+func _draw_coordinates() -> void:
+	if overlay_covered or size.x < 16.0 or size.y < 16.0 or (not show_scale and not show_latlon):
+		return
+	var t0 := Time.get_ticks_usec()
+	var full := _instrument_box.has_area()
 	var x := 24.0 if full else READOUT_MARGIN
 	var baseline := size.y - (24.0 if full else READOUT_MARGIN + 2.0)
 	if full:
-		# Reserve the depth line when crossing a coast so captions don't jump.
-		if show_scale:
-			width = maxf(width, px)
-		var height := (32.0 if show_latlon else 0.0) + (28.0 if show_scale else 0.0)
-		width = maxf(width, 172.0 if show_latlon else 80.0)
-		_instrument_box = Rect2(14.0, size.y - 24.0 - height, ceilf(width) + 20.0, height + 10.0)
-		ChartInstruments.plate(self, _instrument_box)
+		ChartInstruments.plate(_coordinates, _instrument_box)
 	if show_scale:
-		_shadow_text(Vector2(x, baseline), scale_text, READOUT_FONT_SIZE, ChartInstruments.INK)
-		ChartInstruments.scale_bar(self, Vector2(x, baseline - 20), px)
+		var nm := ChartReadout.scale_step_nm(ppn)
+		_shadow_text(Vector2(x, baseline), ChartReadout.format_nmi(nm), READOUT_FONT_SIZE, ChartInstruments.INK, HORIZONTAL_ALIGNMENT_LEFT, -1, _coordinates)
+		ChartInstruments.scale_bar(_coordinates, Vector2(x, baseline - 20), roundf(nm * ppn))
 		baseline -= 28.0
-	if depth != "":
-		_shadow_text(Vector2(x, baseline), depth, READOUT_FONT_SIZE, ChartInstruments.STEP_INK)
-		baseline -= READOUT_LINE_H
 	if show_latlon:
-		_shadow_text(Vector2(x, baseline), position_text, READOUT_FONT_SIZE)
+		var w := _readout_point()
+		var depth := _depth_readout(w)
+		if depth != "":
+			_shadow_text(Vector2(x, baseline), depth, READOUT_FONT_SIZE, ChartInstruments.STEP_INK, HORIZONTAL_ALIGNMENT_LEFT, -1, _coordinates)
+			baseline -= READOUT_LINE_H
+		_shadow_text(Vector2(x, baseline), _position_text(w), READOUT_FONT_SIZE, COL_READOUT, HORIZONTAL_ALIGNMENT_LEFT, -1, _coordinates)
+	Debug.time_add("chart/cursor", Time.get_ticks_usec() - t0)
 
 
 ## A world point as the readout gives it: latitude and longitude where the chart has an anchor.
@@ -4196,8 +4277,6 @@ func _draw_air_board() -> void:
 		var l: Dictionary = lines[i]
 		var ly := y + 20.0 + line_h * i
 		var row := Rect2(x, ly, width, line_h)
-		if row.has_point(_mouse):
-			draw_rect(row, Color(COL_FRIENDLY, 0.15))
 		_shadow_text(Vector2(x + 8.0, ly + 11.0), str(l["text"]), fs, Color(1.0, 0.75, 0.3) if bool(l["warn"]) else COL_FRIENDLY, HORIZONTAL_ALIGNMENT_LEFT, width - 12.0)
 		_air_board_rows.append({"rect": row, "units": l["units"]})
 
@@ -4273,37 +4352,54 @@ func _symbol_key_rect() -> Rect2:
 
 
 ## Show the plotted symbol or editable leg under the pointer without changing the hook.
-func _draw_hover_card() -> void:
-	if not _mouse_inside or _drag_mode != DragMode.NONE or menu_open or interaction_mode != InteractionMode.SELECT:
+func _draw_cursor() -> void:
+	if overlay_covered:
 		return
+	var t0 := Time.get_ticks_usec()
+	if not _preview_lines.is_empty():
+		_draw_card(_preview_lines, _preview_color)
+	elif _mouse_inside and _drag_mode == DragMode.NONE and not menu_open and interaction_mode == InteractionMode.SELECT:
+		_draw_hover_card()
+	Debug.time_add("chart/cursor", Time.get_ticks_usec() - t0)
+
+
+func _draw_hover_card() -> void:
 	for row in _air_board_rows:
 		if (row["rect"] as Rect2).has_point(_mouse):
+			_cursor.draw_rect(row["rect"], Color(COL_FRIENDLY, 0.15))
 			return
-	var group := _group_at(_mouse)
+	var sample := _hover_sample()
+	var group := _group_at(_mouse, sample)
 	if not group.is_empty():
 		_draw_card(PackedStringArray(["%s  ·  %d ships" % [group[0].callsign, group.size()],
 			"Click to select group · Double-click to zoom", "Alt-click to choose an individual ship"]), COL_FRIENDLY)
 		return
-	var symbol := _symbol_at(_mouse)
+	var symbol := _symbol_at(_mouse, false, sample)
 	if symbol is Unit:
 		var own := own_hover_lines(symbol, SimClock.sim_time)
 		_append_stack_hint(own)
 		_draw_card(own)
 		return
 	var t := symbol as Track
-	var wp := _waypoint_at(_mouse)
-	if t == null and wp.is_empty() and not _insert_at(_mouse).is_empty() and station_handle_at(_mouse).is_empty():
-		_draw_card(PackedStringArray([selected[0].callsign, "Drag + or click to insert a turn  ·  Esc cancels"]), COL_FRIENDLY)
-		return
-	if t == null and not wp.is_empty() and station_handle_at(_mouse).is_empty():
+	var wp := _waypoint_at(_mouse, sample)
+	# A turn handle under a ship must not cover the ship or invite a
+	# drag which would actually select it. Highlight only the winning hit.
+	if t == null and wp.is_empty():
+		var insert := _insert_at(_mouse)
+		if not insert.is_empty() and station_handle_at(_mouse, sample).is_empty() and not _editable_leg(_mouse, sample).is_empty():
+			_draw_insert_handle(_cursor, insert["center"], true)
+			_draw_card(PackedStringArray([selected[0].callsign, "Drag + or click to insert a turn  ·  Esc cancels"]), COL_FRIENDLY)
+			return
+	if t == null and not wp.is_empty() and station_handle_at(_mouse, sample).is_empty():
 		var wu: Unit = wp["unit"]
 		var index := int(wp["index"])
+		_draw_plus(world_to_screen(wu.waypoints[index]), 5.0, COL_ROUTE, 2.0, false, _cursor)
 		var details := PackedStringArray([wu.callsign])
 		var course := PackedVector2Array()
 		if index > 0 and index == patrol_approach_size(wu):
 			course = PackedVector2Array(wu.waypoints.slice(0, index + 1))
 		details.append_array(_passage_lines(wu, index, wu.waypoints[index], course, true, true))
-		details.append("Right-click for leg options" if _editable_leg(_mouse).is_empty() else "Drag to move  ·  Right-click for leg options")
+		details.append("Right-click for leg options" if _editable_leg(_mouse, sample).is_empty() else "Drag to move  ·  Right-click for leg options")
 		_draw_card(details, COL_FRIENDLY)
 		return
 	var lines := PackedStringArray()
@@ -4344,7 +4440,7 @@ func track_hover_lines(t: Track) -> PackedStringArray:
 
 
 func _append_stack_hint(lines: PackedStringArray) -> void:
-	var count := _symbols_at_click(_mouse, true).size()
+	var count := _symbols_at_click(_mouse, true, _hover_sample()).size()
 	if count > 1:
 		lines.append("%d symbols here  ·  Alt-click to choose" % count)
 
@@ -4381,7 +4477,7 @@ func _draw_card(lines: PackedStringArray, accent := COL_READOUT) -> void:
 	if not _turn_ends.is_empty():
 		card = CourseEdit.card_rect(_mouse, card.size, Vector2(size.x, bottom), _turn_ends)
 		pos = card.position + Vector2(6, 4)
-	draw_rect(card, Color(0.04, 0.07, 0.16, 0.96))
-	draw_rect(card, UITheme.COL_BORDER_LIGHT, false, 1.0)
+	_cursor.draw_rect(card, Color(0.04, 0.07, 0.16, 0.96))
+	_cursor.draw_rect(card, UITheme.COL_BORDER_LIGHT, false, 1.0)
 	for i in lines.size():
-		_shadow_text(pos + Vector2(0.0, 12.0 + i * 15.0), lines[i], 12, accent if i == 0 else COL_READOUT, HORIZONTAL_ALIGNMENT_LEFT, width)
+		_shadow_text(pos + Vector2(0.0, 12.0 + i * 15.0), lines[i], 12, accent if i == 0 else COL_READOUT, HORIZONTAL_ALIGNMENT_LEFT, width, _cursor)
