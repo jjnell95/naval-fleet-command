@@ -28,7 +28,7 @@ const COMMANDS := [
 		["Shift+W", "Patrol area: click two opposite corners"],
 		["S", "Return to station after a task or refuelling"],
 		["N / Shift+N", "Next / previous priority contact"],
-		[".", "Hook the next own platform"],
+		[". / ,", "Next / previous own platform"],
 		["B", "Range circle from the hooked platform"],
 		["Tab", "NTDS or graphic symbols"],
 		["Shift+V / K / I", "Velocity leaders / track numbers / tags"],

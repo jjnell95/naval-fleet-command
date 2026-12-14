@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Full-screen observer, December 2026
+
+- Step through friendly platforms with **Prev** and **Next** or the comma and period keys. Classic **Tab** also advances in full-screen 3D. **Find** opens the task group search.
+- The observer now shows the clock, unread messages, time scale and pause control. Click the clock to read messages. **Esc** dismisses an open board first and a second press returns to the chart.
+- A dark plate keeps subject names legible against bright skies. Long captions fit inside the observer at every split. The chart guide clears as soon as the view changes.
+
 ## Chart gestures, December 2026
 
 - Drag a box to see how many friendly platforms it will select. At overview scale the count and selection include every ship in each group badge. Shift keeps your current lead and adds new members once.

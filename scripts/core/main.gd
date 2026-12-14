@@ -212,6 +212,8 @@ func _ready() -> void:
 	_world_view.platform_menu_requested.connect(_on_display_menu)
 	_world_view.contact_menu_requested.connect(_on_world_contact_menu)
 	_view_frame.add_child(_world_view)
+	_world_view.watch.display = data_display
+	_world_view.watch.action_requested.connect(_run_palette_action)
 	map.context_menu_requested.connect(_on_map_context)
 	contact_panel.track_manager = simulation.track_manager
 	contact_panel.player_faction = simulation.player_faction
@@ -497,8 +499,7 @@ func _process(delta: float) -> void:
 	var threats := _commander_inbound()
 	var gunfire := not threats.is_empty() and threats.all(func(e: Dictionary) -> bool: return (e["weapon"] as Weapon).threat_class() == "shell")
 	_command_guide.refresh(simulation.unit_manager, options, not threats.is_empty(), map.selected_track, not threats.is_empty() and (threats[0]["weapon"] as Weapon).spec.is_torpedo(), simulation.mission_manager, gunfire)
-	_command_guide.visible = _command_taken and _command_guide.enabled and not _has_visible_modal() and not status_boards.visible and map.get_parent() == _upper and not _world_full
-	_command_guide.position = map.global_position - global_position + Vector2(14, 14)
+	_sync_command_guide()
 	if threats.is_empty():
 		radio.set_alert("")
 	else:
@@ -1038,6 +1039,15 @@ func _battle_assessment() -> Dictionary:
 ## under them. A chart in the bottom pane (G) is not covered.
 func _sync_overlay() -> void:
 	map.overlay_covered = status_boards.visible and map.get_parent() == _upper
+	_sync_command_guide()
+
+
+## A pane change may happen between two half-second objective updates.
+func _sync_command_guide() -> void:
+	if _command_guide == null:
+		return
+	_command_guide.visible = _command_taken and _command_guide.enabled and not _has_visible_modal() and not status_boards.visible and map.get_parent() == _upper and not _world_full
+	_command_guide.position = map.global_position - global_position + Vector2(14, 14)
 
 
 func _swap_views() -> void:
@@ -1884,7 +1894,8 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "open_engagement", "label": "Engagement board", "description": "Weapon, salvo, range and time of flight for the hooked contact.", "shortcut": "", "enabled": controllable and has_target, "state": map.selected_track.id if has_target else "no target", "reason": "Hook a shooter and a contact first."},
 		{"id": "next_contact", "label": "Next priority contact", "description": "Cycle forward through plotted contacts in the Track File’s domain filter.", "shortcut": "N", "enabled": contacts > 0, "state": "%d plotted" % contacts, "reason": "No plotted contacts match the current filters."},
 		{"id": "previous_contact", "label": "Previous priority contact", "description": "Cycle backward through plotted contacts in the Track File’s domain filter.", "shortcut": "Shift+N", "enabled": contacts > 0, "state": "%d plotted" % contacts, "reason": "No plotted contacts match the current filters."},
-		{"id": "next_platform", "label": "Next own platform", "description": "Hook the next platform of the task group.", "shortcut": "Tab" if classic_keys else ".", "enabled": true},
+		{"id": "previous_platform", "label": "Previous own platform", "description": "Hook the previous friendly platform on the chart.", "shortcut": ",", "enabled": true},
+		{"id": "next_platform", "label": "Next own platform", "description": "Hook the next friendly platform on the chart.", "shortcut": "Tab" if classic_keys else ".", "enabled": true},
 		{"id": "focus_selection", "label": "Centre on selection and target", "description": "Center one item or fit the complete shooter-target problem.", "shortcut": "C", "enabled": not map.selected.is_empty() or has_target, "reason": "Hook a platform or contact first."},
 		{"id": "follow_selection", "label": "Follow selection or target", "description": "Keep the hooked contact or single hooked platform centered.", "shortcut": "F", "enabled": map.can_follow_selection(), "state": "on" if map.follow_selection else "off", "reason": "Hook one platform or a contact first."},
 		{"id": "fit_fleet", "label": "Fit friendly force", "description": "Frame the force's ships and boats with sea room round them.", "shortcut": "Home", "enabled": true},
@@ -2006,6 +2017,8 @@ func _run_palette_action(id: String) -> void:
 				"chart_menu":
 					items = CommandBar.chart_items(map, _chart_full)
 				"time_menu":
+					if _world_full:
+						button = _world_view.watch.buttons.time_menu
 					items = CommandBar.time_items()
 				"options_menu":
 					items = CdsMenus.options_items(_cds_state())
@@ -2090,8 +2103,8 @@ func _run_palette_action(id: String) -> void:
 			_cycle_priority_track(1)
 		"previous_contact":
 			_cycle_priority_track(-1)
-		"next_platform":
-			_hook_next_platform()
+		"previous_platform", "next_platform":
+			_cycle_platform(-1 if id == "previous_platform" else 1)
 		"follow_selection":
 			map.set_follow_selection(not map.follow_selection)
 		"focus_selection", "fit_fleet", "fit_theatre", "chart_zoom_in", "chart_zoom_out", "previous_chart_view", "next_chart_view":
@@ -2209,12 +2222,14 @@ func _input(event: InputEvent) -> void:
 			_hook_speaker()
 		else:
 			_toggle_pause()
-	elif map.is_visible_in_tree() and not map.menu_open and (focus == null or focus == map) and not (k.ctrl_pressed or k.meta_pressed or k.alt_pressed or k.shift_pressed):
-		# Only from the chart: on the status boards Tab still walks the controls.
-		if classic_keys:
-			_hook_next_platform()
-		else:
+	elif not map.menu_open and not status_boards.visible and (focus == null or focus == map) and not (k.ctrl_pressed or k.meta_pressed or k.alt_pressed or k.shift_pressed):
+		# Classic Tab follows the observer too. A status board still owns its focus order.
+		if classic_keys and (_world_full or map.is_visible_in_tree()):
+			_cycle_platform(1)
+		elif not classic_keys and map.is_visible_in_tree():
 			map.cycle_symbol_mode()
+		else:
+			return
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -2426,8 +2441,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_show_menu()
 		KEY_B:
 			map.toggle_range_circle()
-		KEY_PERIOD:
-			_hook_next_platform()
+		KEY_COMMA, KEY_PERIOD:
+			_cycle_platform(-1 if k.keycode == KEY_COMMA else 1)
 		KEY_INSERT:
 			_run_palette_action("chart_mark")
 		KEY_F3:
@@ -2437,10 +2452,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			_toggle_pause()
 		KEY_ESCAPE:
-			if _world_full:
-				_toggle_world_full()
-			elif status_boards.visible:
+			if status_boards.visible:
 				status_boards.close_boards()
+			elif _world_full:
+				_toggle_world_full()
 			elif not map.cancel_interaction_mode():
 				if _chart_full:
 					_toggle_chart_full()
@@ -2724,14 +2739,15 @@ func apply_engagement_options(d: Dictionary, announce := true) -> bool:
 	return _options_from_engagement
 
 
-## Hooks the next platform of the task group, in roster order ("." in the old games).
-func _hook_next_platform() -> void:
+## Step through the task group in roster order, wrapping at either end.
+func _cycle_platform(step: int) -> void:
 	var own: Array = map._own_units()
 	if own.is_empty():
 		return
 	var at := own.find(map.selected[0]) if map.selected.size() == 1 else -1
-	var next: Unit = own[(at + 1) % own.size()]
-	map.reveal_platform(next)
+	if at < 0:
+		at = 0 if step < 0 else -1
+	map.reveal_platform(own[posmod(at + step, own.size())])
 
 
 func _show_key_commands() -> void:

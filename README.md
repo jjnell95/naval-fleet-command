@@ -120,7 +120,7 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Shift+W | Patrol area: click two opposite corners |
 | S | Return to station after a task or refuelling |
 | N / Shift+N | Next / previous priority contact |
-| . | Hook the next own platform |
+| , / . | Previous / next friendly platform, including in full-screen 3D |
 | B | Range circle from the hooked platform |
 | Tab | NTDS or graphic symbols |
 | Shift+V / K / I | Velocity leaders / track numbers / tags |
@@ -139,7 +139,7 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Drag the divider below the command keys | Resize the panes. Double-click to reset |
 | G | Swap the chart and the 3D view |
 | Shift+G | Expand the chart or return to the previous split. The clock opens messages |
-| F10 | 3D view full screen |
+| F10 | Full-screen 3D. Use Prev and Next to change subject, Find to search the roster and the clock to open messages. Choose speed or pause at bottom right |
 | T | Cycle cameras |
 | F9 / F11 / F12 / F8 | Tether / fly-by / action / detached |
 

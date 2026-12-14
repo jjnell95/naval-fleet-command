@@ -566,6 +566,27 @@ func _command_panes() -> void:
 	await _key_in(viewport, KEY_ESCAPE)
 	await _key_in(viewport, KEY_F10)
 	checks["full observer from chart"] = main._world_full and _fits(main._world_view)
+	checks["the chart guide clears before the first frame in 3D"] = not main._command_guide.visible
+	var watch := main._world_view.watch
+	var keys := watch.buttons
+	checks["observer clock shows the same watch"] = _fits(watch) and keys.message_lamp.text.ends_with(DataDisplay.clock_text())
+	for id: String in keys:
+		checks["visible observer key " + id] = _fits(keys[id])
+	await _shot("observer-watch")
+	await _click_control(keys.next_platform)
+	checks["observer advances the hook and camera"] = chart.selected.size() == 1 and chart.selected.front() != frigate and main._world_view._focus.get("unit") == chart.selected.front()
+	await _click_control(keys.previous_platform)
+	checks["observer returns to the original ship"] = chart.selected == [frigate] and main._world_view._focus.get("unit") == frigate
+	await _click_control(keys.message_lamp)
+	checks["observer clock opens the message log"] = main.status_boards.showing_comms() and main._world_full
+	await _key_in(viewport, KEY_ESCAPE)
+	checks["observer remains after closing the log"] = main._world_full and not main.status_boards.visible
+	await _click_control(keys.time_menu)
+	await _choose_action({"kind": "palette", "id": "speed_1"})
+	checks["observer selects a speed without resuming"] = SimClock.paused and SimClock.speed_index == 1
+	await _click_control(keys.time_menu)
+	await _choose_action({"kind": "palette", "id": "speed_0"})
+	checks["observer restores normal speed"] = SimClock.paused and SimClock.speed_index == 0
 	await _key_in(viewport, KEY_W)
 	checks["route key returns from 3D to an expanded chart"] = _fits(chart) and not main._bottom_strip.visible and chart.interaction_mode == TacticalMap.InteractionMode.MOVE
 	await _key_in(viewport, KEY_ESCAPE)

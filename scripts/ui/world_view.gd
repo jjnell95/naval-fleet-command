@@ -79,7 +79,9 @@ var _deck := DeckCamera.new()
 var _dive_enabled := true
 var _waterline: ColorRect
 var _crossing: Tween
+var watch: ObserverWatch
 var _motion_label: Label
+var _last_motion := ""
 var _swap_button: Button
 var _full_button: Button
 var _subject_label: Label
@@ -815,6 +817,9 @@ func _update_camera(delta: float) -> void:
 	var shot := rig.frame_shot(delta, _origin_nm, subject, _frame_lookup)
 	_deck_controls(tether, shot)
 	_lift_controls(subject, shot, tether)
+	if _last_motion != _motion_label.text:
+		_last_motion = _motion_label.text
+		_fit_readouts()
 	# The normal two-metre cut removes nearby stanchions and the
 	# bottom of a trawler's gantry when the eye is on the deck.
 	if _scene.dive.key.is_empty():
@@ -1039,9 +1044,10 @@ func _build_camera_controls() -> void:
 	row.add_child(_full_button)
 	_subject_label = Label.new()
 	_subject_label.name = "CameraSubject"
-	_subject_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_subject_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	_subject_label.offset_left = 7.0
-	_subject_label.offset_right = -7.0
+	_subject_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_subject_label.add_theme_stylebox_override("normal", _observer_style(Color("071b28db")))
 	_subject_label.offset_top = 33.0
 	_subject_label.offset_bottom = 51.0
 	_subject_label.clip_text = true
@@ -1055,6 +1061,8 @@ func _build_camera_controls() -> void:
 	add_child(_subject_label)
 	_motion_label = Label.new()
 	_motion_label.name = "ObservedMotion"
+	_motion_label.clip_text = true
+	_motion_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_motion_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_motion_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_motion_label.offset_left = 8
@@ -1066,7 +1074,11 @@ func _build_camera_controls() -> void:
 	_motion_label.add_theme_color_override("font_color", Color("d5f5f4"))
 	_motion_label.add_theme_stylebox_override("normal", _observer_style(Color("071b28cc")))
 	add_child(_motion_label)
-	for button in [_camera_select, _swap_button, _full_button, _dive_button, _board_button, _posts]:
+	watch = ObserverWatch.new()
+	add_child(watch)
+	watch.resized.connect(_fit_readouts)
+	resized.connect(_fit_readouts)
+	for button in [_camera_select, _swap_button, _full_button, _dive_button, _board_button, _lift_button, _posts] + watch.buttons.values():
 		button.add_theme_stylebox_override("normal", _observer_style(Color("091d2ade")))
 		button.add_theme_stylebox_override("disabled", _observer_style(Color("091d2a90")))
 		button.add_theme_stylebox_override("hover", _observer_style(Color("154a5cf5")))
@@ -1126,6 +1138,22 @@ func _update_subject_label() -> void:
 		caption = detail
 	_subject_label.text = caption
 	_subject_label.tooltip_text = caption
+	_subject_label.visible = not caption.is_empty()
+	_fit_readouts()
+
+
+## Fit the backing to its text and bound long names inside the pane. Leave
+## the clock and pause keys a clear lane below a full-screen observer.
+func _fit_readouts() -> void:
+	if watch == null:
+		return
+	var width := maxf(1.0, size.x - 16.0)
+	var room := maxf(1.0, width - watch.size.x - 6.0) if watch.visible else width
+	# Resizing the node during reparenting would also recalculate the vertical
+	# offsets from the old pane height. Keep the bottom anchor untouched.
+	var font := _default_label_font()
+	_subject_label.offset_right = _subject_label.offset_left + minf(width, ceilf(font.get_string_size(_subject_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) + 18.0)
+	_motion_label.offset_right = _motion_label.offset_left + minf(room, ceilf(font.get_string_size(_motion_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) + 18.0)
 
 
 func _view_button(text: String, hint: String, action: Callable) -> Button:
@@ -1145,6 +1173,8 @@ func set_layout_state(swapped: bool, full: bool) -> void:
 		SoundFx.clear_observer()
 	if _swap_button == null:
 		return
+	watch.visible = full
+	_fit_readouts()
 	_swap_button.disabled = full
 	_swap_button.text = "Chart" if swapped else "Swap"
 	_full_button.text = "Back" if full else "Full"
