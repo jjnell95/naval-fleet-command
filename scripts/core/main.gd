@@ -1872,6 +1872,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "deploy_radar_decoys", "label": "Deploy chaff / radar countermeasures", "description": "Use one RF pack on each capable selected platform. Timing, stores and seeker type matter.", "shortcut": "D", "enabled": controllable},
 		{"id": "evade", "label": "Evade detected inbound weapons", "description": "Temporary emergency maneuver, then resume the route or formation station.", "shortcut": "V", "enabled": movable},
 		{"id": "resume_plan", "label": "Resume route / station", "description": "End the emergency maneuver without erasing the standing plan.", "shortcut": "", "enabled": movable},
+		{"id": "chart_ruler", "label": "Chart ruler", "description": "Measure distance and bearing between two chart points. Drag or click twice. Esc exits.", "shortcut": "Shift+B", "enabled": true, "state": "on" if map.interaction_mode == TacticalMap.InteractionMode.RULER else "off"},
 		{"id": "chart_mark", "label": "Place or edit chart mark", "description": "Click the chart to label a location, or click an existing flag to edit it.", "shortcut": "Insert", "enabled": true},
 		{"id": "swap_views", "label": "Swap chart and 3D view", "description": "Put the 3D view in the top area and the chart in the bottom-centre pane, or back.", "shortcut": "G", "enabled": true, "state": "3D on top" if _views_swapped else "chart on top"},
 		{"id": "chart_full", "label": "Expand chart or restore panes", "description": "Give the chart the whole desk with the command keys below. Press again to return to the previous split.", "shortcut": "Shift+G", "enabled": true, "state": "on" if _chart_full and not _world_full else "off"},
@@ -2030,6 +2031,8 @@ func _run_palette_action(id: String) -> void:
 			_choose_options(options.toggled(id.trim_prefix("option_")))
 		"intercept_inbound":
 			_apply_order_to_selection(Order.intercept())
+		"chart_ruler":
+			_toggle_chart_tool(TacticalMap.InteractionMode.RULER)
 		"chart_mark":
 			_leave_air_pick_for_tool()
 			if _has_visible_modal():
@@ -2076,11 +2079,9 @@ func _run_palette_action(id: String) -> void:
 		"battle_assessment":
 			_toggle_boards(StatusBoards.BOARD_ASSESSMENT)
 		"plot_move":
-			_leave_air_pick_for_tool()
-			map.set_move_mode(map.interaction_mode != TacticalMap.InteractionMode.MOVE)
+			_toggle_chart_tool(TacticalMap.InteractionMode.MOVE)
 		"plot_patrol":
-			_leave_air_pick_for_tool()
-			map.set_patrol_mode(map.interaction_mode != TacticalMap.InteractionMode.PATROL)
+			_toggle_chart_tool(TacticalMap.InteractionMode.PATROL)
 		"return_to_station":
 			_apply_order_to_selection(Order.return_to_station())
 		"quicksave":
@@ -2384,6 +2385,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if k.shift_pressed:
 		match k.keycode:
+			KEY_B:
+				_run_palette_action("chart_ruler")
 			KEY_G:
 				_toggle_chart_full()
 			KEY_W:
@@ -2782,6 +2785,24 @@ func _on_track_selected(t: Track) -> void:
 		_world_view.refocus()
 	if t != null:
 		orders_panel.open_engagement()
+
+
+func _toggle_chart_tool(tool: TacticalMap.InteractionMode) -> void:
+	_leave_air_pick_for_tool()
+	if _has_visible_modal():
+		return
+	var active := map.interaction_mode == tool
+	# Recall a hidden tool without erasing a first corner or a route in progress.
+	if active and (_world_full or status_boards.visible):
+		_reveal_chart()
+		return
+	match tool:
+		TacticalMap.InteractionMode.MOVE:
+			map.set_move_mode(not active)
+		TacticalMap.InteractionMode.PATROL:
+			map.set_patrol_mode(not active)
+		TacticalMap.InteractionMode.RULER:
+			map.toggle_ruler()
 
 
 ## A tool can be armed from a board, a keyboard command or a menu in the full 3D view.

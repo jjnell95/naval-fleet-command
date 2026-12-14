@@ -30,6 +30,7 @@ const COMMANDS := [
 		["N / Shift+N", "Next / previous priority contact"],
 		[". / ,", "Next / previous own platform"],
 		["B", "Range circle from the hooked platform"],
+		["Shift+B", "Chart ruler · Drag or click two points · Esc exits"],
 		["Tab", "NTDS or graphic symbols"],
 		["Shift+V / K / I", "Velocity leaders / track numbers / tags"],
 		["F2 / F4 / F5 / F6", "Symbol key / sensor rings / trails / relief"],

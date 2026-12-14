@@ -10,6 +10,14 @@ The 1999 *Fleet Command* manual describes clicking a contact on the regional dis
 
 ![A player-written Watch Point on the North Cape chart, with the selected destroyer visible below](2026-11-29-chart-mark.png)
 
+## Measure between two points
+
+Choose **Chart → Measure distance and bearing** or press **Shift+B** on either keyboard layout. Drag from the first point to the second, or click once at each end. The arrow points toward the second mark. The gold label shows nautical miles and bearing clockwise from true north. Long ticks match the scale bar.
+
+Zoom with the wheel and pan with the middle button or **Alt-drag**. The points stay on the chart and the reading stays on the command strip. Start a fresh measurement by clicking again. **Esc** or **right-click** clears the temporary ruler without changing the selection or giving an order.
+
+![A two-point measurement on the North Cape chart](2026-12-14-chart-ruler.png)
+
 ## Work with a large fleet
 
 Drag a box from open water to select friendly platforms. The count updates as you drag. Include the centre of a **×10** badge to get all ten ships, or double-click the badge to zoom in and pick individual ships. **Shift-drag** previews how many new platforms will join the existing group. The current lead stays first.

@@ -190,7 +190,11 @@ func refresh() -> void:
 		_pause_state = int(SimClock.paused)
 		buttons["toggle_pause"].icon = UITheme.watch_light(SimClock.paused)
 	buttons["toggle_pause"].text = "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
-	if map.interaction_mode == TacticalMap.InteractionMode.PICK:
+	if map.interaction_mode == TacticalMap.InteractionMode.RULER:
+		_hint.text = map.ruler.hint()
+		_hint.tooltip_text = "Ruler. Drag or click twice. Long ticks match the scale bar. Click to measure again. Right-click or Esc exits."
+		return
+	elif map.interaction_mode == TacticalMap.InteractionMode.PICK:
 		_hint.text = map._pick_prompt + " • right-click or Esc cancels"
 	elif map.interaction_mode == TacticalMap.InteractionMode.PATROL:
 		_hint.text = "PATROL: two corners • allow turning room • right-click cancels"
@@ -232,6 +236,7 @@ static func chart_items(chart: TacticalMap, expanded := false) -> Array:
 		CdsMenus.item("Frame selected platforms & target", {"kind": "palette", "id": "focus_selection"}),
 		CdsMenus.item("Find my fleet", {"kind": "palette", "id": "fit_fleet"}),
 		CdsMenus.item("Whole theatre", {"kind": "palette", "id": "fit_theatre"}),
+		CdsMenus.item("Measure distance and bearing  [Shift+B]", {"kind": "palette", "id": "chart_ruler"}, false, "Drag or click two points. Esc exits.", 1 if chart.interaction_mode == TacticalMap.InteractionMode.RULER else 0),
 		CdsMenus.item("Place or edit chart mark  [Insert]", {"kind": "palette", "id": "chart_mark"}),
 		CdsMenus.sep(),
 		CdsMenus.item("Next priority contact  [N]", {"kind": "palette", "id": "next_contact"}),

@@ -50,8 +50,8 @@ signal mission_station_move_requested(mission: AirMission, world_pos: Vector2)
 signal mission_radius_change_requested(mission: AirMission, radius_nm: float)
 signal escort_station_move_requested(unit: Unit, world_pos: Vector2)
 
-enum DragMode { NONE, PAN, BOX, STATION, RADIUS, ESCORT, WAYPOINT, ZOOM }
-enum InteractionMode { SELECT, MOVE, PATROL, PICK }
+enum DragMode { NONE, PAN, BOX, STATION, RADIUS, ESCORT, WAYPOINT, ZOOM, RULER }
+enum InteractionMode { SELECT, MOVE, PATROL, PICK, RULER }
 ## NTDS frames, or the platforms' plan views at three sizes (JFC's graphic symbols).
 enum SymbolMode { NTDS, SMALL, MEDIUM, LARGE }
 ## The quick range circle: off, following the cursor, fixed.
@@ -229,6 +229,7 @@ var _drag_moved := false
 var _shift_at_press := false
 var _drag_additive := false
 var _box_preview := ChartBox.new()
+var ruler := ChartRuler.new()
 var _drag_mission: AirMission
 var _drag_escort: Unit
 var _drag_leg: Dictionary = {}
@@ -546,6 +547,9 @@ func set_move_mode(enabled: bool) -> void:
 	var next := InteractionMode.MOVE if enabled and _has_controllable_selection() else InteractionMode.SELECT
 	if interaction_mode == next:
 		return
+	if interaction_mode == InteractionMode.RULER:
+		ruler.clear()
+		queue_redraw()
 	var was_picking := interaction_mode == InteractionMode.PICK
 	interaction_mode = next
 	_chaining_route = false
@@ -555,6 +559,16 @@ func set_move_mode(enabled: bool) -> void:
 	_patrol_started = false
 	mouse_default_cursor_shape = Control.CURSOR_CROSS if interaction_mode != InteractionMode.SELECT else Control.CURSOR_ARROW
 	interaction_mode_changed.emit(interaction_mode == InteractionMode.MOVE)
+
+
+func toggle_ruler() -> void:
+	var enable := interaction_mode != InteractionMode.RULER
+	set_move_mode(false)
+	if enable:
+		interaction_mode = InteractionMode.RULER
+		mouse_default_cursor_shape = Control.CURSOR_CROSS
+		interaction_mode_changed.emit(false)
+		queue_redraw()
 
 
 func set_patrol_mode(enabled: bool) -> void:
@@ -612,7 +626,7 @@ func _has_controllable_selection() -> bool:
 func _normalize_interaction_state() -> void:
 	if not _insert_pick.is_empty() and (selected.size() != 1 or selected[0] != _insert_pick["unit"]):
 		cancel_interaction_mode()
-	if interaction_mode not in [InteractionMode.SELECT, InteractionMode.PICK] and not _has_controllable_selection():
+	if interaction_mode in [InteractionMode.MOVE, InteractionMode.PATROL] and not _has_controllable_selection():
 		interaction_mode = InteractionMode.SELECT
 		_patrol_started = false
 		mouse_default_cursor_shape = Control.CURSOR_ARROW
@@ -1046,8 +1060,9 @@ func _keyboard_zoom(delta: float) -> void:
 # --- Input ------------------------------------------------------------------------------
 
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and _drag_mode in [DragMode.BOX, DragMode.ZOOM] and _marks != null:
-		# The retained plot already has the fleet. Only the box follows the cursor.
+	var overlay := _drag_mode in [DragMode.BOX, DragMode.ZOOM] or (interaction_mode == InteractionMode.RULER and _drag_mode != DragMode.PAN)
+	if event is InputEventMouseMotion and overlay and _marks != null:
+		# The retained plot already has the fleet. Only the chart tool follows the cursor.
 		_marks.queue_redraw()
 	else:
 		queue_redraw()
@@ -1082,6 +1097,8 @@ func _chart_accepts_point(point: Vector2) -> bool:
 ## Inspect a plotted round without changing the shooter or contact selection. Enemy rounds
 ## use the hooked observer's picture and never expose a launcher or an enemy target at truth.
 func _get_tooltip(at: Vector2) -> String:
+	if interaction_mode == InteractionMode.RULER:
+		return ""
 	var handle := station_handle_at(at)
 	if not handle.is_empty():
 		return "Drag to resize the area; Escape or right-click cancels." if handle["mode"] == DragMode.RADIUS else "Drag to move this station, keeping assigned units. Escape or right-click cancels."
@@ -1163,6 +1180,16 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 			if e.pressed and e.alt_pressed:
 				grab_focus()
 				_begin_drag(DragMode.PAN, e)
+				return
+			if interaction_mode == InteractionMode.RULER:
+				if e.pressed:
+					grab_focus()
+					_begin_drag(DragMode.RULER, e)
+					ruler.press_nm = screen_to_world(e.position)
+				elif _drag_mode == DragMode.RULER:
+					if _chart_accepts_point(e.position):
+						ruler.place(screen_to_world(e.position), _drag_moved)
+					_end_drag()
 				return
 			if e.pressed and interaction_mode == InteractionMode.SELECT and _click_air_board(e.position):
 				return
@@ -3014,6 +3041,9 @@ static func visible_dash_segment(start: Vector2, end: Vector2, bounds: Rect2, da
 		leave = minf(leave, maxf(a, b))
 		if enter > leave:
 			return PackedVector2Array()
+	# A solid instrument line has no dash phase to preserve.
+	if dash <= 0.0:
+		return PackedVector2Array([start + direction * enter, end - direction * (length - leave)])
 	var period := 2.0 * dash
 	var trim_start := floorf(enter / period) * period
 	var trim_end := floorf((length - leave) / period) * period
@@ -3867,6 +3897,8 @@ func draw_marks(ci: CanvasItem) -> void:
 	if _drag_mode in [DragMode.BOX, DragMode.ZOOM] and _drag_moved:
 		_box_preview.draw(ci, self, _drag_start, _mouse, _drag_mode == DragMode.ZOOM, _drag_additive)
 	if not overlay_covered:
+		if interaction_mode == InteractionMode.RULER:
+			ruler.draw(ci, self)
 		_draw_radio_line(ci)
 	_marks_shown = marks_animating()
 	Debug.time_add("chart/marks", Time.get_ticks_usec() - t0)

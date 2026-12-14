@@ -598,6 +598,34 @@ func _command_panes() -> void:
 	checks["Shift+G expands the chart"] = _fits(chart) and not divider.visible
 	await _key_in(viewport, KEY_ESCAPE)
 	checks["Escape preserves the hook and restores the chart"] = chart.chart_view() == view and chart.selected == [frigate] and _fits(divider) and SimClock.paused
+	await _measure_chart()
+
+
+func _measure_chart() -> void:
+	var chart := main.map
+	var start := chart.screen_to_world(chart.size * Vector2(0.34, 0.73))
+	var end := chart.screen_to_world(chart.size * Vector2(0.73, 0.31))
+	var group := chart.selected.duplicate()
+	var bar := main.command_bar
+	await _click_control(bar.buttons.chart_menu)
+	await _choose_action({"kind": "palette", "id": "chart_ruler"})
+	checks["open the chart ruler with the mouse"] = chart.interaction_mode == TacticalMap.InteractionMode.RULER
+	await _chart_click(start)
+	checks["choose first ruler point"] = chart.ruler.waiting_for_end()
+	await _chart_click(end)
+	checks["the two points are on the chart"] = chart.ruler.start_nm.is_equal_approx(start) and chart.ruler.end_nm.is_equal_approx(end)
+	await _shot("ruler")
+	checks["ruler reading on the command strip"] = bar._hint.text.contains(ChartRuler.reading(start, end))
+	var well := bar._hint.get_theme_stylebox("normal").get_minimum_size().x
+	var font := bar._hint.get_theme_font("font")
+	var width := font.get_string_size(bar._hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, bar._hint.get_theme_font_size("font_size")).x
+	checks["ruler reading and Escape fit together"] = width + well <= bar._hint.size.x and bar._hint.text.ends_with("[Esc]")
+	await _chart_click(end, MOUSE_BUTTON_RIGHT)
+	checks["put away the ruler without changing course or selection"] = chart.interaction_mode == TacticalMap.InteractionMode.SELECT and group == chart.selected and SimClock.paused
+	await _key_in(main.get_viewport(), KEY_B, false, true)
+	checks["keyboard ruler"] = chart.interaction_mode == TacticalMap.InteractionMode.RULER
+	await _key_in(main.get_viewport(), KEY_ESCAPE)
+	checks["close the ruler with Escape"] = chart.interaction_mode == TacticalMap.InteractionMode.SELECT and group == chart.selected
 
 
 func _selection_groups() -> void:

@@ -8,7 +8,7 @@ It is in the tradition of the late-1990s fleet-command games. The art and code a
 
 The main chart is north-up. The longer ticks along its edges are one scale bar apart, with five equal subdivisions. The upper-left compass shows the theatre and the sea state, wind and visibility supplied by the mission. **Ctrl+S** hides these instruments and the scale bar. The compact chart keeps just the bar and position readout. On charts with depth data, thin contours trace the seabed. The data panel shows a side view of a single selected friendly unit whenever it fits beside the text.
 
-Click a ship or positioned contact on the regional map to center its report on the chart. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
+Click a ship or positioned contact on the regional map to center its report on the chart. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Use **Shift+B** to measure a distance and true bearing without moving the selected ship. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
 
 ## Play
 
@@ -110,6 +110,7 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Left-drag | Box-select friendly platforms and preview the count. Shift adds to your group. Esc cancels |
 | Ctrl-click | Choose from a list of overlapping symbols |
 | Ctrl-drag | Zoom into a rectangle on either keyboard layout |
+| Shift+B | Measure between points. Drag or click twice. Esc or right-click puts the ruler away |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
 | Shift+right-click | Contact menu: weapons, salvos, investigate, cancel fire |
 | Right-drag, arrows | Pan |

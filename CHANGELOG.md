@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Chart ruler, December 2026
+
+- Press **Shift+B** or open **Chart → Measure distance and bearing**. Drag or click two points. The ruler stays fixed to the chart while you zoom or pan. The command strip keeps the reading visible when both points are off screen.
+- Pressing the active ruler, course or patrol shortcut from full-screen 3D now brings back the chart and preserves the point or corner already placed.
+
 ## Ships under way, December 2026
 
 - Foam follows the shape of every surface hull at the waterline. Waves start under the bow even when the deck overhangs the water. A stopped ship shades the water in close-up.
