@@ -480,7 +480,7 @@ func test_scenario_objectives_reference_real_callsigns() -> void:
 		var sc := ScenarioLoader.load_file(entry["path"])
 		var callsigns := PackedStringArray()
 		var factions := PackedStringArray()
-		for ud in sc.get("units", []):
+		for ud in authored_units(sc, true):
 			callsigns.append(ud.get("callsign", ""))
 			if not factions.has(ud.get("faction", "")):
 				factions.append(ud.get("faction", ""))
@@ -518,3 +518,14 @@ func test_air_losses_count_twice_only_in_force_and_never_make_it_negative() -> v
 	escort.alive = false
 	assert_eq(mm.assessment()["force"], 0.0)
 	_cleanup(h)
+
+
+func test_chart_checks_include_every_arrival_but_require_objective_names_on_all_branches() -> void:
+	var sc := {"units": [{"callsign": "Port", "faction": "BLUE"}], "events": [
+		{"reinforcements": [{"callsign": "Ferry", "faction": "BLUE"}]},
+		{"reinforcements": [{"callsign": "Tug", "faction": "BLUE"}], "variants": [
+			{}, {"reinforcements": [{"callsign": "Tug", "faction": "BLUE"},
+				{"callsign": "Pilot", "faction": "BLUE"}]}]}]}
+	assert_eq(authored_units(sc).size(), 5, "both Tug positions checked")
+	assert_eq(authored_units(sc, true).map(func(u: Dictionary) -> String: return u["callsign"]),
+		["Port", "Ferry", "Tug"], "Pilot only arrives in one variant")
