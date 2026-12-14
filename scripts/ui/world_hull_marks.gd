@@ -1,0 +1,104 @@
+extends RefCounted
+## Optional paint for individual hulls. Reuse the two labels with a pooled
+## model, clearing stale numbers on release. Only a player's own name, never
+## an observed contact, can supply an individual number.
+
+const Art := preload("res://scripts/ui/world_light_points.gd")
+const PREFIXES := ["DDG", "CG", "LHD", "LSD", "LCS", "DD", "FFG", "LPD", "LHA", "CVN"]
+
+
+static func number_from(callsign: String) -> String:
+	var open := callsign.rfind("(")
+	if open < 0 or not callsign.ends_with(")"):
+		return ""
+	var tail := callsign.substr(open + 1, callsign.length() - open - 2)
+	if not tail.contains(" ") and tail.count("-") == 1:
+		tail = tail.replace("-", " ")
+	var parts := tail.split(" ", false)
+	if parts.size() != 2 or parts[0] not in PREFIXES:
+		return ""
+	var digits := parts[1]
+	if digits.length() > 4 or not digits.is_valid_int() or digits.begins_with("+") or int(digits) < 1:
+		return ""
+	return digits
+
+
+static func clear_hull(root: Node3D) -> void:
+	if root.has_meta("ensign"):
+		root.get_meta("ensign").visible = false
+	if root.has_meta("painted_name"):
+		root.remove_meta("painted_name")
+		for panel: Label3D in root.get_meta("bow_numbers", []):
+			panel.visible = false
+			panel.text = ""
+
+
+static func paint(root: Node3D, model_id: String, entry: Dictionary) -> void:
+	if not Art.BOW_MARKS.has(model_id):
+		return
+	var unit: Unit = entry.get("unit") if entry.get("kind") == "own" else null
+	if unit == null:
+		clear_hull(root)
+		return
+	if root.get_meta("painted_name", "") == unit.callsign:
+		return
+	clear_hull(root)
+	root.set_meta("painted_name", unit.callsign)
+	var number := number_from(unit.callsign)
+	if number.is_empty():
+		return
+	if not root.has_meta("bow_numbers"):
+		var marks: Array[Label3D] = []
+		var anchor: Array = Art.BOW_MARKS[model_id]
+		for side: float in [-1.0, 1.0]:
+			var panel := Label3D.new()
+			panel.font = UITheme.ui_font()
+			panel.font_size = 72
+			panel.pixel_size = 0.0038
+			panel.shaded = true
+			panel.modulate = Color("e9e9df")
+			panel.outline_size = 5
+			panel.outline_modulate = Color("182839")
+			panel.double_sided = false
+			panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var mirror := Vector3(1, 1, side)
+			var normal := ((anchor[1] as Vector3) * mirror).normalized()
+			var right := Vector3.UP.cross(normal).normalized()
+			panel.basis = Basis(right, normal.cross(right), normal)
+			panel.position = (anchor[0] as Vector3) * mirror + normal * 0.013
+			root.add_child(panel)
+			marks.append(panel)
+		root.set_meta("bow_numbers", marks)
+	for panel: Label3D in root.get_meta("bow_numbers"):
+		panel.text = number
+		panel.visible = true
+
+
+## Just the ship in the observer. The rest of a large fleet pays no cloth
+## cost. Pose is local to the mast so the hoist follows heave and roll.
+static func ensign(root: Node3D, model_id: String, owned_focus: bool, wind: Vector3, speed_kn: float) -> void:
+	if not Art.ENSIGNS.has(model_id):
+		return
+	if not owned_focus:
+		if root.has_meta("ensign"):
+			root.get_meta("ensign").visible = false
+		return
+	if not root.has_meta("ensign"):
+		var mesh := PlaneMesh.new()
+		mesh.subdivide_width = 16
+		mesh.subdivide_depth = 5
+		var cloth := MeshInstance3D.new()
+		cloth.name = "Ensign"
+		cloth.mesh = mesh
+		cloth.position = Art.ENSIGNS[model_id]
+		cloth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://scripts/ui/world_ensign.gdshader")
+		cloth.material_override = material
+		root.add_child(cloth)
+		root.set_meta("ensign", cloth)
+	var flag: MeshInstance3D = root.get_meta("ensign")
+	flag.visible = true
+	var local := root.basis.orthonormalized().inverse() * wind
+	var relative := Vector2(local.x - speed_kn * 0.51444, local.z)
+	flag.material_override.set_shader_parameter("apparent_wind", relative)

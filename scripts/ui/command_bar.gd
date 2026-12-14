@@ -82,6 +82,10 @@ func _ready() -> void:
 	buttons["time_menu"] = speed
 	var pause := Button.new()
 	pause.custom_minimum_size.x = 130.0
+	# Most key glyphs inherit the navy ink. The watch lamp supplies its
+	# own amber and green, including when the pointer is over it.
+	for state: String in ["normal", "hover", "focus", "pressed", "hover_pressed"]:
+		pause.add_theme_color_override("icon_" + state + "_color", Color.WHITE)
 	pause.focus_mode = Control.FOCUS_NONE
 	pause.add_theme_font_size_override("font_size", 14)
 	pause.tooltip_text = "Pause / resume [Space]. Orders can be issued while paused."

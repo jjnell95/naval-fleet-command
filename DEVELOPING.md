@@ -204,6 +204,8 @@ The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a
 
 ## The dev harness
 
+For a chart regression pass, use [the earlier Classic frame](docs/2026-12-11-classic-command.png) to check the space available to each pane. [The current North Cape frame](docs/2026-12-14-command-chart.png) shows the distance rails, inset readout and ship profile. Check their clearance at both interface scales, then swap the chart and observer. The smaller chart should release the compass and keep its scale bar.
+
 To reach a tactical picture without playing to it, pass flags after a bare `--`. All of them are listed at the top of `scripts/core/dev_harness.gd`.
 
 ```sh

@@ -103,3 +103,77 @@ func test_the_graded_airfield_verge_ends_near_the_runway() -> void:
 		assert_true(edge != null and edge.get_shader_parameter("finish") == WorldMaterials.Finish.FIELD_LIGHT)
 		scene.update(0.0, [], "")
 	scene.free()
+
+
+func test_observer_keeps_the_authored_surface_hulls_on_the_waterplane() -> void:
+	var authored := preload("res://tools/art/bake_light_points.gd").surface_data()
+	assert_true(authored.size() > 20)
+	assert_eq(WorldScene.LightPoints.WATERLINES.size(), authored.size())
+	for id: String in authored:
+		var y := float(authored[id].waterline_y)
+		assert_true(y < 0.0, id)
+		for h: float in [1.7, 2.5, 4.1]:
+			var scale := 25.0
+			assert_near(WorldScene.surface_lift(id, h, scale) + y * scale, 0.0, 0.0001, "%s waterline stays at sea level as the mast height changes" % id)
+		if authored[id].has("bow_mark"):
+			var points: Array = WorldScene.LightPoints.BOW_MARKS[id]
+			for i in 2:
+				var p: Array = authored[id].bow_mark[i]
+				assert_true((points[i] as Vector3).distance_to(Vector3(p[0], p[1], p[2])) < 0.0001, id)
+			assert_true(points[0].x > 0 and points[0].y > y and points[0].z < 0 and points[1].z < 0)
+	assert_near(WorldScene.surface_lift("no_asset", 3, 10), WorldPresentation.hull_lift_m(3, 10), 0.00001)
+
+
+func test_hull_numbers_follow_only_named_own_ships_and_clear_on_pool_reuse() -> void:
+	var marks := preload("res://scripts/ui/world_hull_marks.gd")
+	assert_eq(marks.number_from("USS Gettysburg (CG 64)"), "64")
+	assert_eq(marks.number_from("USS Truxtun (DDG-103)"), "103")
+	for callsign: String in ["BLUE 01", "USS Ohio", "Track 1001", "Plane (01)", "Custom (DDG 1.25)", "Name (CG 12345)", "Alpha (+82)", "Ship (CG 0)", "Ship (DDG -42)"]:
+		assert_eq(marks.number_from(callsign), "", callsign)
+	var root := Node3D.new()
+	var u := Unit.new()
+	var id := "usn_ddg_burke_iii"
+	u.callsign = "USS Jack H. Lucas (DDG 125)"
+	marks.paint(root, id, {"kind": "visual", "unit": u})
+	assert_eq(root.get_child_count(), 0, "an observed ship cannot receive an individual name")
+	marks.paint(root, id, {"kind": "own", "unit": u})
+	assert_eq(root.get_child_count(), 2)
+	for panel: Label3D in root.get_children():
+		assert_eq(panel.text, "125")
+		assert_true(panel.position.z * panel.basis.z.z > 0.0, "the figure faces outwards")
+		assert_true(panel.basis.y.y > .9, "both sides are upright")
+	marks.paint(root, id, {"kind": "track"})
+	for panel: Label3D in root.get_children():
+		assert_true(not panel.visible and panel.text == "", "no former name survives on a track")
+	u.callsign = "Second (DDG 127)"
+	marks.paint(root, id, {"kind": "own", "unit": u})
+	assert_eq(root.get_child_count(), 2, "reuse the original paint")
+	assert_eq(root.get_child(0).text, "127")
+	marks.clear_hull(root)
+	assert_true(not root.get_child(1).visible)
+	root.free()
+
+
+func test_observer_ensign_only_on_the_focused_own_hull() -> void:
+	var marks := preload("res://scripts/ui/world_hull_marks.gd")
+	var authored := preload("res://tools/art/bake_light_points.gd").surface_data()
+	var root := Node3D.new()
+	var id := "usn_ddg_burke_iii"
+	var wind := Vector3(2, 0, -4)
+	marks.ensign(root, id, false, wind, 0)
+	assert_eq(root.get_child_count(), 0)
+	marks.ensign(root, id, true, wind, 0)
+	var flag: MeshInstance3D = root.get_node("Ensign")
+	var p: Array = authored[id].ensign
+	assert_true(flag.position.distance_to(Vector3(p[0], p[1], p[2])) < .0001)
+	assert_eq(flag.material_override.get_shader_parameter("apparent_wind"), Vector2(2, -4))
+	root.scale = Vector3.ONE * 15
+	marks.ensign(root, id, true, wind, 10)
+	assert_near(flag.material_override.get_shader_parameter("apparent_wind").x, -3.1444, .0001)
+	marks.ensign(root, id, false, wind, 0)
+	assert_true(not flag.visible)
+	marks.ensign(root, id, true, wind, 10)
+	assert_eq(root.get_child_count(), 1)
+	marks.clear_hull(root)
+	assert_true(not flag.visible)
+	root.free()
