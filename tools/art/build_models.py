@@ -46,6 +46,7 @@ import build_deck_air as deck_air  # noqa: E402
 import build_rescue_air as rescue_air  # noqa: E402
 import build_lifeline_air as lifeline_air  # noqa: E402
 import build_relief_air as relief_air  # noqa: E402
+import build_shuttle_air as shuttle_air  # noqa: E402
 
 ROOT = HERE.parent.parent
 DATA = ROOT / "data"
@@ -1222,6 +1223,7 @@ BUILDERS.update(lifeline_ships.BUILDERS)
 BUILDERS.update(lifeline_air.BUILDERS)
 BUILDERS.update(rescue_air.BUILDERS)
 BUILDERS.update(relief_air.BUILDERS)
+BUILDERS.update(shuttle_air.BUILDERS)
 BUILDERS.update(deck_air.BUILDERS)
 BUILDERS.update(fleet_hulls.BUILDERS)
 BUILDERS.update(maritime.BUILDERS)
@@ -1277,7 +1279,7 @@ def build_one(sid, spec, is_weapon):
                      "usn_fighter_f35c", "rn_fighter_f35b", "fra_fighter_rafale_m",
                      "usn_aew_e2d", "fra_aew_e2c", "cw90_e2c", "cw90_s3a"):
             entry["recognition_revision"] = "2026-12-14"
-        elif hasattr(m, "deck_height") or hasattr(m, "posts") or any(sid in source.BUILDERS for source in (airfields, escorts, deck_air, rescue_air, fleet_hulls, maritime, deep_sea, relief_air)):
+        elif hasattr(m, "deck_height") or hasattr(m, "posts") or any(sid in source.BUILDERS for source in (airfields, escorts, deck_air, rescue_air, fleet_hulls, maritime, deep_sea, relief_air, shuttle_air)):
             entry["recognition_revision"] = "2026-12-14"
         elif sid in lifeline_ships.BUILDERS or sid in lifeline_air.BUILDERS:
             entry["recognition_revision"] = "2026-12-13"

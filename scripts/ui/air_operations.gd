@@ -63,6 +63,9 @@ var _airlifting := false
 var _rescuing := false
 var _rescue_picker: OptionButton
 var _rescue_help: Label
+const CARGO_HELP := "One transport moves to the receiving base. Each crate cuts one later turnaround by 25%."
+var _payload: OptionButton
+var _airlift_help: Label
 var _airlift_picker: OptionButton
 var _airlift_destinations: Array[Unit] = []
 var _airlift_destination: Unit
@@ -250,7 +253,13 @@ func _ready() -> void:
 	_plan_tabs.add_child(airlift_page)
 	var delivery_row := HBoxContainer.new()
 	airlift_page.add_child(delivery_row)
-	delivery_row.add_child(_label("DELIVER TO", 12))
+	_payload = OptionButton.new()
+	_payload.accessibility_name = "Airlift payload"
+	_payload.tooltip_text = "Send service crates or evacuate people from this airfield"
+	_payload.add_item("Cargo to")
+	_payload.add_item("Evacuate to")
+	_payload.item_selected.connect(_choose_payload)
+	delivery_row.add_child(_payload)
 	_airlift_picker = OptionButton.new()
 	_airlift_picker.accessibility_name = "Airlift destination"
 	_airlift_picker.custom_minimum_size = Vector2(210, 28)
@@ -259,9 +268,9 @@ func _ready() -> void:
 	_airlift_picker.fit_to_longest_item = false
 	_airlift_picker.item_selected.connect(_choose_transport_target)
 	delivery_row.add_child(_airlift_picker)
-	var delivery_help := _label("One transport moves to the receiving base. Each crate cuts one later turnaround by 25%.", 13, UITheme.INK_DIM)
-	delivery_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	airlift_page.add_child(delivery_help)
+	_airlift_help = _label(CARGO_HELP, 13, UITheme.INK_DIM)
+	_airlift_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	airlift_page.add_child(_airlift_help)
 	var rescue_page := VBoxContainer.new()
 	rescue_page.name = "RESCUE"
 	_plan_tabs.add_child(rescue_page)
@@ -695,6 +704,8 @@ func _label(text: String, font_size: int, color := UITheme.INK) -> Label:
 
 
 func open_for(selection: Array) -> void:
+	_payload.select(0)
+	_airlift_help.text = CARGO_HELP
 	_airlift_destination = null
 	_role_picker.select(0)
 	_editing_mission = null
@@ -850,6 +861,10 @@ func clear_selection() -> void:
 	_bases.clear()
 	_destinations.clear()
 	_airlift_destinations.clear()
+	if _airlift_picker != null:
+		_airlift_picker.clear()
+	if _rescue_picker != null:
+		_rescue_picker.clear()
 	_airlift_destination = null
 	_airlift_aircraft = null
 	_deck_rows.clear()
@@ -1005,6 +1020,7 @@ func _refresh_launch() -> void:
 		_launch.text = "DISPATCH" if _airlifting else "REARM" if _rearming else "LAUNCH"
 		_airlift_picker.clear()
 		_airlift_picker.disabled = true
+		_airlift_help.text = ""
 		_rescue_picker.clear()
 		_rescue_picker.disabled = true
 		_rescue_help.text = ""
@@ -1020,7 +1036,9 @@ func _refresh_launch() -> void:
 	for wid: String in spec.weapon_loadout:
 		var weapon := DataDB.weapon(wid)
 		reloads.append("%s %d" % [weapon.display_name if weapon != null else wid, int(_base.aviation_stores.get(wid, 0))])
-	if _rescuing and spec.rescue_seats > 0:
+	if _evacuating():
+		_type_detail.text += "\nEVACUATION  ·  Up to %s  ·  Credit on landing at another friendly field." % RescueFlight.passengers(spec.evacuation_seats) if spec.evacuation_seats > 0 else "\nEVACUATION  ·  Select a passenger transport."
+	elif _rescuing and spec.rescue_seats > 0:
 		_type_detail.text += "\nRESCUE  ·  Up to %s per flight  ·  A safe landing counts toward the objective." % RescueFlight.passengers(spec.rescue_seats)
 	elif spec.airlift_capacity > 0:
 		var loaded := 0
@@ -1071,6 +1089,17 @@ func _refresh_launch() -> void:
 	_rebuild_deck(deck_rows(_base, _type_id))
 
 
+func _evacuating() -> bool:
+	return _airlifting and not _rescuing and _payload.selected == 1
+
+
+func _choose_payload(index: int) -> void:
+	_payload.select(index)
+	_airlift_destination = null
+	_prefer_transport()
+	_refresh_launch()
+
+
 func _choose_transport_target(index: int) -> void:
 	if index >= 0 and index < _airlift_destinations.size():
 		_airlift_destination = _airlift_destinations[index]
@@ -1082,7 +1111,10 @@ func _prefer_transport() -> void:
 		return
 	var choice := ""
 	for plane in _base.stowed_aircraft():
-		if (plane.spec.rescue_seats <= 0 if _rescuing else plane.airlift_cargo <= 0):
+		var capacity := plane.spec.rescue_seats if _rescuing else plane.airlift_cargo
+		if _evacuating():
+			capacity = plane.spec.evacuation_seats
+		if capacity <= 0:
 			continue
 		if plane.spec.id == _type_id:
 			return
@@ -1138,8 +1170,18 @@ func _refresh_airlift(spec: PlatformSpec) -> void:
 		_refresh_rescue(spec)
 		return
 	var options: Array[Unit] = []
-	if spec.airlift_capacity > 0:
+	var evacuating := _evacuating()
+	var route := _base.evacuate_to if evacuating else _base.airlift_to
+	if evacuating:
+		var open := Airlift.waiting(_base)
+		_airlift_help.text = "%d waiting  ·  %d booked  ·  %d evacuated" % [open, _base.awaiting_evacuation - open, _base.people_evacuated]
+	else:
+		_airlift_help.text = CARGO_HELP
+	var capacity := spec.evacuation_seats if evacuating else spec.airlift_capacity
+	if capacity > 0:
 		for host in _bases:
+			if evacuating and host.spec.flight_facility() != "airfield":
+				continue
 			if host != _base and host.alive and host.spec.can_operate(spec):
 				options.append(host)
 	# Leave the list alone on periodic refresh so that keyboard focus is stable.
@@ -1151,7 +1193,7 @@ func _refresh_airlift(spec: PlatformSpec) -> void:
 	if not options.has(_airlift_destination):
 		_airlift_destination = null
 		for host in options:
-			if host.callsign == _base.airlift_to:
+			if host.callsign == route:
 				_airlift_destination = host
 				break
 		if _airlift_destination == null and not options.is_empty():
@@ -1160,15 +1202,17 @@ func _refresh_airlift(spec: PlatformSpec) -> void:
 	if _airlift_destination != null:
 		_airlift_picker.select(options.find(_airlift_destination))
 	_airlift_picker.tooltip_text = _airlift_destination.callsign if _airlift_destination != null else "No compatible destination"
-	var quote := Airlift.preview(_base, _type_id, _airlift_destination, simulation.air_mission_manager)
+	var manager := simulation.air_mission_manager
+	var quote := Airlift.evacuation(_base, _type_id, _airlift_destination, manager) if evacuating else Airlift.preview(_base, _type_id, _airlift_destination, manager)
 	_launch.disabled = quote.reason != ""
 	_airlift_aircraft = quote.aircraft if not _launch.disabled else null
-	_launch.text = "DISPATCH %s" % spec.short_name
+	_launch.text = ("EVACUATE  ·  %s" if evacuating else "DISPATCH %s") % spec.short_name
 	if _launch.disabled:
 		_launch_hint.text = quote.reason
 	else:
-		_launch_hint.text = "%s  ·  %s  ·  %.0f nm  ·  about %d min to delivery" % [
-			quote.aircraft.callsign, Airlift.manifest(quote.aircraft.airlift_cargo),
+		var manifest := RescueFlight.passengers(quote.passengers_booked) if evacuating else Airlift.manifest(quote.aircraft.airlift_cargo)
+		_launch_hint.text = "%s  ·  %s  ·  %.0f nm  ·  about %d min to arrival" % [
+			quote.aircraft.callsign, manifest,
 			_base.position.distance_to(_airlift_destination.position), ceili(quote.eta_s / 60.0)]
 	_launch.tooltip_text = _launch_hint.text
 
@@ -1297,11 +1341,15 @@ func _rebuild_deck(rows: Array[Unit]) -> void:
 			state.text = str(SortieFit.ROLES.get(a.sortie_role, "Standard")).to_upper()
 		if ready and _rescuing and a.spec.rescue_seats > 0:
 			state.text = "%d SEATS" % a.spec.rescue_seats
+		elif ready and _evacuating():
+			state.text = "%d SEATS" % a.spec.evacuation_seats if a.spec.evacuation_seats > 0 else "NO SEATS"
 		elif ready and _airlifting and not _rescuing and a.spec.airlift_capacity > 0:
 			state.text = "LOADED" if a.airlift_cargo > 0 else "EMPTY"
 		state.tooltip_text = Airlift.manifest(a.airlift_cargo) if _airlifting else "%s · %s" % [status_text(a), SortieFit.ROLES.get(a.sortie_role, "Standard")]
 		if _rescuing:
 			state.tooltip_text = "Up to %s per rescue" % RescueFlight.passengers(a.spec.rescue_seats) if a.spec.rescue_seats > 0 else "No rescue seats"
+		elif _evacuating():
+			state.tooltip_text = "Up to %s per flight" % RescueFlight.passengers(a.spec.evacuation_seats) if a.spec.evacuation_seats > 0 else "No evacuation seats"
 		state.mouse_filter = Control.MOUSE_FILTER_PASS
 		state.add_theme_color_override("font_color", UITheme.INK_GREEN if ready else UITheme.INK_AMBER if a.returning else UITheme.INK)
 		(_deck.get_child(base_cell + 4) as Label).text = "%d%%" % int(a.fuel_fraction() * 100.0)
@@ -1321,7 +1369,13 @@ func _launch_selected() -> void:
 	if _base == null or _type_id == "" or _launch.disabled or int(_count.value) <= 0:
 		return
 	if _airlifting:
-		var order := Order.rescue(_type_id, _airlift_destination) if _rescuing else Order.airlift(_type_id, _airlift_destination)
+		var order: Order
+		if _rescuing:
+			order = Order.rescue(_type_id, _airlift_destination)
+		elif _evacuating():
+			order = Order.evacuate(_type_id, _airlift_destination)
+		else:
+			order = Order.airlift(_type_id, _airlift_destination)
 		order_requested.emit(_base, order)
 		refresh()
 		return
@@ -1625,7 +1679,7 @@ func show_receipt(message: String, accepted: bool) -> void:
 
 
 func _launch_key() -> String:
-	return "%d|%s|%s" % [_base.id if _base != null else -1, _type_id, "rescue" if _rescuing else "airlift" if _airlifting else "rearm" if _rearming else "launch"]
+	return "%d|%s|%s" % [_base.id if _base != null else -1, _type_id, "rescue" if _rescuing else "evacuate" if _evacuating() else "airlift" if _airlifting else "rearm" if _rearming else "launch"]
 
 
 func _refresh_anchors() -> void:

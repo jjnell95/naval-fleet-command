@@ -2603,3 +2603,83 @@ func test_watch_aircraft_keeps_the_ship_selected_and_remembers_its_lens() -> voi
 		host.embarked.clear()
 		a.home = null
 		_free_view(f)
+
+
+func _still(view: WorldView) -> void:
+	for i in 20:
+		view._process(0.2)
+	assert_eq(view._viewport.render_target_update_mode, SubViewport.UPDATE_DISABLED, "an unmoving paused picture keeps the last texture")
+	assert_true(view.is_processing(), "controls and label updates continue")
+
+
+func _fresh(view: WorldView) -> void:
+	view._process(0.2)
+	assert_eq(view._viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS, "a change requests a fresh frame")
+	_still(view)
+
+
+func test_the_paused_picture_updates_on_each_input_and_rests_between_changes() -> void:
+	var saved_paused := SimClock.paused
+	SimClock.paused = true
+	var ship := _unit("usn_cvn_ford", "BLUE", Vector2.ZERO)
+	var base := _unit("shore_air_station", "BLUE", Vector2(3, 1))
+	var f := _live_view([ship, base])
+	f.map.selected = [ship] as Array[Unit]
+	var view: WorldView = f.view
+	view.set_quality(ObserverQuality.FULL, false)
+	_fresh(view)
+	view._board_button.pressed.emit()
+	_fresh(view)
+	view._posts.item_selected.emit(3)
+	_fresh(view)
+	view._deck.drag(50., -30.)
+	_fresh(view)
+	view._deck.zoom_by(0.6)
+	_fresh(view)
+	view._board_button.pressed.emit()
+	_fresh(view)
+	view.sun_offset_s += 3600.0
+	_fresh(view)
+	view.set_quality(ObserverQuality.PERFORMANCE, false)
+	_fresh(view)
+	f.map.selected = [base] as Array[Unit]
+	_fresh(view)
+	var stamp := SimClock.sim_time
+	SimClock.sim_time += .25
+	_fresh(view)
+	SimClock.sim_time = stamp
+	_fresh(view)
+	view.set_suspended(true)
+	view.set_suspended(false)
+	_fresh(view)
+	SimClock.paused = false
+	for i in 4:
+		view._process(.01)
+		assert_eq(view._viewport.render_target_update_mode, SubViewport.UPDATE_ALWAYS)
+	SimClock.paused = saved_paused
+	_free_view(f)
+
+
+func test_relighting_a_paused_picture_or_switching_the_dive_layer_draws_a_new_frame() -> void:
+	var saved_paused := SimClock.paused
+	SimClock.paused = true
+	var boat := _unit("usn_ssn_virginia", "BLUE", Vector2(15, 0))
+	boat.depth_m = 82.0
+	var f := _live_view([boat])
+	f.map.selected = [boat] as Array[Unit]
+	var view: WorldView = f.view
+	_fresh(view)
+	assert_eq(view._scene.dive.key, "u:%d" % boat.id)
+	view._dive_button.pressed.emit()
+	_fresh(view)
+	assert_true(view._scene.dive.key.is_empty())
+	Detection.environment = {"rain_intensity": .72, "cloud_cover": .98, "wind_kn": 15.}
+	_fresh(view)
+	view.size = Vector2(805, 540)
+	_fresh(view)
+	view._dive_button.pressed.emit()
+	_fresh(view)
+	assert_eq(view._scene.dive.key, "u:%d" % boat.id)
+	Detection.environment = {}
+	SimClock.paused = saved_paused
+	_free_view(f)

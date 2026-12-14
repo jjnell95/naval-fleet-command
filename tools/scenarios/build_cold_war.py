@@ -403,15 +403,25 @@ def catalogue():
     runway = dict(launch_requirement="runway", decoy_count=0, source_status=estimate,
                   turn_rate_deg_s=4., cruise_altitude_m=3400., altitude_rate_m_s=18.)
     aircraft("c130h", "C-130H Hercules", "C-130H", "USA", "transport aircraft", [], {}, 330,
-             **runway, length_m=30., cruise_speed_kn=260., airlift_capacity=3,
+             **runway, length_m=30., cruise_speed_kn=260., evacuation_seats=18, airlift_capacity=3,
              role="Air Force theater airlift",
              recognition_note="Four four-bladed propellers sit under a high wing. Look for the short cabin and raised loading ramp.",
              service_note="Carry three crates between air stations in the 1990 editor.")
     aircraft("c141b", "C-141B Starlifter", "C-141B", "USA", "transport aircraft", [], {}, 490,
-             **runway, length_m=51., cruise_speed_kn=400., endurance_s=24000., airlift_capacity=4,
+             **runway, length_m=51., cruise_speed_kn=400., endurance_s=24000., evacuation_seats=22, airlift_capacity=4,
              role="Air Force long-distance airlift",
              recognition_note="A long narrow cabin hangs below a swept wing with four slim engines. A high T-tail clears the rear ramp.",
              service_note="Carry four crates between air stations. This transport needs a runway.")
+    aircraft("c9a", "C-9A Nightingale", "C-9A", "USA", "transport aircraft", [], {}, 425,
+             **runway, length_m=36.4, cruise_speed_kn=355., endurance_s=16000., evacuation_seats=18,
+             role="Air Force medical airlift",
+             recognition_note="A long white cabin ends in a T-tail above two slim engines. The upper cabin carries Air Force lettering.",
+             service_note="Choose Airlift and Evacuate to in F3. This medical transport moves one group between airfields.")
+    aircraft("c9b", "C-9B Skytrain II", "C-9B", "USA", "transport aircraft", [], {}, 425,
+             **runway, length_m=36.4, cruise_speed_kn=355., endurance_s=16000., evacuation_seats=20,
+             airlift_capacity=2, role="Navy passenger and cargo transport",
+             recognition_note="A low swept wing and T-tail frame a long white cabin with a large forward door and Navy lettering.",
+             service_note="Choose a passenger group or two service crates in F3. This Navy transport needs a runway.")
     aircraft("kc10a", "KC-10A Extender", "KC-10A", "USA", "tanker", [], {}, 475,
              **runway, length_m=55., cruise_speed_kn=380., endurance_s=26800., tanker_offload_s=12600.,
              role="Air Force tanker support",

@@ -15,6 +15,7 @@ recognition_note = "Look for the bright orange tail and outer wing panels. Broad
 service_note = "Deliver three crates between shore air stations. The skis are visible in the observer. The game uses ordinary airfield rules."
 source_status = "PUBLIC type name and service role. Original unarmed model. GAMEPLAY_ESTIMATE for movement, timing and capacity."
 launch_requirement = "runway"
+evacuation_seats = 12
 airlift_capacity = 3
 health = 26.0
 turn_rate_deg_s = 4.0
