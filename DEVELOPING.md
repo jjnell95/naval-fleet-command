@@ -148,6 +148,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recogni
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # click On deck and verify Bridge, Deck and Astern on four ships
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --polar --output-dir=res://work/polar   # compare snowfall, drift ice and open water at one instant
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --splashes --output-dir=res://work/water   # check the spray, foam and return to clear water
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --portraits --output-dir=res://work/mission-portraits   # review before updating assets/ui/operations
 godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --airframes   # project the full aircraft catalogue into both observer sizes

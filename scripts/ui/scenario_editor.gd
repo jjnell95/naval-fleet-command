@@ -48,6 +48,8 @@ var _wind_from: SpinBox
 var _visibility: SpinBox
 var _cloud_cover: SpinBox
 var _rain: SpinBox
+var _snowfall: SpinBox
+var _drift_ice: SpinBox
 var _layer: SpinBox
 var _cz: SpinBox
 var _minutes: SpinBox
@@ -448,7 +450,7 @@ func _build_weather(props: VBoxContainer) -> void:
 	_weather_button = _button(props, "WEATHER & TIME", func() -> void:
 		_weather.visible = _weather_button.button_pressed)
 	_weather_button.toggle_mode = true
-	_weather_button.tooltip_text = "Set the start time, wind, visibility, clouds, rain and water conditions."
+	_weather_button.tooltip_text = "Set the start time, wind, visibility, clouds, precipitation and water conditions."
 	_weather = VBoxContainer.new()
 	_weather.hide()
 	props.add_child(_weather)
@@ -470,6 +472,12 @@ func _build_weather(props: VBoxContainer) -> void:
 	_rain = _spin(_weather, "Rain intensity (%)", 0, 100, 1, func(v: float) -> void: _edit_weather("rain_intensity", v / 100.0))
 	_cloud_cover.custom_arrow_step = 5
 	_rain.custom_arrow_step = 5
+	_snowfall = _spin(_weather, "Snowfall (%)", 0, 100, 1, func(v: float) -> void: _edit_weather("snowfall", v / 100.0))
+	_drift_ice = _spin(_weather, "Drift ice (%)", 0, 100, 1, func(v: float) -> void: _edit_weather("drift_ice", v / 100.0))
+	_snowfall.custom_arrow_step = 5
+	_drift_ice.custom_arrow_step = 5
+	_snowfall.tooltip_text = "Snow below the cloud base in the 3D view. Set visibility separately."
+	_drift_ice.tooltip_text = "Amount of loose ice in the 3D view. Ships retain their normal speed."
 	_layer = _spin(_weather, "Thermal layer depth (m, 0 none)", 0, 600, 1, func(v: float) -> void: _edit_weather("layer_depth_m", int(v)))
 	_layer.custom_arrow_step = 10
 	_cz = _spin(_weather, "Convergence zone (nm, 0 none)", 0, 40, 1, func(v: float) -> void: _edit_weather("cz_range_nm", int(v)))
@@ -806,6 +814,8 @@ func _sync_from_model() -> void:
 	_visibility.value = WorldPresentation.visibility_nm(env)
 	_cloud_cover.value = float(env.get("cloud_cover", 0.28)) * 100
 	_rain.value = float(env.get("rain_intensity", 0)) * 100
+	_snowfall.value = float(env.get("snowfall", 0)) * 100
+	_drift_ice.value = float(env.get("drift_ice", 0)) * 100
 	_sync_sunlight()
 	_layer.value = int(scenario["environment"].get("layer_depth_m", 0))
 	_cz.value = int(scenario["environment"].get("cz_range_nm", 0))

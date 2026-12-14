@@ -2,6 +2,10 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Polar weather, December 2026
+
+- **Weather & Time** in the mission editor now has separate controls for snowfall and drift ice. Snow falls below the clouds, floes ride the swell and loose ice parts around ships. Both effects follow the mission clock. Existing missions and ship speeds are unchanged.
+
 ## Coast Guard icebreakers, December 2026
 
 - Sail Polar Star, Healy and Storis in the modern editor. The 1990 palette includes the Polar class and the white and orange HH-65A Dolphin. Use the visiting pad above the bow on Storis or watch a relief flight from the bridge or deck.
