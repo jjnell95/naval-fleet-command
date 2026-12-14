@@ -1552,6 +1552,10 @@ func _begin_drag(mode: DragMode, e: InputEventMouseButton) -> void:
 		mouse_default_cursor_shape = Control.CURSOR_DRAG
 
 
+func drag_pending() -> bool:
+	return _drag_mode != DragMode.NONE
+
+
 ## Drops any drag in progress. The chart moves between the top area and the 3D pane (G, F10), and
 ## a control that leaves the tree mid-drag never hears the release that would have ended it.
 func cancel_drag() -> void:

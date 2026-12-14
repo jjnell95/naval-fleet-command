@@ -402,3 +402,23 @@ func test_a_cancelled_measurement_keeps_the_last_reading_until_the_next_real_cli
 	_click(main, b)
 	assert_true(m.ruler.waiting_for_end())
 	_close(main)
+
+
+func test_escape_answers_before_modifier_shortcuts_while_dragging() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var start := Vector2(430, 208)
+	var end := start + Vector2(280, 130)
+	var original := m.chart_view()
+	var selected := m.selected.duplicate()
+	for ctrl in [false, true]:
+		_button(main, start, MOUSE_BUTTON_LEFT, true, ctrl, not ctrl)
+		_drag(main, start, end, MOUSE_BUTTON_MASK_LEFT, ctrl, not ctrl)
+		assert_eq(m._drag_mode, TacticalMap.DragMode.ZOOM if ctrl else TacticalMap.DragMode.BOX)
+		_key(main, KEY_ESCAPE, not ctrl, ctrl)
+		assert_eq(m._drag_mode, TacticalMap.DragMode.NONE, "the modifier can be released after Escape")
+		_button(main, end, MOUSE_BUTTON_LEFT, false, ctrl, not ctrl)
+		assert_eq(m.chart_view(), original)
+		assert_eq(m.selected, selected)
+	_close(main)

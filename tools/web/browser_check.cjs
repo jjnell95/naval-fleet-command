@@ -6,6 +6,7 @@
 // delete it and reload again to see the deletion kept.
 // Usage (from the repository root):
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
+// Append --chart-drags to check Escape and a release delivered in the same browser turn.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
 // and opens /play/index.html; needs Playwright and a Chromium.
 const { chromium } = require('playwright');
@@ -182,6 +183,58 @@ async function bridgeView(page, report, out, name) {
   return gold;
 }
 
+// Pause over a distinctive stretch of coastline, clear of the pointer card,
+// message strip and ships. The same location should draw the same pixels.
+async function chartDrags(page, report, out) {
+  await page.keyboard.press('Space');
+  const coast = async name => {
+    await frames(page);
+    const file = path.join(out, 'coast-' + name + '.png');
+    const png = await page.screenshot({ path: file, clip: { x: 413, y: 355, width: 354, height: 149 } });
+    report.screenshots.push(file);
+    return png;
+  };
+  // Insert a complete Escape stroke immediately before the real mouseup.
+  // Separate Playwright calls can accidentally let a frame run between them.
+  const escapeOnRelease = async () => page.evaluate(() => {
+    window.addEventListener('mouseup', () => {
+      const canvas = document.getElementById('canvas');
+      for (const type of ['keydown', 'keyup']) {
+        canvas.dispatchEvent(new KeyboardEvent(type, {
+          key: 'Escape', code: 'Escape', cancelable: true, bubbles: true
+        }));
+      }
+    }, { once: true, capture: true });
+  });
+  const drag = async (button, x, y, dx, dy) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await page.mouse.move(x + dx, y + dy, { steps: 2 });
+  };
+  const pan = () => drag('right', 1131, 219, 140, 60);
+  const original = await coast('start');
+  await pan();
+  const preview = await coast('drag');
+  await escapeOnRelease();
+  await page.mouse.up({ button: 'right' });
+  const canceled = await coast('cancel');
+  await pan();
+  await page.mouse.up({ button: 'right' });
+  const moved = await coast('release');
+  if (preview.equals(original) || !canceled.equals(original) || !moved.equals(preview)) {
+    report.errors.push('Chart drag did not preview, cancel or commit at the expected position');
+  }
+  await drag('left', 123, 741, 25, 12);
+  const regional = await coast('regional');
+  await escapeOnRelease();
+  await page.mouse.up();
+  const returned = await coast('regional-cancel');
+  if (regional.equals(moved) || !returned.equals(moved)) {
+    report.errors.push('Regional drag did not move and then restore the chart');
+  }
+  // The bridge check below also proves that Escape did not drop the selection.
+}
+
 async function playAndSave(page, report, out) {
   report.save = { before: await savedFiles(page), after_save: [], after_reload: [], loaded: false };
   await page.click('canvas', { position: { x: 5, y: 5 } }).catch(() => {});
@@ -208,6 +261,7 @@ async function playAndSave(page, report, out) {
   await page.keyboard.press('Enter');
   await frames(page);
   await shot(page, report, out, 'browser-centered.png');
+  if (process.argv.slice(4).includes('--chart-drags')) await chartDrags(page, report, out);
   // Resizing the observer redraws the coastline masks. Wait for real
   // frames on both sides of the transition, including on software WebGL.
   for (let i = 0; i < 2; i++) {
