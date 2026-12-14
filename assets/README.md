@@ -18,6 +18,8 @@ Both Nimitz models, Ford, America, Mistral, Charles de Gaulle and Queen Elizabet
 
 After changing a hull, rebuild its model and portraits and reimport. Then run `godot --headless --script tools/art/bake_light_points.gd` to update the ship centreline, waterline contact, deck elevation and paint anchors. The tests in `tests/test_carrier_deck.gd` use actual ship and aircraft models.
 
+The four angled centreline builders record the endpoints of the painted dashes in metres relative to the flight deck centre. The light bake writes these to `LANDING_LANES`. The display uses them for a short approach and roll. A parked aircraft keeps its own scale independent of the carrier mesh. Check the wheels against the deck masks with `tests/test_carrier_deck.gd`.
+
 ## Civilian vessels
 
 `tools/art/build_merchants.py` builds the original bulk carrier, period freighter, crude tanker and trawler. The models depict generic trades. They have no military bow numbers, flag or implied nationality. The merchant waterline is relative to the centre of the exported model. Each deck camera uses that same frame.

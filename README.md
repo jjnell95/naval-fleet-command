@@ -45,6 +45,8 @@ In **Pacific Lifeline** select Andersen Air Force Base. With **Tether** active, 
 
 ![A C-5M parked at Andersen under the apron lights](docs/2026-12-14-apron.png)
 
+To watch the next flight, keep the ship or airfield selected. Choose **On deck** or **At base**, then **Aircraft**. The camera follows a [departure or arrival](docs/2026-12-14-landing.png) and shows a parked aircraft between flights. The lower left corner gives its callsign. Switch to **Orbit** to leave the post.
+
 Follow a friendly aircraft in **Tether** to see the change from [a helicopter just above the water](docs/2026-12-14-jayhawk.png) to [an aircraft above the cloud tops](docs/2026-12-14-cloud-tops.png). The camera keeps both wings in the pane at default zoom. Cloud cover, height and drift follow the mission weather.
 
 Select one of your submarines and choose **Full** in the 3D pane to watch the boat under water. In the **Tether** camera the view follows a connected boat beneath the waves. Drag to orbit and scroll to zoom. Select **Surface** to watch from above the water, and **Dive** to go back under.

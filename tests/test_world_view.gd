@@ -2389,8 +2389,10 @@ func test_shipboard_eyes_are_authored_in_the_moving_model_frame() -> void:
 		view._process(0.016)
 		assert_true(view._board_button.visible, id)
 		view._board_button.pressed.emit()
-		assert_eq(posts[id].size(), view._posts.item_count)
-		for i in view._posts.item_count:
+		view._process(0.016)
+		var extra := 1 if WorldView.DeckCamera.Flight.available(id) else 0
+		assert_eq(posts[id].size() + extra, view._posts.item_count)
+		for i in posts[id].size():
 			view._posts.item_selected.emit(i)
 			view._process(0.016)
 			assert_eq(view._deck.ship, ship)
@@ -2457,7 +2459,7 @@ func test_shipboard_view_requires_the_same_own_live_ship_and_valid_post() -> voi
 	view._board_button.pressed.emit()
 	view._process(0.016)
 	var saved := view.capture_camera_view()
-	for bad in [{"x": NAN}, {"lens": INF}, {"y": "left"}, {"post": 3}, {"id": "wrong"}]:
+	for bad in [{"x": NAN}, {"lens": INF}, {"y": "left"}, {"post": 4}, {"id": "wrong"}]:
 		var copy := saved.duplicate(true)
 		copy.aboard.merge(bad, true)
 		view.restore_camera_view(copy)
@@ -2540,4 +2542,64 @@ func test_friendly_airfields_offer_three_ground_posts_and_restore_the_sight_line
 		view._board_button.pressed.emit()
 		view._process(0.016)
 		assert_eq(view._posts.get_item_text(0), "Bridge")
+		_free_view(f)
+
+
+func test_watch_aircraft_keeps_the_ship_selected_and_remembers_its_lens() -> void:
+	for id: String in ["usn_cvn_ford", "usn_lhd_wasp", "usn_ddg_burke_iii", "shore_air_station"]:
+		var host := _unit(id, "BLUE", Vector2.ZERO)
+		var type := "usn_transport_c2a" if id == "usn_cvn_ford" else "usn_helo_mh60s"
+		var a := _unit(type, "BLUE", Vector2.ZERO, "Harbour 01")
+		var other := _unit("civ_merchant_bulk", "BLUE", Vector2(.3, 0.))
+		a.flight_state = Unit.FlightState.STOWED
+		a.home = host
+		host.embarked.append(a)
+		var f := _live_view([host, a, other])
+		f.map.selected = [host] as Array[Unit]
+		var view: WorldView = f.view
+		view._process(.01)
+		var orbit := view.capture_camera_view()
+		view._board_button.pressed.emit()
+		view._process(.01)
+		assert_eq(view._posts.get_item_text(3), "Aircraft")
+		view._posts.item_selected.emit(3)
+		view._process(.01)
+		var cam := view._scene.camera
+		var deck := view._scene._flight_deck
+		var parked: Node3D = deck.parked[a].node
+		var dist := cam.position.distance_to(parked.global_position)
+		assert_true(dist > 10.0 and dist < 80.0, id + " close view")
+		assert_true(view._motion_label.text.contains("Harbour 01"))
+		assert_true(cam.position.y > parked.global_position.y)
+		assert_eq(f.map.selected, [host])
+		_camera_press(view, MOUSE_BUTTON_WHEEL_UP)
+		view._deck.drag(17., -4.)
+		view._process(.01)
+		assert_true(cam.fov < WorldCamera.FOV_DEG)
+		var saved := view.capture_camera_view()
+		var pose := cam.transform
+		view._board_button.pressed.emit()
+		view._process(.01)
+		assert_eq(view.capture_camera_view(), orbit)
+		view.restore_camera_view(saved)
+		view._process(.01)
+		assert_eq(view._deck.post, 3)
+		assert_true(cam.transform.is_equal_approx(pose))
+		a.flight_state = Unit.FlightState.LAUNCHING
+		a.state_timer_s = 3.0
+		view._process(.01)
+		assert_true(view._motion_label.text.begins_with("Departure"))
+		f.map.selected = [other] as Array[Unit]
+		view._process(.01)
+		assert_true(view._deck.ship == null)
+		view._board_button.pressed.emit()
+		view._process(.01)
+		assert_eq(view._posts.item_count, 3)
+		var invalid := view.capture_camera_view()
+		invalid.aboard.post = 3
+		view.restore_camera_view(invalid)
+		view._process(.01)
+		assert_true(view._deck.ship == null, "no aircraft view on a freighter")
+		host.embarked.clear()
+		a.home = null
 		_free_view(f)

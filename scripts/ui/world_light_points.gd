@@ -376,6 +376,13 @@ const FLIGHT_DECKS := {
 	"usn_lha_america": Vector4(-0.000678, 0.022060, 0.037370, 0.03870142),
 	"usn_lhd_wasp": Vector4(0.008255, -0.090512, -0.000000, 0.03884627),
 }
+## Endpoints of the dashed approach line, in deck metres.
+const LANDING_LANES := {
+	"cw90_nimitz": Vector4(-156.416000, -0.000000, 19.968000, -27.936481),
+	"fra_cvn_charles_de_gaulle": Vector4(-122.905000, -1.000000, 13.075000, -20.837337),
+	"usn_cvn_ford": Vector4(-158.390000, -0.000000, 20.220000, -28.289045),
+	"usn_cvn_nimitz": Vector4(-156.510000, -0.000000, 19.980000, -27.953270),
+}
 ## Flight deck edge lamps in metres relative to the deck centre.
 const DECK_LAMPS := {
 	"cw90_perry": [

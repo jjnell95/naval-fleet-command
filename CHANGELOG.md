@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Watching the flight line, December 2026
+
+- Choose Aircraft at a friendly airfield or aboard a ship with a landing area to see the next flight at close range. The chart selection stays with the ship or base. Saving a game also saves this post and its zoom.
+- A returning fixed-wing aircraft now follows the painted centreline on the four angled decks. The animation accounts for roll and pitch and keeps the same wingspan through lift-off.
+- During a transfer, the observer checks camera clearance against the nearer friendly ship in view.
+
 ## Civilian traffic, December 2026
 
 - The two freighters, tanker and fishing vessel have distinct original hulls, deck fittings and matching Reference illustrations. The tanker appears in the briefing with its new silhouette.

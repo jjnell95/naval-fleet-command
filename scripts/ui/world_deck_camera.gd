@@ -1,10 +1,14 @@
 extends RefCounted
-## Three local viewpoints on an authored hull. This camera lives inside
+## Fixed posts and the active flight line. This camera lives inside
 ## Tether. Leaving it restores the same orbit and the same chart selection.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
 const Field := preload("res://scripts/ui/world_airfield.gd")
+const Flight := preload("res://scripts/ui/world_flight_camera.gd")
 const NAMES := ["Bridge", "Deck", "Astern"]
+const AIRCRAFT := 3
+const SHIP_POSTS := NAMES + ["Aircraft"]
+const BASE_POSTS := Field.POSTS + ["Aircraft"]
 const COMPASS := ["N", "E", "S", "W"]
 const MAX_PAN := 76.0
 const MAX_TILT := 38.0
@@ -34,7 +38,7 @@ static func available(record: Dictionary, focus: Dictionary) -> Unit:
 
 func choose(u: Unit, index := 0) -> void:
 	ship = u
-	post = clampi(index, 0, NAMES.size() - 1)
+	post = clampi(index, 0, names().size() - 1)
 	pan = Vector2.ZERO
 	lens = 1.0
 
@@ -58,7 +62,7 @@ func restore(u: Unit, data: Variant) -> void:
 		return
 	if not data is Dictionary or not data.get("id") is int or data.id != u.id:
 		return
-	if not data.get("post") is int or data.post < 0 or data.post >= NAMES.size():
+	if not data.get("post") is int or data.post < 0 or data.post >= _posts_for(u).size():
 		return
 	for key: String in ["x", "y", "lens"]:
 		if not data.get(key) is float or not is_finite(data[key]):
@@ -68,8 +72,16 @@ func restore(u: Unit, data: Variant) -> void:
 	zoom_by(data.lens)
 
 
+static func _posts_for(u: Unit) -> Array:
+	if u == null or u.spec == null:
+		return NAMES
+	if Field.supports(u.spec.id):
+		return BASE_POSTS
+	return SHIP_POSTS if Flight.available(u.spec.id) else NAMES
+
+
 func names() -> Array:
-	return Field.POSTS if ship != null and Field.supports(ship.spec.id) else NAMES
+	return _posts_for(ship)
 
 
 func place(shot: Dictionary, hull: Node3D, bounds := AABB()) -> void:

@@ -739,18 +739,29 @@ func _deck_controls(tether: bool, shot: Dictionary) -> void:
 	var title := "Orbit" if aboard else ("At base" if shore else "On deck")
 	if _board_button.text != title or _posts.visible != aboard or (aboard and _posts.get_item_text(0) != _deck.names()[0]):
 		_board_button.text = title
-		_board_button.tooltip_text = "Watch from the tower, apron or runway" if shore else "Watch from the bridge, deck or stern"
+		_board_button.tooltip_text = "Watch the flight line from the airfield" if shore else "Watch from the bridge, deck or stern"
 		if aboard:
 			_board_button.tooltip_text = "Return to the previous orbit"
 			var names := _deck.names()
-			for i in names.size():
-				_posts.set_item_text(i, names[i])
+			_posts.clear()
+			for station: String in names:
+				_posts.add_item(station)
 		_posts.visible = aboard
 		_camera_select.visible = not aboard
 	if aboard:
+		var deck := _scene._flight_deck
+		if _deck.post == DeckCamera.AIRCRAFT and deck.ship != ship:
+			_deck.choose(ship)
 		if _posts.selected != _deck.post:
 			_posts.select(_deck.post)
-		_deck.place(shot, record.root, record.bounds)
+		if _deck.post == DeckCamera.AIRCRAFT:
+			var flight := DeckCamera.Flight.subject(deck, _scene._records)
+			_deck.bearing = DeckCamera.Flight.place(shot, deck, flight, _deck.pan, _deck.lens, rig.viewport_aspect)
+			var empty := "Apron clear" if shore else "Deck clear"
+			_motion_label.text = empty if flight.is_empty() else "%s  ·  %s" % [flight.phase, flight.unit.callsign]
+			_motion_label.visible = true
+		else:
+			_deck.place(shot, record.root, record.bounds)
 		_hud.queue_redraw()
 
 

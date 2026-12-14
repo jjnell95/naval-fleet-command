@@ -201,6 +201,8 @@ After changing a surface or submarine mesh, run `python3 tools/art/bake_hull_sha
 
 Changes to flight decks, landing circles or their origins also need `python3 tools/art/bake_deck_masks.py`. Reimport the greyscale masks in `assets/observer/decks/` with mipmaps and 3D compression detection off. Run `python3 tools/art/bake_deck_masks.py --check` and the carrier deck tests.
 
+When changing an angled landing strip, keep the two endpoints in the model manifest with the painted line. Check `tests/test_deck_motion.gd` for the approach, handoff to flight, camera clearance and viewpoint priority. For a transfer in play, open Pacific Lifeline's Marianas exercise, select Andersen, choose **At base → Aircraft** and send the C-5M to Saipan. Switch the post to Saipan to see it arrive. The observer only moves the display models.
+
 After reimporting a ship or aircraft, run `godot --headless --script tools/art/bake_light_points.gd`. Include the resulting `scripts/ui/world_light_points.gd` in the change. The world view reads those positions directly. The test in `tests/test_world_finishes.gd` checks them against the model vertices.
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
