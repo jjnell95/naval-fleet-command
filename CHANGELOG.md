@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Ships under way, December 2026
+
+- Foam follows the shape of every surface hull at the waterline. Waves start under the bow even when the deck overhangs the water. A stopped ship shades the water in close-up.
+- Twin bows part the water separately. On catamarans the two wakes spread and merge astern. The water remains visible between the hulls.
+
 ## Full-screen observer, December 2026
 
 - Step through friendly platforms with **Prev** and **Next** or the comma and period keys. Classic **Tab** also advances in full-screen 3D. **Find** opens the task group search.

@@ -136,6 +136,7 @@ var _sun_key := Vector2(INF, INF)
 var _sun_up := 0.0
 var _bow_mesh: PlaneMesh
 var _bow_material: ShaderMaterial
+var _waterplanes := {}  # one small section texture per ship design, shared across hulls
 var _rotor_mesh: PlaneMesh
 var _rotor_material: ShaderMaterial
 var _three_blade_material: ShaderMaterial
@@ -893,8 +894,11 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 			if shade:
 				WorldMaterials.shade_subject(rec.shade_field, rec.meshes)
 	var bow: MeshInstance3D = rec["bow"]
-	var under_way: bool = domain == "surface" and unit != null and speed > 0.3 and e["kind"] in ["own", "visual"] and not rec["model_id"].begins_with("marker:")
-	if not under_way:
+	# The ship in close-up still shades the water while stopped. A symbol
+	# or unobserved report never gets a wake or a model-shaped shadow.
+	var close_up: bool = subject_detail and e.key == _focus_key
+	var surface: bool = domain == "surface" and unit != null and e.kind in ["own", "visual"] and not rec.model_id.begins_with("marker:")
+	if not surface or (speed <= 0.3 and not close_up):
 		if bow != null:
 			bow.visible = false
 		return
@@ -903,11 +907,11 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 	var centre := root.position
 	if LightPoints.WATER_CONTACT.has(rec.model_id):
 		var wet: Vector3 = LightPoints.WATER_CONTACT[rec.model_id] * scale
-		# Civilian waterlines use the model origin. A flight deck
-		# can have an island that offsets its centre from the hull.
+		# The same centreline and aft end carry through to the wake strip.
 		var deck: Vector4 = LightPoints.FLIGHT_DECKS.get(rec.model_id, Vector4.ZERO)
 		centre += root.basis * Vector3(deck.x, 0.0, deck.z)
-		centre += Basis(Vector3.UP, yaw).x * ((wet.x + wet.y) * 0.5)
+		var across := float(LightPoints.WATER_SECTIONS[rec.model_id][0]) * scale
+		centre += Basis(Vector3.UP, yaw) * Vector3((wet.x + wet.y) * 0.5, 0.0, across)
 		beam = wet.z
 		length = wet.y - wet.x
 	if bow == null:
@@ -921,6 +925,12 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 		rec["bow_beam"] = -1.0
 		rec["bow_speed"] = -1.0
 	var bow_material := bow.material_override as ShaderMaterial
+	if rec.get("bow_id", "") != rec.model_id:
+		rec["bow_id"] = rec.model_id
+		var plane := _waterplane(rec.model_id)
+		rec["wash"] = plane.get("wash", Vector2.ZERO)
+		bow_material.set_shader_parameter("hull_sections", plane.get("texture"))
+		bow_material.set_shader_parameter("stem_offset", plane.get("stem", -1.0))
 	if not is_equal_approx(float(rec["bow_beam"]), beam):
 		rec["bow_beam"] = beam
 		bow_material.set_shader_parameter("hull_beam", beam)
@@ -931,6 +941,24 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 	bow.position = Vector3(centre.x, 0.0, centre.z)
 	bow.rotation = Vector3(0.0, yaw, 0.0)
 	bow.scale = Vector3(length * 1.5, 1.0, length * 0.5 + beam * 3.0)
+
+
+## The art bake has already sliced the mesh. Only a few hundred bytes
+## are unpacked once, even with many identical ships in view.
+func _waterplane(id: String) -> Dictionary:
+	if not LightPoints.WATER_SECTIONS.has(id):
+		return {}
+	if not _waterplanes.has(id):
+		var data: PackedByteArray = LightPoints.WATER_SECTIONS[id][1].hex_decode()
+		var image := Image.create_from_data(data.size() / 3, 1, false, Image.FORMAT_RGB8, data)
+		# Two hulls have separate stems. A single bow, including the
+		# forward end of a trimaran, makes one wave on the centreline.
+		var stem := (data[-3] + data[-2]) / 1020.0 if data[-2] > 0 else 0.0
+		var wash := Vector2.ZERO
+		if data[1] > 0 and data[2] == 0:
+			wash = Vector2(data[0] + data[1], data[0] - data[1]) / 1020.0
+		_waterplanes[id] = {"texture": ImageTexture.create_from_image(image), "stem": stem, "wash": wash}
+	return _waterplanes[id]
 
 
 ## Navigation lights come on as the light goes, on ours and on anything sighted.
@@ -1254,12 +1282,15 @@ func _apply_trails(rec: Dictionary, e: Dictionary, base: Vector3, heading: float
 		if not _trails.has(key):
 			_seed_trail(key, pos, heading, _speed_kn(e), spacing_nm)
 		_sample_trail(rec, pos, spacing_nm)
-		var aft := -length * 0.46
+		var forward := WorldPresentation.heading_vector(heading)
+		var stern := base - forward * (length * 0.46)
 		if LightPoints.WATER_CONTACT.has(rec.model_id):
-			aft = LightPoints.WATER_CONTACT[rec.model_id].x * (rec.root as Node3D).scale.x
-		var stern := base + WorldPresentation.heading_vector(heading) * aft
+			var aft: float = LightPoints.WATER_CONTACT[rec.model_id].x
+			var across: float = LightPoints.WATER_SECTIONS[rec.model_id][0]
+			stern = base + (forward * aft + forward.cross(Vector3.UP) * across) * (rec.root as Node3D).scale.x
 		stern.y = 0.0
-		_build_wake(rec, stern, -WorldPresentation.heading_vector(heading), beam, spread, life, churn)
+		var wash: Vector2 = rec.get("wash", Vector2.ZERO) if e.domain == "surface" else Vector2.ZERO
+		_build_wake(rec, stern, -forward, beam, spread, life, churn, wash)
 	elif rec["wake"] != null:
 		(rec["wake"] as MeshInstance3D).visible = false
 		# A stopped or no longer observed hull must not trail a line back to
@@ -1331,7 +1362,7 @@ func _release_strip(mi: MeshInstance3D) -> void:
 ## A strip from the stern back along the sampled track, widening as a Kelvin wake does and
 ## fading with distance and age. `astern` is the unit vector aft. The foam itself is the wake
 ## shader's business.
-func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, spread: float, life: float, churn: float) -> void:
+func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, spread: float, life: float, churn: float, wash: Vector2) -> void:
 	var trail: Array = _trails.get(rec["key"], [])
 	var mi: MeshInstance3D = rec["wake"]
 	if mi == null:
@@ -1340,7 +1371,7 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 	var eye := camera.global_position if camera != null else Vector3.ZERO
 	if paused:
 		# Only horizontal eye position changes wake detail. The shader still animates the foam and swell.
-		var pose := [sim_now, origin_nm, stern, astern, beam, spread, life, churn, daylight, Vector2(eye.x, eye.z)]
+		var pose := [sim_now, origin_nm, stern, astern, beam, spread, life, churn, wash, daylight, Vector2(eye.x, eye.z)]
 		if mi.visible and rec.get("paused_wake") == pose:
 			return
 		rec["paused_wake"] = pose
@@ -1398,7 +1429,9 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 		var hw := beam * 0.6 + d * spread
 		var fade := pow(1.0 - d / total, 1.3) * clampf(1.0 - (sim_now - times[j]) / life, 0.0, 1.0)
 		var y := 0.0
-		var c := Color(0.92 * shade, 0.95 * shade, 0.97 * shade, fade * churn * 0.92)
+		# Two bow waves need two channels of wash. Carry their offset and
+		# half-width in beams, keeping the one shared material and strip.
+		var c := Color(wash.x, wash.y, shade, fade * churn * 0.92)
 		im.surface_set_color(c)
 		im.surface_set_uv(Vector2(0.0, d))
 		im.surface_set_uv2(Vector2(-hw, beam))

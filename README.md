@@ -37,6 +37,8 @@ New players start with the **Classic** gameplay preset and the default controls.
 
 Select a ship and press **F10** to open the full-screen observer. Drag to orbit and turn the wheel to zoom. Both modern Arleigh Burke variants and Ticonderoga have new hulls, bridges, hangars and detailed decks. On your own ships the observer can also show the number from the mission callsign and a flag that moves with the wind.
 
+Watch the water at the bow. Foam traces the hull below an overhanging deck. A catamaran parts the sea at each bow and leaves two wakes that merge astern. Click the clock for messages, or step through friendly platforms with **Prev** and **Next**.
+
 ![USS Jack H. Lucas in the North Cape observer with her own bow number, bridge and wake](docs/2026-12-14-ship-view.png)
 
 Watch one of your [Nimitz or Ford carriers](docs/2026-12-14-flight-deck.png) or Wasp in **Tether**. The observer shows a selection of the air wing. A departure leaves an empty spot until the aircraft returns. Open **Air Operations** with **F3** for the full roster and readiness times.
