@@ -92,17 +92,17 @@
   {
     "id": "civ_fishing_trawler",
     "kind": "platform",
-    "triangles": 2844
+    "triangles": 10556
   },
   {
     "id": "civ_merchant_bulk",
     "kind": "platform",
-    "triangles": 7540
+    "triangles": 19504
   },
   {
     "id": "civ_tanker_vlcc",
     "kind": "platform",
-    "triangles": 3356
+    "triangles": 24816
   },
   {
     "id": "cw90_53_65",
@@ -168,6 +168,16 @@
     "id": "cw90_c141b",
     "kind": "platform",
     "triangles": 20148
+  },
+  {
+    "id": "cw90_c9a",
+    "kind": "platform",
+    "triangles": 20494
+  },
+  {
+    "id": "cw90_c9b",
+    "kind": "platform",
+    "triangles": 19822
   },
   {
     "id": "cw90_ch46d",
@@ -237,7 +247,7 @@
   {
     "id": "cw90_merchant",
     "kind": "platform",
-    "triangles": 7312
+    "triangles": 19092
   },
   {
     "id": "cw90_mk45",
@@ -1405,6 +1415,11 @@
     "triangles": 18744
   },
   {
+    "id": "usaf_c37a",
+    "kind": "platform",
+    "triangles": 14162
+  },
+  {
     "id": "usaf_c5m",
     "kind": "platform",
     "triangles": 23508
@@ -1513,6 +1528,11 @@
     "id": "usn_aew_e2d",
     "kind": "platform",
     "triangles": 4924
+  },
+  {
+    "id": "usn_c37b",
+    "kind": "platform",
+    "triangles": 13346
   },
   {
     "id": "usn_c40a",

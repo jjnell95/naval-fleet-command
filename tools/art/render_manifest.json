@@ -11,8 +11,104 @@
  "civ_fishing_trawler": {
   "kind": "platform",
   "domain": "surface",
-  "recognition_revision": "2026-11-17",
-  "waterline_y": -1.2009
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -1.4812,
+  "posts": [
+   [
+    2.682302,
+    0.313331,
+    0.474744,
+    -4.0,
+    -16.0
+   ],
+   [
+    -0.156665,
+    0.294341,
+    -0.878276,
+    167.0,
+    -16.0
+   ],
+   [
+    -4.101785,
+    -0.493733,
+    -0.633783,
+    188.0,
+    -13.0
+   ]
+  ],
+  "water_contact": [
+   -4.984808,
+   4.507691,
+   2.52858
+  ]
+ },
+ "civ_merchant_bulk": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.5872,
+  "posts": [
+   [
+    -3.178225,
+    0.672662,
+    0.625733,
+    0.0,
+    -10.5
+   ],
+   [
+    -3.055064,
+    -0.069278,
+    -0.738464,
+    6.0,
+    -6.0
+   ],
+   [
+    -4.870185,
+    -0.065305,
+    0.297968,
+    181.0,
+    -14.0
+   ]
+  ],
+  "water_contact": [
+   -4.996822,
+   4.62754,
+   1.583103
+  ]
+ },
+ "civ_tanker_vlcc": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.2988,
+  "posts": [
+   [
+    -3.622664,
+    0.535021,
+    0.727676,
+    0.0,
+    -10.5
+   ],
+   [
+    -3.420466,
+    0.137483,
+    -0.0,
+    0.0,
+    -4.0
+   ],
+   [
+    -4.865976,
+    0.013718,
+    0.283317,
+    173.0,
+    -12.0
+   ]
+  ],
+  "water_contact": [
+   -4.998091,
+   4.71221,
+   1.771474
+  ]
  },
  "cw90_a6e": {
   "kind": "platform",
@@ -32,6 +128,16 @@
   "recognition_revision": "2026-12-14"
  },
  "cw90_c141b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "cw90_c9a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "cw90_c9b": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-12-14"
@@ -77,6 +183,40 @@
   "domain": "subsurface",
   "waterline_y": 0.2215,
   "recognition_revision": "2026-10-02"
+ },
+ "cw90_merchant": {
+  "kind": "platform",
+  "domain": "surface",
+  "recognition_revision": "2026-12-14",
+  "waterline_y": -0.6551,
+  "posts": [
+   [
+    -1.959682,
+    0.625125,
+    0.527703,
+    0.0,
+    -10.5
+   ],
+   [
+    -1.837905,
+    0.04996,
+    0.588279,
+    -6.0,
+    -8.0
+   ],
+   [
+    -4.802408,
+    -0.123027,
+    0.08181,
+    181.0,
+    -10.0
+   ]
+  ],
+  "water_contact": [
+   -4.996003,
+   4.583833,
+   1.446718
+  ]
  },
  "cw90_mystic": {
   "kind": "platform",
@@ -140,6 +280,12 @@
     194.0,
     -11.0
    ]
+  ],
+  "landing_lane": [
+   -156.416,
+   -0.0,
+   19.968,
+   -27.936481
   ],
   "deck_origin": [
    0.002892,
@@ -794,6 +940,12 @@
     193.0,
     -9.0
    ]
+  ],
+  "landing_lane": [
+   -122.905,
+   -1.0,
+   13.075,
+   -20.837337
   ],
   "deck_origin": [
    0.001604,
@@ -1971,6 +2123,11 @@
   "domain": "air",
   "recognition_revision": "2026-12-13"
  },
+ "usaf_c37a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "usaf_c5m": {
   "kind": "platform",
   "domain": "air",
@@ -2552,6 +2709,11 @@
   "domain": "air",
   "recognition_revision": "2026-12-14"
  },
+ "usn_c37b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "usn_c40a": {
   "kind": "platform",
   "domain": "air",
@@ -2731,6 +2893,12 @@
     -11.0
    ]
   ],
+  "landing_lane": [
+   -158.39,
+   -0.0,
+   20.22,
+   -28.289045
+  ],
   "deck_origin": [
    0.002589,
    -0.132843,
@@ -2804,6 +2972,12 @@
     194.0,
     -11.0
    ]
+  ],
+  "landing_lane": [
+   -156.51,
+   -0.0,
+   19.98,
+   -27.95327
   ],
   "deck_origin": [
    0.002871,

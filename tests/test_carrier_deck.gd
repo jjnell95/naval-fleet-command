@@ -548,3 +548,28 @@ func test_shadow_returns_with_the_flight_and_releases_the_mask_on_land_or_loss_o
 	scene.free()
 	for base: Unit in entries:
 		_release(base)
+
+
+func test_parked_aircraft_keep_all_their_wheels_on_the_deck() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	for id: String in Art.FLIGHT_DECKS:
+		var ship := _carrier(id)
+		var entry := WorldPresentation.own_entry(ship)
+		scene.update(0.016, [entry], entry.key)
+		if deck.parked.is_empty():
+			_release(ship)
+			continue
+		var mask: Texture2D = deck._shade._paint.get_shader_parameter("deck_mask")
+		var image := mask.get_image()
+		for a: Unit in deck.parked:
+			var rec: Dictionary = deck.parked[a]
+			var plane: Node3D = rec.node
+			for tyre: Vector4 in rec.tyres:
+				var spot := (plane.transform * Vector3(tyre.x, 0.0, tyre.y)) / deck._deck.w
+				var pixel := mask.get_size() * .5 + Vector2(spot.x, spot.z) * deck._shade.MASK_DENSITY
+				var inside := Rect2(Vector2.ZERO, mask.get_size()).has_point(pixel)
+				assert_true(inside and image.get_pixelv(Vector2i(pixel)).r > .55,
+						"%s on %s at %s" % [a.spec.id, id, spot])
+		_release(ship)
+	scene.free()

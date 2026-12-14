@@ -38,7 +38,7 @@ static func available(ship: Unit, roster: Array) -> int:
 
 static func plan(base: Unit, type_id: String, ship: Unit, missions: AirMissionManager) -> RescueFlight:
 	var flight := RescueFlight.new()
-	flight.reason = flight._select(base, type_id, missions, true)
+	flight.reason = flight._select(base, type_id, missions, Job.RESCUE)
 	if flight.reason == "":
 		flight.reason = flight._check_rescue(base, ship, missions.unit_manager.units)
 	return flight

@@ -18,6 +18,7 @@ signal aircraft_recovered(aircraft: Unit, parent: Unit)
 signal people_picked_up(aircraft: Unit, ship: Unit, count: int)
 signal people_landed(aircraft: Unit, base: Unit, count: int)
 signal cargo_delivered(aircraft: Unit, base: Unit, crates: int)
+signal evacuation_landed(aircraft: Unit, origin: Unit, base: Unit, count: int)
 signal recovery_requested(aircraft: Unit, destination: Unit)
 signal aircraft_lost(aircraft: Unit, reason: String)
 signal aircraft_bingo(aircraft: Unit)
@@ -205,7 +206,8 @@ func prepare_aircraft(base: Unit, order: Order, missions: AirMissionManager) -> 
 ## to another dispatch, diversion or return order in this same simulation tick.
 func dispatch_airlift(base: Unit, order: Order, missions: AirMissionManager) -> bool:
 	var dest := order.recovery_base
-	var quote := Airlift.preview(base, order.aircraft_id, dest, missions)
+	var evacuating := order.type == Order.Type.EVACUATE
+	var quote := Airlift.evacuation(base, order.aircraft_id, dest, missions) if evacuating else Airlift.preview(base, order.aircraft_id, dest, missions)
 	if quote.reason != "":
 		order.receipt = quote.reason
 		return false
@@ -214,8 +216,10 @@ func dispatch_airlift(base: Unit, order: Order, missions: AirMissionManager) -> 
 		order.receipt = "Departure no longer available."
 		return false
 	a.airlift_target_id = dest.id
+	a.evacuation_party = quote.passengers_booked
 	_set_recovery_base(a, dest)
-	order.receipt = "%s departing for %s with %s." % [a.callsign, dest.callsign, Airlift.manifest(a.airlift_cargo)]
+	var load_text := RescueFlight.passengers(a.evacuation_party) if evacuating else Airlift.manifest(a.airlift_cargo)
+	order.receipt = "%s departing for %s with %s." % [a.callsign, dest.callsign, load_text]
 	return true
 
 
@@ -438,6 +442,10 @@ func _step_launch(a: Unit, dt: float) -> void:
 		aircraft_launched.emit(a, a.home)
 		return
 	if a.airlift_target_id >= 0:
+		if a.evacuation_party > 0:
+			# Boarding consumes only the seats reserved on this flight.
+			a.people_aboard = mini(a.evacuation_party, a.home.awaiting_evacuation)
+			a.home.awaiting_evacuation -= a.people_aboard
 		aircraft_launched.emit(a, a.home)
 		if a.recovery_base == null or not request_return(a, a.recovery_base):
 			request_return(a)
@@ -664,18 +672,31 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.altitude_m = move_toward(a.altitude_m, a.ordered_altitude_m, maxf(a.spec.altitude_rate_m_s, 1.0) * dt)
 	if not at_touchdown or a.altitude_m > 0.0:
 		return
-	var landed := a.people_aboard
-	if landed > 0 and a.rescue_ship != null:
+	var origin := a.home
+	var passengers := 0
+	var landed := 0
+	if a.evacuation_party > 0:
+		# A diversion to a different field is still a safe landing.
+		# Going back to the same queue must not award any progress.
+		passengers = a.people_aboard
+		if base == origin:
+			origin.awaiting_evacuation += passengers
+		elif origin != null:
+			origin.people_evacuated += passengers
+		a.people_aboard = 0
+	elif a.people_aboard > 0 and a.rescue_ship != null:
+		landed = a.people_aboard
 		a.rescue_ship.people_rescued += landed
 		a.people_aboard = 0
 		RescueFlight.release(a)
 	var delivered := 0
-	if a.airlift_target_id == base.id and a.airlift_target_id >= 0 and a.home != base and a.airlift_cargo > 0:
+	if a.evacuation_party == 0 and a.airlift_target_id == base.id and a.airlift_target_id >= 0 and a.home != base and a.airlift_cargo > 0:
 		delivered = a.airlift_cargo
 		base.cargo_received += delivered
 		base.service_crates += delivered
 		a.airlift_cargo = 0
 	a.airlift_target_id = -1
+	a.evacuation_party = 0
 	if a.home != null and a.home != base:
 		a.home.embarked.erase(a)
 	a.home = base
@@ -703,6 +724,8 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	var facility := base.spec.flight_facility()
 	a.completed_sorties_by_facility[facility] = int(a.completed_sorties_by_facility.get(facility, 0)) + 1
 	aircraft_recovered.emit(a, base)
+	if passengers > 0 and origin != null:
+		evacuation_landed.emit(a, origin, base, passengers)
 	if landed > 0:
 		people_landed.emit(a, base, landed)
 	if delivered > 0:

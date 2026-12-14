@@ -40,11 +40,13 @@ import build_working_decks as working_decks  # noqa: E402
 import build_polar as polar  # noqa: E402
 import build_deep_sea as deep_sea  # noqa: E402
 import build_maritime as maritime  # noqa: E402
+import build_merchants as merchants  # noqa: E402
 import build_fleet_hulls as fleet_hulls  # noqa: E402
 import build_deck_air as deck_air  # noqa: E402
 import build_rescue_air as rescue_air  # noqa: E402
 import build_lifeline_air as lifeline_air  # noqa: E402
 import build_relief_air as relief_air  # noqa: E402
+import build_shuttle_air as shuttle_air  # noqa: E402
 
 ROOT = HERE.parent.parent
 DATA = ROOT / "data"
@@ -702,37 +704,6 @@ def carrier_markings(m, L, B, z, angle=.12, catapults=True):
 # --------------------------------------------------------------------------------------------
 
 
-def build_fishing_trawler(m, spec):
-    s = Ship(m, spec["length_m"], 10.0, 3.2, 2.1, 4.6, stations=36,
-             transom=.77, fullness=.50, bow_power=1.5)
-    x, d = s.x, s.d
-    # A broad, low stern work deck and raised forward wheelhouse for this generic trawler.
-    work_z = d(.44) * 1.12
-    m.plate([(x(.01), -3.6), (x(.15), -4.4), (x(.47), -4.4), (x(.47), 4.4),
-             (x(.15), 4.4), (x(.01), 3.6)], d(0), work_z, "working_deck", "deck_non_skid")
-    m.prism(x(.45), x(.80), -3.8, 3.8, d(.45), 5.7, .25, "deckhouse", "marking_white")
-    m.box(x(.54), x(.74), -3.7, 3.7, 5.7, 8.0, "bridge", "marking_white")
-    m.box(x(.53), x(.75), -3.9, 3.9, 8.0, 8.25, "wheelhouse_roof", "airframe_blue")
-    m.funnel(x(.49), 1.6, 5.7, 3.2, 1.2, 1.7, -.4, "airframe_blue")
-    m.mast(x(.61), 0, 8.25, 13.3, .18, 3.2)
-
-    drum_x = x(.33)
-    m.cylinder(drum_x, work_z + 1.45, -2.5, 2.5, 1.0, 20, "net_drum", "y", m="rubber")
-    for sign in (-1, 1):
-        side = sign * 2.6
-        m.cylinder(drum_x, work_z + 1.45, side - .10, side + .10, 1.35, 20,
-                   "drum_flange", "y", m="marking_yellow")
-        m.cbox(drum_x, sign * 2.85, work_z + .85, 1.6, .4, 1.7,
-               "winch_frame", "airframe_blue")
-        # Taper the legs toward the overhead crossbar; leave its centre open in stern view.
-        top = (x(.09), sign * 3.2, work_z + 6.8)
-        for foot in (.055, .23):
-            m.rod((x(foot), sign * 3.8, work_z), top, .25, "gantry_leg", "marking_yellow", 8)
-    m.cbox(x(.09), 0, work_z + 6.8, .75, 6.85, .58, "gantry_crossbar", "marking_yellow")
-    finish_surface(m, s, spec)
-    split_hull_materials(s.hull_part, s.draft, paint="airframe_blue")
-
-
 def build_maud(m, spec):
     s = Ship(m, spec["length_m"], 26.0, 7.2, 7.2, 11.6, stations=44,
              transom=.84, fullness=.65, bow_power=1.7)
@@ -799,34 +770,6 @@ def build_type903a(m, spec):
     m.box(x(.28), x(.70), -.9, .9, d(.5), d(.5) + 1.2, "pipe_run", "naval_paint")
     liferafts(m, s, (.10, .20), B * .43, d(.17) + 8.2)
     finish_surface(m, s, spec, deck="flight_deck")
-
-
-def build_vlcc(m, spec):
-    L = spec["length_m"]
-    B, dr, fa, ff = 60.0, 16.0, 8.0, 10.5
-    s = Ship(m, L, B, dr, fa, ff, stations=48, fullness=.86, transom=.70, bow_sharp=False, flare=1.0)
-    x, d = s.x, s.d
-    m.ellipsoid(L * .5 - 10.0, 0, -dr * .70, 22.0, 6.0, 5.5, 12, 6, "bulb", "antifouling")
-    # A very large crude carrier: the whole house aft, a long pipe run and catwalk down the
-    # centreline, the manifold amidships and a low forecastle.
-    m.box(x(.05), x(.14), -B * .38, B * .38, d(.1), d(.1) + 12.0, "accommodation")
-    m.box(x(.06), x(.13), -B * .42, B * .42, d(.1) + 12.0, d(.1) + 15.0, "bridge")
-    m.funnel(x(.05), 0, d(.1) + 15.0, 7.0, 5.0, 7.0, -1.0)
-    m.mast(x(.11), 0, d(.1) + 15.0, d(.1) + 26.0, .4, 6.0)
-    m.box(x(.15), x(.90), -1.6, 1.6, d(.5), d(.5) + 2.2, "catwalk")
-    for yy in (-4.6, -3.2, 3.2, 4.6):
-        m.cylinder(yy, d(.5) + .8, x(.15), x(.88), .55, 8, "pipe", "x")
-    m.box(x(.48), x(.52), -B * .40, B * .40, d(.5), d(.5) + 2.6, "manifold")
-    for sign in (-1, 1):
-        m.cylinder(x(.50), sign * B * .20, d(.5), d(.5) + 12.0, .5, 8, "crane_post")
-        m.rod((x(.50), sign * B * .20, d(.5) + 12.0), (x(.50) + 2.0, sign * B * .44, d(.5) + 6.0), .3, "crane_jib", "naval_paint", 6)
-    for i in range(7):
-        t0 = .18 + i * .10
-        for sign in (-1, 1):
-            m.cbox(x(t0 + .04), sign * B * .22, d(t0) + .7, 3.0, 3.0, 1.4, "tank_hatch")
-    m.box(x(.90), x(.97), -B * .30, B * .30, d(.93), d(.93) + 2.4, "forecastle_house")
-    m.mast(x(.95), 0, d(.95) + 2.4, d(.95) + 12.0, .3, 3.0)
-    finish_surface(m, s, spec, deck="hull_red", railings=False)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1256,8 +1199,6 @@ BUILDERS = {
     "jmsdf_ddh_izumo": build_izumo,
     "pla_aor_type903a": build_type903a,
     "rnon_aux_maud": build_maud,
-    "civ_fishing_trawler": build_fishing_trawler,
-    "civ_tanker_vlcc": build_vlcc,
     "pla_ssn_type093b": build_type093b,
     "pla_ssk_type039a": build_type039a,
     "jmsdf_ssk_taigei": build_taigei,
@@ -1282,9 +1223,11 @@ BUILDERS.update(lifeline_ships.BUILDERS)
 BUILDERS.update(lifeline_air.BUILDERS)
 BUILDERS.update(rescue_air.BUILDERS)
 BUILDERS.update(relief_air.BUILDERS)
+BUILDERS.update(shuttle_air.BUILDERS)
 BUILDERS.update(deck_air.BUILDERS)
 BUILDERS.update(fleet_hulls.BUILDERS)
 BUILDERS.update(maritime.BUILDERS)
+BUILDERS.update(merchants.BUILDERS)
 BUILDERS.update(deep_sea.BUILDERS)
 BUILDERS.update(polar.BUILDERS)
 BUILDERS.update(airfields.BUILDERS)
@@ -1336,13 +1279,13 @@ def build_one(sid, spec, is_weapon):
                      "usn_fighter_f35c", "rn_fighter_f35b", "fra_fighter_rafale_m",
                      "usn_aew_e2d", "fra_aew_e2c", "cw90_e2c", "cw90_s3a"):
             entry["recognition_revision"] = "2026-12-14"
-        elif hasattr(m, "deck_height") or hasattr(m, "posts") or any(sid in source.BUILDERS for source in (airfields, escorts, deck_air, rescue_air, fleet_hulls, maritime, deep_sea, relief_air)):
+        elif hasattr(m, "deck_height") or hasattr(m, "posts") or any(sid in source.BUILDERS for source in (airfields, escorts, deck_air, rescue_air, fleet_hulls, maritime, deep_sea, relief_air, shuttle_air)):
             entry["recognition_revision"] = "2026-12-14"
         elif sid in lifeline_ships.BUILDERS or sid in lifeline_air.BUILDERS:
             entry["recognition_revision"] = "2026-12-13"
         elif sid in support_ships.BUILDERS or sid in transport_planes.BUILDERS:
             entry["recognition_revision"] = "2026-11-29"
-        elif sid in ("rfn_mpa_tu142", "civ_fishing_trawler", "rnon_aux_maud"):
+        elif sid in ("rfn_mpa_tu142", "rnon_aux_maud"):
             entry["recognition_revision"] = "2026-11-17"
         elif sid in air_subs.BUILDERS:
             entry["recognition_revision"] = "2026-10-02"
@@ -1354,7 +1297,7 @@ def build_one(sid, spec, is_weapon):
             for point in m.dive_lamps:
                 x, y, z = (point - center) * info["scale"]
                 entry["dive_lamps"].append([round(x, 6), round(z, 6), round(-y, 6)])
-        if hasattr(m, "bow_mark"):
+        if hasattr(m, "bow_mark") or hasattr(m, "posts"):
             entry.update(escorts.marks(m, info["scale"]))
     print("MODEL %-28s %6d tris %2d surfaces %s" % (sid, info["triangles"], info["surfaces"],
                                                     " ".join("%.1f" % v for v in info["extent_m"])), flush=True)

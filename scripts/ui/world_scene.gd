@@ -16,6 +16,7 @@ const FlightDeck := preload("res://scripts/ui/world_carrier_deck.gd")
 const HullMarks := preload("res://scripts/ui/world_hull_marks.gd")
 const LightPoints := preload("res://scripts/ui/world_light_points.gd")
 const ORIGIN_WRAP_M := 65536.0
+const CAMERA_NEAR_M := 2.0
 const WAKE_SAMPLES := 26
 const WAKE_LIFE_S := 150.0
 const KELVIN_SPREAD := 0.18  # half-width growth per metre astern at cruise
@@ -201,7 +202,7 @@ func build() -> void:
 	camera.name = "Camera"
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	camera.fov = WorldCamera.FOV_DEG
-	camera.near = 2.0
+	camera.near = CAMERA_NEAR_M
 	camera.far = 420000.0
 	add_child(camera)
 	camera.current = true
@@ -902,7 +903,9 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 	var centre := root.position
 	if LightPoints.WATER_CONTACT.has(rec.model_id):
 		var wet: Vector3 = LightPoints.WATER_CONTACT[rec.model_id] * scale
-		var deck: Vector4 = LightPoints.FLIGHT_DECKS[rec.model_id]
+		# Civilian waterlines use the model origin. A flight deck
+		# can have an island that offsets its centre from the hull.
+		var deck: Vector4 = LightPoints.FLIGHT_DECKS.get(rec.model_id, Vector4.ZERO)
 		centre += root.basis * Vector3(deck.x, 0.0, deck.z)
 		centre += Basis(Vector3.UP, yaw).x * ((wet.x + wet.y) * 0.5)
 		beam = wet.z
@@ -1649,10 +1652,11 @@ func focus_frame(key: String) -> Dictionary:
 	# acquire this extra context and no hostile home or location is consulted.
 	if e["kind"] == "own" and e["domain"] == "air":
 		var aircraft: Unit = e.get("unit")
-		var host: Unit = aircraft.recovery_base if aircraft != null and aircraft.recovery_base != null else (aircraft.home if aircraft != null else null)
-		if host != null:
+		var host := AircraftPose.nearby_base(aircraft) if aircraft != null else null
+		if host != null and host.alive and not host.departed and host.faction == aircraft.faction:
 			var deck: Dictionary = _records.get("u:%d" % host.id, {})
-			if not deck.is_empty() and deck.get("root") != null and deck["entry"]["kind"] == "own" and deck["entry"]["domain"] == "surface":
+			var shown: Dictionary = deck.get("entry", {})
+			if deck.get("root") != null and shown.get("unit") == host and shown.get("kind") == "own" and shown.get("domain") == "surface":
 				frame["own_deck"] = {"position": (deck["root"] as Node3D).position, "length": float(deck["entry"]["length_m"]), "height": float(deck["height_m"])}
 	return frame
 

@@ -23,6 +23,10 @@ The 1990 editor also includes five other unarmed support aircraft. The [130th Ai
 
 The Naval Aviation Museum describes the Navy [CH-46D Sea Knight](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/c/ch-46a-sea-knight.html) and Coast Guard [HH-3F Pelican](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/h/hh-3f-pelican.html). The two helicopters can take rescue and delivery assignments in a custom mission. Their in-game deck requirement of four spaces is a size category.
 
+The [Air Mobility Command Museum](https://www.amcmuseum.org/at-the-museum/aircraft/c-9ac-nightingale) records the first C-9A Nightingale in 1968. [Air Mobility Command’s history](https://www.amc.af.mil/Portals/12/documents/AFD-131018-054.pdf) records the white, gray and black paint. The [National Naval Aviation Museum](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/c/c-9b-skytrain-ii0.html) describes the Navy C-9B Skytrain II and the first delivery in 1973. [NAVAIR](https://www.navair.navy.mil/node/21446) describes its retirement in 2014. Both fit the 1990 airfield roster.
+
+The C-9A carries a group in the evacuation game. The C-9B offers a choice between a passenger group and cargo. The original models use illustrative markings. The game counts groups of people without modelling medical care.
+
 ## US platform ledger
 
 **Ticonderoga cruiser:** CG-47 through CG-51 used Mk 26 launchers. **USS Bunker Hill (CG-52)** commissioned **20 September 1986**, the first Ticonderoga with Mk 41 VLS. Use a clearly labeled VLS variant for CG-52 rather than applying it to CG-47. [NHHC Bunker Hill 1987 command history](https://www.history.navy.mil/content/dam/nhhc/research/archives/command-operation-reports/ship-command-operation-reports/b/bunker-hill-cg-52-ii/pdf/1987.pdf), [NHHC commissioning account](https://www.history.navy.mil/news-and-events/news/2022/nhm-092022.html).

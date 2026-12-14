@@ -18,6 +18,22 @@ Both Nimitz models, Ford, America, Mistral, Charles de Gaulle and Queen Elizabet
 
 After changing a hull, rebuild its model and portraits and reimport. Then run `godot --headless --script tools/art/bake_light_points.gd` to update the ship centreline, waterline contact, deck elevation and paint anchors. The tests in `tests/test_carrier_deck.gd` use actual ship and aircraft models.
 
+The four angled centreline builders record the endpoints of the painted dashes in metres relative to the flight deck centre. The light bake writes these to `LANDING_LANES`. The display uses them for a short approach and roll. A parked aircraft keeps its own scale independent of the carrier mesh. Check the wheels against the deck masks with `tests/test_carrier_deck.gd`.
+
+## Civilian vessels
+
+`tools/art/build_merchants.py` builds the original bulk carrier, period freighter, crude tanker and trawler. The models depict generic trades. They have no military bow numbers, flag or implied nationality. The merchant waterline is relative to the centre of the exported model. Each deck camera uses that same frame.
+
+```sh
+models="civ_merchant_bulk cw90_merchant civ_tanker_vlcc civ_fishing_trawler"
+python3 tools/art/build_models.py $models
+python3 tools/art/bake_hull_shade.py $models
+godot --headless --import --quit
+godot --headless --script tools/art/bake_light_points.gd
+godot --audio-driver Dummy --resolution 1600x900 --script tools/art/render_assets.gd -- --raw-dir=res://work/civil $models
+godot --headless --import --quit
+```
+
 ## Shipboard cameras and small decks
 
 The hull builders set three posts in the model's local metre coordinates. The bake converts these to the same frame as the light points and deck markings. `tools/art/build_working_decks.py` details the seven hospital, landing and support ships built in `build_models.py` and `build_lifeline_ships.py`. The bake records pad centres in `HELIPADS` and additional spots relative to that point in `LANDING_OFFSETS`. Keep the aircraft positions, painted circles and `DECK_LAMPS` together when changing a deck. The display assigns departures in roster order and visiting flights in ID order.
@@ -63,7 +79,7 @@ The light-point bake also writes a set of extreme vertices for each aircraft, in
 | `models/<id>.glb` | Interactive inspection model; centred, longest dimension normalised to 10 units |
 | `models/manifest.json` | Model type and triangle count for each asset |
 
-The presentation set contains 197 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
+The presentation set contains 201 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
 
 The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck. America has a straight STOVL deck, Juan Carlos I has a ski jump and Mistral has helicopter landing spots. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
 
@@ -115,6 +131,12 @@ The eight exteriors in `tools/art/build_fleet_hulls.py` share the existing pipel
 ```sh
 models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_independence usn_lcs_freedom usn_ddg_zumwalt usn_sub_los_angeles cw90_sturgeon"
 ```
+
+## Passenger jets
+
+`tools/art/build_shuttle_air.py` builds the C-9A, C-9B, C-37A and C-37B with the same original airfoil and landing gear helpers as the cargo aircraft. The C-9 series has a dark or blue cabin stripe. The C-37s have upturned tips and oval windows. The art uses simplified service lettering and colours. See the [public identity sources](../DATA_SOURCES.md#passenger-aircraft).
+
+Run the build, import, light bake and portrait steps with `cw90_c9a cw90_c9b usaf_c37a usn_c37b`. The plan textures use a 384-pixel import limit. `python3 tools/art/check_airframes.py` checks that each aft mount reaches the cabin and meets a single engine, and that no two mounts support the same pod.
 
 ## Maritime support aircraft
 
@@ -189,7 +211,7 @@ The script requires Python with numpy/trimesh/Pillow, Godot 4.7.2 and Xvfb. Set 
 engine. It imports before rendering and copies the Japanese F-35B and Iranian Kilo **after** their
 donor renders are refreshed. Preserve each plan texture's 384-pixel import limit. The render sidecar marks the revised models with `recognition_revision`. The Reference playtest opens each tagged model and checks framing in three-quarter, profile, plan and front views.
 
-The November revisions add the MH-60R and Tu-142 to the aircraft builder. The fishing trawler and Maud use dedicated hulls in `tools/art/build_models.py`. Each produces a GLB shared by Reference and the live view, plus a matching portrait, thumbnail, profile and plan.
+The November revisions add the MH-60R and Tu-142 to the aircraft builder. The trawler now uses the civilian builder above. Maud has a dedicated hull in `tools/art/build_models.py`. Each produces a GLB shared by Reference and the live view, plus a matching portrait, thumbnail, profile and plan.
 
 ## Blender-free pipeline (2027 theatre catalogue)
 

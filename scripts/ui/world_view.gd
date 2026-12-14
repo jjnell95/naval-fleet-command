@@ -65,6 +65,7 @@ var sun_offset_s := 0.0
 
 var quality := ObserverQuality.new()
 var _container: SubViewportContainer
+var _pause_frames := preload("res://scripts/ui/world_pause.gd").new()
 var _viewport: SubViewport
 var _scene: WorldScene
 var _hud: Control
@@ -407,6 +408,7 @@ func _unit_at(pos: Vector2) -> Unit:
 
 ## A new scenario: forget wakes, smoke, sinking hulls and the camera's memory of the last one.
 func reset_presentation() -> void:
+	_pause_frames.clear()
 	SoundFx.clear_observer()
 	_followed_aircraft = null
 	if _scene != null:
@@ -484,6 +486,7 @@ func _apply_quality(live: bool) -> void:
 
 
 func _sync_visibility() -> void:
+	_pause_frames.clear()
 	var live := _live()
 	if live and _viewport == null:
 		_build_observer()
@@ -550,6 +553,7 @@ func _process(delta: float) -> void:
 	var threat_revision := simulation.threat_manager.revision if simulation.threat_manager != null else -1
 	var datalink := reference != null and reference.datalink_connected()
 	if SimClock.sim_time != _entries_time or reference != _entries_reference or weapon_revision != _entries_weapon_revision or threat_revision != _entries_threat_revision or datalink != _entries_datalink or focus_changed or hooked_anew or action_serial != _entries_action_serial or Debug.enabled:
+		_pause_frames.clear()
 		_entries_time = SimClock.sim_time
 		_entries_reference = reference
 		_entries_weapon_revision = weapon_revision
@@ -612,6 +616,7 @@ func _process(delta: float) -> void:
 		_rain_material.set_shader_parameter("crosswind", _scene.effects.wind.dot(_scene.camera.global_basis.x))
 		_rain_material.set_shader_parameter("daylight", _scene.daylight)
 		_rain_material.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
+	_pause_frames.update(_viewport, _scene)
 	Debug.time_add("world", Time.get_ticks_usec() - t0)
 
 
@@ -739,18 +744,29 @@ func _deck_controls(tether: bool, shot: Dictionary) -> void:
 	var title := "Orbit" if aboard else ("At base" if shore else "On deck")
 	if _board_button.text != title or _posts.visible != aboard or (aboard and _posts.get_item_text(0) != _deck.names()[0]):
 		_board_button.text = title
-		_board_button.tooltip_text = "Watch from the tower, apron or runway" if shore else "Watch from the bridge, deck or stern"
+		_board_button.tooltip_text = "Watch the flight line from the airfield" if shore else "Watch from the bridge, deck or stern"
 		if aboard:
 			_board_button.tooltip_text = "Return to the previous orbit"
 			var names := _deck.names()
-			for i in names.size():
-				_posts.set_item_text(i, names[i])
+			_posts.clear()
+			for station: String in names:
+				_posts.add_item(station)
 		_posts.visible = aboard
 		_camera_select.visible = not aboard
 	if aboard:
+		var deck := _scene._flight_deck
+		if _deck.post == DeckCamera.AIRCRAFT and deck.ship != ship:
+			_deck.choose(ship)
 		if _posts.selected != _deck.post:
 			_posts.select(_deck.post)
-		_deck.place(shot, record.root, record.bounds)
+		if _deck.post == DeckCamera.AIRCRAFT:
+			var flight := DeckCamera.Flight.subject(deck, _scene._records)
+			_deck.bearing = DeckCamera.Flight.place(shot, deck, flight, _deck.pan, _deck.lens, rig.viewport_aspect)
+			var empty := "Apron clear" if shore else "Deck clear"
+			_motion_label.text = empty if flight.is_empty() else "%s  ·  %s" % [flight.phase, flight.unit.callsign]
+			_motion_label.visible = true
+		else:
+			_deck.place(shot, record.root, record.bounds)
 		_hud.queue_redraw()
 
 
@@ -799,6 +815,12 @@ func _update_camera(delta: float) -> void:
 	var shot := rig.frame_shot(delta, _origin_nm, subject, _frame_lookup)
 	_deck_controls(tether, shot)
 	_lift_controls(subject, shot, tether)
+	# The normal two-metre cut removes nearby stanchions and the
+	# bottom of a trawler's gantry when the eye is on the deck.
+	if _scene.dive.key.is_empty():
+		var near := 0.35 if _deck.ship != null else WorldScene.CAMERA_NEAR_M
+		if not is_equal_approx(_scene.camera.near, near):
+			_scene.camera.near = near
 	if shot.is_empty():
 		SoundFx.clear_observer()
 		return
