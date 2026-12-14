@@ -49,7 +49,8 @@ static func run(main: Main) -> void:
 	main._menu.scenario_chosen.disconnect(catch_choice)
 	main._menu._list.select(1)
 	main._menu._on_selected(1)
-	checks["a clean win opens the next operation"] = not main._menu._play.disabled and main._menu._entries[1]["campaign_state"] == CampaignBook.OPEN and main._menu._count.text.contains("1990  1 OF 3 WON")
+	checks["a clean win opens the next operation"] = not main._menu._play.disabled and main._menu._entries[1]["campaign_state"] == CampaignBook.OPEN
+	checks["campaign progress shows wins and names the campaign"] = main._menu._count.text.begins_with("1990 1/3 · ") and main._menu._count.tooltip_text.begins_with("NORTHERN FLANK, SEPTEMBER 1990   1/3 won\n")
 	checks["campaign shortcut reflects the next mission"] = main._menu._campaign_1990.text.contains("CONTINUE") and main._menu._campaign_1990.text.contains("2 OF 3")
 	await _shot(main, "workshop-campaigns")
 	var preset := main._menu._options.preset()
