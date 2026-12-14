@@ -180,7 +180,10 @@ func test_indexed_cycle_matches_the_reference_on_a_mixed_chart() -> void:
 ## differ from the pair-by-pair scan.
 func test_indexed_cycle_matches_the_reference_in_random_worlds() -> void:
 	var tracks := 0
-	for world in 12:
+	# Catalogue additions change the mix drawn from each seed. Keep the
+	# original twelve worlds and exercise twelve more, with the same
+	# minimum sample size and a full comparison in every world.
+	for world in 24:
 		var reference := _random_run(500 + world, true, 60)
 		var indexed := _random_run(500 + world, false, 60)
 		assert_eq(_first_difference(reference, indexed, ""), "", "random world %d" % world)
