@@ -124,10 +124,8 @@ var _recipe_generate: Button
 var _recipe := {"seed": 29, "year": 2027, "region": 0, "blue_ships": 6, "red_ships": 6, "blue_carriers": 1, "red_carriers": 0, "blue_subs": 1, "red_subs": 1, "aircraft_per_carrier": 24, "formation": "screen", "sea_state": 2, "coastlines": false, "us_ship_names": true}
 var _history: Array[Dictionary] = []
 var _redo: Array[Dictionary] = []
-## Beside each undo and redo step, the file to go back to with it: null keeps the file open now;
-## a path (or "" for an unsaved mission) is the mission NEW put aside.
-var _history_paths: Array = []
-var _redo_paths: Array = []
+## One undo step for a typing session, even on a large fleet.
+var _typing: Control
 var _opened_path := ""
 
 
@@ -400,7 +398,9 @@ func _ready() -> void:
 	_coast_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	props.add_child(_coast_title)
 	_coast_name = _line(props, "Landmass name", func(t: String) -> void: _coast_set_name(t))
-	_coast_elevation = _spin(props, "Elevation (m)", 0, 3000, 20, func(v: float) -> void: _coast_set_elevation(v))
+	_coast_name.focus_exited.connect(_end_typing)
+	_coast_elevation = _spin(props, "Elevation (m)", 0, 3000, 0.01, func(v: float) -> void: _coast_set_elevation(v))
+	_coast_elevation.custom_arrow_step = 20
 	var coast_row := HBoxContainer.new()
 	props.add_child(coast_row)
 	_button(coast_row, "FINISH", func() -> void: finish_coast())
@@ -801,9 +801,7 @@ func load_dict(d: Dictionary, keep_undo := false) -> bool:
 		_push_history(scenario.duplicate(true), _opened_path)
 	else:
 		_history.clear()
-		_history_paths.clear()
 		_redo.clear()
-		_redo_paths.clear()
 	scenario = d.duplicate(true)
 	_opened_path = ""
 	if not scenario.has("map"):
@@ -849,16 +847,21 @@ func load_dict(d: Dictionary, keep_undo := false) -> bool:
 	return true
 
 
-func _show_document() -> void:
-	_properties_scroll.scroll_vertical = 0
+func _show_document(edit: Dictionary = {}) -> void:
+	_typing = null
+	var switching := edit.is_empty() or edit.path != null
+	if switching:
+		_properties_scroll.scroll_vertical = 0
 	_chart._panning = false
 	_chart._dragging = false
-	_task_index = 0
-	selected_index = -1
-	coast_index = -1
+	_chart._hover = -1
+	_task_index = edit.get("task", 0)
+	selected_index = edit.get("unit", -1)
+	coast_index = edit.get("coast", -1)
 	_rebuild_land()
 	_sync_from_model()
-	_chart.fit()
+	if switching or _chart._auto_fit:
+		_chart.fit()
 
 
 func _sync_from_model() -> void:
@@ -948,7 +951,7 @@ func _apply_objective(record_undo := true) -> void:
 			objective["max_alive"] = int(_max_opponents.value)
 		2, 3:
 			if existing_area.is_empty():
-				var c: Array = scenario["map"]["center_nm"]
+				var c: Array = scenario["map"].get("center_nm", [0, 0])
 				existing_area = {"faction": str(scenario.get("player_faction", "BLUE")), "center_nm": [float(c[0]), float(c[1]) + 20.0]}
 			objective = existing_area
 			objective["type"] = "reach_area" if kind == 2 else "hold_area"
@@ -1193,80 +1196,97 @@ func add_patrol_leg(world: Vector2) -> void:
 
 # --- Coastlines --------------------------------------------------------------------------
 
-## The working Landmass list is rebuilt from the model, and written back after every edit, so the
-## scenario dictionary stays the single source of truth that save, export and play all read.
+## Keep imported numbers and metadata in the original dictionaries. Landmass uses
+## single-precision vectors for drawing and hit tests. Never round-trip the chart
+## through that representation when the author changes a point or a label.
 func _rebuild_land() -> void:
 	_land.clear()
-	for entry in scenario.get("terrain", {}).get("land", []):
-		if typeof(entry) == TYPE_DICTIONARY:
-			_land.append(Landmass.from_dict(entry))
+	for entry: Dictionary in scenario.terrain.land:
+		_land.append(Landmass.from_dict(entry))
 	_chart.set_chart_data(scenario, _land)
 
 
-func _write_land() -> void:
-	var out: Array = []
-	for l in _land:
-		out.append(l.to_dict())
-	scenario["terrain"]["land"] = out
+func _coast_changed() -> void:
 	_sync_coast()
 	_chart.set_chart_data(scenario, _land)
 
 
+func _new_coast() -> void:
+	var ids := {}
+	for island in _land:
+		ids[island.id] = true
+	var number := _land.size() + 1
+	var fresh := Landmass.new()
+	fresh.name = "Landmass %d" % number
+	while ids.has(_slug(fresh.name)):
+		number += 1
+		fresh.name = "Landmass %d" % number
+	fresh.id = _slug(fresh.name)
+	coast_index = _land.size()
+	scenario.terrain.land.append(fresh.to_dict())
+	_land.append(fresh)
+
+
 func add_coast_point(world: Vector2) -> void:
+	_checkpoint()
 	if coast_index < 0 or coast_index >= _land.size():
-		var fresh := Landmass.new()
-		fresh.name = "Landmass %d" % (_land.size() + 1)
-		fresh.id = _slug(fresh.name)
-		_land.append(fresh)
-		coast_index = _land.size() - 1
-	var l := _land[coast_index]
-	l.points.append(Vector2(snappedf(world.x, COAST_SNAP_NM), snappedf(world.y, COAST_SNAP_NM)))
-	l.recompute()
-	_say("%s: %d points — FINISH closes it" % [l.name, l.points.size()], false)
-	_write_land()
+		_new_coast()
+	var entry: Dictionary = scenario.terrain.land[coast_index]
+	if not entry.has("points_nm"):
+		entry.points_nm = []
+	entry.points_nm.append([snappedf(world.x, COAST_SNAP_NM), snappedf(world.y, COAST_SNAP_NM)])
+	var island := Landmass.from_dict(entry)
+	_land[coast_index] = island
+	_say("%s: %d points — FINISH closes it" % [island.name, island.points.size()], false)
+	_coast_changed()
 
 
 func select_coast(i: int) -> void:
+	if i < 0 or i >= _land.size():
+		return
+	_typing = null
 	coast_index = i
 	_say("Editing %s" % _land[i].name, false)
 	_sync_coast()
 	_chart.queue_redraw()
 
 
-## A finished coastline is simply one that is no longer being added to; the polygon is always
-## closed, so there is no open state to resolve.
+## A valid polygon is already closed. FINISH releases the selection.
 func finish_coast() -> void:
 	if coast_index < 0 or coast_index >= _land.size():
 		return
-	var l := _land[coast_index]
-	if not l.valid():
-		_land.remove_at(coast_index)
-		_say("A coastline needs at least three points", true)
-	else:
-		_say("%s closed with %d points" % [l.name, l.points.size()], false)
+	var island := _land[coast_index]
+	if not island.valid():
+		delete_coast()
+		_say("A coastline needs at least three points. UNDO brings it back.", true)
+		return
+	_say("%s closed with %d points" % [island.name, island.points.size()], false)
+	_typing = null
 	coast_index = -1
-	_write_land()
+	_sync_coast()
+	_chart.queue_redraw()
 
 
 func undo_coast_point() -> void:
-	if coast_index < 0 or coast_index >= _land.size():
+	if coast_index < 0 or coast_index >= _land.size() or _land[coast_index].points.is_empty():
 		return
-	var l := _land[coast_index]
-	if l.points.is_empty():
-		return
-	l.points.remove_at(l.points.size() - 1)
-	l.recompute()
-	_write_land()
+	_checkpoint()
+	var entry: Dictionary = scenario.terrain.land[coast_index]
+	entry.points_nm.pop_back()
+	_land[coast_index] = Landmass.from_dict(entry)
+	_coast_changed()
 
 
 func delete_coast() -> void:
 	if coast_index < 0 or coast_index >= _land.size():
 		_say("Click a coastline to select it first", true)
 		return
+	_checkpoint()
 	_say("Removed %s" % _land[coast_index].name, false)
+	scenario.terrain.land.remove_at(coast_index)
 	_land.remove_at(coast_index)
 	coast_index = -1
-	_write_land()
+	_coast_changed()
 
 
 func coast_at(world: Vector2) -> int:
@@ -1281,18 +1301,22 @@ func on_land(world: Vector2) -> bool:
 
 
 func _coast_set_name(t: String) -> void:
-	if coast_index < 0 or coast_index >= _land.size():
+	if coast_index < 0 or coast_index >= _land.size() or _land[coast_index].name == t:
 		return
+	_checkpoint_text(_coast_name)
+	scenario.terrain.land[coast_index].name = t
 	_land[coast_index].name = t
-	_land[coast_index].id = _slug(t)
-	_write_land()
+	_sync_coast()
+	_chart.queue_redraw()
 
 
 func _coast_set_elevation(v: float) -> void:
-	if coast_index < 0 or coast_index >= _land.size():
+	if coast_index < 0 or coast_index >= _land.size() or _land[coast_index].elevation_m == v:
 		return
+	_checkpoint()
+	scenario.terrain.land[coast_index].elevation_m = v
 	_land[coast_index].elevation_m = v
-	_write_land()
+	_sync_coast()
 
 
 func _sync_coast() -> void:
@@ -1300,7 +1324,8 @@ func _sync_coast() -> void:
 	if coast_index >= 0 and coast_index < _land.size():
 		var l := _land[coast_index]
 		_coast_title.text = "%s · %d points · %.0f m" % [l.name, l.points.size(), l.elevation_m]
-		_coast_name.text = l.name
+		if _coast_name.text != l.name:
+			_coast_name.text = l.name
 		_coast_elevation.value = l.elevation_m
 	else:
 		_coast_title.text = "%d coastline%s. Choose COAST and click the chart to trace one; ships cannot enter land and it masks radar, ESM and sonar." % [_land.size(), "" if _land.size() == 1 else "s"]
@@ -1468,44 +1493,55 @@ func _checkpoint() -> void:
 	_push_history(scenario.duplicate(true), null)
 
 
+func _end_typing() -> void:
+	_typing = null
+
+
+func _checkpoint_text(field: Control) -> void:
+	if _typing != field:
+		_checkpoint()
+		_typing = field
+
+
+## Path is null for an edit within a document. A path (including "" for
+## an unsaved draft) restores the mission replaced by NEW or Generate.
+## Keep the selection with its document so even a two-point coast can
+## be resumed. These UI indices never go into scenario files.
+func _edit(state: Dictionary, path: Variant) -> Dictionary:
+	return {"document": state, "path": path, "coast": coast_index, "task": _task_index, "unit": selected_index}
+
+
 func _push_history(state: Dictionary, path: Variant) -> void:
-	_history.append(state)
-	_history_paths.append(path)
+	_typing = null
+	_history.append(_edit(state, path))
 	if _history.size() > 60:
 		_history.pop_front()
-		_history_paths.pop_front()
 	_redo.clear()
-	_redo_paths.clear()
 
 
 func undo() -> void:
 	if _history.is_empty():
 		return
-	var kept: Variant = _history_paths.pop_back() if not _history_paths.is_empty() else null
-	_redo.append(scenario.duplicate(true))
-	_redo_paths.append(null if kept == null else _opened_path)
-	_restore_edit(_history.pop_back(), kept)
+	_restore_edit(_history.pop_back(), _redo)
 	_say("Undid the last edit", false)
 
 
 func redo() -> void:
 	if _redo.is_empty():
 		return
-	var kept: Variant = _redo_paths.pop_back() if not _redo_paths.is_empty() else null
-	_history.append(scenario.duplicate(true))
-	_history_paths.append(null if kept == null else _opened_path)
-	_restore_edit(_redo.pop_back(), kept)
+	_restore_edit(_redo.pop_back(), _history)
 	_say("Redid the last edit", false)
 
 
-func _restore_edit(state: Dictionary, path: Variant) -> void:
-	if path != null:
-		_opened_path = str(path)
+func _restore_edit(edit: Dictionary, reverse: Array[Dictionary]) -> void:
+	reverse.append(_edit(scenario.duplicate(true), null if edit.path == null else _opened_path))
+	if edit.path != null:
+		_opened_path = str(edit.path)
 	elif not _opened_path.is_empty():
 		# A first save may have assigned a free ID after this ordinary edit was recorded.
-		state["id"] = scenario["id"]
-	scenario = state
-	_show_document()
+		edit.document["id"] = scenario["id"]
+	scenario = edit.document
+	_show_document(edit)
 
 
 func duplicate_selected() -> void:
@@ -2455,8 +2491,7 @@ class Chart extends ScenarioChart:
 		_auto_fit = true
 		if editor == null or editor.scenario.is_empty() or size.x <= 0.0:
 			return
-		var c: Array = editor.scenario["map"]["center_nm"]
-		center = Vector2(float(c[0]), float(c[1]))
+		center = editor._pair(editor.scenario["map"].get("center_nm", [0, 0]))
 		var extent := float(editor.scenario["map"].get("extent_nm", 160.0))
 		ppn = maxf(minf(size.x, size.y), 200.0) / maxf(extent, 1.0) * 0.9
 		_align_chart()
@@ -2681,7 +2716,7 @@ class Chart extends ScenarioChart:
 			y += step
 		_draw_land()
 		# Chart extent as the mission will frame it.
-		var c: Array = editor.scenario["map"]["center_nm"]
+		var c: Array = editor.scenario["map"].get("center_nm", [0, 0])
 		var half := float(editor.scenario["map"].get("extent_nm", 160.0)) * 0.5
 		var mc := Vector2(float(c[0]), float(c[1]))
 		var tlp := w2s(mc + Vector2(-half, half))
@@ -2817,6 +2852,6 @@ class Chart extends ScenarioChart:
 				draw_polyline(ring, Color(TacticalMap.COL_COAST, 1.0 if editing else 0.75), 1.5, true)
 			if editing or editor.mode == ScenarioEditor.Mode.COAST:
 				for sp in pts:
-					draw_rect(Rect2(sp - Vector2(2.5, 2.5), Vector2(5, 5)), Color(TacticalMap.COL_COAST, 0.9 if editing else 0.5), not editing, 1.0)
+					draw_rect(Rect2(sp - Vector2(2.5, 2.5), Vector2(5, 5)), Color(TacticalMap.COL_COAST, 0.9 if editing else 0.5), not editing)
 			if l.name != "" and pts.size() >= 3:
 				_write(w2s(l.centroid) + Vector2(-l.name.length() * 3.0, 0.0), l.name.to_upper(), 9, Color("e3d8b5"))
