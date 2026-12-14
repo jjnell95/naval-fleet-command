@@ -1,6 +1,6 @@
 extends MultiMeshInstance3D
-## Soft light loss directly under aircraft at the selected airfield. The
-## whole apron and the rolling departure share one pool of feathered discs.
+## Contact shadows under aircraft at the selected airport or ship.
+## One pool of feathered discs follows the flight line and its arrivals.
 
 const Pose := preload("res://scripts/ui/aircraft_pose.gd")
 const Field := preload("res://scripts/ui/world_airfield.gd")
@@ -9,21 +9,46 @@ const Art := preload("res://scripts/ui/world_light_points.gd")
 # Each needs at most seven discs (cabin, wings and five wheel groups).
 const LIMIT := 28 * 7
 
+const MASK_DENSITY := 4.0  # pixels per metre in tools/art/bake_deck_masks.py
 var _count := 0
+var _paint := ShaderMaterial.new()
+var _ship_id := ""
+var _to_mask := Transform3D.IDENTITY
 
 
 func _init() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://scripts/ui/world_apron_shadow.gdshader")
+	_paint.shader = preload("res://scripts/ui/world_apron_shadow.gdshader")
 	var plane := PlaneMesh.new()
-	plane.material = paint
+	plane.material = _paint
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_colors = true
 	multimesh.mesh = plane
 	multimesh.instance_count = LIMIT
 	multimesh.visible_instance_count = 0
+
+
+func clear() -> void:
+	visible = false
+	multimesh.visible_instance_count = 0
+	if not _ship_id.is_empty():
+		_ship_id = ""
+		_paint.set_shader_parameter("deck_mask", null)
+		_paint.set_shader_parameter("afloat", false)
+
+
+## The quads move with the deck. Reproject just the mask when the
+## hull rolls or the observer's floating origin moves.
+func follow(id: String, deck: Transform3D, metre: float) -> void:
+	if _ship_id != id:
+		var mask := load("res://assets/observer/decks/%s_deck_mask.png" % id) as Texture2D
+		_ship_id = id
+		_paint.set_shader_parameter("deck_mask", mask)
+		_paint.set_shader_parameter("afloat", true)
+		var uv := Vector2.ONE * MASK_DENSITY / (mask.get_size() * metre)
+		_to_mask = Transform3D(Basis.from_scale(Vector3(uv.x, 1.0, uv.y)), Vector3(0.5, 0.0, 0.5))
+	_paint.set_shader_parameter("world_to_deck", _to_mask * deck.affine_inverse())
 
 
 ## Read each moving leg once in its extended pose. Use its rubber mesh so
@@ -61,7 +86,7 @@ func refresh(parked: Dictionary, metre: float, deck: Transform3D, arrivals: Dict
 		var model: Dictionary = parked[a]
 		var plane: Node3D = model.node
 		var height := Field.APRON
-		if model.moving:
+		if model.moving and _ship_id.is_empty():
 			height = Field.TAXI if a.spec.can_hover else Field.STRIP
 		_imprint(a, plane.transform, height, metre, model.bottom, model.tyres)
 	if not arrivals.is_empty():
@@ -78,12 +103,17 @@ func _incoming(to_deck: Transform3D, metre: float, arrivals: Dictionary, records
 		var plane: Node3D = rec.root
 		var pose := to_deck * plane.transform
 		var at := pose.origin / metre
-		var line := Field.TAXI_Z if a.spec.can_hover else Field.STRIP_Z
-		if not plane.visible or absf(at.x) > 1200.0 or absf(at.z - line) > 24.0 or at.y > 40.0:
+		if not plane.visible or at.y > 40.0:
 			continue
+		var height := Field.APRON
+		if _ship_id.is_empty():
+			var line := Field.TAXI_Z if a.spec.can_hover else Field.STRIP_Z
+			if absf(at.x) > 1200.0 or absf(at.z - line) > 24.0:
+				continue
+			height = Field.TAXI if a.spec.can_hover else Field.STRIP
 		var rest: Vector2 = Art.TAILWHEELS.get(a.spec.id, Vector2.ZERO)
 		var bottom := rest.y if rest != Vector2.ZERO else Pose.standing_bottom(plane)
-		_imprint(a, pose, Field.TAXI if a.spec.can_hover else Field.STRIP, metre, bottom, measure(plane, rest.x))
+		_imprint(a, pose, height, metre, bottom, measure(plane, rest.x))
 
 
 func _imprint(a: Unit, pose: Transform3D, height: float, metre: float, bottom: float, tyres: Array) -> void:

@@ -39,6 +39,12 @@ python3 tools/art/bake_hull_shade.py usn_sub_ohio
 python3 tools/art/bake_hull_shade.py --check
 ```
 
+## Landing surfaces
+
+The observer draws contact shadows from the stance and shape of each aircraft. On ships, an outline from the upward-facing flight deck triangles clips them at the deck edge. The origin matches the landing area stored in `tools/art/render_manifest.json`. Each mask holds four samples per metre along X and Z. A black margin around the outside keeps a wing projecting over the sea from casting a shadow there.
+
+Regenerate with `python3 tools/art/bake_deck_masks.py` and verify with `--check`. Keep these single-channel images lossless. Leave mipmaps and 3D compression detection off.
+
 ## Weather and observer framing
 
 Run `python3 tools/art/build_cloud_field.py` to reproduce `ui/cloud_field.png`. The three seamless channels describe banks, billows and fine turbulence. Leave mipmaps on in the import settings. The observer combines the channels with the mission weather and sun direction.

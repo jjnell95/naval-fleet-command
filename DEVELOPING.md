@@ -199,6 +199,8 @@ python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if
 
 After changing a surface or submarine mesh, run `python3 tools/art/bake_hull_shade.py <platform_id>` with Python, NumPy, SciPy, trimesh and Pillow. Reimport and commit its `assets/observer/shade/` sheet and import sidecar. Use `--check` to compare every ship with its current model.
 
+Changes to flight decks, landing circles or their origins also need `python3 tools/art/bake_deck_masks.py`. Reimport the greyscale masks in `assets/observer/decks/` with mipmaps and 3D compression detection off. Run `python3 tools/art/bake_deck_masks.py --check` and the carrier deck tests.
+
 After reimporting a ship or aircraft, run `godot --headless --script tools/art/bake_light_points.gd`. Include the resulting `scripts/ui/world_light_points.gd` in the change. The world view reads those positions directly. The test in `tests/test_world_finishes.gd` checks them against the model vertices.
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.

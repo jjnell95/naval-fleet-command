@@ -147,7 +147,7 @@ func test_deck_and_hull_paint_never_follow_a_contact_or_recycled_model() -> void
 	scene.update(0.0, [e, b], b.key)
 	assert_eq(deck.ship, second)
 	assert_eq(deck.parked.size(), 8)
-	assert_eq(deck.get_child_count(), 8 + host.spec.default_air_wing.size(), "one pool for all observed carriers")
+	assert_eq(deck.get_child_count(), 8 + host.spec.default_air_wing.size() + 1, "one aircraft pool and one shadow batch across carriers")
 	scene.update(0.0, [b], b.key)
 	var sighted := WorldPresentation.visual_entry(host, null, false)
 	scene.update(0.0, [sighted, b], sighted.key)
@@ -461,3 +461,90 @@ func test_helicopters_clear_the_superstructure_before_settling_on_either_end_of_
 		_release(host)
 	scene.free()
 	_release(donor)
+
+
+func test_masks_cover_each_landing_spot_through_roll_and_a_change_of_origin() -> void:
+	var deck := preload("res://scripts/ui/world_apron_shadow.gd").new()
+	var ids := Art.HELIPADS.merged(Art.FLIGHT_DECKS)
+	for id: String in ids:
+		var span: float = ids[id].w
+		var axis := Basis.from_euler(Vector3(0.06, -2.24, -0.11)).scaled(Vector3.ONE / span)
+		for shift in [Vector3.ZERO, Vector3(238, -2, -470)]:
+			var host := Transform3D(axis, shift)
+			deck.follow(id, host, span)
+			var texture: Texture2D = deck._paint.get_shader_parameter("deck_mask")
+			assert_true(texture != null, id)
+			if texture == null:
+				continue
+			var image := texture.get_image()
+			var projection: Transform3D = deck._paint.get_shader_parameter("world_to_deck")
+			var seats: Array = Art.LANDING_OFFSETS.get(id, [Vector3.ZERO])
+			for spot: Vector3 in seats:
+				var point := projection * (host * (Vector3(spot.x, 0, spot.y) * span))
+				var pixel := Vector2(point.x, point.z) * texture.get_size()
+				var centre := texture.get_size() * 0.5
+				assert_near(pixel.x, centre.x + spot.x * deck.MASK_DENSITY, 0.01, id)
+				assert_near(pixel.y, centre.y + spot.y * deck.MASK_DENSITY, 0.01, id)
+				assert_true(image.get_pixelv(Vector2i(pixel)).r > 0.96, id + " inside")
+			assert_eq(image.get_pixel(0, 0).r, 0.0)
+			assert_eq(image.get_pixel(image.get_width() - 1, image.get_height() - 1).r, 0.0)
+	deck.clear()
+	assert_eq(deck._paint.get_shader_parameter("deck_mask"), null)
+	deck.free()
+
+
+func test_shadow_returns_with_the_flight_and_releases_the_mask_on_land_or_loss_of_focus() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var host := _carrier("usn_ddg_burke_iii")
+	var jet := _carrier("usn_cvn_ford", 2)
+	var shore := _carrier("shore_air_station", 3)
+	var shuttle := Unit.new()
+	shuttle.spec = DataDB.platform("usaf_c5m")
+	shuttle.id = 309
+	shuttle.home = shore
+	shuttle.health = shuttle.spec.health
+	shuttle.faction = shore.faction
+	shuttle.flight_state = Unit.FlightState.STOWED
+	shore.embarked.append(shuttle)
+	var entries := [host, jet, shore]
+	var pool: MultiMesh
+	for base: Unit in entries:
+		var e := WorldPresentation.own_entry(base)
+		var a := base.embarked[0]
+		var sea := base != shore
+		base.flooding = 0.28 if sea else 0.0
+		scene.update(0.01, [e], e.key)
+		var shade := deck._shade
+		if pool == null:
+			pool = shade.multimesh
+		assert_eq(pool, shade.multimesh)
+		assert_eq(shade._paint.get_shader_parameter("deck_mask") != null, sea)
+		assert_eq(shade._paint.get_shader_parameter("afloat"), sea)
+		var all := pool.visible_instance_count
+		assert_true(all > 0)
+		if not sea:
+			continue
+		a.flight_state = Unit.FlightState.LAUNCHING
+		a.state_timer_s = 5.0
+		scene.update(0.01, [e], e.key)
+		assert_eq(pool.visible_instance_count, all, "one imprint per aircraft")
+		a.flight_state = Unit.FlightState.RECOVERING
+		a.altitude_m = 60.0
+		var incoming := WorldPresentation.own_entry(a)
+		scene.update(0.02, [e, incoming], e.key)
+		var away := pool.visible_instance_count
+		assert_true(away < all, base.spec.id)
+		a.altitude_m = 0.0
+		incoming = WorldPresentation.own_entry(a)
+		scene.update(0.02, [incoming, e], incoming.key)
+		assert_eq(pool.visible_instance_count, all, base.spec.id + " on return")
+		scene.update(0.02, [e], e.key)
+		assert_eq(pool.visible_instance_count, away, "no trace of a flight outside the picture")
+		var sighted := WorldPresentation.visual_entry(base, null, false)
+		scene.update(0.01, [sighted], sighted.key)
+		assert_eq(pool.visible_instance_count, 0)
+		assert_eq(shade._paint.get_shader_parameter("deck_mask"), null)
+	scene.free()
+	for base: Unit in entries:
+		_release(base)
