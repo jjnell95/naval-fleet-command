@@ -3,6 +3,7 @@ import math
 
 from build_transport_planes import _engine
 from build_livery import stencil
+from build_transport_gear import carriage
 from build_air_subs import body_panel, duct, foil, landing_leg, loft, wing_panel
 
 SIDES = (-1, 1)
@@ -104,7 +105,7 @@ def turbofan(m, x, y, z, r, wing, paint):
 
 def globemaster(m, spec):
     L = spec["length_m"]
-    cabin(m, L, 3.58, 1.14, SKIN)
+    shell = cabin(m, L, 3.58, 1.14, SKIN)
     m.ellipsoid(1, 0, 2.25, 8.55, 3.57, 1.9, 24, 10, "wing fairing", SKIN)
     m.fin(-13, 12.1, 4, 10.9, 8.3, thickness=.64, z0=2.4, m=SKIN)
     m.fin(-21.22, 4.2, 4.0, .34, .15, thickness=.67, z0=13, m=YELLOW)
@@ -122,8 +123,10 @@ def globemaster(m, spec):
         m.ellipsoid(-.6, side*3.47, -1.6, 9.5, 1.18, 1.73, 26, 10, "sponson", SKIN)
         for i in range(7):
             m.cbox(-5+i, 4.65*side, -1.63, .6, .055, .26, "vent", METAL)
-        landing_leg(m, (-2.8, 3.61*side, -1.36), (-3.6, 3.83*side, -5.0), .77)
-    landing_leg(m, (17.5, 0, -2.75), (18.4, 0, -5.12), .65, True)
+        stencil(m, "US AIR FORCE", shell, 9.85, 7.86, 87, 8.3, side, DARK)
+        for x in (-5.15, -.26):
+            carriage(m, (x+.15, 3.43*side, -1.65), (x, 3.68*side, -5.03), .74, (3,))
+    carriage(m, (17.5, 0, -2.75), (18.4, 0, -5.12), .65, (2,), nose=True)
 
 
 def pegasus(m, spec):
@@ -141,8 +144,9 @@ def pegasus(m, spec):
         fin_flash(m, (-20,0,2.8), side, 0, .27, 4.7, BLUE)
         foil(m, [(.4, -16.6, 7.31, 1.55, .68), (10.2, -21.8, 2.9, 2.4, .31)], "tail", SKIN, side)
         turbofan(m, 3.9, side*9.1, -3.61, 1.62, stations, GREY)
-        landing_leg(m, (-1.6, side*4.2, -1.49), (-2.2, side*4.4, -5.68), .69)
-    landing_leg(m, (16.9, 0, -1.86), (17.42, 0, -5.82), .55, True)
+        stencil(m, "US AIR FORCE", shell, 8.29, 10.1, 66, 12, side, DARK)
+        carriage(m, (-1.6, side*4.2, -1.49), (-2.2, side*4.4, -5.68), .69, (2, 2))
+    carriage(m, (16.9, 0, -1.86), (17.42, 0, -5.82), .55, (2,), nose=True)
     m.ellipsoid(-16.6, 0, -.62, 2.68, .78, 1.21, 12, 8, "belly fairing", SKIN)
     m.rod((-16.8,0,-1.2), (-26.85,0,-2.37), .22, "stowed boom", METAL)
     m.rod((-25.8,0,-2.24), (-27.08,0,-2.38), .23, "paint band", YELLOW)
@@ -233,8 +237,10 @@ def galaxy(m, spec):
         m.ellipsoid(-2,3.57*side,-1.81,11.81,1.32,1.86,28,12,"sponson",SKIN)
         foil(m,[(.001,-25.79,11.37,16.4,1.18),(11.3,-33.68,4.63,16.14,.42)],"T tail",SKIN,side)
         fin_flash(m,(-26.12,0,4.3),side,0,.405,7.49,BLUE)
-        landing_leg(m,(-4.32,side*3.52,-1.9),(-5.65,side*3.84,-5.56),.84)
-    landing_leg(m,(24.23,0,-2.6),(24.86,0,-5.64),.74,True)
+        stencil(m, "US AIR FORCE", shell, 17.32, 13.4, 66, 12, side, DARK)
+        for x in (-7.21, 1.82):
+            carriage(m, (x+.4, side*3.48, -1.92), (x, side*3.84, -5.56), .84, (2, 4))
+    carriage(m, (24.23, 0, -2.6), (24.86, 0, -5.66), .74, (4,), nose=True)
 
 
 def hercules(m, spec):
@@ -255,8 +261,8 @@ def hercules(m, spec):
         foil(m,[(.06,-9.45,5.28,1.55,.6),(5.1,-11.9,3.51,1.93,.38),
                 (8,-13.4,2.6,2.01,.21)],"tail",SKIN,side)
         fin_flash(m,(-12.11,0,2.1),side,0,.175,3.76,BLUE)
-        landing_leg(m,(-1.92,1.86*side,-1.17),(-2.22,2.04*side,-2.65),.55)
-    landing_leg(m,(10.92,0,-1.27),(11.5,0,-2.74),.46,True)
+        carriage(m,(-1.92,1.86*side,-1.17),(-2.22,2.04*side,-2.65),.55, (1, 1))
+    carriage(m,(10.92,0,-1.27),(11.5,0,-2.74),.46, (2,), nose=True)
 
 
 def runway_jet(m, spec):
@@ -293,8 +299,11 @@ def runway_jet(m, spec):
         foil(m,[(.4,-L*.32,L*.147,.77,.65),(span*.40,-L*.437,L*.065,1.68,.21)],
              "tail",paint,side)
         fin_flash(m,(-L*.416,0,2.37),side,0,.21,L*.103,BLUE if navy else GREY)
-        landing_leg(m,(-.034*L,side*2.6,-1.44),(-.062*L,side*2.98,-4.09 if navy else -4.61),.57)
-    landing_leg(m,(.32*L,0,-1.45),(.35*L,0,-4.2 if navy else -4.72),.46,True)
+        stencil(m, "NAVY" if navy else "US AIR FORCE", body, .139*L,
+                3.88 if navy else 9.6, 56 if navy else 63, 12.5, side, DARK)
+        carriage(m, (-.034*L, side*2.6, -1.44), (-.062*L, side*2.98, -4.09 if navy else -4.61),
+                 .57, (2,) if navy else (2, 2))
+    carriage(m,(.32*L,0,-1.45),(.35*L,0,-4.2 if navy else -4.72),.46, (2,), nose=True)
     m.fin(-.224*L,.243*L,.07*L,L*.201,L*.172,thickness=.42,z0=.82,m=paint)
     m.fin(-.395*L,.075*L,.07*L,.49,.008*L,thickness=.46,z0=.73+L*.201,m=BLUE)
     m.ellipsoid(-.37,0,-1.58,L*.16,2.12,.76,22,8,"keel",paint)

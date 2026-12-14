@@ -119,7 +119,13 @@ godot --headless --path . --import --quit
 
 `tools/art/build_deep_sea.py` builds the four research and rescue models and records two work lights on each submersible. These points are transformed with the rest of the mesh at export. The observer uses the same locations for the lenses and the light scattered by the water. The stern gantry, open well and twin hulls use actual geometry.
 
-The 1990 relief aircraft, C-27J and LC-130H come from `tools/art/build_relief_air.py`. The polar variant has three hinged skis. The Sea Knight turns its two rotors in opposite directions. Run `python3 tools/art/check_airframes.py` to check the connections between the wings, pylons and engine pods on the transport jets.
+The 1990 relief aircraft, C-27J and LC-130H come from `tools/art/build_relief_air.py`. The polar variant has three hinged skis. The Sea Knight turns its two rotors in opposite directions.
+
+`tools/art/build_transport_gear.py` groups visible wheels by hinge. Row sizes run from front to back. Each group moves as a unit. The observer uses the shape of each group to put a soft shadow on the apron or strip, including the last seconds before touchdown. The shapes, colour schemes and hinge motion are artistic approximations.
+
+Run `python3 tools/art/check_airframes.py` to check engine attachments and landing gear before the exporter merges surfaces. It checks wheel groups, ground contact, attachment to the airframe, clearance from skis and adjacent tyres, and lettering across doors or windows. Run `tests/test_aircraft_pose.gd` and `tests/test_airfield_activity.gd` for motion and placement in Godot. The latter also checks the uploaded graphics buffer when a display is available.
+
+Visual references for the wheel groups include the [Travis museum C-5](https://www.travisafbaviationmuseum.org/c-5a), [Galaxy photographs](https://theaviationist.com/2012/11/19/galaxy-gear/), [C-17](https://www.theaviationzone.com/boeing-c-17-globemaster-iii) and [KC-135](https://www.108thwing.ang.af.mil/About-Us/Fact-Sheets/Display/Article/438073/kc-135-stratotanker-fun-facts/). See also the [DC-10](https://www.aircraftrecognitionguide.com/mcdonnell-douglas-dc-10-md-11), [Starlifter](https://www.aircraftrecognitionguide.com/lockheed-c-141-starlifter) and [CN235](https://www.aircraftrecognitionguide.com/cn235-c295) photo guides. All meshes are original.
 
 The San Antonio-class transport dock and Mercy-class hospital ship are built in `tools/art/build_support_ships.py`. The C-2A Greyhound and Coast Guard HC-130J use `tools/art/build_transport_planes.py`. Each aircraft groups its propeller blades around the engine shafts. Recognition and the 2D art show the parked blades. The live view turns each propeller with the mission clock.
 

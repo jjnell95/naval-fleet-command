@@ -4,6 +4,7 @@ extends Node3D
 ## Nothing here changes the roster or the timing of a departure.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
+const ApronShadow := preload("res://scripts/ui/world_apron_shadow.gd")
 const Field := preload("res://scripts/ui/world_airfield.gd")
 const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const Pose := preload("res://scripts/ui/aircraft_pose.gd")
@@ -51,10 +52,14 @@ var _static: Dictionary = {}  # model id -> parked mesh, scale and wheel height
 var _layout: Array = []
 var _edge: MultiMeshInstance3D
 var _floods: Field.Floodlights
+var _shade: ApronShadow
+var _changed := false
 
 
 func clear() -> void:
 	visible = false
+	if _shade != null:
+		_shade.visible = false
 	if _floods != null:
 		_floods.visible = false
 	for aircraft: Unit in parked.keys():
@@ -143,6 +148,13 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 			var rotation_fraction := smoothstep(0.69, 1.0, fraction)
 			roll.rotate_object_local(Vector3.BACK, 0.10 * rotation_fraction)
 			roll.position.y += 7.6 * rotation_fraction * _deck.w
+	if shore and (_changed or first != null or occupied.has(owner)):
+		if _shade == null:
+			_shade = ApronShadow.new()
+			add_child(_shade)
+		_shade.refresh(parked, _deck.w, transform, occupied.get(owner, {}), records)
+	# Refresh once more after the last arrival leaves the strip.
+	_changed = shore and occupied.has(owner)
 
 
 ## Match the airborne handoff over the strip. On a short countdown a
@@ -333,6 +345,7 @@ func _store(a: Unit) -> void:
 		still.mesh = null
 		_spares.append(still)
 	parked.erase(a)
+	_changed = true
 
 
 func _place(a: Unit, spot: Vector3, phase: float, moving: bool) -> void:
@@ -342,6 +355,7 @@ func _place(a: Unit, spot: Vector3, phase: float, moving: bool) -> void:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % a.spec.id):
 			return
 		parked[a] = _airframe(a, moving)
+		_changed = true
 	var model: Dictionary = parked[a]
 	var plane := model.node as Node3D
 	if moving:
@@ -363,9 +377,10 @@ func _airframe(a: Unit, moving: bool) -> Dictionary:
 		var rest: Vector2 = Art.TAILWHEELS.get(id, Vector2.ZERO)
 		var bottom := rest.y if rest != Vector2.ZERO else Pose.standing_bottom(node)
 		var scale_m := WorldPresentation.model_scale(a.spec.length_m, model.bounds.size.x)
+		var tyres := ApronShadow.measure(node, rest.x)
 		if moving:
-			return {"node": node, "bottom": bottom, "scale": scale_m, "moving": true, "pitch": rest.x}
-		_static[id] = {"mesh": _combine(node, rest.x), "bottom": bottom, "scale": scale_m}
+			return {"node": node, "bottom": bottom, "scale": scale_m, "moving": true, "pitch": rest.x, "tyres": tyres}
+		_static[id] = {"mesh": _combine(node, rest.x), "bottom": bottom, "scale": scale_m, "tyres": tyres}
 		_models.release(id, node)
 	var static_model: Dictionary = _static[id]
 	var still: MeshInstance3D
@@ -376,7 +391,7 @@ func _airframe(a: Unit, moving: bool) -> Dictionary:
 		still = _spares.pop_back()
 		still.visible = true
 	still.mesh = static_model.mesh
-	return {"node": still, "bottom": static_model.bottom, "scale": static_model.scale, "moving": false}
+	return {"node": still, "bottom": static_model.bottom, "scale": static_model.scale, "moving": false, "tyres": static_model.tyres}
 
 
 ## A parked aircraft needs a silhouette, paint and shadows. Freeze each type

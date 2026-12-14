@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Transport aircraft, December 2026
+
+- Sixteen transport and tanker models now have individual wheels, hubs and braces. The Galaxy has four main trucks and a four-wheel nose unit. The LC-130H carries wheels in its skis.
+- Watch the wheels settle onto the strip under the runway lights. A single batch of soft shadows grounds aircraft as they park, roll, lift off and touch down, even with sun shadows off.
+- Added service markings to five aircraft and moved lettering clear of windows, doors and wheel housings.
+- Avoid allocating sky textures for an observer that closes before its first rendered frame.
+
 ## Airfield observer, December 2026
 
 - Select a friendly airfield in Tether and choose **At base**. The Tower, Apron and Runway views remember the chosen post, zoom and direction in a saved engagement.

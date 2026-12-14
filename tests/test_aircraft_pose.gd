@@ -118,17 +118,20 @@ func test_a_hover_climb_holds_the_cabin_level_and_pauses_rotor_motion() -> void:
 
 func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 	var scene := _scene()
+	var extra_hinges := {"usaf_c5m": 2, "usaf_c17a": 2, "cw90_kc10a": 1}
 	for id in ["cw90_f14a", "cw90_s3a", "cw90_e2c", "usn_aew_e2d", "fra_aew_e2c",
 			"usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
 			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther",
 			"usn_cmv22b", "usmc_mv22b", "usaf_cv22b", "usaf_hc130j", "uscg_hc144b",
 			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "cw90_hh65a", "usmc_kc130j",
-			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j"]:
+			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j",
+			"usaf_c5m", "usaf_c17a", "usaf_kc46a", "usaf_kc135r", "usaf_c130j30",
+			"uscg_hc130j", "usn_c40a", "usn_transport_c2a"]:
 		var u := _aircraft(id)
 		var root: Node3D = _show(scene, u, 0.0).root
 		var legs: Array = root.get_meta("gear")
-		assert_eq(legs.size(), 3, id + " has three gear hinges")
+		assert_eq(legs.size(), 3 + int(extra_hinges.get(id, 0)), id + " gear hinges")
 		for leg: Node3D in legs:
 			assert_true(not leg.visible, "gear stowed in cruise")
 		u.flight_state = Unit.FlightState.RECOVERING

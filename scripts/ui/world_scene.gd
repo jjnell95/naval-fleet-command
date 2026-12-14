@@ -148,6 +148,14 @@ var _settling := false
 
 # --- Construction --------------------------------------------------------------------------
 
+func _attach_sky() -> void:
+	var sky := Sky.new()
+	sky.sky_material = _sky_material
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
+	_env.sky = sky
+
+
 func build() -> void:
 	name = "WorldScene"
 	_env = Environment.new()
@@ -156,11 +164,10 @@ func build() -> void:
 	_sky_material.shader = load("res://scripts/ui/world_sky.gdshader")
 	_clouds = CloudLayer.new(_sky_material)
 	add_child(_clouds)
-	var sky := Sky.new()
-	sky.sky_material = _sky_material
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
-	_env.sky = sky
+	# Godot 4.7's compatibility renderer can leak two sky textures
+	# if this view closes before its first draw. A discarded scene
+	# never receives the signal. Keep the material ready for weather.
+	RenderingServer.frame_pre_draw.connect(_attach_sky, CONNECT_ONE_SHOT)
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	# Linear, so the sky and sea land on their palette exactly; nothing here is bright enough to

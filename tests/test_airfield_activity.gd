@@ -128,6 +128,8 @@ func test_concurrent_arrivals_keep_their_spaces_and_do_not_change_chart_state() 
 		a.position += Vector2(0.04, 0.03)
 		flights.append(WorldPresentation.own_entry(a))
 	scene.update(0.0, [flights[2], entry, flights[0], flights[1]], entry.key)
+	var batch := scene._flight_deck._shade.multimesh
+	assert_eq(batch.visible_instance_count, 19, "ground marks beneath all three flights on final")
 	var field: Node3D = scene._records[entry.key].root
 	var present: Array[Vector3] = []
 	for e: Dictionary in flights:
@@ -144,6 +146,7 @@ func test_concurrent_arrivals_keep_their_spaces_and_do_not_change_chart_state() 
 		assert_eq(a.state_timer_s, 1.0)
 		assert_eq(a.flight_state, Unit.FlightState.RECOVERING)
 	scene.update(0.0, [entry, flights[1], flights[2]], flights[2].key)
+	assert_eq(batch.visible_instance_count, 12, "clear marks for a departed flight")
 	for i in [1, 2]:
 		var model: Node3D = scene._records[flights[i].key].root
 		assert_true(present[i].is_equal_approx(_local(field, model)), "no jump to a vacated space")
@@ -268,3 +271,52 @@ func test_elevated_island_does_not_skip_the_first_seconds_of_climb() -> void:
 	assert_near(rec.root.position.y, aircraft.altitude_m, 0.01, "no hidden field correction")
 	scene.free()
 	_release(base)
+
+
+func test_apron_shadows_follow_the_wheels_through_takeoff_and_field_changes() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var field := _base()
+	var e := WorldPresentation.own_entry(field)
+	var aircraft := _assign(field, "usaf_c5m")
+	aircraft.flight_state = Unit.FlightState.STOWED
+	scene.update(0.01, [e], e.key)
+	var shade := deck._shade
+	assert_true(shade != null and shade.visible)
+	if shade != null:
+		var batch := shade.multimesh
+		var tyre_marks: Array = deck.parked[aircraft].tyres
+		assert_eq(tyre_marks.size(), 5, "one for the nose and each of the four main trucks")
+		assert_eq(batch.visible_instance_count, 7, "cabin, wings and five wheel groups")
+		var plane: MeshInstance3D = deck.parked[aircraft].node
+		var floor_frame := Deck.ApronShadow.on_pavement(plane.transform, Field.APRON, deck._deck.w)
+		for i in tyre_marks.size():
+			var tyre: Vector4 = tyre_marks[i]
+			var under := plane.transform * Vector3(tyre.x, 0, tyre.y)
+			var ink := floor_frame * Vector3(tyre.x, 0, tyre.y)
+			# The dummy renderer does not support MultiMesh readback.
+			if DisplayServer.get_name() != "headless":
+				assert_true(batch.get_instance_transform(i + 2).origin.is_equal_approx(ink))
+				assert_true(batch.get_instance_color(i + 2).a > 0.6)
+			assert_near(ink.x, under.x, 0.0001)
+			assert_near(ink.z, under.z, 0.0001)
+		aircraft.flight_state = Unit.FlightState.LAUNCHING
+		aircraft.state_timer_s = 10.0
+		scene.update(0.01, [e], e.key)
+		assert_eq(batch.visible_instance_count, 7, "retire the parked imprint during the roll")
+		if DisplayServer.get_name() != "headless":
+			assert_near(batch.get_instance_transform(0).origin.z, Field.STRIP_Z * deck._deck.w, 0.0001)
+		aircraft.state_timer_s = 0.0
+		scene.update(0.01, [e], e.key)
+		assert_eq(batch.visible_instance_count, 0, "clear the runway at liftoff")
+		scene.update(0.01, [], "")
+		assert_true(not shade.visible)
+		var old := _base(Field.PERIOD)
+		var other := WorldPresentation.own_entry(old)
+		_assign(old, "cw90_kc10a").flight_state = Unit.FlightState.STOWED
+		scene.update(0.01, [other], other.key)
+		assert_eq(deck._shade, shade, "one pool for both periods")
+		assert_eq(batch.visible_instance_count, 6, "the KC-10A has a centreline gear unit")
+		_release(old)
+	scene.free()
+	_release(field)
