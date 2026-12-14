@@ -41,6 +41,10 @@ Select a ship and press **F10** to open the full-screen observer. Drag to orbit 
 
 Watch one of your [Nimitz or Ford carriers](docs/2026-12-14-flight-deck.png) or Wasp in **Tether**. The observer shows a selection of the air wing. A departure leaves an empty spot until the aircraft returns. Open **Air Operations** with **F3** for the full roster and readiness times.
 
+In **Pacific Lifeline** select Andersen Air Force Base. With **Tether** active, click **At base** for a view from the [tower](docs/2026-12-14-tower.png). Use **Apron** for a closer look at parked aircraft or **Runway** to watch departures. **Orbit** returns to the previous view. Each field shows a sample of its own roster. The layout and last few seconds on the ground are illustrations. Chart positions, delivery times and quantities come from the simulation.
+
+![A C-5M parked at Andersen under the apron lights](docs/2026-12-14-apron.png)
+
 Follow a friendly aircraft in **Tether** to see the change from [a helicopter just above the water](docs/2026-12-14-jayhawk.png) to [an aircraft above the cloud tops](docs/2026-12-14-cloud-tops.png). The camera keeps both wings in the pane at default zoom. Cloud cover, height and drift follow the mission weather.
 
 Select one of your submarines and choose **Full** in the 3D pane to watch the boat under water. In the **Tether** camera the view follows a connected boat beneath the waves. Drag to orbit and scroll to zoom. Select **Surface** to watch from above the water, and **Dive** to go back under.

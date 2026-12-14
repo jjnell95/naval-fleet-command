@@ -34,6 +34,7 @@ const int GROUND = 10;
 const int CANOPY = 11;
 const int FIELD_LIGHT = 12;
 const int PAVEMENT = 13;
+const int APRON = 14;
 const float SUN_RESPONSE = 0.78;
 const float SKY_AZIMUTH_CONTRAST = 0.42;
 
@@ -145,6 +146,23 @@ void fragment() {
 		float wear = world_noise(strip * vec2(0.012, 0.19));
 		float visible = 1.0 - smoothstep(1.0, 5.0, fwidth(strip.y));
 		base *= 0.82 + resurfaced * 0.31 + (wear - 0.5) * visible * 0.24;
+		// Strands of rubber collect in small ribbons along the strip.
+		float ribbon = world_noise(strip * vec2(0.004, 1.75));
+		float rubber = (1.0 - smoothstep(2.0, 10.5, abs(strip.y - 132.0)));
+		rubber *= smoothstep(130.0, 660.0, abs(strip.x)) * (1.0 - smoothstep(880.0, 1110.0, abs(strip.x)));
+		base *= 1.0 - 0.36 * rubber * smoothstep(0.24, 0.76, ribbon) * visible;
+	} else if (finish == APRON) {
+		// Concrete panels. Scale and filter in metres to keep the detail
+		// still as the floating origin moves past a tethered aircraft.
+		vec2 p = v_local.xz;
+		float fw = length(fwidth(p));
+		float joint = max(seam(p.x, 7.0, 0.027), seam(p.y, 7.0, 0.027));
+		float slab = world_hash(floor(p / 7.0 + 0.5)) - 0.5;
+		float aggregate = (world_noise(p * 1.7) - 0.5) * (1.0 - smoothstep(0.16, 0.75, fw));
+		float stain = world_noise(p * vec2(0.16, 0.048));
+		base *= 0.91 + 0.15 * stain - 0.25 * joint + 0.105 * aggregate;
+		base *= 1.0 + 0.105 * slab * (1.0 - smoothstep(0.8, 4.5, fw));
+		rough = clamp(rough - 0.16 * stain + 0.075 * joint, 0.0, 1.0);
 	} else if (finish == GROUND) {
 		// Ground and the verge under it use the same texture scale, even on
 		// the long, narrow meshes that support runways. Filter distant grain.
@@ -229,6 +247,10 @@ void fragment() {
 	// paint and windows keep a little colour after the direct sun is gone.
 	float rim = pow(1.0 - ndv, 3.0) * (0.27 + 0.73 * sky_fill);
 	EMISSION += vec3(0.055, 0.084, 0.113) * rim * (0.64 + 0.36 * fill);
+	if (finish == APRON) {
+		float spill = 1.0 - smoothstep(0.0, 159.0, abs(v_local.z + 187.0));
+		EMISSION += base * vec3(0.54, 0.39, 0.20) * fill * spill * spill;
+	}
 	if (finish == FIELD_LIGHT) {
 		// The fixtures are part of the model and share a material by colour.
 		// Give their small silhouettes a luminous core as the sun goes down.

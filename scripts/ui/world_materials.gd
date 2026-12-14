@@ -16,7 +16,7 @@ extends RefCounted
 
 const HULL_SHADER := "res://scripts/ui/world_hull.gdshader"
 
-enum Finish { PAINT, DECK, BOTTOM, GLASS, AIRFRAME, ANECHOIC, METAL, MARKING, FITTING, ORDNANCE, GROUND, CANOPY, FIELD_LIGHT, PAVEMENT }
+enum Finish { PAINT, DECK, BOTTOM, GLASS, AIRFRAME, ANECHOIC, METAL, MARKING, FITTING, ORDNANCE, GROUND, CANOPY, FIELD_LIGHT, PAVEMENT, APRON }
 
 ## Material name -> [finish, colour (sRGB), roughness, metallic]. A colour of null means the navy's paint.
 const TABLE := {
@@ -50,6 +50,7 @@ const TABLE := {
 	"seeker": [Finish.ORDNANCE, Color("3b4240"), 0.3, 0.3],
 	"field_turf": [Finish.GROUND, Color("505e36"), 0.98, 0.0],
 	"asphalt": [Finish.PAVEMENT, Color("39404a"), 0.94, 0.0],
+	"apron_slab": [Finish.APRON, Color("787e81"), 0.92, 0.0],
 	"taxi_pavement": [Finish.PAVEMENT, Color("737571"), 0.92, 0.0],
 	"hangar_cladding": [Finish.FITTING, Color("819aad"), 0.6, 0.20],
 	"tower_glass": [Finish.GLASS, Color("14374a"), 0.12, 0.52],

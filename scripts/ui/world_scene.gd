@@ -11,6 +11,7 @@ extends Node3D
 const PolarWeather := preload("res://scripts/ui/world_polar.gd")
 const Rescue := preload("res://scripts/ui/world_rescue.gd")
 const AircraftPose := preload("res://scripts/ui/aircraft_pose.gd")
+const Field := preload("res://scripts/ui/world_airfield.gd")
 const FlightDeck := preload("res://scripts/ui/world_carrier_deck.gd")
 const HullMarks := preload("res://scripts/ui/world_hull_marks.gd")
 const LightPoints := preload("res://scripts/ui/world_light_points.gd")
@@ -492,7 +493,7 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	var airborne: Array[Dictionary] = []
 	for e: Dictionary in entries:
 		wanted[e["key"]] = true
-		if e["domain"] == "air" and e["kind"] == "own" and e["height_m"] < 300.0:
+		if e["domain"] == "air" and e["kind"] == "own" and (e["height_m"] < 300.0 or Field.departing(e.get("unit"))):
 			airborne.append(e)
 		else:
 			_apply_entry(e, focus_key)
@@ -512,7 +513,8 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	for key in _flagged.keys():
 		if not wanted.has(key):
 			_flagged.erase(key)
-	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit, landings)
+	var apron_light := 1.0 - smoothstep(0.18, LAMPS_BELOW_DAYLIGHT, daylight)
+	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit, landings, apron_light)
 	effects.tick(delta)
 	_warm = true
 	_settling = false
@@ -644,6 +646,7 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	var roll := 0.0
 	var lift := 0.0
 	var landing_clearance := -INF
+	var field_lift := 0.0
 	var unit: Unit = e.get("unit")
 	root.visible = true
 	root.scale = Vector3.ONE * scale
@@ -666,6 +669,10 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 			var flying: bool = unit != null and unit.in_flight() and e["kind"] in ["own", "visual"]
 			var pose: AircraftPose = rec.get("pose")
 			if flying:
+				if e["kind"] == "own":
+					var profile := Field.climb_profile(unit, _records, base.y)
+					base.y = profile.x
+					field_lift = profile.y
 				if pose == null:
 					pose = AircraftPose.new()
 					rec["pose"] = pose
@@ -702,11 +709,13 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	root.rotation = Vector3(roll, yaw, pitch)
 	rec.erase("pickup")
 	if is_finite(landing_clearance):
-		AircraftPose.settle(unit, _records, root, landing_clearance, landings)
+		AircraftPose.settle(unit, _records, root, landing_clearance, landings, lead_s)
 		if unit.rescue_ship != null:
 			var service := Rescue.align(unit, root, _records, landings)
 			if not service.is_empty():
 				rec["pickup"] = service
+	if field_lift != 0.0:
+		root.position.y += field_lift
 	if domain == "surface":
 		# The model is centred on all its visible parts. On carriers the
 		# landing area overhangs one side, so centre the hull itself on course.

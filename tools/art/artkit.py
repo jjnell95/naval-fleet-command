@@ -45,6 +45,7 @@ PALETTE = {
     "missile_body": ((.66, .70, .68), .50, .0),
     "seeker": ((.21, .24, .23), .27, .40),
     # Fixed sites: packed earth, concrete pads and drab vehicles read as land on the chart.
+    "apron_slab": ((.24, .25, .245), .92, .0),
     "field_turf": ((.14, .19, .089), .98, .0),
     "asphalt": ((.059, .068, .076), .94, .0),
     "taxi_pavement": ((.26, .26, .245), .92, .0),

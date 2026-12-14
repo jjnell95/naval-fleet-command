@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Airfield observer, December 2026
+
+- Select a friendly airfield in Tether and choose **At base**. The Tower, Apron and Runway views remember the chosen post, zoom and direction in a saved engagement.
+- The observer parks a selection of the assigned wing at painted stands. At dusk the hangar lights illuminate the aircraft. Both eras have new pavement, smaller lights, service vehicles and building details.
+- Departures roll along the strip and arriving flights settle on it. A helicopter uses the taxiway. A change in chart elevation no longer skips the visual climb after takeoff. This affects only the observer.
+
 ## Fleet Builder class selection, December 2026
 
 - Choose ships and submarines by class on either side. Search the register by ship name, type or country, reserve quantities or fill all open places in a category. The preview shows each lead ship.
