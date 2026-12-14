@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Regional navigation, December 2026
+
+- Hover over a regional dot for its number and, for friendly ships, its name. During a pan the old frame stays visible as a dashed outline. The coordinates show the new chart center.
+- A fast drag ends at the release position. Esc and right-click cancel the drag without moving a ship, changing selection or closing another chart tool. Losing focus or moving the pane also restores the view. Use **[** and **]** to revisit a completed pan.
+
 ## Command prompts, December 2026
 
 - The command strip keeps the active step and Escape key readable alongside saved groups and the clock. A finished measurement keeps its distance and bearing. Hover over a shortened prompt for the full text.

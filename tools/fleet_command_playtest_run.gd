@@ -599,6 +599,45 @@ func _command_panes() -> void:
 	await _key_in(viewport, KEY_ESCAPE)
 	checks["Escape preserves the hook and restores the chart"] = chart.chart_view() == view and chart.selected == [frigate] and _fits(divider) and SimClock.paused
 	await _measure_chart()
+	await _regional_pan()
+
+
+func _regional_pan() -> void:
+	var viewport := main.get_viewport()
+	var chart := main.map
+	var pane := main.regional
+	var transform := pane.get_global_transform_with_canvas()
+	var view := chart.chart_view()
+	var ship := pane.world_to_regional(frigate.position)
+	await _move(transform * ship)
+	checks["regional hover identifies the dot without changing the hook"] = _fits(pane._caption) and pane._caption.text.contains(chart.track_number_text(frigate)) and chart.selected == [frigate]
+	await _shot("regional-hover")
+	var at := pane.view_rect().get_center()
+	var end := at + Vector2(28, -18)
+	var expected := chart.center_nm + pane.regional_to_world(end) - pane.regional_to_world(at)
+	var button := InputEventMouseButton.new()
+	button.position = transform * at
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	viewport.push_input(button, true)
+	var motion := InputEventMouseMotion.new()
+	motion.position = transform * (at + Vector2(18, -12))
+	motion.relative = motion.position - button.position
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	viewport.push_input(motion, true)
+	await _frames()
+	checks["the regional preview shows the new chart centre"] = pane._dragging and _fits(pane._caption) and pane._caption.text == chart._position_text(chart.center_nm)
+	await _shot("regional-drag")
+	button = InputEventMouseButton.new()
+	button.position = transform * end
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = false
+	viewport.push_input(button, true)
+	await _frames()
+	checks["the release finishes the regional pan"] = not pane.drag_pending() and chart.center_nm.distance_to(expected) < 0.01 and chart.selected == [frigate]
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	await _move(chart.get_global_rect().get_center())
+	checks["return to chart in one step and clear the regional preview"] = chart.chart_view() == view and not pane._caption.visible
 
 
 func _measure_chart() -> void:

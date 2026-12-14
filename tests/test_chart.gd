@@ -457,7 +457,9 @@ func test_regional_click_recentres_drag_pans_and_wheel_zooms_the_chart() -> void
 	regional._gui_input(drag)
 	assert_near(map.center_nm.x, expected.x + 14.4 / scale, 0.01, "dragging pans the chart by the pane's scale")
 	click.pressed = false
+	click.position = drag.position
 	regional._gui_input(click)
+	drag.position += drag.relative
 	regional._gui_input(drag)
 	assert_near(map.center_nm.x, expected.x + 14.4 / scale, 0.01, "a released drag no longer pans")
 	var wheel := InputEventMouseButton.new()
@@ -538,6 +540,50 @@ func test_regional_dots_match_reported_own_positions_and_filtered_position_fixes
 	assert_eq(regional._nearest_dot(at), track.position, "an estimated position fix is available")
 	map.toggle_layer("unknowns")
 	assert_eq(regional._nearest_dot(at), Vector2.INF, "filtered dots cannot be picked")
+	held.free()
+	_free(f)
+
+
+func test_regional_hover_marks_only_current_visible_reports_and_mouse_exit_clears_it() -> void:
+	var f := _regional_fixture()
+	var map: TacticalMap = f.map
+	var pane: RegionalMap = f.regional
+	var ship := _unit("BLUE", Vector2(32, 14), "A very long platform name on the regional display")
+	map.unit_manager.add_unit(ship)
+	var held := TrackManager.new()
+	map.track_manager = held
+	var report := Track.new()
+	report.id = "T0036"
+	report.position = Vector2(-32, 15)
+	held._tracks["BLUE"] = [report]
+	(Engine.get_main_loop() as SceneTree).root.add_child(pane)
+	var motion := InputEventMouseMotion.new()
+	motion.position = pane.world_to_regional(ship.position)
+	pane._gui_input(motion)
+	pane._process(0.0)
+	assert_eq(pane._marked, motion.position)
+	assert_true(pane._caption.visible and pane._caption.text.contains(ship.callsign))
+	assert_true(Rect2(Vector2.ZERO, pane.size).encloses(pane._caption.get_rect()))
+	assert_true(not pane._caption.get_rect().has_point(motion.position))
+	assert_eq(pane._caption.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	motion.position = pane.world_to_regional(report.position)
+	pane._gui_input(motion)
+	pane._process(0.0)
+	assert_eq(pane._marked, motion.position)
+	assert_eq(pane._caption.text, "TRACK  " + map.track_number_text(report))
+	for state in ["hidden", "bearing", "lost"]:
+		map.show_unknowns = state != "hidden"
+		report.bearing_only = state == "bearing"
+		report.status = Track.Status.LOST if state == "lost" else Track.Status.ACTIVE
+		pane._process(0.0)
+		assert_true(not pane._caption.visible and not pane._marked.is_finite(), state)
+		assert_eq(pane._nearest_dot(motion.position), Vector2.INF)
+	report.status = Track.Status.ACTIVE
+	pane._process(0.0)
+	assert_true(pane._caption.visible)
+	pane.mouse_exited.emit()
+	assert_true(not pane._caption.visible and not pane._marked.is_finite())
+	assert_true(map.selected.is_empty() and map.selected_track == null)
 	held.free()
 	_free(f)
 

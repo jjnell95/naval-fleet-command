@@ -15,6 +15,7 @@ signal advice(text: String)
 const COL_VIEW := Color("dc59d4")
 const COL_VIEW_EDGE := Color("170b26")
 const COL_HOOK := Color.WHITE
+const COL_MARK := Color("ffe09b")
 const DOT_RADIUS := 2.0
 const PICK_RADIUS := 6.0
 const BRIGHTNESS := 0.55
@@ -35,6 +36,10 @@ var _floor: ChartFloor
 var _land: ChartLand
 var _press_position := Vector2.INF
 var _dragging := false
+var _pan_view := {}
+var _pan_follow := false
+var _grab_scale := 0.0
+var _grab_inside := false
 var _extent := 0.0  # eased toward wanted_extent_nm(), so zooming the chart does not jolt the pane
 var _terrain_generation := -1
 var _layer_view: Array = []
@@ -43,12 +48,16 @@ var _colors := PackedColorArray()
 var _hooked := PackedByteArray()
 var _held := PackedByteArray()  # solid dots have a current observation
 var _view_box := Rect2()
+var _origin_box := Rect2()
+var _pointer := Vector2.INF
+var _marked := Vector2.INF
+var _caption: Label
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	clip_contents = true
-	tooltip_text = "Click a dot to centre its report. Drag the rectangle to pan, click outside it to jump, or scroll to zoom. Right-click to send hooked platforms there."
+	tooltip_text = "Click a dot to centre its report. Drag the frame to pan. Esc or right-click cancels the drag. Click outside to jump. Scroll to zoom. Right-click to move the selection."
 	accessibility_name = "Regional display"
 	_floor = ChartFloor.new()
 	_floor.name = "RegionalFloor"
@@ -59,6 +68,27 @@ func _ready() -> void:
 		layer.saturation = SATURATION
 		add_child(layer)
 		layer.set_process(false)  # the overview updates both rasters when their inputs change
+	_caption = Label.new()
+	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_caption.clip_text = true
+	_caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_caption.max_lines_visible = 2
+	_caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_caption.add_theme_font_size_override("font_size", 13)
+	_caption.add_theme_color_override("font_color", COL_MARK)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("06162df5")
+	plate.set_border_width_all(1)
+	plate.border_color = Color("7998ac")
+	plate.content_margin_left = 5
+	plate.content_margin_right = 5
+	_caption.add_theme_stylebox_override("normal", plate)
+	_caption.hide()
+	add_child(_caption)
+	mouse_exited.connect(_leave)
+	resized.connect(cancel_drag)
 	visibility_changed.connect(_sync_visibility)
 	_sync_visibility()
 
@@ -67,6 +97,9 @@ func _sync_visibility() -> void:
 	set_process(is_visible_in_tree())
 	if is_processing():
 		_process(0.0)
+	else:
+		cancel_drag()
+		_leave()
 
 
 func _process(delta: float) -> void:
@@ -74,6 +107,8 @@ func _process(delta: float) -> void:
 	# A new chart can exchange a whole ocean for one harbour. Start at its own
 	# scale immediately, then keep easing as the player zooms within the mission.
 	if _terrain_generation != Terrain.generation:
+		_end_drag()
+		_leave()
 		_terrain_generation = Terrain.generation
 		_extent = 0.0
 	# Keep the grabbed point under the pointer until release, even at the edge of the theatre.
@@ -112,15 +147,32 @@ func _update_layers(own: Array[Unit]) -> void:
 	_land.queue_redraw()
 
 
-## Drops a drag in progress, for when the pane is hidden or moved under the pointer (F10).
+func drag_pending() -> bool:
+	return _press_position.is_finite()
+
+
+## Roll back the camera only if this gesture actually moved it.
 func cancel_drag() -> void:
+	if _dragging and not _pan_view.is_empty():
+		map.restore_chart_view(_pan_view)
+		map.set_follow_selection(_pan_follow)
+	_end_drag()
+
+
+func _end_drag() -> void:
 	_press_position = Vector2.INF
+	_pan_view = {}
+	_grab_scale = 0.0
 	_dragging = false
+	_origin_box = Rect2()
+	mouse_default_cursor_shape = Control.CURSOR_ARROW
+	queue_redraw()
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		cancel_drag()
+		_leave()
 
 
 func toggle_radar_coverage() -> bool:
@@ -153,7 +205,7 @@ func wanted_extent_nm() -> float:
 
 
 func _scale() -> float:
-	return minf(size.x, size.y) / _extent_nm()
+	return _grab_scale if _grab_scale > 0.0 else minf(size.x, size.y) / _extent_nm()
 
 
 func _world_to_pane() -> Transform2D:
@@ -209,26 +261,71 @@ func _positioned_tracks() -> Array:
 	return map._plotted_tracks().filter(func(t: Track) -> bool: return t.status != Track.Status.LOST and not t.is_bearing_only())
 
 
-func _nearest_dot(point: Vector2) -> Vector2:
-	var positions := PackedVector2Array()
-	for t: Track in _positioned_tracks():
-		positions.append(t.position)
-	for u: Unit in map._own_units():
-		positions.append(SubmarineComms.reported_position(u))
-	var result := Vector2.INF
+func _dot_position(item: Variant) -> Vector2:
+	return SubmarineComms.reported_position(item) if item is Unit else item.position
+
+
+## Use the same draw order and positions for hover and click. A click
+## resolves the current reports again, even while the clock is paused.
+func _nearest(point: Vector2, tracks: Array, own: Array[Unit]) -> Variant:
 	var best := PICK_RADIUS * PICK_RADIUS
 	var pane := Rect2(Vector2.ZERO, size)
-	for world in positions:
-		var dot := world_to_regional(world)
-		var distance := point.distance_squared_to(dot)
-		if distance <= best and pane.has_point(dot):
-			best = distance
-			result = world
+	var projection := _world_to_pane()
+	var result: Variant = null
+	for items: Array in [tracks, own]:
+		for item: Variant in items:
+			var dot := projection * _dot_position(item)
+			var distance := point.distance_squared_to(dot)
+			if distance <= best and pane.has_point(dot):
+				best = distance
+				result = item
 	return result
 
 
+func _nearest_dot(point: Vector2) -> Vector2:
+	var item: Variant = _nearest(point, _positioned_tracks(), map._own_units())
+	return _dot_position(item) if item != null else Vector2.INF
+
+
+func _leave() -> void:
+	_pointer = Vector2.INF
+	_mark(Vector2.INF, "")
+
+
+func _mark(dot: Vector2, text: String) -> void:
+	if dot != _marked:
+		_marked = dot
+		queue_redraw()
+	if _caption == null:
+		return
+	_caption.visible = dot.is_finite() and size.x >= 92 and size.y >= 55
+	if _caption.visible:
+		_caption.text = text
+		_caption.size.x = size.x - 8.0
+		_caption.max_lines_visible = 2 if size.y >= 108.0 else 1
+		_caption.size.y = 42.0 if _caption.max_lines_visible == 2 and _caption.get_line_count() > 1 else 22.0
+		_caption.position = Vector2(4, size.y - _caption.size.y - 4 if dot.y < size.y * 0.5 else 4)
+	if not _dragging:
+		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if dot.is_finite() else Control.CURSOR_ARROW
+
+
+func _preview(tracks: Array, own: Array[Unit]) -> void:
+	if _dragging:
+		_mark(view_rect().get_center(), map._position_text(map.center_nm))
+	elif _pointer.is_finite() and Rect2(Vector2.ZERO, size).has_point(_pointer):
+		var item: Variant = _nearest(_pointer, tracks, own)
+		if item == null:
+			_mark(Vector2.INF, "")
+			return
+		var number := map.track_number_text(item)
+		var caption: String = number + "  •  " + item.callsign if item is Unit else "TRACK  " + number
+		_mark(world_to_regional(_dot_position(item)), caption)
+	elif _marked.is_finite():
+		_mark(Vector2.INF, "")
+
+
 func _click(point: Vector2) -> void:
-	if _press_position.distance_to(point) > TacticalMap.DRAG_THRESHOLD_PX or not Rect2(Vector2.ZERO, size).has_point(point):
+	if not Rect2(Vector2.ZERO, size).has_point(point):
 		return
 	var report := _nearest_dot(point)
 	if report != Vector2.INF:
@@ -237,46 +334,76 @@ func _click(point: Vector2) -> void:
 		map.center_on(regional_to_world(point))
 
 
+func _begin_drag(point: Vector2) -> void:
+	_press_position = point
+	_pan_view = map.chart_view()
+	_pan_follow = map.follow_selection
+	_origin_box = view_rect()
+	_grab_inside = _origin_box.has_point(point)
+	_grab_scale = _scale()
+
+
+## Keep the original grab under the pointer. The OS can combine mouse events
+## and the last position may arrive with the release alone.
+func _pan_to(point: Vector2) -> void:
+	if not _dragging and point.distance_to(_press_position) <= TacticalMap.DRAG_THRESHOLD_PX:
+		return
+	_dragging = true
+	mouse_default_cursor_shape = Control.CURSOR_DRAG
+	var end := point.clamp(Vector2.ZERO, size)
+	if _grab_inside:
+		var delta := (end - _press_position) / maxf(_scale(), 0.0001)
+		map.preview_chart_pan(_pan_view.center + Vector2(delta.x, -delta.y))
+	else:
+		map.preview_chart_pan(regional_to_world(end), true)
+
+
+func _release(point: Vector2) -> void:
+	_pan_to(point)
+	if _dragging:
+		map.remember_chart_jump(_pan_view)
+	else:
+		_click(point)
+	_end_drag()
+
+
+func _get_tooltip(_at: Vector2) -> String:
+	return "" if drag_pending() or _marked.is_finite() else tooltip_text
+
+
 func _gui_input(event: InputEvent) -> void:
 	if map == null:
 		return
 	if event is InputEventMouseButton:
 		var mouse := event as InputEventMouseButton
+		_pointer = mouse.position
 		match mouse.button_index:
 			MOUSE_BUTTON_LEFT:
-				if mouse.pressed:
-					_press_position = mouse.position
-					_dragging = false
-				else:
-					if not _dragging and _press_position != Vector2.INF:
-						_click(mouse.position)
+				if mouse.canceled:
 					cancel_drag()
+				elif mouse.pressed:
+					if not drag_pending():
+						_begin_drag(mouse.position)
+				elif drag_pending():
+					_release(mouse.position)
 				accept_event()
 			MOUSE_BUTTON_RIGHT:
 				if mouse.pressed:
-					right_click(mouse.position, mouse.shift_pressed)
+					if drag_pending():
+						cancel_drag()
+					else:
+						right_click(mouse.position, mouse.shift_pressed)
 				accept_event()
-			MOUSE_BUTTON_WHEEL_UP:
-				if mouse.pressed:
-					map.zoom_at_center(TacticalMap.ZOOM_STEP)
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				if mouse.pressed and not drag_pending():
+					var up := mouse.button_index == MOUSE_BUTTON_WHEEL_UP
+					map.zoom_at_center(TacticalMap.ZOOM_STEP if up else 1.0 / TacticalMap.ZOOM_STEP)
 				accept_event()
-			MOUSE_BUTTON_WHEEL_DOWN:
-				if mouse.pressed:
-					map.zoom_at_center(1.0 / TacticalMap.ZOOM_STEP)
-				accept_event()
-	elif event is InputEventMouseMotion and _press_position != Vector2.INF:
-		var motion := event as InputEventMouseMotion
-		var delta := motion.relative
-		if not _dragging:
-			delta = motion.position - _press_position
-			if delta.length() <= TacticalMap.DRAG_THRESHOLD_PX:
-				return
-			_dragging = true
-			if not view_rect().has_point(_press_position):
-				map.center_on(regional_to_world(_press_position))
-		map.set_follow_selection(false)
-		map.center_nm += Vector2(delta.x, -delta.y) / maxf(_scale(), 0.0001)
-		accept_event()
+	elif event is InputEventMouseMotion:
+		_pointer = event.position
+		if drag_pending():
+			_pan_to(event.position)
+			accept_event()
 
 
 ## A right-click at a pane point: a transit there for the hooked platforms, through the chart's
@@ -316,6 +443,7 @@ func _update_dots(own: Array[Unit]) -> void:
 			held.append(int(SubmarineComms.connected(u)))
 			hooked.append(int(map.selected.has(u)))
 	var view := view_rect()
+	_preview(tracks, own)
 	if view.has_area():
 		view = Rect2(view.position.round(), view.end.round() - view.position.round())
 	else:
@@ -356,6 +484,12 @@ func _draw() -> void:
 		else:
 			draw_circle(_view_box.get_center(), 3.0, COL_VIEW_EDGE)
 			draw_circle(_view_box.get_center(), 2.0, COL_VIEW)
+	if _dragging and _origin_box.has_area():
+		var a := _origin_box.position.round()
+		var b := _origin_box.end.round()
+		var corners := [a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]
+		for i in 4:
+			draw_dashed_line(corners[i], corners[(i + 1) % 4], Color("eff7ffbc"), 1.0, 4.0)
 	for i in _points.size():
 		if _held[i]:
 			draw_circle(_points[i], DOT_RADIUS, _colors[i])
@@ -363,4 +497,9 @@ func _draw() -> void:
 			draw_circle(_points[i], DOT_RADIUS + 0.5, Color(_colors[i], 0.75), false, 1.0, true)
 		if _hooked[i]:
 			draw_arc(_points[i], DOT_RADIUS + 2.5, 0.0, TAU, 16, COL_HOOK, 1.0, true)
+	if _marked.is_finite():
+		var point := _marked.round()
+		for direction: Vector2 in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]:
+			draw_line(point + direction * 6.0, point + direction * 11.0, COL_VIEW_EDGE, 3.0)
+			draw_line(point + direction * 6.0, point + direction * 11.0, COL_MARK, 1.0)
 	Debug.time_add("regional", Time.get_ticks_usec() - t0)

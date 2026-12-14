@@ -929,7 +929,7 @@ func _apply_pending_fit() -> void:
 	ppn = clampf(minf(chart.size.x, chart.size.y) / maxf(_fit_extent, 1.0), MIN_PPN, MAX_PPN)
 	_center_world_in_chart(_fit_center)
 	if _fit_records_history:
-		_remember_chart_jump(before)
+		remember_chart_jump(before)
 
 
 func _zoom_at(screen_pos: Vector2, factor: float) -> void:
@@ -943,10 +943,19 @@ func _zoom_at(screen_pos: Vector2, factor: float) -> void:
 ## the player has lost track of on a spread-out picture, without re-fitting the whole scale.
 func center_on(world_pos: Vector2) -> void:
 	var before := chart_view()
+	preview_chart_pan(world_pos, true)
+	remember_chart_jump(before)
+
+
+## While dragging the regional frame, preserve the grab offset. A jump
+## from outside it instead centres a position clear of the symbol key.
+func preview_chart_pan(world_pos: Vector2, clear_key := false) -> void:
 	_pending_fit = false
 	set_follow_selection(false)
-	_center_world_in_chart(world_pos)
-	_remember_chart_jump(before)
+	if clear_key:
+		_center_world_in_chart(world_pos)
+	else:
+		center_nm = world_pos
 
 
 func chart_view() -> Dictionary:
@@ -967,7 +976,7 @@ func restore_chart_view(view: Dictionary) -> void:
 
 ## Only explicit jumps and fits add history. Following a moving ship and rolling the wheel
 ## leave the original view one step away. History contains positions and scale, never units.
-func _remember_chart_jump(before: Dictionary) -> void:
+func remember_chart_jump(before: Dictionary) -> void:
 	if before == chart_view():
 		return
 	_later_views.clear()
@@ -1855,7 +1864,7 @@ func _finish_zoom_or_pick(e: InputEventMouseButton) -> void:
 		set_follow_selection(false)
 		ppn = clampf(ppn * minf(room.x / box.size.x, room.y / box.size.y), MIN_PPN, MAX_PPN)
 		_center_world_in_chart(focus)
-		_remember_chart_jump(before)
+		remember_chart_jump(before)
 	elif _chart_accepts_point(e.position):
 		if zoom_in:
 			_zoom_at(e.position, 2.0)

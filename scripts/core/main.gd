@@ -595,6 +595,7 @@ func _close_engagement_dialogs() -> void:
 	_air_picking = false
 	_engage_picking = false
 	_mark_picking = false
+	regional.cancel_drag()
 	map.cancel_drag()
 	map.cancel_interaction_mode()
 	if data_display != null:
@@ -2455,7 +2456,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			_toggle_pause()
 		KEY_ESCAPE:
-			if status_boards.visible:
+			if regional.drag_pending():
+				regional.cancel_drag()
+			elif status_boards.visible:
 				status_boards.close_boards()
 			elif _world_full:
 				_toggle_world_full()
