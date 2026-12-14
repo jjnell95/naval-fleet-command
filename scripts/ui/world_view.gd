@@ -565,6 +565,7 @@ func _process(delta: float) -> void:
 	if _rain.visible:
 		_rain_material.set_shader_parameter("weather_time", _scene.weather_time)
 		_rain_material.set_shader_parameter("intensity", _scene.rain_intensity)
+		_rain_material.set_shader_parameter("crosswind", _scene.effects.wind.dot(_scene.camera.global_basis.x))
 		_rain_material.set_shader_parameter("daylight", _scene.daylight)
 		_rain_material.set_shader_parameter("aspect", size.x / maxf(size.y, 1.0))
 	Debug.time_add("world", Time.get_ticks_usec() - t0)

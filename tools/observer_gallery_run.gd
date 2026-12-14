@@ -33,6 +33,8 @@ func run(scene_tree: SceneTree) -> void:
 	Detection.sea_state = 3
 	if OS.get_cmdline_user_args().has("--clip"):
 		await _clip()
+	elif OS.get_cmdline_user_args().has("--horizon"):
+		await _horizon()
 	else:
 		await _stills()
 	view.free()
@@ -42,6 +44,44 @@ func run(scene_tree: SceneTree) -> void:
 	simulation.free()
 	print("Observer gallery completed with %d failures" % failures)
 	tree.quit(0 if failures == 0 else 1)
+
+
+## On open water the last ocean ring is several rows below eye level.
+## Sample both boundaries in a clear portion of the view next to the wing.
+## A blank render or an image with no sea must not pass the smoothness check.
+func _horizon() -> void:
+	Detection.environment = {"sea_state": 3, "cloud_cover": 0.24, "visibility_nm": 30.0}
+	var tanker := _aircraft("usaf_kc46a", "KC-46A", 5500.0)
+	await _frame("horizon", tanker, 202.0, 7.0, 1.0)
+	var camera := view._scene.camera
+	var forward := -camera.global_basis.z
+	forward.y = 0.0
+	var ahead := forward.normalized() * WorldMeshes.OCEAN_FAR_M
+	var eye := camera.global_position
+	var frame := tree.root.get_texture().get_image()
+	var ratio := float(frame.get_height()) / camera.get_viewport().get_visible_rect().size.y
+	var level := roundi(camera.unproject_position(eye + ahead).y * ratio)
+	var edge := roundi(camera.unproject_position(eye + ahead - Vector3.UP * eye.y).y * ratio)
+	var valid := level > 3 and edge > level + 6 and edge + 16 < frame.get_height()
+	_check(valid, "ocean rim and eye level are both in view")
+	if not valid:
+		return
+	var previous := -1.0
+	var first := 0.0
+	var peak := 0.0
+	for y in range(level - 3, edge + 16):
+		var tone := 0.0
+		for i in 64:
+			var x := roundi(frame.get_width() * (0.05 + 0.002 * i))
+			tone += frame.get_pixel(x, y).get_luminance() / 64.0
+		if previous >= 0.0:
+			peak = maxf(peak, absf(tone - previous))
+		else:
+			first = tone
+		previous = tone
+	print("[Observer] Horizon rows %d to %d, peak step %.2f / 255" % [level, edge, peak * 255.0])
+	_check(first - previous > 0.06, "daylight fades to blue water")
+	_check(peak * 255.0 < 8.0, "no horizontal band at either boundary")
 
 
 func _stills() -> void:

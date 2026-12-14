@@ -282,6 +282,7 @@ func set_weather(state: int, visibility_nm: float, env: Dictionary) -> void:
 	# off, so it takes its own share, which is nothing on a clear day; the sky is washed toward the
 	# fog colour as the visibility falls, so the horizon softens instead of standing out sharp.
 	_env.fog_density = haze_density(visibility_nm)
+	RenderingServer.global_shader_parameter_set("world_haze_density", _env.fog_density)
 	_env.fog_sky_affect = sky_murk(visibility_nm)
 	_ocean_material.set_shader_parameter("fog_density", sea_fog_density(visibility_nm))
 	effects.wind = Vector3(_wind.x, 0.0, _wind.y) * wind_kn * 0.51
@@ -333,7 +334,21 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	var sea_horizon := SEA_HORIZON.darkened(0.7 * (1.0 - daylight))
 	_sky_material.set_shader_parameter("below_color", sea_horizon)
 	_ocean_material.set_shader_parameter("far_color", sea_horizon)
-	_sky_material.set_shader_parameter("sun_dir", sun_dir)
+	# Bake the common horizon at a weather or lighting change. Looking along the
+	# sun's bearing adds warm scattered light to the same base on every surface.
+	var murk := _env.fog_sky_affect
+	var rim: Color = horizon.lerp(pal[3], 0.22) + dawn_light * 0.058
+	var skyline: Color = rim.lerp(pal[4], murk * 0.88)
+	var glow := dawn_light * (0.15 * (1.0 - murk)) + Color("fff0dc") * (0.07 * day * (1.0 - murk))
+	var far_water: Color = sea_horizon.lerp(pal[4], 1.0 - exp(-WorldMeshes.OCEAN_FAR_M * sea_fog_density(_visibility_nm)))
+	for material: ShaderMaterial in [_sky_material, _ocean_material]:
+		material.set_shader_parameter("sun_dir", sun_dir)
+		material.set_shader_parameter("skyline_color", skyline)
+		material.set_shader_parameter("skyline_glow", glow)
+	_sky_material.set_shader_parameter("sky_murk", murk)
+	_sky_material.set_shader_parameter("fog_color", pal[4])
+	_sky_material.set_shader_parameter("rim_water", far_water)
+	land.set_atmosphere(skyline, glow, sun_dir, haze_density(_visibility_nm), far_water)
 	var sun_up := smoothstep(-1.0, 6.0, elevation_deg)
 	var sun_color := Color(1.0, 0.76, 0.56).lerp(Color(1.0, 0.97, 0.92), clampf(elevation_deg / 14.0, 0.0, 1.0))
 	_sky_material.set_shader_parameter("sun_color", sun_color)
@@ -371,7 +386,6 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	_ocean_material.set_shader_parameter("sky_top", top)
 	_ocean_material.set_shader_parameter("sky_horizon", horizon)
 	_ocean_material.set_shader_parameter("sun_color", sun_color)
-	_ocean_material.set_shader_parameter("sun_dir", sun_dir)
 	_ocean_material.set_shader_parameter("sun_strength", smoothstep(-1.5, 5.0, elevation_deg) * direct_light)
 	_ocean_material.set_shader_parameter("daylight", daylight)
 
@@ -690,6 +704,11 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 			root.set_meta("rotor_disc", disc)
 	if domain in ["surface", "air"] and not root.has_meta("lamps"):
 		root.set_meta("lamps", _lamps_for(root, bounds, domain))
+	# A pooled model can come back as a different flight. The unit key, not
+	# the allocation order, fixes the beacon phase on both sides of a reload.
+	if root.has_meta("beacon"):
+		var beacon := root.get_meta("beacon") as MeshInstance3D
+		beacon.material_override = _lamp_material("beacon", LAMP_ALL_ROUND, str(rec.key).hash() % BEACON_PHASES)
 
 
 ## Navigation lights on a model's node, placed from its bounds (bow along +X, starboard +Z).
@@ -717,7 +736,10 @@ func _lamps_for(root: Node3D, b: AABB, domain: String) -> Array:
 		var lamp := MeshInstance3D.new()
 		lamp.mesh = _lamp_mesh
 		var arc: Vector4 = spot[2] if spot.size() > 2 else LAMP_ALL_ROUND
-		lamp.material_override = _lamp_material(spot[0], arc, randi() % BEACON_PHASES if spot[0] == "beacon" else 0)
+		if spot[0] == "beacon":
+			root.set_meta("beacon", lamp)
+		else:
+			lamp.material_override = _lamp_material(spot[0], arc, 0)
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lamp.position = spot[1]
 		lamp.visible = false

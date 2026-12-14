@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Weather and visibility in the 3D view, December 2026
+
+- The coast, sky and water now meet in a common layer of haze from a ship or an aircraft. Distant lights fade without drawing bright rectangles.
+- Winds move the cloud layers and turn the rain across the camera. High-altitude views show broad changes in water color under the clouds. Breaking waves concentrate foam on the crests.
+- Stars have soft edges. Aircraft beacons keep their timing through pause, load and model reuse.
+
 ## Pacific Lifeline campaign, December 2026
 
 - **Marianas Relay** pairs the Guam–Saipan air bridge with a patrol by USS Ohio. **Crossdeck at Dusk** sends Ospreys to two moving decks while USS Seawolf checks in at sea. Both exercises are original and unarmed.
