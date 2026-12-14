@@ -876,6 +876,7 @@ func _capture_presentation() -> Dictionary:
 		"selected_track": map.selected_track.id if map.selected_track != null else "",
 		"inspecting_track": map.inspection_track() != null,
 		"follow_selection": map.follow_selection,
+		"reveal_on_return": map.reveal_on_return,
 		"time_rate": SimClock.multiplier(),
 		"pause_at_station": _sailing.pause_at_station,
 		"autosaved_at": _autosaved_at,
@@ -941,6 +942,7 @@ func _restore_presentation(d: Dictionary) -> void:
 	map.restore_chart_marks(d.get("chart_labels", marks))
 	if d.get("follow_selection", view.get("follow", false)) and (not inspecting or map.inspection_track() != null):
 		map.set_follow_selection(true)
+	map.reveal_on_return = _world_full and d.get("reveal_on_return") == true
 	var index := int(d.get("speed_index", 0))
 	if d.has("time_rate"):
 		index = 0
@@ -1025,6 +1027,9 @@ func _arrange_views() -> void:
 	_world_view.set_layout_state(_views_swapped and not _chart_full, _world_full)
 	_world_view.rig.cut()
 	_sync_overlay()
+	if map.visible and map.reveal_on_return:
+		# The containers assign the returning chart its actual bounds after this layout pass.
+		map.finish_reveal.call_deferred()
 	call_deferred("_focus_map_if_clear")
 
 
@@ -2114,6 +2119,7 @@ func _run_palette_action(id: String) -> void:
 			map.set_follow_selection(not map.follow_selection)
 		"focus_selection", "fit_fleet", "fit_theatre", "chart_zoom_in", "chart_zoom_out", "previous_chart_view", "next_chart_view":
 			if _world_full:
+				map.reveal_on_return = false
 				_reveal_chart()
 				# The containers have not laid out the restored panes yet.
 				_navigate_chart.call_deferred(id)

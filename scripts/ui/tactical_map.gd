@@ -259,6 +259,7 @@ var _mouse_inside := false
 var _last_click_ms: int = -1000000
 var _last_click_pos := Vector2.ZERO
 var follow_selection := false
+var reveal_on_return := false
 var interaction_mode := InteractionMode.SELECT
 var _pick_contact := false
 var _pick_prompt := ""
@@ -361,6 +362,7 @@ func _ready() -> void:
 	resized.connect(_apply_pending_fit)
 	resized.connect(_labels.clear)
 	selection_changed.connect(func(_units: Array) -> void:
+		reveal_on_return = false
 		_labels.clear()
 		queue_redraw())
 	track_selected.connect(func(_track: Track) -> void:
@@ -563,6 +565,7 @@ func chart_mark_action(action: Dictionary) -> String:
 
 
 func set_follow_selection(enabled: bool) -> void:
+	reveal_on_return = false
 	follow_selection = enabled and can_follow_selection()
 
 
@@ -938,6 +941,7 @@ func _apply_pending_fit() -> void:
 
 
 func _zoom_at(screen_pos: Vector2, factor: float) -> void:
+	reveal_on_return = false
 	_pending_fit = false
 	var anchor := screen_to_world(screen_pos)
 	ppn = clampf(ppn * factor, MIN_PPN, MAX_PPN)
@@ -2101,6 +2105,23 @@ func select_units(units: Array) -> void:
 ## Hooking from the camera or by keyboard also brings an off-screen platform into view.
 func reveal_platform(u: Unit) -> void:
 	select_units([u])
+	# Full-screen 3D parks the chart in the hidden lower pane. Its dimensions
+	# have no bearing on whether this ship fits when the player comes back.
+	if not visible:
+		reveal_on_return = true
+		return
+	_reveal_if_outside(u)
+
+
+func finish_reveal() -> void:
+	if not reveal_on_return or not is_visible_in_tree():
+		return
+	reveal_on_return = false
+	if selected.size() == 1 and selected[0].is_engageable() and not follow_selection and inspection_track() == null:
+		_reveal_if_outside(selected[0])
+
+
+func _reveal_if_outside(u: Unit) -> void:
 	var reported := SubmarineComms.reported_position(u)
 	if not unobstructed_chart_rect().has_point(world_to_screen(reported)):
 		center_on(reported)

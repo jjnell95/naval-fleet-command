@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Returning from the observer, December 2026
+
+- Cycling ships in full-screen 3D leaves the chart where you put it. When you come back, the chart moves only if the last ship you selected is outside the visible area. Press **[** to undo that one move.
+- Saving in the observer keeps that choice. A new selection or a direct chart command takes precedence.
+
 ## Interrupted chart gestures, December 2026
 
 - When the system cancels a right-click, the selected ship keeps its course. A cancelled selection, zoom or divider drag also leaves the desk as it was.
