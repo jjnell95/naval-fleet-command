@@ -113,6 +113,29 @@ func test_classic_ctrl_click_over_a_board_cannot_zoom_the_chart_behind_it() -> v
 	_close(main)
 
 
+func test_chart_pan_commits_the_exact_preview() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var view := m.chart_view()
+	var start := Vector2(1131, 219)
+	var mid := start + Vector2(70, 30)
+	var end := start + Vector2(140, 60)
+	_button(main, start, MOUSE_BUTTON_RIGHT, true)
+	_drag(main, start, mid, MOUSE_BUTTON_MASK_RIGHT)
+	_drag(main, mid, end, MOUSE_BUTTON_MASK_RIGHT)
+	var preview := m.chart_view()
+	assert_true(preview != view, "pan moved the chart")
+	_button(main, end, MOUSE_BUTTON_RIGHT, false)
+	assert_eq(m.chart_view(), preview, "releasing where the last motion stopped must keep the exact view")
+
+	m.restore_chart_view(view)
+	_button(main, start, MOUSE_BUTTON_RIGHT, true)
+	_button(main, end, MOUSE_BUTTON_RIGHT, false)
+	assert_eq(m.chart_view(), preview, "the same end points give the same view when frames are skipped")
+	_close(main)
+
+
 func test_a_coalesced_drag_pans_to_the_release_and_cannot_issue_a_course_change() -> void:
 	var main := _open("northern_passage.json")
 	_window(main)

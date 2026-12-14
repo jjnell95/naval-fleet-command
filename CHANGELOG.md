@@ -6,6 +6,7 @@ Most recent first. The earlier history is compressed to a line or two per milest
 
 - Escape cancels a chart drag, pane resize or camera turn even when the browser receives the mouse release in the same frame. It no longer drops the selection after a cancelled pan.
 - You can keep Shift or Ctrl held while pressing Escape to cancel a selection or a zoom.
+- Panning keeps the exact chart position shown under the pointer when you release it, even when the browser skips a frame.
 
 ## Returning from the observer, December 2026
 
