@@ -108,6 +108,7 @@ func _ready() -> void:
 	director.message.connect(operation_message.emit)
 	director.reinforced.connect(_build_ai.bind(false))
 	director.retasked.connect(_on_retasked)
+	director.sample_requested.connect(_on_sample_requested)
 	unit_manager.order_issued.connect(_on_order_issued)
 	mission_manager.listen(weapon_manager)  # after _on_order_issued, which settles whether an order was carried out
 	SimClock.tick.connect(_on_tick)
@@ -250,6 +251,14 @@ func _build_ai(reset := true) -> void:
 		c.configure_plans(scenario.get("ai_plans", []))
 		add_child(c)
 		ai_controllers[u.faction] = c
+
+
+## An authored science leg never operates a player's depth controls.
+func _on_sample_requested(u: Unit, metres: int) -> void:
+	if ai_controllers.has(u.faction) and MissionObjective.research_craft(u.spec):
+		var order := Order.set_depth(metres)
+		order.origin = "crew"
+		unit_manager.issue_order(u, order)
 
 
 ## The scenario changed one of a side's standing routes or postures; its commander, if the side has

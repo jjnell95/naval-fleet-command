@@ -298,6 +298,9 @@ static func _revise(o: MissionObjective, d: Dictionary) -> void:
 	if d.has("count"):
 		reset_hold = reset_hold or o.count != int(d["count"])
 		o.count = int(d["count"])
+	if d.has("sample_depth_m") and o.kind == MissionObjective.Kind.HOLD_AREA:
+		reset_hold = reset_hold or o.sample_depth_m != int(d["sample_depth_m"])
+		o.sample_depth_m = int(d["sample_depth_m"])
 	if d.has("opposed_by") and o.kind == MissionObjective.Kind.HOLD_AREA:
 		reset_hold = reset_hold or o.opposed_by != str(d["opposed_by"])
 		o.opposed_by = str(d["opposed_by"])

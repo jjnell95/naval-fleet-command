@@ -804,6 +804,10 @@ enum DepthIntent { HIDE, TRACK, MISSILE_SHOT }
 
 
 func _manage_depth(u: Unit, intent: DepthIntent) -> void:
+	# A scientific craft keeps its assigned sampling depth during transit
+	# and on station. The next cast is a separate order from the director.
+	if MissionObjective.research_craft(u.spec):
+		return
 	if not u.is_submarine():
 		return
 	if u.snorkel_on:
