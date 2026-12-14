@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usn_esb_puller"
+display_name = "Lewis B. Puller-class expeditionary sea base"
+short_name = "Lewis B. Puller"
+nation = "USA"
+category = "expeditionary sea base"
+domain = "surface"
+role = "Mobile flight deck for helicopters and tiltrotors"
+recognition_note = "A raised rectangular flight deck spans the cargo bay between separate deckhouses. Four circles mark the landing spots."
+service_note = "The game treats the sea base as a helicopter deck with room for a mixed detachment."
+source_status = "PUBLIC identity and general role. Unarmed support ship in the game. GAMEPLAY_ESTIMATE for scale, speed, endurance and deck capacity."
+length_m = 239.0
+displacement_t = 78500.0
+max_speed_kn = 17.0
+cruise_speed_kn = 16.0
+health = 195.0
+turn_rate_deg_s = 1.2
+accel_kn_s = 0.6
+acoustic_signature = 0.43
+signature_factor = 1.0
+mast_height_m = 25.0
+sensor_ids = PackedStringArray("civil_nav_radar")
+aircraft_capacity = 8
+default_air_wing = {"usn_cmv22b": 2, "usn_helo_mh60r": 2}
+aviation_facility = "helicopter"
+has_datalink = true
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}
+launch_spots = 2
+recovery_spots = 2

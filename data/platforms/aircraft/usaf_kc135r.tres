@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usaf_kc135r"
+display_name = "KC-135R Stratotanker"
+short_name = "KC-135R"
+nation = "USA"
+category = "tanker"
+domain = "air"
+role = "Air Force aerial refuelling"
+recognition_note = "Four engines hang under the swept low wing. A stripe runs almost the full length of the fuselage."
+service_note = "The tanker can share a finite supply with eligible aircraft. A landing and turnaround restore the supply."
+source_status = "PUBLIC identity and general role. Unarmed in the game. GAMEPLAY_ESTIMATE for all performance, scale and operating limits."
+length_m = 42.0
+max_speed_kn = 445.0
+cruise_speed_kn = 355.0
+launch_requirement = "runway"
+health = 26.0
+turn_rate_deg_s = 4.0
+accel_kn_s = 4.0
+cruise_altitude_m = 5500.0
+max_altitude_m = 10000.0
+altitude_rate_m_s = 20.0
+endurance_s = 24500.0
+launch_time_s = 90.0
+recovery_time_s = 90.0
+acoustic_signature = 0.0
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}
+tanker_offload_s = 10000.0

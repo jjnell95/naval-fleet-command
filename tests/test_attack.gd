@@ -741,3 +741,70 @@ func test_an_attack_closes_inside_the_air_targets_usable_weapon_envelope() -> vo
 	if shooter.has_route():
 		assert_true(shooter.waypoints[0].distance_to(t.position) < Combat.air_no_escape_range_nm(sam, t, shooter.position))
 	h.free_all()
+
+
+func test_optional_aircraft_initiative_only_uses_the_idle_flights_current_plot() -> void:
+	var sim := Simulation.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(sim)
+	sim.player_faction = "BLUE"
+	var a := _unit("BLUE", Vector2.ZERO, 100, [_asm()], 4, true)
+	a.spec.has_datalink = true
+	var other := _unit("RED", Vector2(0, 12))
+	sim.unit_manager.add_unit(a)
+	sim.unit_manager.add_unit(other)
+	var t := _track(other, other.position)
+	sim.track_manager._tracks["BLUE"] = [t]
+	var issued: Array = []
+	sim.unit_manager.order_issued.connect(func(u: Unit, o: Order) -> void:
+		if u == a and o.type == Order.Type.ENGAGE:
+			issued.append(o))
+	sim._crew_choices()
+	assert_true(issued.is_empty())
+	assert_true(sim.unit_manager.issue_order(a, Order.set_air_initiative(true)))
+	assert_true(not sim.unit_manager.issue_order(other, Order.set_air_initiative(true)))
+	for id in ["UNKNOWN", "FRIENDLY", "NEUTRAL"]:
+		t.identity = id
+		sim._crew_choices()
+	t.identity = "HOSTILE"
+	t.status = Track.Status.STALE
+	sim._crew_choices()
+	t.status = Track.Status.ACTIVE
+	t.reported = true
+	sim._crew_choices()
+	t.reported = false
+	t.bearing_only = true
+	sim._crew_choices()
+	t.bearing_only = false
+	a.roe = Unit.Roe.HOLD
+	sim._crew_choices()
+	a.roe = Unit.Roe.TIGHT
+	a.returning = true
+	sim._crew_choices()
+	a.returning = false
+	a.station_identify_only = true
+	sim._crew_choices()
+	a.station_identify_only = false
+	a.waypoints.append(Vector2(0, -24))
+	sim._crew_choices()
+	a.waypoints.clear()
+	sim.track_manager._tracks["BLUE"] = []
+	sim._crew_choices()
+	assert_true(issued.is_empty(), "no crew engagement during a task, on a protected contact or outside the current plot")
+	sim.track_manager._tracks["BLUE"] = [t]
+	var generation := a.player_order_generation
+	sim._crew_choices()
+	assert_eq(issued.size(), 1, "a free flight acts on an eligible contact")
+	if not issued.is_empty():
+		assert_eq(issued[0].origin, "crew")
+		assert_eq(issued[0].track, t)
+	assert_eq(a.player_order_generation, generation)
+	assert_true(a.waypoints.is_empty())
+	assert_eq(sim.mission_manager.orders_given, 0)
+	sim._crew_choices()
+	assert_eq(issued.size(), 1, "a committed action is not repeated")
+	assert_true(sim.unit_manager.issue_order(a, Order.cancel_fire()))
+	assert_true(a.initiative_paused)
+	sim._crew_choices()
+	assert_eq(issued.size(), 1)
+	sim.free()
+	SimClock.set_paused(true)

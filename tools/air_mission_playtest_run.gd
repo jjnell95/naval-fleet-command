@@ -41,6 +41,7 @@ func run(scene_tree: SceneTree) -> void:
 	checks["Enter from the briefing takes command"] = main._command_taken and not main._briefing.visible and not main._menu.visible
 	await _combat_air_patrol()
 	await _escort_returns_to_station()
+	await _pacific_lift()
 	_finish()
 
 
@@ -334,6 +335,42 @@ func _escort_returns_to_station() -> void:
 	checks["S re-forms the escort on its guide"] = frigate.formation_leader == guide and frigate.on_station()
 	SimClock.advance(120.0)
 	checks["the escort steers back toward its station"] = frigate.position.distance_to(Formation.station_for(frigate)) < 12.0
+
+
+## Fly a transport through F3 using the shipped exercise and the real board.
+func _pacific_lift() -> void:
+	main.start_scenario("res://data/scenarios/lifeline_01_marianas.json")
+	await _take_command()
+	var base := _find("Andersen Air Force Base")
+	var field := _find("Saipan International Airport")
+	if base == null or field == null:
+		checks["both relay airfields are present"] = false
+		return
+	main.map.select_units([base])
+	await _frames()
+	await _key(KEY_F3)
+	var panel := main._air_operations
+	var tabs := panel._plan_tabs.get_tab_bar()
+	await _click(tabs.global_position + tabs.get_tab_rect(3).get_center())
+	var index := panel._type_ids.find("usaf_c17a")
+	if index >= 0 and panel._type_picker.selected != index:
+		await _click_control(panel._type_picker)
+		await _popup_click(panel._type_picker.get_popup(), index)
+	checks["lift shows four crates and Saipan before booking"] = panel._airlifting and not panel._launch.disabled and panel._airlift_destination == field and panel._launch_hint.text.contains("4 service crates")
+	await _shot("airlift-departure")
+	await _click_control(panel._launch)
+	var plane := _find("C-17A 1")
+	checks["dispatch books a single spot at Saipan"] = plane != null and field.inbound_aircraft == [plane] and panel._receipt.text.contains("Saipan")
+	await _key(KEY_ESCAPE)
+	SimClock.set_paused(true)
+	SimClock.advance(1450)
+	main.map.select_units([field])
+	await _key(KEY_F3)
+	checks["four service crates available on touchdown"] = plane != null and plane.home == field and field.service_crates == 4 and field.inbound_aircraft.is_empty()
+	checks["flight history records an outbound airlift and delivery"] = panel.flight_history.any(func(r: Dictionary) -> bool: return r.event == "Airlift") and panel.flight_history.any(func(r: Dictionary) -> bool: return r.event == "Delivered" and r.detail.contains("4 service crates"))
+	checks["radio reports the airfield landing"] = main.radio.history.any(func(line: String) -> bool: return line.contains("C-17A 1: Landed at Saipan International Airport"))
+	await _shot("airlift-arrival")
+	await _key(KEY_ESCAPE)
 
 
 ## Take Command on the operation's briefing with the mouse, as a player does, and hold the clock

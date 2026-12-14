@@ -55,6 +55,10 @@ var threat_text := ""
 var grid_hidden := 0
 
 var _rows: Array = []
+var _profile_id := ""
+var _profile: Texture2D
+const DIVIDER := Color("31486a")
+const HEADER := Color("08152e")
 var _accum := 0.0
 var _blink := 0.0
 var _lamp_drawn := false
@@ -132,11 +136,26 @@ func _pulse_step() -> int:
 
 func refresh() -> void:
 	_rows = build_rows()
+	var id := profile_id()
+	if _profile_id != id:
+		_profile_id = id
+		_profile = PlatformArt.profile(id) if id != "" else null
 	accessibility_name = "Command data readout"
 	accessibility_description = rows_text(_rows)
 	if _details != null and _details.visible:
 		_refresh_details()
 	queue_redraw()
+
+
+## Only the ship or aircraft whose own-unit readout is on screen can have
+## a picture. Inspecting a contact replaces that readout even with a ship hooked.
+func profile_id() -> String:
+	if map == null or simulation == null or map.selected.size() != 1 or map.inspection_track() != null:
+		return ""
+	var u: Unit = map.selected[0]
+	if not is_instance_valid_unit(u) or u.faction != simulation.player_faction:
+		return ""
+	return u.spec.id
 
 
 ## Rows for the inspected hook, retaining the selected shooter when a contact is inspected.
@@ -268,7 +287,7 @@ static func repair_text(u: Unit) -> String:
 	if u.fire > 0.0 or u.flooding > 0.0:
 		return "On hold during fire or flooding"
 	var systems := PackedStringArray()
-	for name: String in Unit.COMPONENTS:
+	for name: String in u.repairable_systems():
 		var condition := u.component(name)
 		if condition >= Damage.REPAIR_CAP:
 			continue
@@ -937,6 +956,13 @@ func _draw() -> void:
 	var ascent := font.get_ascent(fs)
 	var footer_y := size.y - MARGIN.y - line_h
 	var limit_y := footer_y - (line_h if threat_text != "" else 0.0) - 2.0
+	draw_rect(Rect2(0, 0, size.x, 31), HEADER)
+	draw_line(Vector2(0, 30.5), Vector2(size.x, 30.5), DIVIDER)
+	draw_rect(Rect2(0, footer_y - 2, size.x, size.y - footer_y + 2), HEADER)
+	draw_line(Vector2(0, footer_y - 2.5), Vector2(size.x, footer_y - 2.5), DIVIDER)
+	var edges := PackedFloat32Array()
+	var profile_y := MARGIN.y + 28.0
+	var profile_end := limit_y
 	var y := MARGIN.y
 	var index := 0
 	var rows := summary_rows(_rows)
@@ -951,6 +977,7 @@ func _draw() -> void:
 		var row: Array = rows[index]
 		index += 1
 		if _is_cell(row):
+			profile_end = minf(profile_end, y)
 			var block: Array = [row]
 			while index < rows.size() and _is_cell(rows[index]):
 				block.append(rows[index])
@@ -982,9 +1009,15 @@ func _draw() -> void:
 				var span_fs := fs + (1 if str(span[1]) == TITLE else 0)
 				draw_string(font, Vector2(x, y + ascent), str(span[0]), HORIZONTAL_ALIGNMENT_LEFT, width - (x - MARGIN.x), span_fs, _color(str(span[1])))
 				x += font.get_string_size(str(span[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, span_fs).x
+			if index > 1 and _profile != null and y < profile_end and edges.size() < 5:
+				edges.append(x)
 			y += line_h
 		if clipped: _hidden_rows += 1
-		if index == 1: y = maxf(y, MARGIN.y + 28.0)
+		if index == 1: y = maxf(y, profile_y)
+	if _profile != null:
+		var slot := profile_slot(edges, size.x - MARGIN.x, profile_y, profile_end, line_h)
+		if slot.has_area():
+			draw_texture_rect(_profile, slot, false, Color(1.24, 1.32, 1.45))
 	if _details_button != null:
 		_details_button.text = "DETAILS +" if _hidden_rows > 0 or grid_hidden > 0 else "DETAILS"
 		_details_button.tooltip_text = "Expand the complete live readout" + (" (%d shortened or hidden rows, %d additional weapon systems)" % [_hidden_rows, grid_hidden] if _hidden_rows > 0 or grid_hidden > 0 else "") + ". The clock keeps its current state."
@@ -1036,6 +1069,25 @@ static func _is_cell(row: Array) -> bool:
 	return row.size() > 0 and str(row[row.size() - 1][0]) == CELL
 
 
+## Fit the 768 × 224 broadside into unused space beside the first five
+## body lines. It may use empty lines, never a text span, grid or footer.
+## The picture yields completely at narrow widths. Text is never reflowed.
+static func profile_slot(edges: PackedFloat32Array, right: float, top: float, bottom: float, line_h: float) -> Rect2:
+	var best := Rect2()
+	var rows := mini(5, floori((bottom - top) / line_h))
+	for start in rows:
+		var left := 0.0
+		for stop in range(start, rows):
+			if stop < edges.size():
+				left = maxf(left, edges[stop])
+			var h := (stop + 1 - start) * line_h
+			var width := floorf(minf(minf(210.0, right - left - 10.0), h * 24.0 / 7.0))
+			if width >= 100.0 and width > best.size.x:
+				var height := floorf(width * 7.0 / 24.0)
+				best = Rect2(right - width, top + line_h * start + floorf((h - height) * 0.5), width, height)
+	return best
+
+
 func _ellipsize(line: Array, font: Font, fs: int, width: float) -> void:
 	var ellipsis_width := font.get_string_size("…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	while not line.is_empty():
@@ -1062,6 +1114,11 @@ func _draw_grid(block: Array, y: float, lines: int, font: Font, fs: int, line_h:
 	for k in slots:
 		var cx := MARGIN.x + float(k % columns) * (col_w + CELL_GAP_PX)
 		var cy := y + float(k / columns) * line_h + ascent
+		if k % columns == 0:
+			draw_rect(Rect2(0, cy - ascent, size.x, line_h), Color("18294c") if k % (columns * 2) == 0 else HEADER)
+		else:
+			var rail := floorf(cx - CELL_GAP_PX * 0.5) + 0.5
+			draw_line(Vector2(rail, cy - ascent + 2), Vector2(rail, cy - ascent + line_h - 2), DIVIDER)
 		if k >= int(fit["shown"]):
 			_more_drawn = true
 			if _more_button != null:
