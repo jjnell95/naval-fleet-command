@@ -174,7 +174,10 @@ void fragment() {
 
 	// The sun is the renderer's; a haze-grey deck in full sun burned out to white under it at the
 	// strength the sea and the land were tuned for, so the finishes take a little less of it.
-	ALBEDO = base * SUN_RESPONSE;
+	// Sunlit steel keeps a grey midtone distinct from white lettering.
+	// Ease off the direct term only. Shaded plates retain their sky fill.
+	float paint_sun = finish == PAINT && at_sea > 0.5 ? 0.79 : 1.0;
+	ALBEDO = base * SUN_RESPONSE * paint_sun;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 

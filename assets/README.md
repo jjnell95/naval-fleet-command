@@ -42,6 +42,21 @@ xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets
 godot --headless --path . --import --quit
 ```
 
+## Escort models and observer markings
+
+`tools/art/build_escorts.py` builds both modern Arleigh Burke variants and the modern Ticonderoga. The two destroyers have different bridges, roof details and masts. The meshes include a curved shell with a rising bow, a glazed wheelhouse, side boats, lifelines, deck markings and a hangar. The builder records a waterline, bow tangent and flagstaff point in the render manifest. The bake step converts these to model space constants for the observer. Older ships without a recorded waterline still use the height-based fit.
+
+The 3D observer paints an individual number only on an owned ship with a numbered callsign and a marked hull. It flies a wind-driven ensign on the focused ship. The class gallery remains unnumbered. These details are presentation only.
+
+```sh
+models="usn_ddg_arleigh_burke_iia usn_ddg_burke_iii usn_cg_ticonderoga"
+python3 tools/art/build_models.py $models
+godot --headless --path . --import --quit
+xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- $models
+godot --headless --path . --import --quit
+godot --headless --path . --script tools/art/bake_light_points.gd
+```
+
 ## Pacific Lifeline
 
 The two submarine classes and five surface ships in `tools/art/build_lifeline_ships.py` include distinct underwater silhouettes, a twin-hull fast transport and a sea base with a raised flight deck. The seven airframes are in `tools/art/build_lifeline_air.py`. Each Osprey wingtip uses two pivots with a shared origin. The pod tilts as the aircraft accelerates and the rotor turns about the tilted axis. The viewer and the recognition cards use the parked pose.

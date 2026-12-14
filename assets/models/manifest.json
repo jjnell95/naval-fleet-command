@@ -1377,7 +1377,7 @@
   {
     "id": "usn_cg_ticonderoga",
     "kind": "platform",
-    "triangles": 12008
+    "triangles": 15808
   },
   {
     "id": "usn_cmv22b",
@@ -1397,12 +1397,12 @@
   {
     "id": "usn_ddg_arleigh_burke_iia",
     "kind": "platform",
-    "triangles": 23196
+    "triangles": 15424
   },
   {
     "id": "usn_ddg_burke_iii",
     "kind": "platform",
-    "triangles": 23196
+    "triangles": 15920
   },
   {
     "id": "usn_ea_ea18g",

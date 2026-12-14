@@ -36,6 +36,7 @@ func run(scene_tree: SceneTree) -> void:
 	elif OS.get_cmdline_user_args().has("--horizon"):
 		await _horizon()
 		await _night_watch()
+		await _quality_check()
 	else:
 		await _stills()
 	view.free()
@@ -96,6 +97,31 @@ func _night_watch() -> void:
 	_check_side(0.72)
 	await _frame("night-port", ship, 270.0, 8.0, 1.0)
 	_check_side(-0.72)
+
+
+## Pick the actual model in the large view at each resolution. Include a round
+## trip to catch a render target or input transform left at the reduced size.
+func _quality_check() -> void:
+	simulation.unit_manager.clear()
+	view.sun_offset_s = 0.0
+	var ship := _platform("usn_esb_puller", "Lewis B. Puller", Vector2.ZERO)
+	var native := view.size
+	for mode: String in [ObserverQuality.PERFORMANCE, ObserverQuality.FULL]:
+		view.set_quality(mode, false)
+		await _frame("quality-" + mode, ship, 240.0, 15.0, 1.0)
+		var rendered := view._viewport.get_visible_rect().size
+		var reduced := mode == ObserverQuality.PERFORMANCE and native.x >= 640.0 and native.y >= 360.0
+		var expected := native * 0.5 if reduced else native
+		_check(rendered.distance_to(expected) < 1.5, mode + " render size")
+		_check(view._hud.size == native, mode + " native HUD")
+		var scene := view._scene
+		var model: Node3D = scene._records[view._focus_key].root
+		var at := scene.camera.unproject_position(model.global_position) * native / rendered
+		_check(view._pick_entry(at).get("key", "") == view._focus_key, mode + " displayed ship picks correctly")
+		chart.clear_selection()
+		view._select_at(at)
+		_check(chart.selected == [ship], mode + " click selects the ship on the chart")
+		print("[Observer] %s %s in %s" % [mode, rendered, native])
 
 
 func _check_side(z: float) -> void:
