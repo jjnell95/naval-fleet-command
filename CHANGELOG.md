@@ -7,6 +7,10 @@ Most recent first. The earlier history is compressed to a line or two per milest
 - The command strip keeps the active step and Escape key readable alongside saved groups and the clock. A finished measurement keeps its distance and bearing. Hover over a shortened prompt for the full text.
 - The patrol prompt switches to the opposite corner after the first click. The ruler asks for its end point immediately.
 
+## Regression checks, December 2026
+
+- The test runner lets Godot finish each test’s queued work before checking for errors. This prevents long runs from filling the engine’s message queue and makes delayed failures visible in the test that triggered them.
+
 ## Chart performance, December 2026
 
 - Moving the mouse over a paused fleet now updates the coordinates, depth, route highlights and hover card without redrawing every ship for every movement. The readout follows the cursor even during a box selection or measurement.
