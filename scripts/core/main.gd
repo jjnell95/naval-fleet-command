@@ -688,7 +688,10 @@ func save_engagement(slot: String, kind: String, label: String) -> String:
 	var why := save_refusal()
 	if why != "":
 		return why
-	var snapshot := simulation.capture_snapshot()
+	return _write_engagement(slot, kind, label, simulation.capture_snapshot())
+
+
+func _write_engagement(slot: String, kind: String, label: String, snapshot: Dictionary, screen := {}) -> String:
 	if snapshot.is_empty() or not (snapshot.get("errors", []) as Array).is_empty():
 		return "The engagement could not be captured: %s" % ", ".join(snapshot.get("errors", ["mid-step"]))
 	var header := {
@@ -706,7 +709,7 @@ func save_engagement(slot: String, kind: String, label: String) -> String:
 		"note": _objective_summary(),
 		"gameplay": options.label(),
 	}
-	var payload := {"simulation": snapshot, "presentation": _capture_presentation()}
+	var payload := {"simulation": snapshot, "presentation": _capture_presentation() if screen.is_empty() else screen}
 	if slot == "":
 		SaveGame.begin_autosave(header, payload)
 		return ""
@@ -739,16 +742,17 @@ func load_engagement(path: String) -> String:
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
 	var payload: Dictionary = file["payload"]
-	var validation := SimSnapshot.validate(payload.get("simulation"))
-	if validation != "":
-		return validation
+	var checked := SimSnapshot.Checked.new(payload.get("simulation"))
+	if checked.error != "":
+		return checked.error
+	payload["simulation"] = checked
 	# Validation checks the save's shape and every reference before anything changes, but the
 	# restore still replaces the running engagement before it finishes. Keep a copy to put back,
 	# and autosave it, as every other way of leaving an engagement does.
 	var kept := {}
 	if save_refusal() == "":
-		_autosave_if_due(true)
 		kept = {"simulation": simulation.capture_snapshot(), "presentation": _capture_presentation()}
+		_autosave_if_due(true, kept)
 	var why := _install_engagement(payload)
 	if why == "":
 		var own_rules := " under its own gameplay options, %s," % options.label() if _options_from_engagement else ""
@@ -789,7 +793,7 @@ func _install_engagement(payload: Dictionary) -> String:
 ## `leaving` saves now, paused or not, and has the file on disk before it returns, because the
 ## engagement is about to be replaced. SaveGame.force_next_autosave makes the next check due in any
 ## session, so a measuring run or a test can exercise it.
-func _autosave_if_due(leaving := false) -> void:
+func _autosave_if_due(leaving := false, kept := {}) -> void:
 	var forced := SaveGame.force_next_autosave
 	if not forced and (not _autosave_enabled or _scripted_session):
 		return
@@ -799,7 +803,11 @@ func _autosave_if_due(leaving := false) -> void:
 		return
 	SaveGame.force_next_autosave = false
 	_autosaved_at = SimClock.sim_time
-	if save_engagement("", "auto", "Autosave %s" % Geo.format_duration(SimClock.sim_time)) == "" and leaving:
+	var label := "Autosave %s" % Geo.format_duration(SimClock.sim_time)
+	# A load already holds an exact fallback copy of the current engagement.
+	# Finish writing it before replacing the engagement or using that copy.
+	var why := save_engagement("", "auto", label) if kept.is_empty() else _write_engagement("", "auto", label, kept.simulation, kept.presentation)
+	if why == "" and leaving:
 		SaveGame.finish_writing()
 
 

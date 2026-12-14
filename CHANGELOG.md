@@ -4,6 +4,7 @@ Most recent first. The earlier history is compressed to a line or two per milest
 
 ## Large fleets, December 2026
 
+- The clock does less work on large formations and on groups far apart. A save is checked once when you load it. Leaving a mission now uses one copy for both the autosave and recovery if loading fails.
 - Fleet Builder supports 1,000 authored units across both sides. Four starting sizes set the force counts while leaving the theatre, seed and weather alone. Embarked aircraft are additional units.
 - Large fleets start in independent task groups. Their chart fits the entire opening roster, and a displacement around land is reflected in the ship’s assigned station.
 - In a wide view, the number on a stack shows how many ships are together. Click to select that group, double-click to zoom in, or Ctrl-click to choose one ship. The editor uses the same counts and indexes label positions by screen area.
