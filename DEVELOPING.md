@@ -178,6 +178,7 @@ godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=refe
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 ```
 
 Append `--timings` to the `--fleet-scale-only` command to measure 200 individual simulation ticks after reloading the same fleet. The JSON report gives the median, 95th percentile and slowest tick in milliseconds, separately from save and load time. It excludes drawing. Compare the same seed, build type and machine.
@@ -285,6 +286,10 @@ Use `--rescue-only --capture` after the `--` in the Air Operations playtest to s
 Design notes that still describe the game: [the CDS screen](docs/2026-09-27-cds-screen.md) and [the command loop](docs/2026-10-01-fleet-command-command-loop.md). The catalogue's source ledgers are listed in [DATA_SOURCES.md](DATA_SOURCES.md).
 
 ## Battle Plans checks
+
+`scripts/simulation/fleet_classes.gd` assigns ships to stations for the Fleet Builder preview and generator. Optional `blue_classes` and `red_classes` arrays contain ordered rows such as `{"platform":"usn_sub_ohio","count":3}`. An empty list leaves the seeded selection intact. Each reserved place consumes the ordinary draw. Changing one class leaves later automatic picks and positions alone. Check the class, era and remaining places before expanding rows.
+
+The 1,000-hull graphical run searches for Ohio, enters eight boats, applies, reopens and cancels with Escape. It checks both preview classes against the generated lead ships. Pass Escape to the popup window. Sending it to the viewport bypasses the window's cancellation handling.
 
 Fleet Builder sets `us_ship_names` for a new recipe. An absent key means numbered identifiers, preserving existing recipes. `scripts/simulation/ship_names.gd` uses an independent seeded draw. Add names in blocks of consecutive hull numbers. Include the step for nonconsecutive numbers or open a separate block after a gap. The editor offers the same list and excludes names taken in any reinforcement branch. The graphical `--fleet-scale-only` test clicks the switch, renames a guide and checks objective and formation links before the save round trip.
 

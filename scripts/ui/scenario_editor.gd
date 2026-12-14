@@ -11,6 +11,7 @@ signal closed()
 enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
 
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
+const Desk := preload("res://scripts/ui/operations_style.gd")
 const RadioEditor := preload("res://scripts/ui/scenario_radio.gd")
 const EMPTY_PALETTE_HINT := "No platforms match. Change the search or equipment era to place a unit."
 const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft", "Deliver supplies by air", "Rescue people at sea"]
@@ -108,6 +109,14 @@ var _wing_box: VBoxContainer
 var _recipe_popup: PopupPanel
 var _recipe_total: Label
 var _recipe_counts: Dictionary = {}
+var _class_picker: FleetClassPicker
+var _class_buttons := {}
+var _class_previews := {}
+var _class_captions := {}
+var _era_classes := {}
+var _recipe_controls := {}
+var _reload_recipe: Button
+const RECIPE_PATTERNS := ["screen", "column", "abreast", "wedge", "dispersed"]
 const FLEET_PRESETS := {
 	14: [6, 1, 1], 100: [46, 2, 4], 300: [140, 3, 10], 1000: [480, 6, 20],
 }
@@ -1752,17 +1761,25 @@ func _set_wing_count(pid: String, count: int) -> void:
 
 func _build_recipe_popup() -> void:
 	_recipe_popup = PopupPanel.new()
-	var margin := MarginContainer.new()
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 16)
-	_recipe_popup.add_child(margin)
+	_recipe_popup.theme = Desk.sheet()
+	_recipe_popup.add_theme_stylebox_override("panel", _recipe_popup.theme.get_stylebox("panel", "JfcDialog"))
 	var box := VBoxContainer.new()
-	box.custom_minimum_size.x = 700
-	box.add_theme_constant_override("separation", 10)
-	margin.add_child(box)
-	_section(box, "FLEET BUILDER")
+	box.custom_minimum_size.x = 820
+	box.add_theme_constant_override("separation", 8)
+	_recipe_popup.add_child(box)
+	var heading := HBoxContainer.new()
+	box.add_child(heading)
+	var title := Label.new()
+	title.add_theme_font_override("font", UITheme.caption_font())
+	title.add_theme_font_size_override("font_size", 28)
+	title.add_theme_color_override("font_color", Desk.TEXT)
+	title.text = "FLEET BUILDER"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	_reload_recipe = _button(heading, "RELOAD SETTINGS", _restore_recipe)
+	_reload_recipe.tooltip_text = "Restore this mission’s original builder settings. Later chart edits are separate."
 	var hint := Label.new()
-	hint.text = "The seed sets the fleet mix. Carriers count as surface ships. Embarked aircraft use their host’s hangar capacity."
+	hint.text = "Choose classes for either side or let the seed pick. Each preview shows the lead ship."
 	hint.custom_minimum_size.x = 700
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(hint)
@@ -1771,22 +1788,26 @@ func _build_recipe_popup() -> void:
 	var era := OptionButton.new()
 	era.add_item("Modern 2027")
 	era.add_item("Cold War 1990")
-	era.item_selected.connect(func(i: int) -> void: _recipe["year"] = 2027 if i == 0 else 1990)
+	era.item_selected.connect(_change_recipe_era)
 	options.add_child(era)
 	var region := OptionButton.new()
 	for text in ["North Atlantic", "Western Pacific", "Arabian Sea", "Mediterranean"]:
 		region.add_item(text)
-	region.item_selected.connect(func(i: int) -> void: _recipe["region"] = i)
+	region.item_selected.connect(func(i: int) -> void:
+		_recipe["region"] = i
+		_refresh_recipe_total())
 	options.add_child(region)
 	var formation := OptionButton.new()
-	for pattern: String in ["screen", "column", "abreast", "wedge", "dispersed"]:
+	for pattern: String in RECIPE_PATTERNS:
 		formation.add_item(pattern.capitalize())
-	formation.item_selected.connect(func(i: int) -> void: _recipe["formation"] = ["screen", "column", "abreast", "wedge", "dispersed"][i])
+	formation.item_selected.connect(func(i: int) -> void: _recipe["formation"] = RECIPE_PATTERNS[i])
 	options.add_child(formation)
-	var separation_row := HBoxContainer.new()
-	box.add_child(separation_row)
+	var separation_row := options
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	separation_row.add_child(space)
 	var separation_label := Label.new()
-	separation_label.text = "Starting fleet distance"
+	separation_label.text = "Starting distance"
 	separation_row.add_child(separation_label)
 	var separation := OptionButton.new()
 	separation.name = "StartingFleetDistance"
@@ -1800,24 +1821,48 @@ func _build_recipe_popup() -> void:
 		else:
 			_recipe["opening_separation_nm"] = separation.get_item_id(i))
 	separation_row.add_child(separation)
-	var space := Control.new()
-	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	separation_row.add_child(space)
 	var preset := MenuButton.new()
 	preset.name = "FleetSize"
+	preset.flat = false
 	preset.text = "Set fleet size ▾"
 	preset.tooltip_text = "Set equal forces. Adjust either column afterwards. Large fleets need more processing time."
 	for strength: int in FLEET_PRESETS:
 		preset.get_popup().add_item("%s hulls  ·  %d per side" % ["1,000" if strength == 1000 else str(strength), strength / 2], strength)
 	preset.get_popup().id_pressed.connect(_set_fleet_size)
-	separation_row.add_child(preset)
+	heading.add_child(preset)
 	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 14)
 	box.add_child(sides)
 	for side: String in ["blue", "red"]:
+		var card := PanelContainer.new()
+		card.theme_type_variation = "CardPanel"
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sides.add_child(card)
 		var column := VBoxContainer.new()
-		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sides.add_child(column)
-		_section(column, side.to_upper() + " FORCE")
+		card.add_child(column)
+		var header := HBoxContainer.new()
+		column.add_child(header)
+		_section(header, side.to_upper() + " FORCE")
+		var spacer := Control.new()
+		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		header.add_child(spacer)
+		var classes := _button(header, "CHOOSE CLASSES", _open_classes.bind(side))
+		classes.name = side.capitalize() + "Classes"
+		classes.tooltip_text = "Reserve places by ship class. The seed fills the rest."
+		_class_buttons[side] = classes
+		var art := PlatformPortrait.new()
+		art.show_captions = false
+		art.custom_minimum_size.y = 145
+		art.framed = true
+		column.add_child(art)
+		_class_previews[side] = art
+		var caption := Label.new()
+		caption.clip_text = true
+		caption.add_theme_color_override("font_color", Desk.CYAN)
+		caption.add_theme_font_override("font", UITheme.data_font())
+		caption.add_theme_font_size_override("font_size", 14)
+		column.add_child(caption)
+		_class_captions[side] = caption
 		for entry in [["ships", "Surface ships", 1, ScenarioWorkshop.MAX_AUTHORED_UNITS - 1], ["carriers", "Carriers (included above)", 0, FleetLayout.MAX_CARRIERS], ["subs", "Submarines", 0, FleetLayout.MAX_BOATS]]:
 			var key := side + "_" + str(entry[0])
 			var spin := _spin(column, entry[1], entry[2], entry[3], 1, func(value: float) -> void:
@@ -1826,26 +1871,32 @@ func _build_recipe_popup() -> void:
 			_recipe_counts[key] = spin
 			spin.name = side.capitalize() + str(entry[0]).capitalize()
 			spin.set_value_no_signal(_recipe[key])
-	var seed_spin := _spin(box, "Seed", 0, 999999, 1, func(value: float) -> void: _recipe["seed"] = int(value))
+	var settings := HBoxContainer.new()
+	settings.add_theme_constant_override("separation", 18)
+	box.add_child(settings)
+	var seed_spin := _spin(settings, "Seed", 0, 999999, 1, func(value: float) -> void:
+		_recipe["seed"] = int(value)
+		_refresh_recipe_total())
 	seed_spin.set_value_no_signal(29)
-	var aircraft_spin := _spin(box, "Aircraft per carrier", 0, 72, 2, func(value: float) -> void: _recipe["aircraft_per_carrier"] = int(value))
+	var aircraft_spin := _spin(settings, "Aircraft per carrier", 0, 72, 2, func(value: float) -> void: _recipe["aircraft_per_carrier"] = int(value))
 	aircraft_spin.set_value_no_signal(24)
 	var coast := CheckBox.new()
 	coast.text = "Use charted coastlines"
 	coast.tooltip_text = "Leave unchecked for an open-water battle."
 	coast.toggled.connect(func(on: bool) -> void: _recipe["coastlines"] = on)
-	var toggles := HBoxContainer.new()
-	box.add_child(toggles)
-	toggles.add_child(coast)
+	settings.add_child(coast)
 	var use_names := CheckBox.new()
 	use_names.name = "UseShipNames"
 	use_names.text = "Use U.S. ship names"
 	use_names.tooltip_text = "Use historical names, including retired ships, then number the remaining ships by class. Clear for BLUE 01, BLUE 02 and so on."
 	use_names.button_pressed = _recipe.us_ship_names
 	use_names.toggled.connect(func(on: bool) -> void: _recipe.us_ship_names = on)
-	toggles.add_child(use_names)
+	settings.add_child(use_names)
+	_recipe_controls = {"year": era, "region": region, "formation": formation, "distance": separation,
+		"seed": seed_spin, "aircraft_per_carrier": aircraft_spin, "coastlines": coast, "us_ship_names": use_names}
 	_recipe_total = Label.new()
 	_recipe_total.name = "RecipeUnitCount"
+	_recipe_total.add_theme_color_override("font_color", Desk.AMBER)
 	box.add_child(_recipe_total)
 	var actions := HBoxContainer.new()
 	box.add_child(actions)
@@ -1858,8 +1909,47 @@ func _build_recipe_popup() -> void:
 		_say("Generated %d authored units. Select a ship to edit weapons, air wing or arrival time." % scenario["units"].size(), false))
 	_button(actions, "CANCEL", func() -> void: _recipe_popup.hide())
 	_recipe_generate.name = "GenerateFleets"
+	Desk.primary(_recipe_generate)
 	_refresh_recipe_total()
 	add_child(_recipe_popup)
+	_class_picker = FleetClassPicker.new()
+	_class_picker.name = "FleetClassPicker"
+	add_child(_class_picker)
+	_class_picker.applied.connect(_set_classes)
+	_class_picker.popup_hide.connect(_return_to_recipe)
+
+
+func _open_classes(side: String) -> void:
+	_recipe_popup.hide()
+	_class_picker.open_for(_recipe, side)
+
+
+func _return_to_recipe() -> void:
+	if is_visible_in_tree():
+		_open_recipe()
+
+
+func _set_classes(side: String, rows: Array) -> void:
+	if rows.is_empty():
+		_recipe.erase(side + "_classes")
+	else:
+		_recipe[side + "_classes"] = rows
+	_refresh_recipe_total()
+
+
+func _change_recipe_era(index: int) -> void:
+	var year := 2027 if index == 0 else 1990
+	if year == _recipe.year:
+		return
+	# Keep independent drafts. A switch back restores both sides.
+	_era_classes[_recipe.year] = {}
+	for key: String in ["blue_classes", "red_classes"]:
+		if _recipe.has(key):
+			_era_classes[_recipe.year][key] = _recipe[key]
+			_recipe.erase(key)
+	_recipe.year = year
+	_recipe.merge(_era_classes.get(year, {}))
+	_refresh_recipe_total()
 
 
 func _build_roster_popup() -> void:
@@ -1972,9 +2062,27 @@ func _set_fleet_size(total: int) -> void:
 func _refresh_recipe_total() -> void:
 	var count := ScenarioWorkshop.recipe_unit_count(_recipe)
 	var limit := ScenarioWorkshop.MAX_AUTHORED_UNITS
+	for side: String in _class_buttons:
+		var assigned := 0
+		for row in _recipe.get(side + "_classes", []):
+			assigned += int(row.count)
+		_class_buttons[side].text = "CHOOSE CLASSES" if assigned == 0 else "CLASSES  ·  %d SET" % assigned
+	var issue := FleetClasses.problem(_recipe)
+	if issue == "":
+		for side: String in ["blue", "red"]:
+			if _recipe[side + "_carriers"] > _recipe[side + "_ships"]:
+				issue = "%s · Carriers are included in the surface total. Increase Surface ships or reduce Carriers." % side.to_upper()
+				break
+	var preview := FleetClasses.draw(_recipe) if issue == "" and count <= limit else {}
+	for side: String in _class_previews:
+		var lead := DataDB.platform(preview[side].stations[0].platform) if preview.has(side) else null
+		_class_previews[side].spec_override = lead
+		_class_captions[side].text = lead.display_name if lead != null else "Check fleet totals"
 	_recipe_total.text = "%d / %d authored units" % [count, limit]
-	_recipe_generate.disabled = count > limit
-	if _recipe_generate.disabled:
+	_recipe_generate.disabled = count > limit or issue != ""
+	if issue != "":
+		_recipe_total.text = issue
+	elif count > limit:
 		_recipe_total.text += "   ·   Reduce the fleet by %d to generate." % (count - limit)
 	elif maxi(_recipe.blue_ships, _recipe.red_ships) > FleetLayout.SINGLE_GROUP_LIMIT:
 		_recipe_total.text += "   ·   Surface groups    BLUE %d    RED %d" % [
@@ -1983,9 +2091,81 @@ func _refresh_recipe_total() -> void:
 			_recipe_total.text += "   ·   High CPU load"
 
 
-func _open_recipe() -> void:
+## A builder recipe is optional metadata in a custom JSON file. Ignore
+## partial or malformed metadata without blocking the underlying mission.
+func _saved_recipe() -> Dictionary:
+	var saved: Variant = scenario.get("recipe")
+	if not saved is Dictionary or not saved.get("formation") is String or not saved.formation in RECIPE_PATTERNS:
+		return {}
+	var parsed := {"formation": saved.formation}
+	var spinners := _recipe_counts.duplicate()
+	for key in ["seed", "aircraft_per_carrier"]:
+		spinners[key] = _recipe_controls[key]
+	for key in spinners:
+		var value: Variant = saved.get(key)
+		var control: SpinBox = spinners[key]
+		if not (value is int or value is float) or not is_finite(value) or floorf(value) != value \
+				or value < control.min_value or value > control.max_value or fmod(value, control.step) != 0:
+			return {}
+		parsed[key] = int(value)
+	for key in ["coastlines", "us_ship_names"]:
+		if not saved.get(key, false) is bool:
+			return {}
+		parsed[key] = saved.get(key, false)
+	for key in ["year", "region", "opening_separation_nm", "sea_state"]:
+		var value: Variant = saved.get(key, 2 if key == "sea_state" else 0)
+		if not (value is int or value is float) or not is_finite(value) or absf(value) > 9999 or floorf(value) != value:
+			return {}
+		parsed[key] = int(value)
+	if parsed.year not in [1990, 2027] or parsed.region < 0 or parsed.region >= ScenarioWorkshop.REGIONS.size():
+		return {}
+	if parsed.sea_state < 0 or parsed.sea_state > 6:
+		return {}
+	if parsed.opening_separation_nm == 0:
+		parsed.erase("opening_separation_nm")
+	elif parsed.opening_separation_nm not in [ScenarioWorkshop.CLOSE_SEPARATION_NM, ScenarioWorkshop.WIDE_SEPARATION_NM]:
+		return {}
+	for key in ["blue_classes", "red_classes"]:
+		if saved.has(key):
+			parsed[key] = saved[key]
+	if FleetClasses.problem(parsed) != "" or ScenarioWorkshop.recipe_unit_count(parsed) > ScenarioWorkshop.MAX_AUTHORED_UNITS:
+		return {}
+	for side: String in ["blue", "red"]:
+		if parsed[side + "_carriers"] > parsed[side + "_ships"]:
+			return {}
+		var key := side + "_classes"
+		if parsed.has(key):
+			var clean := []
+			for row: Dictionary in parsed[key]:
+				clean.append({"platform": row.platform, "count": int(row.count)})
+			parsed[key] = clean
+	return parsed
+
+
+func _restore_recipe() -> void:
+	var original := _saved_recipe()
+	if original.is_empty():
+		return
+	_change_recipe_era(1 if original.year == 1990 else 0)
+	_recipe = original
+	for key in _recipe_counts:
+		_recipe_counts[key].set_value_no_signal(_recipe[key])
+	for key in ["seed", "aircraft_per_carrier"]:
+		_recipe_controls[key].set_value_no_signal(_recipe[key])
+	for key in ["coastlines", "us_ship_names"]:
+		_recipe_controls[key].set_pressed_no_signal(_recipe[key])
+	_recipe_controls.year.select(1 if _recipe.year == 1990 else 0)
+	_recipe_controls.region.select(_recipe.region)
+	_recipe_controls.formation.select(RECIPE_PATTERNS.find(_recipe.formation))
+	var distance: OptionButton = _recipe_controls.distance
+	distance.select(distance.get_item_index(_recipe.get("opening_separation_nm", 0)))
 	_refresh_recipe_total()
-	_recipe_popup.popup_centered(Vector2i(760, 420))
+
+
+func _open_recipe() -> void:
+	_reload_recipe.visible = not _saved_recipe().is_empty()
+	_refresh_recipe_total()
+	_recipe_popup.popup_centered_clamped(Vector2i(940, 540), 0.96)
 
 
 func _refresh_home_options() -> void:

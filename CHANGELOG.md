@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Fleet Builder class selection, December 2026
+
+- Choose ships and submarines by class on either side. Search the register by ship name, type or country, reserve quantities or fill all open places in a category. The preview shows each lead ship.
+- Keep browser popups open when keyboard focus moves between the search box and its result list.
+- Reload the original builder settings from a saved mission. Switching eras keeps the current draft for each period. The builder flags a smaller fleet size that cannot accommodate the chosen classes.
+- Tested the original automatic selection against 64 saved reference fleets and exercised the picker through a 1,000-hull save and reload.
+
 ## Arctic Service, December 2026
 
 - Added Ice Edge Relay and Svalbard Soundings. Change flight decks, retrieve four people in a single lift and collect two water samples with HOV Alvin. Each fictional exercise has an independent Red relay and a time limit.

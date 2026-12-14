@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 (async () => {
+const builder = process.argv.slice(4).includes('--fleet-builder');
 const root = path.resolve(process.argv[2] || 'docs');
 const out = path.resolve(process.argv[3] || 'work/browser-check');
 fs.mkdirSync(out, { recursive: true });
@@ -88,7 +89,8 @@ await page.screenshot({ path: desk });
 report.screenshots.push(desk);
 if (report.started) {
   try {
-    await playAndSave(page, report, out);
+    if (builder) await buildFleet(page, report, out);
+    else await playAndSave(page, report, out);
   } catch (error) {
     report.errors.push(error.message);
     await shot(page, report, out, 'browser-failure.png').catch(() => {});
@@ -101,7 +103,8 @@ server.close();
 const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
-process.exit(report.started && saved && !report.errors.length && !report.console_errors.length ? 0 : 1);
+const verified = builder ? report.fleet_reloaded : saved;
+process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
 // Godot's web build keeps user:// in Emscripten's IDBFS: an IndexedDB database named after the
@@ -269,4 +272,70 @@ async function playAndSave(page, report, out) {
     return;
   }
   report.save.after_delete = await savedFiles(page);
+}
+
+// A fresh profile contains just the mission authored in this run. Read the
+// synchronized file after a reload too, without reaching into the game.
+async function savedFleet(page) {
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open('/userfs');
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('FILE_DATA');
+      db.close();
+      tx.onabort = () => reject(tx.error);
+      const store = tx.objectStore('FILE_DATA');
+      const keys = store.getAllKeys();
+      keys.onsuccess = () => {
+        const path = keys.result.find(k => k.includes('/scenarios/') && k.endsWith('.json'));
+        if (!path) return resolve(null);
+        const file = store.get(path);
+        file.onsuccess = () => {
+          try {
+            const mission = JSON.parse(new TextDecoder().decode(file.result.contents));
+            const boats = mission.units.filter(u => u.faction === 'BLUE' && u.platform === 'usn_sub_ohio');
+            const classes = mission.recipe.blue_classes || [];
+            resolve({ hulls: mission.units.length, names: boats.map(u => u.callsign), classes });
+          } catch (e) { reject(e); }
+        };
+      };
+    };
+  }));
+}
+
+async function buildFleet(page, report, out) {
+  const click = async (x, y) => { await page.mouse.click(x, y); await frames(page); };
+  const key = async k => { await page.keyboard.press(k); await frames(page); };
+  await key('Control+e');
+  await click(92, 93);    // Fleet Builder
+  await click(1178, 212);
+  await click(1189, 316); // 1,000 hulls
+  await click(704, 312);  // choose blue classes
+  await page.keyboard.type('ohio');
+  await frames(page);
+  // The browser moves focus from a hidden text input back to the canvas.
+  // Losing the popup in that transition discards the player's selection.
+  await key('Enter');
+  await key('Enter');
+  await shot(page, report, out, 'browser-classes.png');
+  await click(1240, 736);
+  await click(407, 689);  // generate
+  await click(660, 92);   // save
+  await shot(page, report, out, 'browser-fleets.png');
+  const until = Date.now() + 60000;
+  do {
+    report.fleet = await savedFleet(page);
+    if (report.fleet) break;
+    await page.waitForTimeout(250);
+  } while (Date.now() < until);
+  const f = report.fleet;
+  if (!f || f.hulls !== 1000 || f.names.length !== 1 || f.classes.length !== 1 ||
+      f.classes[0].platform !== 'usn_sub_ohio' || f.classes[0].count !== 1) {
+    throw new Error('The saved mission does not match the fleet and class selections');
+  }
+  await page.reload();
+  await waitForEngine(page);
+  report.fleet_reloaded = JSON.stringify(await savedFleet(page)) === JSON.stringify(f);
+  if (!report.fleet_reloaded) throw new Error('The fleet changed after reloading the page');
 }
