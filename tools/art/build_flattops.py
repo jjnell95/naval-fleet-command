@@ -6,7 +6,7 @@ box for an island. These replace them with what a flight deck actually reads as 
 over the sea: a flared hull that meets an overhanging deck, the angled landing area and its
 sponsons, deck-edge lifts over dark hangar openings, catwalks round the deck edge, an island in
 tiers with its bridge, flying control, mast and radars, weapons on the sponsons, the deck's
-markings, and aircraft parked where the class parks them.
+markings and, on ships without a live deck, a display of parked aircraft.
 
 The same convention as artkit: metres, bow at +X, port at +Y, up +Z, waterline at z = 0. A deck
 outline is given stern to bow down the starboard edge and back up the port edge as (t, y) pairs,
@@ -19,6 +19,7 @@ import numpy as np
 
 from artkit import Model
 import build_air_weapons as aw
+import carrier_detail
 
 
 # --------------------------------------------------------------------------------------------
@@ -109,36 +110,6 @@ def offset_edges(points, d):
 # --------------------------------------------------------------------------------------------
 
 
-def parked_hornet(m, L=18.3):
-    """Super Hornet: long leading-edge root extensions, trapezoid wing, canted twin fins."""
-    start = m.mark()
-    m.fuselage(L, L * .048, nose=.30, tail=.22, taper=.55, segs=14)
-    span = 13.6
-    for s in (-1, 1):
-        m.plate([(L * .06, s * .9), (-L * .22, s * 1.0), (-L * .26, s * span / 2), (-L * .15, s * span / 2)], -.09, .09, "wing")
-        m.plate([(L * .30, s * .35), (L * .06, s * .95), (-L * .02, s * 1.2), (L * .02, s * .5)], -.08, .08, "lerx")
-        m.plate([(-L * .31, s * .8), (-L * .47, s * .8), (-L * .47, s * 3.3), (-L * .41, s * 3.3)], -.06, .06, "stab")
-        m.fin(-L * .20, L * .20, L * .08, L * .16, L * .12, y=s * 1.2, cant=-s * .34, thickness=.12)
-        m.engine_pod(-L * .48, -L * .12, s * .62, -.35, L * .034)
-        m.prism(-L * .12, L * .06, s * 1.05 - .35, s * 1.05 + .35, -.75, .1, .05, "intake")
-    m.canopy(L * .22, 0, L * .04, L * .16, L * .055, L * .05)
-    aw.aircraft_finish(m, L, start=start)
-
-
-def parked_tomcat(m, L=19.1):
-    """Tomcat parked with its wings swept right back over the tailplanes."""
-    start = m.mark()
-    m.fuselage(L, L * .045, nose=.30, tail=.20, taper=.6, segs=14)
-    for s in (-1, 1):
-        m.plate([(L * .20, s * .6), (-L * .10, s * 2.4), (-L * .22, s * 2.6), (L * .02, s * .9)], -.12, .12, "glove")
-        m.plate([(-L * .06, s * 2.2), (-L * .44, s * 3.4), (-L * .47, s * 4.9), (-L * .14, s * 2.6)], .05, .2, "wing")
-        m.plate([(-L * .34, s * 1.2), (-L * .50, s * 1.3), (-L * .50, s * 4.0), (-L * .42, s * 4.0)], -.1, .03, "stab")
-        m.fin(-L * .26, L * .18, L * .07, L * .20, L * .11, y=s * 1.5, cant=-s * .08, thickness=.14)
-        m.engine_pod(-L * .47, -L * .02, s * 1.45, -.3, L * .042)
-    m.canopy(L * .24, 0, L * .045, L * .17, L * .05, L * .05)
-    aw.aircraft_finish(m, L, start=start)
-
-
 def parked_hawkeye(m, L=17.6):
     """Hawkeye: high straight wing, turboprops, rotodome on a pylon, four fins."""
     start = m.mark()
@@ -207,7 +178,7 @@ class FlatTop:
     overhangs it on a thick gallery edge, with catwalks just below the deck edge."""
 
     def __init__(self, m, spec, L_wl, B, draft, deck_z, starboard, port, flare=1.18, fullness=.60,
-                 transom=.86, bow_power=1.7, bulb=True, deck_thickness=1.6, gallery=4.2):
+                 transom=.86, bow_power=1.7, bulb=True, deck_thickness=1.6, gallery=4.2, shaped=False):
         self.m = m
         self.L = spec["length_m"]
         self.B = B
@@ -216,8 +187,12 @@ class FlatTop:
         self.top = deck_z + .12
         # The loft's deck is cambered 12 % above its side; keep the crown under the flight deck.
         fb = (deck_z - deck_thickness - .3) / 1.12
-        m.hull(L_wl, B, draft, fb, fb, stations=44, fullness=fullness, transom=transom, bow_power=bow_power,
-               flare=flare, name="hull")
+        self.shaped = shaped
+        if shaped:
+            carrier_detail.waterline(m, L_wl, B, draft, deck_z-deck_thickness-.13)
+        else:
+            m.hull(L_wl, B, draft, fb, fb, stations=44, fullness=fullness, transom=transom,
+                   bow_power=bow_power, flare=flare, name="hull")
         self.hull = m.named("hull")[-1]
         if bulb:
             r = B * .085
@@ -328,7 +303,8 @@ class FlatTop:
 
     def finish(self):
         from artkit import split_hull_materials
-        split_hull_materials(self.hull, self.draft, deck_material="flight_deck")
+        if not self.shaped:
+            split_hull_materials(self.hull, self.draft, deck_material="flight_deck")
 
 
 def island_block(m, x0, x1, y0, y1, z0, h, inset=.4, name="island"):
@@ -376,7 +352,7 @@ NIMITZ_PORT = [(1.0, 13), (.94, 17), (.74, 22), (.66, 24), (.61, 41), (.52, 45),
 
 def _us_carrier(m, spec, island_t, island_len, ford=False, era=2027):
     L = spec["length_m"]
-    c = FlatTop(m, spec, L * .95, 40.8, 11.3, 19.5, NIMITZ_STARBOARD, NIMITZ_PORT, flare=1.15)
+    c = FlatTop(m, spec, L * .95, 40.8, 11.3, 19.5, NIMITZ_STARBOARD, NIMITZ_PORT, shaped=True)
     x, z = c.x, c.top
     # The landing area, angled nine degrees to port, the bow catapults and the waist pair.
     c.angled_deck(.03, 0.0, 9.0, .56, 24.0)
@@ -391,41 +367,12 @@ def _us_carrier(m, spec, island_t, island_len, ford=False, era=2027):
         c.lift(t0, t1, side)
     i0 = x(island_t)
     i1 = i0 + island_len
-    y_out, y_in = -31.0, -21.0 if not ford else -23.5
-    if ford:
-        y_out = -32.5
-        # A smaller island set further aft, three flat radar faces and one enclosed mast.
-        island_block(m, i0, i1, y_out, y_in, z, 13.0, .3)
-        m.box(i0 + 2.0, i1 - 1.0, y_out + .6, y_in - .6, z + 13.0, z + 17.0, "bridge")
-        for face, (xx, yy) in enumerate(((i1 - 2.5, (y_out + y_in) * .5), ((i0 + i1) * .5, y_in - .3), ((i0 + i1) * .5, y_out + .3))):
-            if face == 0:
-                m.front_array(i1 + .1, yy, z + 8.0, 5.0, 4.5, 1)
-            else:
-                m.radar_face(xx, yy, z + 8.0, 5.0, 4.5, 1 if yy > (y_out + y_in) * .5 else -1)
-        glaze(m, i0 + 2.0, i1 - 1.0, y_out + .6, y_in - .6, z + 14.2, z + 16.2)
-        tower(m, (i0 + i1) * .5, (y_out + y_in) * .5, z + 17.0, spec["mast_height_m"] - 4.0, 6.5, 2.8)
-        m.mast((i0 + i1) * .5, (y_out + y_in) * .5, spec["mast_height_m"] - 4.0, spec["mast_height_m"] + 1.0, .35, 5.0)
-        m.sphere(i0 + 2.0, (y_out + y_in) * .5, z + 19.0, 1.6)
-    else:
-        # The Nimitz island: a tall block in tiers, the navigation bridge and flying control
-        # glazed at the top, the tripod mast with its search radars, and the SATCOM domes.
-        island_block(m, i0, i1, y_out, y_in, z, 12.0, .3)
-        m.prism(i0 + 1.5, i1 - 1.0, y_out + .5, y_in - .3, z + 12.0, z + 17.5, .4, "bridge")
-        m.box(i0 - 2.5, i0 + 5.0, y_in - 1.5, y_in + 1.2, z + 14.0, z + 17.0, "bridge_glazed")  # flying control
-        m.box(i1 - 6.0, i1 + 1.5, y_out + 1.0, y_in - 1.0, z + 17.5, z + 20.5, "pilothouse")
-        glaze(m, i0 + 2.0, i1 - 1.5, y_out + .8, y_in - .6, z + 15.4, z + 17.0)
-        glaze(m, i1 - 5.5, i1 + 1.5, y_out + 1.0, y_in - 1.0, z + 18.6, z + 20.0)
-        glaze(m, i0 - 2.5, i0 + 5.0, y_in - 1.5, y_in + 1.2, z + 15.2, z + 16.7, forward=False)
-        lattice_tripod(m, (i0 + i1) * .5, (y_out + y_in) * .5, z + 20.5, spec["mast_height_m"] - 3.0, 3.4)
-        m.mast((i0 + i1) * .5, (y_out + y_in) * .5, spec["mast_height_m"] - 3.0, spec["mast_height_m"] + 1.5, .3, 6.0)
-        # SPS-48 planar array forward, SPS-49 mesh aft.
-        m.cylinder(i1 - 2.5, (y_out + y_in) * .5, z + 20.5, z + 22.0, .5, 8, "pedestal")
-        m.cbox(i1 - 2.5, (y_out + y_in) * .5, z + 24.0, .8, 5.0, 4.4, "search_array", "array_face")
-        m.cylinder(i0 + 2.5, (y_out + y_in) * .5, z + 17.5, z + 21.0, .45, 8, "pedestal")
-        m.cbox(i0 + 2.5, (y_out + y_in) * .5, z + 22.3, .5, 7.5, 2.6, "search_array", "array_face")
-        for yy in (y_out + 1.8, y_in - 1.8):
-            m.sphere(i0 + 7.0, yy, z + 18.8, 1.5)
-    # The island's aft funnel-less exhaust grilles and the big hull-number board are left out.
+    carrier_detail.island(m, i0, i1, z, ford, era == 1990)
+    m.posts = [(i1+1.7, -20.16, z+(17.65 if ford else 16.05), -12., -10.),
+               (x(.012), 6.1, z+2.3, 3.1, 2.45),
+               (i0-4.35, -18.8, z+15.76, 194., -11.)]
+    carrier_detail.gallery(c, lifts)
+    carrier_detail.markings(c, ford)
     # Sponson weapons: ESSM and RAM on the modern ships, Sea Sparrow and Phalanx in 1990.
     kinds = ("box", "box", "ciws", "ciws") if era == 1990 else ("box", "ram", "ram", "box")
     c.sponson(.88, -1, kinds[0])
@@ -434,16 +381,7 @@ def _us_carrier(m, spec, island_t, island_len, ford=False, era=2027):
     c.sponson(.07, 1, kinds[3])
     if era != 1990:
         c.sponson(.03, -1, "ciws", 1.5)
-    # The deck park: fighters along the starboard bow and in the street by the lifts, a Hawkeye
-    # and helicopters aft of the island, the landing area kept clear.
-    fighter = parked_tomcat if era == 1990 else parked_hornet
-    flen = 19.1 if era == 1990 else 18.3
-    spots = [(x(.93), -12.0, math.radians(150)), (x(.89), -15.5, math.radians(150)), (x(.85), -18.5, math.radians(150)),
-             (x(.78), -18.0, math.radians(120)), (x(.74), -12.0, math.radians(120)), (x(.93), 9.0, math.radians(200)),
-             (x(.86), 13.0, math.radians(200))]
-    park(m, fighter, flen, spots, z + 1.6)
-    park(m, parked_hawkeye, 17.6, [(x(.58), -18.0, math.radians(95))], z + 1.2)
-    park(m, parked_helo, 19.8, [(x(.20), -16.0, math.radians(80))], z)
+    # The observer stages this ship's actual wing. Keep the class model clear.
     c.finish()
     return c
 

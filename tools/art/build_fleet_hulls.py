@@ -189,6 +189,7 @@ def dock_ship(m, spec):
         life_ring(m, -42., 12.48*s, 11.26)
     m.cbox(-66.3, 0, 12.65, 51, 25.1, .65, "overhang", PAINT)
     m.cbox(-66.3, 0, 13.01, 51, 25., .12, "flight deck", FLIGHT)
+    m.helipad = (-54., 0., 13.11)
     flight_lines(m, -90., -42., 0, 11., 13.15)
     for x in [-78., -54.]:
         landing_circle(m, x, 0, 13.14, 7.97)
@@ -226,6 +227,9 @@ def dock_ship(m, spec):
         windows(m, 23., 39., 8.36, z, 8)
         m.cbox(31., 0, z-1.51, 16.97, 17.72, .29, "gallery", GREY)
     consoles(m, 33.23, 0, 23.37, 12.2, 21.74)
+    m.posts = [(40.04, -4.82, 25.54, -6., -15.),
+               (-88., 7.28, 15.27, 9., 4.),
+               (-42.77, -6.22, 15.38, 190., -3.8)]
     tower(m, 30.3, 0, 27.31, 11.8, 2.42)
     staff(m, 32.2, -3.4, 27.31, 11.)
     for s in SIDES:
@@ -247,6 +251,10 @@ def wasp(m, spec):
                  (127.8, 10.5), (118, 14.29), (71, 19.12), (-119, 19.12), (-128, 15.4)]
     m.plate(footprint, 17.66, 19.20, "deck rim", PAINT)
     m.plate(footprint, 19.20, 19.47, "deck", FLIGHT)
+    m.deck_height = 19.47
+    m.posts = [(48.6, -8.17, 33.42, -13., -11.),
+               (-124.3, -7.53, 22.35, -6.3, 1.15),
+               (-16.6, -2.88, 33.38, 192., -9.)]
     z = 19.54
     for a, b in zip(footprint, footprint[1:]+footprint[:1]):
         m.stripe((a[0]*.99, a[1]*.956, z), (b[0]*.99, b[1]*.956, z), .22, WHITE)
@@ -311,6 +319,7 @@ def pad(m, x, length, width, z, radius, side=False):
     octagon(m, x, x+length, width*.5, z-.12, z, 1.7, finish=FLIGHT)
     flight_lines(m, x+1.02, x+length-1.02, 0, width*.5-1.35, z+.068)
     spots = [-width*.23, width*.23] if side else [0.]
+    m.helipad = (x+.45*length, spots[0], z+.04)
     for y in spots:
         landing_circle(m, x+.45*length, y, z+.05, radius)
         m.stripe((x+1., y, z+.09), (x+length*.45-radius-.44, y, z+.09), .29, YELLOW)
@@ -364,6 +373,9 @@ def trimaran(m, spec):
         m.dome(-17.27, s*5.44, 15.78, 1.5)
     floodlights(m, -23.5, 7.4, 15.75)
     consoles(m, 8., 0, 15.67, 12., 15.37)
+    m.posts = [(15.4, -3.35, 18.05, -5., -14.),
+               (-59.5, 10.13, 10.38, 13., 7.7),
+               (-26.3, 3.61, 17.8, 174., -12.)]
     octagon(m, -.58, 7.7, 3.16, 19.42, 26.69, 1.32, 1.98, -1.17)
     m.mast(1.94, 0, 26.44, 32.52, .27, 5.11)
     staff(m, 5.21, -3.52, 19.61, 8.26)
@@ -398,6 +410,9 @@ def freedom(m, spec):
             m.cbox(x, 3.71*s, 16.91, .26, 2.66, .18, "grille", GREY)
     octagon(m, -1., 21., 6.92, 12.87, 15.94, 2.59, .57, -1.44)
     consoles(m, 10.4, 0, 15.91, 12.77, 13.98)
+    m.posts = [(17.63, -3.33, 18.17, -5., -13.7),
+               (-55.45, -5.73, 8.49, -9., 7.8),
+               (-31.18, -2.79, 14.81, 185., -13.)]
     tower(m, 7.36, 0, 19.85, 8.8, 2.63)
     staff(m, 10.67, -3.3, 19.85, 7.96)
     bollards(m, 39., 3.58, 7.74)
@@ -407,6 +422,9 @@ def zumwalt(m, spec):
     edge = shell(m, spec["length_m"], 25.99, 7.96, 7.88, 10.2,
                  end=.49, stern=.94, flare=.80, bow=1.12, rake=-.052)
     pad(m, -92.22, 43.41, 19.03, 8.34, 6.25)
+    m.posts = [(24.92, -2.61, 28.01, -4., -13.7),
+               (-89.7, 7.28, 10.53, 9., 10.3),
+               (-50., 2.66, 19.49, 177., -11.)]
     octagon(m, -48.51, 30., 10.44, 7.77, 17.35, 3.93, 1.78, -1.25)
     doors(m, -49.05, 0, 8.36, 13.31, 8.38)
     octagon(m, -49.32, 27.37, 8.87, 17.24, 17.58, 2.78, finish=DECK)

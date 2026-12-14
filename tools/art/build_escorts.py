@@ -118,8 +118,31 @@ def marks(model, scale):
     def gltf(v):
         return [round(float(k), 6) for k in (v[0], v[2], -v[1])]
 
-    return {"bow_mark": [gltf((p - center)*scale), gltf(n)],
-            "ensign": gltf((model.flag_top - center)*scale)}
+    detail = {"bow_mark": [gltf((p - center)*scale), gltf(n)],
+              "ensign": gltf((model.flag_top - center)*scale)}
+    # Each observer post is authored on the ship in metres. Store only
+    # the resulting camera position and two angles, in GLB coordinates.
+    if hasattr(model, "posts"):
+        detail["posts"] = [gltf((np.array(p[:3])-center)*scale) + list(p[3:]) for p in model.posts]
+    if hasattr(model, "helipad"):
+        detail["helipad"] = gltf((np.array(model.helipad)-center)*scale) + [round(float(scale), 8)]
+    if hasattr(model, "deck_height"):
+        origin = np.asarray([0., 0., model.deck_height])
+        detail["deck_origin"] = gltf((origin-center)*scale)
+        detail["deck_scale"] = round(float(scale), 8)
+        # The angled flight deck is wider and longer than the waterplane.
+        # Use the moulded hull's boot stripe to place both ends of the wake.
+        hull = model.named("hull")[-1].verts
+        stripe = hull[np.abs(hull[:, 2]) <= .5]
+        contact = (stripe[:, 0].min(), stripe[:, 0].max(), np.ptp(stripe[:, 1]))
+        detail["water_contact"] = [round(float(v * scale), 6) for v in contact]
+    if hasattr(model, "island_board"):
+        x, y, z, offset = model.island_board
+        detail["flight_numbers"] = [
+            gltf((np.asarray(pos)-center)*scale) for pos in
+            (model.deck_number, (x, y+offset, z), (x, y-offset, z))]
+    return detail
+
 
 def grating(m, x, y, z, width, height, side, vanes=5):
     """Framed dark recess with horizontal metal louvres."""
@@ -235,6 +258,7 @@ def aft_deck(m, x0, x1, z, width, hangar_x, doors):
     half = width*.5
     center = (x0+x1)*.5
     octagon(m, x0, x1, half, z-.78, z, 1.86, name="flight deck", finish="flight_deck")
+    m.helipad = (center, 0, z+.045)
     landing_circle(m, center, 0, z+.09, half*.72)
     for side in SIDES:
         y = side*(half-.6)
@@ -375,6 +399,10 @@ def burke(m, spec):
         m.cbox(22.1, y, 13.82, 5.42, .24, 4.12, "inset", GREY)
         m.cbox(21.93, side*8.16, 16.65, 6.92, .7, .26, "drip rail", DECK)
     wheelhouse(m, 23.38, 17.61, 15.18 if modern else 14.06, modern)
+    # Bridge, aft flight deck and wake. Positive yaw looks to starboard.
+    m.posts = [(27.39, -4.31, 19.86, -7., -16.),
+               (-length*.47, 6.08, 7.64, 28., 3.5),
+               (-49.5, 1.74, roof+1.89, 177., -13.)]
     octagon(m, 9.5, 17.1, 5.48, 17.21, 21.19, 1.6, .36)
     signal_mast(m, 12.02, 21.07, 17.24 if modern else 15.90)
     for side in SIDES:
@@ -422,6 +450,9 @@ def ticonderoga(m, spec):
     octagon(m, 10.2, 35.8, 7.66, 12.22, 12.52, 1.28, name="ledge", finish=DECK)
     octagon(m, 10.3, 35.38, 7.85, 19.23, 19.68, 1.3, name="bridge deck", finish=DECK)
     wheelhouse(m, 30.1, 19.58, 14.0, True)
+    m.posts = [(34., 4.12, 21.82, 5., -16.),
+               (-length*.46, 5.14, 8.01, 25., 3.5),
+               (-55.53, 1.1, roof+1.91, 178., -11.)]
     signal_mast(m, 15.21, 22.02, 17.91, True)
     octagon(m, 10.6, 20.8, 5.7, 19.48, 22.18, 1.15)
     for side in SIDES:

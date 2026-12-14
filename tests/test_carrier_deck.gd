@@ -1,0 +1,326 @@
+extends TestCase
+
+const Art := WorldScene.LightPoints
+
+
+func _scene() -> WorldScene:
+	var scene := WorldScene.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
+	scene.build()
+	return scene
+
+
+func _carrier(model: String, id := 1) -> Unit:
+	var host := Unit.new()
+	host.spec = DataDB.platform(model)
+	host.callsign = "USS Exercise (CVN %d)" % (68 + id)
+	host.health = host.spec.health
+	host.id = id
+	host.faction = "BLUE"
+	host.heading_deg = 52.0
+	host.speed_kn = 17.0
+	for aircraft: String in host.spec.default_air_wing:
+		for i in int(host.spec.default_air_wing[aircraft]):
+			var u := Unit.new()
+			u.spec = DataDB.platform(aircraft)
+			u.id = id * 100 + host.embarked.size()
+			u.home = host
+			u.faction = host.faction
+			u.flight_state = Unit.FlightState.STOWED
+			u.health = u.spec.health
+			host.embarked.append(u)
+	return host
+
+
+func _release(host: Unit) -> void:
+	for u in host.embarked:
+		u.home = null
+	host.embarked.clear()
+
+
+func test_single_surface_per_parked_aircraft_and_deck_roll_on_all_four_hulls() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	for id: String in ["cw90_nimitz", "usn_cvn_nimitz", "usn_cvn_ford", "usn_lhd_wasp"]:
+		var host := _carrier(id)
+		host.flooding = 0.2
+		var e := WorldPresentation.own_entry(host)
+		scene.update(0.02, [e], e.key)
+		var rec: Dictionary = scene._records[e.key]
+		var hull: Node3D = rec.root
+		var markings: Vector4 = Art.FLIGHT_DECKS[id]
+		var offset := Vector3(markings.x, markings.y, markings.z)
+		assert_true(deck.transform.is_equal_approx(hull.transform.translated_local(offset)), id)
+		assert_eq(deck.parked.size(), mini(host.embarked.size(), 8), id)
+		var types := {}
+		for a: Unit in deck.parked:
+			types[a.spec.id] = true
+			var node := deck.parked[a].node as MeshInstance3D
+			assert_true(node != null and node.visible, a.spec.id)
+			if node != null:
+				assert_eq(node.mesh.get_surface_count(), 1, a.spec.id)
+				var floor_m := (node.transform * node.get_aabb()).position.y / markings.w
+				assert_near(floor_m, 0.08, 0.08, "%s sits on its wheels" % a.spec.id)
+		assert_eq(types.size(), host.spec.default_air_wing.size(), "representative air wing on " + id)
+		var bow := rec.bow as MeshInstance3D
+		var wet: Vector3 = Art.WATER_CONTACT[id] * hull.scale.x
+		var heading := WorldPresentation.heading_vector(host.heading_deg)
+		assert_near(bow.position.dot(heading), (wet.x + wet.y) * 0.5, 0.001, id)
+		assert_near(bow.scale.x, (wet.y - wet.x) * 1.5, 0.01, "spray follows hull, not deck edge")
+		scene.reset()
+		assert_true(deck.parked.is_empty() and deck.ship == null)
+		_release(host)
+	scene.free()
+
+
+func test_departing_aircraft_leaves_a_vacancy_until_its_own_return() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var host := _carrier("usn_cvn_ford")
+	var e := WorldPresentation.own_entry(host)
+	scene.update(0.0, [e], e.key)
+	var a := host.embarked[0]
+	var waiting := host.embarked[1]
+	var place: Transform3D = deck.parked[a].node.transform
+	var slot: int = deck.spots[a]
+	a.flight_state = Unit.FlightState.LAUNCHING
+	a.state_timer_s = 4.0
+	waiting.flight_state = Unit.FlightState.LAUNCHING
+	waiting.state_timer_s = 30.0
+	scene.update(0.0, [e], e.key)
+	assert_eq(deck.next_off, a)
+	assert_eq(deck.parked.size(), 8)
+	assert_true(deck.parked[a].moving and not deck.parked[waiting].moving)
+	var roll: Node3D = deck.parked[a].node
+	var start := roll.transform
+	scene.paused = true
+	scene.update(1.0, [e], e.key)
+	assert_eq(roll.transform, start)
+	scene.paused = false
+	a.state_timer_s = 0.1
+	scene.update(0.0, [e], e.key)
+	assert_true(roll.position.x > start.origin.x)
+	a.flight_state = Unit.FlightState.AIRBORNE
+	a.altitude_m = 50.0
+	scene.update(0.0, [e], e.key)
+	assert_eq(deck.next_off, waiting)
+	assert_true(not deck.parked.has(a))
+	assert_eq(deck.parked.size(), 7)
+	a.flight_state = Unit.FlightState.RECOVERING
+	scene.update(0.0, [e], e.key)
+	assert_true(not deck.parked.has(a))
+	a.flight_state = Unit.FlightState.TURNAROUND
+	scene.update(0.0, [e], e.key)
+	assert_eq(deck.spots[a], slot)
+	assert_eq(deck.parked[a].node.transform, place)
+	assert_eq(deck.parked.size(), 8)
+	a.alive = false
+	scene.update(0.0, [e], e.key)
+	assert_true(not deck.parked.has(a))
+	host.departed = true
+	scene.update(0.0, [e], e.key)
+	assert_true(not deck.visible)
+	assert_true(deck.parked.is_empty())
+	scene.free()
+	_release(host)
+
+
+func test_deck_and_hull_paint_never_follow_a_contact_or_recycled_model() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var host := _carrier("usn_cvn_nimitz")
+	var second := _carrier("usn_cvn_nimitz", 2)
+	var e := WorldPresentation.own_entry(host)
+	var b := WorldPresentation.own_entry(second)
+	scene.update(0.0, [e, b], e.key)
+	var hull: Node3D = scene._records[e.key].root
+	var labels: Array = hull.get_meta("bow_numbers")
+	assert_eq(labels.size(), 3)
+	for board: Label3D in labels:
+		assert_eq(board.text, "69")
+	scene.update(0.0, [e, b], b.key)
+	assert_eq(deck.ship, second)
+	assert_eq(deck.parked.size(), 8)
+	assert_eq(deck.get_child_count(), 8 + host.spec.default_air_wing.size(), "one pool for all observed carriers")
+	scene.update(0.0, [b], b.key)
+	var sighted := WorldPresentation.visual_entry(host, null, false)
+	scene.update(0.0, [sighted, b], sighted.key)
+	assert_eq(scene._records[e.key].root, hull)
+	for board: Label3D in labels:
+		assert_true(not board.visible)
+		assert_eq(board.text, "")
+	assert_true(deck.parked.is_empty() and deck.ship == null)
+	assert_true(not deck.visible)
+	second.callsign = "Flight 10"
+	scene.update(0.0, [b], b.key)
+	for board: Label3D in scene._records[b.key].root.get_meta("bow_numbers"):
+		assert_true(not board.visible)
+	scene.free()
+	_release(host)
+	_release(second)
+
+
+func test_returning_tiltrotor_and_focused_aircraft_only_see_a_nearby_own_deck() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var host := _carrier("usn_lhd_wasp")
+	var a: Unit = host.embarked.back()
+	assert_eq(a.spec.id, "usn_cmv22b")
+	a.flight_state = Unit.FlightState.RECOVERING
+	a.altitude_m = 0.0
+	var e := WorldPresentation.own_entry(host)
+	a.position = Vector2(0.03, -0.01)
+	var air := WorldPresentation.own_entry(a)
+	scene.update(0.01, [air, e], air.key)
+	assert_eq(deck.parked.size(), 3)
+	var plane: Node3D = scene._records[air.key].root
+	var actual := INF
+	for leg: Node3D in plane.get_meta("gear"):
+		for rubber: MeshInstance3D in leg.find_children("rubber*", "MeshInstance3D", true, false):
+			actual = minf(actual, (rubber.global_transform * rubber.get_aabb()).position.y)
+	assert_near(actual, deck.position.y, 0.2, "tiltrotor wheels touch the deck")
+	assert_eq(a.altitude_m, 0.0)
+	var local := deck.transform.affine_inverse() * plane.position
+	assert_near(local.z / deck._deck.w, -7.65, 0.01, "aligned with Wasp's deck circles")
+	assert_near(local.x, 0.0, 0.001)
+	var other := _carrier("usn_cvn_ford", 4)
+	other.position = Vector2(0, 18)
+	a.recovery_base = other
+	scene.update(0.01, [air, WorldPresentation.own_entry(other), e], air.key)
+	assert_eq(deck.ship, host, "a transfer lifts from the sending deck")
+	a.position = other.position
+	scene.update(0.01, [WorldPresentation.own_entry(a), WorldPresentation.own_entry(other), e], air.key)
+	assert_eq(deck.ship, other, "and lands on the receiving deck")
+	a.recovery_base = null
+	a.position = Vector2.ZERO
+	_release(other)
+	var sighted := WorldPresentation.visual_entry(host, null, false)
+	scene.update(0.0, [sighted, air], air.key)
+	assert_true(not deck.visible)
+	a.position = Vector2(40, 0)
+	scene.update(0.0, [e, WorldPresentation.own_entry(a)], air.key)
+	assert_true(not deck.visible)
+	host.embarked[0].faction = "RED"
+	host.embarked[1].departed = true
+	scene.update(0.0, [e], e.key)
+	assert_eq(deck.parked.size(), 1)
+	scene.free()
+	_release(host)
+
+
+func test_edge_lights_and_spot_changes_share_the_focused_deck() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var nimitz := _carrier("usn_cvn_nimitz")
+	var wasp := _carrier("usn_lhd_wasp", 2)
+	var e := WorldPresentation.own_entry(nimitz)
+	var b := WorldPresentation.own_entry(wasp)
+	scene.set_time_of_day(Vector3(1, -1, 0).normalized(), -30.0)
+	scene.update(0.0, [e, b], e.key)
+	var batch := deck._edge
+	assert_true(batch.visible and batch.multimesh.instance_count > 0)
+	var lights := batch.multimesh
+	scene.update(0.0, [e, b], e.key)
+	assert_eq(batch.multimesh, lights)
+	scene.update(0.0, [e, b], b.key)
+	assert_eq(deck._edge, batch)
+	assert_true(batch.multimesh.instance_count < lights.instance_count)
+	var a: Unit = wasp.embarked.pop_back()
+	a.home = nimitz
+	nimitz.embarked.append(a)
+	scene.set_time_of_day(Vector3.UP, 90.0)
+	scene.update(0.0, [e, b], b.key)
+	assert_true(not batch.visible)
+	assert_eq(deck.parked.size(), 3)
+	assert_true(not deck.spots.has(a))
+	scene.free()
+	_release(wasp)
+	_release(nimitz)
+
+
+func test_single_helipad_is_vacated_for_launch_and_for_an_incoming_aircraft() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	var escort := _carrier("usn_ddg_burke_iii")
+	var e := WorldPresentation.own_entry(escort)
+	scene.update(0.01, [e], e.key)
+	assert_eq(deck.parked.size(), 1)
+	var first := escort.embarked[0]
+	var second := escort.embarked[1]
+	assert_true(deck.parked.has(first))
+	second.flight_state = Unit.FlightState.LAUNCHING
+	scene.update(0.01, [e], e.key)
+	assert_eq(deck.parked.size(), 1)
+	assert_true(deck.parked.has(second) and deck.parked[second].moving)
+	second.flight_state = Unit.FlightState.AIRBORNE
+	second.altitude_m = 10.0
+	scene.update(0.01, [e, WorldPresentation.own_entry(second)], e.key)
+	assert_true(deck.parked.is_empty(), "aircraft still just above the circle")
+	second.altitude_m = 120.0
+	scene.update(0.01, [e, WorldPresentation.own_entry(second)], e.key)
+	assert_true(deck.parked.has(first))
+	var visiting := _carrier("usn_lhd_wasp", 2)
+	var visitor := visiting.embarked[0]
+	visiting.position = Vector2(44, 25)
+	visitor.recovery_base = escort
+	visitor.flight_state = Unit.FlightState.RECOVERING
+	visitor.altitude_m = 0.0
+	visitor.position = Vector2(0.03, 0.0)
+	var landing := WorldPresentation.own_entry(visitor)
+	scene.update(0.01, [landing, e], landing.key)
+	assert_true(deck.parked.is_empty(), "receiving spot clears for a transfer")
+	var relative := deck.transform.affine_inverse() * (scene._records[landing.key].root as Node3D).position
+	assert_near(relative.x, 0.0, 0.001)
+	assert_near(relative.z, 0.0, 0.001)
+	scene.update(0.01, [e], e.key)
+	assert_true(deck.parked.has(first))
+	visitor.recovery_base = null
+	scene.free()
+	_release(escort)
+	_release(visiting)
+
+
+## An overall bounding box can touch the deck while one of the tires
+## hangs in mid-air. Measure the actual forward and aft contact points.
+func test_parked_and_departing_helicopters_rest_on_both_sets_of_wheels() -> void:
+	var scene := _scene()
+	var deck := scene._flight_deck
+	for id: String in ["usn_helo_mh60r", "usn_helo_mh60s", "usaf_hh60w", "uscg_mh60t"]:
+		var host := _carrier("usn_ddg_burke_iii")
+		host.flooding = 0.33
+		var a := host.embarked[0]
+		a.spec = DataDB.platform(id)
+		var e := WorldPresentation.own_entry(host)
+		for state in [Unit.FlightState.STOWED, Unit.FlightState.LAUNCHING]:
+			a.flight_state = state
+			scene.update(0.01, [e], e.key)
+			var node: Node3D = deck.parked[a].node
+			_check_wheels([node] if node is MeshInstance3D else node.get_meta("model_meshes"), deck, id)
+		a.flight_state = Unit.FlightState.RECOVERING
+		a.position = host.position
+		a.altitude_m = 0.0
+		var air := WorldPresentation.own_entry(a)
+		scene.update(0.01, [e, air], air.key)
+		var model: Node3D = scene._records[air.key].root
+		_check_wheels(model.get_meta("model_meshes"), deck, id + " on return")
+		scene.reset()
+		_release(host)
+	scene.free()
+
+
+func _check_wheels(parts: Array, deck: Node3D, id: String) -> void:
+	var forward := INF
+	var aft := INF
+	var local := deck.global_transform.affine_inverse()
+	for part: MeshInstance3D in parts:
+		var transform := local * part.global_transform
+		for i in part.mesh.get_surface_count():
+			for point: Vector3 in part.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				var p := transform * point
+				var above: float = p.y / deck._deck.w
+				if p.x > 0.0:
+					forward = minf(forward, above)
+				else:
+					aft = minf(aft, above)
+	assert_near(forward, 0.0, 0.04, id + " front wheels")
+	assert_near(aft, 0.0, 0.04, id + " aft wheels")

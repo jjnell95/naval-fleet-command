@@ -111,32 +111,101 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool, 
 		(root.get_meta("rotor_disc") as MeshInstance3D).visible = flying
 
 
+static func relative_transform(mesh: MeshInstance3D, root: Node3D) -> Transform3D:
+	var local := mesh.transform
+	var parent := mesh.get_parent_node_3d()
+	while parent != root:
+		local = parent.transform * local
+		parent = parent.get_parent_node_3d()
+	return local
+
+
+## Measure once with the wheels down and nacelles upright. A tiltrotor's
+## unposed bounding box extends a long way below its wheels. Use transforms
+## relative to the model, independent of the ship and the floating origin.
+static func standing_bottom(root: Node3D) -> float:
+	if root.has_meta("standing_bottom"):
+		return root.get_meta("standing_bottom")
+	var low := INF
+	for mesh: MeshInstance3D in root.get_meta("model_meshes"):
+		if mesh.visible:
+			low = minf(low, (relative_transform(mesh, root) * mesh.get_aabb()).position.y)
+	root.set_meta("standing_bottom", low)
+	return low
+
+
+## A transfer is already assigned to the receiving ship at lift-off. Until
+## the aircraft leaves, the sending deck is still the nearest one.
+static func nearby_base(unit: Unit) -> Unit:
+	var dest := unit.recovery_base
+	var home := unit.home
+	if dest == null or not dest.alive or dest.departed:
+		return home
+	if home != null and home.alive and not home.departed:
+		if unit.position.distance_squared_to(home.position) < unit.position.distance_squared_to(dest.position):
+			return home
+	return dest
+
+
+static func pad_z(id: String, hover: bool) -> float:
+	return -7.65 if id == "usn_lhd_wasp" and hover else 0.0
+
+
 ## Flight altitude reaches zero at touchdown. A rendered deck can sit well above
 ## sea level. Ease the last few metres onto its actual surface, using only a
 ## friendly base already present in the displayed picture.
-static func landing_height(unit: Unit, records: Dictionary, at: Vector3, clearance: float) -> float:
-	var base := unit.recovery_base if unit.recovery_base != null else unit.home
-	if base == null or unit.position.distance_to(base.position) > 0.2:
-		return at.y
+static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float) -> void:
+	const Art := preload("res://scripts/ui/world_light_points.gd")
+	var at := aircraft.position
+	var base := nearby_base(unit)
+	if base == null or not base.alive or base.departed or unit.position.distance_to(base.position) > 0.2:
+		return
 	var rec: Dictionary = records.get("u:%d" % base.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
-		return at.y
+		return
 	var host: Node3D = rec.root
-	var surface := 0.0
+	var contact := at
 	if rec.entry.domain == "land":
-		surface = host.position.y + rec.bounds.position.y * host.scale.y
+		contact.y = host.position.y + rec.bounds.position.y * host.scale.y
 	elif rec.entry.domain == "surface":
-		if not host.has_meta("landing_surface"):
-			var deck := host.find_child("flight_deck", true, false) as MeshInstance3D
-			host.set_meta("landing_surface", (deck.transform * deck.get_aabb()) if deck != null else AABB())
-		var deck: AABB = host.get_meta("landing_surface")
-		if not deck.has_surface():
-			return at.y
-		var local := host.transform.affine_inverse() * at
-		local.y = deck.end.y
-		surface = (host.transform * local).y
+		if Art.HELIPADS.has(rec.model_id):
+			var circle: Vector4 = Art.HELIPADS[rec.model_id]
+			contact = host.transform * Vector3(circle.x, circle.y, circle.z)
+		elif Art.FLIGHT_DECKS.has(rec.model_id):
+			var fit: Vector4 = Art.FLIGHT_DECKS[rec.model_id]
+			var pad := pad_z(rec.model_id, unit.spec.can_hover)
+			contact = host.transform * Vector3(fit.x, fit.y, fit.z + pad * fit.w)
+		else:
+			if not host.has_meta("landing_surface"):
+				var flight := host.find_child("flight_deck", true, false) as MeshInstance3D
+				host.set_meta("landing_surface", (flight.transform * flight.get_aabb()) if flight != null else AABB())
+			var deck: AABB = host.get_meta("landing_surface")
+			if not deck.has_surface():
+				return
+			var local := host.transform.affine_inverse() * at
+			local.y = deck.end.y
+			contact.y = (host.transform * local).y
 	else:
-		return at.y
-	var floor_height := surface + clearance
+		return
+	# Tip the nose up onto a tailwheel, and match the slope and
+	# heading of a moving deck as a hovering flight settles.
+	var sit := 1.0 - smoothstep(0.0, 12.0, at.y)
+	if sit > 0.0 and unit.spec.can_hover:
+		var size := aircraft.scale
+		var rest: Vector2 = Art.TAILWHEELS.get(unit.spec.id, Vector2.ZERO)
+		if rest != Vector2.ZERO:
+			clearance = lerpf(clearance, -rest.y * size.x, sit)
+		var flat := aircraft.basis.orthonormalized()
+		var level := host.basis.orthonormalized() if rec.entry.domain == "surface" else Basis(Vector3.UP, aircraft.rotation.y)
+		aircraft.basis = flat.slerp(level * Basis(Vector3.BACK, rest.x), sit).scaled(size)
+		contact += (level.y - Vector3.UP) * clearance * sit
+	var floor_height := contact.y + clearance
 	var approach := maxf(AviationManager.FINAL_APPROACH_ALTITUDE_M, floor_height + 8.0)
-	return at.y + floor_height * clampf(1.0 - at.y / approach, 0.0, 1.0)
+	var fraction := clampf(1.0 - at.y / approach, 0.0, 1.0)
+	# The simulation accepts a small horizontal tolerance. Keep the wheels
+	# over the ship as it moves through the last few metres of descent.
+	if not unit.spec.can_hover and unit.flight_state != Unit.FlightState.RECOVERING:
+		contact = at
+	var result := at.lerp(contact, fraction)
+	result.y = at.y + floor_height * fraction
+	aircraft.position = result

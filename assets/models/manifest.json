@@ -162,7 +162,7 @@
   {
     "id": "cw90_e2c",
     "kind": "platform",
-    "triangles": 3056
+    "triangles": 4796
   },
   {
     "id": "cw90_f14a",
@@ -237,7 +237,7 @@
   {
     "id": "cw90_nimitz",
     "kind": "platform",
-    "triangles": 14678
+    "triangles": 21948
   },
   {
     "id": "cw90_osa_m",
@@ -277,7 +277,7 @@
   {
     "id": "cw90_s3a",
     "kind": "platform",
-    "triangles": 3384
+    "triangles": 5124
   },
   {
     "id": "cw90_sea_sparrow",
@@ -397,7 +397,7 @@
   {
     "id": "fra_aew_e2c",
     "kind": "platform",
-    "triangles": 3056
+    "triangles": 4796
   },
   {
     "id": "fra_cvn_charles_de_gaulle",
@@ -1397,7 +1397,7 @@
   {
     "id": "usn_aew_e2d",
     "kind": "platform",
-    "triangles": 3184
+    "triangles": 4924
   },
   {
     "id": "usn_c40a",
@@ -1417,12 +1417,12 @@
   {
     "id": "usn_cvn_ford",
     "kind": "platform",
-    "triangles": 14086
+    "triangles": 20508
   },
   {
     "id": "usn_cvn_nimitz",
     "kind": "platform",
-    "triangles": 14730
+    "triangles": 22024
   },
   {
     "id": "usn_ddg_arleigh_burke_iia",
@@ -1442,7 +1442,7 @@
   {
     "id": "usn_ea_ea18g",
     "kind": "platform",
-    "triangles": 5488
+    "triangles": 7724
   },
   {
     "id": "usn_esb_puller",
@@ -1462,12 +1462,12 @@
   {
     "id": "usn_fighter_fa18e",
     "kind": "platform",
-    "triangles": 2560
+    "triangles": 4796
   },
   {
     "id": "usn_fighter_fa18f",
     "kind": "platform",
-    "triangles": 2752
+    "triangles": 4988
   },
   {
     "id": "usn_helo_mh60r",
@@ -1477,7 +1477,7 @@
   {
     "id": "usn_helo_mh60s",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 12564
   },
   {
     "id": "usn_lcc_blue_ridge",

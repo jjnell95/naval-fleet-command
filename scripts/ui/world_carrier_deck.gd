@@ -1,0 +1,271 @@
+extends Node3D
+## One set of parked models, shared by every friendly carrier the observer
+## can follow. The observer never asks a contact what it has in its hangar.
+## Nothing here changes the roster or the timing of a departure.
+
+const Art := preload("res://scripts/ui/world_light_points.gd")
+const Pose := preload("res://scripts/ui/aircraft_pose.gd")
+# Along the centreline, to starboard (metres), then yaw of a display model.
+const CARRIER := [
+	Vector3(107, 13, 116), Vector3(84, 14, 116), Vector3(-105, 14, 75),
+	Vector3(50, 14, 108), Vector3(-14, -29, -85), Vector3(-130, 12, 71),
+	Vector3(25, 16, 105), Vector3(98, -10, -111),
+]
+const HELIPAD := [Vector3.ZERO]
+const SHORT := [Vector3(81, -7.65, 0), Vector3(-81, -7.65, 0), Vector3(-54, -7.65, 0), Vector3(-108, -7.65, 0)]
+const ROLL_TIME_S := 5.0
+
+var ship: Unit
+var roster: Array[Unit] = []
+var spots: Dictionary = {}   # unit -> slot, also held while that aircraft is away
+var parked: Dictionary = {}  # unit -> node and measured bounds
+var next_off: Unit
+var _models := WorldModels.new()
+var _deck := Vector4.ZERO
+var _spares: Array[MeshInstance3D] = []
+var _static: Dictionary = {}  # model id -> parked mesh, scale and wheel height
+var _layout: Array = []
+var _edge: MultiMeshInstance3D
+
+
+func clear() -> void:
+	visible = false
+	for aircraft: Unit in parked.keys():
+		_store(aircraft)
+	spots.clear()
+	roster.clear()
+	ship = null
+	next_off = null
+
+
+func update(records: Dictionary, focus: String, phase: float, lead: float, lamps: bool) -> void:
+	var rec: Dictionary = records.get(focus, {})
+	var entry: Dictionary = rec.get("entry", {})
+	var owner: Unit = entry.get("unit") if entry.get("kind") == "own" else null
+	if owner != null and owner.in_flight():
+		var base := Pose.nearby_base(owner)
+		owner = base if base != null and base.position.distance_squared_to(owner.position) <= 4.0 else null
+		if owner != null:
+			rec = records.get("u:%d" % owner.id, {})
+			entry = rec.get("entry", {})
+			if entry.get("kind") != "own" or entry.get("unit") != owner:
+				owner = null
+	var id: String = rec.get("model_id", "")
+	var single := Art.HELIPADS.has(id)
+	if owner == null or not owner.alive or owner.departed or not (single or Art.FLIGHT_DECKS.has(id)) or rec.get("root") == null:
+		if ship != null:
+			clear()
+		return
+	var hull := rec.root as Node3D
+	if owner != ship or roster != owner.embarked:
+		clear()
+		ship = owner
+		_deck = Art.HELIPADS[id] if single else Art.FLIGHT_DECKS[id]
+		_layout = HELIPAD if single else SHORT if id == "usn_lhd_wasp" else CARRIER
+		_assign_spots()
+		if _edge != null:
+			_edge.multimesh = null
+	lamps = lamps and not single
+	if lamps and (_edge == null or _edge.multimesh == null):
+		_light_deck(id)
+	if _edge != null:
+		_edge.visible = lamps
+	# Keep aircraft feet on the deck through roll, heave and a floating-origin change.
+	transform = hull.transform.translated_local(Vector3(_deck.x, _deck.y, _deck.z))
+	visible = hull.visible
+	var first: Unit
+	for a: Unit in roster:
+		if _aboard(a) and a.flight_state == Unit.FlightState.LAUNCHING:
+			if first == null or a.state_timer_s < first.state_timer_s:
+				first = a
+	if first != next_off and next_off != null:
+		_store(next_off)
+	next_off = first
+	# One circle on a small deck. Keep it clear for the moving aircraft,
+	# including a visitor that still belongs to another ship's roster.
+	var busy := single and (first != null or _near_deck(records))
+	for a: Unit in spots:
+		if not _aboard(a) or (busy and a != first):
+			_store(a)
+		elif a != first and not parked.has(a):
+			_place(a, _layout[spots[a]], 0.0, false)
+	if first != null:
+		# The simulation hands the aircraft to the airborne view above
+		# its ship's centre. Finish the short deck animation at that point.
+		var fraction := clampf(1.0 - (first.state_timer_s - lead) / ROLL_TIME_S, 0.0, 1.0)
+		var distance := 0.0 if first.spec.can_hover else -64.0 * (1.0 - fraction * fraction)
+		var pad := Pose.pad_z(id, first.spec.can_hover)
+		_place(first, Vector3(distance, pad, 0.0), phase, true)
+		if not first.spec.can_hover and parked.has(first):
+			var roll := parked[first].node as Node3D
+			var rotation_fraction := smoothstep(0.69, 1.0, fraction)
+			roll.rotate_object_local(Vector3.BACK, 0.10 * rotation_fraction)
+			roll.position.y += 7.6 * rotation_fraction * _deck.w
+
+
+func _near_deck(records: Dictionary) -> bool:
+	for key: String in records:
+		var e: Dictionary = records[key].entry
+		if e.kind != "own" or e.domain != "air" or e.height_m > AviationManager.FINAL_APPROACH_ALTITUDE_M:
+			continue
+		var a: Unit = e.get("unit")
+		if a != null and a.alive and a.in_flight() and a.position.distance_to(ship.position) <= 0.2 and Pose.nearby_base(a) == ship:
+			return true
+	return false
+
+
+## Reuse the navigation light shader. One batch for the low edge lights.
+func _light_deck(id: String) -> void:
+	if _edge == null:
+		_edge = MultiMeshInstance3D.new()
+		_edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://scripts/ui/world_light.gdshader")
+		material.set_shader_parameter("color", Color(0.55, 0.78, 0.96))
+		material.render_priority = 2
+		_edge.material_override = material
+		add_child(_edge)
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 0.009
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = quad
+	var points := PackedVector3Array()
+	if id == "usn_lhd_wasp":
+		for x in range(-120, 121, 12):
+			points.append(Vector3(x, 0.26, -16.8 if x < 74 else -12.2))
+			if x < -41 or x > 55:
+				points.append(Vector3(x, 0.26, 16.0 if x < 74 else 11.7))
+	else:
+		for x in range(-156, 39, 10):
+			var centre := -0.158 * (x + 156.0)
+			for side in [-1, 1]:
+				points.append(Vector3(x, 0.26, centre + side * 11.68))
+		for x in range(48, 160, 11):
+			for side in [-1, 1]:
+				points.append(Vector3(x, 0.26, side * (12.8 if x > 125 else 19.7)))
+	batch.instance_count = points.size()
+	for i in points.size():
+		batch.set_instance_transform(i, Transform3D(Basis.IDENTITY, points[i] * _deck.w))
+	_edge.multimesh = batch
+
+
+func _aboard(a: Unit) -> bool:
+	return a.alive and not a.departed and a.home == ship and a.faction == ship.faction and a.flight_state in [
+		Unit.FlightState.STOWED, Unit.FlightState.LAUNCHING, Unit.FlightState.TURNAROUND] and (_layout.size() > 1 or a.spec.can_hover)
+
+
+## Include a representative of each type before assigning a second one.
+## A departure leaves its original spot empty. Airframes below deck are
+## still available in F3, even when the visible spots are full.
+func _assign_spots() -> void:
+	roster.assign(ship.embarked)
+	var types := {}
+	var spare: Array[Unit] = []
+	for a in roster:
+		if spots.size() == _layout.size():
+			break
+		if not a.alive or a.home != ship or a.faction != ship.faction or a.departed:
+			continue
+		if _layout.size() == 1 and not a.spec.can_hover:
+			continue
+		if not types.has(a.spec.id):
+			types[a.spec.id] = true
+			spots[a] = spots.size()
+		else:
+			spare.append(a)
+	for a in spare:
+		if spots.size() == _layout.size():
+			break
+		spots[a] = spots.size()
+
+
+func _store(a: Unit) -> void:
+	if not parked.has(a):
+		return
+	if parked[a].moving:
+		_models.release(a.spec.id, parked[a].node)
+	else:
+		var still := parked[a].node as MeshInstance3D
+		still.visible = false
+		still.mesh = null
+		_spares.append(still)
+	parked.erase(a)
+
+
+func _place(a: Unit, spot: Vector3, phase: float, moving: bool) -> void:
+	if parked.has(a) and parked[a].moving != moving:
+		_store(a)
+	if not parked.has(a):
+		if not ResourceLoader.exists("res://assets/models/%s.glb" % a.spec.id):
+			return
+		parked[a] = _airframe(a, moving)
+	var model: Dictionary = parked[a]
+	var plane := model.node as Node3D
+	if moving:
+		Pose.animate(plane, phase, 1.0, true, 1.0 if a.spec.can_hover else 0.0)
+	plane.basis = Basis(Vector3.UP, deg_to_rad(spot.z)).scaled(Vector3.ONE * model.scale * _deck.w)
+	if moving and model.pitch != 0.0:
+		plane.rotate_object_local(Vector3.BACK, model.pitch)
+	plane.position = Vector3(spot.x, 0.01 - model.bottom * model.scale, spot.y) * _deck.w
+
+
+func _airframe(a: Unit, moving: bool) -> Dictionary:
+	var id := a.spec.id
+	if moving or not _static.has(id):
+		var model := _models.acquire(id, self)
+		var node: Node3D = model.node
+		if not node.has_meta("propellers"):
+			Pose.prepare(node)
+		Pose.animate(node, 0.0, 1.0, true, 1.0 if a.spec.can_hover else 0.0)
+		var rest: Vector2 = Art.TAILWHEELS.get(id, Vector2.ZERO)
+		var bottom := rest.y if rest != Vector2.ZERO else Pose.standing_bottom(node)
+		var scale_m := WorldPresentation.model_scale(a.spec.length_m, model.bounds.size.x)
+		if moving:
+			return {"node": node, "bottom": bottom, "scale": scale_m, "moving": true, "pitch": rest.x}
+		_static[id] = {"mesh": _combine(node, rest.x), "bottom": bottom, "scale": scale_m}
+		_models.release(id, node)
+	var static_model: Dictionary = _static[id]
+	var still: MeshInstance3D
+	if _spares.is_empty():
+		still = MeshInstance3D.new()
+		add_child(still)
+	else:
+		still = _spares.pop_back()
+		still.visible = true
+	still.mesh = static_model.mesh
+	return {"node": still, "bottom": static_model.bottom, "scale": static_model.scale, "moving": false}
+
+
+## A parked aircraft needs a silhouette, paint and shadows. Freeze each type
+## in its deck pose once. One draw per spot, without a separate copy of every
+## window, wheel and blade. Only the moving aircraft has animated parts.
+static func _combine(root: Node3D, pitch: float) -> ArrayMesh:
+	var pose := Transform3D(Basis(Vector3.BACK, pitch), Vector3.ZERO)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var colours := PackedColorArray()
+	for part: MeshInstance3D in root.get_meta("model_meshes"):
+		var local := pose * Pose.relative_transform(part, root)
+		for i in part.mesh.get_surface_count():
+			tool.append_from(part.mesh, i, local)
+			var paint := part.get_active_material(i)
+			var colour := Color.WHITE
+			if paint is ShaderMaterial:
+				colour = paint.get_shader_parameter("albedo")
+			elif paint is BaseMaterial3D:
+				colour = paint.albedo_color
+			var section := PackedColorArray()
+			section.resize(part.mesh.surface_get_array_len(i))
+			section.fill(colour)
+			colours.append_array(section)
+	var arrays := tool.commit_to_arrays()
+	arrays[Mesh.ARRAY_COLOR] = colours
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var finish := StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = true
+	finish.roughness = 0.64
+	mesh.surface_set_material(0, finish)
+	return mesh

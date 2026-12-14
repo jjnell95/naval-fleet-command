@@ -15,7 +15,8 @@ func _bake() -> void:
 	var parent := Node3D.new()
 	root.add_child(parent)
 	var silhouettes := {}
-	var points := measure_all(parent, silhouettes)
+	var rest := {}
+	var points := measure_all(parent, silhouettes, rest)
 	parent.free()
 	if points.is_empty():
 		push_error("No ship or aircraft meshes found. Run the project import first.")
@@ -60,6 +61,49 @@ func _bake() -> void:
 		if surfaces[id].has("ensign"):
 			lines.append('\t"%s": Vector3(%.6f, %.6f, %.6f),' % ([id] + surfaces[id].ensign))
 	lines.append("}")
+	lines.append("## Bridge, afterdeck and wake views. Position, yaw and elevation in degrees.")
+	lines.append("const POSTS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("posts"):
+			var posts := PackedStringArray()
+			for post: Array in surfaces[id].posts:
+				posts.append("[Vector3(%.6f, %.6f, %.6f), %.2f, %.2f]" % post)
+			lines.append('	"%s": [%s],' % [id, ", ".join(posts)])
+	lines.append("}")
+	lines.append("## The parking circle on smaller ships, plus model units per metre.")
+	lines.append("const HELIPADS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("helipad"):
+			lines.append('	"%s": Vector4(%.6f, %.6f, %.6f, %.8f),' % ([id] + surfaces[id].helipad))
+	lines.append("}")
+	lines.append("## Centreline, flight deck height and model units per metre.")
+	lines.append("const FLIGHT_DECKS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("deck_origin"):
+			var deck: Array = surfaces[id].deck_origin
+			lines.append('	"%s": Vector4(%.6f, %.6f, %.6f, %.8f),' % ([id] + deck + [surfaces[id].deck_scale]))
+	lines.append("}")
+	lines.append("## Stern, stem and beam where the hull meets the water.")
+	lines.append("const WATER_CONTACT := {")
+	for id: String in surfaces:
+		if surfaces[id].has("water_contact"):
+			lines.append('	"%s": Vector3(%.6f, %.6f, %.6f),' % ([id] + surfaces[id].water_contact))
+	lines.append("}")
+	lines.append("## Flight deck, port and starboard island boards.")
+	lines.append("const FLIGHT_NUMBERS := {")
+	for id: String in surfaces:
+		if surfaces[id].has("flight_numbers"):
+			var marks := PackedStringArray()
+			for pos: Array in surfaces[id].flight_numbers:
+				marks.append("Vector3(%.6f, %.6f, %.6f)" % pos)
+			lines.append('	"%s": [%s],' % [id, ", ".join(marks)])
+	lines.append("}")
+	lines.append("## Tailwheel pitch (radians) and height of the lowest tire in that pose.")
+	lines.append("const TAILWHEELS := {")
+	for id: String in ids:
+		if rest.has(id):
+			lines.append('	"%s": Vector2(%.7f, %.7f),' % [id, rest[id].x, rest[id].y])
+	lines.append("}")
 	lines.append("## Extreme points of the aircraft for camera framing.")
 	lines.append("const AIRFRAMES := {")
 	for id: String in ids:
@@ -99,7 +143,7 @@ static func surface_data() -> Dictionary:
 	return out
 
 
-static func measure_all(parent: Node3D, airframes: Variant = null) -> Dictionary:
+static func measure_all(parent: Node3D, airframes: Variant = null, rest: Variant = null) -> Dictionary:
 	var results := {}
 	var models := WorldModels.new()
 	for spec: PlatformSpec in DataDB.all_platforms():
@@ -109,8 +153,29 @@ static func measure_all(parent: Node3D, airframes: Variant = null) -> Dictionary
 		results[spec.id] = _measure(model, spec.domain)
 		if spec.domain == "air" and airframes is Dictionary:
 			airframes[spec.id] = _extremes(model)
+		if rest is Dictionary and spec.id in ["usn_helo_mh60r", "usn_helo_mh60s", "uscg_mh60t", "usaf_hh60w"]:
+			rest[spec.id] = _resting_pose(model)
 		model.free()
 	return results
+
+
+## The lower edge of the side silhouette that crosses the origin
+## joins the two tires. Rotate it to the horizontal to park the model.
+static func _resting_pose(model: Node3D) -> Vector2:
+	var points := PackedVector2Array()
+	for mi: MeshInstance3D in model.get_meta("model_meshes"):
+		var local := model.global_transform.affine_inverse() * mi.global_transform
+		for p in local * mi.mesh.get_faces():
+			points.append(Vector2(p.x, p.y))
+	var hull := Geometry2D.convex_hull(points)
+	for i in range(1, hull.size()):
+		var a := hull[i - 1]
+		var b := hull[i]
+		if a.x <= 0.0 and b.x > 0.0 and a.y < 0.0 and b.y < 0.0:
+			var angle := -(b - a).angle()
+			return Vector2(angle, a.rotated(angle).y)
+	push_error("No lower contact edge on " + model.name)
+	return Vector2.ZERO
 
 
 ## +X forward, +Y up and +Z to starboard. Exclude animated blades and

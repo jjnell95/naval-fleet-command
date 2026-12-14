@@ -18,6 +18,7 @@ signal platform_menu_requested(viewport_pos: Vector2)
 ## A right-click on a contact the plot holds: that contact's menu, as the chart gives it.
 signal contact_menu_requested(track: Track, viewport_pos: Vector2)
 
+const DeckCamera := preload("res://scripts/ui/world_deck_camera.gd")
 const CAM_TETHER := WorldCamera.TETHER
 const CAM_FLYBY := WorldCamera.FLYBY
 const CAM_ACTION := WorldCamera.ACTION
@@ -68,6 +69,9 @@ var _scene: WorldScene
 var _hud: Control
 var _camera_select: OptionButton
 var _dive_button: Button
+var _board_button: Button
+var _posts: OptionButton
+var _deck := DeckCamera.new()
 var _dive_enabled := true
 var _waterline: ColorRect
 var _crossing: Tween
@@ -169,6 +173,7 @@ func set_camera_mode(next: int) -> void:
 	var before := rig.mode
 	rig.set_mode(next)
 	if rig.mode != before:
+		_leave_deck()
 		_dragging = false
 		# "F12 to watch": the event the tether was pointing to is the first thing Action shows.
 		if rig.mode == CAM_ACTION and _hint_left > 0.0 and not _hint.is_empty():
@@ -226,6 +231,8 @@ func capture_camera_view() -> Dictionary:
 	var saved := rig.capture_view(_focus.get("key", ""))
 	if not _dive_enabled:
 		saved["surface_only"] = true
+	if _deck.ship != null:
+		saved["aboard"] = _deck.save()
 	if _followed_aircraft != null:
 		saved["followed_aircraft"] = _followed_aircraft.id
 	return saved
@@ -257,6 +264,9 @@ func restore_camera_view(saved: Dictionary) -> void:
 	rig.restore_lenses(saved)
 	_focus = _pick_focus(simulation.unit_manager.get_faction_units(simulation.player_faction), true)
 	rig.restore_station(saved, _focus.get("key", ""))
+	_leave_deck()
+	if rig.mode == CAM_TETHER and saved.has("aboard"):
+		_deck.restore(_focus.get("unit"), saved.aboard)
 
 
 ## The hook changed: if that changes the subject, the next frame cuts to it instead of sweeping.
@@ -395,6 +405,7 @@ func reset_presentation() -> void:
 	_focus = {}
 	_focus_key = ""
 	_entries = []
+	_leave_deck()
 	_dive_enabled = true
 	if _waterline != null:
 		_waterline.hide()
@@ -679,6 +690,49 @@ func _hooked_anew() -> bool:
 	return false
 
 
+func _leave_deck() -> void:
+	if _deck.ship != null:
+		_deck.choose(null)
+		rig.cut()
+		_dragging = false
+		if _hud != null:
+			_hud.queue_redraw()
+
+
+func _toggle_deck() -> void:
+	if _deck.ship != null:
+		_leave_deck()
+	elif rig.mode == CAM_TETHER:
+		var record: Dictionary = _scene._records.get(_focus_key, {})
+		_deck.choose(DeckCamera.available(record, _focus))
+		_posts.select(0)
+	_hud.queue_redraw()
+
+
+func _set_post(index: int) -> void:
+	_deck.choose(_deck.ship, index)
+	_hud.queue_redraw()
+
+
+func _deck_controls(tether: bool, shot: Dictionary) -> void:
+	var record: Dictionary = _scene._records.get(_focus_key, {})
+	var ship := DeckCamera.available(record, _focus) if tether else null
+	if _deck.ship != ship or shot.is_empty():
+		_leave_deck()
+	var aboard := _deck.ship != null
+	_board_button.visible = ship != null and (size.x >= 390.0 or aboard)
+	if _posts.visible != aboard:
+		_board_button.text = "Orbit" if aboard else "On deck"
+		_board_button.tooltip_text = "Return to the previous orbit" if aboard else "Watch from the bridge, deck or stern"
+		_posts.visible = aboard
+		_camera_select.visible = not aboard
+	if aboard:
+		if _posts.selected != _deck.post:
+			_posts.select(_deck.post)
+		_deck.place(shot, record.root)
+		_hud.queue_redraw()
+
+
 func _update_camera(delta: float) -> void:
 	rig.viewport_aspect = size.x / maxf(size.y, 1.0)
 	var subject := _scene.focus_frame(_focus_key)
@@ -694,6 +748,7 @@ func _update_camera(delta: float) -> void:
 	_motion_label.text = str(subject.get("detail", "")) if tether else ""
 	_motion_label.visible = not _motion_label.text.is_empty()
 	var shot := rig.frame_shot(delta, _origin_nm, subject, _frame_lookup)
+	_deck_controls(tether, shot)
 	if shot.is_empty():
 		SoundFx.clear_observer()
 		return
@@ -706,7 +761,11 @@ func _update_camera(delta: float) -> void:
 	var eye: Vector3 = shot["eye"]
 	if _scene.dive.key == "":
 		eye.y = maxf(eye.y, MIN_CAMERA_HEIGHT_M + _scene.swell_at(eye))
-		eye.y = maxf(eye.y, _scene.ground_at(eye) + MIN_CAMERA_HEIGHT_M * 4.0)
+		# Over open water a human eye on a small ship can be below
+		# the normal ten metre terrain buffer.
+		var terrain := _scene.ground_at(eye)
+		if _deck.ship == null or terrain > 0.0:
+			eye.y = maxf(eye.y, terrain + MIN_CAMERA_HEIGHT_M * 4.0)
 	if eye.distance_squared_to(look) < 1.0:
 		look = eye + Vector3(0.0, 0.0, -1.0)
 	# The tether reaches 85 degrees. Only a nearly vertical sight line needs another up
@@ -747,6 +806,13 @@ func _point_frame(focus: Dictionary) -> Dictionary:
 
 # --- Input ---------------------------------------------------------------------------------
 
+func _zoom_by(factor: float) -> void:
+	if _deck.ship != null:
+		_deck.zoom_by(factor)
+	else:
+		rig.zoom_by(factor)
+
+
 ## Drag orbits the tether. Wheel and middle click zoom and reset the current camera.
 ## Double-click a platform or held contact to inspect it. Right-click opens the context menu.
 func _gui_input(event: InputEvent) -> void:
@@ -765,24 +831,30 @@ func _gui_input(event: InputEvent) -> void:
 					_menu_at(e.position)
 			MOUSE_BUTTON_MIDDLE:
 				if e.pressed:
-					rig.reset_framing()
+					if _deck.ship != null:
+						_set_post(_deck.post)
+					else:
+						rig.reset_framing()
 			MOUSE_BUTTON_WHEEL_UP:
 				if e.pressed:
-					rig.zoom_by(1.0 / 1.15)
+					_zoom_by(1.0 / 1.15)
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if e.pressed:
-					rig.zoom_by(1.15)
+					_zoom_by(1.15)
 		accept_event()
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
 		if _dragging and (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-			rig.orbit(m.relative.x, m.relative.y)
+			if _deck.ship != null:
+				_deck.drag(m.relative.x, m.relative.y)
+			else:
+				rig.orbit(m.relative.x, m.relative.y)
 		accept_event()
 	elif event is InputEventMagnifyGesture:
-		rig.zoom_by(1.0 / maxf((event as InputEventMagnifyGesture).factor, 0.01))
+		_zoom_by(1.0 / maxf((event as InputEventMagnifyGesture).factor, 0.01))
 		accept_event()
 	elif event is InputEventPanGesture:
-		rig.zoom_by(1.0 + (event as InputEventPanGesture).delta.y * 0.02)
+		_zoom_by(1.0 + (event as InputEventPanGesture).delta.y * 0.02)
 		accept_event()
 
 
@@ -792,7 +864,7 @@ func _pick_entry(screen: Vector2) -> Dictionary:
 	if _scene == null or not Rect2(Vector2.ZERO, size).has_point(screen):
 		return {}
 	var pixel_scale := size / _viewport.get_visible_rect().size
-	return _scene.pick_entry(screen / pixel_scale, pixel_scale)
+	return _scene.pick_entry(screen / pixel_scale, pixel_scale, _focus_key if _deck.ship != null else "")
 
 
 ## As on the chart, a right-click on one of our own platforms hooks it first; anywhere else it
@@ -865,6 +937,20 @@ func _build_camera_controls() -> void:
 		rig.cut())
 	_dive_button.hide()
 	row.add_child(_dive_button)
+	_board_button = _view_button("On deck", "Watch from aboard your ship", _toggle_deck)
+	_board_button.hide()
+	row.add_child(_board_button)
+	_posts = OptionButton.new()
+	_posts.name = "Viewpoint"
+	_posts.custom_minimum_size = _camera_select.custom_minimum_size
+	_posts.add_theme_font_size_override("font_size", 12)
+	_posts.focus_mode = Control.FOCUS_NONE
+	_posts.tooltip_text = "Drag to look around · Wheel to zoom · Middle-click to reset"
+	for station in DeckCamera.NAMES:
+		_posts.add_item(station)
+	_posts.item_selected.connect(_set_post)
+	_posts.hide()
+	row.add_child(_posts)
 	row.add_child(_camera_select)
 	_swap_button = _view_button("Swap", "Swap the chart and 3D view", func() -> void: swap_requested.emit())
 	row.add_child(_swap_button)
@@ -899,7 +985,7 @@ func _build_camera_controls() -> void:
 	_motion_label.add_theme_color_override("font_color", Color("d5f5f4"))
 	_motion_label.add_theme_stylebox_override("normal", _observer_style(Color("071b28cc")))
 	add_child(_motion_label)
-	for button in [_camera_select, _swap_button, _full_button, _dive_button]:
+	for button in [_camera_select, _swap_button, _full_button, _dive_button, _board_button, _posts]:
 		button.add_theme_stylebox_override("normal", _observer_style(Color("091d2ade")))
 		button.add_theme_stylebox_override("disabled", _observer_style(Color("091d2a90")))
 		button.add_theme_stylebox_override("hover", _observer_style(Color("154a5cf5")))
@@ -983,11 +1069,14 @@ func set_layout_state(swapped: bool, full: bool) -> void:
 	_full_button.text = "Back" if full else "Full"
 	_full_button.tooltip_text = "Return to the command screen" if full else "Expand the 3D view to the whole screen"
 
-## The camera mode, red, top left, no box.
+## Mode at top left, with a compass on the larger on-deck views.
 func _draw_hud() -> void:
 	var font := label_font if label_font != null else _default_label_font()
 	var ascent := font.get_ascent(LABEL_SIZE)
 	var label := rig.mode_name().to_upper()
+	if _deck.ship != null:
+		label = DeckCamera.NAMES[_deck.post].to_upper()
+		_deck.draw_compass(_hud, font)
 	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, LABEL_SIZE).x
 	_hud.draw_rect(Rect2(LABEL_PAD, Vector2(width + 19, 23)), Color("071b28d9"))
 	_hud.draw_rect(Rect2(LABEL_PAD, Vector2(3, 23)), LABEL_COLOR)

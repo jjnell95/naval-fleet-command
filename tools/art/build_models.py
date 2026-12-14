@@ -1319,7 +1319,10 @@ def build_one(sid, spec, is_weapon):
         entry["domain"] = spec["domain"]
         if sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"
-        elif any(sid in source.BUILDERS for source in (airfields, escorts, rescue_air, fleet_hulls)):
+        elif sid in ("usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
+                     "usn_aew_e2d", "fra_aew_e2c", "cw90_e2c", "cw90_s3a"):
+            entry["recognition_revision"] = "2026-12-14"
+        elif hasattr(m, "deck_height") or any(sid in source.BUILDERS for source in (airfields, escorts, rescue_air, fleet_hulls)):
             entry["recognition_revision"] = "2026-12-14"
         elif sid in lifeline_ships.BUILDERS or sid in lifeline_air.BUILDERS:
             entry["recognition_revision"] = "2026-12-13"
