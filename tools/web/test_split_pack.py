@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from split_pack import HEADER, group, read_pack, write_pack
+from split_pack import HEADER, check_export, group, read_pack, write_pack
 
 
 def item(payload):
@@ -46,6 +46,26 @@ class WebPacks(unittest.TestCase):
             self.file.write_bytes(buf)
             with self.assertRaises(ValueError):
                 read_pack(self.file)
+
+    def test_export_check_reports_added_removed_and_stale_resources(self):
+        expected = {"new.gdc": b"added", "same": b"x", "orders.gdc": b"new"}
+        published = {"old.gdc": b"gone", "same": b"x", "orders.gdc": b"old"}
+        with self.assertRaises(ValueError) as fault:
+            check_export(published, expected)
+        message = str(fault.exception)
+        for part in ("missing new.gdc", "obsolete old.gdc", "stale orders.gdc", "build_web.sh"):
+            self.assertIn(part, message)
+        self.assertNotIn("same", message)
+        check_export(expected, dict(reversed(expected.items())))
+
+    def test_only_regenerated_glb_scenes_may_differ_between_imports(self):
+        name = ".godot/imported/example.glb-123.scn"
+        check_export({name: b"a"}, {name: b"b"})
+        with self.assertRaisesRegex(ValueError, "missing"):
+            check_export({}, {name: b"x"})
+        for path in ("example.glb.import", "scenes/chart.scn", ".godot/imported/sky.png-123.ctex"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "stale"):
+                check_export({path: b"a"}, {path: b"b"})
 
     def test_only_imported_models_and_recognition_textures_move(self):
         for name in ["assets/models/example.glb.import", "scenes/desk.scn",

@@ -44,6 +44,11 @@ jobs:
       - name: Import the project
         run: ~/godot/godot --headless --path . --import --quit
 
+      - name: Check the published game against a fresh Web export
+        run: |
+          python3 tools/web/test_split_pack.py
+          GODOT=~/godot/godot python3 tools/web/split_pack.py --check-export
+
       - name: Verify runtime errors fail the test runner
         run: python3 tools/test_runner_self_check.py ~/godot/godot
 

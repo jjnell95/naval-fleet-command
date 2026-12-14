@@ -30,9 +30,13 @@ def checked(condition, message):
         raise ValueError(message)
 
 
+def imported_scene(path):
+    return path.startswith(".godot/imported/") and ".glb-" in path and path.endswith(".scn")
+
+
 def group(path):
     if path.startswith(".godot/imported/"):
-        if ".glb-" in path and path.endswith(".scn"):
+        if imported_scene(path):
             return "models.pck"
         if path.endswith(".ctex") and ("_shade.png-" in path or "_deck_mask.png-" in path):
             return "models.pck"
@@ -99,20 +103,37 @@ def sizes(folder):
     return result
 
 
+def check_export(published, current):
+    """Compare validated entry digests from independent exports."""
+    failures = []
+    for name in sorted(published.keys() | current.keys()):
+        if name not in published:
+            failures.append(f"missing {name}")
+        elif name not in current:
+            failures.append(f"obsolete {name}")
+        # Godot assigns fresh subresource IDs to imported GLBs. Still require
+        # every scene and its import sidecar, and check every pack's checksum.
+        elif published[name] != current[name] and not imported_scene(name):
+            failures.append(f"stale {name}")
+    if failures:
+        raise ValueError("Run tools/web/build_web.sh to refresh the browser release.\n"
+                         + "\n".join(failures))
+
+
 def verify(folder, original=None):
-    seen = set()
+    seen = {}
     for pack in PACKS:
         _, entries = read_pack(folder / pack)
         checked(entries, f"{pack} has no resources")
         for name, (digest, payload) in entries.items():
             checked(name not in seen and group(name) == pack, f"{name} is misplaced in {pack}")
-            seen.add(name)
+            seen[name] = digest
             if original is not None:
                 checked(original.get(name) == (digest, payload), f"Resource changed during export: {name}")
         print(f"{pack:16} {len(entries):4} entries   {(folder / pack).stat().st_size:>10,} bytes")
     checked("project.binary" in seen, "Missing project settings")
     if original is not None:
-        checked(seen == original.keys(), "The packs do not cover the full export")
+        checked(seen.keys() == original.keys(), "The packs do not cover the full export")
     html = (folder / "index.html").read_text(encoding="utf-8")
     config = json.loads(CONFIG.search(html)[1])
     checked(config["fileSizes"] == sizes(folder), "Rebuild web packs to refresh download sizes and versions")
@@ -138,7 +159,10 @@ def split(full, folder):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="only check committed packs and loader")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--check-export", action="store_true",
+                       help="check committed packs against a fresh Godot export without publishing")
+    modes.add_argument("--check", action="store_true", help="only check committed packs and loader")
     args = parser.parse_args()
     if args.check:
         verify(WEB)
@@ -148,6 +172,11 @@ def main():
         full = folder / "full.pck"
         subprocess.run([os.environ.get("GODOT", "godot"), "--headless", "--path", str(ROOT),
                         "--export-pack", "Web", str(full)], check=True)
+        if args.check_export:
+            _, entries = read_pack(full)
+            check_export(verify(WEB), {name: item[0] for name, item in entries.items()})
+            print(f"Web release is current ({len(entries)} resources)")
+            return
         split(full, folder)
         # Never publish part of a failed export. Update the HTML last.
         for name in (*PACKS, "index.html"):
