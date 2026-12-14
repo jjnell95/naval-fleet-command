@@ -2423,7 +2423,12 @@ func test_shipboard_controls_round_trip_independently_of_orbit() -> void:
 	var drag := InputEventMouseMotion.new()
 	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
 	drag.relative = Vector2(110.0, -30.0)
+	drag.position = drag.relative
 	view._gui_input(drag)
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.position = drag.position
+	view._gui_input(release)
 	_camera_press(view, MOUSE_BUTTON_WHEEL_UP)
 	view._process(0.016)
 	assert_true(view._deck.lens < 1.0 and view._deck.pan.x > 0.0 and view._deck.pan.y > 0.0)

@@ -96,6 +96,8 @@ var _hook_units: Array[Unit] = []
 var _hook_track: Track = null
 var _hook_inspection: Track = null
 var _dragging := false
+var _last_drag := Vector2.ZERO
+var _start_angles := Vector2.ZERO
 var _entries: Array = []
 ## The simulation only moves on its ticks, so the entries (what may be drawn, and where) are rebuilt
 ## when it has ticked or the hook has changed, not every frame; in between the scene carries things
@@ -168,6 +170,7 @@ func _ready() -> void:
 	_build_camera_controls()
 	visibility_changed.connect(_sync_visibility)
 	tree_exiting.connect(SoundFx.clear_observer)
+	resized.connect(cancel_drag)
 	resized.connect(_sync_visibility)
 	_sync_visibility()
 
@@ -179,9 +182,9 @@ func set_camera_mode(next: int) -> void:
 	var before := rig.mode
 	rig.set_mode(next)
 	if rig.mode != before:
+		cancel_drag()
 		_lift.choose(null)
 		_leave_deck()
-		_dragging = false
 		# "F12 to watch": the event the tether was pointing to is the first thing Action shows.
 		if rig.mode == CAM_ACTION and _hint_left > 0.0 and not _hint.is_empty():
 			rig.notify(_hint["kind"], _hint["at"], _hint["key"], _hint["extra"])
@@ -215,6 +218,7 @@ func set_suspended(on: bool) -> void:
 ## Turns the tether round the subject: `az_deg` from the bow, clockwise; pitch above the water;
 ## zoom as a multiple of the default range.
 func set_orbit(az_deg: float, pitch_deg := NAN, zoom_factor := NAN) -> void:
+	cancel_drag()
 	rig.orbit_az = wrapf(az_deg, 0.0, 360.0)
 	if not is_nan(pitch_deg):
 		rig.orbit_pitch = clampf(pitch_deg, WorldCamera.MIN_PITCH, WorldCamera.MAX_PITCH)
@@ -229,6 +233,7 @@ func follow_aircraft(a: Unit) -> void:
 		return
 	if not a.in_flight() and a.flight_state != Unit.FlightState.LAUNCHING:
 		return
+	cancel_drag()
 	_followed_aircraft = a
 	set_camera_mode(CAM_TETHER)
 	rig.cut()
@@ -250,6 +255,7 @@ func capture_camera_view() -> Dictionary:
 ## Rebuild the focus from the restored player's picture. A lost subject gets the normal
 ## fallback framing; a saved eye is usable only for the subject the observer can still show.
 func restore_camera_view(saved: Dictionary) -> void:
+	cancel_drag()
 	var mode: Variant = saved.get("mode")
 	var azimuth: Variant = saved.get("azimuth")
 	var pitch: Variant = saved.get("pitch")
@@ -294,6 +300,7 @@ func refocus() -> void:
 	var um := simulation.unit_manager
 	var own_units: Array = um.get_faction_units(simulation.player_faction) if um != null else []
 	if String(_pick_focus(own_units, _hooked_anew()).get("key", "")) != String(_focus.get("key", "")):
+		cancel_drag()
 		rig.cut()
 
 
@@ -410,6 +417,7 @@ func _unit_at(pos: Vector2) -> Unit:
 
 ## A new scenario: forget wakes, smoke, sinking hulls and the camera's memory of the last one.
 func reset_presentation() -> void:
+	cancel_drag()
 	_pause_frames.clear()
 	SoundFx.clear_observer()
 	_followed_aircraft = null
@@ -500,7 +508,7 @@ func _sync_visibility() -> void:
 		quality.clear_sample()
 		_apply_quality(live)
 	if not live:
-		_dragging = false
+		cancel_drag()
 		SoundFx.clear_observer()
 	if _hud != null:
 		_hud.queue_redraw()
@@ -517,8 +525,6 @@ func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	if quality.sample(delta, SimClock.paused):
 		_apply_quality(true)
-	if _dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-		_dragging = false
 	var player := simulation.player_faction
 	var um := simulation.unit_manager
 	var own_units: Array = um.get_faction_units(player) if um != null else []
@@ -531,6 +537,7 @@ func _process(delta: float) -> void:
 	# if the player changed the reporting rules while time was paused.
 	var focus_changed: bool = String(focus.get("key", "")) != String(_focus.get("key", "")) or focus.get("unit") != _focus.get("unit")
 	if focus_changed:
+		cancel_drag()
 		rig.cut()
 	_focus = focus
 	# Action decides what it shows before the origin is placed: the origin goes with the shot,
@@ -713,14 +720,15 @@ func _hooked_anew() -> bool:
 
 func _leave_deck() -> void:
 	if _deck.ship != null:
+		cancel_drag()
 		_deck.choose(null)
 		rig.cut()
-		_dragging = false
 		if _hud != null:
 			_hud.queue_redraw()
 
 
 func _toggle_deck() -> void:
+	cancel_drag()
 	if _deck.ship != null:
 		_leave_deck()
 	elif rig.mode == CAM_TETHER:
@@ -731,6 +739,7 @@ func _toggle_deck() -> void:
 
 
 func _set_post(index: int) -> void:
+	cancel_drag()
 	_deck.choose(_deck.ship, index)
 	_hud.queue_redraw()
 
@@ -773,6 +782,7 @@ func _deck_controls(tether: bool, shot: Dictionary) -> void:
 
 
 func _toggle_lift() -> void:
+	cancel_drag()
 	if _lift.flight == null and rig.mode == CAM_TETHER:
 		_lift.choose(_scene.rescue.aircraft)
 	else:
@@ -892,6 +902,61 @@ func _zoom_by(factor: float) -> void:
 		rig.zoom_by(factor)
 
 
+## Keep a drag local to the view that took the press. The last piece of
+## travel can arrive on the release, including the entire move on a busy frame.
+func _begin_drag(point: Vector2) -> void:
+	if rig.mode != CAM_TETHER or _dragging:
+		return
+	_dragging = true
+	_last_drag = point
+	if _lift.flight != null:
+		_start_angles = Vector2(_lift.pan, _lift.pitch)
+	elif _deck.ship != null:
+		_start_angles = _deck.pan
+	else:
+		_start_angles = Vector2(rig.orbit_az, rig.orbit_pitch)
+	mouse_default_cursor_shape = Control.CURSOR_DRAG
+
+
+func _turn_to(point: Vector2) -> void:
+	var delta := point - _last_drag
+	_last_drag = point
+	if _lift.flight != null:
+		_lift.drag(delta.x, delta.y)
+	elif _deck.ship != null:
+		_deck.drag(delta.x, delta.y)
+	else:
+		rig.orbit(delta.x, delta.y)
+
+
+func _end_drag() -> void:
+	_dragging = false
+	mouse_default_cursor_shape = Control.CURSOR_ARROW
+
+
+func drag_pending() -> bool:
+	return _dragging
+
+
+func cancel_drag() -> void:
+	if not _dragging:
+		return
+	if _lift.flight != null:
+		_lift.pan = _start_angles.x
+		_lift.pitch = _start_angles.y
+	elif _deck.ship != null:
+		_deck.pan = _start_angles
+	else:
+		rig.orbit_az = _start_angles.x
+		rig.orbit_pitch = _start_angles.y
+	_end_drag()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		cancel_drag()
+
+
 ## Drag orbits the tether. Wheel and middle click zoom and reset the current camera.
 ## Double-click a platform or held contact to inspect it. Right-click opens the context menu.
 func _gui_input(event: InputEvent) -> void:
@@ -899,17 +964,26 @@ func _gui_input(event: InputEvent) -> void:
 		var e := event as InputEventMouseButton
 		match e.button_index:
 			MOUSE_BUTTON_LEFT:
-				if e.pressed:
+				if e.canceled:
+					cancel_drag()
+				elif e.pressed:
 					if e.double_click:
+						cancel_drag()
 						_select_at(e.position)
-					_dragging = rig.mode == CAM_TETHER
-				else:
-					_dragging = false
+					else:
+						_begin_drag(e.position)
+				elif _dragging:
+					_turn_to(e.position)
+					_end_drag()
 			MOUSE_BUTTON_RIGHT:
 				if e.pressed:
-					_menu_at(e.position)
+					if _dragging:
+						cancel_drag()
+					else:
+						_menu_at(e.position)
 			MOUSE_BUTTON_MIDDLE:
 				if e.pressed:
+					cancel_drag()
 					if _lift.flight != null:
 						_lift.choose(_lift.flight)
 					elif _deck.ship != null:
@@ -925,13 +999,11 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
-		if _dragging and (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
-			if _lift.flight != null:
-				_lift.drag(m.relative.x, m.relative.y)
-			elif _deck.ship != null:
-				_deck.drag(m.relative.x, m.relative.y)
+		if _dragging:
+			if (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
+				_turn_to(m.position)
 			else:
-				rig.orbit(m.relative.x, m.relative.y)
+				cancel_drag()
 		accept_event()
 	elif event is InputEventMagnifyGesture:
 		_zoom_by(1.0 / maxf((event as InputEventMagnifyGesture).factor, 0.01))
@@ -1011,7 +1083,7 @@ func _build_camera_controls() -> void:
 	_camera_select.custom_minimum_size = Vector2(96, 25)
 	_camera_select.add_theme_font_size_override("font_size", 12)
 	_camera_select.focus_mode = Control.FOCUS_NONE
-	_camera_select.tooltip_text = "Drag in Tether to orbit · Wheel to zoom · Middle-click to reset\nDouble-click a platform or contact to inspect · Right-click for orders"
+	_camera_select.tooltip_text = "Drag in Tether to orbit · Esc cancels · Wheel to zoom · Middle-click to reset\nDouble-click a platform or contact to inspect · Right-click for orders"
 	for mode in WorldCamera.MODE_NAMES:
 		_camera_select.add_item(mode)
 	_camera_select.item_selected.connect(set_camera_mode)
@@ -1031,7 +1103,7 @@ func _build_camera_controls() -> void:
 	_posts.custom_minimum_size = _camera_select.custom_minimum_size
 	_posts.add_theme_font_size_override("font_size", 12)
 	_posts.focus_mode = Control.FOCUS_NONE
-	_posts.tooltip_text = "Drag to look around · Wheel to zoom · Middle-click to reset"
+	_posts.tooltip_text = "Drag to look around · Esc cancels · Wheel to zoom · Middle-click to reset"
 	for station in DeckCamera.NAMES:
 		_posts.add_item(station)
 	_posts.item_selected.connect(_set_post)

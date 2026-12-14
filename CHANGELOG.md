@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Camera handling, December 2026
+
+- Tether, the bridge and the rescue camera take the last part of a turn from the mouse release, even on a busy frame. Escape and right-click cancel a turn without opening a menu or leaving full screen.
+- Changing posts, switching panes or losing focus releases the mouse and restores the starting angle.
+
 ## Regional navigation, December 2026
 
 - Hover over a regional dot for its number and, for friendly ships, its name. During a pan the old frame stays visible as a dashed outline. The coordinates show the new chart center.

@@ -55,7 +55,7 @@ Select one of your submarines and choose **Full** in the 3D pane to watch the bo
 
 ![USS North Dakota running at 140 metres under shafts of sunlight in the full-screen 3D view, in North Cape: Ballistic Missile Defence](docs/2026-12-12-underwater-view.png)
 
-In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to **Deck** to stand near the aircraft or **Astern** to watch the wake. Drag to look around, use the wheel for magnification and middle-click to reset. **Orbit** takes you back to your previous view. If the pane is too narrow for the button, press **F10**. The full view adds a compass.
+In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to **Deck** to stand near the aircraft or **Astern** to watch the wake. Drag to look around, use the wheel for magnification and middle-click to reset. During a drag, **Esc** or right-click restores the previous angle without leaving the view. **Orbit** takes you back to your previous view. If the pane is too narrow for the button, press **F10**. The full view adds a compass.
 
 ![On deck aboard USS George Washington](docs/2026-12-14-aboard.png)
 

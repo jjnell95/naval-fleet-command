@@ -573,6 +573,7 @@ func _command_panes() -> void:
 	for id: String in keys:
 		checks["visible observer key " + id] = _fits(keys[id])
 	await _shot("observer-watch")
+	await _turn_observer()
 	await _click_control(keys.next_platform)
 	checks["observer advances the hook and camera"] = chart.selected.size() == 1 and chart.selected.front() != frigate and main._world_view._focus.get("unit") == chart.selected.front()
 	await _click_control(keys.previous_platform)
@@ -600,6 +601,41 @@ func _command_panes() -> void:
 	checks["Escape preserves the hook and restores the chart"] = chart.chart_view() == view and chart.selected == [frigate] and _fits(divider) and SimClock.paused
 	await _measure_chart()
 	await _regional_pan()
+
+
+func _turn_observer() -> void:
+	var viewport := main.get_viewport()
+	var view := main._world_view
+	var at := view.get_global_rect().get_center()
+	var az := view.rig.orbit_az
+	var pitch := view.rig.orbit_pitch
+	for cancel in [true, false]:
+		var press := InputEventMouseButton.new()
+		press.position = at
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		viewport.push_input(press, true)
+		var turn := InputEventMouseMotion.new()
+		turn.position = at + Vector2(40, 12)
+		turn.relative = turn.position - at
+		turn.button_mask = MOUSE_BUTTON_MASK_LEFT
+		viewport.push_input(turn, true)
+		await _frames()
+		checks["observer follows a held drag across frames " + str(cancel)] = view._dragging and is_equal_approx(view.rig.orbit_az, az - 14.0)
+		if cancel:
+			await _key_in(viewport, KEY_ESCAPE)
+		var release := InputEventMouseButton.new()
+		release.position = at + Vector2(100, 20)
+		release.button_index = MOUSE_BUTTON_LEFT
+		viewport.push_input(release, true)
+		await _frames()
+		if cancel:
+			checks["Escape restores the camera without leaving the observer"] = main._world_full and not view._dragging and view.rig.orbit_az == az and view.rig.orbit_pitch == pitch
+		else:
+			checks["observer takes the last piece of motion from release"] = not view._dragging and is_equal_approx(view.rig.orbit_az, az - 35.0) and is_equal_approx(view.rig.orbit_pitch, pitch + 5.0)
+			await _shot("observer-turn")
+	await _click(at, MOUSE_BUTTON_MIDDLE)
+	checks["reset returns to the previous watch and selection"] = main.map.selected == [frigate] and view.rig.orbit_az == az and view.rig.orbit_pitch == pitch
 
 
 func _regional_pan() -> void:

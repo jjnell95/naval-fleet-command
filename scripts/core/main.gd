@@ -1007,6 +1007,7 @@ func _arrange_views() -> void:
 	map.cancel_drag()
 	regional.cancel_drag()
 	_divider.cancel_drag()
+	_world_view.cancel_drag()
 	var top: Control = _world_view if _world_full or (_views_swapped and not _chart_full) else map
 	var pane: Control = map if top == _world_view else _world_view
 	for pair: Array in [[top, _upper], [pane, _view_frame]]:
@@ -1443,6 +1444,8 @@ func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -
 		map.cancel_drag()
 		regional.cancel_drag()
 		_divider.cancel_drag()
+		if _world_view != null:
+			_world_view.cancel_drag()
 	# The 3D pane stops rendering behind a full-screen surface; nobody can see it there.
 	if _world_view != null:
 		_world_view.set_suspended(not enabled and not keep_world_visible)
@@ -2456,7 +2459,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			_toggle_pause()
 		KEY_ESCAPE:
-			if regional.drag_pending():
+			if _world_view.drag_pending():
+				_world_view.cancel_drag()
+			elif regional.drag_pending():
 				regional.cancel_drag()
 			elif status_boards.visible:
 				status_boards.close_boards()
