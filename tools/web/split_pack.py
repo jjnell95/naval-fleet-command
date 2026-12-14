@@ -103,8 +103,27 @@ def sizes(folder):
     return result
 
 
+def export_identity(name, item):
+    """Ignore UID table order across machines, while checking every ID and path."""
+    digest, payload = item
+    if name != ".godot/uid_cache.bin":
+        return digest
+    count, = COUNT.unpack_from(payload)
+    cursor = COUNT.size
+    record = struct.Struct("<QI")
+    links = {}
+    for _ in range(count):
+        uid, size = record.unpack_from(payload, cursor)
+        cursor += record.size
+        checked(uid not in links and size and cursor + size <= len(payload), "Invalid Web UID table")
+        links[uid] = bytes(payload[cursor:cursor+size])
+        cursor += size
+    checked(cursor == len(payload), "Unexpected data after the Web UID table")
+    return links
+
+
 def check_export(published, current):
-    """Compare validated entry digests from independent exports."""
+    """Compare validated resource identities from independent exports."""
     failures = []
     for name in sorted(published.keys() | current.keys()):
         if name not in published:
@@ -115,6 +134,9 @@ def check_export(published, current):
         # every scene and its import sidecar, and check every pack's checksum.
         elif published[name] != current[name] and not imported_scene(name):
             failures.append(f"stale {name}")
+            if name == ".godot/uid_cache.bin":
+                for uid, path in sorted(published[name].items() ^ current[name].items())[:10]:
+                    failures.append(f"UID {uid} differs for {path!r}")
     if failures:
         raise ValueError("Run tools/web/build_web.sh to refresh the browser release.\n"
                          + "\n".join(failures))
@@ -127,7 +149,7 @@ def verify(folder, original=None):
         checked(entries, f"{pack} has no resources")
         for name, (digest, payload) in entries.items():
             checked(name not in seen and group(name) == pack, f"{name} is misplaced in {pack}")
-            seen[name] = digest
+            seen[name] = export_identity(name, (digest, payload))
             if original is not None:
                 checked(original.get(name) == (digest, payload), f"Resource changed during export: {name}")
         print(f"{pack:16} {len(entries):4} entries   {(folder / pack).stat().st_size:>10,} bytes")
@@ -174,7 +196,7 @@ def main():
                         "--export-pack", "Web", str(full)], check=True)
         if args.check_export:
             _, entries = read_pack(full)
-            check_export(verify(WEB), {name: item[0] for name, item in entries.items()})
+            check_export(verify(WEB), {name: export_identity(name, item) for name, item in entries.items()})
             print(f"Web release is current ({len(entries)} resources)")
             return
         split(full, folder)
