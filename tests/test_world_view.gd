@@ -2303,6 +2303,59 @@ func test_work_lights_follow_the_two_baked_lenses_and_clear_when_leaving_a_subme
 	_free_view(f)
 
 
+func test_named_observer_views_point_at_the_chosen_side_and_keep_wingtips_and_hulls_in_frame() -> void:
+	var boat := _unit("usn_sub_ohio", "BLUE", Vector2.ZERO)
+	boat.depth_m = 28.0
+	boat.heading_deg = 62.0
+	var plane := _unit("usaf_c17a", "BLUE", Vector2(55, 10))
+	plane.heading_deg = 204.0
+	plane.flight_state = Unit.FlightState.AIRBORNE
+	plane.altitude_m = 700.0
+	plane.speed_kn = 214.0
+	var trawler := _unit("civ_fishing_trawler", "BLUE", Vector2(30, 10))
+	trawler.heading_deg = 126.0
+	var base := _unit("shore_air_station", "BLUE", Vector2(70, 10))
+	# A ridge behind the runway raises the eye above the requested pitch.
+	Terrain.load_from({"terrain": {"land": [{"id": "ridge", "elevation_m": 850.0,
+		"points_nm": [[68, 6], [72, 6], [72, 9.0], [68, 9.0]]}]}})
+	var f := _live_view([boat, plane, trawler, base])
+	var view: WorldView = f.view
+	var camera := view._scene.camera
+	var menu := view._angles.get_popup()
+	for aspect: float in [16.0 / 9.0, 3.5]:
+		view.size = Vector2(768.0, 768.0 / aspect)
+		for u: Unit in [boat, plane, base, trawler]:
+			f.map.selected = [u] as Array[Unit]
+			view._process(0.016)
+			var subject := view._scene.focus_frame(view._focus_key, true)
+			assert_eq(menu.get_item_text(ObserverAngles.ABOVE), "High view" if u == boat else "Overhead")
+			assert_eq(menu.get_item_text(0), "Left side" if u == base else "Port side")
+			var points: Array = subject.get("model_corners", subject.get("hull_outline", subject.get("airframe", [])))
+			assert_true(not points.is_empty())
+			for id in ObserverAngles.VIEWS.size():
+				menu.id_pressed.emit(id)
+				view._process(0.016)
+				var context := "%s %s in a %.2f:1 pane" % [u.spec.id, menu.get_item_text(id), aspect]
+				if u == boat:
+					assert_true(camera.position.y < -1.0, context)
+				if u == base and id == 3:
+					var floor_m := view._scene.ground_at(camera.position)
+					assert_true(floor_m > 100.0 and camera.position.y >= floor_m + 9.99, context + " clears the ridge")
+				var ray := camera.global_basis.z
+				ray.y = 0.0
+				var expected := WorldPresentation.heading_vector(u.heading_deg + [270, 90, 0, 180, 180][id])
+				assert_true(ray.normalized().dot(expected) > 0.999, context + " must follow the chosen direction")
+				var margin := 1.0
+				var width := 2.0 * tan(deg_to_rad(camera.fov * 0.5))
+				var local := camera.global_transform.affine_inverse()
+				for v: Vector3 in points:
+					var pt: Vector3 = local * (subject.position + subject.attitude * v)
+					margin = minf(margin, 0.5 - maxf(absf(pt.x), absf(pt.y) * aspect) / maxf(-width * pt.z, 0.01))
+				assert_true(margin > 0.02, "%s margin %.3f" % [context, margin])
+	Terrain.clear()
+	_free_view(f)
+
+
 func test_submerged_orbit_flattens_at_the_surface_and_seabed_without_reversing() -> void:
 	const Dive := WorldScene.DiveObserver
 	var boat := _unit("usn_sub_ohio", "BLUE", Vector2.ZERO)

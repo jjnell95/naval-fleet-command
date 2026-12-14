@@ -1653,7 +1653,7 @@ func is_dying(key: String) -> bool:
 
 ## The world frame of an entity for the camera: position (a little above its middle), model
 ## length, height, heading, domain and speed. {} when it is not on the view.
-func focus_frame(key: String) -> Dictionary:
+func focus_frame(key: String, fit_model := false) -> Dictionary:
 	var rec: Dictionary = _records.get(key, {})
 	if rec.is_empty() or rec.get("root") == null:
 		return {}
@@ -1661,6 +1661,21 @@ func focus_frame(key: String) -> Dictionary:
 	var root: Node3D = rec["root"]
 	var height: float = rec["height_m"]
 	var frame := {"position": root.position + Vector3(0.0, height * (0.08 if key == dive.key else 0.22), 0.0), "length": float(e["length_m"]), "height": height, "heading": float(e["heading_deg"]) if e["has_heading"] else 0.0, "domain": e["domain"], "speed_mps": _speed_kn(e) * 0.5144}
+	if fit_model and e["domain"] in ["surface", "land"]:
+		# Use the displayed model, including its roll and pitch. A length
+		# alone misses tall masts in shallow panes, especially from astern.
+		if not root.has_meta("view_corners"):
+			var box: AABB = rec.bounds
+			var plinth := root.get_node_or_null("Plinth") as MeshInstance3D
+			if plinth != null:
+				box = box.merge(plinth.transform * plinth.get_aabb())
+			var corners: Array[Vector3] = []
+			for i in 8:
+				corners.append(box.get_endpoint(i))
+			root.set_meta("view_corners", corners)
+		frame["position"] = root.position
+		frame["attitude"] = root.basis
+		frame["model_corners"] = root.get_meta("view_corners")
 	if e["kind"] == "own" and e["domain"] in ["air", "subsurface"]:
 		frame["live"] = e.get("unit") != null
 		frame["detail"] = e["sublabel"]

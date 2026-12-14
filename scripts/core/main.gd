@@ -1883,7 +1883,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "reset_split", "label": "Reset pane heights", "description": "Restore the original pane heights. Double-clicking the divider also works.", "enabled": true},
 		{"id": "world_full", "label": "3D view full screen", "description": "Give the 3D view the whole window; press again or Escape to return.", "shortcut": "F10", "enabled": true, "state": "on" if _world_full else "off"},
 		{"id": "camera_cycle", "label": "Cycle 3D camera", "description": "Tether, fly-by, action and detached cameras in turn.", "shortcut": "" if classic_keys else "T", "enabled": true, "state": _world_view.camera_mode_name()},
-		{"id": "camera_tether", "label": "Tether camera", "description": "Follow the hooked platform from behind and above.", "shortcut": "F9", "enabled": true},
+		{"id": "camera_tether", "label": "Tether camera", "description": "Follow the hooked platform. Drag to orbit or choose a view from Angle.", "shortcut": "F9", "enabled": true},
 		{"id": "camera_flyby", "label": "Fly-by camera", "description": "Hold a point ahead of the hooked platform and let it pass.", "shortcut": "F11", "enabled": true},
 		{"id": "camera_action", "label": "Action camera", "description": "Cut to launches, hits and deck events you can see, then back.", "shortcut": "F12", "enabled": true},
 		{"id": "camera_detached", "label": "Detached camera", "description": "Stop the camera where it is and watch the platform move away.", "shortcut": "F8", "enabled": true},

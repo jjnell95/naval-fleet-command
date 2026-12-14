@@ -574,6 +574,7 @@ func _command_panes() -> void:
 		checks["visible observer key " + id] = _fits(keys[id])
 	await _shot("observer-watch")
 	await _turn_observer()
+	await _inspection_angles()
 	await _click_control(keys.next_platform)
 	checks["observer advances the hook and camera"] = chart.selected.size() == 1 and chart.selected.front() != frigate and main._world_view._focus.get("unit") == chart.selected.front()
 	await _click_control(keys.previous_platform)
@@ -636,6 +637,26 @@ func _turn_observer() -> void:
 			await _shot("observer-turn")
 	await _click(at, MOUSE_BUTTON_MIDDLE)
 	checks["reset returns to the previous watch and selection"] = main.map.selected == [frigate] and view.rig.orbit_az == az and view.rig.orbit_pitch == pitch
+
+
+func _inspection_angles() -> void:
+	var view := main._world_view
+	var angles := view._angles
+	var menu := angles.get_popup()
+	var previous := menu.get_item_index(ObserverAngles.PREVIOUS)
+	var original := [view.rig.orbit_az, view.rig.orbit_pitch, view.rig.zoom]
+	checks["full observer has an angle menu"] = _fits(angles) and previous >= 0
+	if not checks["full observer has an angle menu"]:
+		return
+	await _click_control(angles)
+	checks["first angle menu has no previous shot"] = menu.visible and menu.is_item_disabled(previous)
+	await _shot("observer-angles")
+	await _popup_click(menu, 0)
+	checks["choose the port view without changing the subject"] = view.rig.orbit_az == 270.0 and main.map.selected == [frigate] and view._focus.get("unit") == frigate
+	await _shot("observer-port")
+	await _click_control(angles)
+	await _popup_click(menu, previous)
+	checks["restore the previous angle and zoom"] = [view.rig.orbit_az, view.rig.orbit_pitch, view.rig.zoom] == original and main._world_full
 
 
 func _regional_pan() -> void:

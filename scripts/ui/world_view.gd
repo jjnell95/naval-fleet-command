@@ -70,6 +70,7 @@ var _viewport: SubViewport
 var _scene: WorldScene
 var _hud: Control
 var _camera_select: OptionButton
+var _angles: ObserverAngles
 var _dive_button: Button
 var _board_button: Button
 var _lift_button: Button
@@ -183,6 +184,8 @@ func set_camera_mode(next: int) -> void:
 	rig.set_mode(next)
 	if rig.mode != before:
 		cancel_drag()
+		if _angles != null:
+			_angles.hide()
 		_lift.choose(null)
 		_leave_deck()
 		# "F12 to watch": the event the tether was pointing to is the first thing Action shows.
@@ -217,8 +220,9 @@ func set_suspended(on: bool) -> void:
 
 ## Turns the tether round the subject: `az_deg` from the bow, clockwise; pitch above the water;
 ## zoom as a multiple of the default range.
-func set_orbit(az_deg: float, pitch_deg := NAN, zoom_factor := NAN) -> void:
+func set_orbit(az_deg: float, pitch_deg := NAN, zoom_factor := NAN, inspection := false) -> void:
 	cancel_drag()
+	rig.inspection_view = inspection
 	rig.orbit_az = wrapf(az_deg, 0.0, 360.0)
 	if not is_nan(pitch_deg):
 		rig.orbit_pitch = clampf(pitch_deg, WorldCamera.MIN_PITCH, WorldCamera.MAX_PITCH)
@@ -266,6 +270,8 @@ func restore_camera_view(saved: Dictionary) -> void:
 		return
 	if not is_finite(azimuth) or not is_finite(pitch) or not is_finite(zoom):
 		return
+	if _angles != null:
+		_angles.clear_history()
 	_followed_aircraft = null
 	_dive_enabled = not is_same(saved.get("surface_only"), true)
 	var follow_id: Variant = saved.get("followed_aircraft")
@@ -275,7 +281,7 @@ func restore_camera_view(saved: Dictionary) -> void:
 				follow_aircraft(a)
 				break
 	set_camera_mode(mode)
-	set_orbit(azimuth, pitch, zoom)
+	set_orbit(azimuth, pitch, zoom, is_same(saved.get("inspection_view"), true))
 	rig.restore_lenses(saved)
 	_focus = _pick_focus(simulation.unit_manager.get_faction_units(simulation.player_faction), true)
 	rig.restore_station(saved, _focus.get("key", ""))
@@ -418,6 +424,8 @@ func _unit_at(pos: Vector2) -> Unit:
 ## A new scenario: forget wakes, smoke, sinking hulls and the camera's memory of the last one.
 func reset_presentation() -> void:
 	cancel_drag()
+	if _angles != null:
+		_angles.clear_history()
 	_pause_frames.clear()
 	SoundFx.clear_observer()
 	_followed_aircraft = null
@@ -508,6 +516,8 @@ func _sync_visibility() -> void:
 		quality.clear_sample()
 		_apply_quality(live)
 	if not live:
+		if _angles != null:
+			_angles.hide()
 		cancel_drag()
 		SoundFx.clear_observer()
 	if _hud != null:
@@ -812,7 +822,7 @@ func _lift_controls(subject: Dictionary, shot: Dictionary, tether: bool) -> void
 
 func _update_camera(delta: float) -> void:
 	rig.viewport_aspect = size.x / maxf(size.y, 1.0)
-	var subject := _scene.focus_frame(_focus_key)
+	var subject := _scene.focus_frame(_focus_key, rig.inspection_view and rig.mode == CAM_TETHER)
 	if subject.is_empty() and not _focus.is_empty():
 		subject = _point_frame(_focus)
 	var tether := rig.mode == CAM_TETHER
@@ -827,6 +837,8 @@ func _update_camera(delta: float) -> void:
 	var shot := rig.frame_shot(delta, _origin_nm, subject, _frame_lookup)
 	_deck_controls(tether, shot)
 	_lift_controls(subject, shot, tether)
+	_angles.set_subject(subject.has("hull_outline"), subject.get("domain") == "land")
+	_angles.visible = tether and not shot.is_empty() and _deck.ship == null and _lift.flight == null and size.x >= 510.0
 	if _last_motion != _motion_label.text:
 		_last_motion = _motion_label.text
 		_fit_readouts()
@@ -842,17 +854,26 @@ func _update_camera(delta: float) -> void:
 	var cam := _scene.camera
 	cam.fov = shot["fov"]
 	if _scene.dive.key != "":
-		WorldScene.DiveObserver.frame(shot, subject, _origin_nm, rig.viewport_aspect)
+		WorldScene.DiveObserver.frame(shot, subject, _origin_nm, rig.viewport_aspect, rig.inspection_view)
 		_scene.dive.place(shot, _scene.weather_time, _scene._origin_offset(), subject)
 	var look: Vector3 = shot["look"]
 	var eye: Vector3 = shot["eye"]
 	if _scene.dive.key == "":
-		eye.y = maxf(eye.y, MIN_CAMERA_HEIGHT_M + _scene.swell_at(eye))
-		# Over open water a human eye on a small ship can be below
-		# the normal ten metre terrain buffer.
-		var terrain := _scene.ground_at(eye)
-		if _deck.ship == null or terrain > 0.0:
-			eye.y = maxf(eye.y, terrain + MIN_CAMERA_HEIGHT_M * 4.0)
+		var floor_y := _camera_floor(eye)
+		if subject.has("model_corners") and _deck.ship == null and eye.y < floor_y:
+			# Lifting the eye alone can crop the near end of a runway.
+			# Refit along the raised ray and keep any new terrain clearance.
+			for i in 3:
+				eye.y = floor_y
+				var direction := (eye - look).normalized()
+				var fit := rig.model_fit(subject, direction)
+				var distance := maxf(eye.distance_to(look), fit.w)
+				look = subject.position + Vector3(fit.x, fit.y, fit.z)
+				eye = look + direction * distance
+				floor_y = maxf(floor_y, _camera_floor(eye))
+				if eye.y >= floor_y - 0.01:
+					break
+		eye.y = maxf(eye.y, floor_y)
 	if eye.distance_squared_to(look) < 1.0:
 		look = eye + Vector3(0.0, 0.0, -1.0)
 	# The tether reaches 85 degrees. Only a nearly vertical sight line needs another up
@@ -864,6 +885,16 @@ func _update_camera(delta: float) -> void:
 		SoundFx.observe(_focus.get("unit"), eye - subject["position"], float(subject["length"]), _scene.dive.key != "", not tether)
 	else:
 		SoundFx.clear_observer()
+
+
+## Over open water a human eye on a small ship can be below the normal
+## ten metre terrain buffer.
+func _camera_floor(eye: Vector3) -> float:
+	var floor_y := MIN_CAMERA_HEIGHT_M + _scene.swell_at(eye)
+	var terrain := _scene.ground_at(eye)
+	if _deck.ship == null or terrain > 0.0:
+		floor_y = maxf(floor_y, terrain + MIN_CAMERA_HEIGHT_M * 4.0)
+	return floor_y
 
 
 ## The chart box the scenario's coastline polygons cover, as the chart floor reads it; empty
@@ -1087,6 +1118,10 @@ func _build_camera_controls() -> void:
 	for mode in WorldCamera.MODE_NAMES:
 		_camera_select.add_item(mode)
 	_camera_select.item_selected.connect(set_camera_mode)
+	_angles = ObserverAngles.new()
+	_angles.rig = rig
+	_angles.requested.connect(set_orbit)
+	row.add_child(_angles)
 	_dive_button = _view_button("Surface", "Switch between the waterline and the boat", func() -> void:
 		_dive_enabled = not _dive_enabled
 		rig.cut())
@@ -1150,7 +1185,7 @@ func _build_camera_controls() -> void:
 	add_child(watch)
 	watch.resized.connect(_fit_readouts)
 	resized.connect(_fit_readouts)
-	for button in [_camera_select, _swap_button, _full_button, _dive_button, _board_button, _lift_button, _posts] + watch.buttons.values():
+	for button in [_angles, _camera_select, _swap_button, _full_button, _dive_button, _board_button, _lift_button, _posts] + watch.buttons.values():
 		button.add_theme_stylebox_override("normal", _observer_style(Color("091d2ade")))
 		button.add_theme_stylebox_override("disabled", _observer_style(Color("091d2a90")))
 		button.add_theme_stylebox_override("hover", _observer_style(Color("154a5cf5")))

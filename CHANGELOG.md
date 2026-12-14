@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Observer angles, December 2026
+
+- Choose **Angle** in Tether to see the selected platform from port, starboard, ahead, astern or overhead. Underwater, **High view** looks down as far as the water depth allows. The blue marker on each icon shows the camera position. Choose **Full** if the pane is too narrow for the key.
+- **Previous angle** switches between the last two views, including zoom. **Reset camera** restores the default angle. A save keeps the active view. The previous angle clears when you load or start an engagement.
+
 ## Camera handling, December 2026
 
 - Tether, the bridge and the rescue camera take the last part of a turn from the mouse release, even on a busy frame. Escape and right-click cancel a turn without opening a menu or leaving full screen.

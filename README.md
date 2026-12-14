@@ -55,6 +55,8 @@ Select one of your submarines and choose **Full** in the 3D pane to watch the bo
 
 ![USS North Dakota running at 140 metres under shafts of sunlight in the full-screen 3D view, in North Cape: Ballistic Missile Defence](docs/2026-12-12-underwater-view.png)
 
+In **Tether**, open [**Angle**](docs/2026-12-14-camera-angles.png) for a side, bow, stern or overhead view. On a submerged boat, **High view** stops below the surface. Switch to another ship to see it from the same side. **Previous angle** restores your view and zoom while keeping the current selection. **Reset camera** restores the starting view.
+
 In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to **Deck** to stand near the aircraft or **Astern** to watch the wake. Drag to look around, use the wheel for magnification and middle-click to reset. During a drag, **Esc** or right-click restores the previous angle without leaving the view. **Orbit** takes you back to your previous view. If the pane is too narrow for the button, press **F10**. The full view adds a compass.
 
 ![On deck aboard USS George Washington](docs/2026-12-14-aboard.png)
@@ -138,7 +140,8 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Keys | What it does |
 |---|---|
 | Double-click a friendly hull | Select it on the chart |
-| Drag in Tether | Orbit the selected platform |
+| Drag in Tether | Orbit the selected platform. Escape or right-click cancels a turn |
+| Angle ▾ in Tether | Jump to a side, ahead, astern or overhead. Previous angle returns to your framing and zoom |
 | Wheel / middle-click | Zoom / reset the current camera |
 | Drag the divider below the command keys | Resize the panes. Double-click to reset |
 | G | Swap the chart and the 3D view |

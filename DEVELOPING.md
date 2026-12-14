@@ -151,6 +151,7 @@ godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observe
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --polar --output-dir=res://work/polar   # compare snowfall, drift ice and open water at one instant
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --splashes --output-dir=res://work/water   # check the spray, foam and return to clear water
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --portraits --output-dir=res://work/mission-portraits   # review before updating assets/ui/operations
+godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --angles   # check all five Angle menu views for every platform at two ratios
 godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --airframes   # project the full aircraft catalogue into both observer sizes
 godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --submerged   # check every boat in both observer sizes at three depths
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/air_mission_playtest.gd -- --output-dir=res://work/ci-air-1280   # also at 1920x1080
