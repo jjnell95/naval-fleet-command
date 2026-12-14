@@ -7,3 +7,11 @@ func test_exception_before_assertion() -> void:
 	var missing: Object = null
 	missing.call("example")
 	assert_true(true)
+
+
+func test_deferred_engine_error() -> void:
+	call_deferred("_fail_after_return")
+
+
+func _fail_after_return() -> void:
+	push_error("Deferred runner probe")
