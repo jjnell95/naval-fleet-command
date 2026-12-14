@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Mission charts, December 2026
+
+- Mission Editor now draws the same regional terrain as the briefing and command chart. A draft can show another part of the world without changing the game in progress.
+- Check cursor coordinates and distance on the ruler. Use **Fit** to go back to the mission extent. Opening a different mission resets the property panel to the top.
+- Battle Plans and the editor share the operations desk’s controls. Chart names have stronger outlines over land.
+
 ## Transport aircraft, December 2026
 
 - Sixteen transport and tanker models now have individual wheels, hubs and braces. The Galaxy has four main trucks and a four-wheel nose unit. The LC-130H carries wheels in its skis.

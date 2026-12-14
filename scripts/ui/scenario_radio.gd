@@ -71,6 +71,7 @@ func _ready() -> void:
 	actions.add_child(space)
 	_save = _button(actions, "ADD MESSAGE", _apply)
 	_save.theme_type_variation = "PrimaryButton"
+	preload("res://scripts/ui/operations_style.gd").primary(_save)
 	_button(actions, "CLOSE", hide)
 
 

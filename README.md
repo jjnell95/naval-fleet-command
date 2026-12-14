@@ -280,7 +280,9 @@ Arrival times assume ordered speed, so allow time for acceleration, turns and th
 
 ### Build a custom fleet
 
-Open the [Scenario Editor](docs/2026-09-29-workshop-editor.png) with **Ctrl+E**, then choose [**Fleet Builder**](docs/2026-12-14-fleet-builder.png). Choose **Set fleet size** for 14, 100, 300 or 1,000 hulls, then adjust either side. Both sides share **1,000 authored units**, including reinforcements. Each can have up to ten carriers within the surface total and up to 48 submarines. Embarked aircraft use the host’s hangar capacity. A thousand hulls can put several thousand units into play. At this size the clock may run below the requested speed, especially on a busy watch or in a browser.
+Open the [Scenario Editor](docs/2026-12-14-editor.png) with **Ctrl+E**, then choose [**Fleet Builder**](docs/2026-12-14-fleet-builder.png). Choose **Set fleet size** for 14, 100, 300 or 1,000 hulls, then adjust either side. Both sides share **1,000 authored units**, including reinforcements. Each can have up to ten carriers within the surface total and up to 48 submarines. Embarked aircraft use the host’s hangar capacity. A thousand hulls can put several thousand units into play. At this size the clock may run below the requested speed, especially on a busy watch or in a browser.
+
+The editor shows a mission’s own seafloor and land relief where regional data is available. Move the pointer to read its coordinates below the chart. With no geographic anchor you see distances from the chart origin in nautical miles. Right-drag to pan, use the wheel or **−** and **+** to zoom, and press **Fit** to restore the mission’s original framing. The box marks its opening extent. A dashed line shows a patrol route and **(P)** marks a protected unit.
 
 Select [**Choose Classes**](docs/2026-12-14-fleet-classes.png) on either side to reserve hulls. For example, set BLUE to eight submarines, search for **Ohio**, and enter **3**. The builder assigns three Ohio-class boats and fills the five remaining places automatically. **Fill** gives every unused place in that category to the selected class. Automatic picks can include classes you have already chosen.
 
