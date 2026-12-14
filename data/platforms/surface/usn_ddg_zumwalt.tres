@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1")
 id = "usn_ddg_zumwalt"
-display_name = "Zumwalt-class destroyer"
+display_name = "Zumwalt-class destroyer (unarmed exercise)"
 short_name = "Zumwalt"
 nation = "USA"
-category = "destroyer"
+category = "training ship"
 domain = "surface"
-role = "Surface transit and helicopter support"
+role = "Unarmed flight deck for helicopter training and deliveries"
 recognition_note = "The deck narrows above the waterline. A tall faceted house sits behind the inward-sloping bow."
 service_note = "This unarmed exercise representation can receive visiting helicopters."
 source_status = "PUBLIC class name. Original unarmed game representation. GAMEPLAY_ESTIMATE for scale, movement and deck capacity."

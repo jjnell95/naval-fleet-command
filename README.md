@@ -248,7 +248,7 @@ To build your own support fleet, search the modern palette for **San Antonio**, 
 
 Use **Build a Fleet / Edit Mission** to add **Ohio**, **Seawolf** and **Los Angeles** submarines for submerged transits and patrols. Switch the palette to 1990 for **Sturgeon** or the original period Los Angeles entry. Select a friendly submerged boat in **Tether** view to follow it underwater. **Surface** takes the observer back above the water. Ohio, Seawolf, Sturgeon and the modern Los Angeles share an unarmed game movement model.
 
-For a moving flight deck, try **Wasp** with its starting detachment of King Stallions and Ospreys. **Whidbey Island**, **Harpers Ferry**, **Independence** and **Zumwalt** have two open places each. **Freedom** has one. These six ships are unarmed in the game. Their visiting flight capacity is a gameplay estimate.
+For a moving flight deck, try **Wasp** with its starting detachment of King Stallions and Ospreys. **Whidbey Island**, **Harpers Ferry**, **Independence** and **Zumwalt** have two open places each. **Freedom** has one. These six ships are unarmed in the game. The Zumwalt entry appears under training ships for flight deck exercises. Their visiting flight capacity is a gameplay estimate.
 
 Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
 

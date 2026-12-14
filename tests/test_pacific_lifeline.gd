@@ -164,6 +164,10 @@ func test_mixed_surface_decks_keep_their_aircraft_after_editor_and_engagement_re
 		if u.spec.id in ids:
 			seen[u.spec.id] = u
 	assert_eq(seen.size(), ids.size())
+	var training: Unit = seen["usn_ddg_zumwalt"]
+	assert_eq(training.spec.category, "training ship")
+	assert_true(training.spec.display_name.begins_with("Zumwalt-class destroyer"))
+	assert_true(training.spec.display_name.contains("unarmed exercise"))
 	var wasp: Unit = seen[ids[0]]
 	assert_eq(wasp.embarked.size(), 4)
 	var dest: Unit = seen[ids[1]]
