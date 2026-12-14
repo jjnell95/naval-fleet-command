@@ -185,7 +185,7 @@ func test_every_shipped_mission_has_a_floor_and_its_boats_start_in_water() -> vo
 		Bathymetry.load_for(sc)
 		assert_true(not Bathymetry.is_empty(), "%s is charted" % f)
 		for ud in sc["units"]:
-			if not str(ud["platform"]).contains("_ss"):
+			if DataDB.platform(str(ud["platform"])).domain != "subsurface":
 				continue
 			var p := Vector2(ud["position_nm"][0], ud["position_nm"][1])
 			var floor_m := Bathymetry.depth_at(p)

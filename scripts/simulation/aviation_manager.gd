@@ -15,6 +15,7 @@ extends Node
 
 signal aircraft_launched(aircraft: Unit, parent: Unit)
 signal aircraft_recovered(aircraft: Unit, parent: Unit)
+signal cargo_delivered(aircraft: Unit, base: Unit, crates: int)
 signal recovery_requested(aircraft: Unit, destination: Unit)
 signal aircraft_lost(aircraft: Unit, reason: String)
 signal aircraft_bingo(aircraft: Unit)
@@ -172,6 +173,48 @@ func _launch_candidate(parent: Unit, which: String) -> Unit:
 		if which == "" or a.spec.id == which:
 			return a
 	return null
+
+
+## Reserve stores at acceptance, so the next order cannot spend them again.
+## A subsequent landing still uses the chosen role until Standard is ordered.
+func prepare_aircraft(base: Unit, order: Order, missions: AirMissionManager) -> bool:
+	var quote := SortieFit.preview(base, order.aircraft_id, order.aircraft_count, order.sortie_role, missions)
+	if quote.reason != "":
+		order.receipt = quote.reason
+		return false
+	base.aviation_stores = quote.stock
+	for i in quote.aircraft.size():
+		var a := quote.aircraft[i]
+		if a.sortie_original.is_empty():
+			a.sortie_original = a.sortie_loadout.duplicate()
+		a.sortie_role = order.sortie_role
+		a.sortie_loadout = quote.fits[i]
+		a.magazines = a.sortie_loadout.duplicate()
+		a.weapons.clear()
+		for id: String in a.sortie_loadout:
+			a.weapons.append(DataDB.weapon(id))
+		a.flight_state = Unit.FlightState.TURNAROUND
+		a.state_timer_s = quote.duration_s
+	order.receipt = "Rearming %d × %s for %s. %s" % [order.aircraft_count, quote.aircraft[0].spec.short_name, SortieFit.ROLES[order.sortie_role], quote.summary()]
+	return true
+
+
+## Book the parking spot with the departure. The occupied spot is visible
+## to another dispatch, diversion or return order in this same simulation tick.
+func dispatch_airlift(base: Unit, order: Order, missions: AirMissionManager) -> bool:
+	var dest := order.recovery_base
+	var quote := Airlift.preview(base, order.aircraft_id, dest, missions)
+	if quote.reason != "":
+		order.receipt = quote.reason
+		return false
+	var a := launch(base, quote.aircraft.callsign)
+	if a == null:
+		order.receipt = "Departure no longer available."
+		return false
+	a.airlift_target_id = dest.id
+	_set_recovery_base(a, dest)
+	order.receipt = "%s departing for %s with %s." % [a.callsign, dest.callsign, Airlift.manifest(a.airlift_cargo)]
+	return true
 
 
 ## Sends one requested airframe off the deck. Returns null with a reason on rejection.
@@ -386,6 +429,11 @@ func _step_launch(a: Unit, dt: float) -> void:
 		a.altitude_m = maxf(a.altitude_m, DEPARTURE_ALTITUDE_M)
 	a.tanker_offload_s = a.spec.tanker_offload_s
 	a.tanking_on = null
+	if a.airlift_target_id >= 0:
+		aircraft_launched.emit(a, a.home)
+		if a.recovery_base == null or not request_return(a, a.recovery_base):
+			request_return(a)
+		return
 	# Launched with no task: it holds ahead of its ship where the commander can see it, rather than
 	# flying the ship's heading until it reaches bingo. A mission or an order replaces this at once.
 	if a.waypoints.is_empty() and not a.has_station() and a.investigation_track == null and a.attack_track == null and a.home != null:
@@ -423,10 +471,14 @@ func return_fuel_required(a: Unit, base: Unit) -> float:
 	var minimum := a.spec.endurance_s * BINGO_FRACTION
 	if base == null:
 		return minimum
-	var cruise_nm_s := Geo.knots_to_nm_per_s(maxf(a.spec.flight_speed("transit"), 1.0))
-	var travel_s := a.position.distance_to(base.position) / cruise_nm_s
-	var approach_s := maxf(approach_time(a.spec, base), a.altitude_m / maxf(a.spec.altitude_rate_m_s, 1.0))
-	return maxf(minimum, travel_s * a.spec.fuel_burn_rate(a.spec.flight_speed("transit")) + approach_s * a.spec.fuel_burn_rate(a.spec.flight_speed("transit") * 0.5) + a.spec.endurance_s * LANDING_RESERVE_FRACTION)
+	return maxf(minimum, transit_fuel_required(a.spec, a.position, a.altitude_m, base))
+
+
+static func transit_fuel_required(spec: PlatformSpec, origin: Vector2, altitude_m: float, base: Unit) -> float:
+	var speed := spec.flight_speed("transit")
+	var travel_s := origin.distance_to(base.position) / Geo.knots_to_nm_per_s(maxf(speed, 1.0))
+	var approach_s := maxf(approach_time(spec, base), altitude_m / maxf(spec.altitude_rate_m_s, 1.0))
+	return travel_s * spec.fuel_burn_rate(speed) + approach_s * spec.fuel_burn_rate(speed * 0.5) + spec.endurance_s * LANDING_RESERVE_FRACTION
 
 
 func _step_airborne(a: Unit, dt: float) -> void:
@@ -602,6 +654,13 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.altitude_m = move_toward(a.altitude_m, a.ordered_altitude_m, maxf(a.spec.altitude_rate_m_s, 1.0) * dt)
 	if not at_touchdown or a.altitude_m > 0.0:
 		return
+	var delivered := 0
+	if a.airlift_target_id == base.id and a.airlift_target_id >= 0 and a.home != base and a.airlift_cargo > 0:
+		delivered = a.airlift_cargo
+		base.cargo_received += delivered
+		base.service_crates += delivered
+		a.airlift_cargo = 0
+	a.airlift_target_id = -1
 	if a.home != null and a.home != base:
 		a.home.embarked.erase(a)
 	a.home = base
@@ -613,6 +672,9 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	a.heading_deg = base.heading_deg
 	a.flight_state = Unit.FlightState.TURNAROUND
 	a.state_timer_s = turnaround_for(a, base)
+	if base.service_crates > 0 and a.spec.airlift_capacity == 0:
+		a.state_timer_s *= Airlift.SERVICE_FACTOR
+		base.service_crates -= 1
 	a.returning = false
 	a.tanking_on = null
 	a.clear_station()  # the sortie is over; any relief is the air mission's to send
@@ -626,6 +688,8 @@ func _step_recovery(a: Unit, dt: float) -> void:
 	var facility := base.spec.flight_facility()
 	a.completed_sorties_by_facility[facility] = int(a.completed_sorties_by_facility.get(facility, 0)) + 1
 	aircraft_recovered.emit(a, base)
+	if delivered > 0:
+		cargo_delivered.emit(a, base, delivered)
 
 
 ## Deck time for this airframe aboard this base. The deck's figure is for its own air wing; a
@@ -650,7 +714,7 @@ func _step_turnaround(a: Unit, dt: float) -> void:
 	a.state_timer_s = 0.0
 	a.fuel_s = a.spec.endurance_s
 	a.tanker_offload_s = a.spec.tanker_offload_s
-	# Keep the authored mission fit. A diversion cannot conjure weapons its alternate lacks.
+	# Keep the selected mission fit. A diversion cannot conjure weapons its alternate lacks.
 	var fit: Dictionary = a.sortie_loadout
 	if a.home != null:
 		for wid: String in fit:

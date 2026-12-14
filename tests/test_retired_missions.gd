@@ -401,3 +401,29 @@ func test_restart_after_loading_a_save_uses_the_embedded_mission_if_the_file_is_
 	assert_true(not FileAccess.file_exists(RETIRED_PATH))
 	main.free()
 	_end()
+
+
+func test_bad_briefing_or_nested_condition_is_refused_before_leaving_the_desk() -> void:
+	_begin()
+	for field in ["forces", "description", "commander_intent", "theatre"]:
+		var malformed := _retired_mission()
+		malformed[field] = {}
+		assert_true(ScenarioLoader.refusal(malformed).contains(field), field + " must be text before the game starts")
+		assert_true(ScenarioWorkshop.structural_problem(malformed).contains(field))
+	var invalid := _retired_mission()
+	invalid.objectives.victory = [{"id": "nested", "type": "all", "of": [{"type": "survive"}]}]
+	assert_true(ScenarioLoader.refusal(invalid).contains("survive"))
+	assert_true(ScenarioWorkshop.structural_problem(invalid).contains("survive"))
+	invalid.objectives.victory[0].of = [{"type": "time_elapsed", "seconds": 50}]
+	assert_eq(ScenarioLoader.refusal(invalid), "")
+	invalid.objectives.victory[0].of[0]["center_nm"] = [5]
+	assert_true(not ScenarioLoader.refusal(invalid).is_empty(), "malformed position in a nested task")
+	var main: Main = preload("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	var before := main.simulation.unit_manager.units.duplicate()
+	for broken in [invalid, {"forces": {}}, {"operation_plan": [{}]}, {"first_orders": 7}]:
+		assert_true(not main.start_scenario(_write("bad_brief.json", broken)))
+		assert_true(not main.start_scenario("", broken))
+		assert_eq(main.simulation.unit_manager.units, before)
+	main.free()
+	_end()

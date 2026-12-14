@@ -10,7 +10,7 @@ extends RefCounted
 ## whether a ship has been hit or is radiating, and any or all of several. The referee evaluates
 ## them at truth; what an event then does with the answer is what has to respect the fog.
 
-enum Kind { FORCE_DESTROYED, UNIT_LOST, ALL_UNITS_LOST, REACH_AREA, TIME_ELAPSED, UNKNOWN, AIRCRAFT_RECOVERED, HOLD_AREA, TRACK_HELD, AIRCRAFT_READY, UNIT_DAMAGED, EMITTING, ANY, ALL, TRAINING_TASK }
+enum Kind { FORCE_DESTROYED, UNIT_LOST, ALL_UNITS_LOST, REACH_AREA, TIME_ELAPSED, UNKNOWN, AIRCRAFT_RECOVERED, HOLD_AREA, TRACK_HELD, AIRCRAFT_READY, UNIT_DAMAGED, EMITTING, ANY, ALL, TRAINING_TASK, SUPPLIES_DELIVERED }
 
 const KIND_NAMES := {
 	"force_destroyed": Kind.FORCE_DESTROYED,
@@ -27,6 +27,7 @@ const KIND_NAMES := {
 	"any": Kind.ANY,
 	"all": Kind.ALL,
 	"training_task": Kind.TRAINING_TASK,
+	"supplies_delivered": Kind.SUPPLIES_DELIVERED,
 }
 ## How well a side's plot must know a contact for TRACK_HELD: Track.Classification by name.
 const CLASSIFICATION_NAMES := {"UNKNOWN": 0, "SURFACE": 1, "CLASS_KNOWN": 2, "IDENTIFIED": 3}
@@ -136,15 +137,40 @@ static func from_dict(d: Dictionary) -> MissionObjective:
 static func problem(d: Variant) -> String:
 	if typeof(d) != TYPE_DICTIONARY:
 		return "a condition must be an object"
+	for key: String in ["id", "type", "text", "faction", "facility", "caused_by"]:
+		if d.has(key) and not d[key] is String:
+			return "Objective %s must be text" % key
+	for key: String in ["phase_only", "optional", "include_reports", "allow_stale"]:
+		if d.has(key) and not d[key] is bool:
+			return "Objective %s must be true or false" % key
+	for key: String in ["callsigns", "after"]:
+		if not d.get(key, []) is Array:
+			return "Objective %s must be an array" % key
+		for label in d.get(key, []):
+			if not label is String:
+				return "Objective %s entries must be text" % key
+	for key: String in ["seconds", "radius_nm", "count", "max_alive", "health_below"]:
+		if d.has(key) and (not _number(d[key]) or float(d[key]) < 0.0):
+			return "Objective %s needs a non-negative finite number" % key
+	if d.has("center_nm"):
+		var center: Variant = d.center_nm
+		if not center is Array or center.size() != 2 or not _number(center[0]) or not _number(center[1]):
+			return "An objective center needs two finite numbers"
 	var kind: Kind = KIND_NAMES.get(str(d.get("type", "")), Kind.UNKNOWN)
 	if kind == Kind.UNKNOWN:
 		return "unknown condition type '%s'" % d.get("type", "")
 	var station_error := station_problem(d)
 	if station_error != "":
 		return station_error
+	if kind == Kind.SUPPLIES_DELIVERED:
+		var crates := float(d.get("count", 1))
+		if crates < 1 or floorf(crates) != crates:
+			return "Deliveries need a positive whole number of crates"
+		if d.get("callsigns", []).is_empty() and str(d.get("faction", "")).is_empty():
+			return "Deliveries need a receiving base or faction"
 	if kind == Kind.TRAINING_TASK and str(d.get("practice", "")) not in TRAINING_TASKS:
 		return "unknown training task '%s'" % d.get("practice", "")
-	if kind in [Kind.ANY, Kind.ALL]:
+	if kind in [Kind.ANY, Kind.ALL] or d.has("of"):
 		if typeof(d.get("of", [])) != TYPE_ARRAY or (d.get("of", []) as Array).is_empty():
 			return "'%s' needs a list of conditions under 'of'" % d["type"]
 		for child in d["of"]:
@@ -158,6 +184,10 @@ static func problem(d: Variant) -> String:
 	if kind == Kind.TRACK_HELD and str(d.get("faction", "")) == "":
 		return "'track_held' needs the faction whose plot is asked"
 	return ""
+
+
+static func _number(value: Variant) -> bool:
+	return typeof(value) in [TYPE_INT, TYPE_FLOAT] and is_finite(float(value))
 
 
 ## Shared by the workshop, event conditions and revisions to existing tasks.
@@ -266,6 +296,8 @@ func _test(um: UnitManager, now: float, tm: TrackManager = null) -> bool:
 			return now >= deadline()
 		Kind.HOLD_AREA:
 			return _hold_area(um, now)
+		Kind.SUPPLIES_DELIVERED:
+			return _supplies_count(um) >= maxi(count, 1)
 		Kind.AIRCRAFT_RECOVERED:
 			return _recovered_count(um) >= maxi(count, 1)
 		Kind.TRACK_HELD:
@@ -421,6 +453,8 @@ func progress(um: UnitManager, now: float) -> String:
 			if not is_finite(deadline()):
 				return "awaiting hostile surface contact"
 			return "%s left" % Geo.format_duration(maxf(deadline() - now, 0.0)).trim_prefix("D+0 ")
+		Kind.SUPPLIES_DELIVERED:
+			return "%d / %d crates delivered" % [_supplies_count(um), maxi(count, 1)]
 		Kind.AIRCRAFT_RECOVERED:
 			return "%d / %d aircraft recovered" % [_recovered_count(um), maxi(count, 1)]
 		Kind.HOLD_AREA:
@@ -440,15 +474,32 @@ func progress(um: UnitManager, now: float) -> String:
 	return ""
 
 
-## The prerequisites of this task are now met: a recovery task counts only landings from here on.
+## A gated recovery or delivery task counts only landings after its prerequisites.
 ## The manager calls it on the tick `unlocked` goes from false to true.
 func note_unlocked(um: UnitManager) -> void:
 	recovery_baseline = {}
+	if kind == Kind.SUPPLIES_DELIVERED:
+		for base in um.units:
+			if base.cargo_received > 0:
+				recovery_baseline[base.callsign] = base.cargo_received
+		return
 	if kind != Kind.AIRCRAFT_RECOVERED:
 		return
 	for a: Unit in um.units:
 		if _recovery_candidate(a):
 			recovery_baseline[a.callsign] = _landings(a)
+
+
+## Deliveries are historical, even if supplies have since been used or the
+## receiving deck was lost. Count each base once, including in a named group.
+func _supplies_count(um: UnitManager) -> int:
+	var crates := 0
+	for base in um.units:
+		if base.cargo_received <= 0:
+			continue
+		if (callsigns.is_empty() and base.faction == faction) or callsigns.has(base.callsign):
+			crates += maxi(0, base.cargo_received - int(recovery_baseline.get(base.callsign, 0)))
+	return crates
 
 
 func _recovered_count(um: UnitManager) -> int:

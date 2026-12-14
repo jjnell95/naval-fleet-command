@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
 
 // A navigation light: a point of coloured light that keeps its size on screen however far away it
 // is, as a lamp does at night. Ships show a white masthead light, red to port, green to starboard
@@ -9,6 +9,8 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
 // lights alone say which way she is heading: red and green together only from ahead.
 
 global uniform float world_daylight;
+global uniform float world_haze_density;
+global uniform float world_swell_time;
 
 uniform vec4 color : source_color = vec4(1.0);
 uniform float flash_period = 0.0;  // seconds; 0 burns steadily
@@ -35,6 +37,9 @@ void vertex() {
 	// Face the camera, drop the parent's scale, and grow with distance so the size is an angle.
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	float distance_m = max(-MODELVIEW_MATRIX[3].z, 1.0);
+	// Fog added to a black pixel in an additive pass would show the whole
+	// billboard as a bright rectangle. Dim just the lamp on the way to the eye.
+	v_seen *= exp(-distance_m * world_haze_density * 1.8);
 	MODELVIEW_MATRIX[0] *= distance_m;
 	MODELVIEW_MATRIX[1] *= distance_m;
 	MODELVIEW_MATRIX[2] *= distance_m;
@@ -44,11 +49,12 @@ void vertex() {
 void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
 	float r2 = dot(c, c);
-	float glow = exp(-r2 * 9.0) + 0.3 * exp(-r2 * 2.5);
+	float glow = exp(-r2 * 58.0) + 0.28 * exp(-r2 * 8.0);
+	glow *= 1.0 - smoothstep(0.55, 1.0, r2);
 	float night = 1.0 - smoothstep(0.28, 0.55, world_daylight);
 	float on = 1.0;
 	if (flash_period > 0.0) {
-		on = step(0.82, fract(TIME / flash_period + phase));
+		on = step(0.82, fract(world_swell_time / flash_period + phase));
 	}
 	ALBEDO = color.rgb * glow * night * on * v_seen * 2.2;
 }
