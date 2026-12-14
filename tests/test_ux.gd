@@ -390,6 +390,7 @@ func _right_click(map: TacticalMap, at: Vector2, shift := false, ctrl := false, 
 	map._gui_input(press)
 	if drag_to != Vector2.INF:
 		var motion := InputEventMouseMotion.new()
+		motion.button_mask = MOUSE_BUTTON_MASK_RIGHT
 		motion.position = drag_to
 		motion.relative = drag_to - at
 		map._gui_input(motion)

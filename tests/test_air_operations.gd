@@ -159,6 +159,7 @@ func test_chart_station_drag_previews_then_requests_one_edit_and_escape_cancels(
 	map._drag_mission = m
 	map._begin_drag(TacticalMap.DragMode.STATION, press)
 	var motion := InputEventMouseMotion.new()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
 	motion.position = at + Vector2(30, 20)
 	map._handle_mouse_motion(motion)
 	assert_eq(m.station, Vector2.ZERO, "dragging previews without mutating the accepted mission")
@@ -209,6 +210,7 @@ func test_station_drag_drops_on_focus_loss_and_handles_yield_to_contacts() -> vo
 	map._drag_mission = m
 	map._begin_drag(TacticalMap.DragMode.STATION, press)
 	var motion := InputEventMouseMotion.new()
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
 	motion.position = at + Vector2(30, 20)
 	map._handle_mouse_motion(motion)
 	map.notification(Control.NOTIFICATION_WM_WINDOW_FOCUS_OUT)

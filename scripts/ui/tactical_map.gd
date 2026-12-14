@@ -53,6 +53,11 @@ signal mission_radius_change_requested(mission: AirMission, radius_nm: float)
 signal escort_station_move_requested(unit: Unit, world_pos: Vector2)
 
 enum DragMode { NONE, PAN, BOX, STATION, RADIUS, ESCORT, WAYPOINT, ZOOM, RULER }
+const DRAG_MASK := {
+	MOUSE_BUTTON_LEFT: MOUSE_BUTTON_MASK_LEFT,
+	MOUSE_BUTTON_MIDDLE: MOUSE_BUTTON_MASK_MIDDLE,
+	MOUSE_BUTTON_RIGHT: MOUSE_BUTTON_MASK_RIGHT,
+}
 enum InteractionMode { SELECT, MOVE, PATROL, PICK, RULER }
 ## NTDS frames, or the platforms' plan views at three sizes (JFC's graphic symbols).
 enum SymbolMode { NTDS, SMALL, MEDIUM, LARGE }
@@ -1201,6 +1206,12 @@ func _weapon_at(screen_pos: Vector2, inbound_only := false) -> Weapon:
 
 func _handle_mouse_button(e: InputEventMouseButton) -> void:
 	_mouse = e.position
+	# A cancelled release belongs to the window system. It must never
+	# place a waypoint, finish a selection or issue a right-click order.
+	if e.canceled:
+		if _drag_button == e.button_index:
+			cancel_drag()
+		return
 	if not e.pressed and _drag_button == e.button_index and e.position.distance_to(_drag_start) > DRAG_THRESHOLD_PX:
 		# The OS can coalesce away the last motion event. Never turn a drag into an order.
 		_drag_moved = true
@@ -1480,6 +1491,10 @@ func request_waypoint_delete(unit: Unit, index: int) -> void:
 
 func _handle_mouse_motion(e: InputEventMouseMotion) -> void:
 	_mouse = e.position
+	# Some platforms omit the release altogether outside the window.
+	# Recover when the pointer returns, even with a different button held.
+	if _drag_mode != DragMode.NONE and (e.button_mask & DRAG_MASK[_drag_button]) == 0:
+		cancel_drag()
 	if _drag_mode == DragMode.NONE:
 		mouse_default_cursor_shape = hover_cursor_shape(e.position)
 		return

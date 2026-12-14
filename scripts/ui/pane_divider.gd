@@ -64,6 +64,9 @@ func _gui_input(event: InputEvent) -> void:
 		if event.button_index != MOUSE_BUTTON_LEFT:
 			return
 		accept_event()
+		if event.canceled:
+			cancel_drag()
+			return
 		var y: float = (get_global_transform_with_canvas() * event.position).y
 		if event.pressed:
 			if event.double_click:

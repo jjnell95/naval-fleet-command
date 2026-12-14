@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Interrupted chart gestures, December 2026
+
+- When the system cancels a right-click, the selected ship keeps its course. A cancelled selection, zoom or divider drag also leaves the desk as it was.
+- If the pointer returns without the button that started a drag, both charts cancel the drag and restore the starting view. A late button release cannot apply the abandoned edit.
+
 ## Observer angles, December 2026
 
 - Choose **Angle** in Tether to see the selected platform from port, starboard, ahead, astern or overhead. Underwater, **High view** looks down as far as the water depth allows. The blue marker on each icon shows the camera position. Choose **Full** if the pane is too narrow for the key.
