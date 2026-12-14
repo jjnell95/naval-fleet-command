@@ -238,6 +238,7 @@ func _ready() -> void:
 	belt.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	center.add_child(belt)
 	_loadout = HBoxContainer.new()
+	_loadout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_loadout.add_theme_constant_override("separation", 8)
 	belt.add_child(_loadout)
 	var dossier := PanelContainer.new()
@@ -400,7 +401,7 @@ func _filter(query: String, candidates: Array = [], select_first := true) -> voi
 		var search_text: String = p.display_name + " " + name_text
 		if not _weapons:
 			var era := "1990" if p.id.begins_with(DataDB.COLD_WAR_PREFIX) else "2027"
-			search_text += " " + " ".join([p.nation, p.role, p.category, era])
+			search_text += " " + " ".join([p.nation, p.role, p.category, era]) + SupportFlightStrip.keywords(p)
 			if DataDB.platforms_by_short_name(p.short_name).size() > 1:
 				var qualifier: String = era if DataDB.platforms_by_short_name(p.short_name, p.id).size() == 1 else p.nation
 				name_text += " · " + qualifier
@@ -539,7 +540,8 @@ func _select(index: int) -> void:
 		lines.append("[color=%s]IN-GAME BASING[/color]   %s" % [UITheme.HEX_INK_DIM, ", ".join(basing_options(p))])
 	if p.vls_cells > 0:
 		lines.append("[color=%s]VLS CELLS[/color]   %d / %d allocated" % [UITheme.HEX_INK_DIM, p.occupied_vls_cells(), p.vls_cells])
-	lines.append("\n" + UITheme.section_bb("Sensor fit", true))
+	if not p.sensor_ids.is_empty():
+		lines.append("\n" + UITheme.section_bb("Sensor fit", true))
 	for sid in p.sensor_ids:
 		var sensor := DataDB.sensor(sid)
 		if sensor != null:
@@ -553,6 +555,11 @@ func _select(index: int) -> void:
 			_loadout_card(w, int(p.weapon_loadout[wid]))
 	if p.weapon_loadout.is_empty():
 		_loadout_title.text = "UNARMED PLATFORM"
+		if not SupportFlightStrip.keywords(p).is_empty():
+			var strip := SupportFlightStrip.new()
+			strip.describe(p)
+			_loadout.add_child(strip)
+			_loadout_title.text = "UNARMED   /   F3 FLIGHTS   /   GAME CAPACITY"
 
 static func _row_bb(row: Array) -> String:
 	return "[color=%s]%s[/color]   %s" % [UITheme.HEX_INK_DIM, str(row[0]).to_upper(), str(row[1])]

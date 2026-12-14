@@ -132,6 +132,16 @@
   "domain": "air",
   "recognition_revision": "2026-12-14"
  },
+ "cw90_c9a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "cw90_c9b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "cw90_ch46d": {
   "kind": "platform",
   "domain": "air",
@@ -2113,6 +2123,11 @@
   "domain": "air",
   "recognition_revision": "2026-12-13"
  },
+ "usaf_c37a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
  "usaf_c5m": {
   "kind": "platform",
   "domain": "air",
@@ -2690,6 +2705,11 @@
   "recognition_revision": "2026-12-13"
  },
  "usn_aew_e2d": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
+ },
+ "usn_c37b": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-12-14"

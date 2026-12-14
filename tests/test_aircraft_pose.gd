@@ -125,6 +125,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther",
 			"usn_cmv22b", "usmc_mv22b", "usaf_cv22b", "usaf_hc130j", "uscg_hc144b",
 			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "cw90_hh65a", "usmc_kc130j",
+			"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b",
 			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j",
 			"usaf_c5m", "usaf_c17a", "usaf_kc46a", "usaf_kc135r", "usaf_c130j30",
 			"uscg_hc130j", "usn_c40a", "usn_transport_c2a"]:

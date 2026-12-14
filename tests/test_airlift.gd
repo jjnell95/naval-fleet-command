@@ -334,6 +334,7 @@ func test_support_aircraft_carry_one_manifest_across_a_save_and_delivery() -> vo
 		["uscg_mh65e", "uscg_wmsl_legend", 1], ["usaf_hh60w", "usns_tao_kaiser", 1],
 		["uscg_mh60t", "usns_aoe_supply", 1],
 		["uscg_c27j", "shore_air_station", 2], ["usaf_lc130h", "shore_air_station", 3],
+		["cw90_c9b", "cw90_airfield", 2],
 		["cw90_c130h", "cw90_airfield", 3], ["cw90_c141b", "cw90_airfield", 4],
 		["cw90_ch46d", "cw90_nimitz", 2], ["cw90_hh3f", "cw90_airfield", 1],
 		["cw90_hh65a", "cw90_polar", 1], ["uscg_mh65e", "uscg_wagb_storis", 1],
@@ -394,8 +395,8 @@ func test_minimum_deck_size_applies_in_the_workshop_and_to_the_receiving_ship() 
 
 func test_relief_wings_round_trip_through_the_editor_and_launch_the_period_tanker() -> void:
 	for period in [false, true]:
-		var period_ids := ["cw90_c141b", "cw90_c130h", "cw90_kc10a", "cw90_hh3f", "cw90_ch46d"]
-		var modern_ids := ["uscg_c27j", "usaf_lc130h"]
+		var period_ids := ["cw90_c9a", "cw90_c9b", "cw90_c141b", "cw90_c130h", "cw90_kc10a", "cw90_hh3f", "cw90_ch46d"]
+		var modern_ids := ["uscg_c27j", "usaf_lc130h", "usaf_c37a", "usn_c37b"]
 		var ids := period_ids if period else modern_ids
 		var doc := _doc()
 		if period:

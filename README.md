@@ -198,14 +198,16 @@ Each transport starts with a fixed load.
 | 6 | C-5M |
 | 4 | C-17A, C-141B |
 | 3 | C-130H, LC-130H, C-130J-30, KC-130J, HC-130J, CH-53K, MH-53E |
-| 2 | C-27J, CH-46D, C-40A, CMV-22B, CV-22B, MV-22B |
+| 2 | C-9B, C-27J, CH-46D, C-40A, CMV-22B, CV-22B, MV-22B |
 | 1 | C-2A, HC-144B, HH-3F, HH-60W, HH-65A, MH-60T, MH-65E |
 
 These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
 
+To find an aircraft, press **F7** and search for `evacuate 1990`, `evacuate 2027`, `crates` or `sea rescue`. The flight options below the model show each unarmed transport’s capacity in the game.
+
 For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.
 
-Each flight moves one group. The game uses groups of up to 40 on the C-5M, 32 on the C-17A, 22 on the C-141B, 20 on the C-40A, 18 on the C-130H or C-130J-30, and 12 on the C-27J or LC-130H. **Shift+F → Rescue** finds fields with people waiting and flights carrying them.
+Each flight moves one group. The game uses groups of up to 40 on the C-5M, 32 on the C-17A, 22 on the C-141B, 20 on the C-9B or C-40A, 18 on the C-9A, C-130H or C-130J-30, 12 on the C-27J or LC-130H, and 6 on the C-37A or C-37B. **Shift+F → Rescue** finds fields with people waiting and flights carrying them.
 
 On [**Rescue**](docs/2026-12-14-rescue.png), select the ship that needs help. The board shows how many people still need a flight, how many have one on the way and how many have landed. Review the aircraft and round-trip estimate, then choose **Rescue** to send it. The aircraft follows the moving ship, waits clear if another pickup is in progress, then brings the group home. Check **Flight History** for the pickup and the safe landing.
 
@@ -324,6 +326,8 @@ To build a rescue, select a friendly surface ship and set **Awaiting rescue**. A
 
 The [**Legend** cutter](docs/2026-12-14-cutter.png) starts with an MH-65E and room for a second small helicopter. **Henry J. Kaiser** has one open spot and **Supply** has two. Use **On deck** on each to see arrivals.
 
+For 1990 evacuation flights, use the Air Force **C-9A Nightingale** or the Navy **C-9B Skytrain II**. The Skytrain can also deliver cargo. In a modern mission the Air Force **C-37A Gulfstream V** and Navy **C-37B Gulfstream 550** can shuttle small groups. All four need a runway.
+
 In the **1990** palette, add a shore air station and select **Add aircraft** for the C-130H Hercules, C-141B Starlifter or KC-10A Extender. The first two carry cargo. The KC-10A serves as a tanker. The CH-46D Sea Knight and HH-3F Pelican can deliver cargo or pick up survivors. Both helicopters can also operate from a deck with at least four places.
 
 For a Coast Guard exercise, place **Polar Star** with an MH-65E or **Healy** with an MH-60T. **Storis** starts with its single forward pad free for a visitor. In the 1990 palette the **Polar** class offers **Polar Star** and **Polar Sea** with an HH-65A. Open **Air Operations** with **F3** to send a helicopter carrying supplies or to collect people from a ship that needs help. These are unarmed support ships. For a polar view open **Weather & Time**. Try **Drift ice** at 80% and **Snowfall** at 40%. Both controls start at zero. They affect the 3D picture only. Set visibility separately. Ships still handle as they would in open water.
@@ -332,7 +336,7 @@ The ski-equipped Air National Guard LC-130H Hercules and Coast Guard C-27J Spart
 
 In the modern editor, pair **R/V Atlantis** with **HOV Alvin**. The 1990 equivalents are the **Pigeon** rescue tender and **Mystic**. Place both units in the water and plot their routes separately. Set a depth for the submersible, then use **Full** and **Tether** to follow it underwater. The work lights follow the model when it turns. On the tender, choose **On deck → Astern** to see the A-frame or the open well between the hulls.
 
-The catalogues hold 197 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The catalogues hold 201 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.
