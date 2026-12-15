@@ -452,6 +452,7 @@ func test_regional_click_recentres_drag_pans_and_wheel_zooms_the_chart() -> void
 	click.pressed = true
 	regional._gui_input(click)
 	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
 	drag.relative = Vector2(14.4, 0.0)
 	drag.position = click.position + drag.relative
 	regional._gui_input(drag)
@@ -490,6 +491,7 @@ func test_regional_dot_click_centres_report_without_changing_hook_and_drag_does_
 	assert_true(regional.view_rect().has_point(press.position))
 	regional._gui_input(press)
 	var move := InputEventMouseMotion.new()
+	move.button_mask = MOUSE_BUTTON_MASK_LEFT
 	move.relative = Vector2(1, 0)
 	move.position = press.position + move.relative
 	regional._gui_input(move)

@@ -402,7 +402,10 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		_pointer = event.position
 		if drag_pending():
-			_pan_to(event.position)
+			if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				_pan_to(event.position)
+			else:
+				cancel_drag()
 			accept_event()
 
 
