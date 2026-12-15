@@ -113,6 +113,29 @@ func test_classic_ctrl_click_over_a_board_cannot_zoom_the_chart_behind_it() -> v
 	_close(main)
 
 
+func test_chart_pan_commits_the_exact_preview() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var view := m.chart_view()
+	var start := Vector2(1131, 219)
+	var mid := start + Vector2(70, 30)
+	var end := start + Vector2(140, 60)
+	_button(main, start, MOUSE_BUTTON_RIGHT, true)
+	_drag(main, start, mid, MOUSE_BUTTON_MASK_RIGHT)
+	_drag(main, mid, end, MOUSE_BUTTON_MASK_RIGHT)
+	var preview := m.chart_view()
+	assert_true(preview != view, "pan moved the chart")
+	_button(main, end, MOUSE_BUTTON_RIGHT, false)
+	assert_eq(m.chart_view(), preview, "releasing where the last motion stopped must keep the exact view")
+
+	m.restore_chart_view(view)
+	_button(main, start, MOUSE_BUTTON_RIGHT, true)
+	_button(main, end, MOUSE_BUTTON_RIGHT, false)
+	assert_eq(m.chart_view(), preview, "the same end points give the same view when frames are skipped")
+	_close(main)
+
+
 func test_a_coalesced_drag_pans_to_the_release_and_cannot_issue_a_course_change() -> void:
 	var main := _open("northern_passage.json")
 	_window(main)
@@ -313,4 +336,112 @@ func test_alt_drag_and_alt_click_do_not_disturb_chart_work() -> void:
 	assert_true(m.ruler.waiting_for_end())
 	assert_eq(m.selected, original)
 	assert_true(seen.is_empty(), "panning and measuring do not open a picker")
+	_close(main)
+
+
+func _cancelled_release(main: Main, point: Vector2, button: MouseButton) -> void:
+	var release := InputEventMouseButton.new()
+	release.position = point
+	release.global_position = point
+	release.button_index = button
+	release.canceled = true
+	main.get_viewport().push_input(release)
+
+
+func test_system_cancel_cannot_order_a_move_change_a_selection_or_commit_a_zoom() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var ship := _own(main, "Truxtun")
+	m.select_units([ship])
+	var start := Vector2(1001, 220)
+	var end := start + Vector2(88, 65)
+	var moves := []
+	m.move_order_requested.connect(func(p: Vector2, _append: bool) -> void: moves.append(p))
+	var before := m.chart_view()
+	var route := ship.waypoints.duplicate()
+	_button(main, start, MOUSE_BUTTON_RIGHT, true)
+	assert_eq(m._drag_mode, TacticalMap.DragMode.PAN)
+	_cancelled_release(main, start, MOUSE_BUTTON_RIGHT)
+	assert_true(moves.is_empty(), "the OS cancelled the click")
+	assert_eq(ship.waypoints, route)
+	assert_eq(m._drag_mode, TacticalMap.DragMode.NONE)
+	_button(main, start, MOUSE_BUTTON_LEFT, true)
+	_cancelled_release(main, start, MOUSE_BUTTON_LEFT)
+	assert_eq(m.selected, [ship], "a cancelled click keeps the selection")
+	_button(main, start, MOUSE_BUTTON_LEFT, true, true)
+	_drag(main, start, end, MOUSE_BUTTON_MASK_LEFT, true)
+	_cancelled_release(main, end, MOUSE_BUTTON_LEFT)
+	assert_eq(m.chart_view(), before, "a cancelled zoom keeps the frame")
+	assert_eq(m._drag_mode, TacticalMap.DragMode.NONE)
+	_close(main)
+
+
+func test_pan_rolls_back_when_the_mouse_returns_without_the_original_button() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	m.select_units([_own(main, "Truxtun")])
+	var start := Vector2(910, 230)
+	var end := start + Vector2(71, 45)
+	var before := m.chart_view()
+	m.set_follow_selection(true)
+	var masks := {
+		MOUSE_BUTTON_RIGHT: MOUSE_BUTTON_MASK_RIGHT,
+		MOUSE_BUTTON_MIDDLE: MOUSE_BUTTON_MASK_MIDDLE,
+		MOUSE_BUTTON_LEFT: MOUSE_BUTTON_MASK_LEFT,
+	}
+	for button: MouseButton in masks:
+		_button(main, start, button, true, false, false, button == MOUSE_BUTTON_LEFT)
+		_drag(main, start, end, masks[button])
+		assert_true(m.chart_view() != before and not m.follow_selection)
+		_drag(main, end, end + Vector2(15, 8), MOUSE_BUTTON_MASK_RIGHT if button == MOUSE_BUTTON_LEFT else MOUSE_BUTTON_MASK_LEFT)
+		assert_eq(m._drag_mode, TacticalMap.DragMode.NONE)
+		assert_eq(m.chart_view(), before)
+		assert_true(m.follow_selection)
+		_button(main, start, button, false)
+		assert_eq(m.chart_view(), before, "a late release does not move anything")
+	_close(main)
+
+
+func test_a_cancelled_measurement_keeps_the_last_reading_until_the_next_real_click() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var a := Vector2(460, 187)
+	var b := a + Vector2(171, 102)
+	_key(main, KEY_B, true)
+	_button(main, a, MOUSE_BUTTON_LEFT, true)
+	_button(main, b, MOUSE_BUTTON_LEFT, false)
+	var previous := m.ruler.hint()
+	_button(main, b, MOUSE_BUTTON_LEFT, true)
+	_drag(main, b, a, MOUSE_BUTTON_MASK_LEFT)
+	_cancelled_release(main, a, MOUSE_BUTTON_LEFT)
+	assert_eq(m._drag_mode, TacticalMap.DragMode.NONE)
+	assert_eq(m.interaction_mode, TacticalMap.InteractionMode.RULER)
+	assert_eq(m.ruler.start_nm, m.screen_to_world(a))
+	assert_eq(m.ruler.end_nm, m.screen_to_world(b))
+	assert_eq(m.ruler.hint(), previous)
+	_click(main, b)
+	assert_true(m.ruler.waiting_for_end())
+	_close(main)
+
+
+func test_escape_answers_before_modifier_shortcuts_while_dragging() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var start := Vector2(430, 208)
+	var end := start + Vector2(280, 130)
+	var original := m.chart_view()
+	var selected := m.selected.duplicate()
+	for ctrl in [false, true]:
+		_button(main, start, MOUSE_BUTTON_LEFT, true, ctrl, not ctrl)
+		_drag(main, start, end, MOUSE_BUTTON_MASK_LEFT, ctrl, not ctrl)
+		assert_eq(m._drag_mode, TacticalMap.DragMode.ZOOM if ctrl else TacticalMap.DragMode.BOX)
+		_key(main, KEY_ESCAPE, not ctrl, ctrl)
+		assert_eq(m._drag_mode, TacticalMap.DragMode.NONE, "the modifier can be released after Escape")
+		_button(main, end, MOUSE_BUTTON_LEFT, false, ctrl, not ctrl)
+		assert_eq(m.chart_view(), original)
+		assert_eq(m.selected, selected)
 	_close(main)

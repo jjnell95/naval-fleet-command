@@ -573,6 +573,8 @@ func _command_panes() -> void:
 	for id: String in keys:
 		checks["visible observer key " + id] = _fits(keys[id])
 	await _shot("observer-watch")
+	await _turn_observer()
+	await _inspection_angles()
 	await _click_control(keys.next_platform)
 	checks["observer advances the hook and camera"] = chart.selected.size() == 1 and chart.selected.front() != frigate and main._world_view._focus.get("unit") == chart.selected.front()
 	await _click_control(keys.previous_platform)
@@ -600,6 +602,80 @@ func _command_panes() -> void:
 	checks["Escape preserves the hook and restores the chart"] = chart.chart_view() == view and chart.selected == [frigate] and _fits(divider) and SimClock.paused
 	await _measure_chart()
 	await _regional_pan()
+	await _observer_chart_return()
+
+
+func _observer_chart_return() -> void:
+	var viewport := main.get_viewport()
+	var chart := main.map
+	var initial := chart.chart_view()
+	chart.center_on(frigate.position + Vector2(chart.size.x / chart.ppn, 0))
+	var distant := chart.chart_view()
+	await _key_in(viewport, KEY_F10)
+	await _key_in(viewport, KEY_PERIOD)
+	await _key_in(viewport, KEY_COMMA)
+	checks["cycling ships in 3D leaves the hidden chart still"] = chart.chart_view() == distant and chart.selected == [frigate]
+	await _key_in(viewport, KEY_ESCAPE)
+	checks["only the last ship is brought back into view"] = _fits(chart) and chart.world_to_screen(frigate.position).distance_to(chart.unobstructed_chart_rect().get_center()) < 0.1 and chart.ppn == distant.ppn
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	checks["one previous view returns to the original distant position"] = chart.chart_view() == distant
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	checks["cycling left no intermediate chart jumps"] = chart.chart_view() == initial
+
+
+func _turn_observer() -> void:
+	var viewport := main.get_viewport()
+	var view := main._world_view
+	var at := view.get_global_rect().get_center()
+	var az := view.rig.orbit_az
+	var pitch := view.rig.orbit_pitch
+	for cancel in [true, false]:
+		var press := InputEventMouseButton.new()
+		press.position = at
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		viewport.push_input(press, true)
+		var turn := InputEventMouseMotion.new()
+		turn.position = at + Vector2(40, 12)
+		turn.relative = turn.position - at
+		turn.button_mask = MOUSE_BUTTON_MASK_LEFT
+		viewport.push_input(turn, true)
+		await _frames()
+		checks["observer follows a held drag across frames " + str(cancel)] = view._dragging and is_equal_approx(view.rig.orbit_az, az - 14.0)
+		if cancel:
+			await _key_in(viewport, KEY_ESCAPE)
+		var release := InputEventMouseButton.new()
+		release.position = at + Vector2(100, 20)
+		release.button_index = MOUSE_BUTTON_LEFT
+		viewport.push_input(release, true)
+		await _frames()
+		if cancel:
+			checks["Escape restores the camera without leaving the observer"] = main._world_full and not view._dragging and view.rig.orbit_az == az and view.rig.orbit_pitch == pitch
+		else:
+			checks["observer takes the last piece of motion from release"] = not view._dragging and is_equal_approx(view.rig.orbit_az, az - 35.0) and is_equal_approx(view.rig.orbit_pitch, pitch + 5.0)
+			await _shot("observer-turn")
+	await _click(at, MOUSE_BUTTON_MIDDLE)
+	checks["reset returns to the previous watch and selection"] = main.map.selected == [frigate] and view.rig.orbit_az == az and view.rig.orbit_pitch == pitch
+
+
+func _inspection_angles() -> void:
+	var view := main._world_view
+	var angles := view._angles
+	var menu := angles.get_popup()
+	var previous := menu.get_item_index(ObserverAngles.PREVIOUS)
+	var original := [view.rig.orbit_az, view.rig.orbit_pitch, view.rig.zoom]
+	checks["full observer has an angle menu"] = _fits(angles) and previous >= 0
+	if not checks["full observer has an angle menu"]:
+		return
+	await _click_control(angles)
+	checks["first angle menu has no previous shot"] = menu.visible and menu.is_item_disabled(previous)
+	await _shot("observer-angles")
+	await _popup_click(menu, 0)
+	checks["choose the port view without changing the subject"] = view.rig.orbit_az == 270.0 and main.map.selected == [frigate] and view._focus.get("unit") == frigate
+	await _shot("observer-port")
+	await _click_control(angles)
+	await _popup_click(menu, previous)
+	checks["restore the previous angle and zoom"] = [view.rig.orbit_az, view.rig.orbit_pitch, view.rig.zoom] == original and main._world_full
 
 
 func _regional_pan() -> void:

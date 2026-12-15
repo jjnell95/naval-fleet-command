@@ -119,3 +119,26 @@ func test_pan_from_open_water_lands_in_the_clear_area_and_ignores_the_wheel_unti
 	_button(main, at, false, MOUSE_BUTTON_WHEEL_UP)
 	assert_near(chart.ppn, float(before.ppn) * TacticalMap.ZOOM_STEP)
 	_close(main)
+
+
+func test_return_without_a_button_restores_the_pan_without_making_a_jump() -> void:
+	var main := _watch()
+	var pane := main.regional
+	var chart := main.map
+	chart.select_units([_own(main, "Truxtun")])
+	chart.set_follow_selection(true)
+	var before := chart.chart_view()
+	var start := pane.view_rect().get_center()
+	var end := start + Vector2(23, 5)
+	_button(main, start, true)
+	_drag(main, end, end - start)
+	assert_true(pane._dragging and chart.chart_view() != before)
+	var hover := InputEventMouseMotion.new()
+	hover.position = pane.get_global_transform_with_canvas() * (end + Vector2(1, 8))
+	hover.global_position = hover.position
+	main.get_viewport().push_input(hover, true)
+	assert_true(not pane.drag_pending() and chart.follow_selection)
+	assert_eq(chart.chart_view(), before)
+	_button(main, end, false)
+	assert_eq(chart.chart_view(), before)
+	_close(main)
