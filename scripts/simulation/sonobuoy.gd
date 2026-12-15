@@ -19,6 +19,8 @@ func alive_at(now: float) -> bool:
 
 ## Range at which this buoy hears a given unit, from the same acoustics as everything else.
 func reach_against(target: Unit) -> float:
+	if target.spec.domain == "land":
+		return 0.0  # as for every other passive sonar: nothing ashore is heard in the water
 	var noise := Detection.acoustic_noise(target)
 	return sensitivity_nm * sqrt(maxf(noise, 0.0)) * Acoustics.buoy_path_factor(hydrophone_depth_m, bottom_m, target) * Detection.sonar_environment_factor()
 

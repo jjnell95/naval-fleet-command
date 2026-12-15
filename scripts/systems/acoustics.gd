@@ -77,13 +77,28 @@ static func sample_current(u: Unit) -> bool:
 	return u.bottom_generation == Bathymetry.generation and u.position.distance_squared_to(u.bottom_sampled_at) <= 0.25
 
 
+## Display reads in progress (see screen_read). While any is open every floor read peeks.
+static var _screen_reads := 0
+
+
+## Runs `read` as the screen reading the water: every floor read inside it peeks, however deep in
+## the shared sonar, array and coverage helpers it is made. Those helpers are also the simulation's,
+## so they cannot peek by default; a panel, ring or menu wraps its reads in this instead.
+static func screen_read(read: Callable) -> Variant:
+	_screen_reads += 1
+	var result: Variant = read.call()
+	_screen_reads -= 1
+	return result
+
+
 ## Water depth under a unit, cached until it has moved half a mile or the chart has changed.
-## UNKNOWN (negative) when there is no chart. The screen reads with `peek`: a fresh sample when the
-## cache is stale, without writing it, so what the commander looks at never changes the floor the
-## simulation uses (the cache keeps the sample from the tick that took it) or a seeded replay.
+## UNKNOWN (negative) when there is no chart. The screen reads with `peek`, or inside screen_read:
+## a fresh sample when the cache is stale, without writing it, so what the commander looks at never
+## changes the floor the simulation uses (the cache keeps the sample from the tick that took it)
+## or a seeded replay.
 static func bottom_m(u: Unit, peek := false) -> float:
 	if not sample_current(u):
-		if peek:
+		if peek or _screen_reads > 0:
 			return Bathymetry.depth_at(u.position)
 		u.bottom_depth_m = Bathymetry.depth_at(u.position)
 		u.bottom_sampled_at = u.position
@@ -259,6 +274,10 @@ static func cz_available(observer: Unit) -> bool:
 
 ## One-line description of the water under a unit, for the panels. Empty with no environment.
 static func column_summary(u: Unit) -> String:
+	return screen_read(func() -> String: return _column_summary(u))
+
+
+static func _column_summary(u: Unit) -> String:
 	var parts := PackedStringArray()
 	var floor_m := bottom_m(u)
 	if floor_m >= 0.0:

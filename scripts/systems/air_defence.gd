@@ -322,6 +322,16 @@ static func engage_hostile_aircraft(unit_manager: UnitManager, track_manager: Tr
 	if factions.is_empty() or track_manager == null:
 		return 0
 	var fired := 0
+	# Each side's aircraft aloft, gathered once: the merge test below is asked for every ship,
+	# contact and missile, and walking the whole order of battle each time was most of this step's
+	# cost in a large air battle. A surface-to-air launch puts no aircraft in the air, so the list
+	# holds for the whole pass.
+	var airborne: Dictionary = {}
+	for a: Unit in unit_manager.units:
+		if factions.has(a.faction) and a.in_flight():
+			if not airborne.has(a.faction):
+				airborne[a.faction] = []
+			airborne[a.faction].append(a)
 	weapon_manager.begin_channel_batch()
 	for u: Unit in unit_manager.units:
 		if not factions.has(u.faction) or not u.is_engageable() or u.is_aircraft():
@@ -345,7 +355,7 @@ static func engage_hostile_aircraft(unit_manager: UnitManager, track_manager: Tr
 			for spec: WeaponSpec in u.weapons_for_track(t):
 				if spec.type != "sam" or u.magazine_count(spec.id) <= SAM_RESERVE_FOR_MISSILES:
 					continue
-				if own_aircraft_in_basket(unit_manager, u, spec, t):
+				if own_aircraft_in_basket(unit_manager, u, spec, t, airborne.get(u.faction, [])):
 					continue
 				if not bool(weapon_manager.engagement_check(u, spec, t, now).get("ok", false)):
 					continue
@@ -375,9 +385,11 @@ const MERGE_HEIGHT_SEPARATION_M := 1000.0
 ## scope; the commander may still order it. The basket is drawn round the plot, widened by the
 ## plot's own error. Where the plot holds a height, an own aircraft well clear of it above or below
 ## (a helicopter low over the sea under a drone at height) is no merge.
-static func own_aircraft_in_basket(unit_manager: UnitManager, shooter: Unit, spec: WeaponSpec, t: Track) -> bool:
+## `aloft`, when given, is the shooter's side's aircraft in flight, gathered once by the caller.
+static func own_aircraft_in_basket(unit_manager: UnitManager, shooter: Unit, spec: WeaponSpec, t: Track, aloft: Variant = null) -> bool:
 	var reach := spec.acquisition_radius_nm() + maxf(t.position_error_nm, 0.0)
-	for u: Unit in unit_manager.units:
+	var candidates: Array = aloft if aloft is Array else unit_manager.units
+	for u: Unit in candidates:
 		if u == shooter or u.faction != shooter.faction or not u.in_flight() or u.position.distance_to(t.position) > reach:
 			continue
 		if t.altitude_m >= 0.0 and absf(u.altitude_m - t.altitude_m) > MERGE_HEIGHT_SEPARATION_M:

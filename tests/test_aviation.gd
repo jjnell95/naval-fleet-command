@@ -980,3 +980,22 @@ func test_a_closed_flight_deck_suspends_departures_and_diverts_an_approach() -> 
 	Damage.tick([home], 1200)
 	assert_true(home.component("flight_deck") > 0.0 and AviationManager.deck_can_recover(home))
 	h.free_all()
+
+
+## A buoy listens in the water. A site ashore is heard by no sonar, a buoy's included.
+func test_a_sonobuoy_hears_nothing_ashore() -> void:
+	var b := Sonobuoy.new()
+	b.faction = "BLUE"
+	b.sensitivity_nm = 24.0
+	b.expires_at = 9999.0
+	var site := Unit.new()
+	site.spec = PlatformSpec.new()
+	site.spec.domain = "land"
+	site.faction = "RED"
+	assert_eq(b.reach_against(site), 0.0, "a shore battery makes no noise in the sea")
+	var ship := Unit.new()
+	ship.spec = PlatformSpec.new()
+	ship.spec.domain = "surface"
+	ship.faction = "RED"
+	ship.speed_kn = 15.0
+	assert_true(b.reach_against(ship) > 0.0, "a ship under way is still heard")

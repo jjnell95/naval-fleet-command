@@ -175,7 +175,7 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 		sensors.append(item("Raise dipping sonar", order_action(Order.recover_dipping_sonar()), not can_recover, "Raise the array, then resume the current route or station."))
 	var array_units := units.filter(func(u: Unit) -> bool: return TowedArray.capable(u))
 	if not array_units.is_empty():
-		var search_ready := array_units.any(func(u: Unit) -> bool: return TowedArray.rejection(u) == "")
+		var search_ready: bool = Acoustics.screen_read(func() -> bool: return array_units.any(func(u: Unit) -> bool: return TowedArray.rejection(u) == ""))
 		var recover_ready := array_units.any(func(u: Unit) -> bool: return UnitManager.can_accept_order(u, Order.recover_towed_array()))
 		sensors.append(item("ASW search", order_action(Order.asw_search()), not search_ready, "Stream the towed array and slow to listen while keeping this route."))
 		sensors.append(item("Recover towed array", order_action(Order.recover_towed_array()), not recover_ready, "Recover the array before resuming the latest navigation order."))

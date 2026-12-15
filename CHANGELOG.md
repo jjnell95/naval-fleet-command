@@ -2,6 +2,14 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Air defence speed and sensor fixes, December 2026
+
+- Ships on Weapons Free check for friendly aircraft near a target about three times faster in a large air battle. In the Taiwan Strait at 10x, the defence step costs 2.2 ms a frame instead of 6.5 ms. Battles play out exactly as before.
+- Opening the unit panel, showing sensor rings or coverage, or opening the sensor menu no longer changes the seabed reading a unit uses for sonar. Previously, what you selected could change the outcome of a battle.
+- A ship moving too slowly to stream her towed torpedo decoy when a torpedo closes keeps the decoy's one chance. She uses it after picking up speed. Expendable decoys still launch at once.
+- An emitter or acoustic library match no longer turns a class a lookout has confirmed into a probable class. A library match can still apply your recognition brief's allegiance.
+- Sonobuoys no longer hear shore sites.
+
 ## Returning to the browser game, December 2026
 
 - The browser now downloads the 3D models in two smaller files. A browser that skipped caching the previous 50 MB file can reuse both parts on a return visit. The first visit still downloads the full artwork.

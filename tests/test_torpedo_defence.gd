@@ -131,6 +131,21 @@ func test_the_towed_decoy_needs_way_on_and_waits_for_the_torpedo_to_close() -> v
 	_cleanup(h)
 
 
+## A ship too slow to stream her towed decoy when the torpedo closes lays an expendable, but keeps
+## the towed decoy's one try for when she has way on again: nothing was rolled for it.
+func test_a_slow_ship_keeps_her_towed_decoy_try_until_she_has_way_on() -> void:
+	var ship := _ship(_hull(true, 2, 0.0), Vector2.ZERO, 2.0)  # every try fails, so the torpedo stays on her
+	var h := _harness([ship])
+	var torp := _homing(h, ship, Vector2(0.0, 1.5))
+	assert_eq(TorpedoDefence.run_cycle(h[0], h[1], h[2], 0.0), 1, "an expendable goes at once")
+	assert_true(not torp.acoustic_decoy_tried.has(ship.id), "too slow to stream it: the towed decoy has not had its try")
+	ship.speed_kn = 15.0
+	TorpedoDefence.run_cycle(h[0], h[1], h[2], 1.0)
+	assert_eq(torp.acquired, ship, "still homing on her")
+	assert_true(torp.acoustic_decoy_tried.has(ship.id), "with way on the towed decoy gets its roll")
+	_cleanup(h)
+
+
 func test_an_expendable_is_spent_only_when_the_towed_decoy_fails_and_each_ship_tries_once() -> void:
 	var ship := _ship(_hull(true, 4, 0.0))  # every try fails
 	var h := _harness([ship])
