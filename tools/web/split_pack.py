@@ -1,6 +1,6 @@
 """Split a Godot 4.7 Web export into regular PCKs without changing a resource.
 
-The two art packs contain only imported binaries. Keep .import sidecars,
+The art packs contain only imported binaries. Keep .import sidecars,
 scripts, UID remaps, sound and project settings together in the main pack.
 No optional dependencies. Run with --check to verify a checkout without Godot.
 """
@@ -20,7 +20,7 @@ WEB = ROOT / "docs/play"
 HEADER = struct.Struct("<4s5I2Q")
 COUNT = struct.Struct("<I")
 RECORD = struct.Struct("<QQ16sI")
-PACKS = ("index.pck", "models.pck", "portraits.pck")
+PACKS = ("index.pck", "models.pck", "models-2.pck", "portraits.pck")
 CONFIG = re.compile(r"^const GODOT_CONFIG = (\{.*\});$", re.MULTILINE)
 MAX_FILE = 100 * 1024 * 1024
 
@@ -34,12 +34,19 @@ def imported_scene(path):
     return path.startswith(".godot/imported/") and ".glb-" in path and path.endswith(".scn")
 
 
+def model_pack(path):
+    # Chromium can decline to cache a single large file. Split by stable
+    # model name so a changed mesh and its textures only refresh one pack.
+    stem = Path(path).name.split(".", 1)[0]
+    model = stem.removesuffix("_shade").removesuffix("_deck_mask")
+    return "models.pck" if hashlib.sha256(model.encode()).digest()[0] & 1 else "models-2.pck"
+
+
 def group(path):
     if path.startswith(".godot/imported/"):
-        if imported_scene(path):
-            return "models.pck"
-        if path.endswith(".ctex") and ("_shade.png-" in path or "_deck_mask.png-" in path):
-            return "models.pck"
+        texture = path.endswith(".ctex") and ("_shade.png-" in path or "_deck_mask.png-" in path)
+        if imported_scene(path) or texture:
+            return model_pack(path)
         if path.endswith(".ctex") and re.search(r"_(beauty|plan|thumb|profile)\.png-", path):
             return "portraits.pck"
     return "index.pck"

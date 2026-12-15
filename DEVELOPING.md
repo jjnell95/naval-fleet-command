@@ -181,6 +181,7 @@ godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags  # cancel both chart drags in the same frame as release
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
 ```
 
 Append `--timings` to the `--fleet-scale-only` command to measure 200 individual simulation ticks after reloading the same fleet. The JSON report gives the median, 95th percentile and slowest tick in milliseconds, separately from save and load time. It excludes drawing. Compare the same seed, build type and machine.
@@ -246,14 +247,18 @@ The ones used most: `--scenario=`, `--seed=` (pins every generator), `--fastforw
 `docs/play/` is the browser build that GitHub Pages serves from `main:/docs`, so merging to `main` publishes it. The engine runtime there (`index.js`, `index.wasm` and the audio worklets) is the official Godot 4.7.2 web build and does not change with the game; the exported data and artwork have separate packs.
 
 ```sh
-tools/web/build_web.sh                       # build three packs and record sizes and versions
+tools/web/build_web.sh                       # build four packs and record sizes and versions
 python3 tools/web/split_pack.py --check      # verify the release without Godot
 python3 tools/web/split_pack.py --check-export  # compare against a fresh export after import
 python3 tools/web/test_split_pack.py         # binary round trips and negative controls
 GODOT=/path/to/godot tools/web/build_web.sh
 ```
 
-The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into three regular PCKs. Commit `index.pck`, `models.pck`, `portraits.pck` and `index.html` together. The first contains code, data, audio, maps, import paths and UID remaps. The models pack contains imported GLB scenes and ship shading textures. The portraits pack contains the recognition images. Only the web loader passes `--web-art`. Its first autoload mounts both art packs before the desk opens. Each URL carries a version from the file content. Changes to code alone can reuse both cached art downloads.
+The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into four regular PCKs. Commit `index.pck`, `models.pck`, `models-2.pck`, `portraits.pck` and `index.html` together. The main pack contains code, data, audio, maps, import paths and UID remaps. The models and recognition artwork load through the first autoload before the desk opens. Only the web loader passes `--web-art`.
+
+A browser may decline to cache a single large file. The two model packs divide the imported scenes by a hash of the model name. A ship and its shading and deck textures travel together. Each pack URL carries a version from the file content. Changes to one model leave the other pack available for reuse.
+
+`--return-visit` opens the desk twice in one temporary Chromium profile. The local server gives packs a ten-minute cache lifetime and counts network requests. It expects one download per pack across the two visits. Cache limits vary by browser and available disk space. This check covers the PCKs only.
 
 CI runs `--check-export` with Godot 4.7.2 after import. It reports missing, obsolete or stale resources without replacing the published files. It compares each UID with its path regardless of table order. Independent imports of GLB models can give the same scene different binary IDs. This check requires those scene paths and compares their import sidecars, but skips comparing the scene payloads across builds. The build itself still compares every byte with its original export. Rebuild and visually check the result after editing GLBs.
 
