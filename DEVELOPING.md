@@ -151,6 +151,7 @@ godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observe
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --polar --output-dir=res://work/polar   # compare snowfall, drift ice and open water at one instant
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --splashes --output-dir=res://work/water   # check the spray, foam and return to clear water
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --portraits --output-dir=res://work/mission-portraits   # review before updating assets/ui/operations
+godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --angles   # check all five Angle menu views for every platform at two ratios
 godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --airframes   # project the full aircraft catalogue into both observer sizes
 godot --audio-driver Dummy --path . --resolution 768x432 --script tools/observer_gallery.gd -- --submerged   # check every boat in both observer sizes at three depths
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/air_mission_playtest.gd -- --output-dir=res://work/ci-air-1280   # also at 1920x1080
@@ -178,7 +179,9 @@ godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=refe
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags  # cancel both chart drags in the same frame as release
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
 ```
 
 Append `--timings` to the `--fleet-scale-only` command to measure 200 individual simulation ticks after reloading the same fleet. The JSON report gives the median, 95th percentile and slowest tick in milliseconds, separately from save and load time. It excludes drawing. Compare the same seed, build type and machine.
@@ -244,14 +247,18 @@ The ones used most: `--scenario=`, `--seed=` (pins every generator), `--fastforw
 `docs/play/` is the browser build that GitHub Pages serves from `main:/docs`, so merging to `main` publishes it. The engine runtime there (`index.js`, `index.wasm` and the audio worklets) is the official Godot 4.7.2 web build and does not change with the game; the exported data and artwork have separate packs.
 
 ```sh
-tools/web/build_web.sh                       # build three packs and record sizes and versions
+tools/web/build_web.sh                       # build four packs and record sizes and versions
 python3 tools/web/split_pack.py --check      # verify the release without Godot
 python3 tools/web/split_pack.py --check-export  # compare against a fresh export after import
 python3 tools/web/test_split_pack.py         # binary round trips and negative controls
 GODOT=/path/to/godot tools/web/build_web.sh
 ```
 
-The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into three regular PCKs. Commit `index.pck`, `models.pck`, `portraits.pck` and `index.html` together. The first contains code, data, audio, maps, import paths and UID remaps. The models pack contains imported GLB scenes and ship shading textures. The portraits pack contains the recognition images. Only the web loader passes `--web-art`. Its first autoload mounts both art packs before the desk opens. Each URL carries a version from the file content. Changes to code alone can reuse both cached art downloads.
+The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into four regular PCKs. Commit `index.pck`, `models.pck`, `models-2.pck`, `portraits.pck` and `index.html` together. The main pack contains code, data, audio, maps, import paths and UID remaps. The models and recognition artwork load through the first autoload before the desk opens. Only the web loader passes `--web-art`.
+
+A browser may decline to cache a single large file. The two model packs divide the imported scenes by a hash of the model name. A ship and its shading and deck textures travel together. Each pack URL carries a version from the file content. Changes to one model leave the other pack available for reuse.
+
+`--return-visit` opens the desk twice in one temporary Chromium profile. The local server gives packs a ten-minute cache lifetime and counts network requests. It expects one download per pack across the two visits. Cache limits vary by browser and available disk space. This check covers the PCKs only.
 
 CI runs `--check-export` with Godot 4.7.2 after import. It reports missing, obsolete or stale resources without replacing the published files. It compares each UID with its path regardless of table order. Independent imports of GLB models can give the same scene different binary IDs. This check requires those scene paths and compares their import sidecars, but skips comparing the scene payloads across builds. The build itself still compares every byte with its original export. Rebuild and visually check the result after editing GLBs.
 
@@ -283,6 +290,7 @@ Use `--rescue-only --capture` after the `--` in the Air Operations playtest to s
 - **The theme is built in code** in `ui_theme.gd`: grey chrome from `build()`, the navy data family from `data_theme()`. A panel of data calls `UITheme.use_data_surface(self)`; a label on the wrong surface is unreadable.
 - **The chart's plot is one `_draw()`**, not a node per unit, and hit testing is manual; the floor, land, coast, grid, coordinates, cursor and moving marks each have a shared layer. Track numbers are queued while symbols are drawn and placed afterwards by `ChartLabels`, so a new mark should go through `_queue_label`, not draw its own text.
 - **The chart's plot redraws on a simulation tick or a view change, otherwise at `TacticalMap.IDLE_REFRESH_S`; what moves between those (threat rings, flashes, the hit edge, the radio fade) is drawn every frame on the marks layer (`ChartMarks`).** The pointer updates the coordinates and card layers. `ChartHover` reuses only the friendly positions and reports from that plot. A click or release always checks the current picture. A new chart animation goes in `TacticalMap.draw_marks` and `marks_animating`, not in the plot's `_draw`, or it will stutter or redraw the whole chart every frame. Hidden boards do not rebuild, so a test that reads a board's rows must show it first.
+- **Command prompts** share the strip with saved groups and the expanded chart clock. Run `test_command_prompts.gd` after changing their wording or spacing. It checks the actual font against the space inside the label margins at 100% and 125% scale.
 - **GDScript lambdas capture locals by value.** Use an array or another reference type.
 - **The event log is quiet in release builds.** `Debug.event()` prints only in debug builds and scripted runs; a `print()` in gameplay code reaches a player's browser console.
 - **Shader globals are declared in `project.godot`** (`[shader_globals]`, the `world_*` values). A shader that reads an undeclared `global uniform` fails to compile, in the browser as well.

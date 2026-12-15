@@ -397,12 +397,15 @@ func _append_controls(out: PackedStringArray) -> void:
 	if classic:
 		out.append("[b]Ctrl-click[/b] zooms in and [b]Ctrl-right-click[/b] zooms out. [b]Tab[/b] selects the next friendly platform.\n")
 	else:
-		out.append("[b]Ctrl-click[/b] lists nearby symbols. [b]Ctrl-drag[/b] frames a rectangle. [b]Tab[/b] switches between NTDS and graphic symbols. [b]B[/b] draws a range circle.\n")
+		out.append("[b]Ctrl-click[/b] lists nearby symbols. [b]Tab[/b] switches between NTDS and graphic symbols. [b]B[/b] draws a range circle.\n")
+	out.append("[b]Ctrl-drag[/b] frames a rectangle. [b]Shift+B[/b] measures distance and bearing. Drag or click two points. [b]Esc[/b] clears the ruler. [b]Shift+G[/b] expands the chart or restores the panes.")
 	out.append("[b]Wheel / pinch[/b] zooms. Right-drag, middle-drag or the arrow keys pan. The regional map at the bottom left pans and zooms the chart too.\n[b]Home[/b] fits the force. [b]F[/b] follows the hooked platform or contact. [b]C[/b] centres the shooter-target problem.\n[b]N / Shift-N[/b] cycles priority contacts; [b].[/b] hooks the next own platform. [b]Shift-V / K / I[/b] velocity leaders, track numbers, tags.\n")
 	out.append(_section("3D VIEW"))
 	if not classic:
 		out.append("[b]T[/b] cycles the cameras.")
-	out.append("[b]F9[/b] tether, [b]F11[/b] fly-by, [b]F12[/b] action, [b]F8[/b] detached. [b]G[/b] swaps the chart and the 3D view. [b]F10[/b] gives the 3D view the whole window. Use the wheel to zoom and middle-click to reset the camera. Double-click a friendly hull to select it. On a supported ship choose [b]On deck[/b] in Tether for Bridge, Deck or Astern. [b]Orbit[/b] returns to your previous angle.\n")
+	out.append("[b]F9[/b] tether, [b]F11[/b] fly-by, [b]F12[/b] action, [b]F8[/b] detached. [b]G[/b] swaps the chart and the 3D view. [b]F10[/b] gives the 3D view the whole window. Use the wheel to zoom and middle-click to reset. Double-click a friendly hull to select it.")
+	out.append("In Tether, drag to orbit or open [b]Angle[/b] for a side, end or high view. [b]Previous angle[/b] restores the last view and zoom. Press [b]Esc[/b] or right-click during a turn to cancel it.")
+	out.append("On a supported ship choose [b]On deck[/b] in Tether for Bridge, Deck or Astern. [b]Orbit[/b] returns to your previous angle.\n")
 	out.append(_section("BOARDS, AIR OPERATIONS AND SCREENS"))
 	out.append("[b]O[/b] opens Sailing Orders for ship routes and mission stations. [b]A[/b] opens the status boards: orders, task group, track file and comms. [b]F3[/b] opens air operations: choose the host deck, the aircraft type and how many, then LAUNCH NOW (the button shows the quantity and aircraft once selected), or pick a mission, place it with PICK ON CHART and ASSIGN it; below, select an airborne airframe and RETURN & LAND it on a carrier or airfield. [b]F7[/b] reference. [b]M[/b] missions, [b]Ctrl-E[/b] editor, [b]Ctrl-F10[/b] requests a restart.\n")
 	out.append(_section("TIME & DISPLAY"))

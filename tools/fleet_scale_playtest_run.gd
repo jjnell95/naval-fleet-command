@@ -139,6 +139,11 @@ func _choose_member(guide: Unit, members: Array) -> void:
 	var at := chart.world_to_screen(guide.position)
 	checks["hover uses the drawn group's complete roster"] = sample != null and chart._group_at(at, sample) == members and chart._group_at(at) == members
 	checks["moving over a badge leaves the camera and group alone"] = chart._pointer_only() and chart.selected == members and chart.chart_view() == view
+	var hint := main.command_bar._hint
+	var font := hint.get_theme_font("font")
+	var width := font.get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint.get_theme_font_size("font_size")).x
+	var space := hint.size.x - hint.get_theme_stylebox("normal").get_minimum_size().x
+	checks["group count and right-click orders fit on the strip"] = width <= space and hint.text.contains(str(members.size())) and hint.text.contains("Right-click") and hint.text.contains("orders")
 	await _shot("scale-hover")
 	var viewport := main.get_viewport()
 	for down in [true, false]:
