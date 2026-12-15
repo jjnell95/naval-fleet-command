@@ -4,8 +4,8 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never;
 // Foam for the strips WorldScene lays behind a hull: a churned lane of aerated water down the
 // middle, pale turquoise under white foam, and the two arms of the wake along the edges. UV.x
 // runs across the strip, UV.y is metres astern, and UV2 holds signed lateral metres and beam.
-// The vertex colour carries the fade and the
-// daylight. The strip is laid flat and every vertex is lifted onto the swell here, so it rides the
+// Vertex colour carries lane offset, lane half-width, daylight and fade.
+// The strip is laid flat and every vertex is lifted onto the swell here, so it rides the
 // same water as the ocean mesh; a strip lifted only at its samples used to dip under every crest
 // between them, and a carrier's wake, sampled about one swell apart, came out in patches.
 
@@ -69,9 +69,19 @@ void fragment() {
 	surface_foam = mix(surface_foam, 0.45 + fresh * 0.15, smoothstep(0.35, 1.3, footprint));
 	surface_foam += (1.0 - surface_foam) * 0.45 * (1.0 - smoothstep(0.0, 40.0, UV.y));
 	surface_foam += (1.0 - surface_foam) * froth * 0.42;
+	// Wake water streams off each transom. Allow the lanes to spread
+	// and interleave as they run aft. Leave open water between the hulls.
+	if (COLOR.r > 0.0) {
+		float distance_out = abs(abs(p.x) - COLOR.r + (eddy - 0.5) * 0.056);
+		float width = COLOR.g + 0.17 * p.y;
+		float lane = 1.0 - smoothstep(max(0.0, width - 0.07), width + 0.036, distance_out);
+		float joined = smoothstep(0.66, 3.35, p.y);
+		wash = mix(lane, wash, joined);
+		arms *= mix(lane, 1.0, joined);
+	}
 	float white = clamp(wash * surface_foam + arms * (0.16 + 0.69 * surface_foam), 0.0, 1.0);
 	white *= 0.77 + 0.41 * froth_detail + 0.34 * spray;
 	white += (1.0 - white) * vein * wash * detail * 0.29;
-	ALBEDO = mix(aerated, vec3(1.0), white) * COLOR.rgb;
+	ALBEDO = mix(aerated, vec3(1.0), white) * vec3(0.92, 0.95, 0.97) * COLOR.b;
 	ALPHA = clamp(wash * 0.45 + white * 0.80, 0.0, 1.0) * COLOR.a * (1.0 - smoothstep(0.86, 1.0, across));
 }

@@ -45,12 +45,16 @@ static func attitude(rec: Dictionary, depth: float, now: float, speed_kn: float,
 
 ## Offset the regular orbit to show the sail, profile and bow. At the default
 ## pitch the eye sits a little below the hull, looking up into the surface light.
-static func frame(shot: Dictionary, subject: Dictionary, origin_nm: Vector2, aspect := 4.0 / 3.0) -> void:
+static func frame(shot: Dictionary, subject: Dictionary, origin_nm: Vector2, aspect := 4.0 / 3.0, aligned := false) -> void:
 	var target: Vector3 = subject["position"]
 	var ray: Vector3 = shot["eye"] - target
 	var length_m := float(subject["length"])
-	var pitch := clampf(asin(clampf(ray.normalized().y, -1.0, 1.0)) - 0.185, LOW_ANGLE, HIGH_ANGLE)
-	var along := Vector3(ray.x, 0.0, ray.z).normalized().rotated(Vector3.UP, deg_to_rad(-78.0))
+	var pitch := asin(clampf(ray.normalized().y, -1.0, 1.0))
+	var along := Vector3(ray.x, 0.0, ray.z).normalized()
+	if not aligned:
+		pitch -= 0.185
+		along = along.rotated(Vector3.UP, deg_to_rad(-78.0))
+	pitch = clampf(pitch, LOW_ANGLE, HIGH_ANGLE)
 	var zoom := ray.length() / maxf(1.0, length_m)
 	# Recenter perspective as the player zooms in. Beyond the first two
 	# wheel steps a deliberate close-up may crop the ends of a boat.
