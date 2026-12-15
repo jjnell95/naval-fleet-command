@@ -60,6 +60,10 @@ func run(scene_tree: SceneTree) -> void:
 	await _chart_click(frigate.position)
 	checks["own ship selected through chart input"] = main.map.selected == [frigate]
 	await _shot("command")
+	await _command_panes()
+	if OS.get_cmdline_user_args().has("--command-panes-only"):
+		_finish()
+		return
 	await _selection_groups()
 	if OS.get_cmdline_user_args().has("--selection-groups-only"):
 		_finish()
@@ -517,6 +521,226 @@ func _key_in(viewport: Viewport, keycode: Key, ctrl := false, shift := false) ->
 		event.shift_pressed = shift
 		viewport.push_input(event, true)
 	await _frames()
+
+
+func _command_panes() -> void:
+	var viewport := main.get_viewport()
+	var bar := main.command_bar
+	var chart := main.map
+	var divider := main._divider
+	var origin := chart.size.y
+	var view := chart.chart_view()
+	var target := divider.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = target
+	viewport.push_input(motion, true)
+	var button := InputEventMouseButton.new()
+	button.position = target
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	viewport.push_input(button, true)
+	motion = InputEventMouseMotion.new()
+	motion.position = target - Vector2(0, 70)
+	motion.relative = Vector2(0, -70)
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	viewport.push_input(motion, true)
+	await _frames()
+	checks["the sash previews without reallocating the 3D surface"] = chart.size.y == origin and divider._held
+	await _shot("pane-drag")
+	button = InputEventMouseButton.new()
+	button.position = motion.position
+	button.button_index = MOUSE_BUTTON_LEFT
+	viewport.push_input(button, true)
+	await _frames()
+	checks["divider follows the released mouse"] = absf(chart.size.y - origin + 70.0) <= 1.1 and not divider._held
+	checks["resizing preserves the hook, scale and square overview"] = chart.selected == [frigate] and chart.chart_view() == view and is_equal_approx(main.regional.size.x, main.regional.size.y)
+	checks["resized bottom panels fit"] = _fits(main.regional) and _fits(main._world_view) and _fits(main.data_display)
+	await _shot("deep-panes")
+	await _click_control(bar.buttons["chart_menu"])
+	await _choose_action({"kind": "palette", "id": "chart_full"})
+	checks["expanded chart keeps the command strip and stops the hidden observer"] = _fits(chart) and _fits(bar) and not main._world_view.is_processing() and not main._bottom_strip.visible
+	checks["clock and split control remain available in the expanded view"] = _fits(bar.watch_clock) and bar.watch_clock.text.ends_with(DataDisplay.clock_text()) and _fits(bar.restore_panes)
+	await _shot("full-chart")
+	await _click_control(bar.watch_clock)
+	checks["expanded clock opens the message log"] = main.status_boards.showing_comms()
+	await _key_in(viewport, KEY_ESCAPE)
+	await _key_in(viewport, KEY_F10)
+	checks["full observer from chart"] = main._world_full and _fits(main._world_view)
+	checks["the chart guide clears before the first frame in 3D"] = not main._command_guide.visible
+	var watch := main._world_view.watch
+	var keys := watch.buttons
+	checks["observer clock shows the same watch"] = _fits(watch) and keys.message_lamp.text.ends_with(DataDisplay.clock_text())
+	for id: String in keys:
+		checks["visible observer key " + id] = _fits(keys[id])
+	await _shot("observer-watch")
+	await _turn_observer()
+	await _inspection_angles()
+	await _click_control(keys.next_platform)
+	checks["observer advances the hook and camera"] = chart.selected.size() == 1 and chart.selected.front() != frigate and main._world_view._focus.get("unit") == chart.selected.front()
+	await _click_control(keys.previous_platform)
+	checks["observer returns to the original ship"] = chart.selected == [frigate] and main._world_view._focus.get("unit") == frigate
+	await _click_control(keys.message_lamp)
+	checks["observer clock opens the message log"] = main.status_boards.showing_comms() and main._world_full
+	await _key_in(viewport, KEY_ESCAPE)
+	checks["observer remains after closing the log"] = main._world_full and not main.status_boards.visible
+	await _click_control(keys.time_menu)
+	await _choose_action({"kind": "palette", "id": "speed_1"})
+	checks["observer selects a speed without resuming"] = SimClock.paused and SimClock.speed_index == 1
+	await _click_control(keys.time_menu)
+	await _choose_action({"kind": "palette", "id": "speed_0"})
+	checks["observer restores normal speed"] = SimClock.paused and SimClock.speed_index == 0
+	await _key_in(viewport, KEY_W)
+	checks["route key returns from 3D to an expanded chart"] = _fits(chart) and not main._bottom_strip.visible and chart.interaction_mode == TacticalMap.InteractionMode.MOVE
+	await _key_in(viewport, KEY_ESCAPE)
+	await _click_control(bar.restore_panes)
+	checks["one click restores the custom split"] = absf(chart.size.y - origin + 70.0) <= 1.1 and _fits(main._world_view) and main._world_view.is_processing()
+	await _click(divider.get_global_rect().get_center(), MOUSE_BUTTON_LEFT, false, true)
+	checks["double-click resets the original split"] = absf(chart.size.y - origin) <= 1.0
+	await _key_in(viewport, KEY_G, false, true)
+	checks["Shift+G expands the chart"] = _fits(chart) and not divider.visible
+	await _key_in(viewport, KEY_ESCAPE)
+	checks["Escape preserves the hook and restores the chart"] = chart.chart_view() == view and chart.selected == [frigate] and _fits(divider) and SimClock.paused
+	await _measure_chart()
+	await _regional_pan()
+	await _observer_chart_return()
+
+
+func _observer_chart_return() -> void:
+	var viewport := main.get_viewport()
+	var chart := main.map
+	var initial := chart.chart_view()
+	chart.center_on(frigate.position + Vector2(chart.size.x / chart.ppn, 0))
+	var distant := chart.chart_view()
+	await _key_in(viewport, KEY_F10)
+	await _key_in(viewport, KEY_PERIOD)
+	await _key_in(viewport, KEY_COMMA)
+	checks["cycling ships in 3D leaves the hidden chart still"] = chart.chart_view() == distant and chart.selected == [frigate]
+	await _key_in(viewport, KEY_ESCAPE)
+	checks["only the last ship is brought back into view"] = _fits(chart) and chart.world_to_screen(frigate.position).distance_to(chart.unobstructed_chart_rect().get_center()) < 0.1 and chart.ppn == distant.ppn
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	checks["one previous view returns to the original distant position"] = chart.chart_view() == distant
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	checks["cycling left no intermediate chart jumps"] = chart.chart_view() == initial
+
+
+func _turn_observer() -> void:
+	var viewport := main.get_viewport()
+	var view := main._world_view
+	var at := view.get_global_rect().get_center()
+	var az := view.rig.orbit_az
+	var pitch := view.rig.orbit_pitch
+	for cancel in [true, false]:
+		var press := InputEventMouseButton.new()
+		press.position = at
+		press.button_index = MOUSE_BUTTON_LEFT
+		press.pressed = true
+		viewport.push_input(press, true)
+		var turn := InputEventMouseMotion.new()
+		turn.position = at + Vector2(40, 12)
+		turn.relative = turn.position - at
+		turn.button_mask = MOUSE_BUTTON_MASK_LEFT
+		viewport.push_input(turn, true)
+		await _frames()
+		checks["observer follows a held drag across frames " + str(cancel)] = view._dragging and is_equal_approx(view.rig.orbit_az, az - 14.0)
+		if cancel:
+			await _key_in(viewport, KEY_ESCAPE)
+		var release := InputEventMouseButton.new()
+		release.position = at + Vector2(100, 20)
+		release.button_index = MOUSE_BUTTON_LEFT
+		viewport.push_input(release, true)
+		await _frames()
+		if cancel:
+			checks["Escape restores the camera without leaving the observer"] = main._world_full and not view._dragging and view.rig.orbit_az == az and view.rig.orbit_pitch == pitch
+		else:
+			checks["observer takes the last piece of motion from release"] = not view._dragging and is_equal_approx(view.rig.orbit_az, az - 35.0) and is_equal_approx(view.rig.orbit_pitch, pitch + 5.0)
+			await _shot("observer-turn")
+	await _click(at, MOUSE_BUTTON_MIDDLE)
+	checks["reset returns to the previous watch and selection"] = main.map.selected == [frigate] and view.rig.orbit_az == az and view.rig.orbit_pitch == pitch
+
+
+func _inspection_angles() -> void:
+	var view := main._world_view
+	var angles := view._angles
+	var menu := angles.get_popup()
+	var previous := menu.get_item_index(ObserverAngles.PREVIOUS)
+	var original := [view.rig.orbit_az, view.rig.orbit_pitch, view.rig.zoom]
+	checks["full observer has an angle menu"] = _fits(angles) and previous >= 0
+	if not checks["full observer has an angle menu"]:
+		return
+	await _click_control(angles)
+	checks["first angle menu has no previous shot"] = menu.visible and menu.is_item_disabled(previous)
+	await _shot("observer-angles")
+	await _popup_click(menu, 0)
+	checks["choose the port view without changing the subject"] = view.rig.orbit_az == 270.0 and main.map.selected == [frigate] and view._focus.get("unit") == frigate
+	await _shot("observer-port")
+	await _click_control(angles)
+	await _popup_click(menu, previous)
+	checks["restore the previous angle and zoom"] = [view.rig.orbit_az, view.rig.orbit_pitch, view.rig.zoom] == original and main._world_full
+
+
+func _regional_pan() -> void:
+	var viewport := main.get_viewport()
+	var chart := main.map
+	var pane := main.regional
+	var transform := pane.get_global_transform_with_canvas()
+	var view := chart.chart_view()
+	var ship := pane.world_to_regional(frigate.position)
+	await _move(transform * ship)
+	checks["regional hover identifies the dot without changing the hook"] = _fits(pane._caption) and pane._caption.text.contains(chart.track_number_text(frigate)) and chart.selected == [frigate]
+	await _shot("regional-hover")
+	var at := pane.view_rect().get_center()
+	var end := at + Vector2(28, -18)
+	var expected := chart.center_nm + pane.regional_to_world(end) - pane.regional_to_world(at)
+	var button := InputEventMouseButton.new()
+	button.position = transform * at
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = true
+	viewport.push_input(button, true)
+	var motion := InputEventMouseMotion.new()
+	motion.position = transform * (at + Vector2(18, -12))
+	motion.relative = motion.position - button.position
+	motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+	viewport.push_input(motion, true)
+	await _frames()
+	checks["the regional preview shows the new chart centre"] = pane._dragging and _fits(pane._caption) and pane._caption.text == chart._position_text(chart.center_nm)
+	await _shot("regional-drag")
+	button = InputEventMouseButton.new()
+	button.position = transform * end
+	button.button_index = MOUSE_BUTTON_LEFT
+	button.pressed = false
+	viewport.push_input(button, true)
+	await _frames()
+	checks["the release finishes the regional pan"] = not pane.drag_pending() and chart.center_nm.distance_to(expected) < 0.01 and chart.selected == [frigate]
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	await _move(chart.get_global_rect().get_center())
+	checks["return to chart in one step and clear the regional preview"] = chart.chart_view() == view and not pane._caption.visible
+
+
+func _measure_chart() -> void:
+	var chart := main.map
+	var start := chart.screen_to_world(chart.size * Vector2(0.34, 0.73))
+	var end := chart.screen_to_world(chart.size * Vector2(0.73, 0.31))
+	var group := chart.selected.duplicate()
+	var bar := main.command_bar
+	await _click_control(bar.buttons.chart_menu)
+	await _choose_action({"kind": "palette", "id": "chart_ruler"})
+	checks["open the chart ruler with the mouse"] = chart.interaction_mode == TacticalMap.InteractionMode.RULER
+	await _chart_click(start)
+	checks["choose first ruler point"] = chart.ruler.waiting_for_end()
+	await _chart_click(end)
+	checks["the two points are on the chart"] = chart.ruler.start_nm.is_equal_approx(start) and chart.ruler.end_nm.is_equal_approx(end)
+	await _shot("ruler")
+	checks["ruler reading on the command strip"] = bar._hint.text.contains(ChartRuler.reading(start, end))
+	var well := bar._hint.get_theme_stylebox("normal").get_minimum_size().x
+	var font := bar._hint.get_theme_font("font")
+	var width := font.get_string_size(bar._hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, bar._hint.get_theme_font_size("font_size")).x
+	checks["ruler reading and Escape fit together"] = width + well <= bar._hint.size.x and bar._hint.text.ends_with("[Esc]")
+	await _chart_click(end, MOUSE_BUTTON_RIGHT)
+	checks["put away the ruler without changing course or selection"] = chart.interaction_mode == TacticalMap.InteractionMode.SELECT and group == chart.selected and SimClock.paused
+	await _key_in(main.get_viewport(), KEY_B, false, true)
+	checks["keyboard ruler"] = chart.interaction_mode == TacticalMap.InteractionMode.RULER
+	await _key_in(main.get_viewport(), KEY_ESCAPE)
+	checks["close the ruler with Escape"] = chart.interaction_mode == TacticalMap.InteractionMode.SELECT and group == chart.selected
 
 
 func _selection_groups() -> void:

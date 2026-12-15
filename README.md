@@ -8,7 +8,7 @@ It is in the tradition of the late-1990s fleet-command games. The art and code a
 
 The main chart is north-up. The longer ticks along its edges are one scale bar apart, with five equal subdivisions. The upper-left compass shows the theatre and the sea state, wind and visibility supplied by the mission. **Ctrl+S** hides these instruments and the scale bar. The compact chart keeps just the bar and position readout. On charts with depth data, thin contours trace the seabed. The data panel shows a side view of a single selected friendly unit whenever it fits beside the text.
 
-Click a ship or positioned contact on the regional map to center its report on the chart. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
+Hover over a regional dot to see its chart number. Click it to center the report. Drag the violet frame to pan, press **Esc** to cancel or use **[** to return to the previous view. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Use **Shift+B** to measure a distance and true bearing without moving the selected ship. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
 
 ## Play
 
@@ -37,6 +37,10 @@ New players start with the **Classic** gameplay preset and the default controls.
 
 Select a ship and press **F10** to open the full-screen observer. Drag to orbit and turn the wheel to zoom. Both modern Arleigh Burke variants and Ticonderoga have new hulls, bridges, hangars and detailed decks. On your own ships the observer can also show the number from the mission callsign and a flag that moves with the wind.
 
+Use **Prev** and **Next** to step through friendly platforms. When you return to the chart, it stays put if your selection is visible. Otherwise the chart centres on the last platform you picked. Press **[** to go back one view.
+
+Watch the water at the bow. Foam traces the hull below an overhanging deck. A catamaran parts the sea at each bow and leaves two wakes that merge astern. Click the clock for messages, or step through friendly platforms with **Prev** and **Next**.
+
 ![USS Jack H. Lucas in the North Cape observer with her own bow number, bridge and wake](docs/2026-12-14-ship-view.png)
 
 Watch one of your [Nimitz or Ford carriers](docs/2026-12-14-flight-deck.png) or Wasp in **Tether**. The observer shows a selection of the air wing. A departure leaves an empty spot until the aircraft returns. Open **Air Operations** with **F3** for the full roster and readiness times.
@@ -53,7 +57,9 @@ Select one of your submarines and choose **Full** in the 3D pane to watch the bo
 
 ![USS North Dakota running at 140 metres under shafts of sunlight in the full-screen 3D view, in North Cape: Ballistic Missile Defence](docs/2026-12-12-underwater-view.png)
 
-In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to **Deck** to stand near the aircraft or **Astern** to watch the wake. Drag to look around, use the wheel for magnification and middle-click to reset. **Orbit** takes you back to your previous view. If the pane is too narrow for the button, press **F10**. The full view adds a compass.
+In **Tether**, open [**Angle**](docs/2026-12-14-camera-angles.png) for a side, bow, stern or overhead view. On a submerged boat, **High view** stops below the surface. Switch to another ship to see it from the same side. **Previous angle** restores your view and zoom while keeping the current selection. **Reset camera** restores the starting view.
+
+In **Tether**, choose **On deck** for a bridge watch on your own ship. Switch to **Deck** to stand near the aircraft or **Astern** to watch the wake. Drag to look around, use the wheel for magnification and middle-click to reset. During a drag, **Esc** or right-click restores the previous angle without leaving the view. **Orbit** takes you back to your previous view. If the pane is too narrow for the button, press **F10**. The full view adds a compass.
 
 ![On deck aboard USS George Washington](docs/2026-12-14-aboard.png)
 
@@ -105,8 +111,11 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Keys | What it does |
 |---|---|
 | Left-click | Hook a platform or contact. Shift-click adds a friendly platform to the group |
-| Ctrl-click | Choose from a list of overlapping symbols |
-| Ctrl-drag | Zoom into a rectangle on the chart |
+| Left-drag | Box-select friendly platforms and preview the count. Shift adds to your group. Esc cancels |
+| Alt-click | Choose one symbol or one ship in a group. Hold Shift to change an existing selection |
+| Ctrl-click | List nearby symbols in Normal, zoom in at the pointer in Classic |
+| Ctrl-drag | Zoom into a rectangle on either keyboard layout |
+| Shift+B | Measure between points. Drag or click twice. Esc or right-click puts the ruler away |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
 | Shift+right-click | Contact menu: weapons, salvos, investigate, cancel fire |
 | Right-drag, arrows | Pan |
@@ -114,11 +123,12 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Home / C / F | Fit force / centre / follow |
 | [ / ] | Previous / next chart view |
 | W | Plot a route. Shift-click each turn, then click the destination |
+| Click or drag a boxed + on the selected route | Insert a turn and preview the arrival time. Right-click a waypoint to insert a turn on a short leg |
 | Drag a waypoint or patrol corner | Move it and review the revised leg. Esc cancels the edit |
 | Shift+W | Patrol area: click two opposite corners |
 | S | Return to station after a task or refuelling |
 | N / Shift+N | Next / previous priority contact |
-| . | Hook the next own platform |
+| , / . | Previous / next friendly platform, including in full-screen 3D |
 | B | Range circle from the hooked platform |
 | Tab | NTDS or graphic symbols |
 | Shift+V / K / I | Velocity leaders / track numbers / tags |
@@ -132,10 +142,13 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Keys | What it does |
 |---|---|
 | Double-click a friendly hull | Select it on the chart |
-| Drag in Tether | Orbit the selected platform |
+| Drag in Tether | Orbit the selected platform. Escape or right-click cancels a turn |
+| Angle ▾ in Tether | Jump to a side, ahead, astern or overhead. Previous angle returns to your framing and zoom |
 | Wheel / middle-click | Zoom / reset the current camera |
+| Drag the divider below the command keys | Resize the panes. Double-click to reset |
 | G | Swap the chart and the 3D view |
-| F10 | 3D view full screen |
+| Shift+G | Expand the chart or return to the previous split. The clock opens messages |
+| F10 | Full-screen 3D. Use Prev and Next to change subject, Find to search the roster and the clock to open messages. Choose speed or pause at bottom right |
 | T | Cycle cameras |
 | F9 / F11 / F12 / F8 | Tether / fly-by / action / detached |
 
@@ -175,7 +188,9 @@ These are the default controls. Press **H** to see the bindings for the layout i
 
 **Finding a unit.** **Shift+F** opens the Task Group search. Enter part of a callsign or class, or type a chart number like `#8` or `#0008`. Choose **In flight**, **Submarines** or another filter to narrow the results. **Rescue** shows ships waiting for a pickup and aircraft on the job. Press **Enter** to select a unique result or exact callsign, then **Enter** again to center the chart. **Select listed** replaces the selection with all matches. With more than 20 selected, the chart omits automatic previews and the data display summarizes the group. **Details** still lists every unit. Select one unit and open **Readiness** to see its status bars. **Previous** and **Next** page through the details of a large selection without changing who receives an order.
 
-**Saved groups.** Select the lead ship first. Shift-click to add other platforms, then open **Groups** and choose an empty slot. Click its number on the command strip to recall and centre it. The strip highlights matching groups and keeps room for orders. **Groups** always lists all nine slots, including any hidden at larger interface sizes. Use the same menu to replace or clear a group. Clearing a slot leaves your selection and orders alone.
+**Editing a course.** Select one ship and drag a boxed **+** to add a turn. The old leg fades while the new course appears in blue dashes. You can also click the **+**, then click the new position. To edit a short leg, right-click its destination and choose **Insert waypoint before this one**. On a patrol, right-click the preceding corner and choose **Add corner after this one**. **Esc** cancels. A patrol needs at least three corners. Choose **Clear patrol** to end it.
+
+**Saved groups.** Select the lead ship first. Shift-click to add other platforms, then open **Groups** and choose an empty slot. Click its number on the command strip to recall and centre it. The strip highlights matching groups and keeps room for the active order or measurement. Hover over a short prompt for the full instructions. **Groups** always lists all nine slots, including any hidden at larger interface sizes. Use the same menu to replace or clear a group. Clearing a slot leaves your selection and orders alone.
 
 **Ctrl+1** through **Ctrl+9** save a group and **Alt+1** through **Alt+9** recall it. If your browser reserves these shortcuts, use **Groups**. Recalling a group keeps the original order, skips unavailable members and includes a landed flight when it returns to the air. Saved engagements keep the groups.
 
@@ -308,7 +323,7 @@ Search by class, country, type or a historical ship name. Enter opens the matchi
 
 **Use U.S. ship names** starts on for new fleets. It draws from the history of each class, including retired ships. Extra hulls use a class name and an exercise number. Clear the box to use BLUE 01, BLUE 02 and so on. The choice leaves the seed, stations and aircraft counts alone. Select a U.S. ship on the chart and open **Names** next to its callsign to choose another available name. Ships reserved for later arrivals count as taken. You can always type a custom callsign.
 
-When one side has more than 48 surface ships the builder divides them into independent groups of up to ten. The chart expands to include the outer stations. On a crowded chart, a stack marked **×10** stands for ten nearby ships. Click the stack to select its group, Shift-click to add or remove a group, double-click to zoom in, or Ctrl-click to pick an individual ship. **Fleet Operations** (**J**) lists each group and independent boat. The chart shows ships individually again when you zoom in or a group spreads out.
+When one side has more than 48 surface ships the builder divides them into independent groups of up to ten. The chart expands to include the outer stations. On a crowded chart, a stack marked **×10** stands for ten nearby ships. Click the stack to select its group, Shift-click to add or remove a group, double-click to zoom in, or Alt-click to pick an individual ship on either keyboard layout. **Fleet Operations** (**J**) lists each group and independent boat. The chart shows ships individually again when you zoom in or a group spreads out.
 
 Set **Place / clone quantity** to place or clone several units with one click. The editor checks the whole batch before adding it, and one **Undo** removes it. In **Unit Roster**, search by callsign, class, side or arrival time, then inspect a row to edit that unit on the chart. Renaming a unit updates its linked objectives, home assignments and formation references.
 

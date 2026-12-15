@@ -79,3 +79,80 @@ func test_fictional_islands_use_authored_relief_instead_of_a_shared_plateau() ->
 	assert_eq(land.height_at(Vector2.ZERO), 0.0)
 	land.free()
 	Terrain.clear()
+
+
+func test_waterplanes_follow_the_rendered_hull_not_the_ends_of_an_overhanging_deck() -> void:
+	var gaps := PackedStringArray()
+	for spec: PlatformSpec in DataDB.all_platforms():
+		if spec.domain == "surface" and not WorldScene.LightPoints.WATER_CONTACT.has(spec.id):
+			gaps.append(spec.id)
+	assert_true(gaps.is_empty(), "%d surface models have no water contact" % gaps.size())
+	var scene := _build_scene()
+	scene.paused = true
+	for id: String in ["uscg_wagb_polar_star", "usn_ddg_burke_iii", "usns_epf_spearhead"]:
+		var ship := Unit.new()
+		ship.spec = DataDB.platform(id)
+		ship.speed_kn = 18.0
+		ship.heading_deg = 211.0
+		ship.health = ship.spec.health
+		var entry := WorldPresentation.own_entry(ship)
+		scene.update(0.01, [entry], entry.key)
+		var rec: Dictionary = scene._records[entry.key]
+		var bow: MeshInstance3D = rec.bow
+		var scale := (rec.root as Node3D).scale.x
+		var along := WorldPresentation.heading_vector(ship.heading_deg)
+		var stem := (bow.position.dot(along) + bow.scale.x / 3.0) / scale
+		if id == "uscg_wagb_polar_star":
+			assert_near(stem, 4.055, 0.01, "icebreaker spray begins well behind the deck tip")
+		elif id == "usn_ddg_burke_iii":
+			assert_near(stem, 4.608, 0.01, "fine bow")
+		else:
+			assert_near(rec.bow_beam / scale, 2.718, 0.01, "use the wide twin hulls")
+		scene.reset()
+	scene.free()
+
+
+func test_twin_hulls_keep_the_channel_open_at_either_end_and_share_their_profile() -> void:
+	var scene := _build_scene()
+	scene.paused = true
+	var entries: Array[Dictionary] = []
+	for i in 3:
+		var ship := Unit.new()
+		ship.id = 1 + i
+		ship.spec = DataDB.platform("usns_epf_spearhead" if i < 2 else "cw90_merchant")
+		ship.speed_kn = 19.0
+		ship.position = Vector2(0.0, 0.7 * i)
+		ship.health = ship.spec.health
+		entries.append(WorldPresentation.own_entry(ship))
+	scene.update(0.016, entries, entries[0].key)
+	var first: Texture2D
+	for i in entries.size():
+		var rec: Dictionary = scene._records[entries[i].key]
+		var material: ShaderMaterial = rec.bow.material_override
+		var tex: Texture2D = material.get_shader_parameter("hull_sections")
+		assert_eq(tex.get_width(), 96)
+		var stem: float = material.get_shader_parameter("stem_offset")
+		var mesh: ImmediateMesh = rec.wake.mesh
+		var data := mesh.surface_get_arrays(0)
+		var foam: Color = data[Mesh.ARRAY_COLOR][0]
+		var positions: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+		var stern := (positions[0] + positions[1]) * 0.5
+		var offset: Vector3 = stern - WorldPresentation.to_world(rec.nm, scene.origin_nm, 0.0)
+		var contact: Vector3 = WorldScene.LightPoints.WATER_CONTACT[rec.model_id]
+		assert_near(offset.dot(WorldPresentation.heading_vector(0.0)), contact.x * rec.root.scale.x, 0.001, "wash starts at the actual stern")
+		if i < 2:
+			assert_true(stem > 0.31 and stem < 0.44, "water between separate stems")
+			assert_true(foam.r > 0.31 and foam.r < 0.44 and foam.g < 0.2, "two narrow lanes of turbulence")
+			if i == 0:
+				first = tex
+			else:
+				assert_eq(tex, first, "a second ship uses the same section data")
+		else:
+			assert_eq(stem, 0.0)
+			assert_eq(foam.r, 0.0, "a merchant has a single strip of disturbed water")
+	var lead: Dictionary = scene._records[entries[0].key]
+	entries[0].unit.speed_kn = 0.0
+	scene.update(0.016, entries, entries[0].key)
+	assert_true(not lead.wake.visible and lead.bow.visible, "only the soft water shading remains at rest")
+	assert_eq(lead.bow.material_override.get_shader_parameter("hull_speed"), 0.0)
+	scene.free()

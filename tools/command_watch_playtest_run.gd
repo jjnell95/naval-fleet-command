@@ -80,6 +80,7 @@ func run(scene_tree: SceneTree) -> void:
 	await _chart_click(Vector2(4, -3), true)
 	await _chart_click(Vector2(8, -4))
 	checks["route ends with two new legs, retaining the patrol points as ordinary waypoints"] = not frigate.patrol_active and frigate.waypoints.size() == 6 and frigate.waypoints[-1].distance_to(Vector2(8, -4)) < 0.01
+	await _insert_turn(frigate)
 	checks["chart edits leave the paused clock alone"] = SimClock.paused and SimClock.sim_time == paused_at
 	# Restore the escort with ordinary formation orders, then exercise the same task on an aircraft.
 	main.simulation.unit_manager.issue_order(frigate, Order.form_up(escort_leader, escort_offset))
@@ -183,7 +184,39 @@ func _key(code: Key, shift := false) -> void:
 func _chart_click(world: Vector2, shift := false) -> void:
 	await _click(main.map.get_global_transform_with_canvas() * main.map.world_to_screen(world), shift)
 
-func _drag_leg(start: Vector2, finish: Vector2, cancel: bool) -> void:
+func _insert_turn(ship: Unit) -> void:
+	var chart := main.map
+	var view := chart.chart_view()
+	var before: Array[Vector2] = ship.waypoints.duplicate()
+	if before.size() < 2:
+		checks["last transit leg available"] = false
+		return
+	var a := before[-2]
+	var b := before[-1]
+	var midpoint := (a + b) * 0.5
+	var turn := midpoint + Vector2(0, 2.0)
+	chart.fit_to(midpoint, 10.0)
+	await _frames()
+	await _chart_motion(midpoint)
+	checks["midpoint shows an insert handle"] = not chart._insert_at(chart.world_to_screen(midpoint)).is_empty()
+	await _shot("route-handle")
+	await _drag_leg(midpoint, turn, true)
+	checks["cancel the new turn without touching the route"] = ship.waypoints == before
+	await _drag_leg(midpoint, turn, false, "route-insert")
+	checks["drag inserts exactly one turn between the original endpoints"] = ship.waypoints.size() == before.size() + 1 and ship.waypoints.slice(0, -2) == before.slice(0, -1) and ship.waypoints[-2].distance_to(turn) < 0.01 and ship.waypoints[-1] == b
+	await _shot("route-revised")
+	var point := chart.get_global_transform_with_canvas() * chart.world_to_screen(b)
+	await _click(point, false, false, MOUSE_BUTTON_RIGHT)
+	await _shot("waypoint-menu")
+	await _choose_item("kind", "waypoint_insert")
+	checks["waypoint menu starts a turn before the destination"] = chart.interaction_mode == TacticalMap.InteractionMode.PICK
+	var more := midpoint + Vector2(1.8, 1.0)
+	await _chart_click(more)
+	checks["a second turn keeps the destination"] = chart.interaction_mode == TacticalMap.InteractionMode.SELECT and ship.waypoints.size() == before.size() + 2 and ship.waypoints[-2].distance_to(more) < 0.01 and ship.waypoints[-1] == b
+	chart.restore_chart_view(view)
+
+
+func _drag_leg(start: Vector2, finish: Vector2, cancel: bool, shot := "waypoint-edit") -> void:
 	await _chart_motion(start)
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
@@ -193,26 +226,28 @@ func _drag_leg(start: Vector2, finish: Vector2, cancel: bool) -> void:
 		main.get_viewport().push_input(event, true)
 		await tree.process_frame
 		if pressed:
-			await _chart_motion(finish)
+			await _chart_motion(finish, true)
 			if cancel:
 				await _key(KEY_ESCAPE)
 			else:
-				await _shot("waypoint-edit")
+				await _shot(shot)
 	await _frames()
 
-func _chart_motion(world: Vector2) -> void:
+func _chart_motion(world: Vector2, dragging := false) -> void:
 	var event := InputEventMouseMotion.new()
+	if dragging:
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT
 	event.position = main.map.get_global_transform_with_canvas() * main.map.world_to_screen(world)
 	main.get_viewport().push_input(event, true)
 	await _frames()
 
-func _click(point: Vector2, shift := false, ctrl := false) -> void:
+func _click(point: Vector2, shift := false, ctrl := false, button := MOUSE_BUTTON_LEFT) -> void:
 	var motion := InputEventMouseMotion.new()
 	motion.position = point
 	main.get_viewport().push_input(motion, true)
 	for pressed: bool in [true, false]:
 		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_index = button
 		event.position = point
 		event.shift_pressed = shift
 		event.ctrl_pressed = ctrl

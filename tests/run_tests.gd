@@ -82,6 +82,9 @@ func _run() -> void:
 			t.failures.clear()
 			t.expected_engine_errors.clear()
 			t.call(n)
+			# Let Godot drain layout, drawing and deferred calls before
+			# attributing errors. Otherwise the entire suite fills one frame.
+			await process_frame
 			for error: String in errors.take_errors():
 				var expected := false
 				for message: String in t.expected_engine_errors.duplicate():
