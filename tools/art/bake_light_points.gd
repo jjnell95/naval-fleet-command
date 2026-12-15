@@ -17,7 +17,8 @@ func _bake() -> void:
 	var silhouettes := {}
 	var rest := {}
 	var boats := {}
-	var points := measure_all(parent, silhouettes, rest, boats)
+	var planes := {}
+	var points := measure_all(parent, silhouettes, rest, boats, planes)
 	parent.free()
 	if points.is_empty():
 		push_error("No ship or aircraft meshes found. Run the project import first.")
@@ -110,9 +111,20 @@ func _bake() -> void:
 	lines.append("}")
 	lines.append("## Stern, stem and beam where the hull meets the water.")
 	lines.append("const WATER_CONTACT := {")
-	for id: String in surfaces:
-		if surfaces[id].has("water_contact"):
-			lines.append('	"%s": Vector3(%.6f, %.6f, %.6f),' % ([id] + surfaces[id].water_contact))
+	for id: String in ids:
+		if not planes.has(id):
+			continue
+		if planes[id].is_empty():
+			push_error("No continuous waterline on %s" % id)
+			quit(1)
+			return
+		lines.append('	"%s": Vector3(%.6f, %.6f, %.6f),' % ([id] + planes[id].contact))
+	lines.append("}")
+	lines.append("## Centreline offset, then outer, inner and centre half-widths in RGB8.")
+	lines.append("const WATER_SECTIONS := {")
+	for id: String in ids:
+		if planes.has(id):
+			lines.append('	"%s": [%.6f, "%s"],' % [id, planes[id].offset, planes[id].sections])
 	lines.append("}")
 	lines.append("## Flight deck, port and starboard island boards.")
 	lines.append("const FLIGHT_NUMBERS := {")
@@ -182,7 +194,8 @@ static func surface_data() -> Dictionary:
 	return out
 
 
-static func measure_all(parent: Node3D, airframes: Variant = null, rest: Variant = null, boats: Variant = null) -> Dictionary:
+static func measure_all(parent: Node3D, airframes: Variant = null, rest: Variant = null, boats: Variant = null, planes: Variant = null) -> Dictionary:
+	var surfaces := surface_data() if planes is Dictionary else {}
 	var results := {}
 	var models := WorldModels.new()
 	for spec: PlatformSpec in DataDB.all_platforms():
@@ -191,7 +204,10 @@ static func measure_all(parent: Node3D, airframes: Variant = null, rest: Variant
 			continue
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % spec.id):
 			continue
-		var model: Node3D = models.acquire(spec.id, parent).node
+		var acquired := models.acquire(spec.id, parent)
+		var model: Node3D = acquired.node
+		if spec.domain == "surface" and planes is Dictionary:
+			planes[spec.id] = _waterplane(model, acquired.bounds, surfaces.get(spec.id, {}))
 		if hull:
 			boats[spec.id] = _extremes(model, false)
 			model.free()
@@ -203,6 +219,73 @@ static func measure_all(parent: Node3D, airframes: Variant = null, rest: Variant
 			rest[spec.id] = _resting_pose(model)
 		model.free()
 	return results
+
+
+## Intersect model triangles with calm water. The render origin for a flight
+## deck is its centreline. Other hulls may be off-centre under an overhang.
+## Cut 96 sections from stern to stem. Store outer half-width in red and
+## the inner edge of a side hull in green. On trimarans blue holds the
+## centre hull. Widths are fractions of the half-beam.
+static func _waterplane(model: Node3D, bounds: AABB, info: Dictionary) -> Dictionary:
+	# Import quantisation leaves a hairline gap where the painted topsides
+	# meet the underwater coating. Take the section just above this seam.
+	var height := float(info.get("waterline_y", (0.5 - PlatformArt.WATERLINE) * bounds.size.y)) + 0.0005
+	var deck: Array = info.get("deck_origin", [0.0, 0.0, 0.0])
+	var segments := PackedVector2Array()
+	var inverse := model.global_transform.affine_inverse()
+	for mi: MeshInstance3D in model.get_meta("model_meshes"):
+		var local := inverse * mi.global_transform
+		var box := local * mi.get_aabb()
+		if box.position.y > height or box.end.y < height:
+			continue
+		var verts := local * mi.mesh.get_faces()
+		for i in range(0, verts.size(), 3):
+			var a := verts[i + 2]
+			for k in 3:
+				var b := verts[i + k]
+				if (a.y < height) != (b.y < height):
+					var p := a.lerp(b, (height - a.y) / (b.y - a.y))
+					segments.append(Vector2(p.x - float(deck[0]), p.z - float(deck[2])))
+				a = b
+	if segments.is_empty():
+		return {}
+	var plan := Rect2(segments[0], Vector2.ZERO)
+	for p in segments:
+		plan = plan.expand(p)
+	var centre := plan.get_center().y
+	var half := plan.size.y * 0.5
+	var sections := PackedByteArray()
+	const COUNT := 96
+	for k in COUNT:
+		var x := plan.position.x + plan.size.x * (k + 0.5) / COUNT
+		var hits := PackedFloat32Array()
+		for i in range(0, segments.size(), 2):
+			var a := segments[i]
+			var b := segments[i + 1]
+			if (a.x < x) != (b.x < x):
+				hits.append(lerpf(a.y, b.y, (x - a.x) / (b.x - a.x)) - centre)
+		if hits.size() < 2:
+			return {}
+		hits.sort()
+		# Pair port and starboard. A paint seam or a fitting cut on
+		# one side alone must not turn a monohull into a catamaran.
+		var outer := (hits[-1] - hits[0]) * 0.5
+		var inner := 0.0
+		var middle := 0.0
+		if hits.size() in [4, 6] and hits[1] < 0 and hits[-2] > 0:
+			inner = (hits[-2] - hits[1]) * 0.5
+			if hits.size() == 6:
+				middle = (hits[3] - hits[2]) * 0.5
+		for width: float in [outer, inner, middle]:
+			sections.append(clampi(roundi(255.0 * width / half), 0, 255))
+	# Isolated intersections at a stem, transom or fitting are too short
+	# to be a separate hull. Only keep a channel across adjacent sections.
+	for k in COUNT:
+		var i := k * 3 + 1
+		if (k == 0 or sections[i - 3] == 0) and (k == COUNT - 1 or sections[i + 3] == 0):
+			sections[i] = 0
+			sections[i + 1] = 0
+	return {"contact": [plan.position.x, plan.end.x, plan.size.y], "offset": centre, "sections": sections.hex_encode()}
 
 
 ## The lower edge of the side silhouette that crosses the origin
