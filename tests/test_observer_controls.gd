@@ -160,3 +160,84 @@ func test_observer_steps_from_no_selection_or_a_group_choose_the_first_and_last_
 	_key(main, KEY_PERIOD)
 	assert_eq(main.map.selected, [own[0]])
 	_close(main)
+
+
+func test_observer_uses_the_return_chart_when_cycling_near_the_edge() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var own := m._own_units()
+	m.select_units([own[0]])
+	for expanded in [false, true]:
+		if expanded:
+			_key(main, KEY_G, true)
+			_settle(main)
+		m.ppn = 20.0
+		m.center_nm = own[1].position + Vector2(0.4 * m.size.x / m.ppn, 0.0)
+		var before := m.chart_view()
+		assert_true(m.unobstructed_chart_rect().has_point(m.world_to_screen(own[1].position)))
+		var history := m._earlier_views.duplicate()
+		_key(main, KEY_F10)
+		_settle(main)
+		_key(main, KEY_PERIOD)
+		assert_eq(m.selected, [own[1]])
+		assert_eq(m.chart_view(), before, "the small hidden pane cannot pan the visible chart")
+		_key(main, KEY_COMMA)
+		_key(main, KEY_ESCAPE)
+		_settle(main)
+		m.finish_reveal()
+		assert_eq(m.selected, [own[0]])
+		assert_eq(m.chart_view(), before)
+		assert_eq(m._earlier_views, history, "cycling in the observer does not add chart jumps")
+	_close(main)
+
+
+func test_cycling_past_a_distant_ship_does_not_move_the_chart_behind_the_observer() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var start := m._own_units()[0]
+	m.select_units([start])
+	m.ppn = 10.0
+	m.center_nm = Vector2(-500, 300)
+	var before := m.chart_view()
+	_key(main, KEY_F10)
+	_settle(main)
+	_key(main, KEY_PERIOD)
+	_key(main, KEY_PERIOD)
+	assert_eq(m.chart_view(), before, "only the ship we return with needs to be visible")
+	assert_eq(main.save_engagement("observer", "manual", "Observer"), "")
+	assert_eq(main.load_engagement(SaveGame.slot_path("observer")), "")
+	_settle(main)
+	assert_true(main._world_full and m.reveal_on_return)
+	assert_eq(m.chart_view(), before)
+	var last := m.selected[0] as Unit
+	_key(main, KEY_F10)
+	_settle(main)
+	m.finish_reveal()
+	assert_true(not m.reveal_on_return)
+	assert_eq(m.world_to_screen(last.position), m.unobstructed_chart_rect().get_center())
+	assert_eq(m.ppn, before.ppn)
+	assert_eq(m._earlier_views, [before], "one return, one step in the chart history")
+	m.revisit_chart_view()
+	assert_eq(m.chart_view(), before)
+	_close(main)
+
+
+func test_explicit_navigation_and_new_selections_take_precedence_over_a_pending_reveal() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	m.select_units([m._own_units()[0]])
+	var before := m.chart_view()
+	_key(main, KEY_F10)
+	_settle(main)
+	_key(main, KEY_PERIOD)
+	assert_true(m.reveal_on_return)
+	m.select_units([m._own_units()[0]])
+	assert_true(not m.reveal_on_return)
+	_key(main, KEY_PERIOD)
+	_key(main, KEY_HOME)
+	assert_true(m.visible and not m.reveal_on_return)
+	assert_eq(m.chart_view(), before, "let the requested fit run after layout")
+	_close(main)

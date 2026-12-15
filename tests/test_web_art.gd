@@ -11,7 +11,12 @@ func test_all_browser_downloads_match_the_loader_and_versioned_artwork() -> void
 		return
 	var config: Dictionary = JSON.parse_string(hit.get_string(1))
 	var files: Dictionary = config.fileSizes
-	var wanted := ["index.wasm", "index.pck", "models.pck", "portraits.pck"]
+	var artwork := ["models.pck", "models-2.pck", "portraits.pck"]
+	var wanted := ["index.wasm", "index.pck"] + artwork
+	var mounted: Array = []
+	for path: String in WebArt.ART_PACKS:
+		mounted.append(path.get_file())
+	assert_eq(mounted, artwork, "the first autoload mounts each art pack in the manifest")
 	for url: String in files:
 		var name := url.get_slice("?", 0)
 		assert_true(wanted.has(name), "extra or repeated web resource " + url)

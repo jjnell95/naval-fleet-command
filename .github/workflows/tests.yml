@@ -53,7 +53,24 @@ jobs:
         run: python3 tools/test_runner_self_check.py ~/godot/godot
 
       - name: Regression tests
-        run: timeout 2400 ~/godot/godot --headless --path . --script tests/run_tests.gd
+        run: |
+          set -o pipefail
+          log="$RUNNER_TEMP/regression.log"
+          timeout 2400 ~/godot/godot --headless --path . --script tests/run_tests.gd 2>&1 | tee "$log" || {
+            status=$?
+            # Record the last test and native errors even if Godot aborts
+            # before it prints a summary. Preserve the original failure code.
+            python3 - "$log" <<'PY'
+          from pathlib import Path
+          import sys
+          lines = Path(sys.argv[1]).read_text(errors="replace").splitlines()
+          last = next((s for s in reversed(lines) if s.startswith(("PASS  ", "FAIL  "))), "No completed tests")
+          errors = [s for s in lines if s.startswith(("FAIL  ", "SCRIPT ERROR:", "FATAL:"))]
+          excerpt = "\n".join(dict.fromkeys([last, *errors[:4], *lines[-36:]]))[:4000]
+          print("::error title=Regression test failure::" + excerpt.replace("%", "%25").replace("\n", "%0A"))
+          PY
+            exit "$status"
+          }
 
       - name: Northern Passage outcomes and deterministic replay
         run: python3 tools/verify_northern_passage.py ~/godot/godot

@@ -194,3 +194,22 @@ func test_legacy_and_damaged_layout_data_leave_all_controls_on_screen() -> void:
 		_settle(main)
 		assert_true(main.map.size.y >= 320 and main._bottom_strip.size.y >= 208 and main._bottom_strip.get_global_rect().end.y <= main.size.y)
 	_close(main)
+
+
+func test_system_cancellation_of_the_divider_keeps_the_previous_split() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var divider := main._divider
+	var share := divider.share
+	var at := divider.get_global_rect().get_center()
+	_left(main, at, true)
+	assert_true(divider._held)
+	var release := InputEventMouseButton.new()
+	release.position = at - Vector2(0, 65)
+	release.global_position = release.position
+	release.button_index = MOUSE_BUTTON_LEFT
+	release.canceled = true
+	main.get_viewport().push_input(release)
+	assert_true(not divider._held)
+	assert_eq(divider.share, share)
+	_close(main)

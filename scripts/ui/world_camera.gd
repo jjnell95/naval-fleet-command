@@ -74,6 +74,8 @@ var mode := TETHER
 var orbit_az := DEFAULT_AZ
 var orbit_pitch := DEFAULT_PITCH
 var zoom := 1.0
+## Named angles stay relative to the subject even when the observer dives.
+var inspection_view := false
 ## Fly-by, Action and Detached keep their station and zoom optically, each with its own lens.
 var _lens := {FLYBY: 1.0, ACTION: 1.0, DETACHED: 1.0}
 ## Keep the default horizon composition when this same camera moves between a wide lower pane
@@ -178,6 +180,7 @@ func reset() -> void:
 
 
 func reset_orbit() -> void:
+	inspection_view = false
 	orbit_az = DEFAULT_AZ
 	orbit_pitch = DEFAULT_PITCH
 	zoom = 1.0
@@ -187,6 +190,8 @@ func reset_orbit() -> void:
 ## floating origin and viewport size. They belong to the subject that established them.
 func capture_view(subject_key: String) -> Dictionary:
 	var saved := {"mode": mode, "azimuth": orbit_az, "pitch": orbit_pitch, "zoom": zoom, "lenses": _lens.duplicate()}
+	if inspection_view:
+		saved["inspection_view"] = true
 	if mode == DETACHED and _detached_valid:
 		saved["eye_chart"] = _detached
 	elif mode == FLYBY and _station_valid:
@@ -373,7 +378,11 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	var direction := orbit_offset(_az, _pitch, 1.0)
 	var want_dist := tether_distance(frame_span, zoom, want_pitch, viewport_aspect)
 	var shift := Vector3.ZERO
-	if subject.has("hull_outline"):
+	if subject.has("model_corners"):
+		var fit := model_fit(subject, direction)
+		shift = Vector3(fit.x, fit.y, fit.z)
+		want_dist = fit.w
+	elif subject.has("hull_outline"):
 		# Smooth the requested zoom. DiveObserver must choose the actual
 		# range after accounting for the room above and below the boat.
 		want_dist = span * zoom
@@ -396,6 +405,14 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	target += shift
 	var distance := deck_clearance_distance(subject, direction, _dist, shift)
 	return {"eye": target + direction * distance, "look": target}
+
+
+## Keep the same fill and zoom when a hill forces the eye higher.
+func model_fit(subject: Dictionary, direction: Vector3) -> Vector4:
+	var span := float(subject.length)
+	var fit := outline_fit(subject.model_corners, subject.attitude, direction, viewport_aspect, 0.78, span * 0.85)
+	fit.w = clampf(fit.w * zoom, maxf(span * 0.60, TETHER_MIN_HOME_M * MIN_ZOOM), TETHER_MAX_M)
+	return fit
 
 
 static func pickup_fit(subject: Dictionary, direction: Vector3, aspect: float) -> Vector4:

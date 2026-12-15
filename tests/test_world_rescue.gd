@@ -185,7 +185,17 @@ func test_player_can_follow_a_lift_save_the_view_and_return_to_the_previous_orbi
 	assert_eq(view._lift_button.text, "Hoist")
 	view._lift_button.pressed.emit()
 	view._zoom_by(0.77)
-	view._lift.drag(28.0, 14.0)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.position = view.size * 0.5
+	press.pressed = true
+	view._gui_input(press)
+	var release := press.duplicate() as InputEventMouseButton
+	release.position += Vector2(28, 14)
+	release.pressed = false
+	view._gui_input(release)
+	assert_near(view._lift.pan, 8.12)
+	assert_near(view._lift.pitch, 3.5)
 	view._process(0.016)
 	assert_eq(view._lift_button.text, "Orbit")
 	assert_true(view._motion_label.text.contains("Lift 1 of 8"))
