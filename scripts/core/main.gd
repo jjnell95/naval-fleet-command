@@ -80,6 +80,8 @@ var _views_swapped := false
 ## F10 can temporarily cover either the ordinary split or the expanded chart.
 var _chart_full := false
 var _world_full := false
+var _web_canvas: JavaScriptObject
+var _web_key_listener: JavaScriptObject
 var _cds_menus: CdsMenus
 var _key_help: KeyCommands
 var _command_taken := false  # the player has taken command of the loaded operation
@@ -478,6 +480,20 @@ func _ready() -> void:
 	print("[Main] %s booted (version %s) — %d units, Godot %s" % [GAME_TITLE, VERSION, simulation.unit_manager.units.size(), Engine.get_version_info()["string"]])
 	_dev = DevHarness.new(self)
 	_dev.handle_flags()
+	if OS.has_feature("web"):
+		var document := JavaScriptBridge.get_interface("document")
+		if document != null:
+			_web_canvas = document.getElementById("canvas")
+		if _web_canvas != null:
+			_web_key_listener = JavaScriptBridge.create_callback(_web_drag_key)
+			_web_canvas.addEventListener("keydown", _web_key_listener, true)
+
+
+func _exit_tree() -> void:
+	if _web_canvas != null:
+		_web_canvas.removeEventListener("keydown", _web_key_listener, true)
+		_web_key_listener = null
+		_web_canvas = null
 
 
 func _process(delta: float) -> void:
@@ -595,6 +611,7 @@ func _close_engagement_dialogs() -> void:
 	_air_picking = false
 	_engage_picking = false
 	_mark_picking = false
+	regional.cancel_drag()
 	map.cancel_drag()
 	map.cancel_interaction_mode()
 	if data_display != null:
@@ -875,6 +892,7 @@ func _capture_presentation() -> Dictionary:
 		"selected_track": map.selected_track.id if map.selected_track != null else "",
 		"inspecting_track": map.inspection_track() != null,
 		"follow_selection": map.follow_selection,
+		"reveal_on_return": map.reveal_on_return,
 		"time_rate": SimClock.multiplier(),
 		"pause_at_station": _sailing.pause_at_station,
 		"autosaved_at": _autosaved_at,
@@ -940,6 +958,7 @@ func _restore_presentation(d: Dictionary) -> void:
 	map.restore_chart_marks(d.get("chart_labels", marks))
 	if d.get("follow_selection", view.get("follow", false)) and (not inspecting or map.inspection_track() != null):
 		map.set_follow_selection(true)
+	map.reveal_on_return = _world_full and d.get("reveal_on_return") == true
 	var index := int(d.get("speed_index", 0))
 	if d.has("time_rate"):
 		index = 0
@@ -1006,6 +1025,7 @@ func _arrange_views() -> void:
 	map.cancel_drag()
 	regional.cancel_drag()
 	_divider.cancel_drag()
+	_world_view.cancel_drag()
 	var top: Control = _world_view if _world_full or (_views_swapped and not _chart_full) else map
 	var pane: Control = map if top == _world_view else _world_view
 	for pair: Array in [[top, _upper], [pane, _view_frame]]:
@@ -1023,6 +1043,9 @@ func _arrange_views() -> void:
 	_world_view.set_layout_state(_views_swapped and not _chart_full, _world_full)
 	_world_view.rig.cut()
 	_sync_overlay()
+	if map.visible and map.reveal_on_return:
+		# The containers assign the returning chart its actual bounds after this layout pass.
+		map.finish_reveal.call_deferred()
 	call_deferred("_focus_map_if_clear")
 
 
@@ -1442,6 +1465,8 @@ func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -
 		map.cancel_drag()
 		regional.cancel_drag()
 		_divider.cancel_drag()
+		if _world_view != null:
+			_world_view.cancel_drag()
 	# The 3D pane stops rendering behind a full-screen surface; nobody can see it there.
 	if _world_view != null:
 		_world_view.set_suspended(not enabled and not keep_world_visible)
@@ -1879,7 +1904,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "reset_split", "label": "Reset pane heights", "description": "Restore the original pane heights. Double-clicking the divider also works.", "enabled": true},
 		{"id": "world_full", "label": "3D view full screen", "description": "Give the 3D view the whole window; press again or Escape to return.", "shortcut": "F10", "enabled": true, "state": "on" if _world_full else "off"},
 		{"id": "camera_cycle", "label": "Cycle 3D camera", "description": "Tether, fly-by, action and detached cameras in turn.", "shortcut": "" if classic_keys else "T", "enabled": true, "state": _world_view.camera_mode_name()},
-		{"id": "camera_tether", "label": "Tether camera", "description": "Follow the hooked platform from behind and above.", "shortcut": "F9", "enabled": true},
+		{"id": "camera_tether", "label": "Tether camera", "description": "Follow the hooked platform. Drag to orbit or choose a view from Angle.", "shortcut": "F9", "enabled": true},
 		{"id": "camera_flyby", "label": "Fly-by camera", "description": "Hold a point ahead of the hooked platform and let it pass.", "shortcut": "F11", "enabled": true},
 		{"id": "camera_action", "label": "Action camera", "description": "Cut to launches, hits and deck events you can see, then back.", "shortcut": "F12", "enabled": true},
 		{"id": "camera_detached", "label": "Detached camera", "description": "Stop the camera where it is and watch the platform move away.", "shortcut": "F8", "enabled": true},
@@ -2110,6 +2135,7 @@ func _run_palette_action(id: String) -> void:
 			map.set_follow_selection(not map.follow_selection)
 		"focus_selection", "fit_fleet", "fit_theatre", "chart_zoom_in", "chart_zoom_out", "previous_chart_view", "next_chart_view":
 			if _world_full:
+				map.reveal_on_return = false
 				_reveal_chart()
 				# The containers have not laid out the restored panes yet.
 				_navigate_chart.call_deferred(id)
@@ -2189,6 +2215,32 @@ func _run_palette_action(id: String) -> void:
 				_set_time_scale(int(id.trim_prefix("speed_")))
 
 
+## Godot Web queues keys for the next frame but dispatches mouse releases
+## immediately. An Escape pressed first has to cancel the drag before that
+## release. Leave all other keys and ordinary Escape to the engine.
+func _web_drag_key(args: Array) -> void:
+	var event: JavaScriptObject = args[0]
+	if event.key == "Escape" and not event.repeat and _cancel_pointer_drag():
+		event.preventDefault()
+		event.stopImmediatePropagation()
+
+
+func _cancel_pointer_drag() -> bool:
+	if _has_visible_modal() or _cds_menus.is_open():
+		return false
+	if _divider.drag_pending():
+		_divider.cancel_drag()
+	elif _world_view.drag_pending():
+		_world_view.cancel_drag()
+	elif regional.drag_pending():
+		regional.cancel_drag()
+	elif map.drag_pending():
+		map.cancel_interaction_mode()
+	else:
+		return false
+	return true
+
+
 ## Space is the pause key on the command deck (under the Classic keys it hooks the platform on the
 ## radio). It is taken here, before the GUI sees it, because a focused button also answers Space:
 ## pausing just after clicking ENGAGE would fire again. Tab is taken here too (NTDS or graphic
@@ -2197,6 +2249,10 @@ func _run_palette_action(id: String) -> void:
 func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
+		return
+	# A modifier can still be down from starting a box selection or zoom.
+	if k.keycode == KEY_ESCAPE and _cancel_pointer_drag():
+		get_viewport().set_input_as_handled()
 		return
 	# Actions opens from anywhere, including from inside a search field.
 	if k.keycode == KEY_K and (k.meta_pressed or k.ctrl_pressed) and not _editor.visible:
