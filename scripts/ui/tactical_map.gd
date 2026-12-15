@@ -945,6 +945,12 @@ func _zoom_at(screen_pos: Vector2, factor: float) -> void:
 	_pending_fit = false
 	var anchor := screen_to_world(screen_pos)
 	ppn = clampf(ppn * factor, MIN_PPN, MAX_PPN)
+	_place_chart_anchor(anchor, screen_pos)
+
+
+## Solve from the original grab point. Applying a correction to the current
+## centre would round again on release, even if the pointer hasn't moved.
+func _place_chart_anchor(anchor: Vector2, screen_pos: Vector2) -> void:
 	center_nm = Vector2(anchor.x - (screen_pos.x - size.x * 0.5) / ppn, anchor.y + (screen_pos.y - size.y * 0.5) / ppn)
 
 
@@ -1513,7 +1519,7 @@ func _handle_mouse_motion(e: InputEventMouseMotion) -> void:
 ## the point under the original press instead of accumulating mouse deltas.
 func _pan_to(at: Vector2) -> void:
 	set_follow_selection(false)
-	center_nm += _pan_anchor - screen_to_world(at)
+	_place_chart_anchor(_pan_anchor, at)
 
 
 func _finish_pan(e: InputEventMouseButton) -> void:
@@ -1550,6 +1556,10 @@ func _begin_drag(mode: DragMode, e: InputEventMouseButton) -> void:
 		_pan_follow = follow_selection
 		_pan_anchor = screen_to_world(e.position)
 		mouse_default_cursor_shape = Control.CURSOR_DRAG
+
+
+func drag_pending() -> bool:
+	return _drag_mode != DragMode.NONE
 
 
 ## Drops any drag in progress. The chart moves between the top area and the 3D pane (G, F10), and

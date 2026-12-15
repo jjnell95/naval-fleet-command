@@ -2,6 +2,16 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Returning to the browser game, December 2026
+
+- The browser now downloads the 3D models in two smaller files. A browser that skipped caching the previous 50 MB file can reuse both parts on a return visit. The first visit still downloads the full artwork.
+
+## Escape during a drag, December 2026
+
+- Escape cancels a chart drag, pane resize or camera turn even when the browser receives the mouse release in the same frame. It no longer drops the selection after a cancelled pan.
+- You can keep Shift or Ctrl held while pressing Escape to cancel a selection or a zoom.
+- Panning keeps the exact chart position shown under the pointer when you release it, even when the browser skips a frame.
+
 ## Returning from the observer, December 2026
 
 - Cycling ships in full-screen 3D leaves the chart where you put it. When you come back, the chart moves only if the last ship you selected is outside the visible area. Press **[** to undo that one move.

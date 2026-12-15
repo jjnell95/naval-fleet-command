@@ -38,6 +38,10 @@ func set_split(value: Variant = DEFAULT_SHARE) -> void:
 	_top.size_flags_stretch_ratio = share / (1.0 - share)
 
 
+func drag_pending() -> bool:
+	return _held
+
+
 func cancel_drag() -> void:
 	if _held:
 		_held = false

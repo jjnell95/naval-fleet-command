@@ -80,6 +80,8 @@ var _views_swapped := false
 ## F10 can temporarily cover either the ordinary split or the expanded chart.
 var _chart_full := false
 var _world_full := false
+var _web_canvas: JavaScriptObject
+var _web_key_listener: JavaScriptObject
 var _cds_menus: CdsMenus
 var _key_help: KeyCommands
 var _command_taken := false  # the player has taken command of the loaded operation
@@ -478,6 +480,20 @@ func _ready() -> void:
 	print("[Main] %s booted (version %s) — %d units, Godot %s" % [GAME_TITLE, VERSION, simulation.unit_manager.units.size(), Engine.get_version_info()["string"]])
 	_dev = DevHarness.new(self)
 	_dev.handle_flags()
+	if OS.has_feature("web"):
+		var document := JavaScriptBridge.get_interface("document")
+		if document != null:
+			_web_canvas = document.getElementById("canvas")
+		if _web_canvas != null:
+			_web_key_listener = JavaScriptBridge.create_callback(_web_drag_key)
+			_web_canvas.addEventListener("keydown", _web_key_listener, true)
+
+
+func _exit_tree() -> void:
+	if _web_canvas != null:
+		_web_canvas.removeEventListener("keydown", _web_key_listener, true)
+		_web_key_listener = null
+		_web_canvas = null
 
 
 func _process(delta: float) -> void:
@@ -2199,6 +2215,32 @@ func _run_palette_action(id: String) -> void:
 				_set_time_scale(int(id.trim_prefix("speed_")))
 
 
+## Godot Web queues keys for the next frame but dispatches mouse releases
+## immediately. An Escape pressed first has to cancel the drag before that
+## release. Leave all other keys and ordinary Escape to the engine.
+func _web_drag_key(args: Array) -> void:
+	var event: JavaScriptObject = args[0]
+	if event.key == "Escape" and not event.repeat and _cancel_pointer_drag():
+		event.preventDefault()
+		event.stopImmediatePropagation()
+
+
+func _cancel_pointer_drag() -> bool:
+	if _has_visible_modal() or _cds_menus.is_open():
+		return false
+	if _divider.drag_pending():
+		_divider.cancel_drag()
+	elif _world_view.drag_pending():
+		_world_view.cancel_drag()
+	elif regional.drag_pending():
+		regional.cancel_drag()
+	elif map.drag_pending():
+		map.cancel_interaction_mode()
+	else:
+		return false
+	return true
+
+
 ## Space is the pause key on the command deck (under the Classic keys it hooks the platform on the
 ## radio). It is taken here, before the GUI sees it, because a focused button also answers Space:
 ## pausing just after clicking ENGAGE would fire again. Tab is taken here too (NTDS or graphic
@@ -2207,6 +2249,10 @@ func _run_palette_action(id: String) -> void:
 func _input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if k == null or not k.pressed or k.echo:
+		return
+	# A modifier can still be down from starting a box selection or zoom.
+	if k.keycode == KEY_ESCAPE and _cancel_pointer_drag():
+		get_viewport().set_input_as_handled()
 		return
 	# Actions opens from anywhere, including from inside a search field.
 	if k.keycode == KEY_K and (k.meta_pressed or k.ctrl_pressed) and not _editor.visible:
@@ -2465,11 +2511,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			_toggle_pause()
 		KEY_ESCAPE:
-			if _world_view.drag_pending():
-				_world_view.cancel_drag()
-			elif regional.drag_pending():
-				regional.cancel_drag()
-			elif status_boards.visible:
+			if status_boards.visible:
 				status_boards.close_boards()
 			elif _world_full:
 				_toggle_world_full()
