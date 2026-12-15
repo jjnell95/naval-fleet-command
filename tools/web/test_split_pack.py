@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from split_pack import HEADER, check_export, export_identity, group, read_pack, write_pack
+from split_pack import HEADER, check_export, export_identity, group, read_pack, split, write_pack
 
 
 def item(payload):
@@ -81,6 +81,29 @@ class WebPacks(unittest.TestCase):
         for path in ("example.glb.import", "scenes/chart.scn", ".godot/imported/sky.png-123.ctex"):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "stale"):
                 check_export({path: b"a"}, {path: b"b"})
+
+    def test_a_model_and_its_textures_stay_together_across_imports(self):
+        for name, pack in (("ship", "models.pck"), ("cutter", "models-2.pck")):
+            for suffix in [".glb-a1.scn", ".glb-b2.scn", "_shade.png-c3.ctex", "_deck_mask.png-d4.ctex"]:
+                with self.subTest(model=name, suffix=suffix):
+                    self.assertEqual(group(f".godot/imported/{name}{suffix}"), pack)
+
+    def test_changing_one_model_leaves_the_other_downloads_intact(self):
+        folder = self.file.parent
+        ship = ".godot/imported/ship.glb-123.scn"
+        other = ".godot/imported/cutter.glb-456.scn"
+        art = ".godot/imported/ship_thumb.png-789.ctex"
+        entries = {"project.binary": item(b"project"), ship: item(b"hull"),
+                   other: item(b"cutter"), art: item(b"preview")}
+        write_pack(self.file, self.header, entries)
+        split(self.file, folder)
+        packs = {p.name: p.read_bytes() for p in folder.glob("*.pck") if p != self.file}
+        self.assertEqual(set(packs), {"index.pck", "models.pck", "models-2.pck", "portraits.pck"})
+        entries[ship] = item(b"new hull")
+        write_pack(self.file, self.header, entries)
+        split(self.file, folder)
+        changed = {name for name, data in packs.items() if (folder / name).read_bytes() != data}
+        self.assertEqual(changed, {"models.pck"})
 
     def test_only_imported_models_and_recognition_textures_move(self):
         for name in ["assets/models/example.glb.import", "scenes/desk.scn",

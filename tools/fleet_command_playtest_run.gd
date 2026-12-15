@@ -602,6 +602,25 @@ func _command_panes() -> void:
 	checks["Escape preserves the hook and restores the chart"] = chart.chart_view() == view and chart.selected == [frigate] and _fits(divider) and SimClock.paused
 	await _measure_chart()
 	await _regional_pan()
+	await _observer_chart_return()
+
+
+func _observer_chart_return() -> void:
+	var viewport := main.get_viewport()
+	var chart := main.map
+	var initial := chart.chart_view()
+	chart.center_on(frigate.position + Vector2(chart.size.x / chart.ppn, 0))
+	var distant := chart.chart_view()
+	await _key_in(viewport, KEY_F10)
+	await _key_in(viewport, KEY_PERIOD)
+	await _key_in(viewport, KEY_COMMA)
+	checks["cycling ships in 3D leaves the hidden chart still"] = chart.chart_view() == distant and chart.selected == [frigate]
+	await _key_in(viewport, KEY_ESCAPE)
+	checks["only the last ship is brought back into view"] = _fits(chart) and chart.world_to_screen(frigate.position).distance_to(chart.unobstructed_chart_rect().get_center()) < 0.1 and chart.ppn == distant.ppn
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	checks["one previous view returns to the original distant position"] = chart.chart_view() == distant
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	checks["cycling left no intermediate chart jumps"] = chart.chart_view() == initial
 
 
 func _turn_observer() -> void:

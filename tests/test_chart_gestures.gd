@@ -113,6 +113,29 @@ func test_classic_ctrl_click_over_a_board_cannot_zoom_the_chart_behind_it() -> v
 	_close(main)
 
 
+func test_chart_pan_commits_the_exact_preview() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var view := m.chart_view()
+	var start := Vector2(1131, 219)
+	var mid := start + Vector2(70, 30)
+	var end := start + Vector2(140, 60)
+	_button(main, start, MOUSE_BUTTON_RIGHT, true)
+	_drag(main, start, mid, MOUSE_BUTTON_MASK_RIGHT)
+	_drag(main, mid, end, MOUSE_BUTTON_MASK_RIGHT)
+	var preview := m.chart_view()
+	assert_true(preview != view, "pan moved the chart")
+	_button(main, end, MOUSE_BUTTON_RIGHT, false)
+	assert_eq(m.chart_view(), preview, "releasing where the last motion stopped must keep the exact view")
+
+	m.restore_chart_view(view)
+	_button(main, start, MOUSE_BUTTON_RIGHT, true)
+	_button(main, end, MOUSE_BUTTON_RIGHT, false)
+	assert_eq(m.chart_view(), preview, "the same end points give the same view when frames are skipped")
+	_close(main)
+
+
 func test_a_coalesced_drag_pans_to_the_release_and_cannot_issue_a_course_change() -> void:
 	var main := _open("northern_passage.json")
 	_window(main)
@@ -401,4 +424,24 @@ func test_a_cancelled_measurement_keeps_the_last_reading_until_the_next_real_cli
 	assert_eq(m.ruler.hint(), previous)
 	_click(main, b)
 	assert_true(m.ruler.waiting_for_end())
+	_close(main)
+
+
+func test_escape_answers_before_modifier_shortcuts_while_dragging() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var start := Vector2(430, 208)
+	var end := start + Vector2(280, 130)
+	var original := m.chart_view()
+	var selected := m.selected.duplicate()
+	for ctrl in [false, true]:
+		_button(main, start, MOUSE_BUTTON_LEFT, true, ctrl, not ctrl)
+		_drag(main, start, end, MOUSE_BUTTON_MASK_LEFT, ctrl, not ctrl)
+		assert_eq(m._drag_mode, TacticalMap.DragMode.ZOOM if ctrl else TacticalMap.DragMode.BOX)
+		_key(main, KEY_ESCAPE, not ctrl, ctrl)
+		assert_eq(m._drag_mode, TacticalMap.DragMode.NONE, "the modifier can be released after Escape")
+		_button(main, end, MOUSE_BUTTON_LEFT, false, ctrl, not ctrl)
+		assert_eq(m.chart_view(), original)
+		assert_eq(m.selected, selected)
 	_close(main)
