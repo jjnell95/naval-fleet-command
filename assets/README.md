@@ -18,6 +18,8 @@ Both Nimitz models, Ford, America, Mistral, Charles de Gaulle and Queen Elizabet
 
 After changing a hull, rebuild its model and portraits and reimport. Then run `godot --headless --script tools/art/bake_light_points.gd` to update the ship centreline, waterline contact, deck elevation and paint anchors. The tests in `tests/test_carrier_deck.gd` use actual ship and aircraft models.
 
+The same bake cuts every imported surface ship at its waterline. It writes the aft and forward ends and beam to `WATER_CONTACT`. Each `WATER_SECTIONS` entry stores the offset from the course line and 96 RGB8 samples. Red gives the outer half-width, green the inner edge of a side hull and blue the half-width of a central hull between them. All three use half the beam as the unit. The observer shares one small texture per ship design and starts the wake at the measured stern. Run `test_world_finishes.gd` to compare the table with the imported meshes and `test_storm_sea.gd` to check the water and wake in the scene.
+
 The four angled centreline builders record the endpoints of the painted dashes in metres relative to the flight deck centre. The light bake writes these to `LANDING_LANES`. The display uses them for a short approach and roll. A parked aircraft keeps its own scale independent of the carrier mesh. Check the wheels against the deck masks with `tests/test_carrier_deck.gd`.
 
 ## Civilian vessels

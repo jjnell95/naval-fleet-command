@@ -2,6 +2,82 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Returning to the browser game, December 2026
+
+- The browser now downloads the 3D models in two smaller files. A browser that skipped caching the previous 50 MB file can reuse both parts on a return visit. The first visit still downloads the full artwork.
+
+## Escape during a drag, December 2026
+
+- Escape cancels a chart drag, pane resize or camera turn even when the browser receives the mouse release in the same frame. It no longer drops the selection after a cancelled pan.
+- You can keep Shift or Ctrl held while pressing Escape to cancel a selection or a zoom.
+- Panning keeps the exact chart position shown under the pointer when you release it, even when the browser skips a frame.
+
+## Returning from the observer, December 2026
+
+- Cycling ships in full-screen 3D leaves the chart where you put it. When you come back, the chart moves only if the last ship you selected is outside the visible area. Press **[** to undo that one move.
+- Saving in the observer keeps that choice. A new selection or a direct chart command takes precedence.
+
+## Interrupted chart gestures, December 2026
+
+- When the system cancels a right-click, the selected ship keeps its course. A cancelled selection, zoom or divider drag also leaves the desk as it was.
+- If the pointer returns without the button that started a drag, both charts cancel the drag and restore the starting view. A late button release cannot apply the abandoned edit.
+
+## Observer angles, December 2026
+
+- Choose **Angle** in Tether to see the selected platform from port, starboard, ahead, astern or overhead. Underwater, **High view** looks down as far as the water depth allows. The blue marker on each icon shows the camera position. Choose **Full** if the pane is too narrow for the key.
+- **Previous angle** switches between the last two views, including zoom. **Reset camera** restores the default angle. A save keeps the active view. The previous angle clears when you load or start an engagement.
+
+## Camera handling, December 2026
+
+- Tether, the bridge and the rescue camera take the last part of a turn from the mouse release, even on a busy frame. Escape and right-click cancel a turn without opening a menu or leaving full screen.
+- Changing posts, switching panes or losing focus releases the mouse and restores the starting angle.
+
+## Regional navigation, December 2026
+
+- Hover over a regional dot for its number and, for friendly ships, its name. During a pan the old frame stays visible as a dashed outline. The coordinates show the new chart center.
+- A fast drag ends at the release position. Esc and right-click cancel the drag without moving a ship, changing selection or closing another chart tool. Losing focus or moving the pane also restores the view. Use **[** and **]** to revisit a completed pan.
+
+## Command prompts, December 2026
+
+- The command strip keeps the active step and Escape key readable alongside saved groups and the clock. A finished measurement keeps its distance and bearing. Hover over a shortened prompt for the full text.
+- The patrol prompt switches to the opposite corner after the first click. The ruler asks for its end point immediately.
+
+## Regression checks, December 2026
+
+- The test runner lets Godot finish each test’s queued work before checking for errors. This prevents long runs from filling the engine’s message queue and makes delayed failures visible in the test that triggered them.
+
+## Chart performance, December 2026
+
+- Moving the mouse over a paused fleet now updates the coordinates, depth, route highlights and hover card without redrawing every ship for every movement. The readout follows the cursor even during a box selection or measurement.
+- A ship takes priority over a route handle directly beneath it. Moving the pointer off a row of the air board clears its highlight. Clicks still use current positions.
+
+## Choosing ships in a group, December 2026
+
+- **Alt-click** a fleet badge or overlapping symbols to choose an individual ship on either layout. The hover card and key guide give the same shortcut. Classic **Ctrl-click** keeps its zoom.
+- **Shift+Alt-click** adds or removes a ship even if you release Shift before the mouse button. The Normal **Ctrl-click** picker also remembers Shift.
+
+## Chart ruler, December 2026
+
+- Press **Shift+B** or open **Chart → Measure distance and bearing**. Drag or click two points. The ruler stays fixed to the chart while you zoom or pan. The command strip keeps the reading visible when both points are off screen.
+- Pressing the active ruler, course or patrol shortcut from full-screen 3D now brings back the chart and preserves the point or corner already placed.
+
+## Ships under way, December 2026
+
+- Foam follows the shape of every surface hull at the waterline. Waves start under the bow even when the deck overhangs the water. A stopped ship shades the water in close-up.
+- Twin bows part the water separately. On catamarans the two wakes spread and merge astern. The water remains visible between the hulls.
+
+## Full-screen observer, December 2026
+
+- Step through friendly platforms with **Prev** and **Next** or the comma and period keys. Classic **Tab** also advances in full-screen 3D. **Find** opens the task group search.
+- The observer now shows the clock, unread messages, time scale and pause control. Click the clock to read messages. **Esc** dismisses an open board first and a second press returns to the chart.
+- A dark plate keeps subject names legible against bright skies. Long captions fit inside the observer at every split. The chart guide clears as soon as the view changes.
+
+## Chart gestures, December 2026
+
+- Drag a box to see how many friendly platforms it will select. At overview scale the count and selection include every ship in each group badge. Shift keeps your current lead and adds new members once.
+- **Esc** cancels a selection or pan without dropping your group. A quick pan still reaches the release point if the last mouse movement was skipped. Dragging off the chart cannot select hidden ships beyond the edge.
+- Classic **Ctrl+click** zooms on the point. **Ctrl+drag** now frames a rectangle under either layout. Clicking on a board no longer zooms the chart behind it.
+
 ## Command screen, December 2026
 
 - Drag the divider below the command strip to resize both rows. Double-click it to reset. **Shift+G** expands the chart and keeps the clock, messages and command keys in reach. Use **Panes** to restore the split. Saved engagements remember the layout.

@@ -36,6 +36,8 @@ func run(scene_tree: SceneTree) -> void:
 	Detection.sea_state = 3
 	if OS.get_cmdline_user_args().has("--clip"):
 		await _clip()
+	elif OS.get_cmdline_user_args().has("--angles"):
+		await _named_angles()
 	elif OS.get_cmdline_user_args().has("--submerged"):
 		await _all_boats()
 	elif OS.get_cmdline_user_args().has("--airframes"):
@@ -289,6 +291,47 @@ func _margin(camera: Camera3D, vertices: PackedVector3Array, aspect: float) -> f
 		var half_span := maxf(absf(pt.x), absf(pt.y) * aspect)
 		result = minf(result, 0.5 - half_span / maxf(-width * pt.z, 0.01))
 	return result
+
+
+## Use the actual menu to frame each platform. Test the mesh vertices
+## independently of the camera's fast bounds, including rotating blades.
+func _named_angles() -> void:
+	view.set_quality(ObserverQuality.FULL, false)
+	var poses := 0
+	var count := 0
+	var worst := 1.0
+	for spec: PlatformSpec in DataDB.all_platforms():
+		simulation.unit_manager.clear()
+		var u: Unit
+		if spec.domain == "air":
+			u = _aircraft(spec.id, spec.short_name, 1460.0)
+		else:
+			u = _platform(spec.id, spec.short_name, Vector2.ZERO)
+			if spec.domain != "land":
+				u.speed_kn = 14.0
+			if spec.domain == "subsurface":
+				u.depth_m = 28.0
+		chart.selected = [u] as Array[Unit]
+		SimClock.sim_time += 5.0
+		for i in 2:
+			await tree.process_frame
+		var camera := view._scene.camera
+		var vertices := _visible_vertices(spec.domain == "air")
+		_check(not vertices.is_empty(), spec.id + " has visible geometry")
+		_check(view._angles.is_visible_in_tree(), spec.id + " has an angle menu")
+		count += 1
+		for aspect: float in [16.0 / 9.0, 3.5]:
+			view.size = Vector2(768.0, 768.0 / aspect)
+			for id in ObserverAngles.VIEWS.size():
+				view._angles.get_popup().id_pressed.emit(id)
+				view._update_camera(1.0)
+				var margin := _margin(camera, vertices, aspect)
+				worst = minf(worst, margin)
+				poses += 1
+				var label := view._angles.get_popup().get_item_text(id)
+				_check(margin >= 0.03, "%s %s at aspect %.2f, margin %.3f" % [spec.id, label, aspect, margin])
+	print("[Observer] %d platforms at %d named angles and sizes, minimum margin %.3f" % [count, poses, worst])
+	_check(count > 0, "catalogue contains platforms")
 
 
 ## Compare the fast outline with every visible model vertex at two aspect

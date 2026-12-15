@@ -6,6 +6,8 @@
 // delete it and reload again to see the deletion kept.
 // Usage (from the repository root):
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
+// Append --chart-drags to check Escape and a release delivered in the same browser turn.
+// Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
 // and opens /play/index.html; needs Playwright and a Chromium.
 const { chromium } = require('playwright');
@@ -15,6 +17,8 @@ const path = require('node:path');
 
 (async () => {
 const builder = process.argv.slice(4).includes('--fleet-builder');
+const returning = process.argv.slice(4).includes('--return-visit');
+const served = [];
 const root = path.resolve(process.argv[2] || 'docs');
 const out = path.resolve(process.argv[3] || 'work/browser-check');
 fs.mkdirSync(out, { recursive: true });
@@ -22,7 +26,13 @@ const types = { '.woff2': 'font/woff2', '.html': 'text/html', '.js': 'text/javas
 const server = http.createServer((req, res) => {
   const file = path.join(root, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
   if (!file.startsWith(root) || !fs.existsSync(file)) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' });
+  const headers = { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' };
+  if (returning && file.endsWith('.pck')) {
+    headers['Cache-Control'] = 'public, max-age=600';
+    headers['Content-Length'] = fs.statSync(file).size;
+    served.push(req.url);
+  }
+  res.writeHead(200, headers);
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -42,8 +52,13 @@ function findChromium() {
   return undefined;
 }
 const executablePath = process.env.CHROMIUM || findChromium();
-const browser = await chromium.launch({ executablePath, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+const options = { executablePath, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] };
+const viewport = { width: 1600, height: 900 };
+// Playwright removes the temporary profile when this context closes.
+const browser = returning
+  ? await chromium.launchPersistentContext('', { ...options, viewport })
+  : await chromium.launch(options);
+const page = returning ? await browser.newPage() : await browser.newPage({ viewport });
 // A large WebGL screenshot can take longer than the Playwright default on a
 // machine rendering in software. Keep the same bound as the engine startup.
 page.setDefaultTimeout(180000);
@@ -76,7 +91,7 @@ try {
   }, null, { timeout: 180000 });
   report.started = true;
   report.packs = Array.from(downloads).sort();
-  for (const pack of ['index.pck', 'models.pck', 'portraits.pck']) {
+  for (const pack of ['index.pck', 'models.pck', 'models-2.pck', 'portraits.pck']) {
     if (!downloads.has(pack)) report.errors.push('Missing web download ' + pack);
   }
 } catch (e) {
@@ -89,7 +104,22 @@ await page.screenshot({ path: desk });
 report.screenshots.push(desk);
 if (report.started) {
   try {
-    if (builder) await buildFleet(page, report, out);
+    if (returning) {
+      // Count actual network requests. A browser response event can be a cache hit.
+      report.initial_packs = served.splice(0);
+      downloads.clear();
+      await page.goto('about:blank');
+      await page.goto(url);
+      await waitForEngine(page);
+      await shot(page, report, out, 'browser-return.png');
+      report.repeated_packs = served.slice();
+      if (!report.packs.every(pack => downloads.has(pack))) {
+        report.errors.push('Missing pack response on the second visit');
+      }
+      if (report.initial_packs.length !== report.packs.length || served.length) {
+        report.errors.push('Expected one network request per pack across both visits');
+      }
+    } else if (builder) await buildFleet(page, report, out);
     else await playAndSave(page, report, out);
   } catch (error) {
     report.errors.push(error.message);
@@ -103,7 +133,7 @@ server.close();
 const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
-const verified = builder ? report.fleet_reloaded : saved;
+const verified = returning ? report.repeated_packs?.length === 0 : (builder ? report.fleet_reloaded : saved);
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
@@ -182,6 +212,58 @@ async function bridgeView(page, report, out, name) {
   return gold;
 }
 
+// Pause over a distinctive stretch of coastline, clear of the pointer card,
+// message strip and ships. The same location should draw the same pixels.
+async function chartDrags(page, report, out) {
+  await page.keyboard.press('Space');
+  const coast = async name => {
+    await frames(page);
+    const file = path.join(out, 'coast-' + name + '.png');
+    const png = await page.screenshot({ path: file, clip: { x: 413, y: 355, width: 354, height: 149 } });
+    report.screenshots.push(file);
+    return png;
+  };
+  // Insert a complete Escape stroke immediately before the real mouseup.
+  // Separate Playwright calls can accidentally let a frame run between them.
+  const escapeOnRelease = async () => page.evaluate(() => {
+    window.addEventListener('mouseup', () => {
+      const canvas = document.getElementById('canvas');
+      for (const type of ['keydown', 'keyup']) {
+        canvas.dispatchEvent(new KeyboardEvent(type, {
+          key: 'Escape', code: 'Escape', cancelable: true, bubbles: true
+        }));
+      }
+    }, { once: true, capture: true });
+  });
+  const drag = async (button, x, y, dx, dy) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await page.mouse.move(x + dx, y + dy, { steps: 2 });
+  };
+  const pan = () => drag('right', 1131, 219, 140, 60);
+  const original = await coast('start');
+  await pan();
+  const preview = await coast('drag');
+  await escapeOnRelease();
+  await page.mouse.up({ button: 'right' });
+  const canceled = await coast('cancel');
+  await pan();
+  await page.mouse.up({ button: 'right' });
+  const moved = await coast('release');
+  if (preview.equals(original) || !canceled.equals(original) || !moved.equals(preview)) {
+    report.errors.push('Chart drag did not preview, cancel or commit at the expected position');
+  }
+  await drag('left', 123, 741, 25, 12);
+  const regional = await coast('regional');
+  await escapeOnRelease();
+  await page.mouse.up();
+  const returned = await coast('regional-cancel');
+  if (regional.equals(moved) || !returned.equals(moved)) {
+    report.errors.push('Regional drag did not move and then restore the chart');
+  }
+  // The bridge check below also proves that Escape did not drop the selection.
+}
+
 async function playAndSave(page, report, out) {
   report.save = { before: await savedFiles(page), after_save: [], after_reload: [], loaded: false };
   await page.click('canvas', { position: { x: 5, y: 5 } }).catch(() => {});
@@ -208,6 +290,7 @@ async function playAndSave(page, report, out) {
   await page.keyboard.press('Enter');
   await frames(page);
   await shot(page, report, out, 'browser-centered.png');
+  if (process.argv.slice(4).includes('--chart-drags')) await chartDrags(page, report, out);
   // Resizing the observer redraws the coastline masks. Wait for real
   // frames on both sides of the transition, including on software WebGL.
   for (let i = 0; i < 2; i++) {
