@@ -38,6 +38,10 @@ func set_split(value: Variant = DEFAULT_SHARE) -> void:
 	_top.size_flags_stretch_ratio = share / (1.0 - share)
 
 
+func drag_pending() -> bool:
+	return _held
+
+
 func cancel_drag() -> void:
 	if _held:
 		_held = false
@@ -64,6 +68,9 @@ func _gui_input(event: InputEvent) -> void:
 		if event.button_index != MOUSE_BUTTON_LEFT:
 			return
 		accept_event()
+		if event.canceled:
+			cancel_drag()
+			return
 		var y: float = (get_global_transform_with_canvas() * event.position).y
 		if event.pressed:
 			if event.double_click:

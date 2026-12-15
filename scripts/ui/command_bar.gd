@@ -21,6 +21,8 @@ var _icons := false
 var _pause_state := -1
 var _last_unread := -1
 const ICON_THRESHOLD := 1200.0
+# Keep a complete distance, true bearing and Esc key beside the quick keys.
+const PROMPT_WIDTH := 207
 
 const KEYS := [
 	["missions", "Mission", "Operations desk [M]"],
@@ -68,10 +70,11 @@ func _ready() -> void:
 	centre.add_child(inner)
 	groups = SelectionGroups.new()
 	inner.add_child(groups)
-	centre.resized.connect(func() -> void: groups.fit(floori(centre.size.x) - 143))
+	centre.resized.connect(func() -> void: groups.fit(floori(centre.size.x) - PROMPT_WIDTH))
 	_hint = Label.new()
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.clip_text = true
+	_hint.mouse_filter = Control.MOUSE_FILTER_STOP
 	_hint.add_theme_font_size_override("font_size", 13)
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var well := UITheme.bevel(Color("132439"), true, 0.0, Color("55657b"))
@@ -82,6 +85,10 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_color", Color("d3ecff"))
 	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	inner.add_child(_hint)
+	_hint.resized.connect(_update_hint)
+	if map != null:
+		map.interaction_mode_changed.connect(func(_moving: bool) -> void: _update_hint())
+		map.tool_step_changed.connect(_update_hint)
 	# The expanded chart covers the data display. Keep a clock and its message lamp
 	# by the speed controls, and a single click back to the player's split.
 	restore_panes = _extra_key(row, "Panes", "Restore the lower panes [Shift+G]", "chart_full")
@@ -190,27 +197,66 @@ func refresh() -> void:
 		_pause_state = int(SimClock.paused)
 		buttons["toggle_pause"].icon = UITheme.watch_light(SimClock.paused)
 	buttons["toggle_pause"].text = "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
-	if map.interaction_mode == TacticalMap.InteractionMode.RULER:
-		_hint.text = map.ruler.hint()
-		_hint.tooltip_text = "Ruler. Drag or click twice. Long ticks match the scale bar. Click to measure again. Right-click or Esc exits."
+	_update_hint()
+
+
+## A prompt shares space with saved groups and, on the expanded chart, the
+## clock. Measure the actual text well after the containers have laid it out.
+func _update_hint() -> void:
+	if map == null:
 		return
-	elif map.interaction_mode == TacticalMap.InteractionMode.PICK:
-		_hint.text = map._pick_prompt + " • right-click or Esc cancels"
-	elif map.interaction_mode == TacticalMap.InteractionMode.PATROL:
-		_hint.text = "PATROL: two corners • allow turning room • right-click cancels"
-	elif map.interaction_mode == TacticalMap.InteractionMode.MOVE:
-		_hint.text = "ROUTE  •  Shift-click adds a leg  •  Click to finish  •  Esc exits"
-	elif map.selected.size() == 1:
-		var u: Unit = map.selected[0]
-		if map.inspection_track() != null:
-			_hint.text = "%s → TRACK %s" % [u.callsign, map.track_number_text(map.inspection_track())]
-		else:
-			_hint.text = "%s  |  %s" % [u.callsign, DataDisplay.orders_text(u)]
-	elif not map.selected.is_empty():
-		_hint.text = "%d platforms hooked • right-click for orders" % map.selected.size()
+	match map.interaction_mode:
+		TacticalMap.InteractionMode.RULER:
+			_prompt(map.ruler.hint(), [map.ruler.hint(true)], "Drag or click twice. Long ticks match the scale bar. Click to measure again. Right-click or Esc exits.")
+		TacticalMap.InteractionMode.PICK:
+			var prompt := map._pick_prompt
+			var label := map._pick_label
+			if not prompt.contains("Esc"):
+				prompt += "   •   Right-click or Esc cancels"
+			_prompt(prompt, [map._pick_prompt + " [Esc]", label + " [Esc]"])
+		TacticalMap.InteractionMode.PATROL:
+			var next := "Opposite corner" if map._patrol_started else "First corner"
+			_prompt("Patrol   •   %s   •   Allow turning room   •   Esc cancels" % next,
+				["Patrol   •   " + next + " [Esc]", next + " [Esc]", "Corner 2 [Esc]" if map._patrol_started else "Corner 1 [Esc]"])
+		TacticalMap.InteractionMode.MOVE:
+			_prompt("Route   •   Shift-click adds a leg   •   Click to finish   •   Esc exits",
+				["Route   •   Shift adds a leg   •   Click to finish [Esc]", "Shift-click adds a leg [Esc]", "Route [Esc]"])
+		_:
+			_selection_hint()
+
+
+func _selection_hint() -> void:
+	var count := map.selected.size()
+	if count == 0:
+		_prompt("Click a platform to select it   •   Right-click for options   •   H for keys",
+			["Click a platform   •   H for keys", "Click to select  •  H for keys", "H for keys"])
+	elif count > 1:
+		_prompt("%d selected   •   Right-click a selected platform for orders" % count,
+			["%d selected   •   Right-click for orders" % count, "%d   •   Right-click for orders" % count, "%d  •  Right-click orders" % count, "%d selected  •  Orders" % count])
 	else:
-		_hint.text = "Hook a platform to command • right-click for context • H for keys"
-	_hint.tooltip_text = _hint.text
+		var u: Unit = map.selected[0]
+		var number := map.track_number_text(u)
+		var report := map.inspection_track()
+		if report != null:
+			var target := map.track_number_text(report)
+			_prompt("%s → TRACK %s" % [u.callsign, target], ["%s → TRACK %s" % [number, target], "%s → %s" % [number, target]])
+		else:
+			var order := DataDisplay.orders_text(u)
+			_prompt("%s  |  %s" % [u.callsign, order], ["%s  |  %s" % [number, order], order, "%s  |  %s…" % [number, order.get_slice(" ", 0)], number])
+
+
+func _prompt(full: String, shorter: Array, detail := "") -> void:
+	var hint := full
+	var font := _hint.get_theme_font("font")
+	var font_size := _hint.get_theme_font_size("font_size")
+	var space := _hint.size.x - _hint.get_theme_stylebox("normal").get_minimum_size().x
+	for candidate: String in shorter:
+		if font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= space:
+			break
+		hint = candidate
+	_hint.text = hint
+	_hint.tooltip_text = full if detail.is_empty() else full + "\n" + detail
+	_hint.accessibility_name = full
 
 
 ## The basic chart tools are available even with a shooter selected, without knowing a key.

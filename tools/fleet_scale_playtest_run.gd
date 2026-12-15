@@ -132,7 +132,19 @@ func _choose_member(guide: Unit, members: Array) -> void:
 	main.set_classic_keys(true, false)
 	var view := chart.chart_view()
 	var point := chart.get_global_transform_with_canvas() * chart.world_to_screen(guide.position)
+	if OS.get_cmdline_user_args().has("--timings"):
+		await _measure_pointer()
 	await _move(point)
+	var sample := chart._hover_sample()
+	var at := chart.world_to_screen(guide.position)
+	checks["hover uses the drawn group's complete roster"] = sample != null and chart._group_at(at, sample) == members and chart._group_at(at) == members
+	checks["moving over a badge leaves the camera and group alone"] = chart._pointer_only() and chart.selected == members and chart.chart_view() == view
+	var hint := main.command_bar._hint
+	var font := hint.get_theme_font("font")
+	var width := font.get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint.get_theme_font_size("font_size")).x
+	var space := hint.size.x - hint.get_theme_stylebox("normal").get_minimum_size().x
+	checks["group count and right-click orders fit on the strip"] = width <= space and hint.text.contains(str(members.size())) and hint.text.contains("Right-click") and hint.text.contains("orders")
+	await _shot("scale-hover")
 	var viewport := main.get_viewport()
 	for down in [true, false]:
 		var event := InputEventMouseButton.new()
@@ -273,6 +285,39 @@ func _choose_boats(editor: ScenarioEditor) -> void:
 		Input.parse_input_event(cancel)
 	await _frames()
 	checks["escape cancels the clear and returns to the builder"] = popup.visible and editor._recipe.get("blue_classes", []) == [{"platform": "usn_sub_ohio", "count": 8}]
+
+
+## Count actual plot draws, with no pass threshold for machine-dependent times.
+func _measure_pointer() -> void:
+	var chart := main.map
+	var samples := PackedInt64Array()
+	var plots := [0]
+	var count_plot := func() -> void: plots[0] += 1
+	chart.draw.connect(count_plot)
+	var previous := Debug.profiling
+	var timings := Debug.timings
+	Debug.profiling = true
+	Debug.timings = {}
+	for i in 60:
+		var motion := InputEventMouseMotion.new()
+		var at := chart.size * Vector2(0.25 + 0.5 * i / 59.0, 0.35 + 0.3 * i / 59.0)
+		motion.position = chart.get_global_transform_with_canvas() * at
+		Debug.timings.clear()
+		var start := Time.get_ticks_usec()
+		main.get_viewport().push_input(motion, true)
+		var input_usec := Time.get_ticks_usec() - start
+		await RenderingServer.frame_post_draw
+		for key in ["chart", "chart/cursor", "chart/marks"]:
+			input_usec += int(Debug.timings.get(key, 0))
+		samples.append(input_usec)
+	chart.draw.disconnect(count_plot)
+	Debug.profiling = previous
+	Debug.timings = timings
+	samples.sort()
+	facts["pointer_frames"] = samples.size()
+	facts["pointer_plot_draws"] = plots[0]
+	facts["pointer_median_ms"] = (samples[29] + samples[30]) / 2000.0
+	facts["pointer_p95_ms"] = samples[56] / 1000.0
 
 
 func _measure_ticks() -> void:
