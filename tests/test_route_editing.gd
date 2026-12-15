@@ -247,3 +247,39 @@ func test_turn_pick_rejects_land_and_releases_on_another_selection() -> void:
 	assert_true(chart._insert_pick.is_empty() and chart.interaction_mode == TacticalMap.InteractionMode.SELECT)
 	Terrain.clear()
 	_close(main)
+
+
+func test_interrupted_waypoint_and_midpoint_drags_cannot_commit_on_a_late_release() -> void:
+	var main := _watch()
+	var chart := main.map
+	var u := chart.selected[0]
+	var a := u.position + Vector2(18, -12)
+	var b := u.position + Vector2(48, 12)
+	var turn := chart.world_to_screen(u.position + Vector2(16, 16))
+	assert_true(main.simulation.unit_manager.issue_order(u, Order.move(a)))
+	assert_true(main.simulation.unit_manager.issue_order(u, Order.move(b, true)))
+	var before := u.order_generation
+	for point: Vector2 in [a, (a + b) * 0.5]:
+		for cancelled in [false, true]:
+			_mouse(chart, chart.world_to_screen(point), true)
+			assert_eq(chart._drag_mode, TacticalMap.DragMode.WAYPOINT)
+			var motion := InputEventMouseMotion.new()
+			motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+			motion.position = turn
+			chart._gui_input(motion)
+			assert_true(chart._drag_moved)
+			if cancelled:
+				var release := InputEventMouseButton.new()
+				release.button_index = MOUSE_BUTTON_LEFT
+				release.position = turn
+				release.canceled = true
+				chart._gui_input(release)
+			else:
+				motion.button_mask = 0
+				chart._gui_input(motion)
+			assert_eq(chart._drag_mode, TacticalMap.DragMode.NONE)
+			assert_true(chart._drag_leg.is_empty())
+			_mouse(chart, turn, false)
+			assert_eq(u.order_generation, before)
+			assert_eq(u.waypoints, [a, b])
+	_close(main)

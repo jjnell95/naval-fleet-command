@@ -226,15 +226,17 @@ func _drag_leg(start: Vector2, finish: Vector2, cancel: bool, shot := "waypoint-
 		main.get_viewport().push_input(event, true)
 		await tree.process_frame
 		if pressed:
-			await _chart_motion(finish)
+			await _chart_motion(finish, true)
 			if cancel:
 				await _key(KEY_ESCAPE)
 			else:
 				await _shot(shot)
 	await _frames()
 
-func _chart_motion(world: Vector2) -> void:
+func _chart_motion(world: Vector2, dragging := false) -> void:
 	var event := InputEventMouseMotion.new()
+	if dragging:
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT
 	event.position = main.map.get_global_transform_with_canvas() * main.map.world_to_screen(world)
 	main.get_viewport().push_input(event, true)
 	await _frames()

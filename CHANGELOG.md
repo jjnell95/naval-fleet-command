@@ -2,6 +2,26 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Returning to the browser game, December 2026
+
+- The browser now downloads the 3D models in two smaller files. A browser that skipped caching the previous 50 MB file can reuse both parts on a return visit. The first visit still downloads the full artwork.
+
+## Escape during a drag, December 2026
+
+- Escape cancels a chart drag, pane resize or camera turn even when the browser receives the mouse release in the same frame. It no longer drops the selection after a cancelled pan.
+- You can keep Shift or Ctrl held while pressing Escape to cancel a selection or a zoom.
+- Panning keeps the exact chart position shown under the pointer when you release it, even when the browser skips a frame.
+
+## Returning from the observer, December 2026
+
+- Cycling ships in full-screen 3D leaves the chart where you put it. When you come back, the chart moves only if the last ship you selected is outside the visible area. Press **[** to undo that one move.
+- Saving in the observer keeps that choice. A new selection or a direct chart command takes precedence.
+
+## Interrupted chart gestures, December 2026
+
+- When the system cancels a right-click, the selected ship keeps its course. A cancelled selection, zoom or divider drag also leaves the desk as it was.
+- If the pointer returns without the button that started a drag, both charts cancel the drag and restore the starting view. A late button release cannot apply the abandoned edit.
+
 ## Observer angles, December 2026
 
 - Choose **Angle** in Tether to see the selected platform from port, starboard, ahead, astern or overhead. Underwater, **High view** looks down as far as the water depth allows. The blue marker on each icon shows the camera position. Choose **Full** if the pane is too narrow for the key.

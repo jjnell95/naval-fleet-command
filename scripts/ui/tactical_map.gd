@@ -53,6 +53,11 @@ signal mission_radius_change_requested(mission: AirMission, radius_nm: float)
 signal escort_station_move_requested(unit: Unit, world_pos: Vector2)
 
 enum DragMode { NONE, PAN, BOX, STATION, RADIUS, ESCORT, WAYPOINT, ZOOM, RULER }
+const DRAG_MASK := {
+	MOUSE_BUTTON_LEFT: MOUSE_BUTTON_MASK_LEFT,
+	MOUSE_BUTTON_MIDDLE: MOUSE_BUTTON_MASK_MIDDLE,
+	MOUSE_BUTTON_RIGHT: MOUSE_BUTTON_MASK_RIGHT,
+}
 enum InteractionMode { SELECT, MOVE, PATROL, PICK, RULER }
 ## NTDS frames, or the platforms' plan views at three sizes (JFC's graphic symbols).
 enum SymbolMode { NTDS, SMALL, MEDIUM, LARGE }
@@ -254,6 +259,7 @@ var _mouse_inside := false
 var _last_click_ms: int = -1000000
 var _last_click_pos := Vector2.ZERO
 var follow_selection := false
+var reveal_on_return := false
 var interaction_mode := InteractionMode.SELECT
 var _pick_contact := false
 var _pick_prompt := ""
@@ -356,6 +362,7 @@ func _ready() -> void:
 	resized.connect(_apply_pending_fit)
 	resized.connect(_labels.clear)
 	selection_changed.connect(func(_units: Array) -> void:
+		reveal_on_return = false
 		_labels.clear()
 		queue_redraw())
 	track_selected.connect(func(_track: Track) -> void:
@@ -558,6 +565,7 @@ func chart_mark_action(action: Dictionary) -> String:
 
 
 func set_follow_selection(enabled: bool) -> void:
+	reveal_on_return = false
 	follow_selection = enabled and can_follow_selection()
 
 
@@ -933,9 +941,16 @@ func _apply_pending_fit() -> void:
 
 
 func _zoom_at(screen_pos: Vector2, factor: float) -> void:
+	reveal_on_return = false
 	_pending_fit = false
 	var anchor := screen_to_world(screen_pos)
 	ppn = clampf(ppn * factor, MIN_PPN, MAX_PPN)
+	_place_chart_anchor(anchor, screen_pos)
+
+
+## Solve from the original grab point. Applying a correction to the current
+## centre would round again on release, even if the pointer hasn't moved.
+func _place_chart_anchor(anchor: Vector2, screen_pos: Vector2) -> void:
 	center_nm = Vector2(anchor.x - (screen_pos.x - size.x * 0.5) / ppn, anchor.y + (screen_pos.y - size.y * 0.5) / ppn)
 
 
@@ -1201,6 +1216,12 @@ func _weapon_at(screen_pos: Vector2, inbound_only := false) -> Weapon:
 
 func _handle_mouse_button(e: InputEventMouseButton) -> void:
 	_mouse = e.position
+	# A cancelled release belongs to the window system. It must never
+	# place a waypoint, finish a selection or issue a right-click order.
+	if e.canceled:
+		if _drag_button == e.button_index:
+			cancel_drag()
+		return
 	if not e.pressed and _drag_button == e.button_index and e.position.distance_to(_drag_start) > DRAG_THRESHOLD_PX:
 		# The OS can coalesce away the last motion event. Never turn a drag into an order.
 		_drag_moved = true
@@ -1480,6 +1501,10 @@ func request_waypoint_delete(unit: Unit, index: int) -> void:
 
 func _handle_mouse_motion(e: InputEventMouseMotion) -> void:
 	_mouse = e.position
+	# Some platforms omit the release altogether outside the window.
+	# Recover when the pointer returns, even with a different button held.
+	if _drag_mode != DragMode.NONE and (e.button_mask & DRAG_MASK[_drag_button]) == 0:
+		cancel_drag()
 	if _drag_mode == DragMode.NONE:
 		mouse_default_cursor_shape = hover_cursor_shape(e.position)
 		return
@@ -1494,7 +1519,7 @@ func _handle_mouse_motion(e: InputEventMouseMotion) -> void:
 ## the point under the original press instead of accumulating mouse deltas.
 func _pan_to(at: Vector2) -> void:
 	set_follow_selection(false)
-	center_nm += _pan_anchor - screen_to_world(at)
+	_place_chart_anchor(_pan_anchor, at)
 
 
 func _finish_pan(e: InputEventMouseButton) -> void:
@@ -1531,6 +1556,10 @@ func _begin_drag(mode: DragMode, e: InputEventMouseButton) -> void:
 		_pan_follow = follow_selection
 		_pan_anchor = screen_to_world(e.position)
 		mouse_default_cursor_shape = Control.CURSOR_DRAG
+
+
+func drag_pending() -> bool:
+	return _drag_mode != DragMode.NONE
 
 
 ## Drops any drag in progress. The chart moves between the top area and the 3D pane (G, F10), and
@@ -2086,6 +2115,23 @@ func select_units(units: Array) -> void:
 ## Hooking from the camera or by keyboard also brings an off-screen platform into view.
 func reveal_platform(u: Unit) -> void:
 	select_units([u])
+	# Full-screen 3D parks the chart in the hidden lower pane. Its dimensions
+	# have no bearing on whether this ship fits when the player comes back.
+	if not visible:
+		reveal_on_return = true
+		return
+	_reveal_if_outside(u)
+
+
+func finish_reveal() -> void:
+	if not reveal_on_return or not is_visible_in_tree():
+		return
+	reveal_on_return = false
+	if selected.size() == 1 and selected[0].is_engageable() and not follow_selection and inspection_track() == null:
+		_reveal_if_outside(selected[0])
+
+
+func _reveal_if_outside(u: Unit) -> void:
 	var reported := SubmarineComms.reported_position(u)
 	if not unobstructed_chart_rect().has_point(world_to_screen(reported)):
 		center_on(reported)

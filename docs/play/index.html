@@ -167,7 +167,7 @@ h1 {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck?v=a45b57a19fc08a64":30454400,"models.pck?v=71260bfe17549442":50324636,"portraits.pck?v=9af13834ae801d0c":26049644,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck?v=45d785a960d65465":30461616,"models.pck?v=8d09e94697508ae4":24456012,"models-2.pck?v=21274ce45538b3e5":25868740,"portraits.pck?v=9af13834ae801d0c":26049644,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 
 (function () {
@@ -211,7 +211,8 @@ const GODOT_THREADS_ENABLED = false;
 		const message = err instanceof Error ? err.message : (typeof err === "string" ? err : "An unknown error occurred.");
 		const parts = {
 			"index.pck": "the game data",
-			"models.pck": "the 3D models",
+			"models.pck": "the first set of 3D models",
+			"models-2.pck": "the second set of 3D models",
 			"portraits.pck": "the recognition artwork",
 			"index.wasm": "the game engine",
 		};
