@@ -4,7 +4,8 @@ The 1999 *Fleet Command* manual describes clicking a contact on the regional dis
 
 ## At the chart
 
-- **Click a regional dot** to center its latest plotted position at the current zoom. Drag from that same spot to pan. Click open water outside the violet frame to jump there. The hooked platform stays selected.
+- **Hover over a regional dot** to see its chart number. Friendly dots also show a name. Click a dot to center its latest plotted position at the current zoom. Click open water outside the violet frame to jump there. The hooked platform stays selected.
+- **Drag the violet frame** to pan. The dashed outline marks the old view and the coordinates follow the new center. A drag that starts outside the frame centers the view on the pointer. Press **Esc** or right-click during a drag to cancel it and restore the previous view and follow setting. After release, use **[** to go back and **]** to go forward.
 - **Press Insert** or choose **Chart → Place or edit chart mark**. Click a location, enter a label, and press Enter. Use the same tool on the flag or label to edit it or choose **Remove**. Escape cancels placement or discards an edit. Editing pauses the clock and closing the editor restores its previous state.
 - **Double-click an own platform in 3D** or press **.** to hook the next own platform. If its symbol was off-screen, the chart brings it into view at the current zoom. The chart and 3D pane use the selected platform's contact reports. A report without a position fix has no precise dot on the regional map.
 
@@ -21,6 +22,8 @@ Zoom with the wheel and pan with the middle button or **Alt-drag**. The points s
 ## Work with a large fleet
 
 Drag a box from open water to select friendly platforms. The count updates as you drag. Include the centre of a **×10** badge to get all ten ships, or double-click the badge to zoom in and pick individual ships. **Shift-drag** previews how many new platforms will join the existing group. The current lead stays first.
+
+To pick one ship from a group, **Alt-click** its badge and choose a name. This works on both layouts, including **Option-click** on Mac. **Shift+Alt-click** lets you add or remove one ship at a time. Dragging with **Alt** still pans.
 
 **Esc** cancels a selection or a pan. **Ctrl-drag** frames a rectangle on either layout. Use **[** to return to the preceding view. With Classic keys, **Ctrl+click** zooms in on a point and **Ctrl+right-click** zooms out.
 
