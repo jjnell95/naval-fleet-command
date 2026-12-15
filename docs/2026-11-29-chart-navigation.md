@@ -4,11 +4,46 @@ The 1999 *Fleet Command* manual describes clicking a contact on the regional dis
 
 ## At the chart
 
-- **Click a regional dot** to center its latest plotted position at the current zoom. Drag from that same spot to pan. Click open water outside the violet frame to jump there. The hooked platform stays selected.
+- **Hover over a regional dot** to see its chart number. Friendly dots also show a name. Click a dot to center its latest plotted position at the current zoom. Click open water outside the violet frame to jump there. The hooked platform stays selected.
+- **Drag the violet frame** to pan. The dashed outline marks the old view and the coordinates follow the new center. A drag that starts outside the frame centers the view on the pointer. Press **Esc** or right-click during a drag to cancel it and restore the previous view and follow setting. After release, use **[** to go back and **]** to go forward.
 - **Press Insert** or choose **Chart → Place or edit chart mark**. Click a location, enter a label, and press Enter. Use the same tool on the flag or label to edit it or choose **Remove**. Escape cancels placement or discards an edit. Editing pauses the clock and closing the editor restores its previous state.
 - **Double-click an own platform in 3D** or press **.** to hook the next own platform. If its symbol was off-screen, the chart brings it into view at the current zoom. The chart and 3D pane use the selected platform's contact reports. A report without a position fix has no precise dot on the regional map.
 
 ![A player-written Watch Point on the North Cape chart, with the selected destroyer visible below](2026-11-29-chart-mark.png)
+
+## Measure between two points
+
+Choose **Chart → Measure distance and bearing** or press **Shift+B** on either keyboard layout. Drag from the first point to the second, or click once at each end. The arrow points toward the second mark. The gold label shows nautical miles and bearing clockwise from true north. Long ticks match the scale bar.
+
+Zoom with the wheel and pan with the middle button or **Alt-drag**. The points stay on the chart and the reading stays on the command strip. Start a fresh measurement by clicking again. **Esc** or **right-click** clears the temporary ruler without changing the selection or giving an order.
+
+![A two-point measurement on the North Cape chart](2026-12-14-chart-ruler.png)
+
+## Work with a large fleet
+
+Drag a box from open water to select friendly platforms. The count updates as you drag. Include the centre of a **×10** badge to get all ten ships, or double-click the badge to zoom in and pick individual ships. **Shift-drag** previews how many new platforms will join the existing group. The current lead stays first.
+
+To pick one ship from a group, **Alt-click** its badge and choose a name. This works on both layouts, including **Option-click** on Mac. **Shift+Alt-click** lets you add or remove one ship at a time. Dragging with **Alt** still pans.
+
+**Esc** cancels a selection or a pan. **Ctrl-drag** frames a rectangle on either layout. Use **[** to return to the preceding view. With Classic keys, **Ctrl+click** zooms in on a point and **Ctrl+right-click** zooms out.
+
+## Arrange the command screen
+
+Drag the ribbed divider under the command keys. The blue line previews where it will settle. Release to resize the panes, press **Esc** to cancel, or double-click the divider to restore its original height.
+
+**G** swaps the chart and 3D view. **Shift+G** or **Chart → Expand chart** gives the chart the entire desk above the command keys. Click the clock to read messages. A dark red dot marks unread alerts. Click **Panes** or press **Shift+G** again to restore the split. **Esc** first cancels an active chart tool or closes an open board.
+
+**F10** takes you to the full 3D view and back, including to an expanded chart. Commands that need a point on the chart bring it back into view. A saved engagement keeps the arrangement and split. A new operation opens on the standard split.
+
+## Change a course in place
+
+Select a single ship. A boxed **+** marks the middle of each long leg. Drag it to add a turn, or click the plus and then click the new position. The dashed lines preview the revised legs. Arrival time is an estimate at the ordered speed. Release to commit a drag or press **Esc** to cancel.
+
+![The chart shows a proposed W6 between W5 and W7. The former course is faint beneath the dashed preview.](2026-12-14-course-edit.png)
+
+On a short leg, right-click its destination and choose **Insert waypoint before this one**. On a patrol, right-click the preceding corner and choose **Add corner after this one**. The last corner connects to the first. A patrol can have 3 to 16 corners. Temporary turns around a coast on the approach stay outside the patrol.
+
+A new course or a change of task can make the old menu obsolete. Reopen it on the current route. A ship ordered to zero speed stays stopped when you edit its waypoints.
 
 ## Starting and returning to an operation
 

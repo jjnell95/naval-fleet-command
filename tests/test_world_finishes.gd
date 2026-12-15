@@ -7,8 +7,21 @@ func test_baked_points_match_every_ship_and_aircraft() -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(parent)
 	var airframes := {}
 	var boats := {}
-	var measured := preload("res://tools/art/bake_light_points.gd").measure_all(parent, airframes, null, boats)
+	var planes := {}
+	var measured := preload("res://tools/art/bake_light_points.gd").measure_all(parent, airframes, null, boats, planes)
 	parent.free()
+	assert_eq(planes.size(), WorldScene.LightPoints.WATER_CONTACT.size())
+	assert_eq(planes.size(), WorldScene.LightPoints.WATER_SECTIONS.size())
+	for id: String in planes:
+		var water: Dictionary = planes[id]
+		assert_true(not water.is_empty(), id)
+		if water.is_empty():
+			continue
+		var measured_wet := Vector3(water.contact[0], water.contact[1], water.contact[2])
+		var saved: Array = WorldScene.LightPoints.WATER_SECTIONS[id]
+		assert_true(measured_wet.distance_to(WorldScene.LightPoints.WATER_CONTACT[id]) < 0.001, id)
+		assert_near(water.offset, saved[0], 0.001, id)
+		assert_eq(water.sections, saved[1], id)
 	assert_true(boats.size() >= 20)
 	assert_eq(boats.size(), WorldScene.LightPoints.DIVE_HULLS.size())
 	for id: String in boats:
@@ -128,6 +141,13 @@ func test_observer_keeps_the_authored_surface_hulls_on_the_waterplane() -> void:
 	for id: String in authored:
 		var y := float(authored[id].waterline_y)
 		assert_true(y < 0.0, id)
+		if authored[id].has("water_contact"):
+			# The art source uses the vertices in a band about sea level.
+			# Import and cut the finished mesh for an independent check.
+			var span: Array = authored[id].water_contact
+			var actual: Vector3 = WorldScene.LightPoints.WATER_CONTACT[id]
+			for i in 3:
+				assert_near(actual[i], span[i], 0.01, id + " waterplane")
 		for h: float in [1.7, 2.5, 4.1]:
 			var scale := 25.0
 			assert_near(WorldScene.surface_lift(id, h, scale) + y * scale, 0.0, 0.0001, "%s waterline stays at sea level as the mast height changes" % id)

@@ -78,6 +78,8 @@ func run(scene_tree: SceneTree) -> void:
 	await _find_friendly(guide)
 	await _chart_click(guide.position)
 	checks["one click on the count selects the group"] = main.map.selected == first_groups[10].members
+	await _choose_member(guide, first_groups[10].members)
+	await _select_box(guide, first_groups[10].members)
 	main._toggle_fleet_operations()
 	var board := main._fleet_operations
 	await _frames()
@@ -122,6 +124,75 @@ func run(scene_tree: SceneTree) -> void:
 		if failure == "" and OS.get_cmdline_user_args().has("--timings"):
 			_measure_ticks()
 	_finish()
+
+
+func _choose_member(guide: Unit, members: Array) -> void:
+	var chart := main.map
+	var was_classic := main.classic_keys
+	main.set_classic_keys(true, false)
+	var view := chart.chart_view()
+	var point := chart.get_global_transform_with_canvas() * chart.world_to_screen(guide.position)
+	if OS.get_cmdline_user_args().has("--timings"):
+		await _measure_pointer()
+	await _move(point)
+	var sample := chart._hover_sample()
+	var at := chart.world_to_screen(guide.position)
+	checks["hover uses the drawn group's complete roster"] = sample != null and chart._group_at(at, sample) == members and chart._group_at(at) == members
+	checks["moving over a badge leaves the camera and group alone"] = chart._pointer_only() and chart.selected == members and chart.chart_view() == view
+	var hint := main.command_bar._hint
+	var font := hint.get_theme_font("font")
+	var width := font.get_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint.get_theme_font_size("font_size")).x
+	var space := hint.size.x - hint.get_theme_stylebox("normal").get_minimum_size().x
+	checks["group count and right-click orders fit on the strip"] = width <= space and hint.text.contains(str(members.size())) and hint.text.contains("Right-click") and hint.text.contains("orders")
+	await _shot("scale-hover")
+	var viewport := main.get_viewport()
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.alt_pressed = true
+		event.position = point
+		event.pressed = down
+		viewport.push_input(event, true)
+		await tree.process_frame
+	await _frames()
+	checks["Alt-click in Classic opens a choice without zooming"] = main._cds_menus.is_open() and chart.chart_view() == view and chart.selected == members
+	if main._cds_menus.is_open():
+		await _shot("scale-choice")
+		await _choose_action({"kind": "choose_symbol", "symbol": members[-1]})
+		checks["an individual ship is reachable from a count"] = chart.selected == [members[-1]] and not chart.menu_open
+	main.set_classic_keys(was_classic, false)
+
+
+func _select_box(guide: Unit, members: Array) -> void:
+	var chart := main.map
+	var at := chart.world_to_screen(guide.position)
+	var viewport := main.get_viewport()
+	var top := chart.get_global_transform_with_canvas() * (at - Vector2(17, 13))
+	var bottom := chart.get_global_transform_with_canvas() * (at + Vector2(17, 13))
+	chart.clear_selection()
+	await _move(top)
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.position = top
+	down.pressed = true
+	viewport.push_input(down, true)
+	var drag := InputEventMouseMotion.new()
+	drag.position = bottom
+	drag.relative = bottom - top
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	viewport.push_input(drag, true)
+	await _frames()
+	checks["box preview leaves the hook alone"] = chart.selected.is_empty() and chart._drag_mode == TacticalMap.DragMode.BOX
+	var box := Rect2(at - Vector2(17, 13), Vector2(34, 26))
+	checks["selection readout counts every member on the badge"] = chart._box_preview.count_in(box, false) == members.size()
+	await _shot("scale-selection")
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = bottom
+	viewport.push_input(up, true)
+	await _frames()
+	checks["box and single click resolve the very same badge in lead order"] = chart.selected == members
+	checks["release clears the box"] = chart._drag_mode == TacticalMap.DragMode.NONE
 
 
 func _find_friendly(guide: Unit) -> void:
@@ -214,6 +285,39 @@ func _choose_boats(editor: ScenarioEditor) -> void:
 		Input.parse_input_event(cancel)
 	await _frames()
 	checks["escape cancels the clear and returns to the builder"] = popup.visible and editor._recipe.get("blue_classes", []) == [{"platform": "usn_sub_ohio", "count": 8}]
+
+
+## Count actual plot draws, with no pass threshold for machine-dependent times.
+func _measure_pointer() -> void:
+	var chart := main.map
+	var samples := PackedInt64Array()
+	var plots := [0]
+	var count_plot := func() -> void: plots[0] += 1
+	chart.draw.connect(count_plot)
+	var previous := Debug.profiling
+	var timings := Debug.timings
+	Debug.profiling = true
+	Debug.timings = {}
+	for i in 60:
+		var motion := InputEventMouseMotion.new()
+		var at := chart.size * Vector2(0.25 + 0.5 * i / 59.0, 0.35 + 0.3 * i / 59.0)
+		motion.position = chart.get_global_transform_with_canvas() * at
+		Debug.timings.clear()
+		var start := Time.get_ticks_usec()
+		main.get_viewport().push_input(motion, true)
+		var input_usec := Time.get_ticks_usec() - start
+		await RenderingServer.frame_post_draw
+		for key in ["chart", "chart/cursor", "chart/marks"]:
+			input_usec += int(Debug.timings.get(key, 0))
+		samples.append(input_usec)
+	chart.draw.disconnect(count_plot)
+	Debug.profiling = previous
+	Debug.timings = timings
+	samples.sort()
+	facts["pointer_frames"] = samples.size()
+	facts["pointer_plot_draws"] = plots[0]
+	facts["pointer_median_ms"] = (samples[29] + samples[30]) / 2000.0
+	facts["pointer_p95_ms"] = samples[56] / 1000.0
 
 
 func _measure_ticks() -> void:

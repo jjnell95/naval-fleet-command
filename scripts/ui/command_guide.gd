@@ -171,7 +171,7 @@ func refresh(um: UnitManager, options: GameOptions, inbound: bool, contact: Trac
 	_action_id = ""
 	if inbound:
 		_title.text = "COMMAND GUIDE · DEFEND THE CONVOY"
-		var pause_key := "P" if KeyCommands.classic else "Space"
+		var pause_key := KeyCommands.pause_key()
 		text = "Inbound reported. %s pauses the watch. " % pause_key + ("Manual defence: select an escort and press X to engage inbound missiles; Defence shows the threat picture." if options.manual_missile_defence() else "Automatic missile defence is on. Open Defence to review threats and remaining rounds.")
 		if torpedo:
 			text = "Torpedo reported. %s pauses the watch. Open Defence to review the threat and countermeasures. Missile intercept orders do not stop a torpedo." % pause_key
@@ -190,7 +190,7 @@ func refresh(um: UnitManager, options: GameOptions, inbound: bool, contact: Trac
 		text = TITLES[index] + ". "
 		match index:
 			0:
-				text += "Air (F3) → Truxtun → Seahawk. Set 1 aircraft, then Launch. Resume time for the deck cycle. Space pauses; you can issue orders while paused."
+				text += "Air (F3) → Truxtun → Seahawk. Set 1 aircraft, then Launch. Resume time for the deck cycle. %s pauses. You can issue orders while paused." % KeyCommands.pause_key()
 				action = "Air operations"
 				_action_id = "air_operations"
 			1:
@@ -248,7 +248,7 @@ func _refresh_training(manager: MissionManager) -> void:
 		"manual_defence":
 			_body.text += "Classic starts in manual. Under Normal, open the Normal / Classic options button and enable Manual missile defence (X). The exercise raid begins only after this order."
 		"manual_intercept":
-			_body.text += "Resume at 1×. When the radar reports an inbound, Space pauses. With the destroyer selected press X to authorize interception; Defence shows the detected threat."
+			_body.text += "Resume at 1×. When the radar reports an inbound, " + KeyCommands.pause_key() + " pauses. With the destroyer selected press X to authorize interception; Defence shows the detected threat."
 			_action_id = "open_defence"
 			_action.text = "Defence"
 		"defence_resolved":

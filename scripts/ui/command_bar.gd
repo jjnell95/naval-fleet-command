@@ -6,7 +6,11 @@ extends PanelContainer
 signal action_requested(id: String)
 
 var map: TacticalMap
+var display: DataDisplay
+var restore_panes: Button
+var watch_clock: Button
 var buttons: Dictionary = {}
+var groups: SelectionGroups
 ## The gameplay preset on the chip ("NORMAL", "CLASSIC 4×", "CUSTOM 10×") and its options, one per
 ## line, for the tooltip. Main sets both whenever the options change.
 var options_label := "NORMAL"
@@ -15,16 +19,20 @@ var _hint: Label
 var _refresh := 0.0
 var _icons := false
 var _pause_state := -1
+var _last_unread := -1
 const ICON_THRESHOLD := 1200.0
+# Keep a complete distance, true bearing and Esc key beside the quick keys.
+const PROMPT_WIDTH := 207
 
 const KEYS := [
 	["missions", "Mission", "Operations desk [M]"],
-	["chart_menu", "Chart ▾", "Click overlapping symbols to choose one. See H for zoom controls."],
+	["chart_menu", "Chart ▾", "Alt-click to pick from a group or overlapping symbols. See H for zoom controls."],
 	["orders_menu", "Orders ▾", "Route, patrol, return to station and platform settings. Status boards [A]"],
 	["sailing", "Sail", "Sailing Orders [O] · Ship routes, arrival times and mission stations"],
 	["weapon_control", "Attack", "Weapon, salvo and target-quality control [Shift+E]"],
 	["open_defence", "Defence", "Countermeasures, evasion, interceptor policy and inbound weapon tracking"],
 	["air_operations", "Air  F3", "Launch, task and recover aircraft"],
+	["groups_menu", "Groups ▾", "Save, recall or clear selection groups. The first platform leads."],
 ]
 
 
@@ -50,9 +58,23 @@ func _ready() -> void:
 		button.pressed.connect(func() -> void: action_requested.emit(id))
 		row.add_child(button)
 		buttons[id] = button
+	# Keep optional keys out of the strip's minimum width. When the canvas
+	# shrinks, the previous row of nine must not hold the whole layout open.
+	var centre := Control.new()
+	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	centre.clip_contents = true
+	row.add_child(centre)
+	var inner := HBoxContainer.new()
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inner.add_theme_constant_override("separation", 3)
+	centre.add_child(inner)
+	groups = SelectionGroups.new()
+	inner.add_child(groups)
+	centre.resized.connect(func() -> void: groups.fit(floori(centre.size.x) - PROMPT_WIDTH))
 	_hint = Label.new()
 	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hint.clip_text = true
+	_hint.mouse_filter = Control.MOUSE_FILTER_STOP
 	_hint.add_theme_font_size_override("font_size", 13)
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var well := UITheme.bevel(Color("132439"), true, 0.0, Color("55657b"))
@@ -62,7 +84,16 @@ func _ready() -> void:
 	_hint.add_theme_stylebox_override("normal", well)
 	_hint.add_theme_color_override("font_color", Color("d3ecff"))
 	_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(_hint)
+	inner.add_child(_hint)
+	_hint.resized.connect(_update_hint)
+	if map != null:
+		map.interaction_mode_changed.connect(func(_moving: bool) -> void: _update_hint())
+		map.tool_step_changed.connect(_update_hint)
+	# The expanded chart covers the data display. Keep a clock and its message lamp
+	# by the speed controls, and a single click back to the player's split.
+	restore_panes = _extra_key(row, "Panes", "Restore the lower panes [Shift+G]", "chart_full")
+	watch_clock = _extra_key(row, "", "Watch time. Click for messages.", "message_lamp")
+	watch_clock.custom_minimum_size.x = 104
 	# The active preset, always in view: the rules this watch is being played under.
 	var chip := Button.new()
 	# Sized to its words (at most "CUSTOM 60×"), never clipped: the hint beside it gives way instead.
@@ -88,7 +119,6 @@ func _ready() -> void:
 		pause.add_theme_color_override("icon_" + state + "_color", Color.WHITE)
 	pause.focus_mode = Control.FOCUS_NONE
 	pause.add_theme_font_size_override("font_size", 14)
-	pause.tooltip_text = "Pause / resume [Space]. Orders can be issued while paused."
 	pause.pressed.connect(func() -> void: action_requested.emit("toggle_pause"))
 	row.add_child(pause)
 	buttons["toggle_pause"] = pause
@@ -98,9 +128,28 @@ func _ready() -> void:
 	metal.content_margin_right = 7
 	metal.content_margin_top = 3
 	metal.content_margin_bottom = 3
-	for button: Button in buttons.values():
+	for button: Button in buttons.values() + [restore_panes, watch_clock]:
 		button.add_theme_stylebox_override("normal", metal)
 	resized.connect(_fit_icons)
+	_fit_icons()
+	refresh()
+
+
+func _extra_key(row: HBoxContainer, label: String, tip: String, id: String) -> Button:
+	var key := Button.new()
+	key.text = label
+	key.tooltip_text = tip
+	key.focus_mode = Control.FOCUS_NONE
+	key.add_theme_font_size_override("font_size", 13)
+	key.pressed.connect(func() -> void: action_requested.emit(id))
+	key.hide()
+	row.add_child(key)
+	return key
+
+
+func set_expanded(expanded: bool) -> void:
+	restore_panes.visible = expanded
+	watch_clock.visible = expanded
 	_fit_icons()
 	refresh()
 
@@ -108,7 +157,7 @@ func _ready() -> void:
 ## Keep every command in place on small displays and at higher UI scales.
 ## The width threshold is independent of the hint and the current selection.
 func _fit_icons() -> void:
-	var wide := size.x >= ICON_THRESHOLD
+	var wide := size.x >= ICON_THRESHOLD + (172.0 if restore_panes.visible else 0.0)
 	if _icons == wide:
 		return
 	_icons = wide
@@ -126,13 +175,21 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	if map == null or buttons.is_empty():
 		return
+	if watch_clock.visible:
+		var unread := display.unread_alerts if display != null else 0
+		watch_clock.text = ("● " if unread else "") + DataDisplay.clock_text()
+		if unread != _last_unread:
+			_last_unread = unread
+			watch_clock.tooltip_text = "%d unread alerts. Click for messages." % unread if unread else "Watch time. Click for messages."
+			watch_clock.add_theme_color_override("font_color", UITheme.FACE_INK_ALERT if unread else UITheme.INK)
 	buttons["weapon_control"].disabled = map.selected.is_empty()
 	# The asked rate, with what is delivered beside it while the battle cannot keep up.
 	buttons["time_menu"].text = "%s ▾" % SimClock.rate_text().replace("x", "×")
 	var speed_tip := "Choose time acceleration. Combat returns the watch to 1×."
 	if SimClock.rate_short():
 		speed_tip += "\nRunning at %d× of the %d× asked: the battle is too heavy for this speed." % [maxi(1, roundi(SimClock.achieved_rate())), int(SimClock.multiplier())]
-	buttons["time_menu"].tooltip_text = speed_tip
+	buttons["time_menu"].tooltip_text = speed_tip + "  [%s]" % KeyCommands.scale_keys()
+	buttons["toggle_pause"].tooltip_text = "Pause / resume [%s]. Orders can be issued while paused." % KeyCommands.pause_key()
 	buttons["options_menu"].text = options_label
 	buttons["options_menu"].tooltip_text = "Gameplay options: choose Normal, Classic or single options.\n" + options_tooltip
 	buttons["open_defence"].disabled = map.selected.is_empty()
@@ -140,28 +197,73 @@ func refresh() -> void:
 		_pause_state = int(SimClock.paused)
 		buttons["toggle_pause"].icon = UITheme.watch_light(SimClock.paused)
 	buttons["toggle_pause"].text = "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
-	if map.interaction_mode == TacticalMap.InteractionMode.PICK:
-		_hint.text = map._pick_prompt + " • right-click or Esc cancels"
-	elif map.interaction_mode == TacticalMap.InteractionMode.PATROL:
-		_hint.text = "PATROL: two corners • allow turning room • right-click cancels"
-	elif map.interaction_mode == TacticalMap.InteractionMode.MOVE:
-		_hint.text = "ROUTE  •  Shift-click adds a leg  •  Click to finish  •  Esc exits"
-	elif map.selected.size() == 1:
-		var u: Unit = map.selected[0]
-		if map.inspection_track() != null:
-			_hint.text = "%s → TRACK %s" % [u.callsign, map.track_number_text(map.inspection_track())]
-		else:
-			_hint.text = "%s  |  %s" % [u.callsign, DataDisplay.orders_text(u)]
-	elif not map.selected.is_empty():
-		_hint.text = "%d platforms hooked • right-click for orders" % map.selected.size()
+	_update_hint()
+
+
+## A prompt shares space with saved groups and, on the expanded chart, the
+## clock. Measure the actual text well after the containers have laid it out.
+func _update_hint() -> void:
+	if map == null:
+		return
+	match map.interaction_mode:
+		TacticalMap.InteractionMode.RULER:
+			_prompt(map.ruler.hint(), [map.ruler.hint(true)], "Drag or click twice. Long ticks match the scale bar. Click to measure again. Right-click or Esc exits.")
+		TacticalMap.InteractionMode.PICK:
+			var prompt := map._pick_prompt
+			var label := map._pick_label
+			if not prompt.contains("Esc"):
+				prompt += "   •   Right-click or Esc cancels"
+			_prompt(prompt, [map._pick_prompt + " [Esc]", label + " [Esc]"])
+		TacticalMap.InteractionMode.PATROL:
+			var next := "Opposite corner" if map._patrol_started else "First corner"
+			_prompt("Patrol   •   %s   •   Allow turning room   •   Esc cancels" % next,
+				["Patrol   •   " + next + " [Esc]", next + " [Esc]", "Corner 2 [Esc]" if map._patrol_started else "Corner 1 [Esc]"])
+		TacticalMap.InteractionMode.MOVE:
+			_prompt("Route   •   Shift-click adds a leg   •   Click to finish   •   Esc exits",
+				["Route   •   Shift adds a leg   •   Click to finish [Esc]", "Shift-click adds a leg [Esc]", "Route [Esc]"])
+		_:
+			_selection_hint()
+
+
+func _selection_hint() -> void:
+	var count := map.selected.size()
+	if count == 0:
+		_prompt("Click a platform to select it   •   Right-click for options   •   H for keys",
+			["Click a platform   •   H for keys", "Click to select  •  H for keys", "H for keys"])
+	elif count > 1:
+		_prompt("%d selected   •   Right-click a selected platform for orders" % count,
+			["%d selected   •   Right-click for orders" % count, "%d   •   Right-click for orders" % count, "%d  •  Right-click orders" % count, "%d selected  •  Orders" % count])
 	else:
-		_hint.text = "Hook a platform to command • right-click for context • H for keys"
-	_hint.tooltip_text = _hint.text
+		var u: Unit = map.selected[0]
+		var number := map.track_number_text(u)
+		var report := map.inspection_track()
+		if report != null:
+			var target := map.track_number_text(report)
+			_prompt("%s → TRACK %s" % [u.callsign, target], ["%s → TRACK %s" % [number, target], "%s → %s" % [number, target]])
+		else:
+			var order := DataDisplay.orders_text(u)
+			_prompt("%s  |  %s" % [u.callsign, order], ["%s  |  %s" % [number, order], order, "%s  |  %s…" % [number, order.get_slice(" ", 0)], number])
+
+
+func _prompt(full: String, shorter: Array, detail := "") -> void:
+	var hint := full
+	var font := _hint.get_theme_font("font")
+	var font_size := _hint.get_theme_font_size("font_size")
+	var space := _hint.size.x - _hint.get_theme_stylebox("normal").get_minimum_size().x
+	for candidate: String in shorter:
+		if font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= space:
+			break
+		hint = candidate
+	_hint.text = hint
+	_hint.tooltip_text = full if detail.is_empty() else full + "\n" + detail
+	_hint.accessibility_name = full
 
 
 ## The basic chart tools are available even with a shooter selected, without knowing a key.
-static func chart_items(chart: TacticalMap) -> Array:
+static func chart_items(chart: TacticalMap, expanded := false) -> Array:
 	return [
+		CdsMenus.item("Restore panes  [Shift+G]" if expanded else "Expand chart  [Shift+G]", {"kind": "palette", "id": "chart_full"}, false, "Keep the command strip visible while the chart fills the desk."),
+		CdsMenus.sep(),
 		CdsMenus.item("Graphic ship & aircraft symbols", {"kind": "symbols", "mode": TacticalMap.SymbolMode.MEDIUM}, false, "Recognized platforms use their plan-view silhouettes; uncertain contacts retain their reported symbols.", 1 if chart.symbol_mode != TacticalMap.SymbolMode.NTDS else 0),
 		CdsMenus.item("Classic tactical symbols", {"kind": "symbols", "mode": TacticalMap.SymbolMode.NTDS}, false, "", 1 if chart.symbol_mode == TacticalMap.SymbolMode.NTDS else 0),
 		CdsMenus.item("Platform names & contact labels", {"kind": "layer", "name": "tags"}, false, "Contact names show only what your sensors have established.", 1 if chart.show_tags else 0),
@@ -180,6 +282,7 @@ static func chart_items(chart: TacticalMap) -> Array:
 		CdsMenus.item("Frame selected platforms & target", {"kind": "palette", "id": "focus_selection"}),
 		CdsMenus.item("Find my fleet", {"kind": "palette", "id": "fit_fleet"}),
 		CdsMenus.item("Whole theatre", {"kind": "palette", "id": "fit_theatre"}),
+		CdsMenus.item("Measure distance and bearing  [Shift+B]", {"kind": "palette", "id": "chart_ruler"}, false, "Drag or click two points. Esc exits.", 1 if chart.interaction_mode == TacticalMap.InteractionMode.RULER else 0),
 		CdsMenus.item("Place or edit chart mark  [Insert]", {"kind": "palette", "id": "chart_mark"}),
 		CdsMenus.sep(),
 		CdsMenus.item("Next priority contact  [N]", {"kind": "palette", "id": "next_contact"}),
@@ -201,6 +304,7 @@ static func time_items() -> Array:
 	var ladder := SimClock.speeds()
 	for i in ladder.size():
 		var note := "  Real time" if i == 0 else ("  Ceiling" if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else "")
-		items.append(CdsMenus.item("%d×%s  [%d]" % [int(ladder[i]), note, i + 1],
+		var shortcut := "" if KeyCommands.classic else "  [%d]" % (i + 1)
+		items.append(CdsMenus.item("%d×%s%s" % [int(ladder[i]), note, shortcut],
 			{"kind": "palette", "id": "speed_%d" % i}, false, "Choosing a speed leaves a paused watch paused.", 1 if SimClock.speed_index == i else 0))
 	return items

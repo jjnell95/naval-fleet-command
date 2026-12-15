@@ -461,6 +461,8 @@ static func _hex(c: Color) -> String:
 static func command_icon(id: String) -> Texture2D:
 	var path := ""
 	match id:
+		"groups_menu":
+			path = "M6 1h4v4H6z M1 11h4v4H1z M11 11h4v4h-4z M8 5v3 M3 11V8h10v3"
 		"missions":
 			path = "M3 2h10v12H3z M5 5h6 M5 8h6 M5 11h4"
 		"chart_menu":

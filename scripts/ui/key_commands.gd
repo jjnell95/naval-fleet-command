@@ -16,9 +16,10 @@ const COMMANDS := [
 	]],
 	["CHART", [
 		["Shift+F", "Find friendly unit by name, class or #number"],
-		["Left-click", "Hook a symbol · Shift adds · Ctrl-click lists overlaps"],
+		["Left-click", "Hook or drag a box · Shift adds · Ctrl-click lists overlaps"],
 		["Right-click", "Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept"],
 		["Shift+right-click", "Contact menu: weapons, salvos, investigate, cancel fire"],
+		["Alt-click", "Choose a ship from a group or pick an overlapping symbol"],
 		["Right-drag, arrows", "Pan"],
 		["Wheel, + / -", "Zoom · Ctrl-drag to zoom into a box"],
 		["Home / C / F", "Fit force / centre / follow"],
@@ -28,8 +29,9 @@ const COMMANDS := [
 		["Shift+W", "Patrol area: click two opposite corners"],
 		["S", "Return to station after a task or refuelling"],
 		["N / Shift+N", "Next / previous priority contact"],
-		[".", "Hook the next own platform"],
+		[". / ,", "Next / previous own platform"],
 		["B", "Range circle from the hooked platform"],
+		["Shift+B", "Chart ruler · Drag or click two points · Esc exits"],
 		["Tab", "NTDS or graphic symbols"],
 		["Shift+V / K / I", "Velocity leaders / track numbers / tags"],
 		["F2 / F4 / F5 / F6", "Symbol key / sensor rings / trails / relief"],
@@ -38,7 +40,7 @@ const COMMANDS := [
 		["Ctrl+L / S / W", "Lat-long readout / scale / radar coverage"],
 	]],
 	["3D VIEW", [
-		["G", "Swap the chart and the 3D view"],
+		["G / Shift+G", "Swap views / expand chart or restore panes"],
 		["F10", "3D view full screen"],
 		["T", "Cycle cameras"],
 		["F9 / F11 / F12 / F8", "Tether / fly-by / action / detached"],
@@ -124,8 +126,7 @@ func _fill() -> void:
 ## "" to add it]. A default row whose key the layout takes for something else and gives no other
 ## key is listed in CLASSIC_DROPPED; the number row's time scales give way to the groups.
 const CLASSIC_ROWS := [
-	["Left-click", "Hook a symbol · Shift adds · Click a stack to choose", "Left-click"],
-	["Wheel, + / -", "Zoom", "Wheel, + / -"],
+	["Left-click", "Hook or drag a box · Shift adds · Click a stack to choose", "Left-click"],
 	["P", "Pause or resume", "Space"],
 	["T", "Next time scale", ""],
 	["Space", "Hook the platform heard last on the radio", ""],
@@ -142,6 +143,17 @@ const CLASSIC_DROPPED := ["T"]
 
 ## Set by Main: the board lists the Classic key layout while it is in use.
 static var classic := false
+
+
+static func pause_key() -> String:
+	return "P" if classic else "Space"
+
+
+static func scale_keys() -> String:
+	if classic:
+		return "T"
+	var steps := SimClock.speeds().size()
+	return "1-%d" % steps if steps > 1 else "1"
 
 
 ## The board's rows with the number keys written for the time ladder in use, in the key layout
