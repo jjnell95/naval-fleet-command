@@ -19,6 +19,11 @@ const MAX_DISCS := 48
 ## Each unit contributes at most one disc of each kind. A boat that has not checked in is left out:
 ## the commander does not know where it is listening from.
 static func discs(units: Array) -> Array[Vector4]:
+	# Display only: the sonar figures below read the floor under each unit without storing it.
+	return Acoustics.screen_read(func() -> Array[Vector4]: return _discs(units))
+
+
+static func _discs(units: Array) -> Array[Vector4]:
 	var surface: Array[Vector4] = []
 	var sonar: Array[Vector4] = []
 	var air: Array[Vector4] = []

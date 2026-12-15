@@ -316,6 +316,11 @@ func _kv(k: String, v: String) -> String:
 
 
 func _refresh() -> void:
+	# Display only: the water, sonar and array lines read the floor without storing it.
+	Acoustics.screen_read(_refresh_now)
+
+
+func _refresh_now() -> void:
 	_bars.queue_redraw()
 	_pages.visible = _tabs.current_tab == 0 and _units.size() > DETAILS_PER_PAGE
 	_profile.visible = _units.size() == 1

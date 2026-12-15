@@ -273,3 +273,26 @@ func test_snapshot_preserves_the_partial_ten_second_solution_update_cycle() -> v
 	assert_eq(uninterrupted, continued, "cached estimate, phase and next recomputation survive an actual reflective snapshot")
 	tm.free()
 	resumed.free()
+
+
+## A library match is a probable class. It cannot take back a class a lookout has confirmed by
+## eye, though it still gives the contact the allegiance the recognition brief holds for its class.
+func test_a_library_match_never_downgrades_a_class_confirmed_by_eye() -> void:
+	var tm := TrackManager.new()
+	tm.configure_recognition({"BLUE": {"red_ddg": "HOSTILE"}})
+	var target := _target()
+	target.spec.id = "red_ddg"
+	var look := SensorContact.make(target, Vector2(4, 0), 0.1, 0.8, 1.0, 4.0, "visual")
+	look.visual_identification = true
+	look.visual_named = false
+	tm.observe_contact("BLUE", look, 0.0, 1.0)
+	var t := tm.find_track("BLUE", target)
+	assert_eq(t.class_evidence, "Visual recognition", "seen and recognised")
+	assert_eq(t.identity, "UNKNOWN", "one glance at the limit is a shape, not a flag")
+	t.signature_time_s = Track.CLASS_TIMES_S[2]
+	var intercept := SensorContact.make(target, Vector2(4, 0), 0.5, 0.8, 1.0, 4.0, "esm")
+	tm.observe_contact("BLUE", intercept, 5.0, 1.0)
+	assert_true(not t.class_is_probable, "the class stays confirmed")
+	assert_eq(t.class_evidence, "Visual recognition", "and its evidence stays the lookout's")
+	assert_eq(t.identity, "HOSTILE", "the brief still names the class's side")
+	tm.free()

@@ -2279,7 +2279,7 @@ func _draw() -> void:
 	var t3 := Time.get_ticks_usec()
 	if unit_manager != null:
 		if show_rings:
-			_draw_sensor_rings()
+			Acoustics.screen_read(_draw_sensor_rings)
 		_draw_weapon_ring()
 		if Debug.enabled:
 			_draw_truth()

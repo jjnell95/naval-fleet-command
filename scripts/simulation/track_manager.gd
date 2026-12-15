@@ -642,11 +642,13 @@ func _update_classification(faction: String, t: Track, c: SensorContact, gain: f
 		t.signature_time_s += maxf(gain - t._cycle_signature_gain, 0.0)
 		t._cycle_signature_gain = maxf(gain, t._cycle_signature_gain)
 		if t.signature_time_s >= Track.CLASS_TIMES_S[2] and t.classification < Track.Classification.IDENTIFIED:
-			t.classification = Track.Classification.CLASS_KNOWN
-			t.known_class = c.target.spec.short_name
-			t.known_category = c.target.spec.category
-			t.class_is_probable = true
-			t.class_evidence = "Emitter library match" if c.source == "esm" else "Acoustic library match"
+			# A probable class never replaces one a lookout has confirmed by eye.
+			if t.classification < Track.Classification.CLASS_KNOWN or t.class_is_probable:
+				t.classification = Track.Classification.CLASS_KNOWN
+				t.known_class = c.target.spec.short_name
+				t.known_category = c.target.spec.category
+				t.class_is_probable = true
+				t.class_evidence = "Emitter library match" if c.source == "esm" else "Acoustic library match"
 			var brief: Dictionary = recognition_affiliations.get(faction, {})
 			var affiliation := String(brief.get(c.target.spec.id, ""))
 			if t.identity == "UNKNOWN" and not t.identity_designated and affiliation in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:

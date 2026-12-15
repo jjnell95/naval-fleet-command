@@ -211,6 +211,30 @@ func test_a_boat_cannot_go_deeper_than_the_water() -> void:
 	_reset()
 
 
+## The floor sample a unit carries is simulation state: it is saved, and every later acoustic
+## figure is measured from where it was taken. Reading the water for a panel, a sensor ring or a
+## menu must not move it, or what the commander happens to look at would change the battle.
+func test_reading_the_water_for_the_screen_leaves_the_floor_sample_alone() -> void:
+	_water(3000.0, 80.0, 1.0, 30.0)
+	var ship := _unit(_ship_spec(), "BLUE", Vector2.ZERO, 5.0)
+	ship.sensors.append(_sonar(30.0, 0.0, true))
+	ship.bottom_generation = -1
+	var anchored := Vector2(4.0, 4.0)
+	ship.bottom_sampled_at = anchored
+	assert_true(Acoustics.column_summary(ship).contains("BOTTOM"), "the panel still reads the water")
+	SensorCoverage.discs([ship])
+	Acoustics.screen_read(func() -> void:
+		Acoustics.cz_available(ship)
+		TowedArray.rejection(ship)
+		Detection.nominal_passive_ring_nm(ship)
+		Detection.best_active_sonar_nm(ship))
+	assert_eq(ship.bottom_generation, -1, "no display read refreshed the cache")
+	assert_eq(ship.bottom_sampled_at, anchored, "nor moved the place it was taken")
+	Acoustics.bottom_m(ship)
+	assert_eq(ship.bottom_sampled_at, ship.position, "the simulation's own read still takes the sample")
+	_reset()
+
+
 # --- The layer -------------------------------------------------------------------------
 
 func test_a_hull_set_hears_a_boat_below_the_layer_badly_and_a_towed_body_does_not() -> void:
