@@ -39,6 +39,10 @@ New players start with the **Classic** gameplay preset and the default controls.
 
 Select a ship and press **F10** to open the full-screen observer. Drag to orbit and turn the wheel to zoom. Both modern Arleigh Burke variants and Ticonderoga have new hulls, bridges, hangars and detailed decks. On your own ships the observer can also show the number from the mission callsign and a flag that moves with the wind.
 
+In **Northern Passage**, select **HNoMS Roald Amundsen** and choose **On deck**. Look forward from the bridge, stand on the helicopter deck, or watch the wake astern. Choose **Orbit** to return to the same view. The Fridtjof Nansen has a broad square tower. The Admiral Gorshkov has a tall tapering mast and the smaller Steregushchiy a round white dome.
+
+![The Norwegian frigate Roald Amundsen in Northern Passage with F311 on the hull](docs/2026-12-17-northern-escorts.png)
+
 Use **Prev** and **Next** to step through friendly platforms. When you return to the chart, it stays put if your selection is visible. Otherwise the chart centres on the last platform you picked. Press **[** to go back one view.
 
 Watch the water at the bow. Foam traces the hull below an overhanging deck. A catamaran parts the sea at each bow and leaves two wakes that merge astern. Click the clock for messages, or step through friendly platforms with **Prev** and **Next**.

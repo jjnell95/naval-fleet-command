@@ -192,6 +192,7 @@ NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs wor
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-moon --moon  # check moonlight and both ways of restoring the 3D controls in WebGL
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-escort --escort  # board Roald Amundsen and compare the restored orbit with the opening view
 ```
 
 Append `--timings` to the `--fleet-scale-only` command to measure pointer movement, regional map updates and 200 individual simulation ticks. The regional samples time 64 CPU updates after reloading the paused fleet, first with one ship selected and then with the full friendly roster. They include preparing the dots and layers. Rendering and presentation to the screen are separate. The JSON report also gives the median, 95th percentile and slowest simulation tick in milliseconds, separately from save and load time. Compare the same seed, build type and machine.

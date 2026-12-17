@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Northern Passage escorts, December 2026
+
+- The Fridtjof Nansen, Admiral Gorshkov and Steregushchiy have distinct silhouettes, boat bays, bridge glazing, hangars and marked flight decks. The identification cards use the new models.
+- On a friendly escort, choose **On deck** to see the bridge, flight deck, wake or aircraft. Hull numbers come from the ship’s own callsign. Norwegian and Russian ensigns move with the wind.
+
 ## Review the radio log, December 2026
 
 - Search recent reports by callsign or text, filter for warnings and alerts or recorded positions, and expand the board for a longer read.
