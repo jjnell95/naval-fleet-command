@@ -894,6 +894,7 @@ func _capture_presentation() -> Dictionary:
 		"chart_labels": map.chart_marks.duplicate(),
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),
+		"unread_alerts": data_display.unread_alerts,
 		"stats": _stats.duplicate(),
 		"losses": _losses,
 		"kills": _kills,
@@ -934,6 +935,8 @@ func _restore_presentation(d: Dictionary) -> void:
 	radio.journal_omitted = int(d.get("journal_omitted", 0))
 	radio.history.assign(d.get("history", []))
 	status_boards.restore_messages(d.get("board_messages", []))
+	var unread: Variant = d.get("unread_alerts", 0)
+	data_display.unread_alerts = maxi(0, int(unread)) if unread is int or unread is float else 0
 	_stats = EMPTY_STATS.merged(d.get("stats", {}), true)
 	_losses = PackedStringArray(d.get("losses", []))
 	_kills = PackedStringArray(d.get("kills", []))
@@ -1128,7 +1131,10 @@ func _toggle_boards(board := -1) -> void:
 ## what is on screen, so a click on a lit lamp always shows the messages it is lit for.
 func _on_message_lamp() -> void:
 	if status_boards.showing_comms():
-		_toggle_boards(StatusBoards.BOARD_COMMS)
+		if data_display.unread_alerts > 0:
+			status_boards.comms.catch_up()
+		else:
+			_toggle_boards(StatusBoards.BOARD_COMMS)
 	else:
 		status_boards.open_board(StatusBoards.BOARD_COMMS)
 
@@ -2701,7 +2707,11 @@ func _toggle_engage_cursor() -> void:
 func _hook_speaker() -> void:
 	var speaker := radio.last_speaker
 	var u := speaker as Unit
-	if u != null and u.alive and u.faction == simulation.player_faction:
+	if u != null and u.alive and u.faction == simulation.player_faction and u.is_aircraft() and not u.in_flight():
+		# Recovery reports are spoken by the aircraft after it has gone
+		# below decks. Hook its receiving ship or field if still available.
+		u = u.home
+	if u != null and u.is_engageable() and u.faction == simulation.player_faction and simulation.unit_manager.units.has(u):
 		map.select_units([u])
 		if not Rect2(Vector2.ZERO, map.size).has_point(map.world_to_screen(SubmarineComms.reported_position(u))):
 			map.center_on_selection()

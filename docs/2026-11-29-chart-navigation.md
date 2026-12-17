@@ -94,6 +94,16 @@ Choose **Pause at launch**, **Pause at landing** or **Pause when ready**. Resume
 
 You can watch one flight at a time. Switch to another row and choose **Move pause to this flight**, or cancel from the schedule or the speed menu. Saving an engagement keeps the flight pause and the separate **Shift+T** interval timer.
 
+## Read the radio log
+
+Click **COMMS** or its lamp to open the 120 most recent reports, newest first. With the chart expanded, click the clock. Search by callsign or any part of the message. **Alerts** includes warnings. **Located** limits the list to reports with a recorded position. You can use both filters together.
+
+![Reports of a helicopter launch and landing in Northern Passage](2026-12-17-radio-log.png)
+
+Choose **Locate** to centre the chart on the position at the time of the report. Your selection and chart scale stay the same. The ship or aircraft may have moved since then.
+
+Scroll down or choose **Hold log** to keep the page still while new traffic arrives. The game clock keeps running. **Expand** shows more lines. **Resume log** keeps the current filters and returns to live traffic. The lamp counts warnings and alerts that a filter or hold has hidden. Click the unread count or **Latest** to clear the filters and see the newest reports.
+
 ## Arrange the command screen
 
 Drag the ribbed divider under the command keys. The blue line previews where it will settle. Release to resize the panes, press **Esc** to cancel, or double-click the divider to restore its original height.

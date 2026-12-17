@@ -30,9 +30,11 @@ const TOP_CLEARANCE := 18.0
 const BOTTOM_CLEARANCE := 12.0
 ## The comms history has no natural height; it gets this much, or all there is.
 const COMMS_HEIGHT := 320.0
+const COMPACT_COMMS_HEIGHT := 134.0
 
 var _tabs: TabContainer
 var _comms: RichTextLabel
+var comms: CommsLog
 var _messages: Array[Dictionary] = []
 var _fit_queued := false
 var _assessment: RichTextLabel
@@ -60,10 +62,12 @@ func _ready() -> void:
 		_queue_fit())
 	visibility_changed.connect(_announce_comms)
 	visibility_changed.connect(_queue_fit)
-	_comms = RichTextLabel.new()
-	_comms.name = "Comms"
-	_comms.bbcode_enabled = true
-	_comms.scroll_following = false
+	comms = CommsLog.new()
+	comms.name = "CommsPage"
+	comms.reports = _messages
+	comms.caught_up.connect(comms_shown.emit)
+	comms.height_changed.connect(_queue_fit)
+	_comms = comms.view
 	_comms.meta_clicked.connect(func(position: Variant) -> void:
 		if position is Vector2 and position.is_finite():
 			report_located.emit(position))
@@ -130,8 +134,8 @@ func _fit() -> void:
 ## The height the open board's content would take with nothing scrolled.
 func content_height() -> float:
 	var page := _tabs.get_current_tab_control()
-	if page == _comms:
-		return COMMS_HEIGHT
+	if page == comms:
+		return COMMS_HEIGHT if comms.expanded() else COMPACT_COMMS_HEIGHT
 	if page != null and page.name == "AssessmentPage":
 		return _assessment.get_content_height() + 8.0
 	if page is ScrollContainer and page.get_child_count() > 0:
@@ -146,8 +150,8 @@ func content_height() -> float:
 
 ## Adds the comms board and the battle assessment last, after the panels.
 func finish_boards() -> void:
-	if _comms.get_parent() == null:
-		_tabs.add_child(_comms)
+	if comms.get_parent() == null:
+		_tabs.add_child(comms)
 		_tabs.set_tab_title(_tabs.get_tab_count() - 1, TITLES[BOARD_COMMS])
 	if _assessment.get_parent() == null:
 		var page := ScrollContainer.new()
@@ -181,8 +185,7 @@ func close_boards() -> void:
 
 func _announce_comms() -> void:
 	if showing_comms():
-		_render_messages()
-		comms_shown.emit()
+		comms.catch_up()
 	if showing_assessment():
 		render_assessment()
 
@@ -254,50 +257,34 @@ func showing_comms() -> bool:
 	return visible and current_board() == BOARD_COMMS
 
 
-func add_message(text: String, severity := "info", reported_position := Vector2.INF) -> void:
+## Whether this report reached the reader on the live COMMS page.
+func add_message(text: String, severity := "info", reported_position := Vector2.INF) -> bool:
 	var stamp := DataDisplay.clock_text()
 	var colour: String = SEVERITY_COLORS.get(severity, "")
 	var body := text.replace("[", "[lb]")
-	var report := {"line": "[b]%s[/b]   %s" % [stamp, body if colour == "" else "[color=%s]%s[/color]" % [colour, body]]}
+	var report := {"severity": severity, "line": "[b]%s[/b]   %s" % [stamp, body if colour == "" else "[color=%s]%s[/color]" % [colour, body]]}
 	if reported_position.is_finite():
 		report["position"] = reported_position
 	_messages.push_front(report)
 	if _messages.size() > MAX_MESSAGES:
 		_messages.resize(MAX_MESSAGES)
-	if showing_comms():
-		_render_messages()
+	return showing_comms() and comms.received(report)
 
 
 func restore_messages(saved: Array) -> void:
 	_messages.clear()
-	for entry in saved.slice(0, MAX_MESSAGES):
-		if entry is String:
-			_messages.append({"line": entry}) # Earlier saves kept only formatted text.
-		elif entry is Dictionary and entry.get("line") is String:
-			_messages.append(entry)
+	for entry: Variant in saved.slice(0, MAX_MESSAGES):
+		var row := CommsLog.restore(entry)
+		if not row.is_empty():
+			_messages.append(row)
 	if showing_comms():
-		_render_messages()
-
-
-func _render_messages() -> void:
-	_comms.clear()
-	for index in _messages.size():
-		var report := _messages[index]
-		if index > 0:
-			_comms.newline()
-		var position: Variant = report.get("position")
-		if position is Vector2 and position.is_finite():
-			_comms.push_meta(position, RichTextLabel.META_UNDERLINE_ALWAYS, "Center the chart on this report’s recorded position")
-			_comms.add_text("Locate")
-			_comms.pop()
-			_comms.add_text("   ")
-		_comms.append_text(report.line)
+		comms.catch_up()
 
 
 func clear_messages() -> void:
 	_messages.clear()
-	if _comms != null:
-		_comms.text = ""
+	if comms != null and comms.is_node_ready():
+		comms.reset()
 
 
 func message_count() -> int:

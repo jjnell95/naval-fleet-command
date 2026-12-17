@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Review the radio log, December 2026
+
+- Search recent reports by callsign or text, filter for warnings and alerts or recorded positions, and expand the board for a longer read.
+- Scroll or choose **Hold log** to read without pausing the game. New reports are counted while you read. Alerts hidden by a hold or filter light the COMMS lamp.
+- The COMMS label and lamp both open the log. A wheel or middle click over a lamp no longer opens a board or changes the selection.
+
 ## A flight schedule for the fleet, December 2026
 
 - Open **F3 → Schedule** to find a flight, base, aircraft type or mission. Follow a departure in 3D or locate the aircraft or its deck without changing your command group.

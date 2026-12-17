@@ -98,6 +98,8 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 
 ### Reports and damage control
 
+Open **COMMS** to [search radio traffic](docs/2026-11-29-chart-navigation.md#read-the-radio-log). Scroll to hold a page while the watch continues. **Locate** centres the chart on the recorded position and keeps your selection. **Latest** returns to live reports with all filters cleared.
+
 When reports stop, the chart shows the age of the last report. Select a contact to check whether the plot is a last bearing, a last position or an estimate based on its previous movement.
 
 Right-click a ship or submarine and choose **Repair priority**. **Balanced** splits work across damaged systems. Pick a system to repair it first. Crews contain fires and flooding before repairs begin. The data display shows progress, and the crew resumes work on the other systems once the priority system reaches 85%.

@@ -48,7 +48,11 @@ const REACH_JOBS := [["STRIKE", "asm"], ["AAM", "aam"], ["AAW", "sam"], ["CIWS",
 var map: TacticalMap
 var simulation: Simulation
 ## Set by the shell: unread warning and alert messages light the lamp until the comms board opens.
-var unread_alerts := 0
+var unread_alerts := 0:
+	set(value):
+		if value != unread_alerts:
+			unread_alerts = maxi(0, value)
+			queue_redraw()
 ## Set by the shell: the inbound-threat line ("MISSILE INBOUND - 2 - 34 s"), empty when clear.
 var threat_text := ""
 ## Weapons the last drawing had no room for (0 when every system was shown), for the screen checks.
@@ -67,6 +71,7 @@ var _pulse_drawn := -1
 var _time_rect := Rect2()
 var _scale_rect := Rect2()
 var _lamp_rect := Rect2()
+var _comms_rect := Rect2()
 var _threat_rect := Rect2()
 var _row_tooltips: Array[Dictionary] = []
 var _details_button: Button
@@ -1109,6 +1114,24 @@ func _draw() -> void:
 	_scale_rect = Rect2(sx, footer_y, scale_end - sx, line_h)
 	_lamp_rect = Rect2(size.x - MARGIN.x - 11.0, footer_y + line_h * 0.5 - 5.5, 11.0, 11.0)
 	var lit := _lamp_lit()
+	# Keep the lamp in its familiar corner. Use the spare space after
+	# the clock for a wider, labelled target with a steady unread count.
+	var count := str(unread_alerts) if unread_alerts < 100 else "99+"
+	var caption := "COMMS  " + count if unread_alerts > 0 else "COMMS"
+	var label_size := maxi(10, fs - 2)
+	var room := _lamp_rect.position.x - scale_end - 21.0
+	var text_w := font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
+	if text_w > room and unread_alerts > 0:
+		caption = count
+		text_w = font.get_string_size(caption, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
+	_comms_rect = _lamp_rect.grow(6.0)
+	if text_w <= room:
+		var left := _lamp_rect.position.x - text_w - 11.0
+		var face := Rect2(left, footer_y, text_w + 26.0, line_h)
+		draw_rect(face, COL_BG)
+		draw_rect(face, DIVIDER, false, 1.0)
+		draw_string(font, Vector2(left + 5.0, footer_y + ascent), caption, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size, COL_VALUE if unread_alerts else COL_LABEL)
+		_comms_rect = _comms_rect.merge(face)
 	draw_rect(_lamp_rect, COL_ALERT if lit else COL_LAMP_OFF)
 	_lamp_drawn = lit
 	_pulse_drawn = _pulse_step()
@@ -1194,9 +1217,16 @@ static func clock_text() -> String:
 	return s.substr(cut + 1) if cut >= 0 else s
 
 
+func _over_comms(at: Vector2) -> bool:
+	return _comms_rect.has_point(at) or (_lamp_rect.has_area() and _lamp_rect.grow(6.0).has_point(at))
+
+
 func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND if _over_comms(event.position) else CURSOR_ARROW
+		return
 	var mb := event as InputEventMouseButton
-	if mb == null or not mb.pressed:
+	if mb == null or not mb.pressed or mb.canceled or mb.button_index not in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		return
 	if _time_rect.grow(3.0).has_point(mb.position) and mb.button_index == MOUSE_BUTTON_LEFT:
 		pause_requested.emit()
@@ -1204,7 +1234,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif _scale_rect.grow(3.0).has_point(mb.position) and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
 		scale_step_requested.emit(1 if mb.button_index == MOUSE_BUTTON_LEFT else -1)
 		accept_event()
-	elif _lamp_rect.grow(6.0).has_point(mb.position):
+	elif _over_comms(mb.position):
 		messages_requested.emit()
 		accept_event()
 	elif _threat_rect.grow(3.0).has_point(mb.position):
@@ -1220,8 +1250,10 @@ func _get_tooltip(at_position: Vector2) -> String:
 		return "Watch time. Click to pause or resume [%s]" % KeyCommands.pause_key()
 	if _scale_rect.grow(3.0).has_point(at_position):
 		return "Time scale. Click to speed up, right-click to slow down [%s]" % KeyCommands.scale_keys()
-	if _lamp_rect.grow(6.0).has_point(at_position):
-		return "Messages. Click for the comms board"
+	if _over_comms(at_position):
+		if unread_alerts > 0:
+			return "One unread warning or alert. Click for the latest reports." if unread_alerts == 1 else "%d unread warnings and alerts. Click for the latest reports." % unread_alerts
+		return "Open or close the radio log [A · Comms]"
 	if _threat_rect.grow(3.0).has_point(at_position):
 		return "Frame the inbound threat"
 	for row: Dictionary in _row_tooltips:

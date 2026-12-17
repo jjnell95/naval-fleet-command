@@ -66,6 +66,11 @@ func run(scene_tree: SceneTree) -> void:
 		await _shortcut_board()
 		_finish()
 		return
+	if OS.get_cmdline_user_args().has("--comms-only"):
+		await _comms_location()
+		await _read_live_comms()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--air-watch-only"):
 		await _air_watch_trial()
 		_finish()
@@ -469,6 +474,93 @@ func _comms_location() -> void:
 	host.position = reported
 	main.map.restore_chart_view(original_view)
 	main.status_boards.close_boards()
+
+
+func _read_live_comms() -> void:
+	var boards := main.status_boards
+	var log := boards.comms
+	var m := main.map
+	var manager := main.simulation.unit_manager
+	var data := main.data_display
+	var lamp := data.get_global_transform_with_canvas() * data._lamp_rect.get_center()
+	main.radio.clear()
+	checks["launch on a real deck"] = manager.issue_order(host, Order.launch_aircraft())
+	SimClock.advance(ceilf(helo.state_timer_s) + 1.0)
+	checks["recall the launched helicopter"] = helo.airborne() and manager.issue_order(helo, Order.return_to_base())
+	for second in 360:
+		if helo.flight_state == Unit.FlightState.TURNAROUND:
+			break
+		SimClock.advance(1.0)
+	checks["landing was the last radio speaker"] = helo.flight_state == Unit.FlightState.TURNAROUND and main.radio.last_speaker == helo
+	m.select_units([frigate])
+	main.set_classic_keys(true, false)
+	m.grab_focus()
+	await _key_in(main.get_viewport(), KEY_SPACE)
+	checks["Classic Space finds the ship that recovered the helicopter"] = m.selected == [host] and SimClock.paused
+	main.set_classic_keys(false, false)
+	m.select_units([frigate, host])
+	var group := m.selected.duplicate()
+	var zoom := m.ppn
+	var old_view := m.chart_view()
+	checks["there is room for a separate COMMS target"] = data._comms_rect.size.x > data._lamp_rect.size.x + 40 and not data._comms_rect.intersects(data._scale_rect.grow(3.0))
+	await _click(lamp, MOUSE_BUTTON_WHEEL_DOWN)
+	checks["a wheel over the lamp leaves the board closed"] = not boards.visible
+	await _click(data.get_global_transform_with_canvas() * data._comms_rect.get_center())
+	checks["the whole log and filters fit"] = boards.showing_comms() and _fits(boards) and _fits(log._find) and _fits(log._latest)
+	await _shot("radio-traffic")
+	var short := boards.get_global_rect()
+	checks["the compact page leaves chart space"] = short.position.y >= m.get_global_rect().position.y + m.size.y * 0.30
+	await _click_control(log._expand)
+	checks["expand keeps traffic in view"] = log.expanded() and boards.size.y > short.size.y and _fits(boards)
+	await _shot("radio-expanded")
+	await _click_control(log._expand)
+	checks["compact restores the same footprint"] = not log.expanded() and boards.get_global_rect() == short
+	await _click_control(log._find)
+	await _type_in(log._find, "seahawk")
+	facts["radio_filter"] = [log._find.text, log._count.text, log.view.get_parsed_text()]
+	checks["log search only finds the flight"] = log.view.get_parsed_text().contains(helo.callsign) and not log.view.get_parsed_text().contains("Merchant")
+	checks["search leaves the clock and ships untouched"] = SimClock.paused and m.selected == group and m.chart_view() == old_view
+	await _click_control(log._located)
+	var text := log.view.get_parsed_text()
+	checks["only located reports survive"] = text.begins_with("Locate") and text.count("Locate") >= 2
+	await _shot("radio-search")
+	await _click_control(log._hold)
+	checks["explicit hold set"] = log._hold.button_pressed and not log._find.has_focus()
+	SimClock.set_paused(false)
+	var start := SimClock.sim_time
+	SimClock._advance_frame(SimClock.TICK_DT)
+	main.radio.flash("Communications check", "warn", host)
+	await _frames()
+	await _frames()
+	checks["held log still with time moving"] = not SimClock.paused and log.view.get_parsed_text() == text and log._incoming > 0
+	checks["unseen warning lights the lamp"] = main.data_display.unread_alerts > 0 and log._latest.text.contains("UNREAD")
+	facts["held_since"] = start
+	await _shot("radio-held")
+	SimClock.set_paused(true)
+	await _click(lamp)
+	checks["lamp clears filters and shows missed report"] = boards.showing_comms() and log._find.text == "" and not log._hold.button_pressed and not log._located.button_pressed and log.view.get_parsed_text().contains("Communications check") and main.data_display.unread_alerts == 0
+	await _click_control(log._alerts)
+	checks["alerts only"] = log.view.get_parsed_text().contains("Communications check") and not log.view.get_parsed_text().contains("Recovered aboard")
+	await _click_control(log._latest)
+	for i in 50:
+		main.radio.flash("Radio check %02d" % i, "info", host)
+	await _frames()
+	var area := log.view.get_global_rect()
+	await _click(area.get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+	var scroll := log.view.get_v_scroll_bar().value
+	checks["scroll down holds the visible page"] = scroll > 0 and log._hold.button_pressed
+	var lines := log.view.get_parsed_text()
+	main.radio.flash("Radio check complete", "info", host)
+	await _frames()
+	checks["scroll position survives more traffic"] = lines == log.view.get_parsed_text() and scroll == log.view.get_v_scroll_bar().value
+	await _click_control(log._hold)
+	checks["resume to newest"] = log.view.get_parsed_text().contains("Radio check complete") and log.view.get_v_scroll_bar().value == 0 and not log._hold.button_pressed
+	await _click_control(log._find)
+	await _type_in(log._find, "Recovered")
+	var rect := log.view.get_theme_stylebox("normal").get_offset()
+	await _click(log.view.get_global_transform_with_canvas() * (rect + Vector2(12, log.view.get_line_height(0) * 0.5)))
+	checks["locate from search keeps group and zoom"] = not boards.visible and m.selected == group and m.ppn == zoom
+	checks["clock ticked while log was held"] = SimClock.sim_time > start
 
 
 func _chart_marks() -> void:

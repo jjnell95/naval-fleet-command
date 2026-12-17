@@ -9,6 +9,7 @@
 // Append --chart-drags for same-frame Escape, multiple ruler legs and named view recall on reload.
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
 // Use --air-watch alone for live queues, the compact header and a flight pause in F3.
+// Use --radio-log alone for a filtered and held COMMS page in Northern Passage.
 // Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
@@ -23,6 +24,7 @@ const builder = process.argv.slice(4).includes('--fleet-builder');
 const returning = process.argv.slice(4).includes('--return-visit');
 const moon = process.argv.slice(4).includes('--moon');
 const airWatch = process.argv.slice(4).includes('--air-watch');
+const radioLog = process.argv.slice(4).includes('--radio-log');
 const served = [];
 const root = path.resolve(process.argv[2] || 'docs');
 const out = path.resolve(process.argv[3] || 'work/browser-check');
@@ -38,10 +40,13 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
-  if ((moon || airWatch) && file === path.join(root, 'play', 'index.html')) {
+  if ((moon || airWatch || radioLog) && file === path.join(root, 'play', 'index.html')) {
     // Use the development harness over the unmodified release packs. Only the
-    // test server supplies the arguments. The simulated mission stays at t=0.
-    const args = airWatch ? ['--web-art', '--scenario=res://data/scenarios/carrier_qualification.json',
+    // test server supplies the arguments. Northern Passage runs to t=90 to
+    // collect radio traffic. The sky and air checks stay at t=0.
+    const args = radioLog ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
+      '--seed=31', '--no-ai', '--fastforward=90'] :
+      airWatch ? ['--web-art', '--scenario=res://data/scenarios/carrier_qualification.json',
       '--seed=31', '--pick=USS America', '--no-ai', '--quick-cap', '--fastforward=0'] :
       ['--web-art', '--scenario=res://data/scenarios/gulf_01_hormuz.json',
       '--seed=2', '--pick=USS Paul Ignatius', '--no-ai', '--fastforward=0',
@@ -137,6 +142,8 @@ if (report.started) {
       if (report.initial_packs.length !== report.packs.length || served.length) {
         report.errors.push('Expected one network request per pack across both visits');
       }
+    } else if (radioLog) {
+      await checkRadioLog(page, report, out);
     } else if (airWatch) {
       await checkAirWatch(page, report, out);
     } else if (moon) {
@@ -162,7 +169,7 @@ const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
 const verified = returning ? report.repeated_packs?.length === 0 :
-  airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
+  radioLog ? report.radio_log_restored : airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
@@ -216,6 +223,44 @@ async function shot(page, report, out, name) {
 async function waitForEngine(page) {
   await page.waitForFunction(() => document.getElementById('status') === null, null, { timeout: 180000 });
   await page.waitForTimeout(8000);
+}
+
+// Compare the actual lines on a stopped clock. The input, caret and
+// lamp can blink independently and are outside the comparison area.
+async function checkRadioLog(page, report, out) {
+  async function lines(label) {
+    await page.mouse.move(780, 280);
+    await frames(page);
+    await shot(page, report, out, 'radio-' + label + '.png');
+    const clip = (x, y, width, height) => page.screenshot({ clip: { x, y, width, height } });
+    return {
+      top: await clip(48, 420, 800, 17),
+      rows: await clip(48, 420, 1024, 118),
+      hold: await clip(1128, 386, 180, 22)
+    };
+  }
+  await page.mouse.click(1545, 881);  // COMMS label
+  const all = await lines('all');
+  await page.mouse.click(200, 397);
+  await page.keyboard.type('Gorshkov');
+  const search = await lines('search');
+  await page.mouse.click(1212, 397);  // Hold log
+  const held = await lines('held');
+  await page.mouse.click(1385, 397);  // Latest
+  const latest = await lines('latest');
+  await page.mouse.click(1505, 397);  // Expand
+  const expanded = await lines('expanded');
+  await page.mouse.click(1505, 211);  // Compact
+  const compact = await lines('compact');
+  await page.mouse.click(1579, 881);  // Lamp
+  const chart = await lines('chart');
+  // The top report at this time is Gorshkov. It must survive the filter
+  // even as the other lines disappear. Holding must change the button.
+  report.radio_log_restored = all.top.equals(search.top) && !all.rows.equals(search.rows) &&
+    search.rows.equals(held.rows) && !search.hold.equals(held.hold) &&
+    latest.hold.equals(all.hold) && all.rows.equals(latest.rows) &&
+    !latest.rows.equals(expanded.rows) && compact.rows.equals(all.rows) && !chart.rows.equals(all.rows);
+  if (!report.radio_log_restored) report.errors.push('Unexpected change in COMMS traffic or chart return');
 }
 
 // Start a real two-aircraft mission using the test server's startup
