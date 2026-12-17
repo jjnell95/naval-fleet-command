@@ -64,6 +64,8 @@ The **AIR** panel appears in the top right when there is activity to follow. **C
 
 ![A carrier patrol and three departure queues on the Norwegian Sea chart](2026-12-17-air-watch.png)
 
+**Shift-click a flight row** to inspect that aircraft in the schedule without changing your chart selection. For a queue this opens the next aircraft. For a mission this opens the airborne member with the least fuel. You can check a different flight without moving a pause you have already set.
+
 The right column tells you what to expect next. An air mission shows the lowest fuel still airborne. A queue shows the next aircraft and how many more are in that group. Point at a row for its full name and status.
 
 | Row | What to watch |
@@ -82,7 +84,7 @@ Use the arrows or roll the wheel over the panel to change pages. Click **−** t
 
 ## Find a flight and pause on its report
 
-Press **F3** and choose **Schedule**, or click **AIR** on the chart to open the schedule directly when there is work in progress. **Back to plan** returns to the launch board. Time stays stopped while Air Operations is open.
+Press **Shift+F3** or click **AIR** on the chart to go straight to the schedule when flights are active. If one aircraft is selected, **Shift+F3** opens its row. Within Air Operations, **Shift+F3** switches between the schedule and the launch plan. **Back to plan** returns to the launch board. Time stays stopped while Air Operations is open.
 
 ![Two Rafales, a shore-based F-16C and a Seahawk in departure order, with a pause on Marine 12](2026-12-17-flight-schedule.png)
 
@@ -94,11 +96,23 @@ The **Cycle** column shows the time remaining for deck work or the fuel on a fli
 
 ![A Seahawk on a return watch and three other flights over the Norwegian Sea](2026-12-17-flight-airborne.png)
 
-**Pause on RTB call** waits for the flight to start its return to base. Either an automatic return or your own return order triggers the pause. If you see **TANKING**, the flight is joining or taking fuel from a tanker, so the watch stays active. On a flight going off the chart, choose **Pause at exit** to stop as it leaves.
+On the launch board in **F3**, the return button shows how a flight can recover. **Return & Land** assigns a listed deck or runway. **Return & Hold** keeps an aircraft near its temporarily closed base while it waits or diverts. When there is nowhere to land or hold, **Return off map** sends it toward the nearest edge. You can watch for **EXITING** in the schedule and pause when the aircraft leaves. It becomes unavailable after exit. If the aircraft diverts to a newly available landing site first, you can watch for touchdown instead.
+
+Choose **Follow Flight** to watch that airframe in 3D. A flight still below deck comes into view when it reaches the deck. The observer keeps the aircraft in view during launch and recovery. Use the wheel to adjust the zoom and drag to orbit. The ship selection stays on the chart, ready for your next order.
+
+![Following Seahawk 61 just above USS America](2026-12-17-flight-liftoff.png)
+
+**Pause on RTB call** waits for the flight to start its return to base. When the report comes in while you are giving the order in F3, closing the window leaves time paused. Either an automatic return or your own return order triggers the pause. If you see **TANKING**, the flight is joining or taking fuel from a tanker, so the watch stays active. On a flight going off the chart, choose **Pause at exit** to stop as it leaves.
 
 The due time for a launch or release assumes the deck keeps working. **+1d** means tomorrow. A return or final approach has no promised touchdown time.
 
 For a deck cycle choose **Pause at launch**, **Pause at landing** or **Pause when ready**. Resume the game after closing F3 if you were already paused. A closed deck or a diversion can delay the event. The clock stops only when that airframe reports. A cancelled event or lost aircraft clears the pause.
+
+Right-click an aircraft on the chart to open its row or set a pause. Within a selected group the flight command applies only to the aircraft named on the menu. If the flight changes phase while the menu is open, check its new status and choose again.
+
+![Right-clicking Marine 12 to watch its return while a ship is still selected](2026-12-17-flight-commands.png)
+
+After a pause, opening the schedule takes you to the flight that just called in if it still has a row. You can also go directly to a different aircraft.
 
 You can watch one flight at a time. Switch to another row and choose **Move pause to this flight**, or cancel from the schedule or the speed menu. Saving an engagement keeps the flight pause and the separate **Shift+T** interval timer.
 
@@ -114,7 +128,21 @@ When headquarters changes your assignment, the clock returns to real time and **
 
 The location belongs to the message. It can be an approximate position. If the report mentions several positions, Locate uses the first one. A later sighting does not move the earlier report. Messages without a reported location have no Locate link.
 
+Try **Training → Broken Signal**. Launch King 71 from Andersen and right-click inside First Report with the aircraft selected. A new bearing arrives when the aircraft reaches the circle. **Locate** centers the revised search while keeping King 71 selected. Right-click inside the new circle to redirect the flight. The next call marks the waiting ship.
+
+![King 71 receives a second bearing off Guam](2026-12-17-broken-signal.png)
+
+Right-click the waiting ship to send the named flight from the top of its menu. **Rescue options** offers other ready crews and opens a preview in **F3**. Pick the aircraft that can carry the group in time. Choosing a flight leaves your existing pause and any selected group containing the ship in place.
+
+![Launching Dragon 53 from the menu on R/V Atlantis](2026-12-17-quick-rescue.png)
+
 ## Read the radio log
+
+While a message is on the chart, click **Locate** or right-click the same button to see the position when the call came in. Both clicks keep your selection and zoom. Press **[** to go back. The text alongside the button still accepts normal chart commands.
+
+A long message has one button for all of its lines. A bearing without a fix has none. If a submarine is out of touch, a call can point only to a previously reported position. Open **COMMS** to find the call again later.
+
+![A position report from USS Truxtun with HNoMS Roald Amundsen still selected](2026-12-17-live-report.png)
 
 Click the underlined time of a report to [replay its chart](2026-12-17-radio-replay.png). This pauses the game. The chart uses the most recent sample at or before the call. The **PLOT** time may be earlier than the time on the radio line. A ring marks the position in the report when there is one. Reports from before the recording began have no replay link.
 

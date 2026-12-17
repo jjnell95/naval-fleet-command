@@ -376,3 +376,34 @@ static func _find(items: Array, text: String) -> Dictionary:
 			if not inner.is_empty():
 				return inner
 	return {}
+
+
+func test_deck_reports_cannot_displace_a_dispatch_but_a_warning_still_breaks_in() -> void:
+	var v := _voice()
+	_speaking = true
+	v.say("new_orders")
+	v.say("aircraft_aboard")
+	v.say("speed_ack")
+	assert_eq(v.pending().get("event"), "new_orders")
+	_speaking = false
+	v._process(0.1)
+	assert_eq(_heard.size(), 1)
+	assert_eq(_heard[0].event, "new_orders")
+	v.say("new_orders")
+	v.say("inbound_missile", _ship(2))
+	assert_eq(_heard.back().event, "inbound_missile")
+	assert_true(v.pending().is_empty())
+	v.free()
+
+
+func test_new_routine_lines_respect_the_time_ladder_and_voice_switch() -> void:
+	var v := _voice()
+	_speed = 5.0
+	for event: String in ["course_ack", "patrol_ack", "airborne", "joining_tanker", "cargo_delivered"]:
+		v.say(event, _ship(3))
+	assert_true(_heard.is_empty() and v.pending().is_empty())
+	_speed = 1.0
+	v.set_enabled(false, false)
+	v.say("new_orders")
+	assert_true(_heard.is_empty())
+	v.free()

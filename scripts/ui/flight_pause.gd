@@ -4,6 +4,7 @@ extends RefCounted
 ## transition can stop time. The chart and F3 estimates are advisory.
 
 signal changed(message: String)
+signal triggered
 
 const DEPARTURE := "launch"
 const RETURNING := "return"
@@ -13,6 +14,7 @@ const READY := "ready"
 
 var aircraft: Unit
 var event := ""
+var _reported_id := -1
 
 
 static func action_for(a: Unit, side: String) -> String:
@@ -32,6 +34,13 @@ static func action_for(a: Unit, side: String) -> String:
 	return ""
 
 
+static func button_text(action: String) -> String:
+	match action:
+		READY: return "Pause when ready"
+		RETURNING: return "Pause on RTB call"
+		_: return "Pause at " + action
+
+
 func armed() -> bool:
 	return aircraft != null
 
@@ -43,6 +52,15 @@ func caption() -> String:
 func reset() -> void:
 	aircraft = null
 	event = ""
+	_reported_id = -1
+
+
+## On reopening the schedule after a pause, show the flight that
+## made the call. Looking at other flights must not move the watch.
+func take_reported_id() -> int:
+	var result := _reported_id
+	_reported_id = -1
+	return result
 
 
 func cancel() -> void:
@@ -59,6 +77,7 @@ func arm(a: Unit, side: String) -> bool:
 		return false
 	aircraft = a
 	event = action
+	_reported_id = -1
 	changed.emit("Flight pause set · " + caption())
 	return true
 
@@ -79,7 +98,10 @@ func reported(a: Unit, action: String, side: String) -> void:
 		return
 	var was := caption()
 	reset()
+	if action in [DEPARTURE, RETURNING, LANDING]:
+		_reported_id = a.id
 	SimClock.set_paused(true)
+	triggered.emit()
 	changed.emit("Flight pause · " + was)
 
 

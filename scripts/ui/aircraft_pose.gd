@@ -65,11 +65,12 @@ func sample(unit: Unit, heading: float, height: float, now: float, lead: float, 
 ## Discover authored moving parts once, before any extra fittings are attached.
 static func prepare(root: Node3D) -> void:
 	for pair in [["propellers", "PropellerPivot"], ["rotors", "MainRotorPivot"], ["tail_rotors", "TailRotorPivot"], ["gear", "LandingGearPivot"],
-			["tilt_pods", "TiltPodPivot"], ["tilt_rotors", "TiltRotorPivot"], ["domes", "RotodomePivot"]]:
+			["tilt_pods", "TiltPodPivot"], ["tilt_rotors", "TiltRotorPivot"], ["domes", "RotodomePivot"],
+			["vector_ports", "JetVectorPivot"]]:
 		root.set_meta(pair[0], root.find_children(pair[1] + "*", "Node3D", true, false))
 
 
-## The Osprey and the Sea Knight each have two three-blade rotors.
+## The Osprey, Sea Knight and Kamovs each have two three-blade rotors.
 ## Put the blur on each pivot, so it tilts or counter-rotates with that hub.
 static func add_sweeps(root: Node3D, plane: PlaneMesh, material: ShaderMaterial) -> void:
 	var pods: Array = root.get_meta("tilt_rotors", [])
@@ -125,6 +126,9 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool, 
 			pivot.basis = tilt * Basis(Vector3.RIGHT, angle if pivot.position.z < 0.0 else -angle)
 			if pivot.has_meta("sweep"):
 				(pivot.get_meta("sweep") as MeshInstance3D).visible = flying
+	# Reset pooled and shore-based jets before fitting a visible deck approach.
+	for port: Node3D in root.get_meta("vector_ports", []):
+		port.rotation.z = 0.0
 	for pivot: Node3D in root.get_meta("gear", []):
 		pivot.visible = flying and extension > 0.0
 		var direction := -1.0 if pivot.name.begins_with("LandingGearPivotNose") else 1.0
@@ -169,20 +173,46 @@ static func nearby_base(unit: Unit) -> Unit:
 	return dest
 
 
-static func pad_z(id: String, hover: bool) -> float:
-	if hover:
-		match id:
-			"usn_lhd_wasp": return -7.65
-			"usn_lha_america": return -7.0
-			"fra_lhd_mistral": return -2.0
-			"rn_cvf_queen_elizabeth": return -14.0
-	return 0.0
+## Metres ahead and to starboard of the flight deck origin. Use a
+## painted circle clear of parked aircraft on the small flat-tops.
+## FlatTop.spot_circles marks stations as fractions from the stern.
+static func hover_spot(ship: PlatformSpec, slot := 0) -> Vector2:
+	if slot > 0:
+		match ship.id:
+			"usn_lhd_wasp": return Vector2(27.0, -7.65)
+			"usn_lha_america": return Vector2(ship.length_m * 0.16, -7.0)
+			"fra_lhd_mistral": return Vector2(ship.length_m * -0.04, -2.0)
+			"rn_cvf_queen_elizabeth": return Vector2(ship.length_m * -0.18, -20.0)
+	match ship.id:
+		"usn_lhd_wasp": return Vector2(0.0, -7.65)
+		"usn_lha_america": return Vector2(ship.length_m * 0.06, -7.0)
+		"fra_lhd_mistral": return Vector2(ship.length_m * 0.08, -2.0)
+		"rn_cvf_queen_elizabeth": return Vector2(ship.length_m * 0.12, -20.0)
+	return Vector2.ZERO
+
+
+## Chart position in nautical miles and altitude in metres. Draw only
+## our own landing against a visible friendly base. A stopped aircraft
+## inside the final tolerance must not jump ahead on its old heading.
+static func approach(a: Unit, records: Dictionary, elapsed: float) -> Vector3:
+	var current := Vector3(a.position.x, a.position.y, a.altitude_m)
+	var base := a.recovery_base
+	if elapsed <= 0.0 or base == null or not base.alive or base.departed or base.faction != a.faction:
+		return current
+	var rec: Dictionary = records.get("u:%d" % base.id, {})
+	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base or AviationManager.deck_closure(base) != "":
+		return current
+	const STEP := AviationManager.CYCLE_DT
+	var next := AviationManager.approach_position(a, base, AviationManager.approach_speed(a, base), STEP)
+	var goal := AviationManager.approach_altitude(a.state_timer_s - STEP, next, base)
+	var height := move_toward(a.altitude_m, goal, maxf(a.spec.altitude_rate_m_s, 1.0) * STEP)
+	return current.lerp(Vector3(next.x, next.y, height), clampf(elapsed / STEP, 0.0, 1.0))
 
 
 ## Flight altitude reaches zero at touchdown. A rendered deck can sit well above
 ## sea level. Ease the last few metres onto its actual surface, using only a
 ## friendly base already present in the displayed picture.
-static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float, landings: Dictionary = {}, lead := 0.0) -> void:
+static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float, landings: Dictionary = {}, lead := 0.0, position := Vector2.INF) -> void:
 	const Field := preload("res://scripts/ui/world_airfield.gd")
 	const Art := preload("res://scripts/ui/world_light_points.gd")
 	const CarrierMotion := preload("res://scripts/ui/world_carrier_motion.gd")
@@ -192,17 +222,23 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 		return
 	var shore := Field.supports(base.spec.id)
 	var fixed := not unit.spec.can_hover and Art.FLIGHT_DECKS.has(base.spec.id)
-	if not shore and unit.position.distance_to(base.position) > (CarrierMotion.RANGE_NM if fixed else DECK_RANGE_NM):
+	var gap := (unit.position if position == Vector2.INF else position).distance_to(base.position)
+	if not shore and gap > (CarrierMotion.RANGE_NM if fixed else DECK_RANGE_NM):
 		return
 	var rec: Dictionary = records.get("u:%d" % base.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
 		return
+	var slot: int = landings[base].get(unit, 0) if landings.has(base) else 0
 	if fixed:
-		CarrierMotion.settle(unit, base, rec, aircraft, clearance, lead)
+		var pad := Vector2.INF
+		if unit.spec.flight_requirement() == "stovl":
+			# A catapult deck reserves the centre spot for a helicopter
+			# independently of its single fixed-wing recovery.
+			pad = Vector2(30.0, -8.0) if base.spec.helicopter_recovery_spots() > 0 else hover_spot(base.spec, slot)
+		CarrierMotion.settle(unit, base, rec, aircraft, clearance, lead, gap, pad)
 		return
 	if shore:
 		if rec.entry.domain == "land" and rec.get("model_id") == base.spec.id:
-			var slot: int = landings[base].get(unit, 0) if landings.has(base) else 0
 			Field.settle(unit, base, rec, aircraft, clearance, slot, lead)
 		return
 	var host: Node3D = rec.root
@@ -214,12 +250,12 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 			var circle: Vector4 = Art.HELIPADS[rec.model_id]
 			var offset := Vector3.ZERO
 			if Art.LANDING_OFFSETS.has(rec.model_id) and landings.has(base):
-				offset = Art.LANDING_OFFSETS[rec.model_id][landings[base].get(unit, 0)]
+				offset = Art.LANDING_OFFSETS[rec.model_id][slot]
 			contact = host.transform * Vector3(circle.x + offset.x * circle.w, circle.y, circle.z + offset.y * circle.w)
 		elif Art.FLIGHT_DECKS.has(rec.model_id):
 			var fit: Vector4 = Art.FLIGHT_DECKS[rec.model_id]
-			var pad := pad_z(rec.model_id, unit.spec.can_hover)
-			contact = host.transform * Vector3(fit.x, fit.y, fit.z + pad * fit.w)
+			var pad := hover_spot(base.spec, slot) if unit.spec.can_hover else Vector2.ZERO
+			contact = host.transform * Vector3(fit.x + pad.x * fit.w, fit.y, fit.z + pad.y * fit.w)
 		else:
 			if not host.has_meta("landing_surface"):
 				var flight := host.find_child("flight_deck", true, false) as MeshInstance3D
@@ -251,7 +287,6 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 		# The simulation starts the vertical descent within its horizontal
 		# tolerance. Close the display offset above the deck, or the flight
 		# can cross the bridge on its way to a bow or stern landing circle.
-		var gap := unit.position.distance_to(base.position)
 		var over_pad := 1.0 - smoothstep(AviationManager.LANDING_TOLERANCE_NM, DECK_RANGE_NM, gap)
 		var low := 1.0 - smoothstep(AviationManager.FINAL_APPROACH_ALTITUDE_M, DECK_CEILING_M, at.y)
 		fraction = low * over_pad

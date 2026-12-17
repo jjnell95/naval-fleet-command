@@ -155,7 +155,7 @@ func _ready() -> void:
 	_header.add_child(_summary)
 	_header.move_child(_summary, 1)
 	_switch_schedule = _button("SCHEDULE", func() -> void: show_schedule(not schedule.visible))
-	_switch_schedule.tooltip_text = "Switch between launch planning and the fleet flight schedule."
+	_switch_schedule.tooltip_text = "Switch between launch planning and the fleet flight schedule [Shift+F3]."
 	_header.add_child(_switch_schedule)
 	_header.move_child(_switch_schedule, 2)
 	schedule = FlightSchedulePanel.new()
@@ -730,7 +730,7 @@ func _label(text: String, font_size: int, color := UITheme.INK) -> Label:
 	return label
 
 
-func show_schedule(on := true) -> void:
+func show_schedule(on := true, requested: Unit = null) -> void:
 	var active := on and schedule.count() > 0
 	schedule.visible = active
 	_body.visible = not active
@@ -739,7 +739,7 @@ func show_schedule(on := true) -> void:
 	_switch_schedule.text = "BACK TO PLAN" if active else "SCHEDULE  %d" % schedule.count()
 	_switch_schedule.disabled = schedule.count() == 0
 	if active:
-		schedule.prepare_table()
+		schedule.prepare_table(requested)
 		schedule.focus_table.call_deferred()
 	else:
 		_base_picker.grab_focus.call_deferred()
@@ -797,6 +797,16 @@ func _focus_aircraft_row() -> void:
 	if row != null:
 		_roster.grab_focus()
 		_roster.scroll_to_item(row, true)
+
+
+## The chart request chooses the pickup even if the base has its own
+## suggested ship. Only the Rescue button dispatches this preview.
+func open_rescue(base: Unit, aircraft: Unit, ship: Unit) -> void:
+	open_for([base])
+	_type_id = aircraft.spec.id
+	set_mission_kind(-1, false, false, true)
+	_airlift_destination = ship
+	_refresh_launch()
 
 
 ## Opens on a strike at a held contact: from the contact menu's "Air strike...".
@@ -1480,6 +1490,8 @@ static func status_text(a: Unit) -> String:
 			return "%d ABOARD" % a.people_aboard
 		if a.airlift_target_id >= 0 and a.recovery_base != null and not AviationManager.in_marshal(a):
 			return "AIRLIFT" if a.recovery_base.id == a.airlift_target_id else "DIVERTING"
+		if a.recovery_base == null:
+			return "EXITING"
 		return "WAITING TO LAND" if AviationManager.in_marshal(a) else "RETURNING"
 	if a.tanking_on != null:
 		return "TANKING"
@@ -1568,7 +1580,7 @@ func _refresh_roster() -> void:
 		item.set_text(0, "%s / %s" % [a.callsign, a.spec.short_name])
 		item.set_text(1, status_text(a))
 		item.set_text(2, "%d%%" % int(a.fuel_fraction() * 100.0))
-		var destination := a.recovery_base if a.recovery_base != null else a.home
+		var destination := a.recovery_base if a.returning or a.recovery_base != null else a.home
 		item.set_text(3, destination.callsign if destination != null else "OFF MAP")
 		item.set_text(4, "%d:%02d" % [int(a.state_timer_s) / 60, int(a.state_timer_s) % 60] if a.state_timer_s > 0.0 else "")
 		item.set_tooltip_text(0, "%s\n%s\n%s" % [a.callsign, a.spec.display_name, a.squadron])
@@ -1602,6 +1614,7 @@ func _refresh_recovery() -> void:
 	if _aircraft == null or not _aircraft.alive:
 		_aircraft_detail.text = "Select an airframe to see fuel, ordnance and landing options."
 		_destination.add_item("Select an airframe above")
+		_return.tooltip_text = "Select an airborne aircraft to see return options."
 		_return.disabled = true
 		_destination.disabled = true
 		return
@@ -1643,6 +1656,14 @@ func _refresh_recovery() -> void:
 			_return.text = "RETURN & HOLD"
 			_return.disabled = false
 			_return.tooltip_text = "Wait for this deck to reopen. Divert if a compatible landing site opens first."
+			return
+		if simulation.aviation_manager.map_extent_nm > 0.0:
+			var exiting := a.returning and a.recovery_base == null
+			_destination.add_item("Off-map base")
+			_destination.disabled = true
+			_return.text = "EXITING" if exiting else "RETURN OFF MAP"
+			_return.disabled = exiting
+			_return.tooltip_text = "Head for the nearest chart edge. The aircraft is unavailable after exit. It can divert if a landing site opens first."
 			return
 	if _destinations.is_empty():
 		_destination.add_item("No compatible destination" if a.airborne() else "Available when airborne")

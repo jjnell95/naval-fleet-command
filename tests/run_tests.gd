@@ -29,11 +29,45 @@ static func reset_world() -> void:
 	SubmarinePower.events.clear()
 
 
+## Resolve the entire selection before starting a test. A valid name beside
+## a misspelling must not make a partial run look complete.
+static func select_suites(paths: Array[String], args: PackedStringArray) -> Array[String]:
+	var files := {}
+	for path in paths:
+		files[path.get_file()] = true
+	var wanted := {}
+	for arg: String in args:
+		if arg != "--only" and not arg.begins_with("--only="):
+			continue
+		var names := arg.trim_prefix("--only=")
+		if arg == "--only" or names.is_empty():
+			print("ERROR --only needs a suite name, for example --only=test_geo.gd")
+			return []
+		for item: String in names.split(","):
+			var name := item.strip_edges()
+			if not files.has(name):
+				print("ERROR Unknown test suite '%s' in %s. Use filenames from tests/." % [name, arg])
+				return []
+			wanted[name] = true
+	if wanted.is_empty():
+		return paths
+	return paths.filter(func(path: String) -> bool: return wanted.has(path.get_file()))
+
+
 func _initialize() -> void:
 	call_deferred("_run")
 
 
 func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var paths := discover()
+	if args.has("--self-test-runtime-error"):
+		paths = ["res://tests/fixtures/runtime_error.gd"]
+	paths = select_suites(paths, args)
+	if paths.is_empty():
+		print("ERROR No tests run")
+		quit(2)
+		return
 	# The library, saves and log must be private even when no command-line
 	# options were supplied. Never reuse a directory from a previous crash.
 	var scratch := "user://test-run-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -52,14 +86,6 @@ func _run() -> void:
 		debug.log_events = false
 	var total := 0
 	var failed := 0
-	var paths := discover()
-	if OS.get_cmdline_user_args().has("--self-test-runtime-error"):
-		paths = ["res://tests/fixtures/runtime_error.gd"]
-	# `-- --only=test_attack.gd,test_cds.gd` runs a few files while working on them.
-	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--only="):
-			var wanted := arg.get_slice("=", 1).split(",", false)
-			paths = paths.filter(func(path: String) -> bool: return wanted.has(path.get_file()))
 	for path in paths:
 		reset_world()
 		var script: GDScript = load(path)
@@ -103,23 +129,7 @@ func _run() -> void:
 				print("FAIL  %s::%s" % [path.get_file(), n])
 				for f in t.failures:
 					print("      " + f)
-	# A short run can end while the last selection or impact cue is
-	# playing. Release it before the tree dismantles the audio server.
-	var sound := root.get_node_or_null("SoundFx")
-	if sound != null and sound.enabled:
-		sound.toggle()
-		# Headless frames can outrun the audio worker. Observe real mix
-		# cycles for the stop and retirement of playback references.
-		# Keep shutdown bounded even on a driver with no clock.
-		var previous := Time.get_ticks_usec()
-		var deadline := previous + 1000000
-		var remaining := 3
-		while remaining > 0 and Time.get_ticks_usec() < deadline:
-			await process_frame
-			var mixed := Time.get_ticks_usec() - roundi(AudioServer.get_time_since_last_mix() * 1e6)
-			if mixed > previous + 1000:
-				remaining -= 1
-				previous = mixed
+	await preload("res://tests/audio_shutdown.gd").drain(self)
 	print("---- %d tests, %d failed ----" % [total, failed])
 	OS.remove_logger(errors)
 	# The runner only owns this fresh directory. No recursion into user content.

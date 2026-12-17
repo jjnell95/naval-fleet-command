@@ -42,19 +42,23 @@ static func tracks(track_manager: TrackManager, unit_manager: UnitManager, facti
 		return plot
 	var out: Array = plot
 	var added := {}
-	for u: Unit in unit_manager.units:
-		# Asked several times a frame of every unit afloat. A unit with a datalink that is not under
-		# water is on the link or stowed on a deck, and is turned away here on plain field reads.
+	for u: Unit in track_manager.local_candidates(unit_manager.units):
+		# A dense or reordered roster may include other units. Rule out linked or stowed
+		# platforms before checking voice communications.
 		if u.faction != faction or (u.spec.has_datalink and u.depth_m <= 0.0) or not reports_privately(u):
 			continue
 		for t: Track in track_manager.tracks_for(u):
-			if t.status == Track.Status.LOST or added.has(t.id) or plotted(track_manager, faction, t.truth) != null:
+			if t.status == Track.Status.LOST or added.has(t.id):
+				continue
+			var shared := track_manager.find_track(faction, t.truth)
+			if shared != null and not shared.reported:
 				continue
 			if added.is_empty():
 				out = plot.duplicate()
 			added[t.id] = true
 			# Whatever datum the plot had on it gives way to the boat's own track.
-			out.erase(track_manager.find_track(faction, t.truth))
+			if shared != null:
+				out.erase(shared)
 			out.append(t)
 	return out
 

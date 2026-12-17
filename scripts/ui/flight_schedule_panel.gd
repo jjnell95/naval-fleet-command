@@ -143,7 +143,7 @@ func refresh(source: Simulation, pause: FlightPause) -> void:
 
 ## The launch plan only needs a count. Defer sorting, menu construction
 ## and all TreeItems until the player actually opens the schedule.
-func prepare_table() -> void:
+func prepare_table(requested: Unit = null) -> void:
 	if table.get_root() != null:
 		return
 	var seen := {}
@@ -159,7 +159,7 @@ func prepare_table() -> void:
 	_filter.disabled = _bases.size() < 2
 	_all.sort_custom(_before)
 	table.set_column_title(5, "DUE UTC" if SimClock.start_unix_time > 0 else "ELAPSED")
-	_prepare_index()
+	_prepare_index(requested)
 
 
 static func _section(entry: FlightSchedule.Entry) -> int:
@@ -200,23 +200,29 @@ func _filtered_base() -> Unit:
 	return _bases[_filter.selected - 1] if _filter.selected > 0 else null
 
 
-func _prepare_index() -> void:
+func _prepare_index(requested: Unit) -> void:
+	var reported_id := watch.take_reported_id()
 	for m: AirMission in simulation.air_mission_manager.active_missions(simulation.player_faction):
 		var title := "%s %d" % [m.kind_name(), m.id]
 		for a: Unit in m.aircraft:
 			_titles[a] = title
 	for entry: FlightSchedule.Entry in _all:
 		var a := entry.aircraft
+		if requested == null and reported_id >= 0 and reported_id == a.id:
+			requested = a
 		var title: String = _titles.get(a, "")
 		_search_key[a] = ("%s %s %s %s %s %s" % [a.callsign, a.spec.short_name, a.spec.display_name, entry.base_name(), entry.label(), title]).to_lower()
-	_filter_rows()
+	_filter_rows(requested)
 
 
-func _filter_rows() -> void:
+func _filter_rows(requested: Unit = null) -> void:
 	var base := _filtered_base()
 	var query := _find.text.strip_edges().to_lower()
 	var previous := selected()
 	var prefer := watch.aircraft if watch.armed() else previous.aircraft if previous != null else _preferred
+	if requested != null:
+		# Opening a different flight must not replace a pending watch.
+		prefer = requested
 	var focus := 0
 	_found.clear()
 	for entry: FlightSchedule.Entry in _all:
@@ -335,10 +341,8 @@ func _actions() -> void:
 		_pause.text = "PAUSE SET"
 	elif watch.armed():
 		_pause.text = "MOVE PAUSE TO THIS FLIGHT"
-	elif action == FlightPause.RETURNING:
-		_pause.text = "PAUSE ON RTB CALL"
 	else:
-		_pause.text = "PAUSE WHEN READY" if action == FlightPause.READY else "PAUSE AT " + action.to_upper()
+		_pause.text = FlightPause.button_text(action).to_upper()
 	_pause.tooltip_text = "Pause on this aircraft's actual report, even if delayed. One flight pause at a time. The interval timer remains separate."
 	if action == FlightPause.RETURNING:
 		_pause.tooltip_text = "Pause when this flight starts its return, whether ordered or automatic. Joining a tanker keeps the watch active."
