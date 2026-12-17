@@ -1389,6 +1389,11 @@ func _build_screens() -> void:
 	_view_editor.notice.connect(radio.advise)
 	_pause_timer.changed.connect(radio.advise)
 	_flight_pause.changed.connect(radio.advise)
+	_flight_pause.triggered.connect(func() -> void:
+		# A return order from a paused dialog can satisfy the watch immediately.
+		if _modal_pause_captured:
+			_modal_was_paused = true
+			_air_operations.set_clock_context(true))
 	for window: Window in [_view_editor, _pause_timer]:
 		window.theme = theme
 		window.visibility_changed.connect(func() -> void:
@@ -1881,10 +1886,14 @@ func _issue_air_order(u: Unit, order: Order) -> void:
 		var launched := u.launch_spots_busy() - before
 		var spec := DataDB.platform(order.aircraft_id)
 		message = "%s: launching %d of %d × %s. Resume time to fly the sortie." % [u.callsign, launched, order.aircraft_count, spec.short_name if spec != null else order.aircraft_id] if accepted else simulation.aviation_manager.launch_rejection_reason(u, order.aircraft_id)
-	elif order.type == Order.Type.RETURN_TO_BASE and accepted and order.recovery_base == null and u.recovery_base != null:
+	elif not accepted:
+		message = "Return order rejected: " + simulation.aviation_manager.recovery_rejection_reason(u, order.recovery_base)
+	elif u.recovery_base == null:
+		message = "%s returning to an off-map base. Unavailable after leaving the chart." % u.callsign
+	elif AviationManager.deck_closure(u.recovery_base) != "":
 		message = "%s will wait at %s for a landing spot." % [u.callsign, u.recovery_base.callsign]
 	else:
-		message = "%s: return and land at %s. Recovery includes approach, landing, refuelling and rearming." % [u.callsign, order.recovery_base.callsign] if accepted and order.recovery_base != null else "Return order rejected: " + simulation.aviation_manager.recovery_rejection_reason(u, order.recovery_base)
+		message = "%s: return and land at %s. Recovery includes approach, landing, refuelling and rearming." % [u.callsign, u.recovery_base.callsign]
 	_air_operations.show_receipt(message, accepted)
 	radio.flash(message, "good" if accepted else "warn")
 	voice.say(_ack_event(order, u) if accepted else "order_refused", u)

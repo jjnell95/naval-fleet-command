@@ -243,6 +243,8 @@ The launch board shows deck condition and extra cycle time. Rough water affects 
 
 Fire or a badly damaged deck can close flight operations. Departures and turnaround work pause. An aircraft on approach goes around and diverts when possible. If its only landing site is temporarily closed, **Return & Hold** keeps it nearby while it waits. It still burns fuel. A ship can give **Flight Deck** priority in the repair menu. These timings and damage rules are estimates for play.
 
+If no landing site is available and there is nowhere to hold, **Return off map** in **F3** sends a flight toward the nearest chart edge. A compatible site opening before exit can take the flight. After exit, the aircraft is unavailable for the rest of the mission.
+
 On **Airlift**, select **Cargo to**, a loaded transport and a friendly destination. Choose **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
 
 Each transport starts with a fixed load.

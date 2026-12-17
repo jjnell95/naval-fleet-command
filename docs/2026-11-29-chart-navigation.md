@@ -96,7 +96,9 @@ The **Cycle** column shows the time remaining for deck work or the fuel on a fli
 
 ![A Seahawk on a return watch and three other flights over the Norwegian Sea](2026-12-17-flight-airborne.png)
 
-**Pause on RTB call** waits for the flight to start its return to base. Either an automatic return or your own return order triggers the pause. If you see **TANKING**, the flight is joining or taking fuel from a tanker, so the watch stays active. On a flight going off the chart, choose **Pause at exit** to stop as it leaves.
+On the launch board in **F3**, the return button shows how a flight can recover. **Return & Land** assigns a listed deck or runway. **Return & Hold** keeps an aircraft near its temporarily closed base while it waits or diverts. When there is nowhere to land or hold, **Return off map** sends it toward the nearest edge. You can watch for **EXITING** in the schedule and pause when the aircraft leaves. It becomes unavailable after exit. If the aircraft diverts to a newly available landing site first, you can watch for touchdown instead.
+
+**Pause on RTB call** waits for the flight to start its return to base. When the report comes in while you are giving the order in F3, closing the window leaves time paused. Either an automatic return or your own return order triggers the pause. If you see **TANKING**, the flight is joining or taking fuel from a tanker, so the watch stays active. On a flight going off the chart, choose **Pause at exit** to stop as it leaves.
 
 The due time for a launch or release assumes the deck keeps working. **+1d** means tomorrow. A return or final approach has no promised touchdown time.
 

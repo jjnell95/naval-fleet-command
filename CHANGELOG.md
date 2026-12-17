@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Returning beyond the chart, December 2026
+
+- Select an airborne flight in F3 to see **Return off map** when it has no landing site. A flight sent off the chart remains on the schedule until it leaves. If a compatible destination opens first, the aircraft can divert.
+- F3 reports the accepted destination correctly. Closing Air Operations keeps time paused if your return order just triggered a flight watch.
+
 ## Calls from the bridge and the flight deck, December 2026
 
 - The crew has 48 new radio clips. Listen for speed, course and patrol acknowledgements, revised tasking, launch preparations and the pilot’s airborne report. The landing call distinguishes a flight deck from a runway.

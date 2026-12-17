@@ -4,6 +4,7 @@ extends RefCounted
 ## transition can stop time. The chart and F3 estimates are advisory.
 
 signal changed(message: String)
+signal triggered
 
 const DEPARTURE := "launch"
 const RETURNING := "return"
@@ -100,6 +101,7 @@ func reported(a: Unit, action: String, side: String) -> void:
 	if action in [DEPARTURE, RETURNING, LANDING]:
 		_reported_id = a.id
 	SimClock.set_paused(true)
+	triggered.emit()
 	changed.emit("Flight pause · " + was)
 
 
