@@ -97,7 +97,8 @@ var pace_par_s := 0.0
 var pace_points := 0.0
 var neutral_factions := PackedStringArray()
 ## Tasking updates received during this engagement, oldest first, as {"time_s", "text"}: the
-## live briefing leads with the newest change.
+## live briefing leads with the newest change. A located update keeps its
+## original reported position, which never follows the contact.
 var tasking_updates: Array = []
 ## Orders the player's side gave its own units that direct the force (COMMAND_ORDERS).
 var orders_given := 0
@@ -252,7 +253,7 @@ func objective(id: String) -> MissionObjective:
 ## victory tasks, `remove` any, `update` the text, area, timing, count or bonus status of one by
 ## id, and replace the `briefing`. `note` is the order that announced it, kept for the briefing.
 ## A saved engagement replays the updates it had received without announcing them again.
-func apply_update(update: Dictionary, now: float, note := "", announce := true) -> void:
+func apply_update(update: Dictionary, now: float, note := "", announce := true, point := Vector2.INF) -> Vector2:
 	for d in update.get("add", []):
 		victory_objectives.append(_scoped(MissionObjective.from_dict(d)))
 	for d in update.get("add_loss", []):
@@ -267,6 +268,10 @@ func apply_update(update: Dictionary, now: float, note := "", announce := true) 
 		var o := objective(id)
 		if o != null:
 			_revise(o, changes[id])
+			# A moved, charted station supplies a public position in a
+			# plain-language dispatch. A quoted report takes priority.
+			if not point.is_finite() and changes[id].has("center_nm") and o.kind in [MissionObjective.Kind.REACH_AREA, MissionObjective.Kind.HOLD_AREA]:
+				point = o.center
 	for id in update.get("complete", []):
 		var o := objective(str(id))
 		if o != null and victory_objectives.has(o) and not o.complete:
@@ -278,9 +283,13 @@ func apply_update(update: Dictionary, now: float, note := "", announce := true) 
 	if update.has("briefing"):
 		briefing = str(update["briefing"])
 	if note != "":
-		tasking_updates.append({"time_s": now, "text": note})
+		var dispatch := {"time_s": now, "text": note}
+		if point.is_finite():
+			dispatch["position"] = point
+		tasking_updates.append(dispatch)
 	if announce:
 		objectives_changed.emit()
+	return point if note != "" else Vector2.INF
 
 
 ## A revised station needs a fresh continuous hold under its new terms.

@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Changed orders on the chart, December 2026
+
+- New orders stay under the compass until you review them with **F1** or dismiss the notice. Saving keeps the read state.
+- Choose **Locate** or right-click the notice to see a revised station or a reported position. `[` returns to the earlier view. Your group stays selected.
+- F1 retains dated locations for earlier orders. COMMS can locate the first position named in an incoming report. It stays where it was reported even if the contact moves.
+
 ## A provisional assessment, December 2026
 
 - **A → Assessment** shows points earned for tasks, bonuses and the condition of your force. Changing the health of an undetected ship no longer changes the running score.

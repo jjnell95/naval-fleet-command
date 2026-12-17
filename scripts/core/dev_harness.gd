@@ -13,6 +13,7 @@ extends RefCounted
 ##   --preset=classic            play under the Classic gameplay options (8× actual ceiling, manual
 ##                               missile defence, attack on orders); any driven run is Normal
 ##                               otherwise, and never reads or saves the player's own options
+##   --start-paused             take command paused, including before a scripted advance
 ##   --fastforward=S             advance S seconds of simulation immediately
 ##   --stop-at-result            end a fast-forward at the exact mission result tick
 ##   --autoplay=S                crude stand-in player: engage, advance, repeat, for S seconds

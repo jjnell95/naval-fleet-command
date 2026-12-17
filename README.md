@@ -33,6 +33,8 @@ Choose a mission to preview the area and your own starting force. Each grid squa
 
 Choose **Start Paused** in the briefing to plot your first orders before time advances. Press **Space** to start the clock, or choose **Take Command** in the briefing to start immediately at 1×.
 
+When [**New orders**](docs/2026-11-29-chart-navigation.md#respond-to-changed-orders) appears under the compass, click the message to review your updated mission. Right-click it or choose **Locate** to center the chart on a reported position. `[` takes you back. Your group and its orders stay intact.
+
 During play, **F1** puts the latest change of orders, success conditions and risks above the opening plan. Earlier changes are dated in UTC. For a group arrival, check how many ships are inside the area and how far the next one has to travel. A silent boat’s last report can be out of date. An unconfirmed ship’s position or condition stays unknown.
 
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.

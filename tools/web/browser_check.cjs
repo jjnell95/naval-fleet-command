@@ -9,6 +9,7 @@
 // Append --chart-drags for same-frame Escape, multiple ruler legs and named view recall on reload.
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
 // Use --air-watch alone for live queues, the compact header and a flight pause in F3.
+// Use --tasking alone to follow revised orders and return to the same chart.
 // Use --radio-log alone for a filtered and held COMMS page in Northern Passage.
 // Use --escort alone to go aboard a friendly frigate and return to the same orbit.
 // Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
@@ -27,6 +28,7 @@ const escort = process.argv.slice(4).includes('--escort');
 const moon = process.argv.slice(4).includes('--moon');
 const airWatch = process.argv.slice(4).includes('--air-watch');
 const radioLog = process.argv.slice(4).includes('--radio-log');
+const tasking = process.argv.slice(4).includes('--tasking');
 const served = [];
 const root = path.resolve(process.argv[2] || 'docs');
 const out = path.resolve(process.argv[3] || 'work/browser-check');
@@ -42,14 +44,17 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
-  if ((moon || airWatch || radioLog || escort) && file === path.join(root, 'play', 'index.html')) {
+  if ((moon || airWatch || radioLog || tasking || escort) && file === path.join(root, 'play', 'index.html')) {
     // Use the development harness over the unmodified release packs. Only the
     // test server supplies the arguments. Northern Passage runs to t=90 to
-    // collect radio traffic. The sky, escort and air checks stay at t=0.
+    // collect radio traffic. Race control moves the gate by t=400.
+    // The sky, escort and air checks stay at t=0.
     const args = escort ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
       '--seed=2', '--pick=HNoMS Roald Amundsen (F 311)', '--no-ai', '--fastforward=0',
       '--world-view=full', '--world-azimuth=-168', '--world-pitch=13.2',
       '--world-zoom=0.68', '--world-quality=full'] :
+      tasking ? ['--web-art', '--scenario=res://data/scenarios/lifeline_01_marianas.json',
+      '--seed=2', '--pick=USS Ohio', '--start-paused', '--no-ai', '--fastforward=401'] :
       radioLog ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
       '--seed=31', '--no-ai', '--fastforward=90'] :
       airWatch ? ['--web-art', '--scenario=res://data/scenarios/carrier_qualification.json',
@@ -150,6 +155,8 @@ if (report.started) {
       }
     } else if (escort) {
       await checkEscort(page, report, out);
+    } else if (tasking) {
+      await checkTasking(page, report, out);
     } else if (radioLog) {
       await checkRadioLog(page, report, out);
     } else if (airWatch) {
@@ -177,7 +184,8 @@ const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
 const verified = returning ? report.repeated_packs?.length === 0 :
-  escort ? report.escort_restored : radioLog ? report.radio_log_restored : airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
+  escort ? report.escort_restored : tasking ? report.tasking_reviewed :
+  radioLog ? report.radio_log_restored : airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
@@ -249,6 +257,32 @@ async function checkEscort(page, report, out) {
   const restored = await view('return');
   report.escort_restored = !orbit.equals(bridge) && restored.equals(orbit);
   if (!report.escort_restored) report.errors.push('Expected a bridge view and the same orbit on return');
+}
+
+async function checkTasking(page, report, out) {
+  async function panel(label) {
+    await page.mouse.move(572, 191);
+    await frames(page);
+    await shot(page, report, out, 'orders-' + label + '.png');
+    return page.screenshot({ clip: { x: 20, y: 79, width: 385, height: 54 } });
+  }
+  const gate = () => page.screenshot({ clip: { x: 692, y: 228, width: 216, height: 136 } });
+  const notice = await panel('unread');
+  const original = await gate();
+  await page.mouse.click(136, 110, { button: 'right' });
+  await panel('located');
+  const located = await gate();
+  await page.keyboard.press('BracketLeft');
+  const back = await panel('back');
+  const previous = await gate();
+  await page.mouse.click(136, 110);
+  const briefing = await panel('briefing');
+  await page.keyboard.press('F1');
+  const read = await panel('read');
+  const returned = await gate();
+  report.tasking_reviewed = !original.equals(located) && previous.equals(original) &&
+    returned.equals(original) && notice.equals(back) && !back.equals(briefing) && !back.equals(read);
+  if (!report.tasking_reviewed) report.errors.push('Changed orders, location or chart return did not match');
 }
 
 async function checkRadioLog(page, report, out) {
