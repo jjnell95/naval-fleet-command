@@ -149,7 +149,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther",
 			"usn_cmv22b", "usmc_mv22b", "usaf_cv22b", "usaf_hc130j", "uscg_hc144b",
-			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "cw90_hh65a", "usmc_kc130j",
+			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "cw90_hh65a", "usmc_kc130j", "pla_helo_z9c",
 			"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b",
 			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j",
 			"usaf_aew_e3", "usaf_fighter_f15ex", "usaf_fighter_f35a",
@@ -250,7 +250,8 @@ func _check_conversion(id: String) -> void:
 func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
 	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "cw90_hh65a", "usmc_ch53k", "usn_mh53e", "cw90_sh60b",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "rn_helo_wildcat", "fra_helo_panther",
-			"deu_uas_skeldar", "usn_uav_mq8c", "jmsdf_helo_sh60k", "cw90_sh3h"]:
+			"deu_uas_skeldar", "usn_uav_mq8c", "jmsdf_helo_sh60k", "cw90_sh3h",
+			"pla_helo_z9c", "pla_helo_z20f", "pla_aew_z18j", "pla_helo_z18f"]:
 		var scene := _scene()
 		var u := _aircraft(id)
 		scene.paused = false
@@ -265,7 +266,7 @@ func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
 		_show(scene, u, 0.03)
 		assert_true(tail.basis != initial)
 		assert_eq(main.basis.y, Vector3.UP)
-		if id not in ["usaf_hh60w", "uscg_mh60t", "cw90_sh60b", "jmsdf_helo_sh60k"]:
+		if id not in ["usaf_hh60w", "uscg_mh60t", "cw90_sh60b", "jmsdf_helo_sh60k", "pla_helo_z20f"]:
 			assert_near(tail.basis.z.dot(Vector3.BACK), 1.0, 0.0001, id)
 		else:
 			assert_true(tail.basis.z.distance_to(Vector3.BACK) > 0.001, id)
@@ -342,6 +343,7 @@ func test_coaxial_helicopters_counter_rotate_on_a_single_mast() -> void:
 func test_single_rotor_blur_follows_blade_count_motion_and_pause() -> void:
 	var profiles := {"deu_uas_skeldar": 2, "usn_uav_mq8c": 4, "cw90_hh3f": 5,
 			"cw90_sh3h": 5, "jmsdf_helo_sh60k": 4,
+			"pla_helo_z9c": 4, "pla_helo_z20f": 5, "pla_aew_z18j": 6, "pla_helo_z18f": 6,
 			"rn_helo_merlin_hm2": 5, "rn_aew_crowsnest": 5, "usn_mh53e": 7, "usmc_ch53k": 7}
 	var scene := _scene()
 	var by_size := {}

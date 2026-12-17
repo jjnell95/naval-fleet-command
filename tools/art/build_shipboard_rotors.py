@@ -218,7 +218,132 @@ def patrol_hawk(m, spec):
     blade_set(m, (-8.69, -.45, 2.71), 4, 1.68, .24, RED, tail=True)
 
 
+def changhe(m, spec):
+    """Common three-engine cabin. Distinguish the rear panel and chin dome."""
+    warning = spec["id"] == "pla_aew_z18j"
+    paint = GREY if warning else SKIN
+    trim = BLUE if warning else GREY
+    shell = [(-4.73, .51, .56, .74), (-4.19, 1., .96, .49),
+             (-3.27, 1.39, 1.37, .19), (-2.08, 1.48, 1.64, -.02),
+             (-1.19, 1.49, 1.65, -.02), (3.26, 1.49, 1.65, -.02),
+             (4.59, 1.46, 1.60, .00), (5.61, 1.31, 1.43, .00),
+             (6.27, 1.19, 1.18, -.13), (6.86, .88, .87, -.38),
+             (7.21, .51, .53, -.45), (7.36, .11, .09, -.57)]
+    loft(m, shell, "cabin", paint, 36)
+    m.cbox(1.06, 0, -1.48, 6.54, 1.66, .36, "flat floor", trim)
+    boom = [(-10.77, .21, .26, 1.62), (-9.11, .32, .34, 1.57),
+            (-6.17, .49, .53, 1.22), (-4.7, .67, .66, .86), (-3.41, .91, .83, .63)]
+    loft(m, boom, "boom", paint, 26)
+    m.fin(-9.12, 1.39, .91, 2.71, 1.12, z0=1.38, thickness=.32, m=paint)
+    m.vplate([(-10.12, 3.85), (-11.13, 3.85), (-11.19, 4.11), (-10.24, 4.11)],
+             -.168, .168, "cap", RED)
+    foil(m, [(.06, -9.04, 1.72, 1.53, .20), (2.99, -9.43, .82, 1.57, .08)],
+         "tailplane", paint)
+    m.ellipsoid(.43, 0, 1.47, 3.94, 1.32, .78, 24, 9, "doghouse", paint)
+    # Two intakes ahead of the shaft, the third housing behind it.
+    pod(m, (-1.74, 0, 1.83), 3.32, .565, paint)
+    m.cylinder(.94, 0, 1.71, 3.06, .19, 20, "shaft", m=METAL)
+    m.cylinder(.94, 0, 2.66, 2.76, .53, 20, "collar", m=SKIN)
+    m.cylinder(-10.53, 3.79, -.43, .22, .19, 16, "hub shaft", "y", m=METAL)
+    blade_set(m, (.94, 0, 3.06), 6, 9.45, .55, YELLOW)
+    blade_set(m, (-10.53, -.43, 3.79), 5, 1.65, .268, WHITE, tail=True, straight=True)
+    panes = [[(4.75, 3), (5.76, 4), (6.39, 42), (4.92, 46)],
+             [(4.92, 49), (6.28, 48), (5.84, 89), (4.96, 89)],
+             [(3.88, 51), (4.75, 49), (4.76, 90), (3.92, 90)],
+             [(5.42, 95), (6.52, 77), (6.23, 115), (5.37, 117)]]
+    for start in (-1.89, -.81, .27, 1.35, 2.58):
+        panes.append([(start, 64), (start+.72, 64), (start+.72, 89), (start, 89)])
+    for s in SIDES:
+        windows(m, shell, panes, s)
+        cabin_door(m, shell, 2.37, 3.59, s, 1.65, 1.49)
+        belt(m, shell, (-3.25, -2.05, 3.27, 4.56, 5.57), 95, 99, s, trim)
+        belt(m, shell, (-3.25, -2.05, 3.27, 4.56, 5.57), 127, 161, s, trim)
+        tail_band(m, boom, -7.70, -7.51, s, trim)
+        tail_band(m, boom, -6.86, -6.73, s, METAL)
+        pod(m, (2.52, .75*s, 1.85), 3.47, .536, paint)
+        m.rod((1.21, .77*s, 1.91), (.52, 1.54*s, 1.85), .35, "pipe", METAL, 16)
+        m.rod((.52, 1.54*s, 1.85), (.47, 1.59*s, 1.85), .305, "outlet", DARK, 16)
+        m.ellipsoid(-.89, s*1.62, -.86, 2.22, .57, .60, 24, 9, "sponson", paint)
+        m.ellipsoid(-.73, s*1.64, -1.07, 1.97, .53, .42, 24, 8, "float", trim)
+        m.rod((-1.69, 1.36*s, .14), (-1.26, 1.91*s, -.73), .102, "brace", METAL)
+        fixed_wheel(m, (-1.01, 1.78*s, -1.), (-1.16, 1.98*s, -2.015), .355)
+        m.rod((-1.15, 1.94*s, -1.98), (-.46, 1.79*s, -1.14), .071, "leg brace", METAL)
+        fixed_wheel(m, (4.24, s*.107, -1.27), (4.38, s*.12, -2.09), .28)
+        for i in range(5):
+            m.cbox(-2.63+.158*i, 1.18*s, 1.02, .065, .073, .39, "vents", METAL)
+        if not warning:
+            foil(m, [(1.20, 1.69, 1.34, -.42, .154), (3.03, 1.31, .91, -.23, .107)],
+                 "stub", paint, s)
+    hoist(m, (3.34, -1.72, 1.15), 1.09)
+    if warning:
+        # The aft panel is illustrated folded against the closed ramp.
+        m.ellipsoid(6.99, 0, -.54, .49, .83, .57, 18, 7, "nose", paint)
+        m.ellipsoid(-3.85, 0, -.83, 1.24, 1.42, .41, 24, 9, "rear fairing", METAL)
+        m.ellipsoid(-3.89, 0, -.99, 1.24, 1.58, .49, 28, 10, "folded panel", BLUE)
+        m.ellipsoid(-3.91, 0, -1.05, 1.14, 1.48, .46, 24, 9, "face", SKIN)
+        m.ellipsoid(-5.68, 0, 1.57, .86, .52, .49, 20, 7, "cap", WHITE)
+    else:
+        m.ellipsoid(5.86, 0, -1.32, 1.24, 1.17, .52, 26, 8, "chin dome", GREY)
+        m.ellipsoid(5.87, 0, -1.43, 1.09, 1.09, .46, 26, 8, "rim", BLUE)
+        m.ellipsoid(7.12, 0, -.51, .43, .53, .41, 18, 7, "nose cap", DARK)
+
+
+def harbin(m, spec):
+    """Z-20F. Broad shoulders and a five-blade head above the two engines."""
+    shell = [(-3.97, .37, .36, .56), (-3.31, .81, .79, .31),
+             (-2.38, 1.13, 1.02, .12), (-1.51, 1.32, 1.20, .07),
+             (-.69, 1.36, 1.23, .01), (2.66, 1.36, 1.23, .01),
+             (3.98, 1.26, 1.21, -.02), (4.74, 1.21, 1.10, -.1),
+             (5.43, 1.04, .90, -.23), (6.02, .86, .54, -.32),
+             (6.45, .54, .37, -.42), (6.65, .15, .10, -.48)]
+    loft(m, shell, "cabin", SKIN, 34)
+    boom = [(-8.94, .17, .26, 1.17), (-6.92, .27, .29, .91),
+            (-4.56, .34, .39, .76), (-3.42, .48, .46, .55),
+            (-2.44, .72, .58, .42)]
+    loft(m, boom, "boom", SKIN, 24)
+    m.ellipsoid(.79, 0, 1.07, 3.33, 1.14, .63, 24, 9, "roof", SKIN)
+    m.ellipsoid(6.15, 0, -.46, .63, .82, .47, 24, 8, "nose", BLUE)
+    m.ellipsoid(5.42, .34, -.94, .38, .38, .40, 18, 6, "bubble", GREY)
+    m.ellipsoid(5.66, .34, -1.01, .20, .23, .22, 14, 6, "glass", DARK)
+    m.ellipsoid(2.95, 0, -1.30, 1.18, 1.16, .35, 24, 8, "drum", GREY)
+    panes = [[(4.29, 4), (5.34, 4), (5.61, 42), (4.56, 51)],
+             [(4.57, 54), (5.49, 49), (5.27, 89), (4.41, 91)],
+             [(3.31, 51), (4.41, 54), (4.23, 91), (3.34, 90)],
+             [(2.31, 56), (3.09, 55), (3.09, 87), (2.32, 87)],
+             [(1.13, 57), (1.92, 57), (1.93, 87), (1.11, 87)],
+             [(-.23, 57), (.84, 57), (.85, 87), (-.22, 87)]]
+    for s in SIDES:
+        windows(m, shell, panes, s)
+        cabin_door(m, shell, -.43, 2.11, s, 1.23, 1.36)
+        tail_band(m, boom, -7.16, -6.79, s, GREY)
+        tail_band(m, boom, -6.49, -6.29, s, GREY)
+        belt(m, shell, (-2.4, -1.48, 2.61, 3.92, 5.37), 96, 104, s, BLUE)
+        pod(m, (.03, .95*s, 1.32), 3.41, .54, SKIN)
+        m.ellipsoid(-1.02, 1.21*s, 1.21, 1.29, .39, .43, 18, 7, "exhaust shroud", BLUE)
+        m.ellipsoid(-2.18, 1.28*s, 1.20, .13, .22, .26, 16, 6, "vent", DARK)
+        foil(m, [(1.04, -.51, 1.26, -.29, .19), (2.53, -.88, .68, -.16, .13)],
+             "stub", SKIN, s)
+        m.ellipsoid(-1.05, 2.45*s, -.22, .69, .19, .18, 18, 7, "fairing", BLUE)
+        m.ellipsoid(-.33, 1.31*s, -.51, 1.63, .27, .24, 20, 8, "float", GREY)
+        foil(m, [(.09, -6.92, 1.47, 1.00, .17), (2.29, -7.35, 1.04, 1.13, .09)],
+             "tailplane", SKIN, s)
+        fixed_wheel(m, (3.31, s*1.03, -.45), (3.02, s*1.74, -1.48), .34)
+        m.rod((2.22, s*1.02, -.43), (3., s*1.72, -1.47), .066, "leg brace", METAL)
+        fixed_wheel(m, (-2.97, .067*s, -.01), (-3.24, .12*s, -1.57), .25)
+    hoist(m, (1.72, -1.57, .92), 1.)
+    m.fin(-7.73, 1.17, .78, 2.14, .46, z0=.93, thickness=.29, m=SKIN)
+    m.vplate([(-8.17, 2.88), (-8.97, 2.88), (-9., 3.11), (-8.21, 3.11)],
+             -.15, .15, "cap", RED)
+    m.cylinder(1.19, 0, 1.12, 2.47, .17, 18, "shaft", m=METAL)
+    m.cylinder(1.19, 0, 2.12, 2.23, .41, 18, "collar", m=BLUE)
+    m.cylinder(-8.62, 2.67, -.48, .14, .16, 16, "hub shaft", "y", m=METAL)
+    blade_set(m, (1.19, 0, 2.47), 5, 8.14, .48, WHITE)
+    blade_set(m, (-8.62, -.48, 2.67), 4, 1.62, .26, WHITE, tail=True)
+
+
 BUILDERS = {
+    "pla_helo_z20f": harbin,
+    "pla_helo_z18f": changhe, "pla_aew_z18j": changhe,
     "cw90_ka27": helix, "rfn_helo_ka27": helix, "rfn_aew_ka31": helix,
     "cw90_sh3h": sea_king, "jmsdf_helo_sh60k": patrol_hawk,
 }

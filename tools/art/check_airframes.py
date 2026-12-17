@@ -49,6 +49,8 @@ ROTORS = {
     "cw90_ka27": ((3, 3), 0, 4), "rfn_helo_ka27": ((3, 3), 0, 4),
     "rfn_aew_ka31": ((3, 3), 0, 4), "cw90_sh3h": ((5,), 5, 5),
     "jmsdf_helo_sh60k": ((4,), 4, 4),
+    "pla_helo_z9c": ((4,), 11, 3), "pla_helo_z20f": ((5,), 4, 4),
+    "pla_aew_z18j": ((6,), 5, 4), "pla_helo_z18f": ((6,), 5, 4),
 }
 
 
@@ -65,9 +67,10 @@ def inspect_rotors(model, main, tail, wheels):
             yield "coaxial rotors need separate heights on the same shaft"
         if sum(k.startswith("MainRotorPivotCounter") for k in hubs) != 1:
             yield "one coaxial head must counter-rotate"
+    parts = model.named("blade") + model.named("fenestron blade")
     for k, count in zip(hubs + tails, (*main, tail)):
         origin = model.pivots[k]
-        blades = [p.verts - origin for p in model.named("blade") if p.pivot == k]
+        blades = [p.verts - origin for p in parts if p.pivot == k]
         if not blades:
             yield f"{k} is missing its blades"
             continue

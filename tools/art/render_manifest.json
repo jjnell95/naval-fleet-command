@@ -1632,6 +1632,11 @@
   "domain": "air",
   "recognition_revision": "2026-12-17"
  },
+ "pla_aew_z18j": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
  "pla_asbm_df21d": {
   "kind": "platform",
   "domain": "land"
@@ -1649,6 +1654,21 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "pla_helo_z18f": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
+ "pla_helo_z20f": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
+ "pla_helo_z9c": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-14"
  },
  "pla_hpj13_30mm": {
   "kind": "weapon"

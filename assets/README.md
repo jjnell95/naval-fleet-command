@@ -134,6 +134,10 @@ The eight exteriors in `tools/art/build_fleet_hulls.py` share the existing pipel
 models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_independence usn_lcs_freedom usn_ddg_zumwalt usn_sub_los_angeles cw90_sturgeon"
 ```
 
+## Z-series helicopters
+
+`build_shipboard_rotors.py` houses the Z-18 and Z-20F. The Z-9C shares the Dauphin family constructor in `build_rescue_air.py`. Keep its eleven-blade tail fan inside the open rim. The main rotors use four, five and six blades on the Z-9C, Z-20F and Z-18 respectively. Check both the meshes and their in-flight sweeps when changing the models.
+
 ## Shipboard helicopters
 
 `tools/art/build_shipboard_rotors.py` builds the Sea King, SH-60K and Kamov family. The lower and upper Kamov heads have their own pivots on one shaft. Each carries a three-blade sweep. Never add a third disc at the centre. Preserve the offset of the Sea King’s fixed tailwheel when adjusting the moving main trucks. The SH-60K has a canted tail rotor.

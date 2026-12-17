@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Z-series flight decks, December 2026
+
+- Look through the Z-9C’s moving tail fan, count the five blades on the Z-20F or follow either six-bladed Z-18 on its way back to the carrier.
+- In F7, compare the folded panel behind the Z-18J cabin with the Z-18F's broad chin dome and short wings. Each entry has a new model, recognition views and spotting notes.
+
 ## Shipboard helicopters, December 2026
 
 - Compare the SH-3H Sea King, SH-60K, Ka-27PL and Ka-31 in F7. New models have their own cabins, wheels, windows and blade counts. Both periods of the Ka-27 now appear at the same size.
