@@ -62,13 +62,13 @@ var _mark_dialog: ConfirmationDialog
 var _mark_label: LineEdit
 var _mark_remove: Button
 var _mark_position := Vector2.ZERO
-## Simulated time of the last autosave in this engagement.
+## Simulated time of the last autosave attempt in this engagement.
 var _autosaved_at := 0.0
-## Autosave in play only. Any run with command-line arguments (the test suites, the validation
-## tools, the dev harness) leaves the player's saves alone, as it does their settings.
-var _autosave_enabled := OS.get_cmdline_user_args().is_empty()
+## Enabled for a player session after the launch arguments are checked.
+var _autosave_enabled := false
 var _fleet_operations: FleetOperations
 const SailingOrders := preload("res://scripts/ui/sailing_orders.gd")
+const SavedPresentation := preload("res://scripts/ui/saved_presentation.gd")
 var _sailing: SailingOrders
 var _weapon_control: WeaponControl
 var _modal_pause_captured := false
@@ -146,6 +146,12 @@ var _driven_run := false
 ## The Classic key layout (off by default): a translation in front of the default key handler for
 ## the keys a commander raised on the late-1990s fleet games reaches for. A user setting.
 var classic_keys := false
+
+
+## The browser loader needs one flag for its split packs. Additional
+## arguments, scripts and headless runs must still leave the profile alone.
+static func player_session(args: PackedStringArray, web: bool, automated: bool) -> bool:
+	return not automated and (args.is_empty() or (web and args.size() == 1 and args[0] == WebArt.PACK_ARGUMENT))
 
 
 func _ready() -> void:
@@ -289,6 +295,8 @@ func _ready() -> void:
 		if updates.size() > map.tasking_notice.total:
 			SimClock.drop_to_realtime()
 			map.tasking_notice.refresh(updates, map.tasking_notice.seen)
+			if _command_taken:
+				voice.say("new_orders")
 			map.queue_redraw()
 		radio.set_objective_text(_objective_summary())
 		if _briefing != null and _briefing.visible:
@@ -299,6 +307,7 @@ func _ready() -> void:
 			_stats["sorties"] = int(_stats.get("sorties", 0)) + 1
 			_air_operations.record_flight(a, "Departure", parent.callsign if parent != null else "Off-map base")
 			radio.flash("Airborne from %s" % (parent.callsign if parent != null else "base"), "good", a)
+			voice.say("airborne", a)
 			SoundFx.play("click")
 			_flight_pause.reported(a, FlightPause.DEPARTURE, simulation.player_faction)
 		Debug.event("[Air] %s launched" % a.callsign))
@@ -307,6 +316,7 @@ func _ready() -> void:
 			_air_operations.record_flight(a, "Landing", base.callsign)
 			var report := "Landed at %s" if base.spec.flight_facility() == "airfield" else "Recovered aboard %s"
 			radio.flash(report % base.callsign, "info", a)
+			voice.say("aircraft_landed" if base.spec.flight_facility() == "airfield" else "aircraft_aboard", a)
 			_flight_pause.reported(a, FlightPause.LANDING, simulation.player_faction))
 	simulation.aviation_manager.aircraft_ready.connect(func(a: Unit, _base: Unit) -> void:
 		_flight_pause.reported(a, FlightPause.READY, simulation.player_faction))
@@ -314,7 +324,8 @@ func _ready() -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s aboard from %s" % [RescueFlight.passengers(count), ship.callsign]
 			_air_operations.record_flight(a, "Pickup", text)
-			radio.flash(text, "good", a))
+			radio.flash(text, "good", a)
+			voice.say("rescue_pickup", a))
 	simulation.aviation_manager.people_landed.connect(func(a: Unit, base: Unit, count: int) -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s landed safely at %s" % [RescueFlight.passengers(count), base.callsign]
@@ -331,7 +342,8 @@ func _ready() -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s received %s" % [base.callsign, Airlift.manifest(crates)]
 			_air_operations.record_flight(a, "Delivered", text)
-			radio.flash(text, "good", base))
+			radio.flash(text, "good", base)
+			voice.say("cargo_delivered", base))
 	simulation.aviation_manager.recovery_requested.connect(func(a: Unit, base: Unit) -> void:
 		var event := "Return"
 		if a.airlift_target_id >= 0:
@@ -352,7 +364,7 @@ func _ready() -> void:
 			if simulation.air_mission_manager.mission_for(a) == null:
 				SimClock.drop_to_realtime()
 			radio.flash("Bingo fuel, returning", "warn", a)
-			voice.say("aircraft_rtb", a))
+			voice.say(_return_call(a), a))
 	simulation.air_mission_manager.mission_report.connect(func(m: AirMission, message: String, good: bool) -> void:
 		if m.faction == simulation.player_faction and not simulation.ai_plays_player:
 			radio.flash(message, "info" if good else "warn", m.base))
@@ -368,7 +380,8 @@ func _ready() -> void:
 		Debug.event("[Combat] group attack %d on %s ended: %s, %d of %d rounds fired" % [g.id, g.target_label(), reason, g.fired_total, g.budget]))
 	simulation.aviation_manager.aircraft_tanking.connect(func(a: Unit, tanker: Unit) -> void:
 		if a.faction == simulation.player_faction and not simulation.ai_plays_player:
-			radio.flash("Low fuel, joining %s to refuel" % tanker.callsign, "info", a))
+			radio.flash("Low fuel, joining %s to refuel" % tanker.callsign, "info", a)
+			voice.say("joining_tanker", a))
 	simulation.aviation_manager.aircraft_lost.connect(func(a: Unit, reason: String) -> void:
 		if a.faction == simulation.player_faction:
 			SimClock.drop_to_realtime()
@@ -479,10 +492,8 @@ func _ready() -> void:
 		print("[Dev] seed pinned to %d" % seed_value)
 	if scripted:
 		SoundFx.enabled = false
-	# A player launches with no arguments, in the browser or on the desktop. Anything else is a
-	# driven run (a smoke, a probe, a screenshot), which never saves preferences and never reaches
-	# crew audio playback.
-	_driven_run = scripted or CrewVoice.automated_run() or not args.is_empty()
+	_driven_run = not player_session(args, OS.has_feature("web"), CrewVoice.automated_run())
+	_autosave_enabled = not _driven_run
 	InterfaceScale.initialize(get_window(), _driven_run, args)
 	_world_view.set_quality(ObserverQuality.preference(_driven_run, args), false)
 	set_classic_keys(args.has("--classic-keys") or (not _driven_run and bool(UserSettings.get_value("controls", "classic_keys", false))), false)
@@ -520,6 +531,12 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	# A staged browser save needs frames that will no longer arrive. Join a
+	# desktop job as well before the command screen and storage go away.
+	var job := SaveGame.writing()
+	if job != null and job.finished.is_connected(_autosave_finished):
+		job.finished.disconnect(_autosave_finished)
+		job.finish()
 	if _web_canvas != null:
 		_web_canvas.removeEventListener("keydown", _web_key_listener, true)
 		_web_key_listener = null
@@ -807,19 +824,30 @@ func quickload() -> void:
 	if not FileAccess.file_exists(path):
 		radio.advise("No quicksave yet. Ctrl+Shift+S saves the engagement.")
 		return
-	var why := load_engagement(path)
-	if why != "":
+	_request_load(path)
+
+
+func _request_load(path: String, leave_unsaved := false) -> void:
+	var why := load_engagement(path, leave_unsaved)
+	if why == "":
+		_saves.hide()
+	elif _saves.visible:
+		_saves.show_message("Cannot load: " + why, false)
+	else:
 		radio.advise("Cannot load: " + why)
 
 
 ## Replaces the running engagement with a saved one. The simulation refuses a damaged, foreign or
 ## newer save before anything changes; the screen then takes up the saved record: the journal,
 ## the after-action counters, the track numbers, the hooked platforms and the view.
-func load_engagement(path: String) -> String:
+func load_engagement(path: String, leave_unsaved := false) -> String:
 	var file := SaveGame.read(path)
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
 	var payload: Dictionary = file["payload"]
+	var screen_error := SavedPresentation.validate(payload.get("presentation", {}))
+	if screen_error != "":
+		return screen_error
 	var checked := SimSnapshot.Checked.new(payload.get("simulation"))
 	if checked.error != "":
 		return checked.error
@@ -830,7 +858,13 @@ func load_engagement(path: String) -> String:
 	var kept := {}
 	if save_refusal() == "":
 		kept = {"simulation": simulation.capture_snapshot(), "presentation": _capture_presentation()}
-		_autosave_if_due(true, kept)
+		if not leave_unsaved:
+			var error := _autosave_if_due(true, kept)
+			if error != "":
+				# Reopen and check the chosen save on confirmation. A waiting dialog
+				# must not hold two full engagements or an out-of-date fallback.
+				_ask_to_leave_unsaved(error, _request_load.bind(path, true))
+				return "Autosave failed. " + error
 	var why := _install_engagement(payload)
 	if why == "":
 		var own_rules := " under its own gameplay options, %s," % options.label() if _options_from_engagement else ""
@@ -868,25 +902,54 @@ func _install_engagement(payload: Dictionary) -> String:
 	return ""
 
 
-## `leaving` saves now, paused or not, and has the file on disk before it returns, because the
-## engagement is about to be replaced. SaveGame.force_next_autosave makes the next check due in any
-## session, so a measuring run or a test can exercise it.
-func _autosave_if_due(leaving := false, kept := {}) -> void:
+## Periodic writes report failure when the job finishes. Every path replacing
+## a running engagement needs the result synchronously, even while paused.
+func _autosave_if_due(leaving := false, kept := {}) -> String:
 	var forced := SaveGame.force_next_autosave
 	if not forced and (not _autosave_enabled or _scripted_session):
-		return
+		return ""
 	if not forced and not leaving and (SimClock.paused or SimClock.sim_time - _autosaved_at < SaveGame.AUTOSAVE_INTERVAL_S):
-		return
+		return ""
 	if save_refusal() != "":
-		return
+		return ""
 	SaveGame.force_next_autosave = false
+	# Count attempts so a full disk cannot block every subsequent frame.
 	_autosaved_at = SimClock.sim_time
 	var label := "Autosave %s" % Geo.format_duration(SimClock.sim_time)
-	# A load already holds an exact fallback copy of the current engagement.
-	# Finish writing it before replacing the engagement or using that copy.
 	var why := save_engagement("", "auto", label) if kept.is_empty() else _write_engagement("", "auto", label, kept.simulation, kept.presentation)
-	if why == "" and leaving:
-		SaveGame.finish_writing()
+	if leaving:
+		return SaveGame.finish_writing() if why == "" else why
+	if why == "":
+		SaveGame.writing().finished.connect(_autosave_finished, CONNECT_ONE_SHOT)
+	else:
+		_autosave_finished(why)
+	return why
+
+
+func _autosave_finished(error: String) -> void:
+	if error != "":
+		radio.advise("Autosave failed. " + error + ". Try Ctrl+Shift+S to save again.")
+
+
+## A restart or failed quickload can open this question over a live chart.
+## The editor and desk already own a pause, which stays theirs on cancel.
+func _confirm_departure(title: String, question: String, accept: String, action: Callable, cancel: String) -> void:
+	var dialog := ConfirmDiscard.ask(self, title, question, accept, action, cancel)
+	if not _modal_pause_captured:
+		_begin_modal_pause(true)
+		dialog.hidden.connect(_restore_modal_pause_if_clear, CONNECT_ONE_SHOT)
+
+
+func _ask_to_leave_unsaved(error: String, action: Callable) -> void:
+	_confirm_departure("Autosave failed", "%s. Leave this engagement without saving? Progress since the last successful save will be lost." % error, "Leave unsaved", action, "Stay here")
+
+
+func _leave_engagement(action: Callable) -> void:
+	var error := _autosave_if_due(true)
+	if error == "":
+		action.call()
+	else:
+		_ask_to_leave_unsaved(error, action)
 
 
 ## What the screen itself has recorded that the simulation does not hold: the observed journal and
@@ -1023,7 +1086,8 @@ func _restore_presentation(d: Dictionary) -> void:
 	_sailing.pause_at_station = bool(d.get("pause_at_station", false))
 	_pause_timer.restore(d.get("pause_after"))
 	_flight_pause.restore(d.get("flight_pause"), by_id, simulation.player_faction)
-	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
+	# A future timestamp must not postpone the next periodic save.
+	_autosaved_at = minf(SimClock.sim_time, float(d.get("autosaved_at", SimClock.sim_time)))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
 	for t: Track in map._visible_tracks():
@@ -1056,9 +1120,23 @@ func _request_restart() -> void:
 	if save_refusal() != "":
 		restart_scenario()
 		return
-	ConfirmDiscard.ask(self, "Restart the operation", "Start %s again from the beginning? The engagement at %s is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time)], "Restart", func() -> void:
-		_autosave_if_due(true)
-		restart_scenario(), "Keep commanding")
+	_confirm_departure("Restart the operation", "Start %s again from the beginning? The engagement at %s is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time)], "Restart", _leave_engagement.bind(restart_scenario), "Keep commanding")
+
+
+## The desk and editor share the same check before replacing a live watch.
+func _request_operation(path: String, editing: bool) -> void:
+	if _refused(path):
+		return
+	var document := {} if editing else _menu.campaign_document(path)
+	var play := func() -> void:
+		if start_scenario(path, document):
+			_show_briefing()
+	if save_refusal() != "":
+		play.call()
+		return
+	var chosen := str(ScenarioLoader.load_file(path).get("name", "the chosen operation"))
+	var question := "%s is running at %s. Leave it and play %s? It is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time), chosen]
+	_confirm_departure("Abandon the engagement", question, "Abandon it", _leave_engagement.bind(play), "Keep editing" if editing else "Keep commanding")
 
 
 func restart_scenario() -> void:
@@ -1184,19 +1262,7 @@ func _build_screens() -> void:
 	_menu.name = "ScenarioMenu"
 	# Leaving a running engagement for another operation asks first, and autosaves it on the way
 	# out so Saved Engagements can still bring it back.
-	_menu.scenario_chosen.connect(func(path: String) -> void:
-		if _refused(path):
-			return
-		var document := _menu.campaign_document(path)
-		var leave := func() -> void:
-			_autosave_if_due(true)
-			if start_scenario(path, document):
-				_show_briefing()
-		if save_refusal() != "":
-			leave.call()
-			return
-		var chosen := str(ScenarioLoader.load_file(path).get("name", "the chosen operation"))
-		ConfirmDiscard.ask(self, "Abandon the engagement", "%s is running at %s. Leave it and open %s? It is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time), chosen], "Abandon it", leave, "Keep commanding"))
+	_menu.scenario_chosen.connect(_request_operation.bind(false))
 	_menu.dismissed.connect(_hide_screens)
 	_menu.editor_requested.connect(_show_editor)
 	_menu.edit_copy_requested.connect(_edit_copy)
@@ -1211,18 +1277,7 @@ func _build_screens() -> void:
 	_editor.name = "ScenarioEditor"
 	_editor.battle_plans_requested.connect(_open_planner)
 	# SAVE AND PLAY while an engagement runs asks as the desk does, and autosaves it first.
-	_editor.play_requested.connect(func(path: String) -> void:
-		if _refused(path):
-			return
-		var play := func() -> void:
-			_autosave_if_due(true)
-			if start_scenario(path):
-				_show_briefing()
-		if save_refusal() != "":
-			play.call()
-			return
-		var chosen := str(ScenarioLoader.load_file(path).get("name", "the edited mission"))
-		ConfirmDiscard.ask(self, "Abandon the engagement", "%s is running at %s. Leave it and play %s? It is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time), chosen], "Abandon it", play, "Keep editing"))
+	_editor.play_requested.connect(_request_operation.bind(true))
 	_editor.closed.connect(func() -> void:
 		_show_menu()
 		var saved := _editor.opened_path()
@@ -1363,18 +1418,15 @@ func _build_screens() -> void:
 	_saves.name = "SavedEngagements"
 	_saves.closed.connect(_close_saved_engagements)
 	_saves.save_requested.connect(func() -> void:
-		var why := save_engagement("save-%d" % SaveGame.next_serial(), "manual", "Saved %s" % SimClock.datetime_string())
+		var why := save_engagement(SaveGame.next_manual_slot(), "manual", "Saved %s" % SimClock.datetime_string())
 		_saves.refresh()
 		_saves.show_message("Saved." if why == "" else "Cannot save: " + why, why == ""))
-	_saves.delete_requested.connect(func(path: String) -> void:
-		SaveGame.remove(path)
-		_saves.refresh())
-	_saves.load_requested.connect(func(path: String) -> void:
-		var why := load_engagement(path)
+	_saves.delete_requested.connect(func(path: String, generation: PackedByteArray) -> void:
+		var why := SaveGame.remove(path, generation)
+		_saves.refresh()
 		if why != "":
-			_saves.show_message("Cannot load: " + why, false)
-		else:
-			_saves.hide())
+			_saves.show_message("Cannot delete: " + why, false))
+	_saves.load_requested.connect(_request_load)
 	add_child(_saves)
 	_saves.hide()
 	_build_mark_dialog()
@@ -1382,6 +1434,11 @@ func _build_screens() -> void:
 	_view_editor.notice.connect(radio.advise)
 	_pause_timer.changed.connect(radio.advise)
 	_flight_pause.changed.connect(radio.advise)
+	_flight_pause.triggered.connect(func() -> void:
+		# A return order from a paused dialog can satisfy the watch immediately.
+		if _modal_pause_captured:
+			_modal_was_paused = true
+			_air_operations.set_clock_context(true))
 	for window: Window in [_view_editor, _pause_timer]:
 		window.theme = theme
 		window.visibility_changed.connect(func() -> void:
@@ -1548,6 +1605,9 @@ func _begin_modal_pause(keep_world_visible := false) -> void:
 func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -> void:
 	map.keyboard_navigation_enabled = enabled
 	if not enabled:
+		# The watch can finish while a chart popup is still taking input.
+		if _cds_menus != null:
+			_cds_menus.close()
 		map.cancel_drag()
 		regional.cancel_drag()
 		_divider.cancel_drag()
@@ -1579,6 +1639,7 @@ func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -
 
 func _has_visible_modal() -> bool:
 	return _air_picking \
+		or ConfirmDiscard.asking(self) != null \
 		or (_mark_dialog != null and _mark_dialog.visible) \
 		or (_view_editor != null and _view_editor.visible) \
 		or (_pause_timer != null and _pause_timer.visible) \
@@ -1790,10 +1851,19 @@ func _return_selected_aircraft() -> void:
 		radio.advise("Hook aircraft in the air to send them home")
 		return
 	var sent := 0
+	var first: Unit
 	for a: Unit in flying:
 		if simulation.unit_manager.issue_order(a, Order.return_to_base()):
+			if first == null:
+				first = a
 			sent += 1
-	radio.flash("%d aircraft returning to deck" % sent, "info", flying[0] if sent == 1 else null)
+	if first == null:
+		radio.advise("No aircraft accepted the return order.")
+		return
+	var destination := first.recovery_base.callsign if first.recovery_base != null else "an off-map base"
+	var text := "Returning to " + destination if sent == 1 else "%d aircraft returning to base" % sent
+	radio.flash(text, "info", first if sent == 1 else null)
+	voice.say(_return_call(first), first)
 
 
 ## Switching tools releases the board's pause. Cancelling a pick still returns to the board.
@@ -1865,13 +1935,18 @@ func _issue_air_order(u: Unit, order: Order) -> void:
 		var launched := u.launch_spots_busy() - before
 		var spec := DataDB.platform(order.aircraft_id)
 		message = "%s: launching %d of %d × %s. Resume time to fly the sortie." % [u.callsign, launched, order.aircraft_count, spec.short_name if spec != null else order.aircraft_id] if accepted else simulation.aviation_manager.launch_rejection_reason(u, order.aircraft_id)
-	elif order.type == Order.Type.RETURN_TO_BASE and accepted and order.recovery_base == null and u.recovery_base != null:
+	elif not accepted:
+		message = "Return order rejected: " + simulation.aviation_manager.recovery_rejection_reason(u, order.recovery_base)
+	elif u.recovery_base == null:
+		message = "%s returning to an off-map base. Unavailable after leaving the chart." % u.callsign
+	elif AviationManager.deck_closure(u.recovery_base) != "":
 		message = "%s will wait at %s for a landing spot." % [u.callsign, u.recovery_base.callsign]
 	else:
-		message = "%s: return and land at %s. Recovery includes approach, landing, refuelling and rearming." % [u.callsign, order.recovery_base.callsign] if accepted and order.recovery_base != null else "Return order rejected: " + simulation.aviation_manager.recovery_rejection_reason(u, order.recovery_base)
-	_air_operations.show_receipt(message, accepted)
+		message = "%s: return and land at %s. Recovery includes approach, landing, refuelling and rearming." % [u.callsign, u.recovery_base.callsign]
+	if _air_operations.visible:
+		_air_operations.show_receipt(message, accepted)
 	radio.flash(message, "good" if accepted else "warn")
-	voice.say("order_ack" if accepted else "order_refused", u)
+	voice.say(_ack_event(order, u) if accepted else "order_refused", u)
 
 
 func _revise_chart_mission(m: AirMission, at: Vector2, radius: float) -> void:
@@ -2091,7 +2166,7 @@ func _palette_actions() -> Array[Dictionary]:
 		actions.append({"id": "ui_scale_%d" % percent, "label": "Interface size: %d%%" % percent, "description": "Scale text, chart labels and controls together.", "shortcut": "", "enabled": true, "state": "selected" if InterfaceScale.percent == percent else ""})
 	var ladder := SimClock.speeds()
 	for i in ladder.size():
-		actions.append({"id": "speed_%d" % i, "label": "Set time to %d×" % int(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
+		actions.append({"id": "speed_%d" % i, "label": "Set time to %s" % SimClock.speed_text(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
 	return actions
 
 
@@ -2849,7 +2924,10 @@ func set_classic_keys(on: bool, persist := true) -> void:
 func _set_time_scale(index: int) -> void:
 	var ladder := SimClock.speeds()
 	if index >= ladder.size():
-		radio.advise("%d× is the ceiling: %s" % [int(SimClock.ceiling()), ("T steps the time scale" if classic_keys else "keys 1 to %d set the time scale" % ladder.size()) if ladder.size() > 1 else "time runs at real time only"])
+		var hint := "Time runs at real time only."
+		if ladder.size() > 1:
+			hint = "T steps the time scale." if classic_keys else "Keys 1 to %d set the time scale." % ladder.size()
+		radio.advise("%s is the ceiling. %s" % [SimClock.speed_text(SimClock.ceiling()), hint])
 		return
 	SimClock.set_speed_index(maxi(index, 0))
 
@@ -2862,8 +2940,10 @@ func _choose_options(o: GameOptions) -> void:
 	var was := options.preset()
 	_preferred = o.duplicate_options()
 	_options_from_engagement = false
-	_apply_options(_preferred, true, true)
-	if options.preset() != was:
+	var stored := _apply_options(_preferred, true, true)
+	if not stored and not _driven_run:
+		radio.advise("Settings applied for this session. Could not save your preferences.")
+	elif options.preset() != was:
 		radio.advise("Gameplay %s: %s" % [options.label(), options.summary()])
 
 
@@ -2873,17 +2953,16 @@ func _choose_options(o: GameOptions) -> void:
 ## player's preference; a restored engagement's options are applied without it. `sound` switches
 ## the voice and ambient bed to match: always for the commander's own choice, never on its own in a
 ## driven run, which must not reach the system's speech unasked.
-func _apply_options(o: GameOptions, persist: bool, sound: bool) -> void:
+func _apply_options(o: GameOptions, persist: bool, sound: bool) -> bool:
 	options = o.duplicate_options()
 	SimClock.set_speeds(options.time_scales)
 	# Under the Classic ceiling the watch is slow enough to listen to, so routine reports are spoken.
 	voice.routine_ceiling = options.ceiling() if options.ceiling() <= GameOptions.CLASSIC_CEILING else 1.0
 	_apply_doctrine()
 	if sound:
-		_apply_sound(options, persist)
-	if persist:
-		GameOptions.save_preferred(options)
+		_apply_sound(options)
 	_show_options()
+	return not persist or GameOptions.save_preferred(options)
 
 
 ## The simulation's share of the options, for the side the player commands: engagement after
@@ -2916,13 +2995,13 @@ func _set_arrival_doctrine(u: Unit) -> void:
 		simulation.unit_manager.issue_order(u, Order.set_air_defence_mode(automatic))
 
 
-func _apply_sound(o: GameOptions, persist: bool) -> void:
+func _apply_sound(o: GameOptions) -> void:
 	if o.voice != voice.enabled:
-		var note := voice.toggle(persist)
+		var note := voice.toggle(false)
 		if _command_taken or voice.enabled != o.voice:
 			radio.advise(note)
 	if o.ambient != SoundFx.ambient_enabled:
-		SoundFx.set_ambient_enabled(o.ambient, persist)
+		SoundFx.set_ambient_enabled(o.ambient, false)
 
 
 func _show_options() -> void:
@@ -3728,6 +3807,8 @@ func _on_map_context(screen_pos: Vector2, context: Dictionary) -> void:
 				var air := CdsMenus.air_deck_items(simulation.air_mission_manager, decks)
 				if not air.is_empty():
 					items = air + items
+			if _command_taken and simulation.mission_manager.result == MissionManager.Result.RUNNING:
+				items = CdsMenus.rescue_items(u, simulation.player_faction, simulation.air_mission_manager) + items
 		"weapon":
 			var w: Weapon = context.get("weapon")
 			if w == null:
@@ -3756,8 +3837,8 @@ func _on_map_context(screen_pos: Vector2, context: Dictionary) -> void:
 			items = CdsMenus.waypoint_items(owner, int(context.get("waypoint_index", 0)))
 		_:
 			items = CdsMenus.cds_items(_cds_state().merged(map.chart_marks_state(context.get("world_pos"))))
-	map.menu_open = true
 	_cds_menus.open(items, context.get("viewport_pos", map.get_global_transform_with_canvas() * screen_pos))
+	map.menu_open = true
 
 
 ## Right-click on the data display: the menu of what it is reading out. The contact being
@@ -3784,6 +3865,33 @@ func _on_display_menu(viewport_pos := Vector2.INF) -> void:
 		_on_map_context(Vector2.ZERO, {"viewport_pos": viewport_pos})
 
 
+func _rescue_choice(action: Dictionary) -> void:
+	var base: Unit = action.get("base")
+	var ship: Unit = action.get("ship")
+	var a: Unit = action.get("flight")
+	if not _command_taken or simulation.mission_manager.result != MissionManager.Result.RUNNING or _has_visible_modal():
+		return
+	var side := simulation.player_faction
+	if base == null or base.faction != side or base.departed or ship == null or a == null or a.faction != side or a.departed:
+		radio.advise("Rescue crew or pickup no longer available.")
+		return
+	var quote := RescueFlight.plan(base, a.spec.id, ship, simulation.air_mission_manager)
+	if quote.reason != "":
+		radio.advise(quote.reason)
+		return
+	if quote.aircraft != a or quote.party != action.get("party"):
+		radio.advise("The crew or pickup changed. Right-click the ship for a new flight.")
+		return
+	if action.kind == "plan_rescue":
+		if not _quick_air.is_empty():
+			map.cancel_interaction_mode()
+		_begin_modal_pause()
+		_air_operations.open_rescue(base, a, ship)
+		_air_operations.set_clock_context(_modal_was_paused)
+	else:
+		_issue_air_order(base, Order.rescue(a.spec.id, ship))
+
+
 func _apply_flight_pause(action: Dictionary) -> void:
 	var a: Unit = action.get("flight")
 	var side := simulation.player_faction
@@ -3805,6 +3913,8 @@ func _run_cds_action(action: Dictionary) -> void:
 			_open_flight_schedule(action["flight"])
 		"flight_pause":
 			_apply_flight_pause(action)
+		"rescue_now", "plan_rescue":
+			_rescue_choice(action)
 		"recall_view":
 			_recall_view(action.slot)
 		"edit_view":
@@ -4165,7 +4275,7 @@ func _report_orders(order: Order, accepted: int, refused: int, receipt_override:
 				receipt += " · %s" % refusal
 		radio.flash(receipt, "warn" if refused > 0 else "good", speaker)
 		if acknowledged_by != null:
-			voice.say(_ack_event(order), acknowledged_by, {"track": order.track})
+			voice.say(_ack_event(order, acknowledged_by), acknowledged_by, {"track": order.track})
 		if order.type == Order.Type.SET_ROE and order.roe == Unit.Roe.FREE:
 			radio.flash("Weapons free permits firing on unidentified contacts. Neutral sinkings can fail the mission.", "warn")
 	elif attempted > 0:
@@ -4209,12 +4319,29 @@ func _report_orders(order: Order, accepted: int, refused: int, receipt_override:
 		radio.advise("Select a controllable platform first")
 
 
-## Which spoken acknowledgement an accepted order earns: attack and investigate name the track.
-static func _ack_event(order: Order) -> String:
-	if order.type == Order.Type.ENGAGE or order.type == Order.Type.ATTACK:
-		return "attack_ack"
-	if order.type == Order.Type.INVESTIGATE:
-		return "investigate_ack"
+## "Mother" is a ship. Follow the actual destination, including a
+## diversion away from the carrier and a return outside the chart.
+static func _return_call(a: Unit) -> String:
+	var base := a.recovery_base if a != null else null
+	return "aircraft_rtb" if base != null and base.spec.flight_facility() != "airfield" else "field_rtb"
+
+
+static func _ack_event(order: Order, speaker: Unit = null) -> String:
+	match order.type:
+		Order.Type.ENGAGE, Order.Type.ATTACK:
+			return "attack_ack"
+		Order.Type.INVESTIGATE:
+			return "investigate_ack"
+		Order.Type.MOVE, Order.Type.SET_COURSE:
+			return "course_ack"
+		Order.Type.SET_SPEED:
+			return "speed_ack"
+		Order.Type.PATROL:
+			return "patrol_ack"
+		Order.Type.LAUNCH_AIRCRAFT:
+			return "launch_ack"
+		Order.Type.RETURN_TO_BASE:
+			return _return_call(speaker)
 	return "order_ack"
 
 

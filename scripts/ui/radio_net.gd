@@ -43,7 +43,8 @@ func flash(msg: String, severity := "info", speaker: RefCounted = null, reported
 	latest_text = line
 	if speaker != null:
 		last_speaker = speaker
-	var stamped := "%s  %s" % [SimClock.datetime_string(), line]
+	var stamp := SimClock.datetime_string()
+	var stamped := "%s  %s" % [stamp, line]
 	history.push_front(stamped)
 	journal.append(stamped)
 	if journal.size() > MAX_JOURNAL:
@@ -51,11 +52,14 @@ func flash(msg: String, severity := "info", speaker: RefCounted = null, reported
 		journal_omitted += 1
 	if history.size() > MAX_HISTORY:
 		history.resize(MAX_HISTORY)
+	# The fading line and COMMS keep the same fix, even if the speaker
+	# moves, falls silent or leaves the chart before either is opened.
+	var fix := reported_position if reported_position.is_finite() else _reported_position(speaker)
 	if map != null:
-		map.post_message(line, severity, speaker)
+		map.post_message(line, severity, speaker, fix, stamp)
 	var seen := false
 	if boards != null:
-		seen = boards.add_message(line, severity, reported_position if reported_position.is_finite() else _reported_position(speaker))
+		seen = boards.add_message(line, severity, fix)
 	if display != null and severity in ["alert", "warn"] and not seen:
 		display.unread_alerts += 1
 	logged.emit(line, severity)

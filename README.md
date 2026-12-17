@@ -89,7 +89,9 @@ Select a submerged friendly boat such as [USS Ohio](docs/2026-12-14-ohio.png) an
 
 In missions with communication windows, the observer switches to the last report when the link drops. The crew log separates requests at the desk from orders the boat has acknowledged.
 
-Aircraft bank, pitch and lower their gear in the 3D view. Open **Air Operations** (**F3**) and choose **Follow Flight** to watch an aircraft while another unit stays selected on the chart.
+In **Carrier Qualification**, select USS America and open **F3**. Launch an [**AV-8B+**](docs/2026-12-17-harrier.png). Choose **Follow Flight** on its schedule row. After takeoff use **Return & Land** to bring it home. At 1×, watch the four nozzles turn as the Harrier slows alongside and slides over the flight deck. The same guest aircraft can complete the ship landing objective.
+
+Aircraft bank, pitch and lower their gear in the 3D view. Open **Air Operations** (**F3**) and choose **Follow Flight** to watch an aircraft while another unit stays selected on the chart. When the aircraft is visible on deck, the camera follows it even if another flight is due out first. The observer keeps a [closer view near the ship](docs/2026-12-17-flight-liftoff.png) and returns to the chart selection after landing.
 
 ## The command loop
 
@@ -105,6 +107,10 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 ![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](docs/2026-12-12-carrier-watch.png)
 
 ### Reports and damage control
+
+At **1×** with **Crew voice** enabled, listen for different replies to course, speed, patrol and launch orders. The pilot reports takeoff separately, then calls the return and landing. A revised tasking waits for the channel to clear. Urgent warnings can break in. With time accelerated, follow routine traffic in **COMMS**.
+
+Click **Locate** beside a live radio message to centre the chart on its reported position. Your group stays selected. Press **[** to go back. Once the message fades, the same fix is available in **COMMS**.
 
 Open **COMMS** to [search radio traffic](docs/2026-11-29-chart-navigation.md#read-the-radio-log). Scroll to hold a page while the watch continues. **Locate** centres the chart on the recorded position and keeps your selection. Click an underlined time to [replay the call](docs/2026-12-17-radio-replay.png) on the chart. **Esc** returns to the same page and clock setting. **Latest** returns to live reports with all filters cleared.
 
@@ -229,7 +235,9 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 
 Two additional switches in **Options** start off in both presets. **Aircraft initiative** lets an idle flight act on an identified hostile in its own current picture. It leaves assigned flights, routes and returns alone. Cancel Fire pauses initiative for that sortie. **Automatic towed arrays** lets crews handle their arrays at low speed. A manual recovery keeps that array stowed until you order a new search or turn the option off and on. Turning the option off preserves searches you started yourself.
 
-**Saves.** The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back.
+**Browser profiles.** A first visit starts in Classic with crew voice on. Your gameplay, sound and display choices and saved engagements stay in that browser profile. Clearing site data removes them.
+
+**Saves.** Press **Ctrl+Shift+O** to browse saved engagements. You can close the list while it checks your files. Load and Delete become available when the check finishes. The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back. If that write fails, the game keeps your current engagement unless you choose **Leave unsaved**. A failed periodic save shows a message on the chart. Check storage and use **Ctrl+Shift+S** to try a quicksave.
 
 ### Air Operations and the deck
 
@@ -240,6 +248,8 @@ Open **Air Operations** with **F3**. Choose [**Schedule**](docs/2026-11-29-chart
 The launch board shows deck condition and extra cycle time. Rough water affects ship decks. Rain, low visibility and darkness also affect airfields. The board estimates the last departure of the selected group, including the queue. A launch, approach or turnaround keeps the conditions it started under.
 
 Fire or a badly damaged deck can close flight operations. Departures and turnaround work pause. An aircraft on approach goes around and diverts when possible. If its only landing site is temporarily closed, **Return & Hold** keeps it nearby while it waits. It still burns fuel. A ship can give **Flight Deck** priority in the repair menu. These timings and damage rules are estimates for play.
+
+If no landing site is available and there is nowhere to hold, **Return off map** in **F3** sends a flight toward the nearest chart edge. A compatible site opening before exit can take the flight. After exit, the aircraft is unavailable for the rest of the mission.
 
 On **Airlift**, select **Cargo to**, a loaded transport and a friendly destination. Choose **Dispatch**. Check the callsign, crates and estimated time first. The flight reserves parking at once and moves to that base on landing. If the aircraft diverts, the cargo stays aboard. Dispatch it again after turnaround.
 
@@ -263,11 +273,17 @@ Aircraft fill the width of the display in **Front** and **Profile**. Try **Front
 
 [Compare the KJ-500 and Y-8Q](docs/2026-12-17-patrol-profiles.png) in **Plan**, then switch to **Profile**. Pin the **KJ-500** and search for `Y8Q` to try it. Both have a high wing and four engines. The KJ-500 has a fixed disc above the wing, while the Y-8Q has a long boom in the tail. Switch to **Front** and compare either aircraft with the low-wing Il-38N.
 
+[Compare the SH-3H and SH-60K](docs/2026-12-17-shipboard-helicopters.png) to see the difference between the Sea King’s twin floats and the patrol helicopter’s shallow belly. In **Plan**, pin the Ka-27PL from 1990 and search for `Ka31`. The stacked rotors leave an unobstructed view of the twin fins.
+
+In F7, search for `Z18` and compare the two results in **Profile**. The Z-18F’s dome sits under the nose and the Z-18J’s folded panel sits below the rear ramp. The smaller Z-9C has a circular fan inside its tail fin.
+
 To find an aircraft, press **F7** and search for `evacuate 1990`, `evacuate 2027`, `crates` or `sea rescue`. The flight options below the model show each unarmed transport’s capacity in the game.
 
 For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.
 
 Each flight moves one group. The game uses groups of up to 40 on the C-5M, 32 on the C-17A, 22 on the C-141B, 20 on the C-9B or C-40A, 18 on the C-9A, C-130H or C-130J-30, 12 on the C-27J or LC-130H, and 6 on the C-37A or C-37B. **Shift+F → Rescue** finds fields with people waiting and flights carrying them.
+
+[Right-click a friendly ship with people waiting](docs/2026-12-17-quick-rescue.png). The first **Rescue** command sends the named flight straight away and leaves the clock alone. The minutes estimate covers launch, pickup and the flight home. For another crew, open **Rescue options**. The chart lists the five quickest available combinations of base and aircraft type. **Plan rescue in F3** opens the board for the suggested crew and ship without committing a flight.
 
 On [**Rescue**](docs/2026-12-14-rescue.png), select the ship that needs help. The board shows how many people still need a flight, how many have one on the way and how many have landed. Review the aircraft and round-trip estimate, then choose **Rescue** to send it. The aircraft follows the moving ship, waits clear if another pickup is in progress, then brings the group home. Check **Flight History** for the pickup and the safe landing.
 
@@ -295,7 +311,7 @@ Choose **Chart Replay** in the report to see the positions and reports available
 
 ## Missions
 
-Sixteen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
+Seventeen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -313,8 +329,11 @@ Sixteen missions ship. Choose **Operations** for the two eras, **Training** for 
 | Operations | Norwegian Sea: Carrier Watch | 1990 | Norwegian Sea | Advanced |
 | Training | Northern Passage | 2027 | Norwegian Sea | Introductory |
 | Training | Carrier Qualification / Air Operations | 2027 | Norwegian Sea | Introductory |
+| Training | Broken Signal | 2027 | Mariana Islands | Introductory |
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
+
+**[Broken Signal](docs/2026-12-17-broken-signal.png)** is a search and rescue exercise off Guam. Select Andersen, open **F3** and launch the HC-130J. Once King 71 clears the runway, send it to **First Report**. Read the second bearing in **New orders** and use **Locate** to plot the next leg. Choose the nearer rescue helicopter when the ship calls in. You have 75 simulated minutes to bring four people to safety and land King 71. Finish within 45 for full pace credit.
 
 The **Campaigns** shelf takes the twelve operations in order as four campaigns, **Northern Flank, September 1990**, **Four Crises, 2027**, **Pacific Lifeline, September 2027** and **Arctic Service, May 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Each operation starts fresh by default. Turn on **Carry losses** on the Campaigns shelf to keep lost ships out of later operations and retain hull or system condition at 50% or below. This applies only when the same named ship returns in the same campaign. Spruance returns in Carrier Watch, Jack H. Lucas in Taiwan Strait, and Ohio and Blue Ridge in Crossdeck at Dusk. The roster appears in the briefing. Aircraft, stocks and orders start fresh.
 

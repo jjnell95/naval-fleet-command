@@ -11,9 +11,10 @@ Usage: python3 tools/verify_save_continuation.py /path/to/godot [results-directo
 """
 import hashlib
 import json
-import subprocess
 import sys
 from pathlib import Path
+
+from replay_run import run_leg
 
 root = Path(__file__).resolve().parents[1]
 quick = "--quick" in sys.argv
@@ -31,14 +32,17 @@ CASES = [
 ]
 
 
-def leg(name, mode, scenario, seed, t1, t2, save, result):
+def leg(name, mode, scenario, seed, t1, t2, save, result=None):
     command = [positional[0], "--headless", "--path", str(root), "--script", "tools/save_continuation.gd", "--",
                f"--mode={mode}", f"--scenario=res://data/scenarios/{scenario}.json", f"--seed={seed}",
-               f"--t1={t1}", f"--t2={t2}", f"--save={save}", f"--out={result}"]
-    with (out / f"{name}-{mode}.log").open("w") as log:
-        run = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, timeout=900)
-    if run.returncode:
-        raise SystemExit(f"{name} {mode}: failed (exit {run.returncode}); see {out / (name + '-' + mode + '.log')}")
+               f"--t1={t1}", f"--t2={t2}"]
+    log = out / f"{name}-{mode}.log"
+    if mode == "save":
+        run_leg(command, save, log, timeout=900, flag="--save")
+    else:
+        if mode == "resume":
+            command.append(f"--save={save}")
+        run_leg(command, result, log, timeout=900)
 
 
 summary = {}
@@ -47,7 +51,7 @@ for scenario, seed, t1, t2 in (CASES[:2] if quick else CASES):
     straight = out / f"{scenario}-straight.bin"
     resumed = out / f"{scenario}-resumed.bin"
     leg(scenario, "straight", scenario, seed, t1, t2, save, straight)
-    leg(scenario, "save", scenario, seed, t1, t2, save, straight.with_suffix(".unused"))
+    leg(scenario, "save", scenario, seed, t1, t2, save)
     leg(scenario, "resume", scenario, seed, t1, t2, save, resumed)
     a = straight.read_bytes()
     c = resumed.read_bytes()

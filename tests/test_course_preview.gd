@@ -158,3 +158,59 @@ func test_group_course_prompt_fits_and_yields_to_symbols_menus_and_chart_tools()
 	bar.refresh()
 	assert_true(bar._hint.tooltip_text.contains("Shift-click"))
 	_close(main)
+
+
+func test_group_hint_changes_with_the_pointer_before_the_next_clock_refresh() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var chart := main.map
+	var bar := main.command_bar
+	var own := chart._own_units()
+	chart.select_units([own[0], own[1]])
+	chart._mouse_inside = true
+	var water := chart.size * Vector2(0.22, 0.15)
+	chart._mouse = water
+	bar.refresh()
+	assert_true(bar._hint.tooltip_text.contains("order a course"), bar._hint.tooltip_text)
+	# Move from open water to the group immediately after the strip's timed update.
+	bar._refresh = 0.0
+	var motion := InputEventMouseMotion.new()
+	motion.position = chart.world_to_screen(own[0].position)
+	chart._handle_mouse_motion(motion)
+	bar._process(1.0 / 120.0)
+	assert_true(bar._hint.text.contains("Right-click") and bar._hint.text.contains("orders"), bar._hint.text)
+	motion.position = water
+	chart._handle_mouse_motion(motion)
+	bar._process(1.0 / 120.0)
+	assert_true(bar._hint.tooltip_text.contains("order a course"), bar._hint.tooltip_text)
+	chart._mouse_inside = false
+	bar._process(1.0 / 120.0)
+	assert_true(bar._hint.text.contains("orders"), bar._hint.text)
+	assert_eq(chart.selected, [own[0], own[1]])
+	_close(main)
+
+func test_selection_changes_refresh_orders_before_the_next_clock_update() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var chart := main.map
+	var bar := main.command_bar
+	var own := chart._own_units()
+	chart._mouse_inside = true
+	chart._mouse = chart.size * Vector2(0.22, 0.15)
+	chart.select_units([own[0], own[1]])
+	bar.refresh()
+	bar._refresh = 0.0
+	var rtb := _flight()
+	rtb.returning = true
+	chart.select_units([own[0], rtb])
+	bar._process(1.0 / 120.0)
+	assert_true(bar._hint.tooltip_text.contains("1 returning"), bar._hint.tooltip_text)
+	chart.select_units([own[0]])
+	bar._process(1.0 / 120.0)
+	assert_true(bar._hint.tooltip_text.contains(own[0].callsign), bar._hint.tooltip_text)
+	chart.select_units([])
+	bar._process(1.0 / 120.0)
+	assert_true(bar._hint.tooltip_text.contains("Click a platform"), bar._hint.tooltip_text)
+	assert_true(bar.buttons["weapon_control"].disabled)
+	assert_true(bar.buttons["open_defence"].disabled)
+	_close(main)

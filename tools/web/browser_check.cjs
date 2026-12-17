@@ -11,7 +11,9 @@
 // Use --air-wing alone to build a shore group and add a single aircraft using Enter.
 // Use --air-watch alone for live queues, the compact header and a flight pause in F3.
 // Use --airborne alone to open the lowest-fuel patrol flight, watch for RTB and cancel.
+// Use --rescue alone to send a crew from the chart and revisit the casualty.
 // Use --tasking alone to follow revised orders and return to the same chart.
+// Use --player-session alone to check stored options and automatic saves with the shipped loader.
 // Use --radio-log alone to read held traffic and reopen a call after a browser restart.
 // Use --escort alone to go aboard a friendly frigate and return to the same orbit.
 // Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
@@ -31,7 +33,9 @@ const escort = process.argv.slice(4).includes('--escort');
 const moon = process.argv.slice(4).includes('--moon');
 const airborne = process.argv.slice(4).includes('--airborne');
 const airWatch = airborne || process.argv.slice(4).includes('--air-watch');
+const playerSession = process.argv.slice(4).includes('--player-session');
 const radioLog = process.argv.slice(4).includes('--radio-log');
+const rescue = process.argv.slice(4).includes('--rescue');
 const tasking = process.argv.slice(4).includes('--tasking');
 const served = [];
 const root = path.resolve(process.argv[2] || 'docs');
@@ -48,7 +52,7 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
-  if ((moon || airWatch || radioLog || tasking || escort) && file === path.join(root, 'play', 'index.html') &&
+  if ((moon || airWatch || radioLog || rescue || tasking || escort) && file === path.join(root, 'play', 'index.html') &&
       !req.url.endsWith('?resume=1')) {
     // Use the development harness over the unmodified release packs. Only the
     // test server supplies the arguments. Northern Passage runs to t=90 to
@@ -58,6 +62,8 @@ const server = http.createServer((req, res) => {
       '--seed=2', '--pick=HNoMS Roald Amundsen (F 311)', '--no-ai', '--fastforward=0',
       '--world-view=full', '--world-azimuth=-168', '--world-pitch=13.2',
       '--world-zoom=0.68', '--world-quality=full'] :
+      rescue ? ['--web-art', '--scenario=res://data/scenarios/lifeline_03_squall.json',
+      '--seed=2', '--pick=USNS Pecos', '--start-paused', '--no-ai', '--fastforward=0', '--chart-view=-47,-7,12'] :
       tasking ? ['--web-art', '--scenario=res://data/scenarios/lifeline_01_marianas.json',
       '--seed=2', '--pick=USS Ohio', '--start-paused', '--no-ai', '--fastforward=401'] :
       radioLog ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
@@ -143,7 +149,9 @@ await page.screenshot({ path: desk });
 report.screenshots.push(desk);
 if (report.started) {
   try {
-    if (returning) {
+    if (playerSession) {
+      await checkPlayerSession(page, report, out);
+    } else if (returning) {
       // Count actual network requests. A browser response event can be a cache hit.
       report.initial_packs = served.splice(0);
       downloads.clear();
@@ -160,6 +168,8 @@ if (report.started) {
       }
     } else if (escort) {
       await checkEscort(page, report, out);
+    } else if (rescue) {
+      await checkRescue(page, report, out);
     } else if (tasking) {
       await checkTasking(page, report, out);
     } else if (radioLog) {
@@ -190,27 +200,96 @@ server.close();
 const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
-const verified = airWing ? report.wing_reloaded : returning ? report.repeated_packs?.length === 0 :
-  escort ? report.escort_restored : tasking ? report.tasking_reviewed :
+const verified = playerSession ? report.player_session : airWing ? report.wing_reloaded : returning ? report.repeated_packs?.length === 0 :
+  escort ? report.escort_restored : rescue ? report.pickup_booked : tasking ? report.tasking_reviewed :
   radioLog ? report.radio_log_restored : airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
 // Godot's web build keeps user:// in Emscripten's IDBFS: an IndexedDB database named after the
 // mount point, one record per file keyed by its full path.
-async function savedFiles(page, all = false) {
-  return page.evaluate((all) => new Promise((resolve, reject) => {
+async function readStorage(page, file = '') {
+  return page.evaluate(file => new Promise((resolve, reject) => {
     const open = indexedDB.open('/userfs');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve([]); return; }
-      const keys = db.transaction('FILE_DATA').objectStore('FILE_DATA').getAllKeys();
+      if (!db.objectStoreNames.contains('FILE_DATA')) { db.close(); resolve(file ? '' : []); return; }
+      const store = db.transaction('FILE_DATA').objectStore('FILE_DATA');
+      const request = file ? store.get(file) : store.getAllKeys();
       db.close();
-      keys.onsuccess = () => resolve(keys.result.map(String).filter(k => all ? k.includes('/saves') : k.endsWith('.nfcsave')));
-      keys.onerror = () => reject(keys.error);
+      request.onsuccess = () => {
+        if (!file) resolve(request.result.map(String));
+        else resolve(request.result ? new TextDecoder().decode(request.result.contents) : '');
+      };
+      request.onerror = () => reject(request.error);
     };
-  }), all);
+  }), file);
+}
+
+async function savedFiles(page, all = false) {
+  return (await readStorage(page)).filter(k => all ? k.includes('/saves') : k.endsWith('.nfcsave'));
+}
+
+// Until the browser flushes IDBFS, a change on the screen alone is not a
+// saved choice. Check the file and toggle the same action on a second visit.
+async function waitForVoice(page, expected) {
+  const until = Date.now() + 60000;
+  do {
+    const name = (await readStorage(page)).find(path => path.endsWith('/settings.cfg'));
+    if (name) {
+      const cfg = await readStorage(page, name);
+      if (cfg.split(/\r?\n/).includes('voice=' + expected)) return;
+    }
+    await page.waitForTimeout(250);
+  } while (Date.now() < until);
+  throw new Error('Crew voice did not persist as ' + expected);
+}
+
+// Use the shipped launch arguments and a clean player profile. A new player
+// starts with voice on. Choosing it once switches it off, then back on after
+// reloading. The second action also checks that the stored setting was read.
+async function checkPlayerSession(page, report, out) {
+  async function press(key) {
+    await page.keyboard.press(key);
+    await frames(page);
+  }
+  async function voice(label, expected) {
+    await page.click('canvas', { position: { x: 5, y: 5 } });
+    await press('Enter');  // Briefing
+    await press('Enter');  // Take command
+    await press('Space');
+    await press('Control+k');
+    await page.keyboard.type('crew voice');
+    await frames(page);
+    await shot(page, report, out, 'player-' + label + '.png');
+    await press('Enter');
+    await waitForVoice(page, expected);
+  }
+  await voice('first-visit', false);
+  await press('Control+Shift+s');
+  const initial = await waitForSaveState(page, true);
+  if (initial.length !== 1 || !initial[0].endsWith('/quicksave.nfcsave')) {
+    throw new Error('Expected a single quicksave in the new profile');
+  }
+  await press('Control+Shift+l');
+  const until = Date.now() + 60000;
+  let autosave;
+  do {
+    autosave = (await savedFiles(page)).find(p => /\/autosave-\d+\.nfcsave$/.test(p));
+    if (autosave) break;
+    await page.waitForTimeout(250);
+  } while (Date.now() < until);
+  if (!autosave) throw new Error('Quickload replaced the engagement without an autosave');
+  await page.reload();
+  await waitForEngine(page);
+  report.player_slots = await savedFiles(page);
+  if (![initial[0], autosave].every(p => report.player_slots.includes(p))) {
+    throw new Error('Quick or automatic save missing after reload');
+  }
+  await waitForVoice(page, false);
+  await voice('return-visit', true);
+  report.player_session = true;
 }
 
 // A fixed delay may elapse before the input and layout passes on software
@@ -264,6 +343,34 @@ async function checkEscort(page, report, out) {
   const restored = await view('return');
   report.escort_restored = !orbit.equals(bridge) && restored.equals(orbit);
   if (!report.escort_restored) report.errors.push('Expected a bridge view and the same orbit on return');
+}
+
+async function checkRescue(page, report, out) {
+  async function view(label) {
+    await page.mouse.move(605, 247);
+    await frames(page);
+    await shot(page, report, out, 'pickup-' + label + '.png');
+    return {
+      menu: await page.screenshot({ clip: { x: 820, y: 308, width: 270, height: 80 } }),
+      watch: await page.screenshot({ clip: { x: 1159, y: 17, width: 362, height: 48 } }),
+    };
+  }
+  const start = await view('start');
+  await page.mouse.click(800, 291, { button: 'right' });  // USNS Pecos
+  const choices = await view('menu');
+  await page.mouse.click(866, 305);  // Osprey 1 has room for all six.
+  const booked = await view('booked');
+  await page.mouse.click(800, 291, { button: 'right' });
+  const assigned = await view('assigned');
+  await page.mouse.click(866, 305);  // All pickups assigned. No second launch.
+  await page.keyboard.press('Escape');
+  const returned = await view('return');
+  report.pickup_booked = !start.menu.equals(choices.menu) && start.menu.equals(booked.menu) &&
+    !booked.menu.equals(assigned.menu) && !assigned.menu.equals(choices.menu) &&
+    start.watch.equals(choices.watch) && !start.watch.equals(booked.watch) &&
+    booked.watch.equals(assigned.watch) && booked.watch.equals(returned.watch) &&
+    returned.menu.equals(start.menu);
+  if (!report.pickup_booked) report.errors.push('Expected one launch, a changed rescue menu and the same plot on return');
 }
 
 async function checkTasking(page, report, out) {

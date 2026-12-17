@@ -319,7 +319,7 @@ func handle_flags() -> void:
 		if a == "--run" or a.begins_with("--run="):
 			SimClock.set_speed_index(int(a.get_slice("=", 1)) if a.contains("=") else 0)
 			SimClock.set_paused(false)
-			print("[Dev] running at %dx" % int(SimClock.multiplier()))
+			print("[Dev] running at %s" % SimClock.speed_text(SimClock.multiplier(), "x"))
 	if args.has("--visual-smoke"):
 		_visual_smoke()
 		return
@@ -413,11 +413,11 @@ func _perf(seconds: float, autosave_at := -1.0, hold_rate := false) -> void:
 	var total := 0.0
 	for s in samples:
 		total += s
-	print("[Perf] %s at %s, %d units, clock %s" % [main.simulation.scenario_name, main.get_viewport_rect().size, main.simulation.unit_manager.units.size(), "paused" if SimClock.paused else "%dx" % int(SimClock.multiplier())])
+	print("[Perf] %s at %s, %d units, clock %s" % [main.simulation.scenario_name, main.get_viewport_rect().size, main.simulation.unit_manager.units.size(), "paused" if SimClock.paused else SimClock.speed_text(SimClock.multiplier(), "x")])
 	print("[Perf] %d frames in %.1f s: %.1f fps, frame avg %.1f ms, p95 %.1f ms, worst %.1f ms; main-loop process step avg %.2f ms (scripts and engine together, not script time alone; the paths below are script time)" % [frames, elapsed, frames / maxf(elapsed, 0.001), total / maxf(frames, 1), p95, worst_ms, process_ms / maxf(frames, 1)])
 	print("[Perf] simulated %.3f s per wall second; the clock reads %s" % [(SimClock.sim_time - sim_start) / maxf(elapsed, 0.001), SimClock.rate_text()])
 	if hold_rate:
-		print("[Perf] the clock was held at %dx; it dropped to real time %d times in the sample and was put back the next frame" % [int(SimClock.speeds()[held_index]), drops])
+		print("[Perf] the clock was held at %s; it dropped to real time %d times in the sample and was put back the next frame" % [SimClock.speed_text(SimClock.speeds()[held_index], "x"), drops])
 	if autosave_forced:
 		var error := forced_autosave_result()
 		print("[Perf] an autosave was forced %.1f s into the sample: %s" % [autosave_at, "written" if error == "" else "NOT written: %s" % error])
@@ -621,12 +621,24 @@ func _dump_state() -> void:
 		if u.is_aircraft() and u.faction == main.simulation.player_faction:
 			print("[Dev] air %s state=%d alt=%.0f fuel=%.0f%% buoys=%d alive=%s" % [u.callsign, u.flight_state, u.altitude_m, u.fuel_fraction() * 100.0, u.sonobuoys, u.alive])
 	print("[Dev] sonobuoys in the water=%d" % main.simulation.aviation_manager.sonobuoys.size())
+	var aground := PackedStringArray()
 	if not Terrain.is_empty():
-		var aground := PackedStringArray()
 		for u in main.simulation.unit_manager.units:
 			if u.alive and u.needs_sea_room() and Terrain.is_land(u.position):
 				aground.append(u.callsign)
 		print("[Dev] terrain: %d landmasses, %d aground%s" % [Terrain.landmasses.size(), aground.size(), " (%s)" % ", ".join(aground) if not aground.is_empty() else ""])
+	# Keep the exact tick time and report the engagement that actually ran.
+	# The readable summary below rounds away quarter-second boundaries.
+	var sim := main.simulation
+	print("[Dev] scenario result ", JSON.stringify({
+		"scenario": sim.scenario.get("id", ""),
+		"seed": sim.base_seed,
+		"autopilot": sim.ai_enabled and sim.ai_plays_player,
+		"seconds": SimClock.sim_time,
+		"result": mm.result,
+		"landmasses": Terrain.landmasses.size(),
+		"aground": aground.size(),
+	}))
 	print("[Dev] defence stats=%s" % main._stats)
 	print("[Dev] weapons in flight=%d  mission=%s  sim_time=%.1f s" % [main.simulation.weapon_manager.in_flight.size(), main.simulation.mission_manager.result, SimClock.sim_time])
 
