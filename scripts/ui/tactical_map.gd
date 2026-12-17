@@ -4347,7 +4347,7 @@ func _draw_speaker_rings() -> void:
 
 ## The live air display uses only the player's mission and deck activity.
 func air_board_lines() -> Array[Dictionary]:
-	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction)
+	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction, air_watch.flight_pause)
 
 
 func _air_board_at(point: Vector2) -> bool:

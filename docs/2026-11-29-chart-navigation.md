@@ -72,10 +72,27 @@ The right column tells you what to expect next. An air mission shows the lowest 
 | INBOUND | Lowest fuel among aircraft returning to that destination |
 | FINAL | Time left in the approach cycle. **CLOSING** means the aircraft still needs to reach the deck. |
 | SERVICE | Time until the next aircraft finishes turnaround |
+| RESERVE | Time left for the reserve aircraft you chose for a flight pause |
 | ALERT | Number of fighters ordered on alert. Their availability can change. |
 | HOLD | A flight restriction is in force. Point at the row to see the reason. |
 
 Use the arrows or roll the wheel over the panel to change pages. Click **−** to fold it away and **+** to expand it. Click **AIR** or press **F3** to open Air Operations. The panel steps aside when you pick chart points, measure or plot a course.
+
+## Find a flight and pause on its report
+
+Press **F3** and choose **Schedule**, or click **AIR** on the chart to open the schedule directly when there is work in progress. **Back to plan** returns to the launch board. Time stays stopped while Air Operations is open.
+
+![Two Rafales, a shore-based F-16C and a Seahawk in departure order, with a pause on Marine 12](2026-12-17-flight-schedule.png)
+
+Choose a deck or field, or type part of the aircraft name, callsign, base, activity or mission. Search covers the whole list. Press **Enter** in the search field to return to the rows. **Home** and **End** jump to the first and last matching flights. On lists over 48 entries use **Page Up**, **Page Down** or the page buttons. The up and down arrows cross page boundaries.
+
+Select a row and use **Show on chart** or press **Enter** to see the flight or its deck. **Follow flight** puts the 3D camera on a departing or airborne aircraft. Both leave your chart selection in place.
+
+The **Cycle** column shows the time remaining for deck work, or fuel for a flight on its way back. The due time for a launch or release assumes the deck keeps working. **+1d** means tomorrow. A return or final approach has no promised touchdown time.
+
+Choose **Pause at launch**, **Pause at landing** or **Pause when ready**. Resume the game after closing F3 if you were already paused. A closed deck or a diversion can delay the event. The clock stops only when that airframe reports. A cancelled event or lost aircraft clears the pause.
+
+You can watch one flight at a time. Switch to another row and choose **Move pause to this flight**, or cancel from the schedule or the speed menu. Saving an engagement keeps the flight pause and the separate **Shift+T** interval timer.
 
 ## Arrange the command screen
 

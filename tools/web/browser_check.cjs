@@ -8,7 +8,7 @@
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
 // Append --chart-drags for same-frame Escape, multiple ruler legs and named view recall on reload.
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
-// Use --air-watch alone for live flight queues, the compact header and the F3 round trip.
+// Use --air-watch alone for live queues, the compact header and a flight pause in F3.
 // Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
@@ -238,8 +238,27 @@ async function checkAirWatch(page, report, out) {
   const reopened = await snapshot('reopened');
   await page.mouse.click(1168, 25);
   const board = await snapshot('operations');
+  const status = () => page.screenshot({ clip: { x: 1000, y: 302, width: 405, height: 34 } });
+  const off = await status();
+  await page.mouse.click(1180, 594);  // Pause at launch
+  await page.mouse.move(850, 425);
+  await frames(page);
+  const on = await status();
+  await page.keyboard.press('Escape');
+  const armed = await snapshot('armed');
+  await page.mouse.click(1168, 25);
+  const pending = await snapshot('pending');
+  const restored = await status();
+  await page.mouse.click(1325, 594);  // Clear flight pause
+  await page.mouse.move(850, 425);
+  await frames(page);
+  const cleared = await status();
   await page.keyboard.press('Escape');
   const returned = await snapshot('chart');
+  report.flight_pause_restored = !off.equals(on) && on.equals(restored) &&
+    cleared.equals(off) && !visible.queues.equals(armed.queues) &&
+    visible.chart.equals(armed.chart) && pending.chart.equals(board.chart);
+  if (!report.flight_pause_restored) report.errors.push('Could not arm and clear the same flight pause through F3');
   report.flight_queues_restored = !visible.queues.equals(folded.queues) &&
     visible.queues.equals(reopened.queues) && visible.queues.equals(returned.queues) &&
     visible.chart.equals(folded.chart) && visible.chart.equals(reopened.chart) &&

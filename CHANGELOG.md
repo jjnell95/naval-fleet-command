@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## A flight schedule for the fleet, December 2026
+
+- Open **F3 → Schedule** to find a flight, base, aircraft type or mission. Follow a departure in 3D or locate the aircraft or its deck without changing your command group.
+- Choose a flight to pause at its actual launch, landing or release from turnaround or reserve. The pause follows a delay or diversion and survives saving and reloading. It runs independently of **Shift+T**.
+- The list keeps aircraft numbers in view even when a generated squadron name includes the ship. The selected row stays readable in Air Operations, Sailing Orders and Weapon Control.
+
 ## Air activity at a glance, December 2026
 
 - The AIR display now includes individual launches, inbound flights, final approach and turnaround alongside patrols and alert orders. A closed deck shows a hold and its cause.

@@ -290,7 +290,7 @@ func refresh(message: String) -> void:
 		var row := _row(root, o, [name, assigned, _status(o)])
 		row.set_tooltip_text(0, o.text)
 		if o.complete:
-			row.set_custom_color(2, UITheme.INK_GREEN)
+			UITheme.status_ink(row, 2, UITheme.INK_GREEN)
 		if o == _station or (_station == null and preferred == null and _matches(o, _ship) and o.unlocked and not o.complete):
 			preferred = row
 	_pause_at_station.visible = root.get_child_count() > 0

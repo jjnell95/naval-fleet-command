@@ -37,6 +37,7 @@ var _control_groups: Dictionary = {}
 var regional: RegionalMap
 var _view_editor: ChartViewEditor
 @onready var _pause_timer := PauseTimer.new()
+var _flight_pause := FlightPause.new()
 
 var _library: PlatformLibrary
 var _report: AfterAction
@@ -228,7 +229,8 @@ func _ready() -> void:
 
 	map.selection_changed.connect(_on_selection_changed)
 	map.move_order_requested.connect(_on_move_order_requested)
-	map.air_operations_requested.connect(_toggle_air_operations)
+	map.air_watch.flight_pause = _flight_pause
+	map.air_operations_requested.connect(_open_flight_schedule)
 	regional.advice.connect(radio.advise)
 	map.patrol_order_requested.connect(_apply_order_to_selection)
 	map.mission_station_move_requested.connect(func(m: AirMission, at: Vector2) -> void: _revise_chart_mission(m, at, m.radius_nm))
@@ -289,12 +291,16 @@ func _ready() -> void:
 			_air_operations.record_flight(a, "Departure", parent.callsign if parent != null else "Off-map base")
 			radio.flash("Airborne from %s" % (parent.callsign if parent != null else "base"), "good", a)
 			SoundFx.play("click")
+			_flight_pause.reported(a, FlightPause.DEPARTURE, simulation.player_faction)
 		Debug.event("[Air] %s launched" % a.callsign))
 	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, base: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			_air_operations.record_flight(a, "Landing", base.callsign)
 			var report := "Landed at %s" if base.spec.flight_facility() == "airfield" else "Recovered aboard %s"
-			radio.flash(report % base.callsign, "info", a))
+			radio.flash(report % base.callsign, "info", a)
+			_flight_pause.reported(a, FlightPause.LANDING, simulation.player_faction))
+	simulation.aviation_manager.aircraft_ready.connect(func(a: Unit, _base: Unit) -> void:
+		_flight_pause.reported(a, FlightPause.READY, simulation.player_faction))
 	simulation.aviation_manager.people_picked_up.connect(func(a: Unit, ship: Unit, count: int) -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s aboard from %s" % [RescueFlight.passengers(count), ship.callsign]
@@ -613,6 +619,7 @@ func _close_engagement_dialogs() -> void:
 	_view_editor.hide()
 	_pause_timer.hide()
 	_pause_timer.reset()
+	_flight_pause.reset()
 	regional.views.restore({})
 	command_bar.groups.refresh(_control_groups, map)
 	if _mark_dialog != null:
@@ -909,6 +916,7 @@ func _capture_presentation() -> Dictionary:
 		"time_rate": SimClock.multiplier(),
 		"pause_at_station": _sailing.pause_at_station,
 		"pause_after": _pause_timer.remaining(),
+		"flight_pause": _flight_pause.capture(),
 		"autosaved_at": _autosaved_at,
 		# The rules the engagement is fought under; a load continues under them (_install_engagement).
 		"options": engagement_options(),
@@ -984,6 +992,7 @@ func _restore_presentation(d: Dictionary) -> void:
 	SimClock.set_speed_index(index)
 	_sailing.pause_at_station = bool(d.get("pause_at_station", false))
 	_pause_timer.restore(d.get("pause_after"))
+	_flight_pause.restore(d.get("flight_pause"), by_id, simulation.player_faction)
 	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
@@ -1215,6 +1224,7 @@ func _build_screens() -> void:
 	_air_operations = AirOperations.new()
 	_air_operations.name = "AirOperations"
 	_air_operations.simulation = simulation
+	_air_operations.flight_pause = _flight_pause
 	_air_operations.closed.connect(_close_air_operations)
 	_air_operations.order_requested.connect(_issue_air_order)
 	_air_operations.chart_pick_requested.connect(_begin_air_pick)
@@ -1324,6 +1334,7 @@ func _build_screens() -> void:
 	_view_editor = ChartViewEditor.new()
 	_view_editor.notice.connect(radio.advise)
 	_pause_timer.changed.connect(radio.advise)
+	_flight_pause.changed.connect(radio.advise)
 	for window: Window in [_view_editor, _pause_timer]:
 		window.theme = theme
 		window.visibility_changed.connect(func() -> void:
@@ -1544,6 +1555,12 @@ func _restore_modal_pause_if_clear() -> void:
 	_modal_pause_captured = false
 	SimClock.set_paused(restore)
 	_set_background_input_enabled(true)
+
+
+func _open_flight_schedule() -> void:
+	_toggle_air_operations()
+	if _air_operations.visible and _air_operations.schedule.count() > 0:
+		_air_operations.show_schedule()
 
 
 func _toggle_air_operations() -> void:
@@ -1977,6 +1994,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "toggle_key", "label": "Symbol key", "description": "The NTDS symbol key.", "shortcut": "F2", "enabled": true, "state": _on_off(layers, "key")},
 		{"id": "range_circle", "label": "Range circle", "description": "Draw a circle from the selected platform to the cursor. Choose again to fix it, then clear it.", "shortcut": "" if classic_keys else "B", "enabled": true},
 		{"id": "pause_timer", "label": "Set pause timer", "description": "Pause automatically after an interval of game time.", "shortcut": "Shift+T", "enabled": not _mission_over(), "state": PauseTimer.format_time(ceili(_pause_timer.remaining())) if _pause_timer.armed() else "off"},
+		{"id": "clear_flight_pause", "label": "Clear flight pause", "description": "Cancel the flight pause set in the F3 schedule.", "enabled": _flight_pause.armed(), "state": _flight_pause.caption()},
 		{"id": "clear_pause_timer", "label": "Clear pause timer", "description": "Cancel the scheduled pause.", "enabled": _pause_timer.armed()},
 		{"id": "toggle_pause", "label": "Pause or resume time", "description": "Stop or resume simulation time without changing acceleration.", "shortcut": "P" if classic_keys else "Space", "enabled": true, "state": "paused" if SimClock.paused else "running"},
 		{"id": "debrief", "label": "Debrief", "description": "Review the after-action report and replay the chart once the mission ends.", "shortcut": "F1", "enabled": not _last_report.is_empty(), "reason": "The mission is still running."},
@@ -2080,6 +2098,8 @@ func _run_palette_action(id: String) -> void:
 						button = _world_view.watch.buttons.time_menu
 					items = CommandBar.time_items()
 					items.append_array(_pause_timer.menu_items(_mission_over()))
+					if _flight_pause.armed():
+						items.append(CdsMenus.item("Clear flight pause · " + _flight_pause.caption(), {"kind": "palette", "id": "clear_flight_pause"}))
 				"options_menu":
 					items = CdsMenus.options_items(_cds_state())
 			_cds_menus.open(items, button.get_global_rect().position + Vector2(0, button.size.y))
@@ -2224,6 +2244,8 @@ func _run_palette_action(id: String) -> void:
 				_pause_timer.open_timer()
 		"clear_pause_timer":
 			_pause_timer.clear_timer()
+		"clear_flight_pause":
+			_flight_pause.cancel()
 		"toggle_pause":
 			_toggle_pause()
 		"briefing":
@@ -3481,6 +3503,7 @@ func _on_engagement_rejected(shooter: Unit, spec: WeaponSpec, reason: String) ->
 
 func _on_mission_ended(result: String, summary: String) -> void:
 	_pause_timer.reset()
+	_flight_pause.reset()
 	_flush_round_reports(true)
 	if data_display != null:
 		data_display.close_details()
@@ -4285,6 +4308,7 @@ func _keep_contact_hooked() -> void:
 
 func _on_clock_tick(_dt: float) -> void:
 	_pause_timer.check_deadline()
+	_flight_pause.validate(simulation.player_faction)
 	_keep_contact_hooked()
 	_flush_round_reports()
 	_report_damage_control()

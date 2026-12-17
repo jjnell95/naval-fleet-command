@@ -947,6 +947,44 @@ func _air_watch_trial() -> void:
 		return
 	var transform := m.get_global_transform_with_canvas()
 	var original_view := m.chart_view()
+	await _click(transform * watch.title.get_center())
+	var operations := main._air_operations
+	var schedule := operations.schedule
+	var pause := main._flight_pause
+	checks["the schedule opens with four queued departures"] = _fits(schedule) and schedule.count() >= 4 and _fits(schedule.table)
+	if not _fits(schedule):
+		return
+	await _shot("flight-schedule")
+	var choice := schedule.selected().aircraft
+	checks["the first departure has focus"] = schedule.table.has_focus() and _fits(schedule._pause) and not schedule._pause.disabled
+	await _key_in(main.get_viewport(), KEY_END)
+	checks["End reaches the last slot"] = schedule.table.get_selected() == schedule.table.get_root().get_child(-1)
+	await _key_in(main.get_viewport(), KEY_HOME)
+	checks["Home returns to the first slot"] = schedule.selected().aircraft == choice
+	await _key_in(main.get_viewport(), KEY_DOWN)
+	checks["down picks the next deck slot"] = schedule.selected().aircraft != choice
+	choice = schedule.selected().aircraft
+	await _click_control(schedule._pause)
+	checks["arm that flight by mouse"] = pause.aircraft == choice and pause.event == FlightPause.DEPARTURE and not schedule._clear.disabled
+	facts["departure_delay"] = choice.state_timer_s
+	await _shot("scheduled-pause")
+	await _click_control(schedule._find)
+	var before := schedule._find.get_global_rect()
+	checks["search field has keyboard focus"] = schedule._find.has_focus()
+	await _type_in(schedule._find, "Seahawk")
+	facts["search"] = [schedule._find.text, schedule._found.size(), schedule.selected().aircraft.callsign if schedule.selected() != null else ""]
+	checks["one flight left and the other pause remains"] = schedule._found.size() == 1 and schedule.selected().aircraft == helicopter and pause.aircraft == choice
+	checks["search field stays put"] = before == schedule._find.get_global_rect()
+	await _key_in(main.get_viewport(), KEY_A, true)
+	await _key_in(main.get_viewport(), KEY_BACKSPACE)
+	checks["clearing search restores all departures"] = schedule._found.size() == schedule.count()
+	await _click_control(operations._switch_schedule)
+	checks["back to the same plan"] = not schedule.visible and operations._base == america and _fits(operations._launch)
+	await _click_control(operations._switch_schedule)
+	checks["back to the same departure"] = _fits(schedule) and schedule.selected().aircraft == choice and pause.aircraft == choice
+	await _key_in(main.get_viewport(), KEY_ESCAPE)
+	checks["pause remains set when the dialog closes"] = not operations.visible and pause.aircraft == choice and m.selected == selection
+	await _shot("flight-watch-set")
 	await _click(transform * target, MOUSE_BUTTON_RIGHT)
 	checks["right-click centres the air station and keeps the ships"] = m.selected == selection and m.center_nm.is_equal_approx(field.position) and america.waypoints == original
 	m.revisit_chart_view()
@@ -964,6 +1002,7 @@ func _air_watch_trial() -> void:
 	m.select_units([america])
 	m.revisit_chart_view()
 	SimClock.advance(ceilf(helicopter.state_timer_s) + 2.0)
+	checks["the watched aircraft has departed"] = choice.in_flight() and not pause.armed()
 	checks["recall the airborne helicopter"] = helicopter.airborne() and manager.issue_order(helicopter, Order.return_to_base())
 	await _shot("flight-inbound")
 	var on_final := false
@@ -978,6 +1017,11 @@ func _air_watch_trial() -> void:
 	checks["the servicing aircraft selects USS America"] = watch.rows.any(func(row: Dictionary) -> bool: return row.code == "SERVICE" and row.units == [america])
 	await _click(transform * watch.title.get_center())
 	checks["the title opens F3"] = main._air_operations.visible
+	checks["F3 shows the servicing helicopter"] = _fits(schedule) and schedule.selected().aircraft == helicopter
+	await _click_control(schedule._pause)
+	checks["set a readiness pause"] = pause.aircraft == helicopter and pause.event == FlightPause.READY and not schedule._clear.disabled
+	await _click_control(schedule._clear)
+	checks["cancel the pause"] = not pause.armed() and schedule._clear.disabled and not schedule._pause.disabled
 	await _key_in(main.get_viewport(), KEY_ESCAPE)
 	checks["return to the same paused chart"] = not main._air_operations.visible and m.selected == [america] and SimClock.paused
 
