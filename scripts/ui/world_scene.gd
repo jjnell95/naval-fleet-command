@@ -88,6 +88,9 @@ var _weather_key: Array = []
 var sim_now := 0.0
 ## Simulation seconds since the last tick, for drawing moving things where they are between ticks.
 var lead_s := 0.0
+## Whole clock ticks since the last aviation cycle. Use only for shapes
+## driven by that cycle. Ordinary navigation already steps each tick.
+var flight_cycle_s := 0.0
 var paused := false
 ## The simulation's time compression, for the pace of smoke and fire.
 var time_rate := 1.0
@@ -568,7 +571,7 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 		if not wanted.has(key):
 			_flagged.erase(key)
 	var apron_light := 1.0 - smoothstep(0.18, LAMPS_BELOW_DAYLIGHT, daylight)
-	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit, landings, apron_light)
+	_flight_deck.update(_records, focus_key, prop_phase, flight_cycle_s + lead_s, _lamps_lit, landings, apron_light)
 	effects.tick(delta)
 	_warm = true
 	_settling = false
@@ -691,9 +694,16 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	var scale := WorldPresentation.model_scale(length, bounds.size.x if domain == "air" else WorldPresentation.MODEL_UNITS)
 	var height_units := bounds.size.y
 	rec["height_m"] = height_units * scale
+	var unit: Unit = e.get("unit")
 	var pos := _render_position(e)
+	var height: float = e.height_m
+	var recovering: bool = domain == "air" and e.kind == "own" and unit != null and unit.flight_state == Unit.FlightState.RECOVERING
+	if recovering:
+		var sample := AircraftPose.approach(unit, _records, flight_cycle_s + lead_s)
+		pos = Vector2(sample.x, sample.y)
+		height = sample.z
 	rec["nm"] = pos
-	var base := WorldPresentation.to_world(pos, origin_nm, float(e["height_m"]))
+	var base := WorldPresentation.to_world(pos, origin_nm, height)
 	var heading: float = e["heading_deg"] if e["has_heading"] else 0.0
 	var yaw := WorldPresentation.heading_to_yaw(heading)
 	var pitch := 0.0
@@ -701,7 +711,6 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	var lift := 0.0
 	var landing_clearance := -INF
 	var field_lift := 0.0
-	var unit: Unit = e.get("unit")
 	root.visible = true
 	root.scale = Vector3.ONE * scale
 	match domain:
@@ -724,16 +733,19 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 			var pose: AircraftPose = rec.get("pose")
 			if flying:
 				if e["kind"] == "own":
-					var profile := Field.climb_profile(unit, _records, base.y)
+					var profile := Field.climb_profile(unit, _records, base.y, flight_cycle_s)
 					base.y = profile.x
 					field_lift = profile.y
 				if pose == null:
 					pose = AircraftPose.new()
 					rec["pose"] = pose
-				pose.sample(unit, heading, base.y, sim_now, lead_s, paused, e["kind"] == "own")
+				if recovering:
+					pose.sample(unit, heading, base.y, sim_now + lead_s, 0.0, paused, true)
+				else:
+					pose.sample(unit, heading, base.y, sim_now, lead_s, paused, e["kind"] == "own")
+					base.y = maxf(0.0, base.y + pose.climb * lead_s)
 				roll = pose.bank
 				pitch = pose.pitch
-				base.y = maxf(0.0, base.y + pose.climb * lead_s)
 			else:
 				rec.erase("pose")
 			AircraftPose.animate(root, prop_phase, pose.gear if flying else 0.0, flying,
@@ -764,7 +776,7 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	root.rotation = Vector3(roll, yaw, pitch)
 	rec.erase("pickup")
 	if is_finite(landing_clearance):
-		AircraftPose.settle(unit, _records, root, landing_clearance, landings, lead_s)
+		AircraftPose.settle(unit, _records, root, landing_clearance, landings, flight_cycle_s + lead_s, pos)
 		if unit.rescue_ship != null:
 			var service := Rescue.align(unit, root, _records, landings)
 			if not service.is_empty():
@@ -804,8 +816,10 @@ func _rotor_blur(model_id: String) -> ShaderMaterial:
 	match model_id:
 		"deu_uas_skeldar":
 			count = 2
-		"rn_helo_merlin_hm2", "rn_aew_crowsnest", "cw90_hh3f":
+		"rn_helo_merlin_hm2", "rn_aew_crowsnest", "cw90_hh3f", "cw90_sh3h", "pla_helo_z20f":
 			count = 5
+		"pla_aew_z18j", "pla_helo_z18f":
+			count = 6
 		"usn_mh53e", "usmc_ch53k":
 			count = 7
 	if not _rotor_profiles.has(count):
@@ -1773,11 +1787,13 @@ func follow_frame(key: String, flight: Unit, subject: Dictionary) -> Dictionary:
 	if entry.get("kind") != "own":
 		return subject
 	if flight.in_flight() and entry.get("unit") == flight and subject.has("airframe"):
-		# The last metres of a landing use the displayed attitude of the
-		# moving deck. Turn with that model as it lines up over the pad.
 		if subject.has("own_deck"):
-			var nose: Vector3 = subject.attitude.x
-			subject["heading"] = rad_to_deg(atan2(nose.x, -nose.z))
+			var base := AircraftPose.nearby_base(flight)
+			# Keep the orbit steady as a hover turns in place over a pad.
+			if not flight.spec.can_hover:
+				var nose: Vector3 = subject.attitude.x
+				subject["heading"] = rad_to_deg(atan2(nose.x, -nose.z))
+			_flight_sightline(subject, _records["u:%d" % base.id])
 		subject["follow_flight"] = true
 		return subject
 	if flight.flight_state != Unit.FlightState.LAUNCHING or not _flight_deck.visible or not _flight_deck.parked.has(flight):
@@ -1797,7 +1813,31 @@ func follow_frame(key: String, flight: Unit, subject: Dictionary) -> Dictionary:
 	}
 	if entry.get("domain") == "surface":
 		frame["own_deck"] = {"position": (rec.root as Node3D).position, "length": float(entry.length_m), "height": float(rec.height_m)}
+		_flight_sightline(frame, rec)
 	return frame
+
+
+## Raise a Follow Flight eye only on the obstructed side of a visible
+## friendly ship. The required slope falls as the flight climbs or moves
+## away. A continuous slope avoids camera jumps as a mast passes the lens.
+static func _flight_sightline(frame: Dictionary, deck: Dictionary) -> void:
+	var hull: Node3D = deck.root
+	var length := float(deck.entry.length_m)
+	var toward: Vector3 = hull.position - frame.position
+	var span := Vector3(toward.x, 0, toward.z)
+	var near := 1.0 - smoothstep(length * 0.48, length * 0.95, span.length())
+	var top: Vector3 = hull.transform * Vector3(0.0, deck.bounds.end.y, 0.0)
+	var rise := maxf(0.0, top.y - float(frame.position.y))
+	if near == 0.0 or rise == 0.0:
+		return
+	if LightPoints.FLIGHT_DECKS.has(deck.model_id):
+		# A flat-top's island is to starboard of its operating lane.
+		var side := hull.basis.z.normalized()
+		var gap := maxf(8.0, length * 0.045 + toward.dot(side))
+		frame["deck_slope"] = side * (near * rise / gap)
+	elif LightPoints.HELIPADS.has(deck.model_id):
+		# For the end pad on an escort it is the inboard arc instead.
+		frame["deck_slope"] = span.normalized() * (near * rise / maxf(8.0, span.length() * 0.5))
 
 
 ## Pick from the drawn models, including unlabelled hulls that can obscure a held contact.

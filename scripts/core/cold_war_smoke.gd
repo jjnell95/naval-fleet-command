@@ -15,7 +15,7 @@ static func run(main: Main) -> void:
 	menu._set_era("exercises")
 	var exercise_ids := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	exercise_ids.sort()
-	checks["both command drills and the two training exercises remain available"] = exercise_ids == ["carrier_qualification", "northern_passage", "training_asw", "training_missile_defence"]
+	checks["the command drills and three training exercises remain available"] = exercise_ids == ["carrier_qualification", "northern_passage", "training_asw", "training_beacon", "training_missile_defence"]
 	menu._set_era("battles")
 	checks["the Battles shelf offers a new battle and lists only saved battles"] = menu._new_battle.visible and menu._entries.all(ScenarioMenu.is_saved_battle)
 	menu._set_era("atlantic")
@@ -27,10 +27,10 @@ static func run(main: Main) -> void:
 	checks["modern operations and exercises remain available"] = modern_ids == [
 		"aegis_bastion", "arctic_01_ice_edge", "arctic_02_soundings", "carrier_qualification", "gulf_01_hormuz", "lifeline_01_marianas",
 		"lifeline_02_crossdeck", "lifeline_03_squall", "med_01_tartus", "northern_passage", "pacific_02_taiwan_strait",
-		"training_asw", "training_missile_defence",
+		"training_asw", "training_beacon", "training_missile_defence",
 	] and menu._entries.all(func(e: Dictionary) -> bool: return int(e["year"]) != 1990)
 	menu._set_era("all")
-	checks["all operations includes both eras"] = menu._entries.size() >= 16
+	checks["all operations includes both eras"] = menu._entries.size() >= 17
 	menu._set_era("cold_war")
 	menu._play.pressed.emit()
 	await main.get_tree().process_frame

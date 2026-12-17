@@ -474,17 +474,18 @@ static func event_problem(sc: Dictionary) -> String:
 ## an event may retask a base's strike element or make its drones a task. A wing entry without a
 ## callsign or squadron is named after its host only when loaded, so it cannot be named here.
 static func _wing_callsigns(host: Dictionary, factions: Dictionary) -> void:
-	for entry in host.get("air_wing", []):
+	if not host.has("air_wing"):
+		return
+	var spec := DataDB.platform(str(host.get("platform", "")))
+	if spec == null:
+		return
+	var places := spec.aircraft_capacity
+	for entry in host.air_wing:
 		if typeof(entry) != TYPE_DICTIONARY:
 			continue
-		var base := str(entry.get("callsign", ""))
-		if base == "":
-			base = str(entry.get("squadron", ""))
-		if base == "":
-			continue
-		var first := int(entry.get("first_modex", 1))
-		for i in maxi(int(entry.get("count", 1)), 0):
-			factions["%s %d" % [base, first + i]] = str(host.get("faction", "BLUE"))
+		for callsign in ScenarioLoader.flight_names(entry, places):
+			factions[callsign] = str(host.get("faction", "BLUE"))
+		places -= clampi(int(entry.get("count", 1)), 0, places)
 
 
 static func _shape_problem(e: Dictionary, factions: Dictionary, sides: Dictionary, event_ids: Dictionary, objective_ids: Dictionary, player: String) -> String:

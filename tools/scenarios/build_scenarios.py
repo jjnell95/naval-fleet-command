@@ -326,7 +326,8 @@ def carrier_qualification():
            ["Open Air Operations (F3). On the Launch tab, choose Charles de Gaulle, select a Rafale M, set the quantity to 1 and press Launch.",
             "Choose Bodo training airfield and launch one F-16C the same way. Close Air Operations and resume time if paused.",
             "Once both are airborne, reopen F3. In Airborne & Recovery, select each aircraft, choose its original base under Land At and press Return & Land. Close the window and let time run until both land."],
-           setting_note="A fictional training exercise off Bodø, Norway. The chart places the exercise airfield inland.")
+           setting_note=("A fictional training exercise off Bodø, Norway. The chart places the exercise airfield inland. "
+                         "The two legacy Harriers are guest aircraft in this exercise."))
     s.unit("fra_cvn_charles_de_gaulle", "Charles de Gaulle (R 91)", "BLUE", s.xy(67.30, 12.20), 0, 0,
            air_wing=[{"platform": "fra_fighter_rafale_m", "count": 4, "callsign": "Marine", "first_modex": 11},
                      {"platform": "fra_aew_e2c", "count": 1, "callsign": "Hawkeye", "first_modex": 21},
@@ -334,7 +335,8 @@ def carrier_qualification():
                      {"platform": "fra_helo_panther", "count": 1, "callsign": "Panther", "first_modex": 41}])
     s.unit("usn_lha_america", "USS America (LHA 6)", "BLUE", s.xy(67.20, 12.05), 0, 0,
            air_wing=[{"platform": "rn_fighter_f35b", "count": 3, "callsign": "Lightning", "first_modex": 51},
-                     {"platform": "usn_helo_mh60r", "count": 2, "callsign": "Seahawk", "first_modex": 61}])
+                     {"platform": "usn_helo_mh60r", "count": 2, "callsign": "Seahawk", "first_modex": 61},
+                     {"platform": "usmc_fighter_av8b", "count": 2, "callsign": "Harrier", "first_modex": 101}])
     s.unit("ita_ddg_horizon", "Andrea Doria (D 553)", "BLUE", s.xy(67.35, 12.0), 0, 0)
     # The generalized coastline excludes the real airport's coastal apron. This fictional
     # exercise uses an explicitly schematic marker two miles inland, not a runway survey.
@@ -349,12 +351,78 @@ def carrier_qualification():
                   {"id": "field_recovery", "type": "aircraft_recovered", "faction": "BLUE", "facility": "airfield", "count": 1,
                    "text": "Launch and land one aircraft at a friendly airfield"}],
                  [protected(["Charles de Gaulle (R 91)", "USS America (LHA 6)"])])
-    s.forces("Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. You can launch aircraft from both flight decks and the airfield.")
+    s.forces("Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. "
+             "For a vertical landing, launch a Harrier from USS America and return it to the ship.")
+    return s
+
+
+def broken_signal():
+    """The flight gets one bearing, then one of two fixes. Only the fix it actually visits can
+    bring the ship onto the net. The first two legs cannot end the exercise on their own.
+    """
+    guam, america = "Andersen Air Force Base", "USS America (LHA 6)"
+    setting = ("A fictional search and rescue exercise east of Guam. The air detachments, radio reports "
+               "and rescue times are exercise assumptions.")
+    s = Scenario("training_beacon", "BROKEN SIGNAL", 14.3, 145.3, 100, 14,
+                 description=("A broken distress call reaches Guam at first light. A survey team needs "
+                              "help. Your search crew has one position and no reply."),
+                 start="2027-05-08T20:05:00", sea_state=3, wind_kn=13, visibility_nm=12)
+    # Fit both launch sites and every possible fix. The normal view frames ships at sea.
+    s.d["map"].update(focus_center_nm=[-6, -24], focus_extent_nm=68)
+    s.meta("Mariana Islands", "Introductory", 12, "Rescue coordinator",
+           "Launching and redirecting a search aircraft, choosing a rescue base and recovering both flights",
+           "Find the missing ship and bring everyone home within 75 minutes.",
+           ["Select Andersen on Guam. Open F3 and launch the HC-130J (King 71). Close Air Operations and start the clock.",
+            "As King 71 clears the runway, select it on the chart. Right-click inside First Report. Watch for new orders.",
+            "Follow the new fix. When the ship calls in, use Rescue in F3 and return King 71 to Andersen."],
+           setting_note=setting)
+    s.site("shore_air_station", guam, "BLUE", 13.584, 144.930,
+           air_wing=[dict(platform="usaf_hc130j", callsign="King", first_modex=71, count=1),
+                     dict(platform="usaf_hh60w", callsign="Jolly", first_modex=22, count=1)])
+    s.afloat("usn_lha_america", america, "BLUE", 14.25, 145.455, heading=325,
+             air_wing=[dict(platform="usn_mh53e", callsign="Dragon", first_modex=53, count=1)])
+    s.forces("Andersen has an HC-130J Combat King II and an HH-60W Jolly Green II. USS America has an MH-53E Sea Dragon.")
+    s.d.update(victory_mode="all", pace_par_s=45 * 60, force_note=setting,
+               operation_plan=[dict(title="01 / Trace the call", task="Send King 71 to First Report. A second signal should narrow the search."),
+                               dict(title="02 / Follow the fix", task="Open the change of orders and redirect King 71 into the new circle."),
+                               dict(title="03 / Bring them home", task="Compare the two rescue bases in F3. The pickup counts at landing. Recover King 71 too.")])
+
+    def search(key, label, point):
+        return dict(id=key, type="reach_area", callsigns=["King 71"], center_nm=point, radius_nm=3,
+                    phase_only=True, chart_label=label, text=f"Fly King 71 to {label}")
+
+    s.objectives("Fly King 71 to First Report and listen for the next bearing.",
+                 [search("datum", "First Report", [-6, -28])],
+                 [dict(id="deadline", type="time_elapsed", seconds=75 * 60,
+                       text="The 75-minute window closed before the rescue and recovery were complete."),
+                  dict(id="king_lost", type="unit_lost", callsigns=["King 71"], text="King 71 was lost.")])
+    fixes, arrivals = [], []
+    for bearing, lat, lon, platform, ship in [
+            ("North", 14.08, 145.35, "us_agor_atlantis", "R/V Atlantis"),
+            ("South", 13.55, 145.35, "usns_epf_spearhead", "USNS Brunswick")]:
+        if g.is_land(lat, lon):
+            raise ValueError("The ship must be afloat at each possible fix.")
+        key, label, at = "fix_" + bearing.lower(), bearing + " Fix", s.xy(lat, lon)
+        fixes.append(dict(id=key, objectives=dict(add=[search(key, label, at)],
+                                                briefing=f"Redirect King 71 to {label}. Listen for the ship's call."),
+                          message=f"King 71, Guam. We have a second bearing. Turn toward {label} and check the new circle."))
+        arrivals.append(dict(id="contact_" + bearing.lower(), after=[key],
+                             reinforcements=[dict(platform=platform, callsign=ship, faction="BLUE",
+                                                  position_nm=at, heading_deg=110, speed_kn=0, awaiting_rescue=4, air_wing=[])],
+                             objectives=dict(briefing="Bring four people to safety and land King 71 at Andersen.",
+                                             add=[dict(id="rescue", type="people_rescued", callsigns=[ship], count=4,
+                                                       text=f"Fly four people from {ship} to safety"),
+                                                  dict(id="home", type="aircraft_recovered", callsigns=["King 71"], after=[key],
+                                                       facility="airfield", count=1, text="Land King 71 at Andersen")]),
+                             message=(f"King 71 has {ship} in sight. Four need a lift. Send a helicopter in F3 Rescue "
+                                      "from America or Andersen. Return King 71 to base.")))
+    s.d["events"] = [dict(id="bearing", after=["datum"], variants=fixes), *arrivals,
+                     dict(id="five_left", at_s=70 * 60, message="Rescue control. Five minutes left to get both flights home.")]
     return s
 
 
 if __name__ == "__main__":
     # M35 kept one 2027 North Atlantic operation and the carrier-aviation exercise; the cut
     # missions remain in git history.
-    for build in (bmd_picket, carrier_qualification):
+    for build in (bmd_picket, carrier_qualification, broken_signal):
         build().write()

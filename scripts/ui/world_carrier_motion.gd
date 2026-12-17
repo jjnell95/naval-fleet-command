@@ -9,16 +9,25 @@ const ROTATE_RAD := 0.10
 const LEAVE_S := 6.0
 const RANGE_NM := 0.8
 const CLEAR_M := 0.01
+const ROLL_VECTOR := PI * 0.25
+const DESCENT_S := 7.0
 
 
-static func settle(a: Unit, host: Unit, record: Dictionary, plane: Node3D, clearance: float, lead: float) -> void:
-	var gap := host.position.distance_to(a.position)
+## Each pair of Harrier ports has a common port-to-starboard axle.
+## A positive turn about +Z takes the aft-facing exits toward the deck.
+static func vector_ports(plane: Node3D, angle: float) -> void:
+	for pivot: Node3D in plane.get_meta("vector_ports", []):
+		pivot.rotation.z = angle
+
+
+static func settle(a: Unit, host: Unit, record: Dictionary, plane: Node3D, clearance: float,
+		lead: float, gap: float, pad := Vector2.INF) -> void:
 	if gap > RANGE_NM or a.faction != host.faction or host.spec.id != record.model_id:
 		return
 	var inbound := a.flight_state == Unit.FlightState.RECOVERING
-	var elapsed := maxf(0.0, a.spec.endurance_s - a.fuel_s) + lead
+	var elapsed := maxf(0.0, a.spec.endurance_s - a.fuel_s) + lead * a.spec.fuel_burn_rate(a.speed_kn)
 	if inbound:
-		if a.recovery_base != null and a.recovery_base != host:
+		if (a.recovery_base != null and a.recovery_base != host) or AviationManager.deck_closure(host) != "":
 			return
 	elif a.flight_state != Unit.FlightState.AIRBORNE or a.home != host or elapsed >= LEAVE_S or a.tanking_on != null:
 		return
@@ -38,7 +47,26 @@ static func settle(a: Unit, host: Unit, record: Dictionary, plane: Node3D, clear
 	var track := 0.0
 	var lift := 0.0
 	var pitch := 0.0
-	if inbound:
+	if inbound and pad.is_finite():
+		# A short-takeoff jet brakes to a hover before descending. Track
+		# the same clear spot through roll and pitch. An overdue aircraft
+		# still has to cover any gap left outside the landing tolerance.
+		var left := maxf(0.0, a.state_timer_s - lead)
+		var closing := maxf(0.0, left - DESCENT_S)
+		# Bound the extra run on long cycles. Brake off the port side,
+		# slide in clear of parked aircraft, then come straight down.
+		var travel := 240.0 * atan(14.0 * (sqrt(closing * closing + 1.0) - 1.0) / 240.0)
+		var remaining := maxf(0.0, gap - AviationManager.LANDING_TOLERANCE_NM) * 1852.0
+		travel = maxf(remaining, travel)
+		var abeam := 42.0 * tanh(travel / 42.0)
+		x = pad.x * metre - (travel - abeam)
+		z = pad.y * metre - abeam
+		var above := maxf(0.0, plane.position.y - AviationManager.FINAL_APPROACH_ALTITUDE_M)
+		var height := 15.0 * smoothstep(0.0, DESCENT_S, left) + 0.08 * travel
+		lift = maxf(above, height)
+		var vertical := 1.0 - smoothstep(0.0, 200.0, travel)
+		vector_ports(plane, PI * 0.5 * vertical * blend)
+	elif inbound:
 		var left := maxf(0.0, a.state_timer_s - lead)
 		# The turn toward home can finish on either side of the deck.
 		# Keep advancing while the timer runs and ease to rest in the
@@ -74,6 +102,8 @@ static func settle(a: Unit, host: Unit, record: Dictionary, plane: Node3D, clear
 		x = maxf(0.0, drift.dot(level.x))
 		lift = ROTATE_M * metre + maxf(0.0, plane.position.y - AviationManager.DEPARTURE_ALTITUDE_M)
 		pitch = ROTATE_RAD
+		if pad.is_finite():
+			vector_ports(plane, ROLL_VECTOR * (1.0 - smoothstep(.25, 4.0, elapsed)) * blend)
 	var target := origin + level * Vector3(x, clearance + CLEAR_M * metre + lift, z)
 	var attitude := level * Basis(Vector3.UP, track) * Basis(Vector3.BACK, pitch)
 	plane.position = plane.position.lerp(target, blend)

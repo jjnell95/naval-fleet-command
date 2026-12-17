@@ -582,6 +582,8 @@ func _process(delta: float) -> void:
 		_chart_generation = Terrain.generation
 		_scene.set_chart(_charted_rect())
 	_scene.lead_s = 0.0 if SimClock.paused else clampf(SimClock._accum, 0.0, SimClock.TICK_DT)
+	var aviation := simulation.aviation_manager
+	_scene.flight_cycle_s = aviation._accum if aviation != null else 0.0
 	var env := Detection.environment
 	_scene.set_weather(Detection.sea_state, WorldPresentation.visibility_nm(env), env)
 	var reference := map.reference_unit()

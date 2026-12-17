@@ -38,27 +38,24 @@ func add_mark(at: Vector2) -> String:
 
 
 func add_circle(at: Vector2, radius_nm: float) -> String:
-	if not radius_nm > 0.0:
-		return ""
 	return _add({"kind": CIRCLE, "at": at, "radius_nm": radius_nm})
 
 
 func start_corridor(at: Vector2) -> void:
-	corridor_from = at
+	corridor_from = at if at.is_finite() else Vector2.INF
 
 
 ## Lays the corridor begun with `start_corridor` to `to`. Returns its label, or "" when none was
 ## begun or both ends are one point.
 func end_corridor(to: Vector2, width_nm: float) -> String:
-	if not corridor_from.is_finite() or corridor_from.distance_to(to) < 0.01 or not width_nm > 0.0:
-		return ""
 	var label := _add({"kind": CORRIDOR, "at": corridor_from, "to": to, "width_nm": width_nm})
-	corridor_from = Vector2.INF
+	if not label.is_empty():
+		corridor_from = Vector2.INF
 	return label
 
 
 func _add(aid: Dictionary) -> String:
-	if items.size() >= LIMIT or not (aid.at as Vector2).is_finite():
+	if items.size() >= LIMIT or not _valid_geometry(aid):
 		return ""
 	var kind: String = aid.kind
 	_counters[kind] = int(_counters[kind]) + 1
@@ -111,27 +108,59 @@ func to_dict() -> Dictionary:
 	return {"items": items.duplicate(true), "corridor_from": corridor_from, "counters": _counters.duplicate()}
 
 
-## Puts saved aids back; anything malformed (or an older save with none) leaves the chart clear.
+static func _positive(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(value) and value > 0.0
+
+
+## Both new and restored aids have to be drawable and usable for picking.
+static func _valid_geometry(aid: Dictionary) -> bool:
+	var at: Variant = aid.get("at")
+	if not at is Vector2 or not at.is_finite():
+		return false
+	match aid.get("kind"):
+		MARK:
+			return true
+		CIRCLE:
+			return _positive(aid.get("radius_nm"))
+		CORRIDOR:
+			var to: Variant = aid.get("to")
+			return to is Vector2 and to.is_finite() and at.distance_to(to) >= 0.01 and _positive(aid.get("width_nm"))
+	return false
+
+
+## Keep usable records even if one optional plotting aid was damaged.
 func restore(d: Variant) -> void:
 	clear()
-	if typeof(d) != TYPE_DICTIONARY:
+	if not d is Dictionary:
 		return
-	for aid: Variant in d.get("items", []):
-		if typeof(aid) != TYPE_DICTIONARY or not PREFIX.has(str(aid.get("kind", ""))) or not aid.get("at") is Vector2:
+	var from: Variant = d.get("corridor_from")
+	if from is Vector2 and from.is_finite():
+		corridor_from = from
+	var counters: Variant = d.get("counters")
+	if counters is Dictionary:
+		for kind: String in _counters:
+			var count: Variant = counters.get(kind)
+			if count is int and count >= 0:
+				_counters[kind] = count
+	var saved: Variant = d.get("items")
+	if not saved is Array:
+		return
+	var labels := {}
+	for aid: Variant in saved:
+		if items.size() >= LIMIT:
+			break
+		if not aid is Dictionary or not _valid_geometry(aid):
 			continue
-		if aid.kind == CORRIDOR and not aid.get("to") is Vector2:
+		var label: Variant = aid.get("label")
+		if not label is String or not label.begins_with(PREFIX[aid.kind]) or labels.has(label):
 			continue
-		items.append((aid as Dictionary).duplicate(true))
-	var from: Variant = d.get("corridor_from", Vector2.INF)
-	corridor_from = from if from is Vector2 else Vector2.INF
-	var counters: Variant = d.get("counters", {})
-	for kind: String in _counters:
-		if typeof(counters) == TYPE_DICTIONARY:
-			_counters[kind] = int(counters.get(kind, 0))
-	# A counter never runs behind a label already on the chart, so no two aids share one.
-	for aid: Dictionary in items:
-		var n := str(aid.get("label", "")).substr(1).to_int()
-		_counters[aid.kind] = maxi(int(_counters[aid.kind]), n)
+		var number: String = label.substr(1)
+		if not number.is_valid_int() or number.to_int() <= 0:
+			continue
+		labels[label] = true
+		items.append(aid.duplicate(true))
+		# A new label cannot repeat one already on the chart.
+		_counters[aid.kind] = maxi(int(_counters[aid.kind]), number.to_int())
 
 
 ## The chart menu's "Chart marks" entries. `state` carries "mark_at" (the world point the menu was

@@ -66,6 +66,22 @@ func test_class_lengths_set_both_scale_bars_at_different_sizes_and_angles() -> v
 	lib.free()
 
 
+func test_kamov_variants_use_their_spread_rotors_for_a_consistent_scale() -> void:
+	var lib := _library()
+	_pair(lib, "cw90_ka27", "rfn_helo_ka27")
+	var board := lib._board
+	board.reference.size = Vector2(460, 248)
+	board.stage.size = Vector2(460, 248)
+	for view in ["plan", "profile", "front"]:
+		board.stage.set_view(view)
+		assert_near(_mpp(board.stage, 15.8), _mpp(board.reference, 15.8), .0001, view)
+		assert_near(board.stage._model_bounds.size.x / board.stage._camera.size,
+				board.reference._model_bounds.size.x / board.reference._camera.size, .001, view)
+	lib.inspect("rfn_aew_ka31")
+	assert_near(_mpp(board.stage, 15.9), _mpp(board.reference, 15.8), .0001)
+	lib.free()
+
+
 func test_plate_layout_matches_the_preset_and_stays_put_during_a_turn() -> void:
 	var lib := _library()
 	_pair(lib, "usn_uav_mq25", "usn_uav_mq4c")
