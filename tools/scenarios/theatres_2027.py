@@ -553,6 +553,7 @@ def catalogue():
              ["an_apg_81", "an_asq_239"], {"aim120_family": 4, "aim9x_air": 2}, 1000,
              cruise_speed_kn=500.0, cruise_altitude_m=10000.0, max_altitude_m=15000.0, endurance_s=7800.0, health=30.0,
              signature_factor=0.22, length_m=15.7, launch_requirement="stovl", can_refuel=True,
+             recognition_note="A red roundel marks the short wings. A broad panel behind the cockpit opens over the lift fan for a vertical landing.",
              role="STOVL fleet air defence from the Izumo deck",
              service_note=("Japanese STOVL counter-air fit. JSM procurement specifies F-35A; an F-35B strike integration "
                            "is not assumed. External Sidewinders are included in this scenario fit."))

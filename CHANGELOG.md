@@ -2,6 +2,28 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Show the final landing cycle over a deck or runway, December 2026
+
+- Once a returning aircraft is over its landing spot, the chart, task group, 3D view and Air Operations show the deck or runway cycle. Hide the speed vector until the aircraft moves clear. The displays now round fuel and cycle times consistently.
+
+## Speed up damage control when several ships are hit, December 2026
+
+- In large battles, check nearby ships for help when several crews are fighting fires or flooding. A ship lost earlier in the same tick still cannot help.
+
+## Keep quiet defence cycles light, December 2026
+
+- Keep clearance timers and radar shutdown running on a quiet watch. Prepare an interception only for a side with an inbound threat report.
+
+## Check the saved simulation before replacing an engagement, December 2026
+
+- Refuse damaged clocks, broken flight lists and mismatched equipment or weapon records before loading. A rejected save leaves the current watch at the same time.
+- Restore only the fields an engagement can save. Keep the scene's own connections, counters and caches intact when loading older files with extra keys.
+
+## Fly the Marine Corps F-35B from USS America, December 2026
+
+- America now embarks Marine Corps F-35Bs, including in Carrier Qualification. The British aircraft remains available for custom missions and saved engagements.
+- Follow a short takeoff or vertical landing to see the lift fan, door and turning exhaust. Distinguish the three F-35B operators in Reference and compare the F-35A with the wider carrier wing of the F-35C.
+
 ## Keep group orders in step with the pointer, December 2026
 
 - The command strip updates by the next frame when moving from open water onto a ship or back. Changing the selection also updates the available controls.

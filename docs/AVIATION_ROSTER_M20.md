@@ -27,7 +27,7 @@ The new decks deliberately support different aircraft. Charles de Gaulle can lau
 | `fra_helo_panther` | Light surface-search helicopter with ORB-32 radar | Helicopter-capable deck / runway |
 | `fra_aew_e2c` | French E-2C with APS-145 early-warning radar | CATOBAR / runway |
 
-Deck concurrency, turnaround times, capacities used for gameplay, weapon quantities and mixed detachments are tuning values. The `rn_` prefix of the existing F-35B resource does not make America's fictional air detachment British. The shared AV-8B+, NH90 and MH-60 resources similarly avoid duplicating airframes for every operator. The service notes make this explicit. A default wing never exceeds its host's capacity, and every airframe in it passes the host's compatibility check.
+Deck concurrency, turnaround times, capacities used for gameplay, weapon quantities and mixed detachments are tuning values. In M20 the default detachment aboard America shared a British F-35B entry. New missions use `usmc_fighter_f35b` and older missions retain their original entry. The shared AV-8B+, NH90 and MH-60 resources similarly avoid duplicating airframes for every operator. The service notes make this explicit. A default wing never exceeds its host's capacity, and every airframe in it passes the host's compatibility check.
 
 ## New weapon choices
 

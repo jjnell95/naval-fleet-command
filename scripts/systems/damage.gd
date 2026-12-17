@@ -63,11 +63,21 @@ static var rng := RandomNumberGenerator.new()
 ## `fire_out`, `flooding_controlled`, `lost` (sunk by fire or flooding).
 static func tick(units: Array, dt: float) -> Array:
 	var events: Array = []
+	var casualties := 0
+	var cells := {}
 	for u: Unit in units:
 		if not repairing(u):
 			continue
 		if u.fire > 0.0 or u.flooding > 0.0:
-			_fight_casualties(u, units, dt, events)
+			# A scan costs less than an index for a small roster
+			# or an isolated casualty. Keep the index only for this tick.
+			var nearby := units
+			casualties += 1
+			if casualties >= 3 and units.size() >= 64:
+				if casualties == 3:
+					cells = _group_helpers(units)
+				nearby = _nearby(cells, u.position)
+			_fight_casualties(u, nearby, dt, events)
 			if not u.alive:
 				continue
 		if u.fire > 0.0 or u.flooding > 0.0:
@@ -153,6 +163,36 @@ static func _fight_casualties(u: Unit, units: Array, dt: float, events: Array) -
 		events.append({"unit": u, "event": "lost"})
 
 
+## Positions are fixed during damage control. A helper can still sink
+## earlier in the same tick, so damage_control rechecks it at use.
+## With cells two ranges wide, a one-range circle never extends past
+## a neighbouring cell, including just either side of a negative boundary.
+static func _cell(position: Vector2) -> Vector2i:
+	return Vector2i((position / (2.0 * ASSIST_RANGE_NM)).floor())
+
+
+static func _group_helpers(units: Array) -> Dictionary:
+	var cells := {}
+	for ship: Unit in units:
+		if ship.alive and ship.spec.domain == "surface":
+			var at := _cell(ship.position)
+			if not cells.has(at):
+				cells[at] = []
+			cells[at].append(ship)
+	return cells
+
+
+static func _nearby(cells: Dictionary, position: Vector2) -> Array:
+	var at := _cell(position)
+	var ships := []
+	for y in range(at.y - 1, at.y + 2):
+		for x in range(at.x - 1, at.x + 2):
+			var key := Vector2i(x, y)
+			if cells.has(key):
+				ships.append_array(cells[key])
+	return ships
+
+
 ## How hard this ship's crew can fight fire and flooding right now, before splitting the effort.
 static func damage_control(u: Unit, units: Array = []) -> float:
 	var crew := clampf(sqrt(maxf(u.spec.health, 1.0) / 100.0), 0.6, 1.4)
@@ -163,7 +203,9 @@ static func damage_control(u: Unit, units: Array = []) -> float:
 		if other == u or not other.alive or other.faction != u.faction or other.spec.domain != "surface":
 			continue
 		if other.position.distance_to(u.position) <= ASSIST_RANGE_NM:
-			assist = minf(assist + ASSIST_BONUS, ASSIST_BONUS * 2.0)
+			assist += ASSIST_BONUS
+			if assist >= ASSIST_BONUS * 2.0:
+				break
 	return crew * condition * organised * u.dc_fortune + assist
 
 

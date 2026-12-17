@@ -345,9 +345,12 @@ func _reference_from_chart() -> void:
 	for spec: PlatformSpec in library._specs:
 		variants.append(spec.id)
 	variants.sort()
-	checks["a shared class opens both operator variants without preselecting one"] = library.visible and variants == PackedStringArray(["jasdf_fighter_f35b", "rn_fighter_f35b"]) and library._list.get_selected_items().is_empty() and library._stage._id == "" and library._stage._model == null
-	if library._list.item_count == 2:
-		checks["the two operator choices have distinct row labels"] = library._list.get_item_text(0) != library._list.get_item_text(1)
+	checks["a shared class opens all three operators without preselecting one"] = library.visible and variants == PackedStringArray(["jasdf_fighter_f35b", "rn_fighter_f35b", "usmc_fighter_f35b"]) and library._list.get_selected_items().is_empty() and library._stage._id == "" and library._stage._model == null
+	if library._list.item_count == 3:
+		var labels := {}
+		for row_index in library._list.item_count:
+			labels[library._list.get_item_text(row_index)] = true
+		checks["the operator choices have distinct row labels"] = labels.size() == 3
 		await _shot("reference-ambiguous-class")
 		var choice := -1
 		for i in library._specs.size():

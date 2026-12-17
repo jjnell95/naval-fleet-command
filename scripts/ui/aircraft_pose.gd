@@ -68,6 +68,11 @@ static func prepare(root: Node3D) -> void:
 			["tilt_pods", "TiltPodPivot"], ["tilt_rotors", "TiltRotorPivot"], ["domes", "RotodomePivot"],
 			["vector_ports", "JetVectorPivot"]]:
 		root.set_meta(pair[0], root.find_children(pair[1] + "*", "Node3D", true, false))
+	for pivot: Node3D in root.get_meta("vector_ports"):
+		if pivot.name.begins_with("JetVectorPivotExhaust"):
+			root.set_meta("exhaust_pivot", pivot)
+			root.set_meta("lift_door", root.find_child("LiftDoorPivot*", true, false))
+			root.set_meta("lift_fan", root.find_child("LiftFanPivot*", true, false))
 
 
 ## The Osprey, Sea Knight and Kamovs each have two three-blade rotors.
@@ -129,6 +134,9 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool, 
 	# Reset pooled and shore-based jets before fitting a visible deck approach.
 	for port: Node3D in root.get_meta("vector_ports", []):
 		port.rotation.z = 0.0
+	if root.has_meta("lift_door"):
+		(root.get_meta("lift_door") as Node3D).rotation.z = 0.0
+		(root.get_meta("lift_fan") as Node3D).rotation.y = angle
 	for pivot: Node3D in root.get_meta("gear", []):
 		pivot.visible = flying and extension > 0.0
 		var direction := -1.0 if pivot.name.begins_with("LandingGearPivotNose") else 1.0

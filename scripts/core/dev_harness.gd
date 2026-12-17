@@ -673,6 +673,7 @@ func _visual_smoke() -> void:
 	var matched_ids: Array = library._specs.map(func(p: PlatformSpec) -> String: return p.id)
 	checks["search finds all three Lightning variants"] = matched_ids.has("usaf_fighter_f35a") \
 		and matched_ids.has("rn_fighter_f35b") and matched_ids.has("usn_fighter_f35c") \
+		and matched_ids.has("jasdf_fighter_f35b") and matched_ids.has("usmc_fighter_f35b") \
 		and library._specs.size() < DataDB.all_platforms().size()
 	library._filter("no-such-platform")
 	checks["empty results clear the model"] = library._specs.is_empty() and library._stage._model == null

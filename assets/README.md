@@ -81,7 +81,7 @@ The light-point bake also writes a set of extreme vertices for each aircraft, in
 | `models/<id>.glb` | Interactive inspection model; centred, longest dimension normalised to 10 units |
 | `models/manifest.json` | Model type and triangle count for each asset |
 
-The presentation set contains 204 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
+The presentation set contains 205 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
 
 The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck. America has a straight STOVL deck, Juan Carlos I has a ski jump and Mistral has helicopter landing spots. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
 
@@ -158,9 +158,15 @@ Run `python3 tools/art/check_airframes.py` after rebuilding. The checks cover th
 
 `tools/art/build_uncrewed.py` supplies eight airframes. Use `build_models.py`, import, render the four pictures per airframe and bake lights again after geometry changes. Check the nose or pusher propeller position in Plan and watch both helicopter rotors turn in the observer. A single rotor uses the number of blades recorded in `WorldScene._rotor_blur`. Multiple rotors carry individual sweeps on their hubs. The silhouette bake samples the moving parts about the same axes used in flight.
 
+## Lightning II
+
+`tools/art/build_lightning.py` generates all five aircraft from shared body sections. The F-35A has a small refuelling door. The F-35C gets a wider wing, fold seams and twin nose wheels. The Marine, British and Japanese F-35Bs have separate markings and moving parts. The fan turns below a hinged door and the single exhaust swivels with its light. The camera outline includes the door as it opens. Deck motion belongs to the observer and never changes the unit's altitude, flight path or timing.
+
+Use `tools/art/rebuild_air_subs.sh` for the complete family. Run `python3 tools/art/check_airframes.py` to check wheels and mounts.
+
 ## Air Force runway aircraft
 
-`tools/art/build_air_force.py` builds the four-engine E-3 with a striped dome, the two-seat F-15EX and the conventional F-35A. The three Lightnings share a parametric fuselage. The A has a refuelling door, the B has the lift-fan cover and the C has the broader wing with fold seams. The dome turns on its own pivot at the observer's animation speed. Parking or pausing stops it. Its movement conveys no information about emissions.
+`tools/art/build_air_force.py` builds the four-engine E-3 with a striped dome and the two-seat F-15EX. The dome turns on its own pivot at the observer's animation speed. Parking or pausing stops it. Its movement conveys no information about emissions.
 
 ```sh
 models="usaf_aew_e3 usaf_fighter_f15ex usaf_fighter_f35a"
@@ -227,9 +233,8 @@ Run `tools/observer_gallery.gd` as described in [DEVELOPING.md](../DEVELOPING.md
 
 ## Aircraft and submarines (2 October 2026)
 
-`tools/art/build_air_subs.py` is the authoritative builder for 22 aircraft entries and all 14
-submarine entries, including the two donor copies. Its registry overrides the earlier builders in
-`build_models.py`. Aircraft use elliptical body sections, tapered airfoil sections, framed canopies,
+`tools/art/build_air_subs.py` supplies shared mesh helpers and builders for aircraft and submarines.
+The registry in `tools/art/build_models.py` selects the final builder for each model. Aircraft use elliptical body sections, tapered airfoil sections, framed canopies,
 recessed intakes and open exhaust lips. The F-35C retains its wider carrier wing, the Tomcat its wing
 glove and swept flight pose, the delta fighters their canards, and the S-3 its T-tail. Patrol aircraft
 have curved cockpit glazing; E-2C and E-2D show four- and eight-blade propellers respectively.
@@ -248,8 +253,7 @@ tools/art/rebuild_air_subs.sh
 ```
 
 The script requires Python with numpy/trimesh/Pillow, Godot 4.7.2 and Xvfb. Set `GODOT` to select the
-engine. It imports before rendering and copies the Japanese F-35B and Iranian Kilo **after** their
-donor renders are refreshed. Preserve each plan texture's 384-pixel import limit. The render sidecar marks the revised models with `recognition_revision`. The Reference playtest opens each tagged model and checks framing in three-quarter, profile, plan and front views.
+engine. It imports before rendering and copies the Iranian Kilo **after** its donor renders are refreshed. Preserve each plan texture's 384-pixel import limit. The render sidecar marks the revised models with `recognition_revision`. The Reference playtest opens each tagged model and checks framing in three-quarter, profile, plan and front views.
 
 The November revisions add the MH-60R and Tu-142 to the aircraft builder. The trawler now uses the civilian builder above. Maud has a dedicated hull in `tools/art/build_models.py`. Each produces a GLB shared by Reference and the live view, plus a matching portrait, thumbnail, profile and plan.
 
@@ -259,13 +263,13 @@ The 45 platforms and 43 weapons of `data/theatres_2027_manifest.json` were built
 `tools/art/build_models.py` (Python 3.11, `trimesh`, `numpy`) ports the recognition vocabulary of the
 Blender scripts (hull loft, deckhouses, masts, arrays, VLS grids, guns, canisters, fuselages, wings,
 rotors, the revolve-profile ordnance) to numpy meshes, splits the hull into the same paint / non-skid /
-antifouling / boot-topping finishes, merges parts by material (one glTF mesh per material, at most 12
-surfaces per model) and writes each GLB centred with its longest dimension normalised to ten units.
-Every model stays under 12,000 triangles. Fixed sites (domain `land`) are a compact installation on a
+antifouling / boot-topping finishes, merges parts by material and pivot, and writes
+each GLB centred with its longest dimension normalised to ten units. The builder enforces a ceiling of
+20 surfaces and 25,000 triangles per model. Fixed sites (domain `land`) are a compact installation on a
 flat earth base with launchers in revetments, roads and a radar mast, so their plan reads as an
 installation rather than a hull. Ordnance uses six family silhouettes chosen from the spec's type, range
-band, speed band and launch profile; they are gallery icons, not dimensional data. The Air Self-Defense
-Force F-35B and the Iranian Kilo reuse the Royal Navy F-35B and Project 877 geometry and renders.
+band, speed band and launch profile; they are gallery icons, not dimensional data. The Iranian Kilo reuses
+the Project 877 geometry and renders.
 
 `tools/art/render_assets.gd` renders the pictures in Godot itself (it needs a GL context, hence Xvfb):
 each GLB is placed in a transparent SubViewport with the `ModelStage` environment plus three suns that

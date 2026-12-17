@@ -10,14 +10,18 @@ const LEAVE_S := 6.0
 const RANGE_NM := 0.8
 const CLEAR_M := 0.01
 const ROLL_VECTOR := PI * 0.25
+const LID_OPEN := deg_to_rad(81.0)
 const DESCENT_S := 7.0
 
 
-## Each pair of Harrier ports has a common port-to-starboard axle.
-## A positive turn about +Z takes the aft-facing exits toward the deck.
-static func vector_ports(plane: Node3D, angle: float) -> void:
+## The Harrier has two pairs of ports. The F-35B has a single pivot
+## and opens its lift fan inlet before beginning the short takeoff.
+static func vector_ports(plane: Node3D, angle: float, opening := -1.0) -> void:
 	for pivot: Node3D in plane.get_meta("vector_ports", []):
 		pivot.rotation.z = angle
+	if plane.has_meta("lift_door"):
+		var door: Node3D = plane.get_meta("lift_door")
+		door.rotation.z = LID_OPEN * (opening if opening >= 0.0 else smoothstep(0.0, .35, angle))
 
 
 static func settle(a: Unit, host: Unit, record: Dictionary, plane: Node3D, clearance: float,

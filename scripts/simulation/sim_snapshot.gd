@@ -26,6 +26,7 @@ extends RefCounted
 ## and the progress of every trigger. The tasking changes fired events made are made again on
 ## restore, in order, before the objectives' saved progress is put back.
 
+const SnapshotChecks := preload("res://scripts/simulation/snapshot_checks.gd")
 const FORMAT := "naval-fleet-command.engagement"
 ## 2: the operation director's state (version 1 kept only event ids).
 ## 3: explicit recognition briefs; migrate missing briefs only for older authored engagements.
@@ -417,160 +418,7 @@ static func validate(snap: Variant) -> String:
 		return "Saved engagement is damaged (errors)"
 	if not errors.is_empty():
 		return "Saved engagement was written with errors: %s" % ", ".join(snap["errors"])
-	var damaged := _shape_problem(snap)
-	if damaged != "":
-		return "Saved engagement is damaged (%s)" % damaged
-	var result: Variant = snap["managers"].get("MissionManager", {}).get("result", MissionManager.Result.RUNNING)
-	if typeof(result) != TYPE_INT:
-		return "Saved engagement is damaged (mission result)"
-	if result != MissionManager.Result.RUNNING:
-		return "That engagement had already ended"
-	var missing := _missing_catalogue(snap)
-	if missing != "":
-		return "Saved engagement uses %s, which this build does not have" % missing
-	return ""
-
-
-## The first thing wrong with the snapshot's structure, or "": every record where a record should
-## be, ids where ids should be, and every reference pointing at something the snapshot holds. A
-## restore replaces the running engagement before it finishes, so a save that would fail half-way
-## has to be caught here.
-static func _shape_problem(snap: Dictionary) -> String:
-	for key in ["units", "tracks", "weapons"]:
-		if typeof(snap[key]) != TYPE_ARRAY:
-			return "%s" % key
-	for key in ["air_missions", "sonobuoys", "group_attacks", "ai"]:
-		if snap.has(key) and typeof(snap[key]) != TYPE_ARRAY:
-			return "%s" % key
-	for key in ["clock", "rng", "simulation", "managers", "objectives"]:
-		if typeof(snap[key]) != TYPE_DICTIONARY:
-			return "%s" % key
-	var ids := {"$u": {}, "$w": {}, "$m": {}}
-	for pair in [["units", "$u"], ["weapons", "$w"], ["air_missions", "$m"]]:
-		for d in snap.get(pair[0], []):
-			if typeof(d) != TYPE_DICTIONARY or typeof(d.get("id")) != TYPE_INT:
-				return "a record in %s" % pair[0]
-			if ids[pair[1]].has(d["id"]):
-				return "two %s with id %d" % [pair[0], d["id"]]
-			ids[pair[1]][d["id"]] = true
-	for key in ["tracks", "sonobuoys", "group_attacks"]:
-		for d in snap.get(key, []):
-			if typeof(d) != TYPE_DICTIONARY:
-				return "a record in %s" % key
-	for node in snap["managers"].values():
-		if typeof(node) != TYPE_DICTIONARY:
-			return "managers"
-	for entry in snap.get("ai", []):
-		# [faction, controller fields] and, since enemy mission plans, [..., plan records].
-		if typeof(entry) != TYPE_ARRAY or not entry.size() in [2, 3] or typeof(entry[0]) != TYPE_STRING or typeof(entry[1]) != TYPE_DICTIONARY:
-			return "ai"
-		if entry.size() == 3 and typeof(entry[2]) != TYPE_ARRAY:
-			return "ai"
-	for stream in ["sensor", "weapon", "damage"]:
-		var pair: Variant = snap["rng"].get(stream)
-		if typeof(pair) != TYPE_ARRAY or pair.size() != 2 or typeof(pair[0]) != TYPE_INT or typeof(pair[1]) != TYPE_INT:
-			return "random stream %s" % stream
-	if not typeof(snap["clock"].get("sim_time")) in [TYPE_FLOAT, TYPE_INT] or typeof(snap["clock"].get("start_unix_time")) != TYPE_INT:
-		return "clock"
-	for key in ["defence_accum", "ai_accum"]:
-		if not typeof(snap["simulation"].get(key)) in [TYPE_FLOAT, TYPE_INT]:
-			return "simulation"
-	for key in ["victory", "loss"]:
-		var list: Variant = snap["objectives"].get(key, [])
-		if typeof(list) != TYPE_ARRAY:
-			return "objectives"
-		for d in list:
-			if typeof(d) != TYPE_DICTIONARY:
-				return "objectives"
-	for key in snap:
-		if key != "scenario":
-			var bad := _reference_problem(snap[key], ids, (snap["tracks"] as Array).size())
-			if bad != "":
-				return bad
-	return ""
-
-
-## A marker naming a unit, weapon, track or mission the snapshot does not hold, or a malformed one.
-static func _reference_problem(v: Variant, ids: Dictionary, track_count: int) -> String:
-	match typeof(v):
-		TYPE_DICTIONARY:
-			if v.size() == 1:
-				var key = v.keys()[0]
-				if key is String and (key as String).begins_with("$"):
-					var value: Variant = v[key]
-					match key:
-						"$u", "$w", "$m":
-							if typeof(value) != TYPE_INT or not ids[key].has(value):
-								return "%s %s missing" % [{"$u": "unit", "$w": "weapon", "$m": "air mission"}[key], value]
-							return ""
-						"$t":
-							if typeof(value) != TYPE_INT or value < 0 or value >= track_count:
-								return "track %s missing" % value
-							return ""
-						"$p", "$ws", "$s":
-							return "" if typeof(value) == TYPE_STRING else "catalogue reference"
-						"$pairs":
-							if typeof(value) != TYPE_ARRAY:
-								return "paired record"
-							for pair in value:
-								if typeof(pair) != TYPE_ARRAY or pair.size() != 2:
-									return "paired record"
-								for x in pair:
-									var bad := _reference_problem(x, ids, track_count)
-									if bad != "":
-										return bad
-							return ""
-					return "unknown reference %s" % key
-			for k in v:
-				var field: Variant = v[k]
-				if not (field is Dictionary or field is Array):
-					continue
-				var bad := _reference_problem(field, ids, track_count)
-				if bad != "":
-					return bad
-		TYPE_ARRAY:
-			for x in v:
-				if not (x is Dictionary or x is Array):
-					continue
-				var bad := _reference_problem(x, ids, track_count)
-				if bad != "":
-					return bad
-	return ""
-
-
-## The first catalogue id the snapshot names that DataDB does not know, or "".
-static func _missing_catalogue(v: Variant) -> String:
-	match typeof(v):
-		TYPE_DICTIONARY:
-			if v.size() == 1:
-				var key = v.keys()[0]
-				if key is String:
-					match key:
-						"$p":
-							return "" if DataDB.platform(str(v[key])) != null else "platform '%s'" % v[key]
-						"$ws":
-							return "" if DataDB.weapon(str(v[key])) != null else "weapon '%s'" % v[key]
-						"$s":
-							return "" if DataDB.sensor(str(v[key])) != null else "sensor '%s'" % v[key]
-			for k in v:
-				if typeof(k) == TYPE_OBJECT:
-					return "an object reference"
-				var field: Variant = v[k]
-				if typeof(field) < TYPE_OBJECT:
-					continue
-				var found := _missing_catalogue(field)
-				if found != "":
-					return found
-		TYPE_ARRAY:
-			for x in v:
-				if typeof(x) < TYPE_OBJECT:
-					continue
-				var found := _missing_catalogue(x)
-				if found != "":
-					return found
-		TYPE_OBJECT:
-			return "an object reference"
-	return ""
+	return SnapshotChecks.validate(snap)
 
 
 ## Older formats are upgraded here, one version at a time, only where the meaning is certain.
@@ -625,24 +473,24 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 	# Phase two: fill them.
 	for d: Dictionary in snap["units"]:
 		var u: Unit = refs.units_by_id[int(d["id"])]
-		_fill(u, d, refs)
+		_fill(u, d, refs, UNIT_SKIP)
 		u.bottom_generation = Bathymetry.generation if bool(d.get("bottom_cache_valid", false)) else -1
 	for i in snap["tracks"].size():
 		var track: Track = refs.tracks_by_ref[i]
-		_fill(track, snap["tracks"][i], refs)
+		_fill(track, snap["tracks"][i], refs, TRACK_SKIP)
 		# A legacy 100% estimate alone cannot distinguish a recorded loss from an overestimate.
 		track.damage_estimate = 100.0 if track.confirmed_destroyed else minf(track.damage_estimate, 99.0)
 	for d: Dictionary in snap["weapons"]:
-		_fill(refs.weapons_by_id[int(d["id"])], d, refs)
+		_fill(refs.weapons_by_id[int(d["id"])], d, refs, WEAPON_SKIP)
 	for d: Dictionary in snap.get("air_missions", []):
-		_fill(refs.missions_by_id[int(d["id"])], d, refs)
+		_fill(refs.missions_by_id[int(d["id"])], d, refs, MISSION_SKIP)
 	for d: Dictionary in snap.get("sonobuoys", []):
 		var b := Sonobuoy.new()
-		_fill(b, d, refs)
+		_fill(b, d, refs, BUOY_SKIP)
 		sim.aviation_manager.sonobuoys.append(b)
 	for d: Dictionary in snap.get("group_attacks", []):
 		var g := GroupAttack.new()
-		_fill(g, d, refs)
+		_fill(g, d, refs, GROUP_SKIP)
 		sim.group_attack_manager.groups.append(g)
 	var managers: Dictionary = snap["managers"]
 	# Which sides engage what they identify is kept across a new mission, so it is not emptied with
@@ -721,12 +569,14 @@ static func _restore_plans(c: AIController, saved: Array, refs: Refs) -> void:
 		if plan == null:
 			refs.errors.append("no AI plan %s for %s" % [d.get("id", "?"), c.faction])
 			continue
-		_fill(plan, d, refs)
+		_fill(plan, d, refs, PLAN_SKIP)
 
 
-static func _fill(obj: Object, data: Dictionary, refs: Refs) -> void:
-	for name in data:
-		if name == "bottom_cache_valid":
+## Restore only fields the writer owns. A saved record may have old names,
+## but it must never set a native property or a derived cache on the live object.
+static func _fill(obj: Object, data: Dictionary, refs: Refs, skip: Dictionary) -> void:
+	for name: String in script_variables(obj):
+		if skip.has(name) or not data.has(name):
 			continue
 		# Match fields_of. Ordinary value types never encode a reference
 		# and need neither a recursive decode nor a typed-array assignment.
@@ -738,8 +588,9 @@ static func _fill(obj: Object, data: Dictionary, refs: Refs) -> void:
 
 
 static func _fill_manager(node: Object, data: Dictionary, refs: Refs) -> void:
-	for name in data:
-		_assign(node, name, refs.dec(data[name]))
+	for name: String in MANAGER_FIELDS[_manager_name(node)]:
+		if data.has(name):
+			_assign(node, name, refs.dec(data[name]))
 
 
 ## Writes into a typed array in place, so an Array[Unit] stays one.

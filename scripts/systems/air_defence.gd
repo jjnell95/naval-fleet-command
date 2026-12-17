@@ -96,6 +96,9 @@ static func threatened_unit(unit_manager: UnitManager, faction: String, w: Weapo
 
 ## Detected rounds threatening this faction, most urgent first.
 static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatManager, faction: String, observer: Unit = null) -> Array:
+	var threats := threat_manager.get_threats(faction)
+	if threats.is_empty():
+		return []
 	var out: Array = []
 	var candidates: Array[Unit] = []
 	var velocities := {}
@@ -104,7 +107,7 @@ static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatMan
 			candidates.append(u)
 			velocities[u] = Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn)
 	var exposed := {}
-	for w in threat_manager.get_threats(faction):
+	for w in threats:
 		if observer != null and not threat_manager.visible_to(observer, w):
 			continue
 		var victim := threatened_unit(unit_manager, faction, w, candidates, velocities)
@@ -147,9 +150,6 @@ static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatMan
 ## the sides can be worked in different ticks of the second.
 static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, weapon_manager: WeaponManager, now: float, sides: Array = []) -> int:
 	weapon_manager.begin_channel_batch()
-	var missiles := {}  # unit -> its missile layers with rounds left, innermost first
-	var guns := {}  # unit -> its close-in weapons with rounds left
-	var reaches := {}
 	var launched := 0
 	var by_faction: Dictionary = {}
 	for u in unit_manager.units:
@@ -160,24 +160,30 @@ static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, 
 		if not by_faction.has(u.faction):
 			by_faction[u.faction] = []
 		by_faction[u.faction].append(u)
-		var layers: Array[WeaponSpec] = []
-		var close_in: Array[WeaponSpec] = []
-		var reach := 0.0
-		for spec: WeaponSpec in u.defensive_weapons():
-			reach = maxf(reach, spec.max_range_nm)
-			if spec.type == "ciws":
-				close_in.append(spec)
-			else:
-				layers.push_front(spec)
-		missiles[u] = layers
-		guns[u] = close_in
-		reaches[u] = reach * reach
 	var airborne := interceptors_airborne(weapon_manager)
 	for faction: String in by_faction:
 		var inbound := inbound_threats(unit_manager, threat_manager, faction)
 		_douse_defence_radars(by_faction[faction], inbound, unit_manager, now)
 		if inbound.is_empty():
 			continue
+		# Expiry and radar shutdown run even in a quiet cycle. Only the side
+		# with an inbound report needs firing ranges and sorted magazines.
+		var missiles := {}  # unit -> its missile layers with rounds left, innermost first
+		var guns := {}  # unit -> its close-in weapons with rounds left
+		var reaches := {}
+		for u: Unit in by_faction[faction]:
+			var layers: Array[WeaponSpec] = []
+			var close_in: Array[WeaponSpec] = []
+			var reach := 0.0
+			for spec: WeaponSpec in u.defensive_weapons():
+				reach = maxf(reach, spec.max_range_nm)
+				if spec.type == "ciws":
+					close_in.append(spec)
+				else:
+					layers.push_front(spec)
+			missiles[u] = layers
+			guns[u] = close_in
+			reaches[u] = reach * reach
 		var ballistic_held := false
 		for entry in inbound:
 			if (entry["weapon"] as Weapon).threat_class() == "ballistic":

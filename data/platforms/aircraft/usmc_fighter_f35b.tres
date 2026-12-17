@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usmc_fighter_f35b"
+display_name = "F-35B Lightning II (US Marine Corps)"
+short_name = "F-35B"
+nation = "USA"
+category = "fighter"
+domain = "air"
+max_speed_kn = 1000.0
+cruise_speed_kn = 500.0
+turn_rate_deg_s = 6.0
+accel_kn_s = 4.0
+health = 30.0
+signature_factor = 0.22
+mast_height_m = 5.0
+sensor_ids = PackedStringArray("an_apg_81", "an_asq_239")
+weapon_loadout = {"aim120_family": 4, "aim9x_air": 2}
+decoy_count = 8
+decoy_effectiveness = 0.35
+fire_control_channels = 0
+role = "STOVL carrier fighter / fleet air defence"
+recognition_note = "A lift-fan door opens behind the cockpit. The single nozzle swivels down for landing. This Marine aircraft carries low-visibility tail letters."
+service_note = "Marine Corps fighter for short takeoffs and vertical landings. The patrol fit is shared with the game’s Japanese F-35B. The British version has a separate mixed load."
+cruise_altitude_m = 10000.0
+max_altitude_m = 15000.0
+altitude_rate_m_s = 25.0
+endurance_s = 7800.0
+launch_time_s = 60.0
+recovery_time_s = 90.0
+acoustic_signature = 0.0
+length_m = 15.7
+launch_requirement = "stovl"
+can_refuel = true
+source_status = "PUBLIC: aircraft identity, service and broad role. See DATA_SOURCES.md. GAMEPLAY_ESTIMATE: performance, sensor, signature, combat and loadout values."

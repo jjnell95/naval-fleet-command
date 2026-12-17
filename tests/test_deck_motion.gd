@@ -355,6 +355,87 @@ func test_harrier_brakes_abeam_and_settles_vertically_on_a_rolling_spot() -> voi
 	scene.free()
 
 
+func _lift_system(plane: Node3D, angle: float, lid: float) -> void:
+	var port: Node3D = plane.get_meta("exhaust_pivot")
+	var door: Node3D = plane.get_meta("lift_door")
+	assert_eq(plane.get_meta("vector_ports").size(), 1)
+	assert_near(port.rotation.z, angle, .001)
+	assert_near(door.rotation.z, lid, .001)
+
+
+func test_lightning_opens_before_rotation_and_keeps_its_pose_at_release() -> void:
+	var scene := _scene()
+	var ship := _unit(1, "usn_lha_america")
+	var a := _unit(2, "usmc_fighter_f35b")
+	a.home = ship
+	ship.embarked.append(a)
+	a.flight_state = Unit.FlightState.LAUNCHING
+	a.fuel_s = a.spec.endurance_s
+	var host := WorldPresentation.own_entry(ship)
+	a.state_timer_s = 8.0
+	scene.update(.1, [host], host.key)
+	var roll: Node3D = scene._flight_deck.parked[a].node
+	_lift_system(roll, 0.0, 0.0)
+	a.state_timer_s = WorldScene.FlightDeck.ROLL_TIME_S * .5
+	scene.update(.1, [host], host.key)
+	_lift_system(roll, 0.0, Motion.LID_OPEN)
+	a.state_timer_s = 0.0
+	scene.update(.1, [host], host.key)
+	_lift_system(roll, Motion.ROLL_VECTOR, Motion.LID_OPEN)
+	var takeoff := scene._flight_deck.transform * roll.transform
+	a.flight_state = Unit.FlightState.AIRBORNE
+	a.altitude_m = AviationManager.DEPARTURE_ALTITUDE_M
+	var flight := WorldPresentation.own_entry(a)
+	scene.update(.0, [host, flight], flight.key)
+	var released: Node3D = scene._records[flight.key].root
+	_lift_system(released, Motion.ROLL_VECTOR, Motion.LID_OPEN)
+	assert_true(released.position.distance_to(takeoff.origin) < .04)
+	assert_true(released.basis.is_equal_approx(takeoff.basis))
+	a.fuel_s -= 8.0
+	scene.update(.1, [flight, host], flight.key)
+	_lift_system(released, 0.0, 0.0)
+	ship.embarked.clear()
+	a.home = null
+	scene.free()
+
+
+func test_lightning_exhaust_follows_the_nozzle_and_resets_on_wave_off() -> void:
+	var scene := _scene()
+	scene.camera = Camera3D.new()
+	scene.add_child(scene.camera)
+	var ship := _unit(1, "usn_lha_america")
+	var host := WorldPresentation.own_entry(ship)
+	for id: String in ["usmc_fighter_f35b", "rn_fighter_f35b", "jasdf_fighter_f35b"]:
+		var a := _on_final(2, id, ship)
+		a.state_timer_s = Motion.DESCENT_S
+		var flight := WorldPresentation.own_entry(a)
+		scene.camera.position = Vector3(0, -600, 0)
+		scene.update(.1, [host, flight], flight.key)
+		var record: Dictionary = scene._records[flight.key]
+		var jet: Node3D = record.root
+		_lift_system(jet, PI * .5, Motion.LID_OPEN)
+		var fan: Node3D = jet.get_meta("lift_fan")
+		var fan_angle := fan.rotation.y
+		scene.update(.1, [flight, host], flight.key)
+		assert_true(not is_equal_approx(fan_angle, fan.rotation.y), "lift fan turns")
+		var port: Node3D = jet.get_meta("exhaust_pivot")
+		var glow := record.glow as MeshInstance3D
+		assert_true(glow != null and record.get("second_glow") == null)
+		if glow != null:
+			assert_true(glow.visible)
+			var rim := (jet.transform * port.transform).affine_inverse() * glow.position
+			assert_true(rim.x < 0.0 and Vector2(rim.y, rim.z).length() < .001, str(rim))
+			scene.camera.position = Vector3(0, 600, 0)
+			scene.update(.1, [flight, host], flight.key)
+			assert_true(not glow.visible, "no light through the upper fuselage")
+		a.flight_state = Unit.FlightState.AIRBORNE
+		a.recovery_base = null
+		scene.update(.1, [flight, host], flight.key)
+		_lift_system(jet, 0.0, 0.0)
+		scene.reset()
+	scene.free()
+
+
 func test_two_vertical_returns_keep_their_spots_when_the_first_lands() -> void:
 	var scene := _scene()
 	for example: Array in [

@@ -110,7 +110,7 @@ Units are in nautical miles on a flat plane with y north; speeds in knots, beari
 | `scripts/ui/ui_theme.gd`, `jfc_style.gd`, `ui_icons.gd`, `interface_scale.gd` | the theme (built in code, no `.tres`) and the shared dialog header, bevels and lamps, icons, interface size |
 | `scripts/ui/confirm_discard.gd` | the shared question before leaving, restarting, clearing or deleting work |
 | `scripts/ui/sound_fx.gd`, `crew_voice.gd`, `user_settings.gd` | sound cues and the ambient bed, the bundled crew radio clips, preferences in `user://settings.cfg` |
-| `scripts/simulation/sim_snapshot.gd`, `scripts/core/save_game.gd` | saved engagements: the whole simulation state, and the files on disk |
+| `scripts/simulation/sim_snapshot.gd`, `scripts/simulation/snapshot_checks.gd`, `scripts/core/save_game.gd` | saved engagement format, model checks before loading and files on disk |
 | `scripts/simulation/scenario_workshop.gd` | seeded custom fleets, authoring validation and reinforcement export |
 | `scripts/systems/ai_controller.gd`, `ai_plan.gd` | the opposing commander: it works from its own tracks and follows the scenario's plan |
 | `scripts/core/commander_log.gd`, `campaign_book.gd`, `campaign_force.gd` | best results per mission, campaign gates and optional returning ship condition over `data/campaigns.json` |
@@ -201,6 +201,7 @@ python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # twel
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
 godot --headless --path . --script tools/measure_save_history.gd  # opening, checking and rotating 70 private saves
+godot --headless --path . --script tools/measure_damage_control.gd  # ship damage, from zero to 96 casualties
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
@@ -275,9 +276,13 @@ The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a
 
 A load first checks the file, then validates the command screen in `scripts/ui/saved_presentation.gd` and the model in `SimSnapshot.Checked`. A malformed group, track number, clock or log fails before the current engagement changes or any recovery slot rotates. Missing presentation fields still use their legacy defaults. Optional overlays such as chart aids keep the entries they can draw and ignore unusable ones.
 
+`snapshot_checks.gd` checks the saved timers, observer positions, operational lists and references before the simulation installs the embedded scenario. The reader uses the same entity variables, exceptions and manager field lists as the writer. Native properties, scene connections and retired fields stay out of the restore. Keep the old sensor cycle valid until its first tick, including when a player immediately saves again. When changing the format, run `test_snapshot_validation.gd`, `test_save_migration.gd` and the continuation checks.
+
 Use `SaveGame.next_autosave_slot()` for automatic writes. It returns the next number after all existing numbered slots, including files that cannot be read. Pruning checks the header and checksum before counting a file against the history. Non-canonical numbers and headers tagged as manual or quick are excluded. Older automatic files can lack a kind. Manual saves start with the current millisecond and skip occupied slots, including interrupted writes. File listing and rotation both accept an interrupted replacement with only a `.previous` file.
 
 The file format lives in `scripts/core/engagement_file.gd`. Both loading and listing verify the checksum before decoding any Variant. `SaveGame.Listing` reads compressed data in 128 KiB blocks. The dialog checks one block when opening and aims for 4 ms per subsequent frame. A single block or OS delay can take longer. Closing the dialog releases the reader. Loading reopens and checks the selected file.
+
+The damage control benchmark runs two warmups and twelve measured ticks per layout. It prints the individual times in microseconds, the median in milliseconds and a digest of losses, damage, events and random state. Run the same two scripts on both revisions and compare the digests before interpreting times. The layouts are synthetic and time damage control alone.
 
 The headless history benchmark creates 65 manual saves and five automatic saves in a private directory. Each includes a reproducible 512 KiB byte array. It reports nine runs after two warmups. The timer measures time spent inside the listed calls. Total time to display every row also depends on the frame rate. Compare runs on the same machine under similar load.
 

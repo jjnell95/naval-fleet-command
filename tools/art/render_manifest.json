@@ -1577,9 +1577,8 @@
  },
  "jasdf_fighter_f35b": {
   "kind": "platform",
-  "copy_of": "rn_fighter_f35b",
   "domain": "air",
-  "recognition_revision": "2026-12-14"
+  "recognition_revision": "2026-12-17"
  },
  "jgsdf_type12_battery": {
   "kind": "platform",
@@ -2326,7 +2325,7 @@
  "rn_fighter_f35b": {
   "kind": "platform",
   "domain": "air",
-  "recognition_revision": "2026-12-14"
+  "recognition_revision": "2026-12-17"
  },
  "rn_helo_merlin_hm2": {
   "kind": "platform",
@@ -3157,6 +3156,11 @@
   "recognition_revision": "2026-12-14"
  },
  "usmc_fighter_av8b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
+ "usmc_fighter_f35b": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-12-17"
@@ -4141,7 +4145,7 @@
  "usn_fighter_f35c": {
   "kind": "platform",
   "domain": "air",
-  "recognition_revision": "2026-12-14"
+  "recognition_revision": "2026-12-17"
  },
  "usn_fighter_fa18e": {
   "kind": "platform",
