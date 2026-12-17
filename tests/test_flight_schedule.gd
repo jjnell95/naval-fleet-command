@@ -726,3 +726,75 @@ func test_an_unbased_flight_can_divert_after_starting_its_off_map_return() -> vo
 	assert_eq(ui._roster.get_selected().get_text(3), station.callsign)
 	assert_eq(FlightPause.action_for(jet, jet.faction), FlightPause.LANDING)
 	_close(main)
+
+
+func test_final_approach_readouts_change_to_the_deck_cycle_only_at_the_ship() -> void:
+	var main := _open("carrier_qualification.json")
+	var a := _own(main, "Lightning 51")
+	var host := _own(main, "USS America")
+	a.flight_state = Unit.FlightState.RECOVERING
+	a.recovery_base = host
+	a.state_timer_s = 7.25
+	a.fuel_s = a.spec.endurance_s * 0.988
+	a.speed_kn = 250.0
+	a.altitude_m = 30.0
+	a.position = host.position + Vector2(0.09, 0.0)
+	var rows := DataDisplay.rows_text(DataDisplay.unit_rows(a))
+	assert_true(rows.contains("250 KTS") and rows.contains("ALTITUDE"), rows)
+	a.position = host.position + Vector2(0.067, 0.0)
+	rows = DataDisplay.rows_text(DataDisplay.unit_rows(a))
+	assert_true(rows.contains("Deck cycle 00:08") and rows.contains("%FUEL: 99"), rows)
+	assert_eq(WorldPresentation.own_entry(a).sublabel, "Deck cycle 00:08")
+	assert_true(not rows.contains("250 KTS") and not rows.contains("ALTITUDE"))
+	var group := DataDisplay.rows_text(DataDisplay.group_rows([host, a]))
+	assert_true(group.contains("Deck cycle 00:08") and not group.contains("250 KTS"), group)
+	var hover := "\n".join(TacticalMap.own_hover_lines(a, SimClock.sim_time))
+	assert_true(hover.contains("Deck cycle 00:08") and hover.contains("FUEL") and not hover.contains("250.0 kn"), hover)
+	main.unit_panel.set_units([host, a])
+	main.unit_panel._refresh()
+	assert_true(main.unit_panel._body.text.contains("Deck cycle 00:08"))
+	main.unit_panel.set_units([a])
+	main.unit_panel._refresh()
+	var body := main.unit_panel._body.text
+	assert_true(body.contains("Deck cycle 00:08") and body.contains(host.callsign))
+	assert_true(not body.contains("250.0 kn") and not body.contains("30 m   ordered"))
+	var board := main._air_operations
+	board.open_for([a])
+	board._aircraft = a
+	board._refresh_recovery()
+	var detail := board._aircraft_detail.text
+	assert_true(detail.contains("Deck cycle 00:08") and not detail.contains("250 kn"), detail)
+	assert_true(detail.contains("Fuel 99%"), detail)
+	board._refresh_roster()
+	var flight := board._roster.get_selected()
+	assert_true(flight != null)
+	if flight != null:
+		assert_eq(flight.get_text(2), "99%")
+		assert_eq(flight.get_text(4), "00:08")
+	assert_true(board._return.disabled and board._destination.disabled)
+	assert_eq(a.speed_kn, 250.0, "a readout never changes flight or fuel calculations")
+	host.fire = AviationManager.DECK_FIRE_LIMIT + 0.1
+	assert_true(DataDisplay.rows_text(DataDisplay.unit_rows(a)).contains("HOLD"))
+	assert_eq(WorldPresentation.own_entry(a).sublabel, "Deck cycle HOLD")
+	host.fire = 0.0
+	a.state_timer_s = 0.0
+	assert_true(DataDisplay.rows_text(DataDisplay.unit_rows(a)).contains("CLOSING"))
+	a.recovery_base = null
+	assert_true(DataDisplay.rows_text(DataDisplay.unit_rows(a)).contains("250 KTS"))
+	_close(main)
+
+
+func test_final_approach_label_follows_the_runway_and_releases_on_a_go_around() -> void:
+	var main := _open("carrier_qualification.json")
+	var a := _own(main, "Viper")
+	a.flight_state = Unit.FlightState.RECOVERING
+	a.recovery_base = a.home
+	a.position = a.home.position
+	a.speed_kn = 185.0
+	a.state_timer_s = 3.0
+	assert_true(DataDisplay.rows_text(DataDisplay.unit_rows(a)).contains("Runway cycle 00:03"))
+	a.flight_state = Unit.FlightState.AIRBORNE
+	var rows := DataDisplay.rows_text(DataDisplay.unit_rows(a))
+	assert_true(rows.contains("185 KTS") and not rows.contains("Runway cycle"), rows)
+	assert_true(WorldPresentation.own_entry(a).sublabel.contains("185 kn"))
+	_close(main)
