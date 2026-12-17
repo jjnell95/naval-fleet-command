@@ -2,6 +2,10 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep quiet defence cycles light, December 2026
+
+- Keep clearance timers and radar shutdown running on a quiet watch. Prepare an interception only for a side with an inbound threat report.
+
 ## Check the saved simulation before replacing an engagement, December 2026
 
 - Refuse damaged clocks, broken flight lists and mismatched equipment or weapon records before loading. A rejected save leaves the current watch at the same time.

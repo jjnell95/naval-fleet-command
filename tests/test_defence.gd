@@ -131,6 +131,67 @@ func _cleanup(h: Array) -> void:
 	h[0].free()
 
 
+class CountingShip extends Unit:
+	var lists := 0
+	var roster_reads := 0
+
+	func is_engageable() -> bool:
+		roster_reads += 1
+		return super.is_engageable()
+
+	func defensive_weapons() -> Array[WeaponSpec]:
+		lists += 1
+		return super.defensive_weapons()
+
+
+func _counting_ship(side: String) -> CountingShip:
+	var ship := CountingShip.new()
+	ship.spec = _platform()
+	ship.health = ship.spec.health
+	ship.faction = side
+	ship.sensors.append(_radar())
+	ship.weapons.append(_sam("essm", 25.0, 1.0))
+	ship.magazines["essm"] = 8
+	return ship
+
+
+func test_no_reports_skip_the_roster_and_still_expire_crew_actions() -> void:
+	var ship := _counting_ship("BLUE")
+	var h := _harness([ship])
+	ship.radar_lit_for_defence_s = 3.0
+	ship.auto_air_defence = false
+	ship.raid_clearance_until_s = 5.0
+	var quiet := 3.0 + AirDefence.DEFENCE_RADAR_QUIET_S
+	var reads := ship.roster_reads
+	assert_true(AirDefence.inbound_threats(h[0], h[1], "BLUE").is_empty())
+	assert_eq(ship.roster_reads, reads, "no velocity table for an empty picture")
+	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], quiet - DT), 0)
+	assert_true(ship.radar_on and ship.raid_clearance_until_s < 0.0)
+	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], quiet), 0)
+	assert_true(not ship.radar_on and ship.radar_lit_for_defence_s < 0.0)
+	assert_eq(ship.lists, 0, "no inventory work until a round is inbound")
+	_cleanup(h)
+
+
+func test_only_the_side_with_an_inbound_report_prepares_defence() -> void:
+	var blue := _counting_ship("BLUE")
+	var red := _counting_ship("RED")
+	var h := _harness([blue, red])
+	var missile := _incoming(h[2], _asm(), "RED", Vector2(0.0, 12.0), blue)
+	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], 0.0), 0)
+	assert_eq(blue.lists + red.lists, 0, "unreported round")
+	h[1].mark_detected("BLUE", missile, 1.0)
+	assert_true(AirDefence.run_cycle(h[0], h[1], h[2], 1.0) > 0)
+	assert_true(blue.lists > 0 and blue.magazine_count("essm") < 8)
+	assert_eq(red.lists, 0)
+	assert_eq(red.magazine_count("essm"), 8)
+	h[1].begin_cycle()
+	var previous := blue.lists
+	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], 2.0), 0)
+	assert_eq(blue.lists, previous, "no stale report carried between cycles")
+	_cleanup(h)
+
+
 # --- Detection ---------------------------------------------------------------------------
 
 func test_sea_skimmer_is_detected_far_later_than_a_high_flier() -> void:
