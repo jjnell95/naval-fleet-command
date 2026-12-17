@@ -37,6 +37,48 @@
       "sha256": "e709170eff62713a50d5df3c4cc8624514fb5b5a6cfb4dea3c7b9d99901f3e24"
     },
     {
+      "file": "assets/audio/crew/bridge/airborne_0.ogg",
+      "seconds": 0.8177,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.93,
+      "sha256": "0637cfe232a993f87b5dd0f520791041720d145c2809deb1de8b205cc92431f9"
+    },
+    {
+      "file": "assets/audio/crew/bridge/airborne_1.ogg",
+      "seconds": 0.967,
+      "sample_rate": 24000,
+      "peak_dbfs": -5.26,
+      "sha256": "80b053af92da232bde7c0289a95ad2de14eabda637f9d13745d103ce56fc71a3"
+    },
+    {
+      "file": "assets/audio/crew/bridge/aircraft_aboard_0.ogg",
+      "seconds": 1.159,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.17,
+      "sha256": "4f0acce8b6814a9c18fa844f9eb2fc493b8cac7c87102ed40cdf36c6ae8ce1ec"
+    },
+    {
+      "file": "assets/audio/crew/bridge/aircraft_aboard_1.ogg",
+      "seconds": 1.0097,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.83,
+      "sha256": "dcc7bf9b6c07bc7a54a2f5a077e3b24dee1a59ea21baa618532b06e908577368"
+    },
+    {
+      "file": "assets/audio/crew/bridge/aircraft_landed_0.ogg",
+      "seconds": 1.287,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.48,
+      "sha256": "2e248b96c507537d5c5b753bde564838e94f14298eaa496f4d20da75e9b0f02a"
+    },
+    {
+      "file": "assets/audio/crew/bridge/aircraft_landed_1.ogg",
+      "seconds": 1.159,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.16,
+      "sha256": "0dc73e74bac1bd9543a2ae64444b70eb9534452a31cf0e6813177e4392b2c2bf"
+    },
+    {
       "file": "assets/audio/crew/bridge/aircraft_rtb_0.ogg",
       "seconds": 1.2017,
       "sample_rate": 24000,
@@ -79,6 +121,20 @@
       "sha256": "7095213dea9e63f3458a7b6d133354bdebdec132af63e6622c5c86bf3453d93c"
     },
     {
+      "file": "assets/audio/crew/bridge/cargo_delivered_0.ogg",
+      "seconds": 1.1803,
+      "sample_rate": 24000,
+      "peak_dbfs": -3.69,
+      "sha256": "b28c9ed1fdccd54ce29527fac393d49607704049c17272ef66bbad7269131f37"
+    },
+    {
+      "file": "assets/audio/crew/bridge/cargo_delivered_1.ogg",
+      "seconds": 1.3297,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.2,
+      "sha256": "06ebc50bc6c2c7b0153289b8e4dc8e2b4af6ff5e521c0133cf3c262f4f731699"
+    },
+    {
       "file": "assets/audio/crew/bridge/contact_hostile_0.ogg",
       "seconds": 1.799,
       "sample_rate": 24000,
@@ -91,6 +147,34 @@
       "sample_rate": 24000,
       "peak_dbfs": -4.1,
       "sha256": "8d503a486dccad2a029757d313eebdaf83954c588aae26bbf5fa6f0a61c5b105"
+    },
+    {
+      "file": "assets/audio/crew/bridge/course_ack_0.ogg",
+      "seconds": 1.1163,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.82,
+      "sha256": "c33d03a034dfa6e4764cc058595fc1b2e616843071f1fb95dd41f00993dedc0c"
+    },
+    {
+      "file": "assets/audio/crew/bridge/course_ack_1.ogg",
+      "seconds": 1.1163,
+      "sample_rate": 24000,
+      "peak_dbfs": -5.3,
+      "sha256": "c2b82995acb07c3b02c0824a69a3a7b6ba95422fb91b09c7e94758fbcf71354b"
+    },
+    {
+      "file": "assets/audio/crew/bridge/field_rtb_0.ogg",
+      "seconds": 1.287,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.31,
+      "sha256": "d4372abbb1760a91f51b7af0a0b4f53885e48e8eeb12f8b3959f3cc4b435f5a3"
+    },
+    {
+      "file": "assets/audio/crew/bridge/field_rtb_1.ogg",
+      "seconds": 1.2017,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.36,
+      "sha256": "7881f0c70a31d6eb1925af84b6cd1735649db5117a090625ec9941a8dc7cf4fd"
     },
     {
       "file": "assets/audio/crew/bridge/fire_out_0.ogg",
@@ -149,6 +233,34 @@
       "sha256": "7f27b9d7728b37f38666826c8636873ef01256f102f9103282a09d8d6c4063b6"
     },
     {
+      "file": "assets/audio/crew/bridge/joining_tanker_0.ogg",
+      "seconds": 1.2443,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.4,
+      "sha256": "4ec0b6ffccfcae141d6562a590254b2c4b21533c072691ca9613419d31b75dad"
+    },
+    {
+      "file": "assets/audio/crew/bridge/joining_tanker_1.ogg",
+      "seconds": 1.223,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.87,
+      "sha256": "886c7539a8d3a83b1a879ec5dad6053278dc030cd0a3525fb29d0f4e1e39e569"
+    },
+    {
+      "file": "assets/audio/crew/bridge/launch_ack_0.ogg",
+      "seconds": 1.287,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.73,
+      "sha256": "e096ae199b312e3e3ee885ec0c7694894362a9f965dc8eeeef14d0a8451a94fa"
+    },
+    {
+      "file": "assets/audio/crew/bridge/launch_ack_1.ogg",
+      "seconds": 1.3297,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.36,
+      "sha256": "e07b9030f298fccb6a48f6fd7a19050b06d3c31ab6a7df8ee34f4c01e91b3b73"
+    },
+    {
       "file": "assets/audio/crew/bridge/missile_away_0.ogg",
       "seconds": 1.031,
       "sample_rate": 24000,
@@ -205,6 +317,20 @@
       "sha256": "02f1a12b7bd6efb3bb3ed82959445db5ac67a9a0e498712e5641922616e1e1da"
     },
     {
+      "file": "assets/audio/crew/bridge/new_orders_0.ogg",
+      "seconds": 1.3297,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.02,
+      "sha256": "9bec4530dc99a5c01aedb446e166e47b8fa1b6d825438a4dcb95b0dc234c0bd2"
+    },
+    {
+      "file": "assets/audio/crew/bridge/new_orders_1.ogg",
+      "seconds": 2.3537,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.14,
+      "sha256": "dfdb2e0ab16956a5473b4ceb71b4d90d475463bd2185e60b86a80d280bd18bbe"
+    },
+    {
       "file": "assets/audio/crew/bridge/order_ack_0.ogg",
       "seconds": 0.8177,
       "sample_rate": 24000,
@@ -245,6 +371,48 @@
       "sample_rate": 24000,
       "peak_dbfs": -4.07,
       "sha256": "c4cae07b4353bafac7ca5697add9226a6766e27e4994f29f854392c3d6f11c61"
+    },
+    {
+      "file": "assets/audio/crew/bridge/patrol_ack_0.ogg",
+      "seconds": 1.223,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.34,
+      "sha256": "1a99ad40e744780aec7be4323d80e3b19c79ad42a81800d21c6b7b82e6de51a8"
+    },
+    {
+      "file": "assets/audio/crew/bridge/patrol_ack_1.ogg",
+      "seconds": 1.5217,
+      "sample_rate": 24000,
+      "peak_dbfs": -3.96,
+      "sha256": "08bd5fe6f5ff824e0eddc634adf2107598f2cfe833e1484ea7f8f984ba0ead8a"
+    },
+    {
+      "file": "assets/audio/crew/bridge/rescue_pickup_0.ogg",
+      "seconds": 1.223,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.04,
+      "sha256": "bbdd684f4c630a0a8b2321876e3a66b1dd014d540ded721f5a3c539d8e059962"
+    },
+    {
+      "file": "assets/audio/crew/bridge/rescue_pickup_1.ogg",
+      "seconds": 1.2443,
+      "sample_rate": 24000,
+      "peak_dbfs": -3.91,
+      "sha256": "6c778f2c86b40f9f9408964261ff82dbd5ceed0b145c9cd50b33ab2d8ebda466"
+    },
+    {
+      "file": "assets/audio/crew/bridge/speed_ack_0.ogg",
+      "seconds": 1.095,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.73,
+      "sha256": "c21c9f77bb9a436cd853b1b4ae61e9e6d8cf85560ff2527ba5f371b8b2f39c99"
+    },
+    {
+      "file": "assets/audio/crew/bridge/speed_ack_1.ogg",
+      "seconds": 1.3297,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.55,
+      "sha256": "6f0a7bc820008af90c5ebabda630971ab8cdcffd70b8889afccdc6eee6339418"
     },
     {
       "file": "assets/audio/crew/bridge/target_destroyed_0.ogg",
@@ -303,6 +471,48 @@
       "sha256": "8710ed34832f7255924fdf2d63bdb2f6a59cfb02af5f6fb59242f587a0bac819"
     },
     {
+      "file": "assets/audio/crew/watch/airborne_0.ogg",
+      "seconds": 1.223,
+      "sample_rate": 24000,
+      "peak_dbfs": -5.86,
+      "sha256": "14341f8a150c9abe0a911ad736990826e5043dd455cebfea6b2ac8d8b756dddd"
+    },
+    {
+      "file": "assets/audio/crew/watch/airborne_1.ogg",
+      "seconds": 1.3937,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.57,
+      "sha256": "0bb21a6cc4093a81eaac29e524d5215dfdfdb322ffdea0971b348776a7c108c5"
+    },
+    {
+      "file": "assets/audio/crew/watch/aircraft_aboard_0.ogg",
+      "seconds": 1.6497,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.59,
+      "sha256": "2db2b8808bbee6162b256ca8ad42fde2de7551e1bf4d65b78f5fa8d744d4a447"
+    },
+    {
+      "file": "assets/audio/crew/watch/aircraft_aboard_1.ogg",
+      "seconds": 1.351,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.41,
+      "sha256": "e312aeaa99feee72f43fa84ec483dccb3f39115c0f3c330e4b871266cb5ace1d"
+    },
+    {
+      "file": "assets/audio/crew/watch/aircraft_landed_0.ogg",
+      "seconds": 1.8203,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.71,
+      "sha256": "e90fa218d19c0b22ce6a323ba7b96fee7f559486ddea72b73e5722ffa308ff28"
+    },
+    {
+      "file": "assets/audio/crew/watch/aircraft_landed_1.ogg",
+      "seconds": 1.5643,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.24,
+      "sha256": "622984acf29d15cae92fe9f21f10885e7e8b9c7105686874055ad764bd16a483"
+    },
+    {
       "file": "assets/audio/crew/watch/aircraft_rtb_0.ogg",
       "seconds": 1.6497,
       "sample_rate": 24000,
@@ -345,6 +555,20 @@
       "sha256": "e67c746d93a9d48696e1f612052ba570d551ff36520dc35b083b27aa0a824bff"
     },
     {
+      "file": "assets/audio/crew/watch/cargo_delivered_0.ogg",
+      "seconds": 1.5857,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.17,
+      "sha256": "f857c6edf73d45d098566d2d22cca9252adf3120bc5702f0ed76afe74c03b44c"
+    },
+    {
+      "file": "assets/audio/crew/watch/cargo_delivered_1.ogg",
+      "seconds": 1.863,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.26,
+      "sha256": "5a29fd6243d11d3c239619383ce6f0c04d3bf3aa0e7a84cd4d136d9fb13ceeb0"
+    },
+    {
       "file": "assets/audio/crew/watch/contact_hostile_0.ogg",
       "seconds": 2.503,
       "sample_rate": 24000,
@@ -357,6 +581,34 @@
       "sample_rate": 24000,
       "peak_dbfs": -4.47,
       "sha256": "224e05f3a199b1de9eb68ce63ad10a37f8a5e66f65b1adae55cc4214c80b9bd1"
+    },
+    {
+      "file": "assets/audio/crew/watch/course_ack_0.ogg",
+      "seconds": 1.5003,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.53,
+      "sha256": "78d49ac718c03d57fadcbd4b73fb64dda4f8b267a4dc37d0c4975348d3d1a328"
+    },
+    {
+      "file": "assets/audio/crew/watch/course_ack_1.ogg",
+      "seconds": 1.5643,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.77,
+      "sha256": "8f40ea92c39a4c9b6e8eacf7884c0310e0d490279d754a1af705ebf865638f82"
+    },
+    {
+      "file": "assets/audio/crew/watch/field_rtb_0.ogg",
+      "seconds": 1.735,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.26,
+      "sha256": "f8c145838260b4ca543b501381761c974073157e8618690a770398e9e8c77efb"
+    },
+    {
+      "file": "assets/audio/crew/watch/field_rtb_1.ogg",
+      "seconds": 1.6497,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.4,
+      "sha256": "ec26529b8e8798cb28cc358b5ea5a3c3844fe68b1a3dac511a93c7e838ee7618"
     },
     {
       "file": "assets/audio/crew/watch/fire_out_0.ogg",
@@ -415,6 +667,34 @@
       "sha256": "96b604a7f3b3a43e693015a6727cf15dff18d9ed7503cbb01ae357afd068f2ae"
     },
     {
+      "file": "assets/audio/crew/watch/joining_tanker_0.ogg",
+      "seconds": 1.5857,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.37,
+      "sha256": "331ff6f48bd2edbc3f6a4972ed84c59e05ed952a6a843829a6d4c21ad450234d"
+    },
+    {
+      "file": "assets/audio/crew/watch/joining_tanker_1.ogg",
+      "seconds": 1.7137,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.44,
+      "sha256": "e7525c6ac1bf13b4b169af6eab1b3fdd0246efb35d866a1e357f16b3cdc7606a"
+    },
+    {
+      "file": "assets/audio/crew/watch/launch_ack_0.ogg",
+      "seconds": 1.7777,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.35,
+      "sha256": "5e7c0292f7ce31dc00affe63de850290464aabda3e9a312ebaefaac75c34c111"
+    },
+    {
+      "file": "assets/audio/crew/watch/launch_ack_1.ogg",
+      "seconds": 1.8417,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.29,
+      "sha256": "0d1701c1aaae2fc51ec7b80b31b3a35f019ed3c3a0655b21c04d4161e740bf0d"
+    },
+    {
       "file": "assets/audio/crew/watch/missile_away_0.ogg",
       "seconds": 1.4363,
       "sample_rate": 24000,
@@ -471,6 +751,20 @@
       "sha256": "d010ea8229aaa55566b9eee4976f964592f5011fbb21042e14def89b2877ad0a"
     },
     {
+      "file": "assets/audio/crew/watch/new_orders_0.ogg",
+      "seconds": 1.7777,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.47,
+      "sha256": "96cd05787df7a919aecd4c3d7e68286a2791a423793a9c012bdc6b76b986470e"
+    },
+    {
+      "file": "assets/audio/crew/watch/new_orders_1.ogg",
+      "seconds": 3.143,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.25,
+      "sha256": "a14488d17a3a1d725a4db25ebb8631f369d66b0730a3dad8ac4932dbd808b893"
+    },
+    {
       "file": "assets/audio/crew/watch/order_ack_0.ogg",
       "seconds": 1.1803,
       "sample_rate": 24000,
@@ -511,6 +805,48 @@
       "sample_rate": 24000,
       "peak_dbfs": -4.32,
       "sha256": "a75ae0cbdea510d162d92efe647b5111aa24815ee841f7685450b01ef650c512"
+    },
+    {
+      "file": "assets/audio/crew/watch/patrol_ack_0.ogg",
+      "seconds": 1.6283,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.75,
+      "sha256": "570680fc1d258c54ea593c26174f3d84fdcfd6075ee7502f4faecb9e159d8ac0"
+    },
+    {
+      "file": "assets/audio/crew/watch/patrol_ack_1.ogg",
+      "seconds": 2.0337,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.24,
+      "sha256": "8aea52319bd918c4a055904fa4bd5d9cc562ec1940589a7b4f3997149e02b511"
+    },
+    {
+      "file": "assets/audio/crew/watch/rescue_pickup_0.ogg",
+      "seconds": 1.5857,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.18,
+      "sha256": "73ef632fd81af69235d4d100f6002b361ca2fbf7d4638f230329fb6fa45bcc47"
+    },
+    {
+      "file": "assets/audio/crew/watch/rescue_pickup_1.ogg",
+      "seconds": 1.735,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.25,
+      "sha256": "30d9114feb4b273b3b639c386493b05dbca69cdb7d021db13d46c4b44aa26c6b"
+    },
+    {
+      "file": "assets/audio/crew/watch/speed_ack_0.ogg",
+      "seconds": 1.6497,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.49,
+      "sha256": "9c7efebfb2eece8f3dab32d7821e8faf18c0b4cb22992b4bb76d676690f10fbc"
+    },
+    {
+      "file": "assets/audio/crew/watch/speed_ack_1.ogg",
+      "seconds": 1.799,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.33,
+      "sha256": "957f70b49f909bd1cfdd31036e95ece335ce40fb79515d94e509827295258ecb"
     },
     {
       "file": "assets/audio/crew/watch/target_destroyed_0.ogg",

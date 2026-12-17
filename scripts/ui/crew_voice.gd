@@ -12,6 +12,9 @@ const PHRASES_PATH := "res://data/voice/phrases.json"
 const CLIP_ROOT := "res://assets/audio/crew"
 const PROFILES := ["watch", "bridge"]
 const EVENTS := [
+	"course_ack", "speed_ack", "patrol_ack", "launch_ack",
+	"airborne", "field_rtb", "aircraft_landed", "aircraft_aboard",
+	"joining_tanker", "rescue_pickup", "cargo_delivered", "new_orders",
 	"order_ack", "attack_ack", "investigate_ack", "order_refused",
 	"missile_away", "torpedo_away", "inbound_missile", "torpedo_inbound",
 	"interceptor_kill", "target_destroyed", "attack_broken_off", "own_ship_hit", "unit_lost",
@@ -219,6 +222,11 @@ func say(event: String, speaker: Variant = null, fields := {}) -> void:
 			_final_pending = line  # Finish the current transmission, then the mission result.
 			return
 		_emit(line)
+		return
+	# A dispatch already waiting behind a voice should survive a busy
+	# deck. An actual alert still clears all pending routine traffic.
+	if event != "new_orders" and _pending.get("event") == "new_orders" and now - float(_pending.t) <= STALE_S:
+		_pump()
 		return
 	var routine := compose(event, speaker, fields)
 	if routine.is_empty():

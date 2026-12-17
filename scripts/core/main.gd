@@ -289,6 +289,8 @@ func _ready() -> void:
 		if updates.size() > map.tasking_notice.total:
 			SimClock.drop_to_realtime()
 			map.tasking_notice.refresh(updates, map.tasking_notice.seen)
+			if _command_taken:
+				voice.say("new_orders")
 			map.queue_redraw()
 		radio.set_objective_text(_objective_summary())
 		if _briefing != null and _briefing.visible:
@@ -299,6 +301,7 @@ func _ready() -> void:
 			_stats["sorties"] = int(_stats.get("sorties", 0)) + 1
 			_air_operations.record_flight(a, "Departure", parent.callsign if parent != null else "Off-map base")
 			radio.flash("Airborne from %s" % (parent.callsign if parent != null else "base"), "good", a)
+			voice.say("airborne", a)
 			SoundFx.play("click")
 			_flight_pause.reported(a, FlightPause.DEPARTURE, simulation.player_faction)
 		Debug.event("[Air] %s launched" % a.callsign))
@@ -307,6 +310,7 @@ func _ready() -> void:
 			_air_operations.record_flight(a, "Landing", base.callsign)
 			var report := "Landed at %s" if base.spec.flight_facility() == "airfield" else "Recovered aboard %s"
 			radio.flash(report % base.callsign, "info", a)
+			voice.say("aircraft_landed" if base.spec.flight_facility() == "airfield" else "aircraft_aboard", a)
 			_flight_pause.reported(a, FlightPause.LANDING, simulation.player_faction))
 	simulation.aviation_manager.aircraft_ready.connect(func(a: Unit, _base: Unit) -> void:
 		_flight_pause.reported(a, FlightPause.READY, simulation.player_faction))
@@ -314,7 +318,8 @@ func _ready() -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s aboard from %s" % [RescueFlight.passengers(count), ship.callsign]
 			_air_operations.record_flight(a, "Pickup", text)
-			radio.flash(text, "good", a))
+			radio.flash(text, "good", a)
+			voice.say("rescue_pickup", a))
 	simulation.aviation_manager.people_landed.connect(func(a: Unit, base: Unit, count: int) -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s landed safely at %s" % [RescueFlight.passengers(count), base.callsign]
@@ -331,7 +336,8 @@ func _ready() -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s received %s" % [base.callsign, Airlift.manifest(crates)]
 			_air_operations.record_flight(a, "Delivered", text)
-			radio.flash(text, "good", base))
+			radio.flash(text, "good", base)
+			voice.say("cargo_delivered", base))
 	simulation.aviation_manager.recovery_requested.connect(func(a: Unit, base: Unit) -> void:
 		var event := "Return"
 		if a.airlift_target_id >= 0:
@@ -352,7 +358,7 @@ func _ready() -> void:
 			if simulation.air_mission_manager.mission_for(a) == null:
 				SimClock.drop_to_realtime()
 			radio.flash("Bingo fuel, returning", "warn", a)
-			voice.say("aircraft_rtb", a))
+			voice.say(_return_call(a), a))
 	simulation.air_mission_manager.mission_report.connect(func(m: AirMission, message: String, good: bool) -> void:
 		if m.faction == simulation.player_faction and not simulation.ai_plays_player:
 			radio.flash(message, "info" if good else "warn", m.base))
@@ -368,7 +374,8 @@ func _ready() -> void:
 		Debug.event("[Combat] group attack %d on %s ended: %s, %d of %d rounds fired" % [g.id, g.target_label(), reason, g.fired_total, g.budget]))
 	simulation.aviation_manager.aircraft_tanking.connect(func(a: Unit, tanker: Unit) -> void:
 		if a.faction == simulation.player_faction and not simulation.ai_plays_player:
-			radio.flash("Low fuel, joining %s to refuel" % tanker.callsign, "info", a))
+			radio.flash("Low fuel, joining %s to refuel" % tanker.callsign, "info", a)
+			voice.say("joining_tanker", a))
 	simulation.aviation_manager.aircraft_lost.connect(func(a: Unit, reason: String) -> void:
 		if a.faction == simulation.player_faction:
 			SimClock.drop_to_realtime()
@@ -1790,10 +1797,19 @@ func _return_selected_aircraft() -> void:
 		radio.advise("Hook aircraft in the air to send them home")
 		return
 	var sent := 0
+	var first: Unit
 	for a: Unit in flying:
 		if simulation.unit_manager.issue_order(a, Order.return_to_base()):
+			if first == null:
+				first = a
 			sent += 1
-	radio.flash("%d aircraft returning to deck" % sent, "info", flying[0] if sent == 1 else null)
+	if first == null:
+		radio.advise("No aircraft accepted the return order.")
+		return
+	var destination := first.recovery_base.callsign if first.recovery_base != null else "an off-map base"
+	var text := "Returning to " + destination if sent == 1 else "%d aircraft returning to base" % sent
+	radio.flash(text, "info", first if sent == 1 else null)
+	voice.say(_return_call(first), first)
 
 
 ## Switching tools releases the board's pause. Cancelling a pick still returns to the board.
@@ -1871,7 +1887,7 @@ func _issue_air_order(u: Unit, order: Order) -> void:
 		message = "%s: return and land at %s. Recovery includes approach, landing, refuelling and rearming." % [u.callsign, order.recovery_base.callsign] if accepted and order.recovery_base != null else "Return order rejected: " + simulation.aviation_manager.recovery_rejection_reason(u, order.recovery_base)
 	_air_operations.show_receipt(message, accepted)
 	radio.flash(message, "good" if accepted else "warn")
-	voice.say("order_ack" if accepted else "order_refused", u)
+	voice.say(_ack_event(order, u) if accepted else "order_refused", u)
 
 
 func _revise_chart_mission(m: AirMission, at: Vector2, radius: float) -> void:
@@ -4165,7 +4181,7 @@ func _report_orders(order: Order, accepted: int, refused: int, receipt_override:
 				receipt += " · %s" % refusal
 		radio.flash(receipt, "warn" if refused > 0 else "good", speaker)
 		if acknowledged_by != null:
-			voice.say(_ack_event(order), acknowledged_by, {"track": order.track})
+			voice.say(_ack_event(order, acknowledged_by), acknowledged_by, {"track": order.track})
 		if order.type == Order.Type.SET_ROE and order.roe == Unit.Roe.FREE:
 			radio.flash("Weapons free permits firing on unidentified contacts. Neutral sinkings can fail the mission.", "warn")
 	elif attempted > 0:
@@ -4209,12 +4225,29 @@ func _report_orders(order: Order, accepted: int, refused: int, receipt_override:
 		radio.advise("Select a controllable platform first")
 
 
-## Which spoken acknowledgement an accepted order earns: attack and investigate name the track.
-static func _ack_event(order: Order) -> String:
-	if order.type == Order.Type.ENGAGE or order.type == Order.Type.ATTACK:
-		return "attack_ack"
-	if order.type == Order.Type.INVESTIGATE:
-		return "investigate_ack"
+## "Mother" is a ship. Follow the actual destination, including a
+## diversion away from the carrier and a return outside the chart.
+static func _return_call(a: Unit) -> String:
+	var base := a.recovery_base if a != null else null
+	return "aircraft_rtb" if base != null and base.spec.flight_facility() != "airfield" else "field_rtb"
+
+
+static func _ack_event(order: Order, speaker: Unit = null) -> String:
+	match order.type:
+		Order.Type.ENGAGE, Order.Type.ATTACK:
+			return "attack_ack"
+		Order.Type.INVESTIGATE:
+			return "investigate_ack"
+		Order.Type.MOVE, Order.Type.SET_COURSE:
+			return "course_ack"
+		Order.Type.SET_SPEED:
+			return "speed_ack"
+		Order.Type.PATROL:
+			return "patrol_ack"
+		Order.Type.LAUNCH_AIRCRAFT:
+			return "launch_ack"
+		Order.Type.RETURN_TO_BASE:
+			return _return_call(speaker)
 	return "order_ack"
 
 

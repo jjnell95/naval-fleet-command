@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Calls from the bridge and the flight deck, December 2026
+
+- The crew has 48 new radio clips. Listen for speed, course and patrol acknowledgements, revised tasking, launch preparations and the pilot’s airborne report. The landing call distinguishes a flight deck from a runway.
+- Flights joining a tanker, picking up survivors or delivering supplies report what happened. Return calls follow the actual destination after a diversion. The group return shortcut identifies the first aircraft that accepted the order.
+- A change of orders waiting on a busy channel survives routine acknowledgements. Urgent warnings retain priority. The clips play locally on desktop and in the browser.
+
 ## Flight commands from the chart, December 2026
 
 - Shift-click a launch, approach or other flight row in **AIR** to open the displayed aircraft. On a mission row, this takes you to the airborne member with the least fuel. Your ships stay selected.
