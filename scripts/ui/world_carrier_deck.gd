@@ -149,6 +149,7 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 		if not first.spec.can_hover and parked.has(first):
 			var roll := parked[first].node as Node3D
 			var rotation_fraction := smoothstep(0.69, 1.0, fraction)
+			Motion.vector_ports(roll, Motion.ROLL_VECTOR * rotation_fraction)
 			roll.rotate_object_local(Vector3.BACK, Motion.ROTATE_RAD * rotation_fraction)
 			roll.position.y += Motion.ROTATE_M * rotation_fraction * _deck.w
 	_ground_shadows(id, shore, first != null, occupied, records)
@@ -216,14 +217,6 @@ func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
 			continue
 		var rec: Dictionary = records.get("u:%d" % base.id, {})
 		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
-			continue
-		if Art.FLIGHT_DECKS.has(rec.model_id):
-			# Full decks have a clear centre lane. Keep their returns in
-			# the visible list without claiming a helicopter circle.
-			if a.flight_state == Unit.FlightState.RECOVERING:
-				if not result.has(base):
-					result[base] = {}
-				result[base][a] = 0
 			continue
 		if not a.spec.can_hover or not Art.HELIPADS.has(rec.model_id):
 			continue

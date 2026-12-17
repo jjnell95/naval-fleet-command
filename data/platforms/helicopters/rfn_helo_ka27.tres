@@ -14,7 +14,7 @@ max_speed_kn = 145.0
 cruise_speed_kn = 110.0
 turn_rate_deg_s = 6.0
 accel_kn_s = 2.0
-length_m = 12.25
+length_m = 15.8
 displacement_t = 10.0
 source_status = "PUBLIC: platform identity and broad system roles; see docs/REALISM.md. GAMEPLAY_ESTIMATE: signatures, ranges, effectiveness, channels, loadouts, endurance and combat parameters. Fictional scenario fit; not an operational capability claim."
 sensor_ids = PackedStringArray("vgs3_dipping", "osminog_radar")
@@ -37,6 +37,7 @@ decoy_count = 4
 decoy_effectiveness = 0.30
 weapon_loadout = {"apr3": 1}
 
+recognition_note = "Two three-blade rotors share one mast. Look for the rounded chin, long side floats, four fixed wheels and twin fins. There is no tail rotor."
 role = "Embarked ASW helicopter • dipping sonar"
 
 service_note = "Coaxial-rotor naval ASW helicopter; sensor performance estimated."
