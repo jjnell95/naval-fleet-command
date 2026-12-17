@@ -186,7 +186,7 @@ NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs wor
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
 ```
 
-Append `--timings` to the `--fleet-scale-only` command to measure 200 individual simulation ticks after reloading the same fleet. The JSON report gives the median, 95th percentile and slowest tick in milliseconds, separately from save and load time. It excludes drawing. Compare the same seed, build type and machine.
+Append `--timings` to the `--fleet-scale-only` command to measure pointer movement, regional map updates and 200 individual simulation ticks. The regional samples time 64 CPU updates after reloading the paused fleet, first with one ship selected and then with the full friendly roster. They include preparing the dots and layers. Rendering and presentation to the screen are separate. The JSON report also gives the median, 95th percentile and slowest simulation tick in milliseconds, separately from save and load time. Compare the same seed, build type and machine.
 
 That flag also measures a 60-frame pointer sweep across the paused chart before the ship chooser opens. The `pointer_*` fields report full plot draws and the time spent dispatching input and issuing chart drawing commands. The measurements exclude GPU and 3D render time. To compare redraw counts at the same simulated display rate, put `--fixed-fps 60` before `--script` in the command.
 

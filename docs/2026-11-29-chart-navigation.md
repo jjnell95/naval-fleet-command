@@ -34,6 +34,8 @@ Zoom with the wheel and pan with the middle button or **Alt-drag**. The points s
 
 Drag a box from open water to select friendly platforms. The count updates as you drag. Include the centre of a **×10** badge to get all ten ships, or double-click the badge to zoom in and pick individual ships. **Shift-drag** previews how many new platforms will join the existing group. The current lead stays first.
 
+White brackets around a badge mean the whole group is selected. Amber brackets and a bar along the bottom show a partial selection. Hover for the exact number and the group leader. When just one ship from the group would receive your order, the card names it. **Shift-click** fills out that selection without replacing your chosen lead. **Shift-click** the full group to drop it from the selection.
+
 To pick one ship from a group, **Alt-click** its badge and choose a name. This works on both layouts, including **Option-click** on Mac. **Shift+Alt-click** lets you add or remove one ship at a time. Dragging with **Alt** still pans.
 
 **Esc** cancels a selection or a pan. **Ctrl-drag** frames a rectangle on either layout. Use **[** to return to the preceding view. With Classic keys, **Ctrl+click** zooms in on a point and **Ctrl+right-click** zooms out.

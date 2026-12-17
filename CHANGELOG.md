@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Selecting part of a fleet, December 2026
+
+- A partially selected group has amber brackets and a bar showing how many ships are selected. Hover for the count, the group leader and the name of a single selected member.
+- Both charts now check which ships are selected in one pass. This cuts the cost of displaying hundreds of selected ships.
+
 ## Pause timer, December 2026
 
 - Set a one-time pause from the speed menu or with **Shift+T**. The timer follows the game clock across changes of speed, manual pauses and saves.

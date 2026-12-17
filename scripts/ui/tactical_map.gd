@@ -2053,13 +2053,16 @@ func _select_group(group: Array, additive: bool) -> void:
 	if not additive:
 		select_units(group)
 		return
+	var kept := FleetOverview.unit_set(selected)
+	if FleetOverview.selected_count(group, kept) == group.size():
+		var removed := FleetOverview.unit_set(group)
+		select_units(selected.filter(func(u: Unit) -> bool: return not removed.has(u)))
+		return
 	var next := selected.duplicate()
-	var remove := group.all(func(u: Unit) -> bool: return selected.has(u))
 	for member: Unit in group:
-		if remove:
-			next.erase(member)
-		elif not next.has(member):
+		if not kept.has(member):
 			next.append(member)
+			kept[member] = true
 	select_units(next)
 
 
@@ -2188,13 +2191,13 @@ func clear_selection() -> void:
 func _prune_selection() -> void:
 	if selected_track != null and selected_track.status == Track.Status.LOST:
 		select_track(null)
-	var before := selected.size()
-	selected = selected.filter(func(u: Unit) -> bool: return u.alive)
-	if selected.size() != before:
-		_normalize_interaction_state()
-		selection_changed.emit(selected)
-	else:
-		_normalize_interaction_state()
+	for unit: Unit in selected:
+		if not unit.alive:
+			selected = selected.filter(func(u: Unit) -> bool: return u.alive)
+			_normalize_interaction_state()
+			selection_changed.emit(selected)
+			return
+	_normalize_interaction_state()
 
 
 ## An own platform's stable track number (1, 2, ...): roster order, assigned on first sight and
@@ -3688,6 +3691,7 @@ func _draw_units() -> void:
 		MapSymbols.draw_ntds(self, world_to_screen(wreck["pos"]).round(), COL_DESTROYED_OWN, MapSymbols.Frame.FRIENDLY, wreck["domain"], wreck["rotary"])
 	var view := Rect2(Vector2.ZERO, size).grow(64.0)
 	var units := _own_units()
+	var selection := FleetOverview.unit_set(selected)
 	var groups := FleetOverview.own(units, ppn)
 	_hover.groups = groups
 	var members := FleetOverview.members(groups)
@@ -3702,8 +3706,9 @@ func _draw_units() -> void:
 				var dot := world_to_screen(arr[i])
 				if dot.distance_to(sp) > MapSymbols.RADIUS + 2.0:
 					_draw_dot(dot, Color(COL_FRIENDLY, 0.1 + 0.4 * float(i + 1) / float(arr.size())))
+		var picked := selection.has(u)
 		if show_routes:
-			_draw_route(u, sp)
+			_draw_route(u, sp, picked)
 		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive and not members.has(u):
 			var preview := u == _drag_escort and _drag_moved
 			var station := _mouse if preview else world_to_screen(escort_station_point(u))
@@ -3718,8 +3723,9 @@ func _draw_units() -> void:
 		if members.has(u):
 			if groups.has(u):
 				var group: Array = groups[u]
-				var hooked := group.any(func(member: Unit) -> bool: return selected.has(member))
-				FleetOverview.draw_badge(self, sp, group.size(), COL_FRIENDLY, _font, hooked)
+				var count := FleetOverview.selected_count(group, selection)
+				var hooked := count > 0
+				FleetOverview.draw_badge(self, sp, group.size(), COL_FRIENDLY, _font, count)
 				# Reserve the whole badge in the label grid even when no name is shown.
 				_queue_label("u:%d" % u.id, sp, 15.0, track_number_text(u) if hooked else "", u.callsign if hooked else "", 1.0, hooked)
 			_draw_casualty_ticks(u, sp, MapSymbols.RADIUS)
@@ -3728,7 +3734,7 @@ func _draw_units() -> void:
 		var extent := _draw_platform(sp, COL_FRIENDLY, MapSymbols.Frame.FRIENDLY, _unit_domain(u), u.spec.can_hover, u.spec.id, SubmarineComms.reported_heading(u))
 		if show_leaders:
 			MapSymbols.draw_leader(self, sp, SubmarineComms.reported_heading(u), MapSymbols.leader_px(SubmarineComms.reported_speed(u), ppn), COL_FRIENDLY, extent)
-		if selected.has(u):
+		if picked:
 			MapSymbols.draw_brackets(self, sp, COL_SELECT, _bracket_box(extent))
 		_draw_casualty_ticks(u, sp, extent)
 		_draw_threat_marks(u, sp)
@@ -3741,13 +3747,13 @@ func _draw_units() -> void:
 				number += rescue_annotation(u)
 			else:
 				label += rescue_annotation(u)
-		_queue_label("u:%d" % u.id, sp, extent, number, label, 1.0, selected.has(u))
+		_queue_label("u:%d" % u.id, sp, extent, number, label, 1.0, picked)
 
 
 ## A route as PIM legs: thin white lines from the symbol's edge through small white + waypoints.
 ## Where the coast is in the way of a hooked hull's leg, the leg turns red past the beach, with an
 ## X where it hits.
-func _draw_route(u: Unit, sp: Vector2) -> void:
+func _draw_route(u: Unit, sp: Vector2, picked: bool) -> void:
 	if not SubmarineComms.connected(u) or u.waypoints.is_empty():
 		return
 	_hover.routes.append(u)
@@ -3756,7 +3762,7 @@ func _draw_route(u: Unit, sp: Vector2) -> void:
 	if first.distance_to(sp) > MapSymbols.RADIUS:
 		prev = sp + (first - sp).normalized() * MapSymbols.RADIUS
 	var prev_world := SubmarineComms.reported_position(u)
-	var check_land := selected.has(u) and u.needs_sea_room() and not Terrain.is_empty()
+	var check_land := picked and u.needs_sea_room() and not Terrain.is_empty()
 	var approach := patrol_approach_size(u)
 	# Show the resulting numbers while editing. Dim only the legs being
 	# replaced so the cyan proposal remains distinct from the old course.
@@ -4445,8 +4451,7 @@ func _draw_hover_card() -> void:
 	var sample := _hover_sample()
 	var group := _group_at(_mouse, sample)
 	if not group.is_empty():
-		_draw_card(PackedStringArray(["%s  ·  %d ships" % [group[0].callsign, group.size()],
-			"Click to select group · Double-click to zoom", "Alt-click to choose an individual ship"]), COL_FRIENDLY)
+		_draw_card(FleetOverview.hover_lines(group, FleetOverview.unit_set(selected)), COL_FRIENDLY)
 		return
 	var symbol := _symbol_at(_mouse, false, sample)
 	if symbol is Unit:

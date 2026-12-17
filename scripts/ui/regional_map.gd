@@ -460,6 +460,7 @@ func _update_dots(own: Array[Unit]) -> void:
 	var held := PackedByteArray()
 	var pane := Rect2(Vector2.ZERO, size)
 	var projection := _world_to_pane()
+	var selection := FleetOverview.unit_set(map.selected) if map != null else {}
 	var tracks: Array = _positioned_tracks() if map != null else []
 	for t: Track in tracks:
 		var p := projection * t.position
@@ -474,7 +475,7 @@ func _update_dots(own: Array[Unit]) -> void:
 			points.append(p)
 			colors.append(TacticalMap.COL_FRIENDLY)
 			held.append(int(SubmarineComms.connected(u)))
-			hooked.append(int(map.selected.has(u)))
+			hooked.append(int(selection.has(u)))
 	var view := view_rect()
 	_preview(tracks, own)
 	if view.has_area():
