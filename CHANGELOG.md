@@ -2,6 +2,62 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep group orders in step with the pointer, December 2026
+
+- The command strip updates by the next frame when moving from open water onto a ship or back. Changing the selection also updates the available controls.
+- Keep the existing course preview while moving across the same type of water between regular updates. The game still checks the current orders and positions when you click.
+
+## Keep the current watch when a save has broken screen records, December 2026
+
+- Check the saved track numbers, groups, logs and clock before leaving the current engagement. A rejected load keeps the selection, pause state and recovery slots.
+- Restore usable chart marks, circles and corridors up to the same 64-item limit as the live chart. Continue numbering from the last valid label.
+
+## Check the engagement that actually ran, December 2026
+
+- The scenario sweep checks the loaded operation, seed, AI mode, terrain and exact finish time. It rejects incomplete runs and engine errors even after a successful process exit.
+- Keep the current log on timeout. Separate victories, defeats and samples that are still in progress.
+
+## Read the speed the game is delivering, December 2026
+
+- When a heavy battle drops below real time, the clock now shows the lower rate. A half-speed frame average reads 1× > 0.5×.
+- Keep fractional steps from saved time settings consistent in the briefing, options, menus, controls and clock. Preset speeds still use whole numbers.
+
+## Spend less time checking distant fleets, December 2026
+
+- Work out transmitter strength when a receiver can first use it. Reuse it within the same sensor update and discard it before the next one. Keep report order and the quarter-second clock unchanged.
+
+## Delete only the saved engagement you confirmed, December 2026
+
+- Check that the selected slot still contains the version shown when you pressed Delete. If another session replaced it, refresh the list and leave the newer file alone.
+- Explain a missing file or a failed deletion. When an older backup cannot be removed, keep the current version in place.
+
+## Keep the contact plot responsive with a large fleet, December 2026
+
+- Use the ships and aircraft with local reports to assemble the commander's picture. Preserve fleet order when two reports describe the same contact. Recheck the link and voice communications each time.
+- Look up a shared contact once and skip searching the whole plot for missing contacts when the index covers it.
+
+## Browse long save histories without waiting on every file, December 2026
+
+- Open Saved Engagements immediately. Show progress while checking the files, keep the dialog dismissible and enable Load and Delete when the complete list is ready.
+- If a save is in progress, wait for the new history without blocking the screen. Reject damaged files and preserve the selection order, newest first.
+
+## Keep automatic saves separate from player files, December 2026
+
+- Keep the last five readable automatic saves. Leave damaged entries and renamed backups in place, including manual saves with an `autosave-` prefix.
+- Choose the next slot from file names. Rotating automatic saves no longer reads every manual engagement twice.
+- **Save Now** always picks a free slot, even if the computer clock has moved backwards.
+- Refuse incomplete saves and engagements above the 256 MiB decompressed size limit before replacing a good file. Keep pending reports and labels as they were at the moment of capture.
+
+## Save gameplay options as one change, December 2026
+
+- Write a complete preference update in one operation. A stored campaign choice, interface size or display setting survives a gameplay change and recovery from an interrupted replacement.
+- Reject non-numeric or non-finite steps in a saved time ladder and use the Normal speeds. A bad step could stop the simulation clock when selected.
+
+## Keep browser options and autosaves, December 2026
+
+- A first browser visit now starts in Classic with crew voice on, matching the desktop. A returning player gets their stored gameplay, sound, keyboard, interface scale and observer choices.
+- The browser launcher passes a flag to load the artwork. The game used to mistake it for an automated test, disabling the player profile and autosaves. Actual test launches stay isolated.
+
 ## Protect an engagement when saving fails, December 2026
 
 - A failed autosave before restart, quickload, loading from the list, or changing operation leaves the current engagement in place. Choose **Stay here** to keep it or **Leave unsaved** to proceed. The clock waits while you decide.

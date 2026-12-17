@@ -64,11 +64,11 @@ var _mark_remove: Button
 var _mark_position := Vector2.ZERO
 ## Simulated time of the last autosave attempt in this engagement.
 var _autosaved_at := 0.0
-## Autosave in play only. Any run with command-line arguments (the test suites, the validation
-## tools, the dev harness) leaves the player's saves alone, as it does their settings.
-var _autosave_enabled := OS.get_cmdline_user_args().is_empty()
+## Enabled for a player session after the launch arguments are checked.
+var _autosave_enabled := false
 var _fleet_operations: FleetOperations
 const SailingOrders := preload("res://scripts/ui/sailing_orders.gd")
+const SavedPresentation := preload("res://scripts/ui/saved_presentation.gd")
 var _sailing: SailingOrders
 var _weapon_control: WeaponControl
 var _modal_pause_captured := false
@@ -146,6 +146,12 @@ var _driven_run := false
 ## The Classic key layout (off by default): a translation in front of the default key handler for
 ## the keys a commander raised on the late-1990s fleet games reaches for. A user setting.
 var classic_keys := false
+
+
+## The browser loader needs one flag for its split packs. Additional
+## arguments, scripts and headless runs must still leave the profile alone.
+static func player_session(args: PackedStringArray, web: bool, automated: bool) -> bool:
+	return not automated and (args.is_empty() or (web and args.size() == 1 and args[0] == WebArt.PACK_ARGUMENT))
 
 
 func _ready() -> void:
@@ -486,10 +492,8 @@ func _ready() -> void:
 		print("[Dev] seed pinned to %d" % seed_value)
 	if scripted:
 		SoundFx.enabled = false
-	# A player launches with no arguments, in the browser or on the desktop. Anything else is a
-	# driven run (a smoke, a probe, a screenshot), which never saves preferences and never reaches
-	# crew audio playback.
-	_driven_run = scripted or CrewVoice.automated_run() or not args.is_empty()
+	_driven_run = not player_session(args, OS.has_feature("web"), CrewVoice.automated_run())
+	_autosave_enabled = not _driven_run
 	InterfaceScale.initialize(get_window(), _driven_run, args)
 	_world_view.set_quality(ObserverQuality.preference(_driven_run, args), false)
 	set_classic_keys(args.has("--classic-keys") or (not _driven_run and bool(UserSettings.get_value("controls", "classic_keys", false))), false)
@@ -841,6 +845,9 @@ func load_engagement(path: String, leave_unsaved := false) -> String:
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
 	var payload: Dictionary = file["payload"]
+	var screen_error := SavedPresentation.validate(payload.get("presentation", {}))
+	if screen_error != "":
+		return screen_error
 	var checked := SimSnapshot.Checked.new(payload.get("simulation"))
 	if checked.error != "":
 		return checked.error
@@ -1079,7 +1086,8 @@ func _restore_presentation(d: Dictionary) -> void:
 	_sailing.pause_at_station = bool(d.get("pause_at_station", false))
 	_pause_timer.restore(d.get("pause_after"))
 	_flight_pause.restore(d.get("flight_pause"), by_id, simulation.player_faction)
-	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
+	# A future timestamp must not postpone the next periodic save.
+	_autosaved_at = minf(SimClock.sim_time, float(d.get("autosaved_at", SimClock.sim_time)))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
 	for t: Track in map._visible_tracks():
@@ -1410,12 +1418,14 @@ func _build_screens() -> void:
 	_saves.name = "SavedEngagements"
 	_saves.closed.connect(_close_saved_engagements)
 	_saves.save_requested.connect(func() -> void:
-		var why := save_engagement("save-%d" % SaveGame.next_serial(), "manual", "Saved %s" % SimClock.datetime_string())
+		var why := save_engagement(SaveGame.next_manual_slot(), "manual", "Saved %s" % SimClock.datetime_string())
 		_saves.refresh()
 		_saves.show_message("Saved." if why == "" else "Cannot save: " + why, why == ""))
-	_saves.delete_requested.connect(func(path: String) -> void:
-		SaveGame.remove(path)
-		_saves.refresh())
+	_saves.delete_requested.connect(func(path: String, generation: PackedByteArray) -> void:
+		var why := SaveGame.remove(path, generation)
+		_saves.refresh()
+		if why != "":
+			_saves.show_message("Cannot delete: " + why, false))
 	_saves.load_requested.connect(_request_load)
 	add_child(_saves)
 	_saves.hide()
@@ -2156,7 +2166,7 @@ func _palette_actions() -> Array[Dictionary]:
 		actions.append({"id": "ui_scale_%d" % percent, "label": "Interface size: %d%%" % percent, "description": "Scale text, chart labels and controls together.", "shortcut": "", "enabled": true, "state": "selected" if InterfaceScale.percent == percent else ""})
 	var ladder := SimClock.speeds()
 	for i in ladder.size():
-		actions.append({"id": "speed_%d" % i, "label": "Set time to %d×" % int(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
+		actions.append({"id": "speed_%d" % i, "label": "Set time to %s" % SimClock.speed_text(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
 	return actions
 
 
@@ -2914,7 +2924,10 @@ func set_classic_keys(on: bool, persist := true) -> void:
 func _set_time_scale(index: int) -> void:
 	var ladder := SimClock.speeds()
 	if index >= ladder.size():
-		radio.advise("%d× is the ceiling: %s" % [int(SimClock.ceiling()), ("T steps the time scale" if classic_keys else "keys 1 to %d set the time scale" % ladder.size()) if ladder.size() > 1 else "time runs at real time only"])
+		var hint := "Time runs at real time only."
+		if ladder.size() > 1:
+			hint = "T steps the time scale." if classic_keys else "Keys 1 to %d set the time scale." % ladder.size()
+		radio.advise("%s is the ceiling. %s" % [SimClock.speed_text(SimClock.ceiling()), hint])
 		return
 	SimClock.set_speed_index(maxi(index, 0))
 
@@ -2927,8 +2940,10 @@ func _choose_options(o: GameOptions) -> void:
 	var was := options.preset()
 	_preferred = o.duplicate_options()
 	_options_from_engagement = false
-	_apply_options(_preferred, true, true)
-	if options.preset() != was:
+	var stored := _apply_options(_preferred, true, true)
+	if not stored and not _driven_run:
+		radio.advise("Settings applied for this session. Could not save your preferences.")
+	elif options.preset() != was:
 		radio.advise("Gameplay %s: %s" % [options.label(), options.summary()])
 
 
@@ -2938,17 +2953,16 @@ func _choose_options(o: GameOptions) -> void:
 ## player's preference; a restored engagement's options are applied without it. `sound` switches
 ## the voice and ambient bed to match: always for the commander's own choice, never on its own in a
 ## driven run, which must not reach the system's speech unasked.
-func _apply_options(o: GameOptions, persist: bool, sound: bool) -> void:
+func _apply_options(o: GameOptions, persist: bool, sound: bool) -> bool:
 	options = o.duplicate_options()
 	SimClock.set_speeds(options.time_scales)
 	# Under the Classic ceiling the watch is slow enough to listen to, so routine reports are spoken.
 	voice.routine_ceiling = options.ceiling() if options.ceiling() <= GameOptions.CLASSIC_CEILING else 1.0
 	_apply_doctrine()
 	if sound:
-		_apply_sound(options, persist)
-	if persist:
-		GameOptions.save_preferred(options)
+		_apply_sound(options)
 	_show_options()
+	return not persist or GameOptions.save_preferred(options)
 
 
 ## The simulation's share of the options, for the side the player commands: engagement after
@@ -2981,13 +2995,13 @@ func _set_arrival_doctrine(u: Unit) -> void:
 		simulation.unit_manager.issue_order(u, Order.set_air_defence_mode(automatic))
 
 
-func _apply_sound(o: GameOptions, persist: bool) -> void:
+func _apply_sound(o: GameOptions) -> void:
 	if o.voice != voice.enabled:
-		var note := voice.toggle(persist)
+		var note := voice.toggle(false)
 		if _command_taken or voice.enabled != o.voice:
 			radio.advise(note)
 	if o.ambient != SoundFx.ambient_enabled:
-		SoundFx.set_ambient_enabled(o.ambient, persist)
+		SoundFx.set_ambient_enabled(o.ambient, false)
 
 
 func _show_options() -> void:
