@@ -30,24 +30,50 @@ static func coastal_mission() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/coastal_mission.json"))
 
 
+## Position checks need the actual placements. Objectives can also name a
+## flight before it takes off. Only explicit callsigns are stable, and an
+## unnamed detachment still occupies space at its host.
+static func _chart_rows(placements: Array, targets: bool) -> Array:
+	var rows := placements.duplicate()
+	if not targets:
+		return rows
+	for host: Dictionary in placements:
+		if not host.has("air_wing"):
+			continue
+		var base := DataDB.platform(host.get("platform", ""))
+		if base == null:
+			continue
+		var room := base.aircraft_capacity
+		for entry: Dictionary in host.air_wing:
+			if room <= 0:
+				break
+			if not base.can_operate(DataDB.platform(entry.get("platform", ""))):
+				continue
+			for name in ScenarioLoader.flight_names(entry, room):
+				rows.append({"callsign": name, "platform": entry.platform,
+						"faction": host.faction, "home": host.callsign})
+			room -= clampi(int(entry.get("count", 1)), 0, room)
+	return rows
+
+
 ## Check every opening and scheduled position, including mutually exclusive event variants.
 ## Only names shared by every option can support an unconditional objective.
 static func authored_units(sc: Dictionary, guaranteed_only := false) -> Array:
-	var roster: Array = sc.get("units", []).duplicate()
+	var roster := _chart_rows(sc.get("units", []), guaranteed_only)
 	for event: Dictionary in sc.get("events", []):
 		var base: Array = event.get("reinforcements", [])
 		var options: Array = event.get("variants", [])
 		if options.is_empty():
-			roster.append_array(base)
+			roster.append_array(_chart_rows(base, guaranteed_only))
 			continue
-		var common: Array = options[0].get("reinforcements", base).duplicate()
+		var common := _chart_rows(options[0].get("reinforcements", base), true) if guaranteed_only else []
 		for option: Dictionary in options:
 			var arrivals: Array = option.get("reinforcements", base)
 			if not guaranteed_only:
 				roster.append_array(arrivals)
 				continue
 			var names := {}
-			for row: Dictionary in arrivals:
+			for row: Dictionary in _chart_rows(arrivals, true):
 				names[row["callsign"]] = row["faction"]
 			common = common.filter(func(row: Dictionary) -> bool:
 				return names.get(row["callsign"]) == row["faction"])
