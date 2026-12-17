@@ -659,7 +659,9 @@ func _visual_smoke() -> void:
 	library._search.text = "F-35"
 	library._filter("F-35")
 	var matched_ids: Array = library._specs.map(func(p: PlatformSpec) -> String: return p.id)
-	checks["search finds both Lightning variants"] = matched_ids.has("usn_fighter_f35c") and matched_ids.has("rn_fighter_f35b") and library._specs.size() < DataDB.all_platforms().size()
+	checks["search finds all three Lightning variants"] = matched_ids.has("usaf_fighter_f35a") \
+		and matched_ids.has("rn_fighter_f35b") and matched_ids.has("usn_fighter_f35c") \
+		and library._specs.size() < DataDB.all_platforms().size()
 	library._filter("no-such-platform")
 	checks["empty results clear the model"] = library._specs.is_empty() and library._stage._model == null
 	library.inspect("usn_ddg_burke_iii")
@@ -674,11 +676,19 @@ func _visual_smoke() -> void:
 	(library._loadout.get_child(0) as Button).pressed.emit()
 	checks["carrier card returns to platform inspection"] = not library._weapons
 	var stage := library._stage
+	# Measure the actual view axes. A square-on profile and a top-down
+	# plan are exact views, including the up direction at the pole.
 	stage.set_view("profile")
-	checks["profile preset"] = absf(stage._pitch - .03) < .001
+	checks["profile preset"] = stage._camera.global_basis.is_equal_approx(Basis.IDENTITY)
 	stage.set_view("plan")
-	checks["plan preset"] = absf(stage._pitch - 1.54) < .001
+	checks["plan preset"] = stage._camera.global_basis.z.is_equal_approx(Vector3.UP) \
+		and stage._camera.global_basis.y.is_equal_approx(Vector3.FORWARD)
+	stage.set_view("front")
+	checks["front preset"] = stage._camera.global_basis.z.is_equal_approx(Vector3.RIGHT) \
+		and stage._camera.global_basis.y.is_equal_approx(Vector3.UP)
 	stage.reset_view()
+	var framing := stage._camera.global_transform
+	var scale := stage._camera.size
 	var yaw := stage._yaw
 	var down := InputEventMouseButton.new()
 	down.button_index = MOUSE_BUTTON_LEFT
@@ -695,9 +705,10 @@ func _visual_smoke() -> void:
 	wheel.pressed = true
 	for i in 80:
 		stage._gui_input(wheel)
-	checks["zoom clamps safely"] = stage._zoom >= 7.5 and stage._zoom <= 24
+	checks["zoom clamps safely"] = stage._zoom == 7.5 and stage._camera.size < scale
 	stage.reset_view()
-	checks["reset restores framing"] = stage._zoom == 13.5 and stage._yaw == 0
+	checks["reset restores framing"] = stage._zoom == 13.5 and stage._yaw == 0.5 and stage._pitch == 0.38 \
+		and stage._camera.global_transform.is_equal_approx(framing) and is_equal_approx(stage._camera.size, scale)
 	library.inspect("phalanx_ciws", true)
 	await main.get_tree().process_frame
 	await main.get_tree().process_frame

@@ -8,6 +8,14 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## US Air Force runway aircraft
+
+The [Air Force E-3 Sentry fact sheet](https://www.af.mil/About-Us/Fact-Sheets/Display/article/104504/e-3-sentry-awacs/) gives the aircraft's role, dimensions and distinctive 707 airframe with a rotating dome. [Northrop Grumman](https://news.northropgrumman.com/e-2d/How-Northrop-Grumman-Leads-in-Airborne-Early-Warning-and-Control) lists the AN/APY-1 and AN/APY-2 on the E-3 family. The game uses an AN/APY-2 fit. The stripe turns for recognition regardless of sensor orders.
+
+[Boeing](https://www.boeing.com/defense/fighters-and-bombers/f-15ex-eagle) identifies the two-seat F-15EX Eagle II and its proportions. [Air & Space Forces Magazine](https://www.airandspaceforces.com/new-radar-for-f-15ex-more-range-without-demanding-more-power/) identifies its AN/APG-82(V)1 radar. The [Air Force F-35A fact sheet](https://www.af.mil/about-us/fact-sheets/display/article/478441/f-35a-lightning-ii/) identifies the conventional takeoff variant and its shorter span. The A uses the game's existing Lightning sensor set.
+
+The aircraft use the common flight, tanker and contact systems. Patrol loads, launch and recovery cycles, electronic support and all detection and performance values are gameplay estimates. The game omits connector types, individual controller stations and differences between production blocks. Paint and tail markings are illustrative.
+
 ## Ship names
 
 The optional Fleet Builder list in `scripts/simulation/ship_names.gd` uses historical U.S. Navy, Coast Guard and Military Sealift Command ship names. A number labels the ship that bore it. The register spans the ships' histories, including names retired or changed since commissioning. It does not describe any year's deployments, availability or equipment. Legacy and modern versions of a class can have separate pools. A ship without a match gets a class label and exercise number.

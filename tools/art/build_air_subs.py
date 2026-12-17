@@ -265,7 +265,8 @@ def deck_trim(m, body, L, wing, side, accent):
                    side, "array_face", "panel line", 6)
 
 
-def lightning(m, spec, carrier=False):
+def lightning(m, spec, variant="B"):
+    carrier = variant == "C"
     L = spec["length_m"]
     span = 13.1 if carrier else 10.7
     body = jet_body(m, L, width=.056, height=.055, broad=.086)
@@ -298,9 +299,17 @@ def lightning(m, spec, carrier=False):
     intake(m, L, .19, L * .068, -.20, .58, .67)
     jet_engine(m, L, 0, -.10, L * .045)
     cockpit(m, L, x=.22, length=.21, width=.084, base=.057, height=.049)
-    if not carrier:
+    if variant == "B":
         # Closed lift-fan door follows the upper fuselage, without a raised disc.
         m.ellipsoid(-.20, 0, L * .054, .79, .66, .042, 28, 6, "lift_fan_door", "airframe_light")
+    elif variant == "A":
+        # A flush receptacle on the centreline, just aft of the canopy.
+        for side in (-1, 1):
+            for a, b, w, colour in ((.023, .091, 13, "array_face"),
+                                    (.027, .087, 11, "airframe_light")):
+                shell = body if w == 13 else [(x, y, z+.008, h) for x, y, z, h in body]
+                body_panel(m, L, shell, [(a, 0), (b, 0), (b-.009, w), (a+.009, w)],
+                           side, colour, "refuelling door")
 
 
 def delta_fighter(m, spec, kind="rafale"):
@@ -781,7 +790,7 @@ BUILDERS.update({
     "rfn_strike_su30sm": partial(twin_fighter, kind="flanker", twin=True, canards=True),
     "pla_fighter_j15": partial(twin_fighter, kind="flanker", canards=True),
     "pla_fighter_j16": partial(twin_fighter, kind="flanker", twin=True),
-    "usn_fighter_f35c": partial(lightning, carrier=True),
+    "usn_fighter_f35c": partial(lightning, variant="C"),
     "rn_fighter_f35b": lightning,
     "fra_fighter_rafale_m": delta_fighter,
     "raf_fighter_typhoon": partial(delta_fighter, kind="typhoon"),

@@ -10,6 +10,7 @@ from build_models import BUILDERS, Model, platform_specs
 
 # Number of engines mounted beneath wings, number mounted directly in the fin.
 AIRCRAFT = {
+    "usaf_aew_e3": (4, 0),
     "usaf_c17a": (4, 0), "usaf_c5m": (4, 0), "usaf_kc46a": (2, 0),
     "usaf_kc135r": (4, 0), "usn_c40a": (2, 0), "cw90_c141b": (4, 0),
     "cw90_kc10a": (2, 1),
@@ -21,6 +22,7 @@ AFT_ENGINES = {"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b"}
 
 # Number of tyres on the nose, then on each main assembly (sorted).
 WHEELS = {
+    "usaf_aew_e3": (2, 4, 4), "usaf_fighter_f15ex": (1, 1, 1), "usaf_fighter_f35a": (1, 1, 1),
     **{sid: (2, 2, 2) for sid in AFT_ENGINES},
     "usaf_c5m": (4, 6, 6, 6, 6), "usaf_c17a": (2, 3, 3, 3, 3),
     "usaf_kc46a": (2, 4, 4), "usaf_kc135r": (2, 4, 4), "cw90_c141b": (2, 4, 4),
@@ -124,6 +126,22 @@ def inspect_gear(model, wanted):
                 yield f"tyre {n + 1} intersects {other.name}"
 
 
+def inspect_dome(model):
+    supports = model.named("dome support")
+    bearing = model.named("dome bearing")
+    dome = model.named("rotodome")
+    if len(supports) != 2 or len(bearing) != 1 or len(dome) != 1:
+        yield "the rotodome needs one bearing and two supports"
+        return
+    if not touches(dome[0], bearing[0]) or not (dome[0].pivot or "").startswith("RotodomePivot"):
+        yield "rotodome must turn on the bearing"
+    for leg in supports:
+        if not touches(leg, bearing[0]) or not any(touches(leg, p) for p in model.named("cabin")):
+            yield "the bearing must sit on supports attached to the cabin"
+        if touches(leg, dome[0]):
+            yield "support fouls the rotating dome"
+
+
 def inspect_lettering(model):
     avoid = {"door", "door inset", "porthole", "window", "gear bay", "sponson", "crew door"}
     letters = model.named("service lettering")
@@ -140,6 +158,8 @@ def main():
         BUILDERS[key](model, specs[key])
         if key in AIRCRAFT:
             problems.extend(f"{key}: {item}" for item in inspect(model, *AIRCRAFT[key]))
+        if key == "usaf_aew_e3":
+            problems.extend(f"{key}: {item}" for item in inspect_dome(model))
         if key in AFT_ENGINES:
             problems.extend(f"{key}: {item}" for item in inspect_fuselage_mounts(model))
         if key in WHEELS:

@@ -81,7 +81,7 @@ The light-point bake also writes a set of extreme vertices for each aircraft, in
 | `models/<id>.glb` | Interactive inspection model; centred, longest dimension normalised to 10 units |
 | `models/manifest.json` | Model type and triangle count for each asset |
 
-The presentation set contains 201 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
+The presentation set contains 204 platform and 148 weapon models (`models/manifest.json` is the authoritative list; the totals include the 1990 and 2027 catalogues). Ships have separate paint, non-skid deck, radar, glazing, metal and underwater-hull finishes. The Burke models have revised proportions, individually modelled VLS hatches, bridge windows, railings, life rafts and flight-deck markings. Carriers have recovery-lane markings and parked aircraft. Aircraft have curved canopies and class-specific wings, tails and rotor arrangements. Ordnance has family silhouettes, seeker/radome zones, fins, boosters, torpedo propellers and gun mounts.
 
 The air-operations expansion adds 18 dedicated platform silhouettes and 12 weapon models. Charles de Gaulle has a compact angled flight deck. America has a straight STOVL deck, Juan Carlos I has a ski jump and Mistral has helicopter landing spots. The smaller combatants retain their different mast, gun and deckhouse arrangements, while Suffren and Gotland have X-shaped stern controls. The aircraft set includes separate Harrier, Typhoon, Gripen, F-16, Atlantic 2, Su-34, Panther and Hawkeye shapes. The Panther has an open enclosed tail rotor; the missile additions include the external ramjet ducts on Meteor and Kh-31. These are visual recognition cues at game scale, not dimensionally authoritative reference material.
 
@@ -132,6 +132,20 @@ The eight exteriors in `tools/art/build_fleet_hulls.py` share the existing pipel
 
 ```sh
 models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_independence usn_lcs_freedom usn_ddg_zumwalt usn_sub_los_angeles cw90_sturgeon"
+```
+
+## Air Force runway aircraft
+
+`tools/art/build_air_force.py` builds the four-engine E-3 with a striped dome, the two-seat F-15EX and the conventional F-35A. The three Lightnings share a parametric fuselage. The A has a refuelling door, the B has the lift-fan cover and the C has the broader wing with fold seams. The dome turns on its own pivot at the observer's animation speed. Parking or pausing stops it. Its movement conveys no information about emissions.
+
+```sh
+models="usaf_aew_e3 usaf_fighter_f15ex usaf_fighter_f35a"
+python3 tools/art/build_models.py $models
+python3 tools/art/check_airframes.py
+godot --headless --path . --import --quit
+xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- $models
+godot --headless --path . --import --quit
+godot --headless --path . --script tools/art/bake_light_points.gd
 ```
 
 ## Passenger jets

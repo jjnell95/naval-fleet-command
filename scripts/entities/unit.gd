@@ -415,6 +415,8 @@ func recovery_spots_busy() -> int:
 	return n
 
 
+## Individually named aircraft still due from the operation director. One berth each.
+var expected_aircraft := 0
 var inbound_aircraft: Array[Unit] = []  # landing reservations from other decks or fields
 var embarked: Array[Unit] = []  # aircraft that call this unit home
 

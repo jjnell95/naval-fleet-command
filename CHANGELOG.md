@@ -2,6 +2,28 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Find a class by ship name or hull number, December 2026
+
+- F7, Fleet Builder and the mission editor accept names from the ship register, including numbers where recorded. Type `ddg79` for USS Oscar Austin, or `USS Nevada` for the Ohio class.
+- F7 highlights a matching aircraft ahead of ships that mention it. Press Enter to browse the results with the arrow keys. The list keeps its national headings and an ambiguous contact still requires a choice.
+- Searching by designation accepts or omits punctuation on aircraft, platforms and ordnance.
+
+## Air wings in the mission editor, December 2026
+
+- Choose a complete air group, review the aircraft and add them together at a shore station. One Undo removes just that addition. Each era has its own choices.
+- Search for an aircraft by name, nation, service or flight role. Press Enter to add the only match.
+- Ship and airfield counts show occupied and free places, including reservations for incoming flights. Editing one type keeps the names and loadouts on the others.
+
+## Reserve space for later flights, December 2026
+
+- A later aircraft keeps its place and callsign when its ship takes a default detachment. A canceled wave releases its parking spaces. Saving and reloading preserves the reservations.
+- Count aircraft assignments once when validating a mission with hundreds of ships. The deck picker and validator allow mutually exclusive waves to share space and reject a wing that would overfill the host.
+
+## Air Force watch, December 2026
+
+- Add the E-3 Sentry, F-15EX Eagle II and F-35A Lightning II to modern air stations. All three can launch, take fuel in flight and return to a runway in custom missions. Existing operations keep their assigned flights.
+- Inspect the Sentry's turning radar dome, the Eagle's twin jets and the Lightning's short wing in the 3D observer. Each has a new recognition model, chart symbol and reference card.
+
 ## Review a radio call, December 2026
 
 - Click an underlined time in COMMS to pause the watch and review the latest plot available when the call arrived. A ring marks a reported position. Escape returns to the same group, radio page and clock setting.

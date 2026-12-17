@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usaf_fighter_f15ex"
+display_name = "F-15EX Eagle II"
+short_name = "F-15EX"
+nation = "USA"
+category = "fighter"
+domain = "air"
+recognition_note = "Look for the long tandem canopy, two box-shaped intakes and a pair of near-vertical fins outside the twin exhausts."
+length_m = 19.4
+max_speed_kn = 1300.0
+cruise_speed_kn = 500.0
+turn_rate_deg_s = 6.0
+accel_kn_s = 5.0
+health = 35.0
+signature_factor = 0.88
+sensor_ids = PackedStringArray("an_apg_82", "nato_esm_suite")
+cruise_altitude_m = 10000.0
+max_altitude_m = 15500.0
+altitude_rate_m_s = 35.0
+endurance_s = 10500.0
+launch_time_s = 90.0
+recovery_time_s = 95.0
+fire_control_channels = 0
+decoy_count = 8
+weapon_loadout = {"aim120_family": 6, "aim9x_air": 2}
+launch_requirement = "runway"
+can_refuel = true
+role = "Runway fighter / air defence"
+service_note = "Two-seat Eagle II with a representative air patrol load. Stores, electronic support and fuel are simplified."
+source_status = "PUBLIC: aircraft and radar identities, broad roles and visible proportions. See DATA_SOURCES.md. GAMEPLAY_ESTIMATE: all flight, endurance, signature, sensor, loadout and combat values. Fictional scenario fit."

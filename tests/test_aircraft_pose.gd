@@ -56,7 +56,7 @@ func test_roll_and_pitch_follow_the_flight_path_across_north_and_level_out() -> 
 
 func test_only_modelled_jet_pipes_glow_and_the_lights_follow_the_aircraft() -> void:
 	var scene := _scene()
-	for id: String in ["usn_transport_c2a", "uscg_hc130j", "usn_aew_e2d", "usn_helo_mh60r"]:
+	for id: String in ["usn_transport_c2a", "uscg_hc130j", "usn_aew_e2d", "usn_helo_mh60r", "usaf_aew_e3"]:
 		var rec := _show(scene, _aircraft(id), 0.0)
 		assert_true(rec.glow == null, id + " has no jet light")
 	var u := _aircraft("usn_fighter_fa18e")
@@ -79,6 +79,31 @@ func test_only_modelled_jet_pipes_glow_and_the_lights_follow_the_aircraft() -> v
 		assert_true(scene.effects._glow_free.has(first) and scene.effects._glow_free.has(second), "both lights pooled")
 	var single := _show(scene, _aircraft("usn_fighter_f35c"), 4.0)
 	assert_true(single.glow != null and single.get("second_glow") == null, "the F-35C has a single pipe")
+	var eagle := _show(scene, _aircraft("usaf_fighter_f15ex"), 5.0)
+	assert_true(eagle.glow != null and eagle.get("second_glow") != null, "the Eagle II has two pipes")
+	var lightning := _show(scene, _aircraft("usaf_fighter_f35a"), 6.0)
+	assert_true(lightning.glow != null and lightning.get("second_glow") == null, "the F-35A has one pipe")
+	scene.free()
+
+
+func test_sentry_rotodome_turns_with_the_visual_clock_and_stops_on_pause() -> void:
+	var scene := _scene()
+	var unit := _aircraft("usaf_aew_e3")
+	var root: Node3D = _show(scene, unit, 0.0).root
+	var domes: Array = root.get_meta("domes", [])
+	assert_eq(domes.size(), 1)
+	for dome: Node3D in domes:
+		var centre := dome.position
+		var start := dome.rotation.y
+		_show(scene, unit, 1.0)
+		var after := dome.rotation.y
+		assert_true(absf(after - start) > 0.001, "the stripe turns")
+		assert_eq(dome.position, centre, "the bearing stays fixed")
+		scene.paused = true
+		_show(scene, unit, 1.0)
+		assert_near(dome.rotation.y, after, 0.00001)
+		WorldScene.AircraftPose.animate(root, 0.0, 0.0, false)
+		assert_near(dome.rotation.y, 0.0, 0.00001, "parked aircraft reset their pose")
 	scene.free()
 
 
@@ -127,6 +152,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "cw90_hh65a", "usmc_kc130j",
 			"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b",
 			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j",
+			"usaf_aew_e3", "usaf_fighter_f15ex", "usaf_fighter_f35a",
 			"usaf_c5m", "usaf_c17a", "usaf_kc46a", "usaf_kc135r", "usaf_c130j30",
 			"uscg_hc130j", "usn_c40a", "usn_transport_c2a"]:
 		var u := _aircraft(id)

@@ -55,6 +55,8 @@ const BEACON_PHASES := 4
 ## real seconds, at most at this rate: at the mission clock's pace a frame under time compression
 ## turns an eight-blade propeller most of a blade gap or more, and it strobes or turns backwards.
 const PROPELLER_RAD_S := 7.0
+# Cosmetic motion only. A rotating dome gives no information about radar use.
+const DOME_RAD_S := TAU / 10.0
 ## An installation stands on a graded platform of earth this deep, so that it meets the hillside
 ## round it wherever the ground under its footprint is uneven.
 const PLINTH_DEPTH_M := 8.0
@@ -97,6 +99,7 @@ var subject_detail := true
 ## The propellers' angle: presentation only. It starts from the mission time when the scene opens,
 ## so a restored operation shows the same blades, then advances in real seconds while the clock runs.
 var prop_phase := 0.0
+var _dome_phase := 0.0
 var _prop_seeded := false
 
 var _env: Environment
@@ -520,9 +523,12 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	weather_time = sim_now + lead_s
 	if not _prop_seeded:
 		prop_phase = fmod(weather_time * PROPELLER_RAD_S, TAU)
+		_dome_phase = fmod(weather_time * DOME_RAD_S, TAU)
 		_prop_seeded = true
 	elif not paused:
-		prop_phase = fmod(prop_phase + delta * clampf(time_rate, 0.0, 1.0) * PROPELLER_RAD_S, TAU)
+		var step := delta * clampf(time_rate, 0.0, 1.0)
+		prop_phase = fmod(prop_phase + step * PROPELLER_RAD_S, TAU)
+		_dome_phase = fmod(_dome_phase + step * DOME_RAD_S, TAU)
 	_rotor_material.set_shader_parameter("phase", prop_phase)
 	_sky_material.set_shader_parameter("weather_time", weather_time)
 	_focus_key = focus_key
@@ -726,7 +732,8 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 				base.y = maxf(0.0, base.y + pose.climb * lead_s)
 			else:
 				rec.erase("pose")
-			AircraftPose.animate(root, prop_phase, pose.gear if flying else 0.0, flying, pose.nacelle if flying else 0.0)
+			AircraftPose.animate(root, prop_phase, pose.gear if flying else 0.0, flying,
+				pose.nacelle if flying else 0.0, _dome_phase)
 			if flying and e["kind"] == "own" and base.y < 300.0:
 				var low := bounds.position.y
 				if pose.gear >= 1.0 and pose.nacelle >= 1.0:
@@ -1847,6 +1854,7 @@ func reset() -> void:
 		_polar.hide()
 	weather_time = 0.0
 	prop_phase = 0.0
+	_dome_phase = 0.0
 	_prop_seeded = false
 	for key in _records.keys():
 		_release(key)

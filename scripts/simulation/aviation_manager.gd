@@ -287,7 +287,7 @@ static func recovery_rejection_reason(a: Unit, base: Unit, allow_wait := false) 
 		return "INCOMPATIBLE FLIGHT FACILITY"
 	if not allow_wait and deck_closure(base) != "":
 		return deck_closure(base)
-	var occupied := 0
+	var occupied := base.expected_aircraft
 	for other in base.embarked:
 		if other != a and other.alive and (other.recovery_base == null or other.recovery_base == base):
 			occupied += 1

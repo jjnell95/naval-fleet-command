@@ -65,7 +65,7 @@ func sample(unit: Unit, heading: float, height: float, now: float, lead: float, 
 ## Discover authored moving parts once, before any extra fittings are attached.
 static func prepare(root: Node3D) -> void:
 	for pair in [["propellers", "PropellerPivot"], ["rotors", "MainRotorPivot"], ["tail_rotors", "TailRotorPivot"], ["gear", "LandingGearPivot"],
-			["tilt_pods", "TiltPodPivot"], ["tilt_rotors", "TiltRotorPivot"]]:
+			["tilt_pods", "TiltPodPivot"], ["tilt_rotors", "TiltRotorPivot"], ["domes", "RotodomePivot"]]:
 		root.set_meta(pair[0], root.find_children(pair[1] + "*", "Node3D", true, false))
 
 
@@ -104,8 +104,10 @@ static func tail_axis(pivot: Node3D) -> Vector3:
 	return Vector3.BACK.rotated(Vector3.RIGHT, deg_to_rad(-16.0))
 
 
-static func animate(root: Node3D, phase: float, extension: float, flying: bool, nacelle := 0.0) -> void:
+static func animate(root: Node3D, phase: float, extension: float, flying: bool, nacelle := 0.0, dome_phase := 0.0) -> void:
 	var angle := phase if flying else 0.0
+	for pivot: Node3D in root.get_meta("domes", []):
+		pivot.rotation.y = dome_phase if flying else 0.0
 	for pivot: Node3D in root.get_meta("propellers", []):
 		pivot.rotation.x = angle
 	for pivot: Node3D in root.get_meta("rotors", []):

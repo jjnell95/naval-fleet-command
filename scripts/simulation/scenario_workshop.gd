@@ -471,37 +471,58 @@ static func _rename_objective_units(objective: Variant, old: String, new_name: S
 ## After structural validation, count the opening fleet plus the largest possible wave per
 ## event. A variant replaces the base wave when it supplies one and otherwise inherits it.
 ## Names are reserved across events, while two alternatives in one event may reuse a name.
+## A flight with a home takes a berth there. Count it here once instead of
+## searching the entire fleet again for every ship and shore station.
 static func authored_roster(sc: Dictionary) -> Dictionary:
 	var opening: Array = sc.get("units", [])
 	var count := opening.size()
 	var names := {}
+	var based := {}
 	var problem := ""
 	for unit: Dictionary in opening:
+		_book_aircraft(based, unit)
 		names[str(unit.get("callsign", "")).strip_edges()] = true
 	for event: Dictionary in sc.get("events", []):
 		var base: Array = event.get("reinforcements", [])
 		var options: Array = event.get("variants", [{}])
 		var event_names := {}
+		var most_by_home := {}
+		var last_by_home := {}
 		var maximum := 0
 		var last_size := 0
 		var weighted := false
 		for option: Dictionary in options:
 			var rows: Array = option.get("reinforcements", base)
 			last_size = rows.size()
-			if float(option.get("weight", 1.0)) > 0.0:
+			var possible := float(option.get("weight", 1.0)) > 0.0
+			if possible:
 				weighted = true
 				maximum = maxi(maximum, rows.size())
 			var branch_names := {}
+			last_by_home = {}
 			for unit: Dictionary in rows:
+				_book_aircraft(last_by_home, unit)
 				var name := str(unit.get("callsign", "")).strip_edges()
 				if problem.is_empty() and (name.is_empty() or names.has(name) or branch_names.has(name)):
 					problem = "Every unit needs a unique callsign: %s" % name
 				branch_names[name] = true
 			event_names.merge(branch_names)
+			if possible:
+				for home in last_by_home:
+					most_by_home[home] = maxi(most_by_home.get(home, 0), last_by_home[home])
 		# The event director falls back to its last variant if none has positive weight.
 		count += maximum if weighted else last_size
 		names.merge(event_names)
-	return {"count": count, "names": names, "problem": problem}
+		var reservations := most_by_home if weighted else last_by_home
+		for home in reservations:
+			based[home] = int(based.get(home, 0)) + int(reservations[home])
+	return {"count": count, "names": names, "problem": problem, "based": based}
+
+
+static func _book_aircraft(based: Dictionary, unit: Dictionary) -> void:
+	var home := str(unit.get("home", ""))
+	if not home.is_empty():
+		based[home] = int(based.get(home, 0)) + 1
 
 
 static func validate(sc: Dictionary) -> String:
@@ -586,7 +607,7 @@ static func validate(sc: Dictionary) -> String:
 			next = str(names[next].get("formation_leader", ""))
 	for u: Dictionary in units:
 		var spec := DataDB.platform(str(u["platform"]))
-		var embarked := 0
+		var embarked := int(roster.based.get(u["callsign"], 0))
 		for entry in u.get("air_wing", []):
 			if typeof(entry) != TYPE_DICTIONARY:
 				return "Every air-wing entry needs a platform and count"
@@ -597,9 +618,6 @@ static func validate(sc: Dictionary) -> String:
 				if not aircraft.weapon_loadout.has(wid) or int(entry["loadout"][wid]) > int(aircraft.weapon_loadout[wid]):
 					return "%s air wing has an incompatible weapon fit" % u["callsign"]
 			embarked += int(entry.get("count", 1))
-		for a: Dictionary in units:
-			if a.get("home", "") == u["callsign"]:
-				embarked += 1
 		if embarked > spec.aircraft_capacity:
 			return "%s air wing exceeds %d aircraft" % [u["callsign"], spec.aircraft_capacity]
 		var source := str(u.get("rescue_from", ""))

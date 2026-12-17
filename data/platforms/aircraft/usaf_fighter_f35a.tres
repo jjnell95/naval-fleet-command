@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usaf_fighter_f35a"
+display_name = "F-35A Lightning II"
+short_name = "F-35A"
+nation = "USA"
+category = "fighter"
+domain = "air"
+recognition_note = "Short tapered wings meet a broad shoulder. A single nozzle sits between the canted fins. The spine behind the cockpit has a small refuelling door."
+length_m = 15.7
+max_speed_kn = 1000.0
+cruise_speed_kn = 480.0
+turn_rate_deg_s = 7.0
+accel_kn_s = 6.0
+health = 30.0
+signature_factor = 0.22
+sensor_ids = PackedStringArray("an_apg_81", "an_asq_239")
+cruise_altitude_m = 10000.0
+max_altitude_m = 15000.0
+altitude_rate_m_s = 35.0
+endurance_s = 9300.0
+launch_time_s = 75.0
+recovery_time_s = 90.0
+fire_control_channels = 0
+decoy_count = 8
+weapon_loadout = {"aim120_family": 4}
+launch_requirement = "runway"
+can_refuel = true
+role = "Low-observable runway fighter / counter-air"
+service_note = "Conventional takeoff and landing variant with a patrol load. The F-35B and F-35C have different deck requirements."
+source_status = "PUBLIC: aircraft and radar identities, broad roles and visible proportions. See DATA_SOURCES.md. GAMEPLAY_ESTIMATE: all flight, endurance, signature, sensor, loadout and combat values. Fictional scenario fit."

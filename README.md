@@ -255,6 +255,8 @@ Each transport starts with a fixed load.
 
 These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
 
+Press **F7** and type a class, a Fleet Builder ship name or a hull number. Try [`USS Nevada`](docs/2026-12-17-ship-lookup.png), `DDG-79`, `F35` or `Air Force F15EX`. Names take priority over mentions in other descriptions. Press **Enter** to move into the list and use the arrow keys. **Ordnance** also understands designations such as `AIM120`. The ship register spans each class’s history. It does not indicate which ships are at sea or available in a particular year.
+
 To find an aircraft, press **F7** and search for `evacuate 1990`, `evacuate 2027`, `crates` or `sea rescue`. The flight options below the model show each unarmed transport’s capacity in the game.
 
 For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.
@@ -364,6 +366,8 @@ Set **Place / clone quantity** to place or clone several units with one click. T
 
 Select an individual unit to edit its opening ammunition, empty its magazines or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
 
+A flight assigned to a home ship or airfield reserves its place even if it arrives later. The default air wing uses the remaining spaces. In a mission with alternative arrivals the editor checks the largest possible group for each host. In play, the active wave reserves space until it arrives or is canceled.
+
 To build your own support fleet, search the modern palette for **San Antonio**, **Mercy**, **Greyhound** or **HC-130J**. The aircraft’s home selector shows free berths on compatible ships and airfields available by its arrival time. Click an aircraft beside its host on the editor chart to inspect it. Dragging a ship in **Move** mode takes one undo step. For a reach or hold task, enter an **Area name on chart** and use **Area** to place it. The name follows the objective onto the command chart.
 
 ## What is modelled
@@ -372,7 +376,13 @@ Use **Build a Fleet / Edit Mission** to add **Ohio**, **Seawolf** and **Los Ange
 
 For a moving flight deck, try **Wasp** with its starting detachment of King Stallions and Ospreys. **Whidbey Island**, **Harpers Ferry**, **Independence** and **Zumwalt** have two open places each. **Freedom** has one. These six ships are unarmed in the game. The Zumwalt entry appears under training ships for flight deck exercises. Their visiting flight capacity is a gameplay estimate.
 
-Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
+For a land-based air watch in the **2027** editor, give a shore air station an [**E-3 Sentry**](docs/2026-12-17-air-force.png) and a pair of **F-15EX Eagle II** or **F-35A Lightning II** fighters. Use **F3** to launch and recover them. In **F7** compare the A's short wing and refuelling door with the B's lift-fan cover and the C's wide folding wing. All three new aircraft need a runway.
+
+Select a shore air station and scroll to [**Air wing**](docs/2026-12-17-air-wing.png). In 2027, **USAF watch → Add 6** gives you one E-3, two F-15EXs, two F-35As and one KC-46A. Check the preview for maritime patrol, rescue and 1990 groups. Adding a group takes one edit. If it needs more places than the field has free, the button stays disabled.
+
+To add a single aircraft, type a name, nation or role and press **Enter**. For example, try `p8a` or `air force sentry`. If several match, pick one in **Add aircraft**. Adjust each type’s count beside its name.
+
+The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
 
 For an evacuation, place two friendly airfields. Select the departure field, set **Awaiting evacuation** and assign a transport. Choose **Evacuate by air**, then set **People to evacuate**. The task counts people from the selected departure field or faction, including those who land at an alternate field.
 
@@ -390,7 +400,7 @@ The ski-equipped Air National Guard LC-130H Hercules and Coast Guard C-27J Spart
 
 In the modern editor, pair **R/V Atlantis** with **HOV Alvin**. The 1990 equivalents are the **Pigeon** rescue tender and **Mystic**. Place both units in the water and plot their routes separately. Set a depth for the submersible, then use **Full** and **Tether** to follow it underwater. The work lights follow the model when it turns. On the tender, choose **On deck → Astern** to see the A-frame or the open well between the hulls.
 
-The catalogues hold 201 platforms, 148 weapons and 173 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
+The catalogues hold 204 platforms, 148 weapons and 175 sensors across the 2027 and 1990 orders of battle, each platform and weapon with a recognition model in the Reference viewer (F7). Public identities and fits are recorded in [DATA_SOURCES.md](DATA_SOURCES.md), the [2027 theatres ledger](docs/THEATRES_2027.md) and the [1990 ledger](docs/COLD_WAR_1990.md). Performance values, signatures, magazines and hit probabilities are game estimates.
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.

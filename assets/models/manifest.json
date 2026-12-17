@@ -1405,6 +1405,11 @@
     "triangles": 8920
   },
   {
+    "id": "usaf_aew_e3",
+    "kind": "platform",
+    "triangles": 21140
+  },
+  {
     "id": "usaf_c130j30",
     "kind": "platform",
     "triangles": 14480
@@ -1430,9 +1435,19 @@
     "triangles": 10692
   },
   {
+    "id": "usaf_fighter_f15ex",
+    "kind": "platform",
+    "triangles": 8164
+  },
+  {
     "id": "usaf_fighter_f16c",
     "kind": "platform",
     "triangles": 2192
+  },
+  {
+    "id": "usaf_fighter_f35a",
+    "kind": "platform",
+    "triangles": 6700
   },
   {
     "id": "usaf_hc130j",
