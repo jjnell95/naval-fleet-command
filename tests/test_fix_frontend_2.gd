@@ -457,3 +457,82 @@ func test_choosing_whether_to_discard_unsaved_progress_holds_the_clock() -> void
 	assert_true(SimClock.paused and main.map.keyboard_navigation_enabled, "cancel respects an existing pause")
 	assert_eq(DirAccess.remove_absolute(block), OK)
 	_close_main(main)
+
+
+func test_save_now_never_reuses_a_manual_slot_after_a_clock_change() -> void:
+	var main := _open_main()
+	var last := SaveGame._last_serial
+	# Reproduce the clock picking two existing names, the second one
+	# interrupted between Windows renames. Both files must survive.
+	var base := 5000000000000
+	for i in [1, 2]:
+		var path := SaveGame.slot_path("save-%d" % (base + i))
+		assert_eq(SaveGame.write(path, {"label": "Keep %d" % i, "serial": i}, {"simulation": {}}), "")
+		if i == 2:
+			assert_eq(DirAccess.rename_absolute(path, path + SaveGame.PREVIOUS), OK)
+	SaveGame._last_serial = base
+	main._toggle_saved_engagements()
+	main._saves.save_requested.emit()
+	SaveGame._last_serial = last
+	assert_eq(SaveGame.list_saves().size(), 3)
+	for i in [1, 2]:
+		var path := SaveGame.slot_path("save-%d" % (base + i))
+		assert_eq(SaveGame.read_header(path).get("label"), "Keep %d" % i)
+	_close_main(main)
+
+
+func test_bad_display_records_cannot_replace_the_battle_before_an_error() -> void:
+	var main := _open_main()
+	main._autosave_enabled = true
+	var path := SaveGame.slot_path("check-screen")
+	_play(5)
+	SimClock.set_paused(true)
+	var earlier := main.simulation.capture_snapshot()
+	var screen := main._capture_presentation()
+	_play(10)
+	SimClock.set_paused(true)
+	var before := SimClock.sim_time
+	var leader: Unit = main.simulation.unit_manager.units[0]
+	main.map.select_units([leader])
+	var fields := [
+		{"own_numbers": [[leader.id]]},
+		{"stats": "damaged"},
+		{"time_rate": NAN},
+		{"control_groups": {1: "bad"}},
+		{"selected": ["wrong type"]},
+		{"journal": [7]},
+		{"stats": {"contacts": []}},
+		{"command_guide": {"done": 4}},
+		{"autosaved_at": INF},
+		{"view": []},
+		{"view": {"swapped": {}}},
+		{"pause_at_station": [false]},
+	]
+	for patch: Dictionary in fields:
+		var label := str(patch.keys()[0])
+		var payload := {"simulation": earlier, "presentation": screen.merged(patch, true)}
+		assert_eq(SaveGame.write(path, {"label": label}, payload), "")
+		var error := main.load_engagement(path)
+		assert_true(error.contains("command screen"), label + " must be checked before loading")
+		assert_eq(SimClock.sim_time, before, label + " cannot rewind the current engagement")
+		assert_eq(main.map.selected, [leader], label + " must leave the current command selected")
+		assert_true(SimClock.paused)
+	assert_true(_autosaves().is_empty(), "an invalid load must not rotate the recovery slots")
+	# A legacy file with no presentation can still be loaded.
+	assert_eq(SaveGame.write(path, {"label": "legacy"}, {"simulation": earlier}), "")
+	assert_eq(main.load_engagement(path), "")
+	assert_eq(SimClock.sim_time, 5.0)
+	assert_true(SimClock.paused)
+	assert_eq(_autosaves().size(), 1)
+	_close_main(main)
+
+
+func test_a_future_save_timestamp_cannot_postpone_periodic_saves() -> void:
+	var main := _open_main()
+	_play(3)
+	SimClock.set_paused(true)
+	var screen := main._capture_presentation()
+	screen["autosaved_at"] = SimClock.sim_time + 3600.0
+	main._restore_presentation(screen)
+	assert_eq(main._autosaved_at, SimClock.sim_time)
+	_close_main(main)

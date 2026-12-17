@@ -79,7 +79,7 @@ func refresh() -> void:
 		pause.icon = UITheme.watch_light(SimClock.paused)
 	var caption := "RESUME" if SimClock.paused else "PAUSE"
 	pause.text = pause_timer.pause_caption(caption) if pause_timer != null else caption
-	buttons.time_menu.text = SimClock.rate_text().replace("x", "×") + " ▾"
+	buttons.time_menu.text = SimClock.rate_text("×") + " ▾"
 	var keys := KeyCommands.pause_key() + KeyCommands.scale_keys()
 	if _keys != keys:
 		_keys = keys
