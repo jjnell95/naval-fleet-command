@@ -1115,13 +1115,12 @@ func _available_decks(aircraft: PlatformSpec, prototype: Dictionary, changing_ho
 			var row := arrival.duplicate()
 			row["editor_arrival_s"] = event.get("at_s", 0)
 			all_units.append(row)
-	var booked := {}
-	for unit: Dictionary in all_units:
-		if changing_home and is_same(unit, prototype):
-			continue  # An assigned airframe already owns one berth on its present base.
-		var home := str(unit.get("home", ""))
-		if home != "":
-			booked[home] = int(booked.get(home, 0)) + 1
+	var booked: Dictionary = ScenarioWorkshop.authored_roster(scenario).based
+	if changing_home:
+		# An assigned airframe already owns one berth on its present base.
+		var home := str(prototype.get("home", ""))
+		if booked.has(home):
+			booked[home] -= 1
 	var decks: Array[Dictionary] = []
 	for host: Dictionary in all_units:
 		var name := str(host.get("callsign", ""))

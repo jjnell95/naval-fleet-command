@@ -364,6 +364,8 @@ Set **Place / clone quantity** to place or clone several units with one click. T
 
 Select an individual unit to edit its opening ammunition, empty its magazines or restore its **Standard fit**. **Save and Play** opens your mission at its briefing.
 
+A flight assigned to a home ship or airfield reserves its place even if it arrives later. The default air wing uses the remaining spaces. In a mission with alternative arrivals the editor checks the largest possible group for each host. In play, the active wave reserves space until it arrives or is canceled.
+
 To build your own support fleet, search the modern palette for **San Antonio**, **Mercy**, **Greyhound** or **HC-130J**. The aircraft’s home selector shows free berths on compatible ships and airfields available by its arrival time. Click an aircraft beside its host on the editor chart to inspect it. Dragging a ship in **Move** mode takes one undo step. For a reach or hold task, enter an **Area name on chart** and use **Area** to place it. The name follows the objective onto the command chart.
 
 ## What is modelled

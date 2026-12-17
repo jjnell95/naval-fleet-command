@@ -33,6 +33,7 @@ const VERSION := 3
 
 ## Variables kept out of the reflective copy, by class.
 const UNIT_SKIP := {
+	"expected_aircraft": "derived from pending events once the director has been restored",
 	"bottom_generation": "a validity flag is saved instead; the chart's generation is new after a load",
 }
 const TRACK_SKIP := {
@@ -658,6 +659,7 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 		director.configure(sim.scenario, int(snap.get("base_seed", 0)))
 		for key in snap["simulation"].get("completed_events", []):
 			director.fired[str(key)] = float(director.event(str(key)).get("at_s", 0.0))
+	ScenarioLoader.reserve_arrivals(um, director.expected_aircraft())
 	director.replay_updates()
 	director.restore_condition_progress(snap["objectives"].get("events", {}))
 	_restore_objectives(sim.mission_manager.victory_objectives, snap["objectives"].get("victory", []))

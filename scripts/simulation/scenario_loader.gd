@@ -232,7 +232,7 @@ static func file_refusal(path: String) -> String:
 	return refusal(json.data)
 
 
-static func populate(um: UnitManager, scenario: Dictionary) -> void:
+static func populate(um: UnitManager, scenario: Dictionary, expected: Array[Dictionary] = []) -> void:
 	var hosts: Array[Dictionary] = []
 	for ud in scenario.get("units", []):
 		var spec := DataDB.platform(ud.get("platform", ""))
@@ -316,6 +316,9 @@ static func populate(um: UnitManager, scenario: Dictionary) -> void:
 	_link_aircraft(um)
 	_link_formations(um, hosts)
 	var reserved := _reserved_callsigns(um, hosts)
+	reserve_arrivals(um, expected)
+	for flight in expected:
+		reserved[flight.callsign] = true
 	for host: Dictionary in hosts:
 		_embark_air_wing(um, host["unit"], host["data"], reserved)
 	for host: Dictionary in hosts:
@@ -405,6 +408,17 @@ static func _reserved_callsigns(um: UnitManager, hosts: Array[Dictionary]) -> Di
 	return taken
 
 
+## The director has already drawn variant and chance rolls. Reserve seats for
+## the flights actually due, including those based on later reinforcements.
+static func reserve_arrivals(um: UnitManager, expected: Array[Dictionary]) -> void:
+	var booked := {}
+	for flight in expected:
+		booked[flight.home] = int(booked.get(flight.home, 0)) + 1
+	for unit: Unit in um.units:
+		if unit.spec.aircraft_capacity > 0:
+			unit.expected_aircraft = int(booked.get(unit.callsign, 0))
+
+
 static func _embark_air_wing(um: UnitManager, host: Unit, data: Dictionary, reserved: Dictionary) -> void:
 	if host.spec.aircraft_capacity <= 0:
 		return
@@ -437,7 +451,7 @@ static func _embark_air_wing(um: UnitManager, host: Unit, data: Dictionary, rese
 					base_call = host.callsign
 					break
 		for i in count:
-			if host.embarked.size() >= host.spec.aircraft_capacity:
+			if host.embarked.size() + host.expected_aircraft >= host.spec.aircraft_capacity:
 				# An authored wing that does not fit is an error worth seeing. A default
 				# detachment simply takes whatever room a scenario's own airframes left it.
 				if authored:

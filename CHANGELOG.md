@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Reserve space for later flights, December 2026
+
+- A later aircraft keeps its place and callsign when its ship takes a default detachment. A canceled wave releases its parking spaces. Saving and reloading preserves the reservations.
+- Count aircraft assignments once when validating a mission with hundreds of ships. The deck picker and validator allow mutually exclusive waves to share space and reject a wing that would overfill the host.
+
 ## Air Force watch, December 2026
 
 - Add the E-3 Sentry, F-15EX Eagle II and F-35A Lightning II to modern air stations. All three can launch, take fuel in flight and return to a runway in custom missions. Existing operations keep their assigned flights.
