@@ -149,6 +149,9 @@ class CycleFacts:
 	var pending_samples := 0
 	var terrain := false
 	var submerged := PackedByteArray()
+	## Each convergence zone's range and half-width in turn, as Acoustics.zones gives them, read
+	## once for the slice rather than for every pair weighed against them.
+	var zone_bands := PackedFloat64Array()
 	## Square root of Detection.acoustic_noise for a unit a passive sonar can hear at all, else 0.
 	var noise_root := PackedFloat64Array()
 	var pinging := PackedByteArray()  # Unit.active_sonar_emitting
@@ -201,6 +204,9 @@ class CycleFacts:
 		terrain = not Terrain.is_empty()
 		if terrain:
 			masks.resize(n)
+		for z: Dictionary in Acoustics.zones():
+			zone_bands.append(float(z["range_nm"]))
+			zone_bands.append(float(z["half_width_nm"]))
 		var engageable := PackedInt32Array()
 		var factions: Dictionary = {}
 		# The Detection and Unit questions below are answered from the fits and the unit's own
@@ -509,14 +515,17 @@ func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 			highest_root = maxf(highest_root, height_root[-1])
 	var from := facts.position[oi]
 	var cap := Detection.HORIZON_K * (highest_root + facts.max_mast_root) * efficiency
+	var signatures := facts.signature
+	var roots := facts.mast_root
+	var positions := facts.position
 	for ti: int in facts.others[observer.faction].query(from, cap):
-		var signature := facts.signature[ti]
+		var signature := signatures[ti]
 		if signature <= 0.0:
 			continue
-		var target_root := facts.mast_root[ti]
+		var target_root := roots[ti]
 		# Beyond the highest antenna's horizon no set can reach, and clutter and jamming only
 		# shorten a reach: let the pair go before weighing every set.
-		var d := from.distance_to(facts.position[ti])
+		var d := from.distance_to(positions[ti])
 		if d > Detection.HORIZON_K * (highest_root + target_root) * efficiency:
 			continue
 		var airborne := facts.in_flight[ti] == 1
@@ -531,7 +540,7 @@ func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 		var r := best * efficiency if airborne else best * efficiency * facts.clutter[ti]
 		if r <= 0.0 or d > r:
 			continue
-		r *= Detection.jam_penalty(observer, facts.position[ti])
+		r *= Detection.jam_penalty(observer, positions[ti])
 		if r <= 0.0 or d > r:
 			continue
 		if facts.masked(oi, ti):
@@ -599,23 +608,31 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 		cap = maxf(cap, emission_k)
 	if listens and (facts.pending_samples > 0 or facts.floor_asked[oi] == 0):
 		cap = INF
+	# Most pairs are let go below without weighing anything, so the figures they read are held here.
+	var flying := facts.in_flight
+	var pinging := facts.pinging
+	var positions := facts.position
+	var noise_roots := facts.noise_root
+	var bands := facts.zone_bands
 	for ti: int in facts.others[observer.faction].query(from, cap):
-		var target := facts.units[ti]
-		var airborne := target.is_aircraft()
-		if airborne and facts.pinging[ti] == 0:
+		# Every engageable aircraft is in flight, so this is Unit.is_aircraft.
+		var airborne := flying[ti] == 1
+		var pings := pinging[ti] == 1
+		if airborne and not pings:
 			continue
-		var d := from.distance_to(facts.position[ti])
-		var bound := passive_k * facts.noise_root[ti]
-		if facts.pinging[ti] == 1:
+		var d := from.distance_to(positions[ti])
+		var bound := passive_k * noise_roots[ti]
+		if pings:
 			bound = maxf(bound, emission_k)
-		if d > active_ceiling and d > bound * (1.0 + 1e-9) + 1e-9 and not _in_zone_band(d, cz_reach):
+		if d > active_ceiling and d > bound * (1.0 + 1e-9) + 1e-9 and not (d <= cz_reach and _in_zone_band(bands, d, cz_reach)):
 			# Out of every reach. The model would still have sampled the floor under both ends of a
 			# path it weighed, and that sample is kept, so take it as the model would have.
 			if listens and facts.noise_root[ti] > 0.0 and (facts.floor_asked[oi] == 0 or facts.floor_asked[ti] == 0):
-				if all_round or not Detection.baffled(observer, baffled_set, facts.position[ti]):
+				if all_round or not Detection.baffled(observer, baffled_set, positions[ti]):
 					facts.sample_floor(oi)
 					facts.sample_floor(ti)
 			continue
+		var target := facts.units[ti]
 		sonar_pairs_weighed += 1
 		var active_reach := Detection.active_sonar_reach_nm(observer, target) if active_ceiling > 0.0 and d <= active_ceiling and not airborne else 0.0
 		# Detection.best_passive_sonar, without a dictionary for every pair.
@@ -628,7 +645,7 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 			if r > reach:
 				reach = r
 				sensor = s
-		var emission := Detection.active_sonar_detection_nm(observer, target) if facts.pinging[ti] == 1 else 0.0
+		var emission := Detection.active_sonar_detection_nm(observer, target) if pings else 0.0
 		if emission > reach:
 			reach = emission
 			if sensor == null:
@@ -646,11 +663,12 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 
 
 ## Whether a range falls inside a convergence-zone annulus that reaches no further than `outer`.
-func _in_zone_band(d: float, outer: float) -> bool:
+## `bands` is CycleFacts.zone_bands.
+static func _in_zone_band(bands: PackedFloat64Array, d: float, outer: float) -> bool:
 	if outer <= 0.0 or d > outer:
 		return false
-	for z: Dictionary in Acoustics.zones():
-		if absf(d - float(z["range_nm"])) <= float(z["half_width_nm"]):
+	for k in range(0, bands.size(), 2):
+		if absf(d - bands[k]) <= bands[k + 1]:
 			return true
 	return false
 
@@ -768,10 +786,12 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 		highest_root = maxf(highest_root, root)
 	var from := facts.position[oi]
 	var cap := Detection.HORIZON_K * (highest_root + facts.max_emitter_root) * efficiency
+	var positions := facts.position
+	var emitter_roots := facts.emitter_root
 	for ti: int in facts.emitters[observer.faction].query(from, cap):
 		# No set hears past the line of sight from its own height to the emitter's.
-		var d := from.distance_to(facts.position[ti])
-		if d > Detection.HORIZON_K * (highest_root + facts.emitter_root[ti]) * efficiency:
+		var d := from.distance_to(positions[ti])
+		if d > Detection.HORIZON_K * (highest_root + emitter_roots[ti]) * efficiency:
 			continue
 		# A transmitter can be outside every receiver's horizon. Measure it
 		# on the first look that reaches it and reuse that value this slice.
@@ -784,7 +804,7 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 		for k in sets.size():
 			var r := 0.0
 			if power > 0.0:
-				r = minf(power * gains[k], Detection.HORIZON_K * (height_root[k] + facts.emitter_root[ti]))
+				r = minf(power * gains[k], Detection.HORIZON_K * (height_root[k] + emitter_roots[ti]))
 			r *= efficiency
 			if r > reach:
 				reach = r
@@ -827,12 +847,14 @@ func _visual_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 	var furthest_squared := furthest * furthest
 	var own_height := facts.mast[oi]
 	var from := facts.position[oi]
+	var submerged := facts.submerged
+	var positions := facts.position
 	for ti: int in facts.others[observer.faction].query(from, furthest):
-		if facts.submerged[ti] == 1 or from.distance_squared_to(facts.position[ti]) > furthest_squared:
+		if submerged[ti] == 1 or from.distance_squared_to(positions[ti]) > furthest_squared:
 			continue
 		lookout_pairs_weighed += 1
 		var target := facts.units[ti]
-		var d := from.distance_to(facts.position[ti])
+		var d := from.distance_to(positions[ti])
 		var limit := 3.0 if target.is_aircraft() else 6.0
 		var height := facts.mast[ti]
 		var error := 0.08
