@@ -255,7 +255,7 @@ func test_player_radio_cues_keep_ids_and_fire_once_after_time_or_a_task() -> voi
 	director.mission_manager = tasks
 	director.configure(exported, 11)
 	var heard: Array[String] = []
-	director.message.connect(func(text: String) -> void: heard.append(text))
+	director.message.connect(func(text: String, _position: Vector2) -> void: heard.append(text))
 	director.tick(9.75)
 	assert_true(heard.is_empty())
 	director.tick(10)

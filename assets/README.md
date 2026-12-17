@@ -268,21 +268,21 @@ its wings swept back, Hawkeye, Rafale, a naval helicopter) beside the pipeline's
 outlines are ear-clipped (`slab`), since `Model.plate` fans from the first corner and only suits convex
 ones. Every model stays under 15,000 triangles and 13 surfaces.
 
-## Command Watch escorts (M32)
+## Northern Passage escorts
 
-The Nansen, Gorshkov and Steregushchiy use class-specific builders in `tools/art/build_models.py`.
-Nansen has one broad array tower, a separated funnel and a long flight deck; Gorshkov has a tapered
-integrated mast, two foredeck launcher banks and paired aft close-in mounts; the compact corvette
-has a spherical mast cap, inclined amidships launchers and a lower continuous deckhouse. Each has
-bridge glazing, hangar doors, flight-deck markings, railings, boats/davits, capstans and life rafts.
-The raised level flight decks sit above the loft's centreline camber so their markings remain visible.
-These are original game interpretations of recognition features, not dimensional reference models.
-The three models have 6,164–7,040 triangles and 12 merged material surfaces each.
+The three original models in `tools/art/build_northern_escorts.py` share the escort hull loft. Recognise Fridtjof Nansen by its square array tower and raised flight control cabin, Admiral Gorshkov by the tapered spire and broad exhaust casing, and Steregushchiy by its shorter house and round mast cap. The three meshes span 13,156 to 15,432 triangles with 14 material surfaces apiece.
+
+The render manifest supplies three camera positions, a landing centre, lamps, the hull lettering plane and the ensign attachment for each class. The observer can display an own ship’s pennant from a callsign ending in **(F 311)** for the Norwegian frigate or **(417)** for a Russian escort. The flags are drawn in the cloth shader, including the split fly on the 16 by 27 Norwegian naval ensign. The editor and the gallery use the unmarked class art.
 
 ```sh
-python3 tools/art/build_models.py rnon_ffg_fridtjof_nansen rfn_ffg_admiral_gorshkov rfn_fsg_steregushchiy
+models="rnon_ffg_fridtjof_nansen rfn_ffg_admiral_gorshkov rfn_fsg_steregushchiy"
+python3 tools/art/build_models.py $models
+python3 tools/art/bake_deck_masks.py
 godot --headless --path . --import --quit
-xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- rnon_ffg_fridtjof_nansen rfn_ffg_admiral_gorshkov rfn_fsg_steregushchiy
+xvfb-run -a godot --audio-driver Dummy --path . --script tools/art/render_assets.gd -- $models
+godot --headless --path . --import --quit
+godot --headless --path . --script tools/art/bake_light_points.gd
+python3 tools/art/bake_deck_masks.py --check
 ```
 
 ## How the world view dresses a model

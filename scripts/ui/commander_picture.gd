@@ -38,7 +38,7 @@ static func tracks(track_manager: TrackManager, unit_manager: UnitManager, facti
 	if track_manager == null:
 		return []
 	var plot: Array = track_manager.get_tracks(faction)
-	if unit_manager == null:
+	if unit_manager == null or not track_manager.has_local_pictures():
 		return plot
 	var out: Array = plot
 	var added := {}

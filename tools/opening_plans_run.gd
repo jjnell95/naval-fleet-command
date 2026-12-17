@@ -773,7 +773,7 @@ func _trace() -> void:
 		print("[trace] %.0f %s lost: %s" % [clock.sim_time, a.callsign, reason]))
 	sim.unit_manager.attack_ended.connect(func(u: Unit, t: Track, reason: String) -> void:
 		print("[trace] %.0f %s attack on %s ended: %s" % [clock.sim_time, u.callsign, t.label() if t != null else "?", reason]))
-	sim.director.message.connect(func(text: String) -> void: print("[trace] %.0f radio: %s" % [clock.sim_time, text]))
+	sim.director.message.connect(func(text: String, _position: Vector2) -> void: print("[trace] %.0f radio: %s" % [clock.sim_time, text]))
 
 
 ## What each side lost, by name for ships and by count for aircraft. The player's own side is

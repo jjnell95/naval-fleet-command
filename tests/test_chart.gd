@@ -590,6 +590,120 @@ func test_regional_hover_marks_only_current_visible_reports_and_mouse_exit_clear
 	_free(f)
 
 
+func test_regional_pane_reacts_between_steps_to_orders_hooks_filters_and_new_units() -> void:
+	var f := _regional_fixture()
+	var map: TacticalMap = f.map
+	var pane: RegionalMap = f.regional
+	var ship := _unit("BLUE", Vector2(14, -7))
+	map.unit_manager.add_unit(ship)
+	var held := TrackManager.new()
+	map.track_manager = held
+	(Engine.get_main_loop() as SceneTree).root.add_child(pane)
+	var frame := 1.0 / 120.0
+	assert_eq(pane._floor.coverage.size(), 1)
+	var report := Track.new()
+	report.position = Vector2(-32, 15)
+	held._tracks["BLUE"] = [report]
+	map.select_units([ship])
+	pane._process(frame)
+	assert_eq(pane._hooked, PackedByteArray([0, 1]))
+	assert_eq(pane._points[0], pane.world_to_regional(report.position))
+	report.bearing_only = true
+	pane._process(frame)
+	assert_eq(pane._hooked, PackedByteArray([1]), "a line of bearing cannot leave a position fix")
+	report.bearing_only = false
+	map.select_track(report)
+	pane._process(frame)
+	assert_eq(pane._hooked, PackedByteArray([1, 1]), "a track and the ship can be selected together")
+	map.toggle_layer("unknowns")
+	pane._process(frame)
+	assert_eq(pane._points.size(), 1)
+	assert_true(map.unit_manager.issue_order(ship, Order.silence_radar()))
+	pane._process(frame)
+	assert_true(pane._floor.coverage.is_empty(), "a paused order takes effect at once")
+	assert_true(map.unit_manager.issue_order(ship, Order.activate_radar()))
+	pane._process(frame)
+	assert_eq(pane._floor.coverage.size(), 1)
+	var boat := _unit("BLUE", Vector2(12, 10))
+	boat.spec = DataDB.platform("usn_ssn_virginia")
+	boat.depth_m = 120.0
+	map.unit_manager.add_unit(boat)
+	pane._process(frame)
+	assert_eq(pane._held, PackedByteArray([1, 1]))
+	var last_fix := boat.position
+	map.unit_manager.configure_submarine_comms("BLUE", true)
+	boat.position = Vector2(-40, 24)
+	pane._process(frame)
+	assert_eq(pane._held, PackedByteArray([1, 0]))
+	assert_eq(pane._points[1], pane.world_to_regional(last_fix))
+	pane.size += Vector2(70, 40)
+	pane._process(frame)
+	assert_eq(pane._points[1], pane.world_to_regional(last_fix), "resize still projects the last report")
+	map.unit_manager.configure_submarine_comms("BLUE", false)
+	pane._process(frame)
+	assert_eq(pane._points[1], pane.world_to_regional(boat.position))
+	assert_eq(pane._held, PackedByteArray([1, 1]))
+	held.free()
+	_free(f)
+
+
+func test_regional_pane_samples_a_new_step_manager_and_side_without_waiting() -> void:
+	var f := _regional_fixture()
+	var map: TacticalMap = f.map
+	var pane: RegionalMap = f.regional
+	var ship := _unit("BLUE", Vector2(3, 2))
+	map.unit_manager.add_unit(ship)
+	var frame := 1.0 / 120.0
+	var now := SimClock.sim_time
+	pane._process(frame)
+	ship.position += Vector2(20, 10)
+	SimClock.sim_time += 0.25
+	pane._process(frame)
+	assert_eq(pane._points, PackedVector2Array([pane.world_to_regional(ship.position)]))
+	var replacement := UnitManager.new()
+	var change := _unit("BLUE", Vector2(-8, 44))
+	replacement.add_unit(change)
+	map.unit_manager = replacement
+	pane._process(frame)
+	assert_eq(pane._points, PackedVector2Array([pane.world_to_regional(change.position)]))
+	assert_true(not f.manager.unit_added.is_connected(pane._invalidate_fleet))
+	map.player_faction = "RED"
+	pane._process(frame)
+	assert_true(pane._points.is_empty(), "no old friendly markers after switching sides")
+	map.player_faction = "BLUE"
+	pane._process(frame)
+	change.alive = false
+	pane._process(TacticalMap.IDLE_REFRESH_S)
+	assert_true(pane._points.is_empty(), "idle refresh picks up a paused edit")
+	SimClock.sim_time = now
+	replacement.free()
+	_free(f)
+
+
+func test_chart_resamples_a_trail_on_clock_rewind_and_forgets_wrecks_when_reset() -> void:
+	var f := _regional_fixture()
+	var map: TacticalMap = f.map
+	var ship := _unit()
+	map.unit_manager.add_unit(ship)
+	var now := SimClock.sim_time
+	SimClock.sim_time = 100.0
+	map._record_trails()
+	map._record_wrecks()
+	assert_eq(map._trails[ship], PackedVector2Array([Vector2.ZERO]))
+	SimClock.sim_time = 0.0
+	ship.position = Vector2(-10, 8)
+	map._record_trails()
+	assert_eq(map._trails[ship], PackedVector2Array([ship.position]), "first fix after rewind starts a clean trail")
+	ship.alive = false
+	map._record_wrecks()
+	assert_true(map._wrecks.has(ship))
+	map.reset_presentation()
+	assert_true(map._trails.is_empty() and map._wrecks.is_empty())
+	assert_true(map._wreck_sample_time < 0.0)
+	SimClock.sim_time = now
+	_free(f)
+
+
 func test_regional_radar_coverage_is_own_radiating_radars_only() -> void:
 	var f := _regional_fixture()
 	var manager: UnitManager = f["manager"]

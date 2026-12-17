@@ -22,6 +22,9 @@ uniform vec3 sky_horizon : source_color = vec3(0.616, 0.600, 0.800);
 uniform vec3 foam_color : source_color = vec3(0.86, 0.89, 0.93);
 uniform vec3 sun_color : source_color = vec3(1.0, 0.95, 0.86);
 uniform float sun_strength : hint_range(0.0, 1.0) = 1.0; // 0 at night
+uniform vec3 moon_dir = vec3(0.0, -1.0, 0.0);
+uniform vec3 moon_color : source_color = vec3(0.84, 0.90, 1.0);
+uniform float moon_strength = 0.0;
 uniform float daylight : hint_range(0.0, 1.0) = 1.0;
 uniform float reflect_strength = 0.61;
 uniform vec3 dawn_light : source_color = vec3(0.0);
@@ -191,6 +194,15 @@ void fragment() {
 	float glint = pow(rs, mix(110.0, 950.0, resolved)) * mix(0.08, 1.55, resolved) * (1.0 - far);
 	float sparkle = smoothstep(0.67, 0.94, chop.x) * pow(rs, 50.0) * 0.65 * chop_fade;
 	col += sun_color * (sheen * (0.4 + 0.6 * resolved) + glint + sparkle) * sun_strength * sky_visibility;
+	// A narrow silver path moves across the existing wave faces. The
+	// glints soften as the small waves become too distant to resolve.
+	if (moon_strength > 0.0) {
+		float lunar = clamp(dot(r, moon_dir), 0.0, 1.0);
+		float mist = pow(lunar, 65.0) * 0.048;
+		float silver = pow(lunar, mix(220.0, 1650.0, resolved));
+		float flicker = mix(0.10, 0.79, resolved) * (0.46 + 0.84 * chop.x);
+		col += moon_color * (mist + silver * flicker) * moon_strength * sky_visibility * (1.0 - far);
+	}
 	// Whitecaps on the steep crests, from sea state 2 up, broken into foam that the wind draws out
 	// in streaks rather than round blotches, which is how they looked from a camera above a boat.
 	// Air entrained on a steepening face is brightest just below the crest.
