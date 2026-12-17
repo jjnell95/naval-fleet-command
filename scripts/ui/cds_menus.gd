@@ -85,6 +85,34 @@ static func flight_items(a: Unit, side: String, watch: FlightPause, ended: bool)
 	return result
 
 
+## A quick launch never silently changes crews. The action keeps the
+## quotation shown when the menu opened and Main rechecks it on selection.
+static func rescue_items(ship: Unit, side: String, air: AirMissionManager) -> Array:
+	# Keep a large fleet's menu within the shortest command screen.
+	var options := RescueFlight.options(ship, side, air, 5)
+	if options == null:
+		return []
+	if options.waiting == 0:
+		return [item("Rescue · all pickups assigned", {}, true), sep()]
+	if options.flights.is_empty():
+		var why := options.refusal if options.refusal != "" else "No other friendly base has a ready rescue helicopter or tiltrotor."
+		return [item("Rescue · %d waiting · no flight ready" % options.waiting, {}, true, why), sep()]
+	var items: Array = []
+	for flight: RescueFlight in options.flights:
+		var a := flight.aircraft
+		var minutes := ceili(flight.eta_s / 60.0)
+		var label := "Rescue %s · %s (%s) · ~%d min" % [RescueFlight.passengers(flight.party), a.callsign, a.spec.short_name, minutes]
+		var hint := "Launch from %s to pick up %s on %s. The estimate includes the flight home." % [a.home.callsign, RescueFlight.passengers(flight.party), ship.callsign]
+		items.append(item(label, {"kind": "rescue_now", "base": a.home, "ship": ship, "flight": a, "party": flight.party}, false, hint))
+	var first: Dictionary = items.pop_front()
+	var plan: Dictionary = first.action.duplicate()
+	plan.kind = "plan_rescue"
+	if not items.is_empty():
+		items.append(sep())
+	items.append(item("Plan rescue in F3...", plan, false, "Review the quickest flight or choose a different base."))
+	return [first, submenu("Rescue options · %d waiting" % options.waiting, items), sep()]
+
+
 static func order_action(o: Order) -> Dictionary:
 	return {"kind": "order", "order": o}
 
@@ -770,7 +798,6 @@ static func _on(state: Dictionary, key: String) -> int:
 ## Opens a menu of `items` at `screen_pos` (viewport coordinates).
 func open(items: Array, screen_pos: Vector2) -> void:
 	close()
-	_actions.clear()
 	_root = _build(items)
 	_root.theme = theme_source
 	add_child(_root)
@@ -786,9 +813,14 @@ func open(items: Array, screen_pos: Vector2) -> void:
 
 
 func close() -> void:
-	if _root != null and is_instance_valid(_root):
-		_root.queue_free()
+	# Popup menus are windows. A deferred free alone leaves the old
+	# commands (and mouse capture) active over the new screen.
+	_actions.clear()
+	var old := _root
 	_root = null
+	if is_instance_valid(old):
+		old.hide()
+		old.queue_free()
 
 
 func is_open() -> bool:

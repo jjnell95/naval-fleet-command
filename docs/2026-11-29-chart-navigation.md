@@ -128,7 +128,21 @@ When headquarters changes your assignment, the clock returns to real time and **
 
 The location belongs to the message. It can be an approximate position. If the report mentions several positions, Locate uses the first one. A later sighting does not move the earlier report. Messages without a reported location have no Locate link.
 
+Try **Training → Broken Signal**. Launch King 71 from Andersen and right-click inside First Report with the aircraft selected. A new bearing arrives when the aircraft reaches the circle. **Locate** centers the revised search while keeping King 71 selected. Right-click inside the new circle to redirect the flight. The next call marks the waiting ship.
+
+![King 71 receives a second bearing off Guam](2026-12-17-broken-signal.png)
+
+Right-click the waiting ship to send the named flight from the top of its menu. **Rescue options** offers other ready crews and opens a preview in **F3**. Pick the aircraft that can carry the group in time. Choosing a flight leaves your existing pause and any selected group containing the ship in place.
+
+![Launching Dragon 53 from the menu on R/V Atlantis](2026-12-17-quick-rescue.png)
+
 ## Read the radio log
+
+While a message is on the chart, click **Locate** or right-click the same button to see the position when the call came in. Both clicks keep your selection and zoom. Press **[** to go back. The text alongside the button still accepts normal chart commands.
+
+A long message has one button for all of its lines. A bearing without a fix has none. If a submarine is out of touch, a call can point only to a previously reported position. Open **COMMS** to find the call again later.
+
+![A position report from USS Truxtun with HNoMS Roald Amundsen still selected](2026-12-17-live-report.png)
 
 Click the underlined time of a report to [replay its chart](2026-12-17-radio-replay.png). This pauses the game. The chart uses the most recent sample at or before the call. The **PLOT** time may be earlier than the time on the radio line. A ring marks the position in the report when there is one. Reports from before the recording began have no replay link.
 

@@ -3,6 +3,7 @@ extends RefCounted
 ## authoring frame. X runs along the runway, Y is height above the turf
 ## and Z points away from the terminal. These are visual offsets only.
 
+const Art := preload("res://scripts/ui/world_light_points.gd")
 const MODERN := "shore_air_station"
 const PERIOD := "cw90_airfield"
 const POSTS := ["Tower", "Apron", "Runway"]
@@ -60,20 +61,22 @@ static func anchor(id: String, post: int, bounds: AABB) -> Array:
 	return [point * fit.w + Vector3.UP * fit.y, yaw, pitch]
 
 
-## Keep each simultaneous arrival on its own section of the strip. An
-## aircraft doesn't move to a different section when a neighbour finishes.
-## Only allocate visible flights belonging to a visible, friendly field.
+## Give each visible arrival its own stand on a friendly strip or ship.
+## Retain the choice on the displayed base as neighbours finish or the
+## list order changes. No unit references survive on a pooled model.
 static func arrivals(airborne: Array[Dictionary], records: Dictionary, landings: Dictionary) -> void:
 	var groups := {}
 	for entry in airborne:
 		var a: Unit = entry.get("unit")
-		if a == null or not a.alive or a.flight_state != Unit.FlightState.RECOVERING:
+		if entry.get("kind") != "own" or a == null or not a.alive or a.flight_state != Unit.FlightState.RECOVERING:
 			continue
-		var base := a.recovery_base
-		if base == null or a.faction != base.faction or base.spec.domain != "land":
+		var base := a.recovery_base if a.recovery_base != null else a.home
+		if base == null or not base.alive or base.departed or a.faction != base.faction:
 			continue
 		var rec: Dictionary = records.get("u:%d" % base.id, {})
-		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base or not supports(rec.model_id):
+		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base or rec.model_id != base.spec.id:
+			continue
+		if not supports(rec.model_id) and not Art.FLIGHT_DECKS.has(rec.model_id):
 			continue
 		if not groups.has(base):
 			groups[base] = []
@@ -143,7 +146,6 @@ static func turf(host: Node3D, fit: Vector4) -> float:
 ## continuous last leg over the marked strip, with a short roll to rest.
 ## Departure starts where the countdown animation left the wheels.
 static func settle(a: Unit, base: Unit, rec: Dictionary, plane: Node3D, clearance: float, slot: int, lead: float) -> void:
-	const Art := preload("res://scripts/ui/world_light_points.gd")
 	var inbound := a.flight_state == Unit.FlightState.RECOVERING and (a.recovery_base == null or a.recovery_base == base)
 	var leaving := a.home == base and departing(a)
 	if not inbound and not leaving:

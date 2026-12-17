@@ -1,4 +1,4 @@
-"""Aircraft, helicopter and ordnance builders for build_models.py.
+"""Aircraft and ordnance builders for build_models.py.
 
 Original stylised recognition shapes: planform, tail and engine arrangement for the aircraft,
 external proportions for the weapons. Nose or bow at +X, Y to port, Z up, metres.
@@ -236,110 +236,6 @@ def build_mohajer6(m, spec):
     aircraft_finish(m, L, radome_from=.45, start=start)
 
 
-# --------------------------------------------------------------------------------------------
-# Helicopters
-# --------------------------------------------------------------------------------------------
-
-
-def seahawk(m, L, blades=4, radar=True, torpedoes=True):
-    prof = [(L * .40, 0.0), (L * .36, L * .05), (L * .28, L * .075), (L * .10, L * .08),
-            (-L * .08, L * .075), (-L * .14, L * .05), (-L * .16, L * .035), (-L * .42, L * .03),
-            (-L * .44, L * .02), (-L * .45, 0.0)]
-    cab = m.revolve(prof, segs=14, name="cabin")
-    cab.scale((1.0, 1.0, .85))
-    m.cbox(L * .08, 0.0, L * .07, L * .30, L * .12, L * .05, "engine_deck")
-    m.plate([(-L * .36, -L * .14), (-L * .30, -L * .14), (-L * .30, L * .14), (-L * .36, L * .14)], 0.0, .1, "stabilator")
-    m.vplate([(-L * .42, 0.0), (-L * .36, .03), (-L * .38, L * .14), (-L * .44, L * .15)], -.1, .1, "fin")
-    m.tail_rotor(-L * .42, L * .06, L * .10, L * .14, 4)
-    m.cylinder(L * .06, 0.0, L * .09, L * .13, L * .012, 8, "rotor_mast")
-    m.rotor(L * .06, 0, L * .13, L * .41, blades, .5, .4)
-    if radar:
-        m.cbox(-L * .02, 0.0, -L * .07, L * .10, L * .09, L * .03, "radar_box", "array_face")
-    for s in (-1, 1):
-        m.cylinder(s * L * .07, -L * .075, L * .20, L * .22, L * .02, 8, "wheel", "x", m="rubber")
-        m.cylinder(s * L * .11, L * .02, L * .02, L * .26, L * .012, 8, "stub_wing", "x")
-        if torpedoes:
-            m.cylinder(s * L * .11, -L * .03, L * .04, L * .19, L * .014, 8, "torpedo", "x", m="missile_body")
-    m.cylinder(0, -L * .06, -L * .43, -L * .38, L * .015, 8, "tail_wheel", "x", m="rubber")
-    m.canopy(L * .29, 0, L * .03, L * .13, L * .11, L * .06, "glazing")
-
-
-def build_z20f(m, spec):
-    seahawk(m, spec["length_m"], blades=5, radar=True)
-
-
-def build_sh60k(m, spec):
-    seahawk(m, spec["length_m"], blades=4, radar=True)
-
-
-def dauphin(m, L):
-    """Compact cabin and an enclosed fenestron: the Dauphin family's recognition features."""
-    m.fuselage(L * .64, L * .074, nose=.23, tail=.31, taper=.37, segs=14)
-    m.cbox(-L * .27, 0, L * .015, L * .36, L * .036, L * .048, "tail_boom")
-    m.cbox(L * .025, 0, L * .074, L * .28, L * .096, L * .045, "engine_deck")
-    m.canopy(L * .215, 0, L * .027, L * .13, L * .11, L * .078, "glazing")
-    m.vplate([(-L * .37, L * .015), (-L * .46, L * .015), (-L * .44, L * .054), (-L * .39, L * .054)], -.11, .11, "fin_lower")
-    m.vplate([(-L * .45, L * .170), (-L * .38, L * .177), (-L * .407, L * .248), (-L * .455, L * .248)], -.11, .11, "fin_upper")
-    cx, cz, outer, inner = -L * .408, L * .11, L * .073, L * .052
-    vertices = []
-    for yy, rr in ((-.12, outer), (.12, outer), (-.12, inner), (.12, inner)):
-        vertices += [(cx + rr * math.cos(i * math.tau / 24), yy, cz + rr * math.sin(i * math.tau / 24)) for i in range(24)]
-    faces = []
-    for i in range(24):
-        j = (i + 1) % 24
-        faces += [(i, j, 24 + j, 24 + i), (48 + i, 72 + i, 72 + j, 48 + j), (i, 48 + i, 48 + j, j), (24 + i, 24 + j, 72 + j, 72 + i)]
-    m.add("fenestron_shroud", vertices, faces)
-    for i in range(10):
-        a = i * math.tau / 10
-        m.vplate([(cx, cz), (cx + inner * math.cos(a), cz + inner * math.sin(a)), (cx + inner * math.cos(a + .13), cz + inner * math.sin(a + .13))], -.025, .025, "tail_rotor", "rubber")
-    m.cylinder(L * .02, 0, L * .10, L * .17, L * .012, 12, "rotor_mast")
-    m.rotor(L * .02, 0, L * .17, L * .43, 4, .42, .24)
-    for s in (-1, 1):
-        m.plate([(-L * .30, 0), (-L * .37, 0), (-L * .37, s * L * .14), (-L * .315, s * L * .14)], L * .027, L * .036, "tailplane")
-        m.cylinder(s * L * .06, -L * .06, L * .05, L * .07, L * .016, 8, "wheel", "x", m="rubber")
-    m.cbox(L * .12, 0, -L * .03, L * .10, L * .08, L * .03, "radar_box", "array_face")
-
-
-def build_z9c(m, spec):
-    dauphin(m, spec["length_m"])
-
-
-def super_frelon(m, L, radar_box=False, torpedoes=False):
-    """A big three-engined boat-hulled helicopter with sponsons and a six-blade rotor."""
-    r = L * .075
-    body = m.fuselage(L * .62, r, nose=.22, tail=.24, taper=.45, segs=16)
-    body.translate((L * .07, 0, 0))
-    m.box(-L * .06, L * .28, -r * .82, r * .82, -r * 1.05, -r * .35, "boat_hull")
-    m.wedge(L * .28, L * .36, -r * .82, r * .82, -r * 1.05, -r * .35, "bow_chine", forward=False)
-    for s in (-1, 1):
-        m.ellipsoid(L * .02, s * (r + .8), -r * .55, L * .11, .75, .65, 12, 5, "sponson")
-        m.cylinder(s * (r + .8), -r * 1.1, L * .0, L * .04, .35, 8, "wheel", "x", m="rubber")
-    m.prism(-L * .50, -L * .17, -r * .35, r * .35, r * .05, r * .70, .15, "tail_boom")
-    m.vplate([(-L * .44, r * .6), (-L * .50, r * .6), (-L * .49, r * 2.3), (-L * .46, r * 2.3)], -.12, .12, "fin")
-    m.plate([(-L * .49, -r * 1.3), (-L * .44, -r * 1.3), (-L * .44, 0), (-L * .49, 0)], r * 1.6, r * 1.7, "tailplane")
-    m.tail_rotor(-L * .475, -r * .40, r * 1.9, L * .09, 5)
-    for yy in (-r * .45, 0.0, r * .45):
-        m.cylinder(yy, r * 1.05, L * .0, L * .24, .48, 10, "engine", "x")
-    m.cylinder(L * .05, 0, r * 1.0, r * 1.5, L * .014, 10, "rotor_mast")
-    m.rotor(L * .05, 0, r * 1.5, L * .40, 6, .55, .2)
-    m.canopy(L * .32, 0, r * .55, L * .10, r * 1.4, r * .55, "glazing")
-    m.cylinder(L * .27, 0, -r * 1.05, -r * .55, .25, 8, "nose_wheel", m="rubber")
-    if radar_box:
-        m.box(-L * .20, -L * .04, -r * .75, r * .75, -r * 1.45, -r * 1.05, "radar_box", "array_face")
-    if torpedoes:
-        for s in (-1, 1):
-            m.cylinder(s * (r + 1.1), -r * .15, L * .02, L * .16, L * .012, 8, "torpedo", "x", m="missile_body")
-        m.box(-L * .12, -L * .02, -r * .5, r * .5, -r * 1.25, -r * 1.05, "sonobuoy_launcher")
-
-
-def build_z18j(m, spec):
-    super_frelon(m, spec["length_m"], radar_box=True)
-
-
-def build_z18f(m, spec):
-    super_frelon(m, spec["length_m"], torpedoes=True)
-
-
 BUILDERS = {
     "cw90_a6e": build_a6e,
     "pla_bomber_h6j": build_h6j,
@@ -350,11 +246,6 @@ BUILDERS = {
     "jmsdf_mpa_p1": build_p1,
     "jasdf_fighter_f2": build_f2,
     "irn_uav_mohajer6": build_mohajer6,
-    "pla_helo_z9c": build_z9c,
-    "pla_helo_z20f": build_z20f,
-    "pla_aew_z18j": build_z18j,
-    "pla_helo_z18f": build_z18f,
-    "jmsdf_helo_sh60k": build_sh60k,
 }
 
 
