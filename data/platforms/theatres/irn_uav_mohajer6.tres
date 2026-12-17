@@ -33,4 +33,5 @@ recovery_time_s = 90.0
 acoustic_signature = 0.0
 length_m = 5.7
 launch_requirement = "runway"
+recognition_note = "Two slender booms run back to a rectangular tail. A three-blade pusher propeller turns between them."
 source_status = "PUBLIC: class identity, dimensions and broad fit; see docs/THEATRES_2027.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings, magazines and detachments. A 2027 recognition model, not a capability claim."

@@ -147,7 +147,6 @@ func show_platform(spec: PlatformSpec) -> void:
 	_lead.show()
 	_guide.text = "LINKED VIEWS" if two else "SELECT ANOTHER PLATFORM"
 	_same.visible = two
-	_pair.vertical = not (two and pinned.domain == "air" and current.domain == "air")
 	_held.visible = current != pinned
 	_active.visible = current != null
 	# Avoid drawing the same model twice while the player types.
@@ -171,6 +170,12 @@ func _sync() -> void:
 	if current == null:
 		_held.ruler.measure(reference.use_scale(0.0, pinned.length_m))
 		return
+	# Give wings and hulls the full width in their long projections.
+	var aircraft := pinned.domain == "air" and current.domain == "air"
+	var hulls := pinned.domain in ["surface", "subsurface"] and current.domain in ["surface", "subsurface"]
+	var stacked := stage.framing_preset in ["profile", "front"] if aircraft else not (hulls and stage.framing_preset == "front")
+	if _pair.vertical != stacked:
+		_pair.vertical = stacked
 	var active_fit := stage.fitted_scale(current.length_m)
 	var held_fit := reference.fitted_scale(pinned.length_m)
 	_same.disabled = active_fit <= 0.0 or held_fit <= 0.0

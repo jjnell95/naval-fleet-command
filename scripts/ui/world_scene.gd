@@ -144,6 +144,7 @@ var _bow_material: ShaderMaterial
 var _waterplanes := {}  # one small section texture per ship design, shared across hulls
 var _rotor_mesh: PlaneMesh
 var _rotor_material: ShaderMaterial
+var _rotor_profiles: Dictionary[int, ShaderMaterial] = {}
 var _three_blade_material: ShaderMaterial
 var _lamp_mesh: QuadMesh
 var _lamp_materials: Dictionary = {}
@@ -255,6 +256,8 @@ func build() -> void:
 	_rotor_material = ShaderMaterial.new()
 	_rotor_material.shader = load("res://scripts/ui/world_rotor.gdshader")
 	_rotor_material.render_priority = 2
+	_rotor_material.set_shader_parameter("blades", 4.0)
+	_rotor_profiles[4] = _rotor_material
 	_three_blade_material = _rotor_material.duplicate()
 	_three_blade_material.set_shader_parameter("blades", 3.0)
 	_lamp_mesh = QuadMesh.new()
@@ -529,7 +532,8 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 		var step := delta * clampf(time_rate, 0.0, 1.0)
 		prop_phase = fmod(prop_phase + step * PROPELLER_RAD_S, TAU)
 		_dome_phase = fmod(_dome_phase + step * DOME_RAD_S, TAU)
-	_rotor_material.set_shader_parameter("phase", prop_phase)
+	for count: int in _rotor_profiles:
+		_rotor_profiles[count].set_shader_parameter("phase", prop_phase)
 	_sky_material.set_shader_parameter("weather_time", weather_time)
 	_focus_key = focus_key
 	if not allow_dive or dive.key != focus_key:
@@ -793,6 +797,25 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 		_air_events(rec, e, fresh)
 
 
+## The single-rotor disc is fixed to the body, so its streaks follow the
+## same phase as the blades. Twin sweeps ride on their own rotating hubs.
+func _rotor_blur(model_id: String) -> ShaderMaterial:
+	var count := 4
+	match model_id:
+		"deu_uas_skeldar":
+			count = 2
+		"rn_helo_merlin_hm2", "rn_aew_crowsnest", "cw90_hh3f":
+			count = 5
+		"usn_mh53e", "usmc_ch53k":
+			count = 7
+	if not _rotor_profiles.has(count):
+		var material := _rotor_material.duplicate() as ShaderMaterial
+		material.set_shader_parameter("blades", float(count))
+		material.set_shader_parameter("phase", prop_phase)
+		_rotor_profiles[count] = material
+	return _rotor_profiles[count]
+
+
 ## A model just taken from the pool for this record: whether its finishes meet the sea, and the
 ## fittings that go with the model wherever it is used (a rotor disc, navigation lights). The
 ## fittings are children of the model's node, so they stay with it in the pool.
@@ -832,7 +855,7 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 			var disc := MeshInstance3D.new()
 			disc.name = "Rotor"
 			disc.mesh = _rotor_mesh
-			disc.material_override = _rotor_material
+			disc.material_override = _rotor_blur(rec.model_id)
 			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var plane := WorldModels.rotor_plane(rec["model_id"], rec["meshes"], bounds)
 			disc.position = Vector3(plane.x, plane.y + 0.02, plane.z)

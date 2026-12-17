@@ -437,7 +437,7 @@
   {
     "id": "deu_uas_skeldar",
     "kind": "platform",
-    "triangles": 3968
+    "triangles": 2836
   },
   {
     "id": "dnk_ffg_iver_huitfeldt",
@@ -607,7 +607,7 @@
   {
     "id": "irn_uav_mohajer6",
     "kind": "platform",
-    "triangles": 1122
+    "triangles": 3584
   },
   {
     "id": "ita_ddg_horizon",
@@ -1232,12 +1232,12 @@
   {
     "id": "rfn_uav_orion",
     "kind": "platform",
-    "triangles": 3968
+    "triangles": 3736
   },
   {
     "id": "rfn_uav_orlan10",
     "kind": "platform",
-    "triangles": 3968
+    "triangles": 1236
   },
   {
     "id": "rgm_139_vla",
@@ -1707,22 +1707,22 @@
   {
     "id": "usn_uas_scaneagle",
     "kind": "platform",
-    "triangles": 3968
+    "triangles": 1512
   },
   {
     "id": "usn_uav_mq25",
     "kind": "platform",
-    "triangles": 3972
+    "triangles": 5600
   },
   {
     "id": "usn_uav_mq4c",
     "kind": "platform",
-    "triangles": 1812
+    "triangles": 8288
   },
   {
     "id": "usn_uav_mq8c",
     "kind": "platform",
-    "triangles": 3972
+    "triangles": 5676
   },
   {
     "id": "usns_ah_mercy",

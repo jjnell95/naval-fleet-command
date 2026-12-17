@@ -29,6 +29,7 @@ launch_requirement = "helicopter"
 weapon_loadout = {}
 decoy_count = 0
 fire_control_channels = 1
+recognition_note = "Four rotor blades sit above a rounded windowless cabin on long skids. Small fins cap the tailplane on either side of the boom."
 role = "Embarked unmanned ISR • over-the-horizon targeting"
 service_note = "An unmanned helicopter flown off an escort's own deck. It is the cheap way to put a radar over the horizon without asking a carrier for a sortie, and losing one costs no aircrew."
 source_status = "PUBLIC: platform identity, broad role and configuration family; see docs/REALISM.md. GAMEPLAY_ESTIMATE: speeds, endurance, sensor envelopes, loadouts, signatures and every combat parameter. Fictional scenario fit; not an operational capability claim."

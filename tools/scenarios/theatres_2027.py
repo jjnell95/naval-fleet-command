@@ -632,6 +632,7 @@ def catalogue():
              ["irn_mohajer_eo"], {}, 110,
              cruise_speed_kn=90.0, cruise_altitude_m=4500.0, max_altitude_m=5500.0, endurance_s=43200.0, health=6.0,
              signature_factor=MOHAJER_RADAR_SIGNATURE, length_m=5.7, launch_requirement="runway", decoy_count=0, fire_control_channels=1,
+             recognition_note="Two slender booms run back to a rectangular tail. A three-blade pusher propeller turns between them.",
              role="Over-the-horizon spotting for the batteries and the boats")
     site("irn_battery_qader", "Qader / Noor coastal anti-ship battery", "Battery Qader", "Iran", "coastal missile battery",
          ["irn_coastal_radar", "irn_esm"], {"irn_qader": 8, "irn_noor": 8}, health=50.0, mast_height_m=80.0,

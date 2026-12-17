@@ -153,6 +153,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b",
 			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j",
 			"usaf_aew_e3", "usaf_fighter_f15ex", "usaf_fighter_f35a",
+			"usn_uav_mq25", "usn_uav_mq4c", "rfn_uav_orion",
 			"usaf_c5m", "usaf_c17a", "usaf_kc46a", "usaf_kc135r", "usaf_c130j30",
 			"uscg_hc130j", "usn_c40a", "usn_transport_c2a"]:
 		var u := _aircraft(id)
@@ -247,7 +248,8 @@ func _check_conversion(id: String) -> void:
 
 func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
 	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "cw90_hh65a", "usmc_ch53k", "usn_mh53e", "cw90_sh60b",
-			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "rn_helo_wildcat", "fra_helo_panther"]:
+			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "rn_helo_wildcat", "fra_helo_panther",
+			"deu_uas_skeldar", "usn_uav_mq8c"]:
 		var scene := _scene()
 		var u := _aircraft(id)
 		scene.paused = false
@@ -302,4 +304,64 @@ func test_sea_knight_has_two_opposed_sweeps_held_when_paused_and_hidden_when_par
 	scene.update(0.01, [mark], mark.key)
 	for hub: Node3D in rotors:
 		assert_true(not hub.get_meta("sweep").visible)
+	scene.free()
+
+
+func test_single_rotor_blur_follows_blade_count_motion_and_pause() -> void:
+	var profiles := {"deu_uas_skeldar": 2, "usn_uav_mq8c": 4, "cw90_hh3f": 5,
+			"rn_helo_merlin_hm2": 5, "rn_aew_crowsnest": 5, "usn_mh53e": 7, "usmc_ch53k": 7}
+	var scene := _scene()
+	var by_size := {}
+	for id: String in profiles:
+		var u := _aircraft(id)
+		scene.paused = false
+		var root: Node3D = _show(scene, u, 0.0).root
+		var disc := root.get_meta("rotor_disc") as MeshInstance3D
+		var sweep := disc.material_override as ShaderMaterial
+		var count: int = profiles[id]
+		if by_size.has(count):
+			assert_eq(sweep, by_size[count], id + " shares the material")
+		by_size[count] = sweep
+		assert_eq(sweep.get_shader_parameter("blades"), float(count), id + " blade streaks")
+		var hubs: Array = root.get_meta("rotors")
+		assert_eq(hubs.size(), 1, id)
+		assert_near(disc.position.x, hubs[0].position.x, 0.001)
+		assert_near(disc.position.z, hubs[0].position.z, 0.001)
+		_show(scene, u, 0.1)
+		var phase: float = sweep.get_shader_parameter("phase")
+		assert_true(phase > 0 and disc.visible)
+		assert_true(hubs[0].basis.is_equal_approx(Basis(Vector3.UP, phase)))
+		scene.paused = true
+		_show(scene, u, 0.1)
+		assert_eq(sweep.get_shader_parameter("phase"), phase, id + " paused")
+		WorldScene.AircraftPose.animate(root, phase, 0, false)
+		assert_true(not disc.visible and hubs[0].basis == Basis.IDENTITY)
+	scene.free()
+
+
+func test_uncrewed_aircraft_have_their_own_silhouettes_and_moving_parts() -> void:
+	var drones := ["deu_uas_skeldar", "usn_uav_mq8c", "usn_uav_mq25", "usn_uav_mq4c",
+			"usn_uas_scaneagle", "irn_uav_mohajer6", "rfn_uav_orion", "rfn_uav_orlan10"]
+	var scene := _scene()
+	for id: String in drones:
+		var u := _aircraft(id)
+		assert_true(not u.spec.recognition_note.is_empty(), id)
+		var rec := _show(scene, u, 0.0)
+		var model: Node3D = rec.root
+		var props: Array = model.get_meta("propellers")
+		var has_propeller := id in ["usn_uas_scaneagle", "irn_uav_mohajer6", "rfn_uav_orion", "rfn_uav_orlan10"]
+		assert_eq(props.size(), int(has_propeller), id)
+		_show(scene, u, 0.13)
+		for prop: Node3D in props:
+			assert_true(prop.basis.is_equal_approx(Basis(Vector3.RIGHT, scene.prop_phase)), id)
+			assert_eq(prop.position.x > 0, id == "rfn_uav_orlan10", id + " nose or pusher")
+		if id in ["usn_uav_mq25", "usn_uav_mq4c"]:
+			var span: float = rec.bounds.size.z / rec.bounds.size.x * u.spec.length_m
+			assert_near(span, 39.9 if id == "usn_uav_mq4c" else 22.9, 0.2, id + " span")
+		if u.spec.can_hover:
+			assert_eq(model.get_meta("rotors").size(), 1, id)
+			assert_eq(model.get_meta("tail_rotors").size(), 1, id)
+		WorldScene.AircraftPose.animate(model, scene.prop_phase, 0.0, false)
+		for prop: Node3D in props:
+			assert_eq(prop.basis, Basis.IDENTITY, id + " at rest")
 	scene.free()

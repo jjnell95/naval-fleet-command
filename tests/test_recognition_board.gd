@@ -66,6 +66,26 @@ func test_class_lengths_set_both_scale_bars_at_different_sizes_and_angles() -> v
 	lib.free()
 
 
+func test_plate_layout_matches_the_preset_and_stays_put_during_a_turn() -> void:
+	var lib := _library()
+	_pair(lib, "usn_uav_mq25", "usn_uav_mq4c")
+	for preset: String in ["profile", "plan", "front", "three_quarter"]:
+		lib._stage.set_view(preset)
+		var stacked: bool = preset in ["profile", "front"]
+		assert_eq(lib._board._pair.vertical, stacked, preset)
+		lib._stage._yaw += 0.7
+		lib._stage._camera_pose()
+		assert_eq(lib._board._pair.vertical, stacked, "drag from " + preset)
+	lib.free()
+	lib = _library()
+	_pair(lib, "usn_sub_ohio", "usn_cvn_ford")
+	lib._stage.set_view("front")
+	assert_true(not lib._board._pair.vertical)
+	lib._stage.set_view("profile")
+	assert_true(lib._board._pair.vertical)
+	lib.free()
+
+
 func test_switching_between_aircraft_and_ships_keeps_a_shared_view_and_recovers_the_dossier() -> void:
 	var lib := _library()
 	_pair(lib, "usaf_fighter_f35a", "usn_fighter_f35c")

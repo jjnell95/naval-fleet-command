@@ -134,6 +134,10 @@ The eight exteriors in `tools/art/build_fleet_hulls.py` share the existing pipel
 models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_independence usn_lcs_freedom usn_ddg_zumwalt usn_sub_los_angeles cw90_sturgeon"
 ```
 
+## Uncrewed aircraft
+
+`tools/art/build_uncrewed.py` supplies eight airframes. Use `build_models.py`, import, render the four pictures per airframe and bake lights again after geometry changes. Check the nose or pusher propeller position in Plan and watch both helicopter rotors turn in the observer. A single rotor uses the number of blades recorded in `WorldScene._rotor_blur`. Multiple rotors carry individual sweeps on their hubs. The silhouette bake samples the moving parts about the same axes used in flight.
+
 ## Air Force runway aircraft
 
 `tools/art/build_air_force.py` builds the four-engine E-3 with a striped dome, the two-seat F-15EX and the conventional F-35A. The three Lightnings share a parametric fuselage. The A has a refuelling door, the B has the lift-fan cover and the C has the broader wing with fold seams. The dome turns on its own pivot at the observer's animation speed. Parking or pausing stops it. Its movement conveys no information about emissions.

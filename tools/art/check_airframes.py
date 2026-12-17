@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check engine mounts and the moving landing gear of transport aircraft.
+"""Check engine mounts and the moving landing gear of aircraft.
 
 Run with the same numpy and trimesh environment as build_models.py. The
 exporter merges surfaces by material, so test the original parts here.
@@ -22,6 +22,7 @@ AFT_ENGINES = {"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b"}
 
 # Number of tyres on the nose, then on each main assembly (sorted).
 WHEELS = {
+    "usn_uav_mq25": (2, 1, 1), "usn_uav_mq4c": (1, 2, 2), "rfn_uav_orion": (1, 1, 1),
     "usaf_aew_e3": (2, 4, 4), "usaf_fighter_f15ex": (1, 1, 1), "usaf_fighter_f35a": (1, 1, 1),
     **{sid: (2, 2, 2) for sid in AFT_ENGINES},
     "usaf_c5m": (4, 6, 6, 6, 6), "usaf_c17a": (2, 3, 3, 3, 3),

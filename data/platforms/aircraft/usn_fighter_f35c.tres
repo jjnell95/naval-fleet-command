@@ -31,6 +31,7 @@ source_status = "PUBLIC: platform identity and broad system roles; see docs/REAL
 
 launch_requirement = "catobar"
 
+recognition_note = "The broad carrier wing extends farther out than on the F-35A. Look for a fold line near each wingtip and two outward-leaning fins."
 role = "Low-observable carrier fighter • counter-air"
 
 service_note = "CATOBAR carrier variant, not the Norwegian F-35A. Scenario counter-air fit; an integrated internal JSM fit is not assumed."

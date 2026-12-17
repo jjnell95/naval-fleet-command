@@ -8,6 +8,10 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Uncrewed aircraft in Reference
+
+The [Navy’s MQ-4C](https://www.navair.navy.mil/product/MQ-4C) and [Boeing’s MQ-25A](https://www.boeing.com/defense/autonomous-and-unmanned-systems/mq-25-stingray) listings give the proportions used for the extended wings. The [Fire Scout](https://www.navair.navy.mil/news/MQ-8C-Fire-Scout-achieves-initial-operational-capability/Mon-07082019-1039) is based on the Bell 407. [Insitu](https://www.insitu.com/products/scaneagle) and [UMS Skeldar](https://umsskeldar.aero/unmanned-vtol-system-v-200-skeldar/) show the much smaller ScanEagle and V-200. See the pictures of the [Orlan-10](https://en.wikipedia.org/wiki/STC_Orlan-10), [Orion](https://commons.wikimedia.org/wiki/Category:Orion_UAV) and [Mohajer-6](https://en.wikipedia.org/wiki/Qods_Mohajer-6) for the different wing, tail and propeller arrangements. The meshes, details and markings are our own approximations. The existing flight and sensor values are unchanged.
+
 ## US Air Force runway aircraft
 
 The [Air Force E-3 Sentry fact sheet](https://www.af.mil/About-Us/Fact-Sheets/Display/article/104504/e-3-sentry-awacs/) gives the aircraft's role, dimensions and distinctive 707 airframe with a rotating dome. [Northrop Grumman](https://news.northropgrumman.com/e-2d/How-Northrop-Grumman-Leads-in-Airborne-Early-Warning-and-Control) lists the AN/APY-1 and AN/APY-2 on the E-3 family. The game uses an AN/APY-2 fit. The stripe turns for recognition regardless of sensor orders.

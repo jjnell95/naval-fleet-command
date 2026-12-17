@@ -2,9 +2,14 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Recognising uncrewed aircraft, December 2026
+
+- All eight drones have their own 3D models, updated recognition pictures and visual cues in F7. Look under the MQ-25’s port wing for the hose pod or compare the Fire Scout and Skeldar from above.
+- Nose and pusher propellers turn in the observer. The MQ-25, Triton and Orion lower their wheels on approach. The blur above a helicopter matches the number of blades on its model.
+
 ## Compare models in Reference, December 2026
 
-- Pin one platform in F7 and choose another. Aircraft appear side by side. Long hulls use stacked profiles. Both display the same angle and zoom.
+- Pin one platform in F7 and choose another. Aircraft sit side by side in 3D and Plan. Front and Profile give each aircraft the full width. Hulls stack in Profile. Both display the same angle and zoom.
 - Scale the pair by listed length or fit each model separately. Each has a metric scale bar. Stationary pairs redraw only when their framing changes.
 - Unpin to see the current platform’s full dossier. Closing F7, opening ordnance or inspecting a contact clears the comparison.
 

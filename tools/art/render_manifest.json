@@ -891,6 +891,11 @@
   "waterline_y": 0.2394,
   "recognition_revision": "2026-10-02"
  },
+ "deu_uas_skeldar": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
  "fra_aew_e2c": {
   "kind": "platform",
   "domain": "air",
@@ -1545,6 +1550,11 @@
   "waterline_y": 0.179,
   "recognition_revision": "2026-10-02"
  },
+ "irn_uav_mohajer6": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
  "jasdf_fighter_f2": {
   "kind": "platform",
   "domain": "air",
@@ -1925,6 +1935,16 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "rfn_uav_orion": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
+ "rfn_uav_orlan10": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
  },
  "rgm_139_vla": {
   "kind": "weapon"
@@ -5452,6 +5472,26 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-11-29"
+ },
+ "usn_uas_scaneagle": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
+ "usn_uav_mq25": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
+ "usn_uav_mq4c": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
+ "usn_uav_mq8c": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
  },
  "usns_ah_mercy": {
   "kind": "platform",
