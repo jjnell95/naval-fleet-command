@@ -23,6 +23,10 @@ func run(scene_tree: SceneTree) -> void:
 	await _frames()
 	await _library_key(KEY_F7)
 	checks["F7 on the operations desk opens a rotating Reference model"] = main._library.visible and not main._menu.visible and main._library._stage._spin and main._library._spin_button.button_pressed
+	if OS.get_cmdline_user_args().has("--lookup-only"):
+		await _look_up()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--support-platforms-only"):
 		await _support_reference()
 		await _library_key(KEY_F7)
@@ -168,6 +172,39 @@ func _support_workshop() -> void:
 ## A paused fixture isolates the library's response to a held report. The plot first
 ## knows no class, then knows the class shared by both operators. Its hidden aircraft is
 ## Japanese in both cases. Only the player chooses a particular catalogue entry.
+func _look_up() -> void:
+	var library := main._library
+	await _type_in(library._search, "F-35")
+	checks["aircraft first even when a carrier mentions it"] = library._title.text.begins_with("F-35")
+	await _library_key(KEY_ENTER)
+	checks["Enter puts the result list under keyboard control"] = library._list.has_focus()
+	var selected := library._list.get_selected_items()
+	checks["selected row and model agree"] = selected.size() == 1 and library._specs[library._spec_index(selected[0])].id == library._stage._id
+	await _shot("aircraft")
+	await _type_in(library._search, "uss nevada")
+	checks["class for a named vessel"] = library._stage._id == "usn_sub_ohio" and library._subtitle.text.contains("USS Nevada")
+	await _click_control(_button_named(library, "PROFILE"))
+	await _shot("nevada")
+	await _type_in(library._search, "CVN-78")
+	checks["hull number selects the right class"] = library._stage._id == "usn_cvn_ford" and library._subtitle.text.contains("CVN 78")
+	await _shot("number")
+	await _type_in(library._search, "ddg79")
+	checks["register supplies a ship outside the class title"] = library._stage._id == "usn_ddg_arleigh_burke_iia" and library._subtitle.text.contains("USS Oscar Austin (DDG 79)")
+	await _shot("destroyer")
+	await _type_in(library._search, "F15EX")
+	checks["punctuation optional"] = library._stage._id == "usaf_fighter_f15ex"
+	await _shot("eagle")
+	await _click_control(library._weapon_button)
+	await _type_in(library._search, "aim120")
+	checks["ordnance lookup"] = library._stage._id == "aim120_family"
+	await _shot("ordnance")
+	await _type_in(library._search, "no such entry")
+	await _library_key(KEY_ENTER)
+	checks["no match keeps search focus"] = library._search.has_focus() and library._stage._id.is_empty() and library._specs.is_empty()
+	await _library_key(KEY_F7)
+	checks["returns to desk"] = main._menu.visible and not library.visible
+
+
 func _reference_from_chart() -> void:
 	main.start_scenario("res://data/scenarios/training_missile_defence.json")
 	main._on_briefing_start()

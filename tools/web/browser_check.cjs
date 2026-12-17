@@ -8,6 +8,7 @@
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
 // Append --chart-drags for same-frame Escape, multiple ruler legs and named view recall on reload.
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
+// Use --air-wing alone to build a shore group and add a single aircraft using Enter.
 // Use --air-watch alone for live queues, the compact header and a flight pause in F3.
 // Use --tasking alone to follow revised orders and return to the same chart.
 // Use --radio-log alone to read held traffic and reopen a call after a browser restart.
@@ -22,6 +23,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 (async () => {
+const airWing = process.argv.slice(4).includes('--air-wing');
 const builder = process.argv.slice(4).includes('--fleet-builder');
 const returning = process.argv.slice(4).includes('--return-visit');
 const escort = process.argv.slice(4).includes('--escort');
@@ -170,7 +172,8 @@ if (report.started) {
       if (report.moon.disc < 30 || report.moon.glints < 100) {
         report.errors.push('Expected a moon and its reflected path on the water');
       }
-    } else if (builder) await buildFleet(page, report, out);
+    } else if (airWing) await buildAirWing(page, report, out);
+    else if (builder) await buildFleet(page, report, out);
     else await playAndSave(page, report, out);
   } catch (error) {
     report.errors.push(error.message);
@@ -184,7 +187,7 @@ server.close();
 const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
-const verified = returning ? report.repeated_packs?.length === 0 :
+const verified = airWing ? report.wing_reloaded : returning ? report.repeated_packs?.length === 0 :
   escort ? report.escort_restored : tasking ? report.tasking_reviewed :
   radioLog ? report.radio_log_restored : airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
@@ -724,8 +727,8 @@ async function playAndSave(page, report, out) {
 
 // A fresh profile contains just the mission authored in this run. Read the
 // synchronized file after a reload too, without reaching into the game.
-async function savedFleet(page) {
-  return page.evaluate(() => new Promise((resolve, reject) => {
+async function savedFleet(page, airWing = false) {
+  return page.evaluate(airWing => new Promise((resolve, reject) => {
     const open = indexedDB.open('/userfs');
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
@@ -742,6 +745,10 @@ async function savedFleet(page) {
         file.onsuccess = () => {
           try {
             const mission = JSON.parse(new TextDecoder().decode(file.result.contents));
+            if (airWing) {
+              const station = mission.units.find(u => u.platform === 'shore_air_station');
+              return resolve(station?.air_wing?.map(f => [f.platform, f.count]) || []);
+            }
             const boats = mission.units.filter(u => u.faction === 'BLUE' && u.platform === 'usn_sub_ohio');
             const classes = mission.recipe.blue_classes || [];
             resolve({ hulls: mission.units.length, names: boats.map(u => u.callsign), classes });
@@ -749,8 +756,46 @@ async function savedFleet(page) {
         };
       };
     };
-  }));
+  }), airWing);
 }
+
+async function buildAirWing(page, report, out) {
+  const click = async (x, y) => { await page.mouse.click(x, y); await frames(page); };
+  await page.keyboard.press('Control+e');
+  await frames(page);
+  await click(166, 142);
+  await page.keyboard.type('shore air');
+  await frames(page);
+  await click(630, 372);
+  await shot(page, report, out, 'browser-station.png');
+  await click(1518, 589);   // USAF watch
+  await click(1352, 642);   // one additional aircraft
+  await page.keyboard.type('p8a');
+  await frames(page);
+  await shot(page, report, out, 'browser-aircraft-search.png');
+  await page.keyboard.press('Enter');
+  await frames(page);
+  await click(1187, 90);
+  await shot(page, report, out, 'browser-wing.png');
+  const until = Date.now() + 60000;
+  do {
+    report.wing = await savedFleet(page, true);
+    if (report.wing) break;
+    await page.waitForTimeout(250);
+  } while (Date.now() < until);
+  const expected = [
+    ['usaf_aew_e3', 1], ['usaf_fighter_f15ex', 2], ['usaf_fighter_f35a', 2],
+    ['usaf_kc46a', 1], ['usn_mpa_p8a', 1]
+  ];
+  if (JSON.stringify(report.wing) !== JSON.stringify(expected)) {
+    throw new Error('The saved shore station does not have the selected group and extra aircraft');
+  }
+  await page.reload();
+  await waitForEngine(page);
+  report.wing_reloaded = JSON.stringify(await savedFleet(page, true)) === JSON.stringify(report.wing);
+  if (!report.wing_reloaded) throw new Error('The air wing changed after reloading the page');
+}
+
 
 async function buildFleet(page, report, out) {
   const click = async (x, y) => { await page.mouse.click(x, y); await frames(page); };

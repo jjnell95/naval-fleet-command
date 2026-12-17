@@ -152,7 +152,7 @@ func tick(now: float) -> void:
 		if fired.has(id) or skipped.has(id):
 			continue
 		if e.has("expires_s") and now >= float(e["expires_s"]):
-			skipped[id] = "expired"
+			_skip(e, "expired")
 			continue
 		# Both conditions are watched from the start and latch, like every objective: the enemy
 		# having located the carrier before a raid's window opens still sends the raid when it does.
@@ -163,7 +163,7 @@ func tick(now: float) -> void:
 		if now < float(e.get("at_s", 0.0)) or not _after_met(e.get("after", [])):
 			continue
 		if vetoed:
-			skipped[id] = "unless"
+			_skip(e, "unless")
 			continue
 		if not due and e.has("latest_s") and now >= float(e["latest_s"]):
 			due = true
@@ -172,7 +172,26 @@ func tick(now: float) -> void:
 		if _reportable(e):
 			_fire(e, now)
 		else:
-			skipped[id] = "unreported"
+			_skip(e, "unreported")
+
+
+## Based aircraft in waves that can still arrive. Never add an airframe to
+## the force, or reveal it on either side's plot, before the event fires.
+func expected_aircraft() -> Array[Dictionary]:
+	var flights: Array[Dictionary] = []
+	for e: Dictionary in events:
+		if fired.has(e.id) or skipped.has(e.id):
+			continue
+		for row: Dictionary in e.get("reinforcements", []):
+			if not str(row.get("home", "")).is_empty() and row.has("callsign"):
+				flights.append(row)
+	return flights
+
+
+func _skip(e: Dictionary, reason: String) -> void:
+	skipped[e.id] = reason
+	if not e.get("reinforcements", []).is_empty():
+		ScenarioLoader.reserve_arrivals(unit_manager, expected_aircraft())
 
 
 ## Whether every contact report the event's message reads a position from can be made: its target
@@ -217,7 +236,7 @@ func _fire(e: Dictionary, now: float) -> void:
 	if not arriving.is_empty():
 		# They enter through the same loader as the opening force, with no tracks: an enemy
 		# reinforcement still has to be found by the other side's sensors.
-		ScenarioLoader.populate(unit_manager, {"units": arriving})
+		ScenarioLoader.populate(unit_manager, {"units": arriving}, expected_aircraft())
 		reinforced.emit()
 	var reports: Array = []
 	for item: Dictionary in e.get("intel", []):

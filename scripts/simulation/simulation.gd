@@ -132,9 +132,9 @@ func load_scenario(path: String, document: Dictionary = {}) -> bool:
 	# Objectives exist before the forces do, as on a restore: a doctrine order the commander's
 	# preset gives each arriving unit (Classic's manual missile defence) is a recorded order.
 	mission_manager.configure(scenario)
-	ScenarioLoader.populate(unit_manager, scenario)
-	CampaignForce.apply(path, scenario, unit_manager.units)
 	director.configure(scenario, variation_seed if variation_seed >= 0 else base_seed)
+	ScenarioLoader.populate(unit_manager, scenario, director.expected_aircraft())
+	CampaignForce.apply(path, scenario, unit_manager.units)
 	_build_ai()
 	SimClock.reset(ScenarioLoader.start_unix_time(scenario))
 	_update_light()
