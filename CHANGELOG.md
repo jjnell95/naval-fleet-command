@@ -2,6 +2,10 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Speed up damage control when several ships are hit, December 2026
+
+- In large battles, check nearby ships for help when several crews are fighting fires or flooding. A ship lost earlier in the same tick still cannot help.
+
 ## Keep quiet defence cycles light, December 2026
 
 - Keep clearance timers and radar shutdown running on a quiet watch. Prepare an interception only for a side with an inbound threat report.
