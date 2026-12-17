@@ -87,7 +87,7 @@ func test_array_save_fields_resume_identically_and_legacy_units_start_stowed() -
 		var refs := SimSnapshot.Refs.new()
 		var saved := SimSnapshot.fields_of(u, SimSnapshot.UNIT_SKIP, refs)
 		var restored := Unit.new()
-		SimSnapshot._fill(restored, bytes_to_var(var_to_bytes(saved)), SimSnapshot.Refs.new())
+		SimSnapshot._fill(restored, bytes_to_var(var_to_bytes(saved)), SimSnapshot.Refs.new(), SimSnapshot.UNIT_SKIP)
 		assert_eq(refs.errors.size(), 0)
 		for i in 200:
 			Movement.step(u, 0.25)
@@ -97,7 +97,7 @@ func test_array_save_fields_resume_identically_and_legacy_units_start_stowed() -
 		assert_eq(u.array_timer_s, restored.array_timer_s)
 		for key in ["array_phase", "array_timer_s", "array_search_active"]: saved.erase(key)
 		var legacy := Unit.new()
-		SimSnapshot._fill(legacy, saved, SimSnapshot.Refs.new())
+		SimSnapshot._fill(legacy, saved, SimSnapshot.Refs.new(), SimSnapshot.UNIT_SKIP)
 		assert_eq(legacy.array_phase, TowedArray.Phase.STOWED)
 		assert_true(not legacy.array_search_active)
 
