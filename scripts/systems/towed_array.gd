@@ -25,24 +25,24 @@ static func capable(u: Unit) -> bool:
 	return false
 
 
-static func safe_water(u: Unit) -> bool:
-	var floor_m := Acoustics.bottom_m(u)
+static func safe_water(u: Unit, peek := false) -> bool:
+	var floor_m := Acoustics.bottom_m(u, peek)
 	return not Terrain.is_land(u.position) and (floor_m < 0.0 or floor_m >= MIN_WATER_M)
 
 
-static func rejection(u: Unit) -> String:
+static func rejection(u: Unit, peek := false) -> String:
 	if not capable(u): return "No deployable ship sonar fitted."
 	if not u.alive or u.component("sensors") <= 0.0: return "Sonar unavailable."
 	if u.evasion_remaining_s > 0.0: return "Ship is evading."
-	if not safe_water(u): return "Insufficient water beneath the array."
+	if not safe_water(u, peek): return "Insufficient water beneath the array."
 	if u.array_search_active: return "ASW search is already active."
 	if u.array_phase == Phase.RECOVERING: return "Array recovery in progress."
 	return ""
 
 
-static func sensor_ready(u: Unit, sensor: SensorSpec) -> bool:
+static func sensor_ready(u: Unit, sensor: SensorSpec, peek := false) -> bool:
 	if not requires_deployment(u, sensor): return true
-	return u.array_phase == Phase.LISTENING and u.alive and u.component("sensors") > 0.0 and u.speed_kn <= QUIET_SPEED_KN + 0.1 and safe_water(u)
+	return u.array_phase == Phase.LISTENING and u.alive and u.component("sensors") > 0.0 and u.speed_kn <= QUIET_SPEED_KN + 0.1 and safe_water(u, peek)
 
 
 static func search(u: Unit) -> void:

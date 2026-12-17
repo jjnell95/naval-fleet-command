@@ -4138,7 +4138,7 @@ static func _refusal_reason(u: Unit, order: Order) -> String:
 		Order.Type.SNORKEL:
 			return SubmarinePower.snorkel_rejection(u, order.automatic)
 		Order.Type.ASW_SEARCH:
-			return TowedArray.rejection(u)
+			return TowedArray.rejection(u, true)
 		Order.Type.DEPLOY_DIPPING_SONAR:
 			return DippingSonar.rejection(u)
 		Order.Type.DEPLOY_COUNTERMEASURES:
@@ -4448,7 +4448,7 @@ func _apply_formation(pattern: String) -> void:
 		if simulation.unit_manager.issue_order(consort, entry["order"]):
 			accepted += 1
 			if entry["order"].receipt.begins_with("Queued for submarine"): queued += 1
-			if pattern == "asw_screen" and TowedArray.rejection(consort) == "":
+			if pattern == "asw_screen" and TowedArray.rejection(consort, true) == "":
 				simulation.unit_manager.issue_order(consort, Order.asw_search())
 	radio.flash("%s: %d consorts assigned on %s%s" % [pattern.to_upper(), accepted - queued, own[0].callsign, " · %d queued for submarine check-in" % queued if queued > 0 else ""], "good")
 	var reporter := _first_own(own)

@@ -326,11 +326,9 @@ static func self_noise_factor(observer: Unit, sensor: SensorSpec) -> float:
 	return clampf(1.0 - penalty, 0.15, 1.0)
 
 
-## Range at which `observer` can hear `target` on this array. Zero if it cannot. With `with_path`
-## false it leaves out what the water column does (layer, shallow floor), which is the direct-path
-## figure a convergence-zone check starts from.
-static func sonar_sensor_ready(observer: Unit, sensor: SensorSpec) -> bool:
-	return (not sensor.requires_hover or DippingSonar.listening(observer)) and TowedArray.sensor_ready(observer, sensor)
+## Display queries use peek all the way down to the bottom sample, including array readiness.
+static func sonar_sensor_ready(observer: Unit, sensor: SensorSpec, peek := false) -> bool:
+	return (not sensor.requires_hover or DippingSonar.listening(observer)) and TowedArray.sensor_ready(observer, sensor, peek)
 
 
 ## The baffles. A sonar fixed to the hull is deaf in the arc astern, where the hull itself and the
@@ -352,7 +350,7 @@ static func has_baffles(observer: Unit, sensor: SensorSpec) -> bool:
 static func deaf_astern(u: Unit) -> bool:
 	var any := false
 	for s in u.sensors:
-		if s.kind != "sonar" or not sonar_sensor_ready(u, s):
+		if s.kind != "sonar" or not sonar_sensor_ready(u, s, true):
 			continue
 		if not has_baffles(u, s):
 			return false
@@ -366,6 +364,9 @@ static func baffled(observer: Unit, sensor: SensorSpec, at: Vector2) -> bool:
 	return absf(Geo.heading_delta(observer.heading_deg + 180.0, Geo.bearing_deg(observer.position, at))) <= BAFFLE_HALF_ANGLE_DEG
 
 
+## Range at which `observer` can hear `target` on this array. Zero if it cannot. With `with_path`
+## false it leaves out what the water column does (layer, shallow floor), which is the direct-path
+## figure a convergence-zone check starts from.
 static func passive_sonar_range_nm(observer: Unit, sensor: SensorSpec, target: Unit, with_path := true) -> float:
 	if sensor.passive_sensitivity_nm <= 0.0 or target.is_aircraft() or target.spec.domain == "land":
 		return 0.0
@@ -395,14 +396,14 @@ static func best_passive_sonar(observer: Unit, target: Unit) -> Dictionary:
 
 
 ## Active sonar reach. Firm range and bearing, at the cost of telling everyone where you are.
-static func best_active_sonar_nm(observer: Unit) -> float:
-	if not observer.active_sonar_emitting():
+static func best_active_sonar_nm(observer: Unit, peek := false) -> float:
+	if not observer.active_sonar_emitting(peek):
 		return 0.0
 	var best := 0.0
 	for s in observer.sensors:
 		if s.kind != "sonar":
 			continue
-		if not sonar_sensor_ready(observer, s):
+		if not sonar_sensor_ready(observer, s, peek):
 			continue
 		best = maxf(best, s.active_range_nm)
 	return best * observer.sensor_efficiency()
@@ -443,7 +444,7 @@ static func nominal_passive_ring_nm(observer: Unit) -> float:
 	var best := 0.0
 	for s in observer.sensors:
 		if s.kind == "sonar" and s.passive_sensitivity_nm > 0.0:
-			if not sonar_sensor_ready(observer, s):
+			if not sonar_sensor_ready(observer, s, true):
 				continue
 			best = maxf(best, s.passive_sensitivity_nm * self_noise_factor(observer, s))
 	return best

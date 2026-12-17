@@ -654,11 +654,11 @@ func has_sonar() -> bool:
 	return false
 
 
-func active_sonar_emitting() -> bool:
+func active_sonar_emitting(peek := false) -> bool:
 	if not active_sonar_on or not is_engageable():
 		return false
 	for sensor in sensors:
-		if sensor.kind == "sonar" and sensor.active_range_nm > 0.0 and (not sensor.requires_hover or DippingSonar.listening(self)) and TowedArray.sensor_ready(self, sensor):
+		if sensor.kind == "sonar" and sensor.active_range_nm > 0.0 and Detection.sonar_sensor_ready(self, sensor, peek):
 			return true
 	return false
 

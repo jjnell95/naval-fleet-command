@@ -391,6 +391,23 @@ func test_one_buoy_gives_a_bearing_and_crossed_buoys_give_a_position() -> void:
 	h.free_all()
 
 
+func test_buoys_only_report_contacts_in_the_water() -> void:
+	var b := Sonobuoy.new()
+	b.faction = "BLUE"
+	b.expires_at = 60.0
+	var ship := _unit(_ship_spec(), "RED", Vector2(0, 1), 10.0)
+	var site := _unit(_ship_spec(), "RED", Vector2(1, 0))
+	site.spec.domain = "land"
+	var h := _harness([site, ship], true)
+	h.av.sonobuoys.append(b)
+	h.sm.run_cycle(1.0)
+	assert_eq(b.reach_against(site), 0.0)
+	assert_eq(b.reach_against(_unit(_helo_spec(), "RED", Vector2.ZERO)), 0.0)
+	assert_true(h.tm.find_track("BLUE", site) == null)
+	assert_true(h.tm.find_track("BLUE", ship) != null)
+	h.free_all()
+
+
 func test_buoys_stop_listening_when_they_expire() -> void:
 	var b := Sonobuoy.new()
 	b.expires_at = 100.0

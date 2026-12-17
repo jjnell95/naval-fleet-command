@@ -76,7 +76,7 @@ static func apply(root: Node3D, entry: Dictionary, bounds: AABB, model_scale: fl
 		var depth := 30.0
 		for s: SensorSpec in u.sensors:
 			if s.requires_hover:
-				depth = Acoustics.sensor_depth_m(u, s)
+				depth = Acoustics.sensor_depth_m(u, s, true)
 				break
 		var length := maxf((u.altitude_m + depth) * fraction, 0.1) / model_scale
 		var attach := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)

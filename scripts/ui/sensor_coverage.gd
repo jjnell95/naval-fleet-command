@@ -40,7 +40,7 @@ static func discs(units: Array) -> Array[Vector4]:
 			reach *= efficiency
 			if reach > r + 1.0:
 				air.append(Vector4(at.x, at.y, reach, RADAR_AIR))
-		var listening := maxf(Detection.nominal_passive_ring_nm(u), Detection.best_active_sonar_nm(u))
+		var listening := maxf(Detection.nominal_passive_ring_nm(u), Detection.best_active_sonar_nm(u, true))
 		if listening > 0.0:
 			sonar.append(Vector4(at.x, at.y, listening, SONAR))
 	var out: Array[Vector4] = []

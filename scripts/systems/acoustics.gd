@@ -117,12 +117,12 @@ static func below_layer_depth_m(u: Unit, peek := false) -> float:
 ## Depth at which a sensor listens. Hull sets ride under the keel. A variable-depth or dipping body
 ## is lowered through the layer when there is one and the water allows, because that is where the
 ## submarine it is hunting will be. A submarine's own arrays are wherever the boat is.
-static func sensor_depth_m(observer: Unit, sensor: SensorSpec) -> float:
+static func sensor_depth_m(observer: Unit, sensor: SensorSpec, peek := false) -> float:
 	if observer.is_submarine():
 		return observer.depth_m
 	if sensor.array_depth_m <= 0.0:
 		return HULL_ARRAY_DEPTH_M
-	return deploy_depth_m(sensor.array_depth_m, bottom_m(observer))
+	return deploy_depth_m(sensor.array_depth_m, bottom_m(observer, peek))
 
 
 ## Where a lowered body goes, given how far it can be lowered and how deep the water is.
@@ -248,11 +248,11 @@ static func cz_available(observer: Unit) -> bool:
 		return false
 	var capable := false
 	for s in observer.sensors:
-		if s.kind == "sonar" and s.cz_capable and Detection.sonar_sensor_ready(observer, s):
+		if s.kind == "sonar" and s.cz_capable and Detection.sonar_sensor_ready(observer, s, true):
 			capable = true
 	if not capable:
 		return false
-	return bottom_m(observer) >= CZ_MIN_DEPTH_M
+	return bottom_m(observer, true) >= CZ_MIN_DEPTH_M
 
 
 # --- Presentation ---------------------------------------------------------------------------
@@ -260,7 +260,7 @@ static func cz_available(observer: Unit) -> bool:
 ## One-line description of the water under a unit, for the panels. Empty with no environment.
 static func column_summary(u: Unit) -> String:
 	var parts := PackedStringArray()
-	var floor_m := bottom_m(u)
+	var floor_m := bottom_m(u, true)
 	if floor_m >= 0.0:
 		parts.append("BOTTOM %s" % Bathymetry.format_depth(floor_m))
 	if layer_present_at(floor_m):
