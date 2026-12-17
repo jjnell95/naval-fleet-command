@@ -258,8 +258,15 @@ static func step(u: Unit, dt: float) -> void:
 		_step_in_sea_room(u, advance, target_speed, absf(off_course) > COAST_TURNING_DEG, dt)
 	else:
 		u.position += advance
-	_step_depth(u, spec, dt)
-	_step_altitude(u, spec, dt)
+	# Most of what moves neither dives nor flies; each step is called only for what can.
+	if spec.depth_rate_m_s > 0.0:
+		_step_depth(u, spec, dt)
+	else:
+		u.depth_m = 0.0
+	if spec.altitude_rate_m_s > 0.0:
+		_step_altitude(u, spec, dt)
+	else:
+		u.altitude_m = 0.0
 
 
 ## A new destination can be closer than the braking distance. If coasting to a stop on

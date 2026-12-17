@@ -182,7 +182,7 @@ static func update_speed_caps(units: Array) -> void:
 		# every airframe in every hangar each tick.
 		u.formation_speed_cap_kn = INF
 		var leader := u.formation_leader
-		if not u.alive or (leader == null and (u.station_kind != "formation" or u.station_leader == null)):
+		if (leader == null and (u.station_kind != "formation" or u.station_leader == null)) or not u.alive:
 			continue
 		if leader != null:
 			members.append(u)
