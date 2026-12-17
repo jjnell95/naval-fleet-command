@@ -60,6 +60,12 @@ func run(scene_tree: SceneTree) -> void:
 	await _chart_click(frigate.position)
 	checks["own ship selected through chart input"] = main.map.selected == [frigate]
 	await _shot("command")
+	if OS.get_cmdline_user_args().has("--keys-only"):
+		tree.root.content_scale_size = Vector2i(1280, 720)
+		await _frames()
+		await _shortcut_board()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--timer-only"):
 		await _pause_timer_trial(true)
 		_finish()
@@ -640,7 +646,44 @@ func _saved_views() -> void:
 	checks["last removal clears the tabs"] = not tabs.visible and tabs.saved.is_empty() and chart.selected == selection and chart.chart_view() == original
 
 
+func _shortcut_board() -> void:
+	var viewport := main.get_viewport()
+	var classic := main.classic_keys
+	var board := main._key_help
+	var previous := main.map.chart_view()
+	main.set_classic_keys(true, false)
+	await _key_in(viewport, KEY_H)
+	await _frames()
+	checks["Classic keys fit on screen including the close button"] = _fits(board._panel) and _fits(board._header)
+	await _shot("keys")
+	var area := board._scroll
+	var bar := area.get_v_scroll_bar()
+	if bar.visible:
+		var top := board._header.get_global_rect()
+		await _click(area.get_global_rect().get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+		checks["wheel reads the rest of the keys without dismissing them"] = board.visible and area.scroll_vertical > 0
+		await _key_in(viewport, KEY_HOME)
+		checks["Home returns to the first shortcut"] = board.visible and area.scroll_vertical == 0
+		await _key_in(viewport, KEY_PAGEDOWN)
+		checks["Page Down scrolls the keys and keeps the heading"] = board.visible and area.scroll_vertical > 0 and top == board._header.get_global_rect()
+		await _key_in(viewport, KEY_END)
+		checks["End reveals the last shortcut"] = board.visible and is_equal_approx(bar.value + bar.page, bar.max_value)
+		await _shot("keys-end")
+		await _key_in(viewport, KEY_PAGEUP)
+		checks["Page Up scrolls back"] = board.visible and bar.value + bar.page < bar.max_value
+		await _key_in(viewport, KEY_ESCAPE)
+		await _key_in(viewport, KEY_H)
+		checks["reopening the list starts at the top"] = board.visible and area.scroll_vertical == 0
+	elif main.get_viewport_rect().size.y >= 720:
+		checks["all shortcuts are visible together"] = _fits(board._columns)
+	await _click(area.get_global_rect().get_center())
+	checks["click dismisses help"] = not board.visible
+	checks["reading the keys leaves the chart alone"] = previous == main.map.chart_view() and main.map.selected == [frigate]
+	main.set_classic_keys(classic, false)
+
+
 func _command_panes() -> void:
+	await _shortcut_board()
 	var viewport := main.get_viewport()
 	var bar := main.command_bar
 	var chart := main.map

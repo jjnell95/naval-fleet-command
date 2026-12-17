@@ -6,6 +6,7 @@ Most recent first. The earlier history is compressed to a line or two per milest
 
 - Set a one-time pause from the speed menu or with **Shift+T**. The timer follows the game clock across changes of speed, manual pauses and saves.
 - The pause button counts down in both chart layouts and in full-screen 3D. It reads **00:00** at the stop until you resume.
+- The key commands board fits both keyboard layouts at 125%. Shorter windows can scroll through every shortcut while the close button stays in reach.
 
 ## Named chart views, December 2026
 
