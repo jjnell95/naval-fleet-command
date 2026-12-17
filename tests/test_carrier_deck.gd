@@ -573,3 +573,104 @@ func test_parked_aircraft_keep_all_their_wheels_on_the_deck() -> void:
 						"%s on %s at %s" % [a.spec.id, id, spot])
 		_release(ship)
 	scene.free()
+
+
+func test_follow_flight_tracks_a_specific_visible_aircraft_even_if_another_goes_first() -> void:
+	var scene := _scene()
+	var host := _carrier("usn_cvn_ford")
+	var e := WorldPresentation.own_entry(host)
+	var a := host.embarked[0]
+	var waiting := host.embarked[1]
+	a.flight_state = Unit.FlightState.LAUNCHING
+	a.state_timer_s = 3.0
+	waiting.flight_state = Unit.FlightState.LAUNCHING
+	waiting.state_timer_s = 20.0
+	scene.update(0.0, [e], e.key)
+	var deck := scene._flight_deck
+	assert_eq(deck.next_off, a)
+	var ordinary := scene.focus_frame(e.key)
+	var frame := scene.follow_frame(e.key, waiting, ordinary)
+	var parent: Transform3D = deck.transform
+	var spot: Transform3D = parent * deck.parked[waiting].node.transform
+	assert_true(frame.get("follow_flight", false) and frame.has("own_deck"))
+	assert_eq(frame.position, spot.origin)
+	assert_eq(frame.attitude, spot.basis)
+	assert_true(not ordinary.has("follow_flight"))
+	assert_near(frame.own_deck.length, host.spec.length_m, 0.01)
+	assert_true(frame.position != scene.follow_frame(e.key, a, ordinary).position)
+	waiting.faction = "RED"
+	assert_eq(scene.follow_frame(e.key, waiting, ordinary), ordinary)
+	waiting.faction = host.faction
+	waiting.flight_state = Unit.FlightState.STOWED
+	assert_eq(scene.follow_frame(e.key, waiting, ordinary), ordinary)
+	assert_eq(scene.follow_frame("t:T1000", a, ordinary), ordinary)
+	a.flight_state = Unit.FlightState.AIRBORNE
+	a.altitude_m = 50.0
+	var air := WorldPresentation.own_entry(a)
+	scene.update(0.0, [e, air], air.key)
+	frame = scene.follow_frame(air.key, a, scene.focus_frame(air.key))
+	assert_true(frame.get("follow_flight", false) and frame.has("airframe"))
+	assert_true(not scene.focus_frame(air.key).has("follow_flight"))
+	assert_eq(scene.follow_frame(e.key, a, ordinary), ordinary)
+	_release(host)
+	scene.free()
+
+
+func test_follow_lens_keeps_the_aircraft_readable_above_the_hull_and_returns_to_normal_at_altitude() -> void:
+	var scene := _scene()
+	var cam := WorldCamera.new()
+	for id: String in ["usn_cvn_ford", "usn_lha_america", "usn_ddg_burke_iii"]:
+		var host := _carrier(id)
+		var e := WorldPresentation.own_entry(host)
+		var a := host.embarked[0]
+		if id == "usn_lha_america":
+			a.spec = DataDB.platform("usn_helo_mh60r")
+		a.flight_state = Unit.FlightState.RECOVERING
+		a.recovery_base = host
+		a.position = host.position
+		a.altitude_m = 5.0
+		var air := WorldPresentation.own_entry(a)
+		scene.update(0.0, [e, air], air.key)
+		var frame := scene.follow_frame(air.key, a, scene.focus_frame(air.key))
+		assert_true(frame.has("own_deck") and frame.has("airframe"), id)
+		var deck: Dictionary = frame.own_deck
+		for aspect: float in [1.33, 1.778, 2.6]:
+			cam.viewport_aspect = aspect
+			for az: float in [0.0, 87.0, 202.0, 271.0]:
+				cam.orbit_az = az
+				cam.zoom = 1.0
+				cam.cut()
+				var shot := cam.update(0.016, Vector2.ZERO, frame, Callable())
+				var margin := _flight_fill(frame, shot, aspect)
+				assert_true(margin > 0.16 and margin < 0.86, "%s / %.1f / %.2f / fill %.3f" % [id, az, aspect, margin])
+				assert_true(shot.eye.distance_to(deck.position) > deck.length * 0.65)
+				cam.zoom = 0.7
+				cam.cut()
+				var close := cam.update(0.016, Vector2.ZERO, frame, Callable())
+				assert_true(_flight_fill(frame, close, aspect) > margin, "the wheel still brings the aircraft closer")
+				assert_true(close.eye.distance_to(deck.position) > deck.length * 0.65)
+		frame.position = Vector3(220.0, 420.0, -130.0)
+		cam.cut()
+		var away := cam.update(0.016, Vector2.ZERO, frame, Callable())
+		frame.erase("follow_flight")
+		cam.cut()
+		var usual := cam.update(0.016, Vector2.ZERO, frame, Callable())
+		assert_eq(away, usual, "same orbit outside the deck area")
+		a.recovery_base = null
+		_release(host)
+	scene.free()
+
+
+## Largest horizontal or vertical extent of the drawn silhouette as
+## a fraction of the distance from screen centre to the nearest edge.
+func _flight_fill(frame: Dictionary, shot: Dictionary, aspect: float) -> float:
+	var ray: Vector3 = (shot.eye - shot.look).normalized()
+	var right := Vector3.UP.cross(ray).normalized()
+	var up := ray.cross(right)
+	var tangent := tan(deg_to_rad(shot.fov * 0.5))
+	var result := 0.0
+	for p: Vector3 in frame.airframe:
+		var delta: Vector3 = frame.position + frame.attitude * p - shot.eye
+		var width := -delta.dot(ray) * tangent
+		result = maxf(result, maxf(absf(delta.dot(right)), absf(delta.dot(up)) * aspect) / width)
+	return result

@@ -645,3 +645,84 @@ func test_schedule_focus_returns_to_the_aircraft_that_called_then_respects_the_n
 	main._open_flight_schedule()
 	assert_eq(s.selected().aircraft, other, "the report only takes focus once")
 	_close(main)
+
+
+func test_air_operations_offers_the_same_off_map_return_as_the_chart_and_honours_the_watch() -> void:
+	var main := _open("northern_passage.json")
+	var av := main.simulation.aviation_manager
+	var jet := _flight(main, "usn_fighter_f35c", "Navy 70", null, 0.81)
+	jet.position = av.map_center
+	main.map.select_units([jet])
+	assert_true(main._flight_pause.arm(jet, jet.faction))
+	SimClock.set_paused(false)
+	main._toggle_air_operations()
+	var ui := main._air_operations
+	assert_eq(ui._aircraft, jet)
+	assert_true(ui._destinations.is_empty() and ui._destination.disabled)
+	assert_true(ui._return.is_visible_in_tree() and not ui._return.disabled)
+	assert_eq(ui._return.text, "RETURN OFF MAP")
+	assert_true(ui._return.tooltip_text.contains("unavailable"))
+	ui._return.pressed.emit()
+	assert_true(jet.returning and jet.recovery_base == null and not jet.waypoints.is_empty())
+	assert_true(ui._receipt.text.contains("off-map base") and not ui._receipt.text.contains("rejected"))
+	assert_eq(ui._roster.get_selected().get_text(1), "EXITING")
+	assert_eq(ui._roster.get_selected().get_text(3), "OFF MAP")
+	assert_eq(ui._return.text, "EXITING")
+	assert_true(ui._return.disabled)
+	assert_true(not main._flight_pause.armed() and ui._clock_hint.text.contains("Resume from"))
+	main._toggle_air_operations()
+	assert_true(SimClock.paused, "closing F3 must preserve the pause on the actual RTB report")
+	assert_true(main._flight_pause.arm(jet, jet.faction))
+	jet.position = av.map_center + Vector2(av.map_extent_nm * 0.5 + AviationManager.OFF_MAP_MARGIN_NM + 1, 0)
+	SimClock.set_paused(false)
+	SimClock.advance(1.0)
+	assert_true(jet.departed and not jet.alive and not main._flight_pause.armed() and SimClock.paused)
+	_close(main)
+
+
+func test_no_off_map_order_without_a_chart_and_no_extra_pause_without_a_watch() -> void:
+	var main := _open("northern_passage.json")
+	var av := main.simulation.aviation_manager
+	var jet := _flight(main, "usn_fighter_f35c", "Navy 70", null, 0.81)
+	jet.position = av.map_center
+	var extent := av.map_extent_nm
+	av.map_extent_nm = 0.0
+	main.map.select_units([jet])
+	SimClock.set_paused(false)
+	main._toggle_air_operations()
+	var ui := main._air_operations
+	assert_true(ui._return.disabled and ui._return.text != "RETURN OFF MAP")
+	av.map_extent_nm = extent
+	ui.refresh()
+	assert_true(not ui._return.disabled)
+	ui._return.pressed.emit()
+	assert_true(jet.returning and ui._clock_hint.text.contains("Close resumes"))
+	main._toggle_air_operations()
+	assert_true(not SimClock.paused)
+	_close(main)
+
+
+func test_an_unbased_flight_can_divert_after_starting_its_off_map_return() -> void:
+	var main := _open("carrier_qualification.json")
+	var station := _own(main, "Bodo")
+	var jet := _flight(main, "usaf_fighter_f35a", "Lightning 70", null, 0.81)
+	station.components.flight_deck = 0.2
+	main.map.select_units([jet])
+	main._toggle_air_operations()
+	var ui := main._air_operations
+	assert_eq(ui._return.text, "RETURN OFF MAP")
+	ui._return.pressed.emit()
+	assert_true(jet.returning and jet.recovery_base == null)
+	main._toggle_air_operations()
+	assert_true(main._flight_pause.arm(jet, jet.faction))
+	assert_eq(main._flight_pause.event, FlightPause.EXIT)
+	station.components.flight_deck = 1.0
+	SimClock.advance(1.0)
+	assert_true(jet.returning and jet.recovery_base == station)
+	main._toggle_air_operations()
+	assert_true(not main._flight_pause.armed(), "diversion clears the obsolete watch on leaving the chart")
+	assert_eq(ui._return.text, "RETURN & LAND")
+	assert_true(not ui._return.disabled)
+	assert_eq(ui._roster.get_selected().get_text(3), station.callsign)
+	assert_eq(FlightPause.action_for(jet, jet.faction), FlightPause.LANDING)
+	_close(main)

@@ -502,7 +502,7 @@ func test_scenario_objectives_reference_real_callsigns() -> void:
 		var obj: Dictionary = sc.get("objectives", {})
 		for d in obj.get("victory", []) + obj.get("loss", []):
 			for c in d.get("callsigns", []):
-				assert_true(callsigns.has(str(c)), "%s: objective names ship '%s'" % [entry["id"], c])
+				assert_true(callsigns.has(str(c)), "%s: objective names unit '%s'" % [entry["id"], c])
 			if d.has("faction"):
 				assert_true(factions.has(str(d["faction"])), "%s: objective names faction '%s'" % [entry["id"], d["faction"]])
 
@@ -533,6 +533,28 @@ func test_air_losses_count_twice_only_in_force_and_never_make_it_negative() -> v
 	escort.alive = false
 	assert_eq(mm.assessment()["force"], 0.0)
 	_cleanup(h)
+
+
+func test_chart_objectives_can_name_only_embarked_flights_present_in_every_variant() -> void:
+	var field := {"platform": "shore_air_station", "callsign": "Field", "faction": "BLUE",
+			"air_wing": [{"platform": "usaf_hc130j", "callsign": "King", "first_modex": 71}]}
+	var ship := {"platform": "usn_ddg_burke_iii", "callsign": "Ship", "faction": "BLUE",
+			"air_wing": [{"platform": "usaf_hc130j", "callsign": "Too big"},
+					{"platform": "usn_helo_mh60r", "count": 1},
+					{"platform": "usn_helo_mh60r", "squadron": "Wolf", "count": 2}]}
+	var other := ship.duplicate(true)
+	other.air_wing[2].squadron = "Tiger"
+	var event := {"reinforcements": [ship], "variants": [{}, {"reinforcements": [other]}]}
+	var sc := {"units": [field], "events": [event]}
+	var names := func() -> Array:
+		return authored_units(sc, true).map(func(row: Dictionary) -> String: return row.callsign)
+	assert_eq(authored_units(sc).size(), 3, "terrain checks still visit every placement")
+	assert_eq(names.call(), ["Field", "King 71", "Ship"], "a crew from just one draw is unavailable")
+	other.air_wing[2].squadron = "Wolf"
+	assert_eq(names.call(), ["Field", "King 71", "Ship", "Wolf 1"], "only one free position on the destroyer")
+	assert_true(not names.call().has("King 72"), "a wrong number cannot satisfy a task")
+	other.faction = "RED"
+	assert_eq(names.call(), ["Field", "King 71"], "a shared callsign also needs a shared side")
 
 
 func test_chart_checks_include_every_arrival_but_require_objective_names_on_all_branches() -> void:
