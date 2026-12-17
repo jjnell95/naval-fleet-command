@@ -475,10 +475,17 @@ def catalogue():
         ("sh3h","SH-3H Sea King","SH-3H","USA",["aqs13"],{"mk46":2}),
         ("ka27","Ka-27PL Helix","Ka-27PL","USSR",["osminog","vgs3"],{"at1":2})]:
         aircraft(key,name,short,nation,"ASW helicopter",sensors,weapons,145,
-                 can_hover=True,launch_requirement="helicopter",length_m=20.0,cruise_altitude_m=400.0,
+                 can_hover=True,launch_requirement="helicopter",cruise_altitude_m=400.0,
+                 # Overall visual extent with the rotors out, as shown in F7.
+                 length_m={"ka27": 15.8, "sh3h": 22.1, "sh60b": 19.8}[key],
                  max_altitude_m=3500.0,altitude_rate_m_s=8.0,endurance_s=10800.0,
                  sonobuoy_count=16 if key=="sh60b" else 8,sonobuoy_sensitivity_nm=15.0,
                  role="Shipboard ASW / localization",
+                 recognition_note={
+                     "sh3h": "A curved boat hull sits between two long floats on short wings. Count five blades on the main rotor and five on the upright tail rotor.",
+                     "sh60b": "The short grey cabin has a dark band behind the door. The tailwheel is just behind the cabin and the tail rotor leans outboard.",
+                     "ka27": "Two three-blade rotors share one tall mast. Twin fins, red bands and a white dome below the nose distinguish this 1990 example.",
+                 }[key],
                  service_note=("LAMPS III radar, sonobuoys and Mk 46; SH-60B has no dipping sonar. "
                                "Stop over the datum to drop buoys; the aircraft itself cannot listen through a dipping transducer."
                                if key=="sh60b" else "Period dipping-sonar ASW helicopter. Sensor envelopes, buoy count and deck cycle are game estimates."))

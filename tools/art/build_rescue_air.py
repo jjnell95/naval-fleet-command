@@ -158,7 +158,7 @@ def hawk(m, spec):
     blade_set(m, (-8.69, -.39, 2.71), 4, 1.68, .24, WHITE, True)
 
 
-def shroud(m, centre, paint=ORANGE):
+def shroud(m, centre, paint=ORANGE, blades=10):
     """A hollow fin with a bevel around the fan. Both sides have a real opening."""
     x, y, z = centre
     count = 40
@@ -179,17 +179,18 @@ def shroud(m, centre, paint=ORANGE):
     m.rod((x, .14, z+.6), (x, .14, z-.6), .05, "fan brace", WHITE)
     m.cylinder(x, z, -.14, .19, .12, 16, "hub", "y", m=GREY)
     mark = m.mark()
-    for i in range(10):
+    for i in range(blades):
         blade = foil(m, [(.09, .047, .094, 0, .043), (.55, .09, .12, 0, .026)],
                      "fenestron blade", DARK)
-        blade.rotate((0, 0, 1), math.tau*i/10).rotate((1, 0, 0), math.pi/2).translate(centre)
+        blade.rotate((0, 0, 1), math.tau*i/blades).rotate((1, 0, 0), math.pi/2).translate(centre)
     m.add_pivot("TailRotorPivotFlat", centre, m.since(mark))
 
 
 def dolphin(m, spec):
     panther = spec["id"] == "fra_helo_panther"
     period = spec["id"] == "cw90_hh65a"
-    skin = SKIN if panther else (WHITE if period else ORANGE)
+    haitun = spec["id"] == "pla_helo_z9c"
+    skin = GREY if haitun else SKIN if panther else WHITE if period else ORANGE
     shell = [(-2.39, .28, .32, .39), (-1.81, .62, .64, .10),
              (-1.15, .90, .85, -.05), (-.5, 1.03, .93, -.05), (.6, 1.06, .94, -.06),
              (1.78, 1.03, .96, -.05), (2.41, .98, .92, -.08), (2.82, .92, .83, -.16),
@@ -210,7 +211,7 @@ def dolphin(m, spec):
         windows(m, shell, panes, s)
         cabin_door(m, shell, -1., .84, s, .95, 1.04)
         body_panel(m, 1, shell, [(-1.78, 42), (-1.25, 42), (-1.63, 142), (-2.11, 142)],
-                   s, GREY if panther else (ORANGE if period else WHITE), "diagonal stripe", 9)
+                   s, BLUE if haitun else GREY if panther else ORANGE if period else WHITE, "diagonal stripe", 9)
         body_panel(m, 1, shell, [(-1.18, 42), (-1.07, 42), (-1.44, 142), (-1.54, 142)],
                    s, BLUE, "diagonal stripe", 7)
         foil(m, [(.14, -3.77, .74, .73, .15), (1.68, -4.07, .52, .85, .08)],
@@ -218,7 +219,15 @@ def dolphin(m, spec):
         m.fin(-4.01, .61, .28, .83, .23, y=1.63*s, z0=.72, thickness=.056, m=skin)
         m.ellipsoid(-.59, .87*s, -.59, 1., .22, .27, 18, 6, "sponson", skin)
         landing_leg(m, (-.75, .81*s, -.58), (-.86, s*1.09, -1.26), .23)
-        stencil(m, "MARINE" if panther else "USCG", shell, -.094, 1.28 if panther else 1.17, 106, 13, s, DARK)
+        if haitun:
+            body_panel(m, 1, shell, [(-.93, 102), (.71, 102), (.71, 107), (-.93, 107)],
+                       s, BLUE, "door stripe", 6)
+            # Small, high stub wings and the raised lip of the lateral float.
+            foil(m, [(.77, -.48, .79, -.12, .135), (1.9, -.56, .58, -.07, .095)],
+                 "stub", SKIN, s)
+            m.ellipsoid(-.52, s*1.03, -.59, 1.17, .29, .18, 20, 7, "float", BLUE)
+        else:
+            stencil(m, "MARINE" if panther else "USCG", shell, -.094, 1.28 if panther else 1.17, 106, 13, s, DARK)
         body_panel(m, 1, shell, [(3.12, 64), (3.56, 48), (3.52, 98), (3.23, 87)],
                    s, DARK, "nose inset", 7)
         for x in (-.71, -.51, -.31, -.11):
@@ -227,11 +236,14 @@ def dolphin(m, spec):
     landing_leg(m, (2.54, 0, -.59), (2.76, 0, -1.3), .19, True)
     if panther:
         m.ellipsoid(3.44, 0, -.40, .68, .68, .56, 20, 8, "nose", BLUE)
-    shroud(m, (-6.56, 0, 1.06), ORANGE if period else skin)
+    if haitun:
+        m.ellipsoid(3.65, 0, -.52, .79, .72, .52, 24, 9, "chin dome", SKIN)
+        m.ellipsoid(3.6, 0, -.73, .69, .66, .34, 22, 7, "lower fairing", BLUE)
+    shroud(m, (-6.56, 0, 1.06), ORANGE if period else skin, 11 if haitun else 10)
     m.vplate([(-5.94, 1.35), (-6.54, 2.48), (-7.16, 2.48), (-7.27, 1.39),
               (-6.86, 1.76), (-6.33, 1.76)], -.118, .118, "fin", skin)
     m.vplate([(-6.44, 2.31), (-7.17, 2.31), (-7.15, 2.51), (-6.55, 2.51)],
-             -.122, .122, "fin cap", "hazard_red" if panther else WHITE)
+             -.122, .122, "fin cap", "hazard_red" if panther or haitun else WHITE)
     m.cylinder(.48, 0, 1.21, 1.86, .125, 18, "rotor shaft", m=METAL)
     blade_set(m, (.48, 0, 1.86), 4, 5.82, .36, YELLOW)
 
@@ -362,7 +374,7 @@ BUILDERS = {
     "usaf_hc130j": hercules,
     "uscg_hc144b": sentry,
     "usn_mh53e": stallion,
-    "cw90_sh60b": hawk,
+    "cw90_sh60b": hawk, "pla_helo_z9c": dolphin,
     "usn_helo_mh60s": hawk,
     "usaf_hh60w": hawk,
     "uscg_mh60t": hawk,
