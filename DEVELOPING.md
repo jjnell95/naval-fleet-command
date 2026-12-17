@@ -145,6 +145,7 @@ godot --path . --resolution 1600x900 -- --cold-war-smoke                        
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --coastal-editor-only --seed=31 --capture --scenario-storage=res://work/ci-coastal-saves --output-dir=res://work/ci-coastal   # the coastal test fixture, from import to the chart
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --views-only --capture --seed=31 --output-dir=res://work/ci-views   # name, preview, recall and remove a view
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --air-wing-only --capture --seed=31 --ui-scale=125 --scenario-storage=res://work/ci-wing-saves --output-dir=res://work/ci-wing  # station group, Enter, capacity and Undo
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --air-watch-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-air-watch  # live queues, F3 schedule, search, flight pause, recovery and chart return
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --tasking-only --capture --seed=2 --ui-scale=125 --output-dir=res://work/ci-orders  # Marianas Relay, changes to USS Ohio's station, locate and revisit
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --comms-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-comms  # filter and hold COMMS through a landing, locate the report and return to live traffic
@@ -192,6 +193,7 @@ NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs wor
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-orders --tasking  # --start-paused takes command before advancing to the change of orders
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-comms --radio-log  # review a timed call and compare three retained plots after reloading from browser storage
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags --pause-timer  # cancel both chart drags and restore a saved coast and timer
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-wing --air-wing  # add a shore group and P-8A, then check the saved aircraft across reload
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-moon --moon  # check moonlight and both ways of restoring the 3D controls in WebGL

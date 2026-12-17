@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Air wings in the mission editor, December 2026
+
+- Choose a complete air group, review the aircraft and add them together at a shore station. One Undo removes just that addition. Each era has its own choices.
+- Search for an aircraft by name, nation, service or flight role. Press Enter to add the only match.
+- Ship and airfield counts show occupied and free places, including reservations for incoming flights. Editing one type keeps the names and loadouts on the others.
+
 ## Reserve space for later flights, December 2026
 
 - A later aircraft keeps its place and callsign when its ship takes a default detachment. A canceled wave releases its parking spaces. Saving and reloading preserves the reservations.
