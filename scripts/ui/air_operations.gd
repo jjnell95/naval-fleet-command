@@ -49,7 +49,11 @@ var flight_history: Array[Dictionary] = []
 var _history: Tree
 var _history_locate: Button
 var _history_follow: Button
+var flight_pause := FlightPause.new()
+var schedule: FlightSchedulePanel
+var _switch_schedule: Button
 var _receipt: Label
+var _schedule_help: Label
 ## The last order this deck and type accepted, and when, so the hint can say what just happened
 ## instead of why the airframes it just sent cannot be sent again.
 var _accepted_text := ""
@@ -150,6 +154,15 @@ func _ready() -> void:
 	_summary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_header.add_child(_summary)
 	_header.move_child(_summary, 1)
+	_switch_schedule = _button("SCHEDULE", func() -> void: show_schedule(not schedule.visible))
+	_switch_schedule.tooltip_text = "Switch between launch planning and the fleet flight schedule."
+	_header.add_child(_switch_schedule)
+	_header.move_child(_switch_schedule, 2)
+	schedule = FlightSchedulePanel.new()
+	schedule.hide()
+	schedule.located.connect(flight_report_located.emit)
+	schedule.follow_requested.connect(flight_follow_requested.emit)
+	_frame.add_child(schedule)
 	# Only a window too small for even the shortest lists scrolls the page; otherwise the dialog
 	# stands as tall as what it shows.
 	_body = ScrollContainer.new()
@@ -570,6 +583,13 @@ func _ready() -> void:
 	_receipt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_receipt.max_lines_visible = 2
 	_footer.add_child(_receipt)
+	_schedule_help = _label("Due times can slip. Flight pauses wait for the actual launch, landing or readiness report.", 12, UITheme.INK)
+	_schedule_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_schedule_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_schedule_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_schedule_help.max_lines_visible = 2
+	_schedule_help.hide()
+	_footer.add_child(_schedule_help)
 	_clock_hint = _label("Paused while Air Operations is open.", 12, UITheme.INK_DIM)
 	_clock_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_clock_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -606,6 +626,13 @@ func _fit() -> void:
 	var frame_gap := float(_frame.get_theme_constant("separation"))
 	var chrome := _dialog.get_theme_stylebox("panel").get_minimum_size().y + _header.get_combined_minimum_size().y + _footer.get_combined_minimum_size().y + 2.0 * frame_gap
 	var room := size.y - 2.0 * EDGE_MARGIN - chrome
+	if schedule.visible:
+		var table := schedule.table
+		var row := _tree_row_height(table)
+		var height := row * float(maxi(MIN_LIST_ROWS, schedule.rows_on_page()) + 1) + table.get_theme_stylebox("panel").get_minimum_size().y
+		var other := schedule.get_combined_minimum_size().y - table.get_combined_minimum_size().y
+		table.custom_minimum_size.y = clampf(height, 0.0, maxf(0.0, room - other))
+		return
 	# Deck rows: a heading and an entry per airframe (or the one line saying there are none).
 	var deck_row := _deck_row_height()
 	var deck_want := deck_row * float(maxi(_deck_rows.size(), 1) + 1)
@@ -703,7 +730,27 @@ func _label(text: String, font_size: int, color := UITheme.INK) -> Label:
 	return label
 
 
+func show_schedule(on := true) -> void:
+	var active := on and schedule.count() > 0
+	schedule.visible = active
+	_body.visible = not active
+	_receipt.visible = not active
+	_schedule_help.visible = active
+	_switch_schedule.text = "BACK TO PLAN" if active else "SCHEDULE  %d" % schedule.count()
+	_switch_schedule.disabled = schedule.count() == 0
+	if active:
+		schedule.prepare_table()
+		schedule.focus_table.call_deferred()
+	else:
+		_base_picker.grab_focus.call_deferred()
+	_queue_fit()
+
+
 func open_for(selection: Array) -> void:
+	schedule.hide()
+	_schedule_help.hide()
+	_receipt.show()
+	_body.show()
 	_payload.select(0)
 	_airlift_help.text = CARGO_HELP
 	_airlift_destination = null
@@ -744,7 +791,7 @@ func open_for(selection: Array) -> void:
 func _focus_aircraft_row() -> void:
 	# Wait for the newly populated Tree to lay out its rows and scrollbar on reopen.
 	await get_tree().process_frame
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or schedule.visible:
 		return
 	var row := _roster.get_selected()
 	if row != null:
@@ -855,6 +902,8 @@ func apply_target(t: Track) -> void:
 
 func clear_selection() -> void:
 	flight_history.clear()
+	if schedule != null:
+		schedule.clear()
 	_base = null
 	_aircraft = null
 	_destination_aircraft = null
@@ -922,6 +971,13 @@ func refresh() -> void:
 	_refresh_anchors()
 	_refresh_types()
 	_refresh_history()
+	flight_pause.validate(simulation.player_faction)
+	schedule.refresh(simulation, flight_pause)
+	_switch_schedule.disabled = schedule.count() == 0
+	if schedule.visible and _switch_schedule.disabled:
+		show_schedule(false)
+	elif not schedule.visible:
+		_switch_schedule.text = "SCHEDULE  %d" % schedule.count()
 	_refresh_roster()
 	_refresh_recovery()
 	_refresh_missions()
@@ -1516,7 +1572,7 @@ func _refresh_roster() -> void:
 		item.set_text(3, destination.callsign if destination != null else "OFF MAP")
 		item.set_text(4, "%d:%02d" % [int(a.state_timer_s) / 60, int(a.state_timer_s) % 60] if a.state_timer_s > 0.0 else "")
 		item.set_tooltip_text(0, "%s\n%s\n%s" % [a.callsign, a.spec.display_name, a.squadron])
-		item.set_custom_color(1, UITheme.INK_GREEN if a.ready_to_launch() else UITheme.INK_AMBER if a.returning else UITheme.INK)
+		UITheme.status_ink(item, 1, UITheme.INK_GREEN if a.ready_to_launch() else UITheme.INK_AMBER if a.returning else UITheme.INK)
 		var m := simulation.air_mission_manager.mission_for(a)
 		item.set_text(5, "%s · %s" % [m.kind_name(), m.state_of(a)] if m != null else "")
 		if a == _aircraft:
@@ -1642,7 +1698,7 @@ func _refresh_missions() -> void:
 			child.set_text(1, str(row["state"]))
 			child.set_text(2, "%d%%" % int(a.fuel_fraction() * 100.0) if a != null else "")
 			var state := str(row["state"])
-			child.set_custom_color(1, UITheme.INK_GREEN if state == AirMission.ON_STATION else UITheme.INK_AMBER if state in [AirMission.RETURNING, AirMission.REFUELLING, AirMission.QUEUED, AirMission.HOLDING] else UITheme.INK)
+			UITheme.status_ink(child, 1, UITheme.INK_GREEN if state == AirMission.ON_STATION else UITheme.INK_AMBER if state in [AirMission.RETURNING, AirMission.REFUELLING, AirMission.QUEUED, AirMission.HOLDING] else UITheme.INK)
 		if m == _selected_mission:
 			head.select(0)
 	_refresh_mission_detail()

@@ -69,6 +69,10 @@ var _pause_frames := preload("res://scripts/ui/world_pause.gd").new()
 var _viewport: SubViewport
 var _scene: WorldScene
 var _hud: Control
+var _camera_controls: HBoxContainer
+var _show_controls: Button
+var _full_screen := false
+var controls_hidden := false
 var _camera_select: OptionButton
 var _angles: ObserverAngles
 var _dive_button: Button
@@ -295,7 +299,7 @@ func restore_camera_view(saved: Dictionary) -> void:
 	set_camera_mode(mode)
 	set_orbit(azimuth, pitch, zoom, is_same(saved.get("inspection_view"), true))
 	rig.restore_lenses(saved)
-	_focus = _pick_focus(simulation.unit_manager.get_faction_units(simulation.player_faction), true)
+	_focus = _pick_focus(true)
 	rig.restore_station(saved, _focus.get("key", ""))
 	_lift.choose(null)
 	_leave_deck()
@@ -315,9 +319,7 @@ func refocus() -> void:
 	if map == null or simulation == null:
 		rig.cut()
 		return
-	var um := simulation.unit_manager
-	var own_units: Array = um.get_faction_units(simulation.player_faction) if um != null else []
-	if String(_pick_focus(own_units, _hooked_anew()).get("key", "")) != String(_focus.get("key", "")):
+	if String(_pick_focus(_hooked_anew()).get("key", "")) != String(_focus.get("key", "")):
 		cancel_drag()
 		rig.cut()
 
@@ -436,6 +438,7 @@ func _unit_at(pos: Vector2) -> Unit:
 ## A new scenario: forget wakes, smoke, sinking hulls and the camera's memory of the last one.
 func reset_presentation() -> void:
 	cancel_drag()
+	set_controls_hidden(false)
 	if _angles != null:
 		_angles.clear_history()
 	_pause_frames.clear()
@@ -549,10 +552,10 @@ func _process(delta: float) -> void:
 		_apply_quality(true)
 	var player := simulation.player_faction
 	var um := simulation.unit_manager
-	var own_units: Array = um.get_faction_units(player) if um != null else []
 	var hooked_anew := _hooked_anew()
-	var focus := _pick_focus(own_units, hooked_anew)
-	_hook_units = map.selected.duplicate()
+	var focus := _pick_focus(hooked_anew)
+	if _hook_units != map.selected:
+		_hook_units = map.selected.duplicate()
 	_hook_track = map.selected_track
 	_hook_inspection = map.inspection_track()
 	# The subject keeps its key when a live boat becomes a last report, even
@@ -707,22 +710,26 @@ func _update_sun(unix: float, chart: Dictionary) -> void:
 	_sun_anchor = anchor
 	var latlon := WorldPresentation.latlon_of(_origin_nm, chart)
 	var sun := WorldPresentation.sun_angles(unix, latlon.x, latlon.y)
-	_scene.set_time_of_day(WorldPresentation.sun_direction_from_angles(sun), sun.x)
+	var frame := LunarSky.equator(unix, latlon.x, latlon.y)
+	_scene.set_time_of_day(WorldPresentation.sun_direction_from_angles(sun), sun.x,
+		LunarSky.direction(unix, frame), frame)
 
 
-## The subject for this frame: what is hooked (WorldPresentation.choose_focus), except that a
-## subject that has just been lost is watched until it has gone down, unless the player has
-## hooked something new since.
-func _pick_focus(own_units: Array, hooked_anew: bool) -> Dictionary:
+## Keep a sinking ship in view until it goes under or the player
+## chooses another subject. Most shots only need one ship or report.
+func _pick_focus(hooked_anew: bool) -> Dictionary:
 	if _followed_aircraft != null:
 		if _followed_aircraft.alive and (_followed_aircraft.in_flight() or _followed_aircraft.flight_state == Unit.FlightState.LAUNCHING):
-			return WorldPresentation.choose_focus([_followed_aircraft], null, own_units)
+			return WorldPresentation.choose_focus([_followed_aircraft], null, [])
 		_followed_aircraft = null
 	var inspected := map.inspection_track()
-	var focus := WorldPresentation.choose_focus([] if inspected != null else map.selected, inspected if inspected != null else map.selected_track, own_units)
+	var focus := WorldPresentation.choose_focus([] if inspected != null else map.selected, inspected if inspected != null else map.selected_track, [])
 	var lost: Unit = _focus.get("unit")
 	if not hooked_anew and lost != null and not lost.alive and not lost.departed and String(focus.get("key", "")) != String(_focus.get("key", "")) and _scene.has_record(_focus_key):
 		return _focus
+	# Only a wide shot of the force needs the whole fleet and air wing.
+	if focus.is_empty() and simulation.unit_manager != null:
+		return WorldPresentation.force_focus(simulation.unit_manager.get_faction_units(simulation.player_faction))
 	return focus
 
 
@@ -734,8 +741,12 @@ func _hooked_anew() -> bool:
 		return true
 	if map.selected_track != null and map.selected_track != _hook_track:
 		return true
+	if map.selected == _hook_units:
+		return false
+	# Reordering, or losing a member, is different from adding a new one.
+	var previous := FleetOverview.unit_set(_hook_units)
 	for u: Unit in map.selected:
-		if not _hook_units.has(u):
+		if not previous.has(u):
 			return true
 	return false
 
@@ -1045,6 +1056,8 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
+		if controls_hidden:
+			_show_controls.visible = not _dragging and m.position.y < 42.0
 		if _dragging:
 			if (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 				_turn_to(m.position)
@@ -1116,6 +1129,7 @@ func _picked_platform(entry: Dictionary) -> Unit:
 ## The shell owns layout; these signals keep it out of the rendering/presentation boundary.
 func _build_camera_controls() -> void:
 	var row := HBoxContainer.new()
+	_camera_controls = row
 	row.name = "CameraControls"
 	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -1180,7 +1194,7 @@ func _build_camera_controls() -> void:
 	_subject_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	_subject_label.add_theme_constant_override("shadow_offset_x", 1)
 	_subject_label.add_theme_constant_override("shadow_offset_y", 1)
-	add_child(_subject_label)
+	_hud.add_child(_subject_label)
 	_motion_label = Label.new()
 	_motion_label.name = "ObservedMotion"
 	_motion_label.clip_text = true
@@ -1195,9 +1209,19 @@ func _build_camera_controls() -> void:
 	_motion_label.add_theme_font_size_override("font_size", 12)
 	_motion_label.add_theme_color_override("font_color", Color("d5f5f4"))
 	_motion_label.add_theme_stylebox_override("normal", _observer_style(Color("071b28cc")))
-	add_child(_motion_label)
+	_hud.add_child(_motion_label)
 	watch = ObserverWatch.new()
 	add_child(watch)
+	_show_controls = _view_button("Show controls", "Show observer controls [Shift+H or Esc]", func() -> void: set_controls_hidden(false))
+	_show_controls.name = "ShowControls"
+	add_child(_show_controls)
+	_show_controls.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_show_controls.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_show_controls.offset_top = 6.0
+	_show_controls.offset_bottom = 32.0
+	_show_controls.offset_left = -133.0
+	_show_controls.offset_right = -7.0
+	_show_controls.hide()
 	watch.resized.connect(_fit_readouts)
 	resized.connect(_fit_readouts)
 	for button in [_angles, _camera_select, _swap_button, _full_button, _dive_button, _board_button, _lift_button, _posts] + watch.buttons.values():
@@ -1289,14 +1313,28 @@ func _view_button(text: String, hint: String, action: Callable) -> Button:
 	return b
 
 
+## Only the observer's controls disappear. Rain, the waterline, the
+## viewport and its camera input stay live. Return to a usable watch on
+## every new visit, including after loading a full-screen save.
+func set_controls_hidden(hidden: bool) -> void:
+	controls_hidden = _full_screen and hidden
+	if _hud == null:
+		return
+	_show_controls.hide()
+	_hud.visible = not controls_hidden
+	_camera_controls.visible = not controls_hidden
+	watch.visible = _full_screen and not controls_hidden
+	_fit_readouts()
+
+
 func set_layout_state(swapped: bool, full: bool) -> void:
+	_full_screen = full
 	_large_observer = swapped or full
 	if not _large_observer:
 		SoundFx.clear_observer()
 	if _swap_button == null:
 		return
-	watch.visible = full
-	_fit_readouts()
+	set_controls_hidden(controls_hidden)
 	_swap_button.disabled = full
 	_swap_button.text = "Chart" if swapped else "Swap"
 	_full_button.text = "Back" if full else "Full"

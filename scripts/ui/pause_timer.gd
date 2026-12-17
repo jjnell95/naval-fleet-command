@@ -9,10 +9,10 @@ const MAX_SECONDS := 99 * 60 + 59
 const PRESETS := [30, 60, 300, 900, 1800, 3600]
 
 var deadline := -1.0
-var _duration := LineEdit.new()
-var _estimate := Label.new()
+@onready var _duration := LineEdit.new()
+@onready var _estimate := Label.new()
 var _clear: Button
-var _choices := HBoxContainer.new()
+@onready var _choices := HBoxContainer.new()
 
 
 func _ready() -> void:

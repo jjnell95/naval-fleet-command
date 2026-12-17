@@ -8,7 +8,7 @@ It is in the tradition of the late-1990s fleet-command games. The art and code a
 
 The main chart is north-up. The longer ticks along its edges are one scale bar apart, with five equal subdivisions. The upper-left compass shows the theatre and the sea state, wind and visibility supplied by the mission. **Ctrl+S** hides these instruments and the scale bar. The compact chart keeps just the bar and position readout. On charts with depth data, thin contours trace the seabed. The data panel shows a side view of a single selected friendly unit whenever it fits beside the text.
 
-Hover over a regional dot to see its chart number. Click it to center the report. Drag the violet frame to pan, press **Esc** to cancel or use **[** to return to the previous view. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Use **Shift+B** to measure a distance and true bearing without moving the selected ship. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
+Hover over a regional dot to see its chart number. Click it to center the report. Drag the violet frame to pan, press **Esc** to cancel or use **[** to return to the previous view. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Use **Shift+B** to measure a distance and true bearing without moving the selected ship. **Shift-click** to add legs and read the total, or **Backspace** to undo a point. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
 
 **Shift+Z** saves a named view. Keep up to four per engagement. Hover over a letter on the regional map to preview the area, click it to return there or press **Z** to cycle through your [saved views](docs/2026-12-17-chart-views.png). Your ships stay selected. Right-click a letter to rename or remove it.
 
@@ -33,17 +33,31 @@ Choose a mission to preview the area and your own starting force. Each grid squa
 
 Choose **Start Paused** in the briefing to plot your first orders before time advances. Press **Space** to start the clock, or choose **Take Command** in the briefing to start immediately at 1×.
 
+When [**New orders**](docs/2026-11-29-chart-navigation.md#respond-to-changed-orders) appears under the compass, click the message to review your updated mission. Right-click it or choose **Locate** to center the chart on a reported position. `[` takes you back. Your group and its orders stay intact.
+
+During play, **F1** puts the latest change of orders, success conditions and risks above the opening plan. Earlier changes are dated in UTC. For a group arrival, check how many ships are inside the area and how far the next one has to travel. A silent boat’s last report can be out of date. An unconfirmed ship’s position or condition stays unknown.
+
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
 
 ## The 3D observer
 
 Select a ship and press **F10** to open the full-screen observer. Drag to orbit and turn the wheel to zoom. Both modern Arleigh Burke variants and Ticonderoga have new hulls, bridges, hangars and detailed decks. On your own ships the observer can also show the number from the mission callsign and a flag that moves with the wind.
 
+In **Northern Passage**, select **HNoMS Roald Amundsen** and choose **On deck**. Look forward from the bridge, stand on the helicopter deck, or watch the wake astern. Choose **Orbit** to return to the same view. The Fridtjof Nansen has a broad square tower. The Admiral Gorshkov has a tall tapering mast and the smaller Steregushchiy a round white dome.
+
+![The Norwegian frigate Roald Amundsen in Northern Passage with F311 on the hull](docs/2026-12-17-northern-escorts.png)
+
 Use **Prev** and **Next** to step through friendly platforms. When you return to the chart, it stays put if your selection is visible. Otherwise the chart centres on the last platform you picked. Press **[** to go back one view.
 
 Watch the water at the bow. Foam traces the hull below an overhanging deck. A catamaran parts the sea at each bow and leaves two wakes that merge astern. Click the clock for messages, or step through friendly platforms with **Prev** and **Next**.
 
 ![USS Jack H. Lucas in the North Cape observer with her own bow number, bridge and wake](docs/2026-12-14-ship-view.png)
+
+For an [unobstructed view](docs/2026-12-17-clear-watch.png), press **Shift+H** or choose **Hide** in full-screen 3D. You can still turn the camera, zoom, pause and change subject. Press **Esc** or **Shift+H** to bring the controls back, or move to the top edge and click **Show controls**. During a turn, the first **Esc** cancels the turn.
+
+**Night watch.** The Moon follows the date, time and position of the 3D view. Look across the water toward a low full Moon to see the reflection move with the waves. A crescent casts less light. Heavy cloud dims the reflection. The stars turn with the sky, using an illustrative pattern. The lunar position is approximate.
+
+![USS Paul Ignatius at night in the Persian Gulf, with the 3D sky advanced for this demonstration](docs/2026-12-17-moonrise.png)
 
 Watch one of your [Nimitz or Ford carriers](docs/2026-12-14-flight-deck.png) or Wasp in **Tether**. The observer shows a selection of the air wing. A departure leaves an empty spot until the aircraft returns. Open **Air Operations** with **F3** for the full roster and readiness times.
 
@@ -86,11 +100,13 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 3. **Position.** Move, patrol, form a screen, put a combat air patrol up. A patrol, a formation slot or an air station is a standing assignment: an investigation, attack or refuelling interrupts it, and **S** sends the platform back.
 4. **Engage.** Right-click a hostile and the hooked platforms close to their best weapon's range, fire, wait for the salvo to land and read the plot, and fire again until the contact is destroyed or lost, the magazines are empty or weapons are put on hold. Shift+right-click a contact for a finite salvo, a chosen weapon, a group attack under one round budget or an air strike. No missile or gun is fired on a stale plot (torpedoes, anti-radiation missiles and sites ashore may still use one), and nothing is fired with a held neutral in the seeker's basket.
 5. **Defend.** Detected inbound rounds are drawn on the chart. Interceptors fire by themselves under Normal rules; under manual missile defence the area SAMs wait for **X**, while point-defence missiles and close-in guns still fire by themselves. Chaff, flares, acoustic decoys and evasion are under **Defence** in a platform's menu.
-6. **Assess and reposition.** A kill is reported only on a plot with a current fix. Radio traffic runs along the bottom of the chart, and **A** opens the boards: orders, task group, track file, comms history and the battle assessment.
+6. **Assess and reposition.** Watch the radio traffic along the bottom of the chart. **A** opens the orders, task group, track file, COMMS and Assessment boards. A loss reaches the live board when your force receives a report, has a current fix or witnesses it.
 
 ![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](docs/2026-12-12-carrier-watch.png)
 
 ### Reports and damage control
+
+Open **COMMS** to [search radio traffic](docs/2026-11-29-chart-navigation.md#read-the-radio-log). Scroll to hold a page while the watch continues. **Locate** centres the chart on the recorded position and keeps your selection. **Latest** returns to live reports with all filters cleared.
 
 When reports stop, the chart shows the age of the last report. Select a contact to check whether the plot is a last bearing, a last position or an estimate based on its previous movement.
 
@@ -122,9 +138,9 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Alt-click | Choose one symbol or one ship in a group. Hold Shift to change an existing selection |
 | Ctrl-click | List nearby symbols in Normal, zoom in at the pointer in Classic |
 | Ctrl-drag | Zoom into a rectangle on either keyboard layout |
-| Shift+B | Measure between points. Drag or click twice. Esc or right-click puts the ruler away |
+| Shift+B | Drag or click twice to measure. Shift-click adds a leg. Backspace removes a point. Esc or right-click puts the ruler away |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
-| Shift+right-click | Contact menu: weapons, salvos, investigate, cancel fire |
+| Shift+right-click | Add a waypoint on open water. On a contact, open the menu for weapons, salvos, investigation or cancel fire |
 | Right-drag, arrows | Pan |
 | Wheel, + / - | Zoom |
 | Home / C / F | Fit force / centre / follow |
@@ -157,6 +173,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | G | Swap the chart and the 3D view |
 | Shift+G | Expand the chart or return to the previous split. The clock opens messages |
 | F10 | Full-screen 3D. Use Prev and Next to change subject, Find to search the roster and the clock to open messages. Choose speed or pause at bottom right |
+| Shift+H | Hide or show the full-screen 3D controls |
 | T | Cycle cameras |
 | F9 / F11 / F12 / F8 | Tether / fly-by / action / detached |
 
@@ -174,7 +191,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Shift+F | Find friendly unit by name, class or #number |
 | A | Status boards: orders, task group, track file, comms |
 | F3 | Air operations |
-| F1 | Orders and briefing during play, or the report and replay from the final chart |
+| F1 | [Current orders and progress](docs/2026-12-17-mission-status.png) during play, or the report and replay from the final chart |
 | F7 | Reference for the selected platform or inspected contact |
 | Ctrl+K | Actions, a searchable list of every command |
 | M / Ctrl+E | Missions / scenario editor |
@@ -194,9 +211,13 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 
 **3D quality.** In **Options → 3D quality**, **Automatic** starts at full detail. It lightens the 3D workload after sustained slow frames, restores detail for inspection on pause and returns to the previous setting on resume. **Full detail** keeps smooth edges and shadows in large views. Even in the small pane, the selected ship or submarine shows soft shading where surfaces meet. **Performance** skips the extra lighting and edge smoothing. It halves the width and height of the 3D render target in large views. Small panes keep every pixel. The chart, text and controls stay sharp. The setting is saved on this device and applies across missions.
 
+**Ship groups.** At wide zoom, a badge such as **×10** represents nearby ships in formation. White brackets mean all members are selected. [Amber brackets and a short bar](docs/2026-12-17-partial-group.png) mean some are selected. Hover for the count. If you selected just one member, the card also names it. **Shift-click** adds the rest or removes a fully selected group.
+
 **Finding a unit.** **Shift+F** opens the Task Group search. Enter part of a callsign or class, or type a chart number like `#8` or `#0008`. Choose **In flight**, **Submarines** or another filter to narrow the results. **Rescue** shows ships waiting for a pickup and aircraft on the job. Press **Enter** to select a unique result or exact callsign, then **Enter** again to center the chart. **Select listed** replaces the selection with all matches. With more than 20 selected, the chart omits automatic previews and the data display summarizes the group. **Details** still lists every unit. Select one unit and open **Readiness** to see its status bars. **Previous** and **Next** page through the details of a large selection without changing who receives an order.
 
 **Editing a course.** Select one ship and drag a boxed **+** to add a turn. The old leg fades while the new course appears in blue dashes. You can also click the **+**, then click the new position. To edit a short leg, right-click its destination and choose **Insert waypoint before this one**. On a patrol, right-click the preceding corner and choose **Add corner after this one**. **Esc** cancels. A patrol needs at least three corners. Choose **Clear patrol** to end it.
+
+**Group courses.** With a group selected, point at water to see how many can take a course. **Right-click** to send the order. **Shift+right-click** adds a leg. Press **W** to [preview a route and see why a platform will stay on task](docs/2026-11-29-chart-navigation.md#give-a-group-a-course).
 
 **Saved groups.** Select the lead ship first. Shift-click to add other platforms, then open **Groups** and choose an empty slot. Click its number on the command strip to recall and centre it. The strip highlights matching groups and keeps room for the active order or measurement. Hover over a short prompt for the full instructions. **Groups** always lists all nine slots, including any hidden at larger interface sizes. Use the same menu to replace or clear a group. Clearing a slot leaves your selection and orders alone.
 
@@ -212,7 +233,11 @@ Two additional switches in **Options** start off in both presets. **Aircraft ini
 
 ### Air Operations and the deck
 
-Open **Air Operations** with **F3**. The board shows deck condition and extra cycle time. Rough water affects ship decks. Rain, low visibility and darkness also affect airfields. The board estimates the last departure of the selected group, including the queue. A launch, approach or turnaround keeps the conditions it started under.
+The [**AIR** display](docs/2026-11-29-chart-navigation.md#follow-deck-activity) shows missions, alert orders, launch queues, inbound flights, final approaches and turnaround work. Click a row to select its aircraft or base. Right-click to center the chart and keep your current selection. The arrows and mouse wheel change pages.
+
+Open **Air Operations** with **F3**. Choose [**Schedule**](docs/2026-11-29-chart-navigation.md#find-a-flight-and-pause-on-its-report) to search across all decks and fields, follow a flight or pause at a launch, landing or return to readiness. Clicking **AIR** goes straight to the schedule when it has entries.
+
+The launch board shows deck condition and extra cycle time. Rough water affects ship decks. Rain, low visibility and darkness also affect airfields. The board estimates the last departure of the selected group, including the queue. A launch, approach or turnaround keeps the conditions it started under.
 
 Fire or a badly damaged deck can close flight operations. Departures and turnaround work pause. An aircraft on approach goes around and diverts when possible. If its only landing site is temporarily closed, **Return & Hold** keeps it nearby while it waits. It still burns fuel. A ship can give **Flight Deck** priority in the repair menu. These timings and damage rules are estimates for play.
 
@@ -294,6 +319,8 @@ In **Svalbard Soundings**, select [Alvin](docs/2026-12-14-alvin.png) and open [*
 **Pacific Lifeline** has three unarmed timed exercises. In the first two, open **F3 → Airlift** to send loaded transports. Plot the submarine to the named circle and watch for a revised gate. The other team sails and flies its own course. Its finish can end the exercise before the time limit. In **After the Squall**, choose **F3 → Rescue**. Bertholf can send two helicopters for the six people on Pecos. Wasp’s King Stallion can pick up all eight on Alan Shepard. Keep a crew ready at Andersen for Choctaw County’s call. Plot Mercy to South Roads while the aircraft are away.
 
 All three missions award up to 20 points for **Pace** in place of enemy losses. Finish by the time in the operation plan for full points. Credit then falls steadily to zero at the deadline.
+
+During the watch, [**A → Assessment**](docs/2026-12-17-assessment.png) shows current tasks and risks alongside provisional points for tasks, your own force and bonuses. A submarine out of contact counts at its last report unless its loss is witnessed. Enemy losses on the board are those confirmed to your command. The debrief accounts for attrition or pace, conduct and other adjustments. When you load an older save without a separate record of confirmed losses, the board starts with the next report. Earlier results still count at debrief.
 
 Every mission ends with a **mission effectiveness** from 0 to 100%. In a combat operation the task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. Aircraft losses cost twice their usual platform value in the **Force** term, which stays between 0 and 20. Only new damage counts against a returning ship. The commander's log keeps each mission's best result.
 

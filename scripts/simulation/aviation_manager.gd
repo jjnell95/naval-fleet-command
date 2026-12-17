@@ -381,6 +381,12 @@ func deploy_sonobuoy(a: Unit, now: float) -> Sonobuoy:
 	return b
 
 
+## Remaining time to the cycle that can complete a deck timer, assuming
+## no interruptions. Each pass updates the timers in whole cycles.
+func cycle_delay(seconds: float) -> float:
+	return maxf(1.0, ceilf(seconds / CYCLE_DT)) * CYCLE_DT - _accum
+
+
 func tick(dt: float, now: float) -> void:
 	_accum += dt
 	while _accum >= CYCLE_DT - 1e-6:

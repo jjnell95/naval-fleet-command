@@ -122,6 +122,7 @@ func run(scene_tree: SceneTree) -> void:
 		await _frames()
 		await _shot("scale-reloaded")
 		if failure == "" and OS.get_cmdline_user_args().has("--timings"):
+			_measure_region()
 			_measure_ticks()
 	_finish()
 
@@ -160,6 +161,12 @@ func _choose_member(guide: Unit, members: Array) -> void:
 		await _shot("scale-choice")
 		await _choose_action({"kind": "choose_symbol", "symbol": members[-1]})
 		checks["an individual ship is reachable from a count"] = chart.selected == [members[-1]] and not chart.menu_open
+		await _move(point)
+		var group := chart._group_at(at, chart._hover_sample())
+		var lines := FleetOverview.hover_lines(group, FleetOverview.unit_set(chart.selected)) if not group.is_empty() else PackedStringArray()
+		checks["badge identifies a single selected member"] = lines.size() == 4 and lines[1].contains("1 of %d selected" % members.size())
+		checks["hover separates the lead from the ship taking orders"] = lines.size() == 4 and lines[0].contains(guide.callsign) and lines[2].contains(members[-1].callsign)
+		await _shot("scale-partial")
 	main.set_classic_keys(was_classic, false)
 
 
@@ -318,6 +325,27 @@ func _measure_pointer() -> void:
 	facts["pointer_plot_draws"] = plots[0]
 	facts["pointer_median_ms"] = (samples[29] + samples[30]) / 2000.0
 	facts["pointer_p95_ms"] = samples[56] / 1000.0
+
+
+## Measure the CPU time to refresh the regional pane with a paused fleet.
+## Include the layers and the roster scan. Keep the original hook and order
+## for the timing run that follows.
+func _measure_region() -> void:
+	var chart := main.map
+	var original := chart.selected.duplicate()
+	var own := chart._own_units()
+	for n in [1, own.size()]:
+		chart.select_units(own.slice(0, n))
+		main.regional._process(0.0)
+		var samples := PackedInt64Array()
+		for i in 64:
+			var start := Time.get_ticks_usec()
+			main.regional._process(0.0)
+			samples.append(Time.get_ticks_usec() - start)
+		samples.sort()
+		facts["regional_%d_median_ms" % n] = (samples[31] + samples[32]) / 2000.0
+		facts["regional_%d_p95_ms" % n] = samples[60] / 1000.0
+	chart.select_units(original)
 
 
 func _measure_ticks() -> void:

@@ -33,7 +33,7 @@ const COMMANDS := [
 		["N / Shift+N", "Next / previous priority contact"],
 		[". / ,", "Next / previous own platform"],
 		["B", "Range circle from the hooked platform"],
-		["Shift+B", "Chart ruler · Drag or click two points · Esc exits"],
+		["Shift+B", "Ruler · Shift-click adds a leg · Backspace undoes"],
 		["Tab", "NTDS or graphic symbols"],
 		["Shift+V / K / I", "Velocity leaders / track numbers / tags"],
 		["F2 / F4 / F5 / F6", "Symbol key / sensor rings / trails / relief"],
@@ -44,6 +44,7 @@ const COMMANDS := [
 	["3D VIEW", [
 		["G / Shift+G", "Swap views / expand chart or restore panes"],
 		["F10", "3D view full screen"],
+		["Shift+H", "Hide or show the controls in full-screen 3D"],
 		["T", "Cycle cameras"],
 		["F9 / F11 / F12 / F8", "Tether / fly-by / action / detached"],
 	]],
