@@ -1157,7 +1157,7 @@
   {
     "id": "rfn_ffg_admiral_gorshkov",
     "kind": "platform",
-    "triangles": 7040
+    "triangles": 14384
   },
   {
     "id": "rfn_ffg_admiral_grigorovich",
@@ -1177,7 +1177,7 @@
   {
     "id": "rfn_fsg_steregushchiy",
     "kind": "platform",
-    "triangles": 6164
+    "triangles": 13156
   },
   {
     "id": "rfn_helo_ka27",
@@ -1297,7 +1297,7 @@
   {
     "id": "rnon_ffg_fridtjof_nansen",
     "kind": "platform",
-    "triangles": 6372
+    "triangles": 15432
   },
   {
     "id": "s300f_fort",
