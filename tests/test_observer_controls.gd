@@ -100,6 +100,70 @@ func test_long_camera_captions_fit_the_small_swapped_and_full_views() -> void:
 	_close(main)
 
 
+func test_clear_view_keeps_the_camera_hook_and_time_controls_in_both_keyboard_layouts() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var view := main._world_view
+	var u := main.map._own_units()[0]
+	main.map.select_units([u])
+	for classic in [false, true]:
+		main.set_classic_keys(classic, false)
+		_key(main, KEY_F10)
+		_settle(main)
+		_key(main, KEY_H, true)
+		assert_true(view.controls_hidden and main._world_full and not main._key_help.visible)
+		assert_true(not view._hud.is_visible_in_tree() and not view._subject_label.is_visible_in_tree())
+		assert_true(not view._camera_controls.visible and not view.watch.is_processing())
+		assert_true(view.is_processing() and not view._show_controls.visible)
+		var az := view.rig.orbit_az
+		view._begin_drag(Vector2(300, 300))
+		view._turn_to(Vector2(370, 302))
+		assert_true(view.rig.orbit_az != az)
+		_key(main, KEY_ESCAPE)
+		assert_true(view.controls_hidden and view.rig.orbit_az == az and not view.drag_pending())
+		_key(main, KEY_P if classic else KEY_SPACE)
+		assert_true(not SimClock.paused)
+		_key(main, KEY_P if classic else KEY_SPACE)
+		assert_true(SimClock.paused)
+		_key(main, KEY_ESCAPE)
+		assert_true(main._world_full and not view.controls_hidden and view.watch.visible)
+		assert_true(view._camera_controls.visible and view._hud.visible)
+		assert_eq(main.map.selected, [u])
+		_key(main, KEY_ESCAPE)
+		assert_true(not main._world_full and not view.watch.visible)
+	_close(main)
+
+
+func test_top_edge_restores_controls_and_a_reopened_observer_always_has_a_way_back() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var view := main._world_view
+	main.map.select_units([main.map._own_units()[0]])
+	_key(main, KEY_F10)
+	_settle(main)
+	_click(main, view.watch.buttons.observer_controls.get_global_rect().get_center())
+	assert_true(view.controls_hidden and not view._show_controls.visible)
+	var motion := InputEventMouseMotion.new()
+	motion.position = Vector2(540, 16)
+	main.get_viewport().push_input(motion)
+	_settle(main)
+	assert_true(view._show_controls.visible)
+	assert_true(view.get_global_rect().encloses(view._show_controls.get_global_rect()))
+	_click(main, view._show_controls.get_global_rect().get_center())
+	assert_true(view.watch.visible and not view.controls_hidden and not view._show_controls.visible)
+	_key(main, KEY_H, true)
+	assert_eq(main.save_engagement("camera", "manual", "Camera"), "")
+	assert_true(view.controls_hidden, "saving cannot change the live controls")
+	assert_eq(main.load_engagement(SaveGame.slot_path("camera")), "")
+	assert_true(main._world_full and view.watch.visible and not view.controls_hidden)
+	_key(main, KEY_H, true)
+	_key(main, KEY_F10)
+	assert_true(not view.controls_hidden and not view.watch.visible and not main._world_full)
+	_key(main, KEY_F10)
+	assert_true(view.watch.visible and view._camera_controls.visible and main._world_full)
+	_close(main)
+
+
 func test_observer_watch_has_mouse_control_key_hints_and_one_shared_message_lamp() -> void:
 	var main := _open("northern_passage.json")
 	_window(main)

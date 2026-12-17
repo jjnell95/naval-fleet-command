@@ -733,7 +733,21 @@ func _command_panes() -> void:
 	for id: String in keys:
 		checks["visible observer key " + id] = _fits(keys[id])
 	await _shot("observer-watch")
+	var observer := main._world_view
+	await _click_control(keys.observer_controls)
+	checks["hide leaves a live picture without chrome"] = observer.controls_hidden and observer.is_processing() and not (observer._subject_label.is_visible_in_tree() or observer._hud.visible or observer._camera_controls.visible or watch.visible)
+	await _move(observer.get_global_rect().get_center())
+	await _shot("observer-clear")
 	await _turn_observer()
+	checks["camera and Escape drag cancellation work without chrome"] = observer.controls_hidden and not observer._show_controls.visible
+	await _move(observer.global_position + Vector2(300, 12))
+	checks["top edge offers the mouse a way back"] = _fits(observer._show_controls)
+	await _click_control(observer._show_controls)
+	checks["show restores the full watch and controls"] = _fits(watch) and _fits(observer._camera_controls) and not observer.controls_hidden
+	await _key_in(viewport, KEY_H, false, true)
+	checks["Shift+H hides the watch"] = observer.controls_hidden and not watch.visible
+	await _key_in(viewport, KEY_ESCAPE)
+	checks["first Escape returns controls before leaving 3D"] = main._world_full and not observer.controls_hidden and _fits(watch)
 	await _inspection_angles()
 	await _click_control(keys.next_platform)
 	checks["observer advances the hook and camera"] = chart.selected.size() == 1 and chart.selected.front() != frigate and main._world_view._focus.get("unit") == chart.selected.front()

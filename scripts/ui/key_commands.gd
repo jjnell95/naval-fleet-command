@@ -44,6 +44,7 @@ const COMMANDS := [
 	["3D VIEW", [
 		["G / Shift+G", "Swap views / expand chart or restore panes"],
 		["F10", "3D view full screen"],
+		["Shift+H", "Hide or show the controls in full-screen 3D"],
 		["T", "Cycle cameras"],
 		["F9 / F11 / F12 / F8", "Tether / fly-by / action / detached"],
 	]],

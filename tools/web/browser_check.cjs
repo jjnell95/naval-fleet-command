@@ -8,7 +8,7 @@
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
 // Append --chart-drags for same-frame Escape and named view recall across a browser restart.
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
-// Use --moon alone for the 3D night rendering check with a shifted presentation clock.
+// Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
 // and opens /play/index.html; needs Playwright and a Chromium.
@@ -137,6 +137,7 @@ if (report.started) {
       await frames(page);
       await shot(page, report, out, 'browser-moon.png');
       report.moon = await moonLight(page);
+      await checkObserverControls(page, report, out);
       if (report.moon.disc < 30 || report.moon.glints < 100) {
         report.errors.push('Expected a moon and its reflected path on the water');
       }
@@ -208,6 +209,40 @@ async function shot(page, report, out, name) {
 async function waitForEngine(page) {
   await page.waitForFunction(() => document.getElementById('status') === null, null, { timeout: 180000 });
   await page.waitForTimeout(8000);
+}
+
+// Only the controls should change. The paused observer must retain the
+// subject, camera angle and lighting, including after the top-edge button.
+async function checkObserverControls(page, report, out) {
+  async function snapshot() {
+    await frames(page);
+    return {
+      hud: await page.screenshot({ clip: { x: 12, y: 9, width: 260, height: 52 } }),
+      view: await page.screenshot({ clip: { x: 400, y: 80, width: 1100, height: 690 } }),
+      watch: await page.screenshot({ clip: { x: 1100, y: 864, width: 480, height: 23 } })
+    };
+  }
+  await page.mouse.move(600, 550);
+  const visible = await snapshot();
+  await page.keyboard.press('Shift+h');
+  const clear = await snapshot();
+  await shot(page, report, out, 'browser-clear.png');
+  await page.keyboard.press('Escape');
+  const restored = await snapshot();
+  if (visible.hud.equals(clear.hud) || visible.watch.equals(clear.watch) || !visible.view.equals(clear.view) ||
+      !visible.hud.equals(restored.hud) || !visible.watch.equals(restored.watch) || !visible.view.equals(restored.view)) {
+    report.errors.push('Shift+H and Escape did not hide and restore the observer controls around the same view');
+  }
+  await page.keyboard.press('Shift+h');
+  await frames(page);
+  await page.mouse.move(1520, 18);
+  await frames(page);
+  await page.mouse.click(1520, 18);
+  await page.mouse.move(600, 550);
+  const clicked = await snapshot();
+  if (!visible.hud.equals(clicked.hud) || !visible.watch.equals(clicked.watch) || !visible.view.equals(clicked.view)) {
+    report.errors.push('Top edge did not restore the observer controls around the same view');
+  }
 }
 
 // Look in two fixed patches on a 1600×900 frame clear of the ship, wake

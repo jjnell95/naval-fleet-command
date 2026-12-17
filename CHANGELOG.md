@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Unobstructed view, December 2026
+
+- In full-screen 3D, **Hide** or **Shift+H** clears the controls while you follow the action. Camera movement and pause still work.
+- **Esc**, **Shift+H** or **Show controls** at the top edge restores the controls. They also return after leaving full-screen 3D or loading an engagement.
+
 ## Moonlight at sea, December 2026
 
 - The 3D observer shows the Moon at its approximate position and phase for the mission date and location. Its reflection follows the waves and fades under heavy cloud. The stars turn with the sky.

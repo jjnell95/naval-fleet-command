@@ -1929,6 +1929,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "swap_views", "label": "Swap chart and 3D view", "description": "Put the 3D view in the top area and the chart in the bottom-centre pane, or back.", "shortcut": "G", "enabled": true, "state": "3D on top" if _views_swapped else "chart on top"},
 		{"id": "chart_full", "label": "Expand chart or restore panes", "description": "Give the chart the whole desk with the command keys below. Press again to return to the previous split.", "shortcut": "Shift+G", "enabled": true, "state": "on" if _chart_full and not _world_full else "off"},
 		{"id": "reset_split", "label": "Reset pane heights", "description": "Restore the original pane heights. Double-clicking the divider also works.", "enabled": true},
+		{"id": "observer_controls", "label": "Hide or show 3D controls", "description": "Keep watching and moving the camera. Esc restores the controls.", "shortcut": "Shift+H", "enabled": _world_full, "reason": "Open full-screen 3D with F10.", "state": "hidden" if _world_view.controls_hidden else "visible"},
 		{"id": "world_full", "label": "3D view full screen", "description": "Give the 3D view the whole window; press again or Escape to return.", "shortcut": "F10", "enabled": true, "state": "on" if _world_full else "off"},
 		{"id": "camera_cycle", "label": "Cycle 3D camera", "description": "Tether, fly-by, action and detached cameras in turn.", "shortcut": "" if classic_keys else "T", "enabled": true, "state": _world_view.camera_mode_name()},
 		{"id": "camera_tether", "label": "Tether camera", "description": "Follow the hooked platform. Drag to orbit or choose a view from Angle.", "shortcut": "F9", "enabled": true},
@@ -2118,6 +2119,11 @@ func _run_palette_action(id: String) -> void:
 			_divider.set_split()
 		"message_lamp":
 			_on_message_lamp()
+		"observer_controls":
+			if _world_full:
+				_world_view.set_controls_hidden(not _world_view.controls_hidden)
+			else:
+				radio.advise("Open full-screen 3D with F10 to hide the controls.")
 		"world_full":
 			_toggle_world_full()
 		"camera_cycle":
@@ -2483,6 +2489,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if k.shift_pressed:
 		match k.keycode:
+			KEY_H:
+				_run_palette_action("observer_controls")
 			KEY_T:
 				_run_palette_action("pause_timer")
 			KEY_Z:
@@ -2561,6 +2569,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_ESCAPE:
 			if status_boards.visible:
 				status_boards.close_boards()
+			elif _world_view.controls_hidden:
+				_world_view.set_controls_hidden(false)
 			elif _world_full:
 				_toggle_world_full()
 			elif not map.cancel_interaction_mode():

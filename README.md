@@ -45,6 +45,8 @@ Watch the water at the bow. Foam traces the hull below an overhanging deck. A ca
 
 ![USS Jack H. Lucas in the North Cape observer with her own bow number, bridge and wake](docs/2026-12-14-ship-view.png)
 
+For an [unobstructed view](docs/2026-12-17-clear-watch.png), press **Shift+H** or choose **Hide** in full-screen 3D. You can still turn the camera, zoom, pause and change subject. Press **Esc** or **Shift+H** to bring the controls back, or move to the top edge and click **Show controls**. During a turn, the first **Esc** cancels the turn.
+
 **Night watch.** The Moon follows the date, time and position of the 3D view. Look across the water toward a low full Moon to see the reflection move with the waves. A crescent casts less light. Heavy cloud dims the reflection. The stars turn with the sky, using an illustrative pattern. The lunar position is approximate.
 
 ![USS Paul Ignatius at night in the Persian Gulf, with the 3D sky advanced for this demonstration](docs/2026-12-17-moonrise.png)
@@ -161,6 +163,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | G | Swap the chart and the 3D view |
 | Shift+G | Expand the chart or return to the previous split. The clock opens messages |
 | F10 | Full-screen 3D. Use Prev and Next to change subject, Find to search the roster and the clock to open messages. Choose speed or pause at bottom right |
+| Shift+H | Hide or show the full-screen 3D controls |
 | T | Cycle cameras |
 | F9 / F11 / F12 / F8 | Tether / fly-by / action / detached |
 

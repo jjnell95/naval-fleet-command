@@ -69,6 +69,10 @@ var _pause_frames := preload("res://scripts/ui/world_pause.gd").new()
 var _viewport: SubViewport
 var _scene: WorldScene
 var _hud: Control
+var _camera_controls: HBoxContainer
+var _show_controls: Button
+var _full_screen := false
+var controls_hidden := false
 var _camera_select: OptionButton
 var _angles: ObserverAngles
 var _dive_button: Button
@@ -436,6 +440,7 @@ func _unit_at(pos: Vector2) -> Unit:
 ## A new scenario: forget wakes, smoke, sinking hulls and the camera's memory of the last one.
 func reset_presentation() -> void:
 	cancel_drag()
+	set_controls_hidden(false)
 	if _angles != null:
 		_angles.clear_history()
 	_pause_frames.clear()
@@ -1047,6 +1052,8 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 	elif event is InputEventMouseMotion:
 		var m := event as InputEventMouseMotion
+		if controls_hidden:
+			_show_controls.visible = not _dragging and m.position.y < 42.0
 		if _dragging:
 			if (m.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 				_turn_to(m.position)
@@ -1118,6 +1125,7 @@ func _picked_platform(entry: Dictionary) -> Unit:
 ## The shell owns layout; these signals keep it out of the rendering/presentation boundary.
 func _build_camera_controls() -> void:
 	var row := HBoxContainer.new()
+	_camera_controls = row
 	row.name = "CameraControls"
 	row.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	row.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -1182,7 +1190,7 @@ func _build_camera_controls() -> void:
 	_subject_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	_subject_label.add_theme_constant_override("shadow_offset_x", 1)
 	_subject_label.add_theme_constant_override("shadow_offset_y", 1)
-	add_child(_subject_label)
+	_hud.add_child(_subject_label)
 	_motion_label = Label.new()
 	_motion_label.name = "ObservedMotion"
 	_motion_label.clip_text = true
@@ -1197,9 +1205,19 @@ func _build_camera_controls() -> void:
 	_motion_label.add_theme_font_size_override("font_size", 12)
 	_motion_label.add_theme_color_override("font_color", Color("d5f5f4"))
 	_motion_label.add_theme_stylebox_override("normal", _observer_style(Color("071b28cc")))
-	add_child(_motion_label)
+	_hud.add_child(_motion_label)
 	watch = ObserverWatch.new()
 	add_child(watch)
+	_show_controls = _view_button("Show controls", "Show observer controls [Shift+H or Esc]", func() -> void: set_controls_hidden(false))
+	_show_controls.name = "ShowControls"
+	add_child(_show_controls)
+	_show_controls.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_show_controls.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_show_controls.offset_top = 6.0
+	_show_controls.offset_bottom = 32.0
+	_show_controls.offset_left = -133.0
+	_show_controls.offset_right = -7.0
+	_show_controls.hide()
 	watch.resized.connect(_fit_readouts)
 	resized.connect(_fit_readouts)
 	for button in [_angles, _camera_select, _swap_button, _full_button, _dive_button, _board_button, _lift_button, _posts] + watch.buttons.values():
@@ -1291,14 +1309,28 @@ func _view_button(text: String, hint: String, action: Callable) -> Button:
 	return b
 
 
+## Only the observer's controls disappear. Rain, the waterline, the
+## viewport and its camera input stay live. Return to a usable watch on
+## every new visit, including after loading a full-screen save.
+func set_controls_hidden(hidden: bool) -> void:
+	controls_hidden = _full_screen and hidden
+	if _hud == null:
+		return
+	_show_controls.hide()
+	_hud.visible = not controls_hidden
+	_camera_controls.visible = not controls_hidden
+	watch.visible = _full_screen and not controls_hidden
+	_fit_readouts()
+
+
 func set_layout_state(swapped: bool, full: bool) -> void:
+	_full_screen = full
 	_large_observer = swapped or full
 	if not _large_observer:
 		SoundFx.clear_observer()
 	if _swap_button == null:
 		return
-	watch.visible = full
-	_fit_readouts()
+	set_controls_hidden(controls_hidden)
 	_swap_button.disabled = full
 	_swap_button.text = "Chart" if swapped else "Swap"
 	_full_button.text = "Back" if full else "Full"
