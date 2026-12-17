@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Smoother takeoffs and landings, December 2026
+
+- Aircraft now roll down the launch lane and runway throughout each flight deck cycle. A suspended launch stays put until the deck reopens.
+- Helicopters descend onto moving decks between altitude reports. The observer also follows the final approach of friendly aircraft at sea and ashore. The simulation still decides when each flight takes off or lands.
+
 ## Flight deck camera, December 2026
 
 - **Follow Flight** in F3 can pick out an individual aircraft on a busy deck. The camera keeps the airframe in view through departure and landing with a narrower field of view near the hull. Turning the wheel still changes zoom.

@@ -127,6 +127,8 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 	if first != next_off and next_off != null:
 		_store(next_off)
 	next_off = first
+	if first != null and AviationManager.launch_suspension(ship) != "":
+		lead = 0.0
 	if rotary:
 		_update_circles(occupied[ship] if occupied.has(ship) else _assign_circles(ship, []), phase)
 		_ground_shadows(id, false, first != null, occupied, records)

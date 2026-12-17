@@ -654,6 +654,27 @@ func _steer_return(a: Unit, base: Unit) -> void:
 	a.ordered_altitude_m = minf(a.spec.cruise_altitude_m, maxf(150.0, distance * 150.0))
 
 
+## Shared with the observer so a visible approach can be drawn between
+## cycles. Only _step_recovery advances the flight or announces a landing.
+static func approach_speed(a: Unit, base: Unit) -> float:
+	var half_transit := a.spec.flight_speed("transit") * 0.5
+	if a.spec.can_hover:
+		# Always close on a moving deck, even on a fast carrier.
+		return minf(a.spec.max_speed_kn, base.speed_kn + half_transit)
+	return minf(a.spec.max_speed_kn, maxf(half_transit, base.speed_kn * 1.2))
+
+
+static func approach_position(a: Unit, base: Unit, speed_kn: float, dt: float) -> Vector2:
+	if a.position.distance_to(base.position) <= LANDING_TOLERANCE_NM:
+		return a.position
+	return a.position.move_toward(base.position, Geo.knots_to_nm_per_s(speed_kn) * dt)
+
+
+static func approach_altitude(time_left: float, position: Vector2, base: Unit) -> float:
+	# Stay above the surface until both the deck cycle and horizontal intercept are complete.
+	return 0.0 if time_left <= 0.0 and position.distance_to(base.position) <= LANDING_TOLERANCE_NM else FINAL_APPROACH_ALTITUDE_M
+
+
 ## A simplified controlled approach, not a flight-dynamics model. The airframe remains visible,
 ## consumes fuel, descends at its stated rate and closes on the moving deck before touchdown.
 func _step_recovery(a: Unit, dt: float) -> void:
@@ -666,23 +687,14 @@ func _step_recovery(a: Unit, dt: float) -> void:
 		request_return(a)
 		return
 	a.state_timer_s = maxf(a.state_timer_s - dt, 0.0)
-	var gap := a.position.distance_to(base.position)
-	var approach_speed := minf(a.spec.max_speed_kn, maxf(a.spec.flight_speed("transit") * 0.5, base.speed_kn * 1.2))
-	if a.spec.can_hover:
-		# A helicopter closes at half its transit speed over the ship's own: one that only matched
-		# a fast carrier's speed would take most of ten minutes over the last two miles.
-		approach_speed = minf(a.spec.max_speed_kn, base.speed_kn + a.spec.flight_speed("transit") * 0.5)
-	a.speed_kn = approach_speed
-	a.ordered_speed_kn = approach_speed
-	if gap > LANDING_TOLERANCE_NM:
+	a.speed_kn = approach_speed(a, base)
+	a.ordered_speed_kn = a.speed_kn
+	if a.position.distance_to(base.position) > LANDING_TOLERANCE_NM:
 		a.heading_deg = Geo.bearing_deg(a.position, base.position)
-		a.position = a.position.move_toward(base.position, Geo.knots_to_nm_per_s(approach_speed) * dt)
-	# Stay above the surface until both the deck cycle and horizontal intercept are complete.
-	# An early descent must not put a helicopter at sea level a mile short of its moving deck.
-	var at_touchdown := a.state_timer_s <= 0.0 and a.position.distance_to(base.position) <= LANDING_TOLERANCE_NM
-	a.ordered_altitude_m = 0.0 if at_touchdown else FINAL_APPROACH_ALTITUDE_M
+		a.position = approach_position(a, base, a.speed_kn, dt)
+	a.ordered_altitude_m = approach_altitude(a.state_timer_s, a.position, base)
 	a.altitude_m = move_toward(a.altitude_m, a.ordered_altitude_m, maxf(a.spec.altitude_rate_m_s, 1.0) * dt)
-	if not at_touchdown or a.altitude_m > 0.0:
+	if a.ordered_altitude_m > 0.0 or a.altitude_m > 0.0:
 		return
 	var origin := a.home
 	var passengers := 0

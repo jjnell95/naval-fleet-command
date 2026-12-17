@@ -232,6 +232,10 @@ After reimporting a ship or aircraft, run `godot --headless --script tools/art/b
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
 
+### Takeoff and recovery motion
+
+Flight operations step once per `AviationManager.CYCLE_DT`. A roll or recovery timer needs the time since that cycle, including the completed navigation ticks and the fraction of a tick still on the clock. The observer uses the visible landing site and the same approach functions as the simulation. A drawn aircraft cannot change its orders, advance fuel burn or report touchdown. `tests/test_approach_motion.gd` measures launch and landing progress between ticks and checks a stopped catapult.
+
 ### Rendering while paused
 
 The observer keeps its process callback active. `world_pause.gd` can stop the 3D viewport after two matching draws. Its key uses the displayed models, camera, terrain and lighting. If a new effect can change while paused, include the value that changes the image or call `_pause_frames.clear()` at its source. Test a saved paused view, a camera move and a return to play. `tests/test_world_view.gd` checks viewport updates separately from visibility.

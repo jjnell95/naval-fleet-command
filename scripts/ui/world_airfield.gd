@@ -120,13 +120,13 @@ static func departing(a: Unit) -> bool:
 ## Return the height for the aircraft pose and the ground offset separately.
 ## The runway's horizontal alignment ends sooner than the climb. Removing
 ## the site's height with it would make a climbing aircraft dip downhill.
-static func climb_profile(a: Unit, records: Dictionary, altitude: float) -> Vector2:
+static func climb_profile(a: Unit, records: Dictionary, altitude: float, cycle_s := 0.0) -> Vector2:
 	if not departing(a):
 		return Vector2(altitude, 0.0)
 	var rec: Dictionary = records.get("u:%d" % a.home.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != a.home or rec.model_id != a.home.spec.id:
 		return Vector2(altitude, 0.0)
-	var elapsed := maxf(0.0, a.spec.endurance_s - a.fuel_s)
+	var elapsed := maxf(0.0, a.spec.endurance_s - a.fuel_s) + cycle_s * a.spec.fuel_burn_rate(a.speed_kn)
 	var initial := 0.0 if a.spec.can_hover else AviationManager.DEPARTURE_ALTITUDE_M
 	var climb := initial + elapsed * a.spec.altitude_rate_m_s * 1.18
 	var distance := a.position.distance_to(a.home.position)
@@ -156,7 +156,8 @@ static func settle(a: Unit, base: Unit, rec: Dictionary, plane: Node3D, clearanc
 	var blend := (1.0 - smoothstep(110.0, 290.0, at.y)) * (1.0 - smoothstep(1450.0, 4150.0, metres))
 	if leaving:
 		blend *= 1.0 - smoothstep(AviationManager.DEPARTURE_ALTITUDE_M, 180.0, at.y)
-		blend *= 1.0 - smoothstep(8.0, 20.0, a.spec.endurance_s - a.fuel_s)
+		var elapsed := a.spec.endurance_s - a.fuel_s + lead * a.spec.fuel_burn_rate(a.speed_kn)
+		blend *= 1.0 - smoothstep(8.0, 20.0, elapsed)
 	if blend <= 0.0:
 		return
 	var fit := deck(rec.bounds)

@@ -11,12 +11,11 @@ const RANGE_NM := 0.8
 const CLEAR_M := 0.01
 
 
-static func settle(a: Unit, host: Unit, record: Dictionary, plane: Node3D, clearance: float, lead: float) -> void:
-	var gap := host.position.distance_to(a.position)
+static func settle(a: Unit, host: Unit, record: Dictionary, plane: Node3D, clearance: float, lead: float, gap: float) -> void:
 	if gap > RANGE_NM or a.faction != host.faction or host.spec.id != record.model_id:
 		return
 	var inbound := a.flight_state == Unit.FlightState.RECOVERING
-	var elapsed := maxf(0.0, a.spec.endurance_s - a.fuel_s) + lead
+	var elapsed := maxf(0.0, a.spec.endurance_s - a.fuel_s) + lead * a.spec.fuel_burn_rate(a.speed_kn)
 	if inbound:
 		if a.recovery_base != null and a.recovery_base != host:
 			return

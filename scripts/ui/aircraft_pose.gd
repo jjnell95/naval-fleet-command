@@ -179,10 +179,28 @@ static func pad_z(id: String, hover: bool) -> float:
 	return 0.0
 
 
+## Chart position in nautical miles and altitude in metres. Draw only
+## our own landing against a visible friendly base. A stopped aircraft
+## inside the final tolerance must not jump ahead on its old heading.
+static func approach(a: Unit, records: Dictionary, elapsed: float) -> Vector3:
+	var current := Vector3(a.position.x, a.position.y, a.altitude_m)
+	var base := a.recovery_base
+	if elapsed <= 0.0 or base == null or not base.alive or base.departed or base.faction != a.faction:
+		return current
+	var rec: Dictionary = records.get("u:%d" % base.id, {})
+	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base or AviationManager.deck_closure(base) != "":
+		return current
+	const STEP := AviationManager.CYCLE_DT
+	var next := AviationManager.approach_position(a, base, AviationManager.approach_speed(a, base), STEP)
+	var goal := AviationManager.approach_altitude(a.state_timer_s - STEP, next, base)
+	var height := move_toward(a.altitude_m, goal, maxf(a.spec.altitude_rate_m_s, 1.0) * STEP)
+	return current.lerp(Vector3(next.x, next.y, height), clampf(elapsed / STEP, 0.0, 1.0))
+
+
 ## Flight altitude reaches zero at touchdown. A rendered deck can sit well above
 ## sea level. Ease the last few metres onto its actual surface, using only a
 ## friendly base already present in the displayed picture.
-static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float, landings: Dictionary = {}, lead := 0.0) -> void:
+static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance: float, landings: Dictionary = {}, lead := 0.0, position := Vector2.INF) -> void:
 	const Field := preload("res://scripts/ui/world_airfield.gd")
 	const Art := preload("res://scripts/ui/world_light_points.gd")
 	const CarrierMotion := preload("res://scripts/ui/world_carrier_motion.gd")
@@ -192,13 +210,14 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 		return
 	var shore := Field.supports(base.spec.id)
 	var fixed := not unit.spec.can_hover and Art.FLIGHT_DECKS.has(base.spec.id)
-	if not shore and unit.position.distance_to(base.position) > (CarrierMotion.RANGE_NM if fixed else DECK_RANGE_NM):
+	var gap := (unit.position if position == Vector2.INF else position).distance_to(base.position)
+	if not shore and gap > (CarrierMotion.RANGE_NM if fixed else DECK_RANGE_NM):
 		return
 	var rec: Dictionary = records.get("u:%d" % base.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
 		return
 	if fixed:
-		CarrierMotion.settle(unit, base, rec, aircraft, clearance, lead)
+		CarrierMotion.settle(unit, base, rec, aircraft, clearance, lead, gap)
 		return
 	if shore:
 		if rec.entry.domain == "land" and rec.get("model_id") == base.spec.id:
@@ -251,7 +270,6 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 		# The simulation starts the vertical descent within its horizontal
 		# tolerance. Close the display offset above the deck, or the flight
 		# can cross the bridge on its way to a bow or stern landing circle.
-		var gap := unit.position.distance_to(base.position)
 		var over_pad := 1.0 - smoothstep(AviationManager.LANDING_TOLERANCE_NM, DECK_RANGE_NM, gap)
 		var low := 1.0 - smoothstep(AviationManager.FINAL_APPROACH_ALTITUDE_M, DECK_CEILING_M, at.y)
 		fraction = low * over_pad
