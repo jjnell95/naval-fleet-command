@@ -10,6 +10,7 @@
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
 // Use --air-wing alone to build a shore group and add a single aircraft using Enter.
 // Use --air-watch alone for live queues, the compact header and a flight pause in F3.
+// Use --airborne alone to open the lowest-fuel patrol flight, watch for RTB and cancel.
 // Use --tasking alone to follow revised orders and return to the same chart.
 // Use --radio-log alone to read held traffic and reopen a call after a browser restart.
 // Use --escort alone to go aboard a friendly frigate and return to the same orbit.
@@ -28,7 +29,8 @@ const builder = process.argv.slice(4).includes('--fleet-builder');
 const returning = process.argv.slice(4).includes('--return-visit');
 const escort = process.argv.slice(4).includes('--escort');
 const moon = process.argv.slice(4).includes('--moon');
-const airWatch = process.argv.slice(4).includes('--air-watch');
+const airborne = process.argv.slice(4).includes('--airborne');
+const airWatch = airborne || process.argv.slice(4).includes('--air-watch');
 const radioLog = process.argv.slice(4).includes('--radio-log');
 const tasking = process.argv.slice(4).includes('--tasking');
 const served = [];
@@ -61,7 +63,7 @@ const server = http.createServer((req, res) => {
       radioLog ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
       '--seed=31', '--start-paused', '--no-ai', '--fastforward=90'] :
       airWatch ? ['--web-art', '--scenario=res://data/scenarios/carrier_qualification.json',
-      '--seed=31', '--pick=USS America', '--no-ai', '--quick-cap', '--fastforward=0'] :
+      '--seed=31', '--pick=USS America', '--no-ai', '--quick-cap', airborne ? '--fastforward=120' : '--fastforward=0'] :
       ['--web-art', '--scenario=res://data/scenarios/gulf_01_hormuz.json',
       '--seed=2', '--pick=USS Paul Ignatius', '--no-ai', '--fastforward=0',
       '--world-view=full', '--world-hours=63', '--world-look=106', '--world-pitch=3.1',
@@ -163,7 +165,8 @@ if (report.started) {
     } else if (radioLog) {
       await checkRadioLog(page, report, out);
     } else if (airWatch) {
-      await checkAirWatch(page, report, out);
+      if (airborne) await checkAirborne(page, report, out);
+      else await checkAirWatch(page, report, out);
     } else if (moon) {
       await frames(page);
       await shot(page, report, out, 'browser-moon.png');
@@ -375,6 +378,42 @@ async function checkRadioLog(page, report, out) {
 // Start a real two-aircraft mission using the test server's startup
 // arguments. Opening Air Operations through the header must also return
 // the queues and the chart exactly where they were.
+// Compare the actual patrol table, the selection, the pending watch and
+// the returned chart. A key swallowed by the browser cannot pass by
+// leaving the same image on screen throughout.
+async function checkAirborne(page, report, out) {
+  async function snapshot(label) {
+    await page.mouse.move(850, 424);
+    await frames(page);
+    await shot(page, report, out, 'air-' + label + '.png');
+    return {
+      chart: await page.screenshot({ clip: { x: 270, y: 392, width: 820, height: 70 } }),
+      row: await page.screenshot({ clip: { x: 1138, y: 34, width: 436, height: 26 } }),
+      details: await page.screenshot({ clip: { x: 255, y: 542, width: 785, height: 31 } })
+    };
+  }
+
+  const start = await snapshot('start');
+  await page.keyboard.down('Shift');
+  await page.mouse.click(1245, 48);
+  await page.keyboard.up('Shift');
+  const flight = await snapshot('patrol');
+  await page.mouse.click(1130, 594);  // Pause on RTB call
+  const armed = await snapshot('armed');
+  await page.keyboard.press('Escape');
+  const pending = await snapshot('return');
+  await page.keyboard.press('Shift+F3');
+  const key = await snapshot('keyboard');
+  await page.mouse.click(1325, 594);  // Clear flight pause
+  await frames(page);
+  await page.keyboard.press('Escape');
+  const finish = await snapshot('finish');
+  report.flight_queues_restored = start.chart.equals(finish.chart) && start.row.equals(finish.row) &&
+    !start.chart.equals(flight.chart) && flight.chart.equals(key.chart) && flight.details.equals(key.details) &&
+    !pending.row.equals(start.row) && !armed.row.equals(flight.row);
+  if (!report.flight_queues_restored) report.errors.push('Patrol shortcut, RTB watch or restored chart differs');
+}
+
 async function checkAirWatch(page, report, out) {
   async function snapshot(label) {
     await page.mouse.move(850, 425);

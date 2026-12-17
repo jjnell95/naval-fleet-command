@@ -235,6 +235,7 @@ func _ready() -> void:
 	map.move_order_requested.connect(_on_move_order_requested)
 	map.air_watch.flight_pause = _flight_pause
 	map.air_operations_requested.connect(_open_flight_schedule)
+	map.flight_schedule_requested.connect(_open_flight_schedule)
 	map.briefing_requested.connect(_show_briefing)
 	regional.advice.connect(radio.advise)
 	map.patrol_order_requested.connect(_apply_order_to_selection)
@@ -1605,10 +1606,21 @@ func _restore_modal_pause_if_clear() -> void:
 	_set_background_input_enabled(true)
 
 
-func _open_flight_schedule() -> void:
+func _open_flight_schedule(requested: Unit = null) -> void:
+	if requested != null and not _current_flight(requested):
+		radio.advise("That flight is no longer on the schedule.")
+		return
 	_toggle_air_operations()
 	if _air_operations.visible and _air_operations.schedule.count() > 0:
-		_air_operations.show_schedule()
+		_air_operations.show_schedule(true, requested)
+
+
+func _current_flight(a: Unit) -> bool:
+	return FlightSchedule.event_for(a, simulation.player_faction) != null and simulation.unit_manager.units.has(a)
+
+
+func _selected_flight() -> Unit:
+	return map.selected[0] if map.selected.size() == 1 and _current_flight(map.selected[0]) else null
 
 
 func _toggle_air_operations() -> void:
@@ -2055,6 +2067,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "debrief", "label": "Debrief", "description": "Review the after-action report and replay the chart once the mission ends.", "shortcut": "F1", "enabled": not _last_report.is_empty(), "reason": "The mission is still running."},
 		{"id": "briefing", "label": "Orders and briefing", "description": "Objectives, failure conditions, environment and controls.", "shortcut": "F1", "enabled": true},
 		{"id": "library", "label": "Reference", "description": "Platforms and weapons, with models; opens on a hooked contact's class once it is classified.", "shortcut": "F7", "enabled": true},
+		{"id": "flight_schedule", "label": "Flight schedule", "description": "Find a flight, check fuel and set a pause on the next report.", "shortcut": "Shift+F3", "enabled": true},
 		{"id": "air_operations", "label": "Air operations: launch and recover", "description": "Select aircraft types, manage sorties, and choose a carrier or airfield for landing.", "shortcut": "F3", "enabled": true},
 		{"id": "quicksave", "label": "Quicksave", "description": "Save the engagement to the quicksave slot.", "shortcut": "Ctrl+Shift+S", "enabled": save_refusal() == "", "reason": save_refusal()},
 		{"id": "quickload", "label": "Quickload", "description": "Return to the quicksave.", "shortcut": "Ctrl+Shift+L", "enabled": FileAccess.file_exists(SaveGame.slot_path(SaveGame.QUICKSAVE)), "reason": "No quicksave yet."},
@@ -2145,7 +2158,7 @@ func _run_palette_action(id: String) -> void:
 				"groups_menu":
 					items = SelectionGroups.menu_items(_control_groups, map)
 				"orders_menu":
-					items = CdsMenus.orders_items(map.selected, map.selected_track, _all_controllable(map.selected), _all_movable(map.selected), simulation.weapon_manager)
+					items = _orders_items(_selected_flight())
 				"chart_menu":
 					items = CommandBar.chart_items(map, _chart_full, regional.views)
 				"time_menu":
@@ -2311,6 +2324,8 @@ func _run_palette_action(id: String) -> void:
 			_open_reference()
 		"air_operations":
 			_toggle_air_operations()
+		"flight_schedule":
+			_open_flight_schedule(_selected_flight())
 		"key_commands":
 			_show_key_commands()
 		"missions":
@@ -2460,7 +2475,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if _air_operations.visible:
-		if k.keycode in [KEY_F3, KEY_ESCAPE]:
+		if k.keycode == KEY_F3 and k.shift_pressed:
+			_air_operations.show_schedule(not _air_operations.schedule.visible, _selected_flight())
+			get_viewport().set_input_as_handled()
+		elif k.keycode in [KEY_F3, KEY_ESCAPE]:
 			_close_air_operations()
 			get_viewport().set_input_as_handled()
 		return
@@ -2570,6 +2588,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if k.shift_pressed:
 		match k.keycode:
+			KEY_F3:
+				_run_palette_action("flight_schedule")
 			KEY_H:
 				_run_palette_action("observer_controls")
 			KEY_T:
@@ -3686,6 +3706,11 @@ func _replot(u: Unit, points: Array[Vector2]) -> void:
 	SoundFx.play("click", 0.05)
 
 
+func _orders_items(subject: Unit) -> Array:
+	var single := CdsMenus.flight_items(subject, simulation.player_faction, _flight_pause, _mission_over())
+	return single + CdsMenus.orders_items(map.selected, map.selected_track, _all_controllable(map.selected), _all_movable(map.selected), simulation.weapon_manager)
+
+
 ## Right-click on the chart, when it is not a direct transit order: the Orders menu on your own
 ## platform, Engage With on a contact, the route menu on a waypoint, the CDS menu otherwise.
 func _on_map_context(screen_pos: Vector2, context: Dictionary) -> void:
@@ -3697,7 +3722,7 @@ func _on_map_context(screen_pos: Vector2, context: Dictionary) -> void:
 			var u: Unit = context.get("unit")
 			if u != null and not map.selected.has(u):
 				map.select_units([u])
-			items = CdsMenus.orders_items(map.selected, map.selected_track, _all_controllable(map.selected), _all_movable(map.selected), simulation.weapon_manager)
+			items = _orders_items(u)
 			if _all_controllable(map.selected):
 				var decks := map.selected.filter(func(d: Unit) -> bool: return not d.is_aircraft() and d.spec.aircraft_capacity > 0 and d.alive)
 				var air := CdsMenus.air_deck_items(simulation.air_mission_manager, decks)
@@ -3759,8 +3784,27 @@ func _on_display_menu(viewport_pos := Vector2.INF) -> void:
 		_on_map_context(Vector2.ZERO, {"viewport_pos": viewport_pos})
 
 
+func _apply_flight_pause(action: Dictionary) -> void:
+	var a: Unit = action.get("flight")
+	var side := simulation.player_faction
+	if _mission_over() or not _current_flight(a) or FlightPause.action_for(a, side) != action.get("event"):
+		radio.advise("Flight status changed. Check the schedule with Shift+F3.")
+		return
+	if _flight_pause.aircraft != action.get("previous") or _flight_pause.event != action.get("previous_event"):
+		radio.advise("Flight pause changed. Check the schedule with Shift+F3.")
+		return
+	if _flight_pause.aircraft == a:
+		_flight_pause.cancel()
+	else:
+		_flight_pause.arm(a, side)
+
+
 func _run_cds_action(action: Dictionary) -> void:
 	match str(action.get("kind", "")):
+		"show_flight":
+			_open_flight_schedule(action["flight"])
+		"flight_pause":
+			_apply_flight_pause(action)
 		"recall_view":
 			_recall_view(action.slot)
 		"edit_view":

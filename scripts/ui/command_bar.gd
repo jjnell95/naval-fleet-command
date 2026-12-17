@@ -32,7 +32,7 @@ const KEYS := [
 	["sailing", "Sail", "Sailing Orders [O] · Ship routes, arrival times and mission stations"],
 	["weapon_control", "Attack", "Weapon, salvo and target-quality control [Shift+E]"],
 	["open_defence", "Defence", "Countermeasures, evasion, interceptor policy and inbound weapon tracking"],
-	["air_operations", "Air  F3", "Launch, task and recover aircraft"],
+	["air_operations", "Air  F3", "Launch, task and recover aircraft. Shift+F3 opens the flight schedule."],
 	["groups_menu", "Groups ▾", "Save, recall or clear selection groups. The first platform leads."],
 ]
 

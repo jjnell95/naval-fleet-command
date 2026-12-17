@@ -42,6 +42,7 @@ signal waypoint_insert_requested(unit: Unit, index: int, destination: Vector2)
 ## (as world_to_screen); `context` is context_at(screen_pos) plus "viewport_pos" for placing a popup.
 signal context_menu_requested(screen_pos: Vector2, context: Dictionary)
 signal air_operations_requested
+signal flight_schedule_requested(aircraft: Unit)
 signal briefing_requested
 signal interaction_mode_changed(active: bool)
 signal tool_step_changed()

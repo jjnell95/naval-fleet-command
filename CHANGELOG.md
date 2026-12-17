@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Flight commands from the chart, December 2026
+
+- Shift-click a launch, approach or other flight row in **AIR** to open the displayed aircraft. On a mission row, this takes you to the airborne member with the least fuel. Your ships stay selected.
+- **Shift+F3** opens the schedule directly. A right-click on one of your aircraft lets you set or cancel a pause for that particular flight, including when it belongs to a selected group.
+- The next time you open the schedule after a flight pause, it shows the aircraft that called in. An explicit choice still takes priority.
+
 ## Following a flight from launch to recovery, December 2026
 
 - The F3 schedule keeps aircraft on the list between takeoff and recovery. See fuel, mission, tanker rendezvous and off-chart returns. Select a flight to check its current bingo fuel level and estimated time to reach it.

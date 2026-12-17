@@ -57,7 +57,7 @@ const COMMANDS := [
 		["Shift+E / Shift+R", "Weapon control / weapon ranges by role"],
 		["R / P / E", "Radar / active sonar / emission control"],
 		["A", "Status boards: orders, task group, track file, comms"],
-		["F3", "Air operations"],
+		["F3 / Shift+F3", "Air operations / flight schedule"],
 		["F1", "Briefing or final report and chart replay"],
 		["F7", "Reference for the selected platform or inspected contact"],
 		["Ctrl+K", "Actions"],

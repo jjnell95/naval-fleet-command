@@ -1197,6 +1197,12 @@ func _air_watch_trial() -> void:
 	await _key_in(main.get_viewport(), KEY_ESCAPE)
 	checks["pause remains set when the dialog closes"] = not operations.visible and pause.aircraft == choice and m.selected == selection
 	await _shot("flight-watch-set")
+	var queue_flight: Unit = watch.row_at(target).get("flight")
+	await _click(transform * target, MOUSE_BUTTON_LEFT, true)
+	checks["shift-click opens the named departure and keeps the ships"] = queue_flight != null and _fits(schedule) and schedule.selected() != null and schedule.selected().aircraft == queue_flight and m.selected == selection
+	checks["looking at another departure keeps the watch"] = pause.aircraft == choice and m.chart_view() == original_view
+	if operations.visible:
+		await _key_in(main.get_viewport(), KEY_ESCAPE)
 	await _click(transform * target, MOUSE_BUTTON_RIGHT)
 	checks["right-click centres the air station and keeps the ships"] = m.selected == selection and m.center_nm.is_equal_approx(field.position) and america.waypoints == original
 	m.revisit_chart_view()
@@ -1263,6 +1269,42 @@ func _air_watch_trial() -> void:
 	checks["cancel the pause"] = not pause.armed() and schedule._clear.disabled and not schedule._pause.disabled
 	await _key_in(main.get_viewport(), KEY_ESCAPE)
 	checks["return to the same paused chart"] = not main._air_operations.visible and m.selected == [america] and SimClock.paused
+	await _flight_shortcuts(choice, america)
+
+
+func _flight_shortcuts(flight: Unit, ship: Unit) -> void:
+	var m := main.map
+	var schedule := main._air_operations.schedule
+	var pause := main._flight_pause
+	var viewport := main.get_viewport()
+	m.select_units([flight])
+	await _key_in(viewport, KEY_F3, false, true)
+	checks["Shift+F3 goes to the hooked flight"] = _fits(schedule) and schedule.selected() != null and schedule.selected().aircraft == flight
+	if not _fits(schedule):
+		return
+	await _key_in(viewport, KEY_F3, false, true)
+	checks["Shift+F3 switches to launch planning within F3"] = not schedule.visible and main._air_operations.visible
+	await _key_in(viewport, KEY_ESCAPE)
+	m.select_units([ship, flight])
+	m.center_on(flight.position)
+	m.ppn = maxf(m.ppn, 40.0)
+	await _frames()
+	var pos := m.world_to_screen(flight.position)
+	checks["the airborne symbol is under the cursor"] = m.context_at(pos).get("unit") == flight
+	if not checks["the airborne symbol is under the cursor"]:
+		return
+	await _chart_click(flight.position, MOUSE_BUTTON_RIGHT)
+	await _shot("flight-commands")
+	await _choose_action({"kind": "flight_pause", "flight": flight})
+	checks["watch only the named member from the chart menu"] = pause.aircraft == flight and pause.event == FlightPause.RETURNING and m.selected == [ship, flight]
+	await _chart_click(flight.position, MOUSE_BUTTON_RIGHT)
+	await _choose_action({"kind": "show_flight", "flight": flight})
+	checks["open the named flight without splitting the team"] = _fits(schedule) and schedule.selected().aircraft == flight and m.selected == [ship, flight]
+	if main._air_operations.visible:
+		await _key_in(viewport, KEY_ESCAPE)
+	await _chart_click(flight.position, MOUSE_BUTTON_RIGHT)
+	await _choose_action({"kind": "flight_pause", "flight": flight})
+	checks["clear only this flight watch from the menu"] = not pause.armed() and SimClock.paused and m.selected == [ship, flight]
 
 
 ## A real launch and a return order leave one member of the group

@@ -63,6 +63,28 @@ static func symbol_stack_items(symbols: Array, map: TacticalMap, additive: bool)
 	return items
 
 
+## These entries apply to one named flight, even when the chart still
+## has an entire group hooked. Record both the event and existing watch
+## so a stale popup cannot silently arm a different phase or flight.
+static func flight_items(a: Unit, side: String, watch: FlightPause, ended: bool) -> Array:
+	var entry := FlightSchedule.event_for(a, side)
+	if entry == null:
+		return []
+	var result := [item("Flight schedule · " + entry.flight_name(), {"kind": "show_flight", "flight": a}, false, "Find this flight in F3. Keep the current chart selection.")]
+	var event := FlightPause.action_for(a, side)
+	if event != "" and not ended:
+		var label := FlightPause.button_text(event)
+		var hint := "One flight pause at a time. The interval timer is independent."
+		if watch.aircraft == a:
+			label = "Clear flight pause"
+		elif watch.armed():
+			hint = "Replace the watch on " + watch.caption()
+			label = "Move pause here · " + label
+		result.append(item(label + " · " + entry.flight_name(), {"kind": "flight_pause", "flight": a, "event": event, "previous": watch.aircraft, "previous_event": watch.event}, false, hint))
+	result.append(sep())
+	return result
+
+
 static func order_action(o: Order) -> Dictionary:
 	return {"kind": "order", "order": o}
 

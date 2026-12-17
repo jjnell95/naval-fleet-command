@@ -155,7 +155,7 @@ func _ready() -> void:
 	_header.add_child(_summary)
 	_header.move_child(_summary, 1)
 	_switch_schedule = _button("SCHEDULE", func() -> void: show_schedule(not schedule.visible))
-	_switch_schedule.tooltip_text = "Switch between launch planning and the fleet flight schedule."
+	_switch_schedule.tooltip_text = "Switch between launch planning and the fleet flight schedule [Shift+F3]."
 	_header.add_child(_switch_schedule)
 	_header.move_child(_switch_schedule, 2)
 	schedule = FlightSchedulePanel.new()
@@ -730,7 +730,7 @@ func _label(text: String, font_size: int, color := UITheme.INK) -> Label:
 	return label
 
 
-func show_schedule(on := true) -> void:
+func show_schedule(on := true, requested: Unit = null) -> void:
 	var active := on and schedule.count() > 0
 	schedule.visible = active
 	_body.visible = not active
@@ -739,7 +739,7 @@ func show_schedule(on := true) -> void:
 	_switch_schedule.text = "BACK TO PLAN" if active else "SCHEDULE  %d" % schedule.count()
 	_switch_schedule.disabled = schedule.count() == 0
 	if active:
-		schedule.prepare_table()
+		schedule.prepare_table(requested)
 		schedule.focus_table.call_deferred()
 	else:
 		_base_picker.grab_focus.call_deferred()
