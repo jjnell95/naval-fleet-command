@@ -9,14 +9,16 @@ const HOLD_S := 6.0
 const FADE_S := 1.0
 const MAX_LINES := 3
 
-## Oldest first: {text, severity, speaker, t0}.
+## Oldest first. Only the transmitting ring uses the speaker reference.
+## A locator uses the stored fix and time, never the speaker’s current position.
 var entries: Array[Dictionary] = []
 
 
 ## Queues a line. With a speaker (a Unit, or a Track as the plot holds it) the line reads
 ## "<callsign>: <text>"; without one it is a bare system line.
-func post(text: String, severity: String, speaker: Variant, now: float) -> void:
-	entries.append({"text": format(text, speaker), "severity": severity, "speaker": speaker, "t0": now})
+func post(text: String, severity: String, speaker: Variant, now: float, fix := Vector2.INF, stamp := "") -> void:
+	entries.append({"text": format(text, speaker), "severity": severity, "speaker": speaker, "t0": now,
+			"fix": fix, "stamp": stamp})
 	while entries.size() > MAX_LINES:
 		entries.remove_at(0)
 

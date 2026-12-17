@@ -65,7 +65,8 @@ func sample(unit: Unit, heading: float, height: float, now: float, lead: float, 
 ## Discover authored moving parts once, before any extra fittings are attached.
 static func prepare(root: Node3D) -> void:
 	for pair in [["propellers", "PropellerPivot"], ["rotors", "MainRotorPivot"], ["tail_rotors", "TailRotorPivot"], ["gear", "LandingGearPivot"],
-			["tilt_pods", "TiltPodPivot"], ["tilt_rotors", "TiltRotorPivot"], ["domes", "RotodomePivot"]]:
+			["tilt_pods", "TiltPodPivot"], ["tilt_rotors", "TiltRotorPivot"], ["domes", "RotodomePivot"],
+			["vector_ports", "JetVectorPivot"]]:
 		root.set_meta(pair[0], root.find_children(pair[1] + "*", "Node3D", true, false))
 
 
@@ -125,6 +126,9 @@ static func animate(root: Node3D, phase: float, extension: float, flying: bool, 
 			pivot.basis = tilt * Basis(Vector3.RIGHT, angle if pivot.position.z < 0.0 else -angle)
 			if pivot.has_meta("sweep"):
 				(pivot.get_meta("sweep") as MeshInstance3D).visible = flying
+	# Reset pooled and shore-based jets before fitting a visible deck approach.
+	for port: Node3D in root.get_meta("vector_ports", []):
+		port.rotation.z = 0.0
 	for pivot: Node3D in root.get_meta("gear", []):
 		pivot.visible = flying and extension > 0.0
 		var direction := -1.0 if pivot.name.begins_with("LandingGearPivotNose") else 1.0
@@ -172,7 +176,13 @@ static func nearby_base(unit: Unit) -> Unit:
 ## Metres ahead and to starboard of the flight deck origin. Use a
 ## painted circle clear of parked aircraft on the small flat-tops.
 ## FlatTop.spot_circles marks stations as fractions from the stern.
-static func hover_spot(ship: PlatformSpec) -> Vector2:
+static func hover_spot(ship: PlatformSpec, slot := 0) -> Vector2:
+	if slot > 0:
+		match ship.id:
+			"usn_lhd_wasp": return Vector2(27.0, -7.65)
+			"usn_lha_america": return Vector2(ship.length_m * 0.16, -7.0)
+			"fra_lhd_mistral": return Vector2(ship.length_m * -0.04, -2.0)
+			"rn_cvf_queen_elizabeth": return Vector2(ship.length_m * -0.18, -20.0)
 	match ship.id:
 		"usn_lhd_wasp": return Vector2(0.0, -7.65)
 		"usn_lha_america": return Vector2(ship.length_m * 0.06, -7.0)
@@ -218,12 +228,17 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 	var rec: Dictionary = records.get("u:%d" % base.id, {})
 	if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
 		return
+	var slot: int = landings[base].get(unit, 0) if landings.has(base) else 0
 	if fixed:
-		CarrierMotion.settle(unit, base, rec, aircraft, clearance, lead, gap)
+		var pad := Vector2.INF
+		if unit.spec.flight_requirement() == "stovl":
+			# A catapult deck reserves the centre spot for a helicopter
+			# independently of its single fixed-wing recovery.
+			pad = Vector2(30.0, -8.0) if base.spec.helicopter_recovery_spots() > 0 else hover_spot(base.spec, slot)
+		CarrierMotion.settle(unit, base, rec, aircraft, clearance, lead, gap, pad)
 		return
 	if shore:
 		if rec.entry.domain == "land" and rec.get("model_id") == base.spec.id:
-			var slot: int = landings[base].get(unit, 0) if landings.has(base) else 0
 			Field.settle(unit, base, rec, aircraft, clearance, slot, lead)
 		return
 	var host: Node3D = rec.root
@@ -235,11 +250,11 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 			var circle: Vector4 = Art.HELIPADS[rec.model_id]
 			var offset := Vector3.ZERO
 			if Art.LANDING_OFFSETS.has(rec.model_id) and landings.has(base):
-				offset = Art.LANDING_OFFSETS[rec.model_id][landings[base].get(unit, 0)]
+				offset = Art.LANDING_OFFSETS[rec.model_id][slot]
 			contact = host.transform * Vector3(circle.x + offset.x * circle.w, circle.y, circle.z + offset.y * circle.w)
 		elif Art.FLIGHT_DECKS.has(rec.model_id):
 			var fit: Vector4 = Art.FLIGHT_DECKS[rec.model_id]
-			var pad := hover_spot(base.spec) if unit.spec.can_hover else Vector2.ZERO
+			var pad := hover_spot(base.spec, slot) if unit.spec.can_hover else Vector2.ZERO
 			contact = host.transform * Vector3(fit.x + pad.x * fit.w, fit.y, fit.z + pad.y * fit.w)
 		else:
 			if not host.has_meta("landing_surface"):
