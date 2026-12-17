@@ -135,6 +135,56 @@ func test_chart_can_select_and_expand_a_distant_group_without_losing_members() -
 	um.free()
 
 
+func test_partial_group_shows_the_exact_hook_and_preserves_the_chosen_lead_when_completed() -> void:
+	var sc := ScenarioWorkshop.generate({"blue_ships": 100, "red_ships": 1, "blue_carriers": 0, "red_carriers": 0, "blue_subs": 0, "red_subs": 0})
+	var um := UnitManager.new()
+	ScenarioLoader.populate(um, sc)
+	var own := um.get_engageable_units("BLUE")
+	var chart := TacticalMap.new()
+	chart.unit_manager = um
+	chart.size = Vector2(1200, 700)
+	chart.ppn = 1.0
+	chart.center_nm = own[0].position
+	var group: Array = FleetOverview.own(own, 1.0)[own[0]]
+	var at := chart.world_to_screen(own[0].position)
+	var pane := RegionalMap.new()
+	pane.map = chart
+	pane.size = Vector2(360, 360)
+	pane._extent = 8000
+	var lines := FleetOverview.hover_lines(group, FleetOverview.unit_set([own[3]]))
+	assert_true(lines[0].contains(own[0].callsign))
+	assert_eq(lines[2], "Selected  ·  " + own[3].callsign)
+	var before := [own[8], own[17], own[2]]
+	chart.select_units(before)
+	var selection := FleetOverview.unit_set(chart.selected)
+	assert_eq(FleetOverview.selected_count(group, selection), 2)
+	assert_true(FleetOverview.hover_lines(group, selection)[1].contains("2 of 10 selected"))
+	pane._update_dots(own)
+	assert_eq(pane._hooked.count(1), 3, "only individual ships light up on the regional map")
+	chart._click_select(at, true)
+	assert_eq(chart.selected.slice(0, 3), before)
+	assert_eq(chart.selected.size(), 11)
+	selection = FleetOverview.unit_set(chart.selected)
+	assert_eq(selection.size(), 11, "no duplicates")
+	assert_eq(FleetOverview.selected_count(group, selection), 10)
+	assert_true(FleetOverview.hover_lines(group, selection)[1].contains("All selected"))
+	pane._update_dots(own)
+	assert_eq(pane._hooked.count(1), 11)
+	chart._click_select(at, true)
+	assert_eq(chart.selected, [own[17]])
+	assert_eq(FleetOverview.selected_count(group, FleetOverview.unit_set(chart.selected)), 0)
+	pane._update_dots(own)
+	assert_eq(pane._hooked.count(1), 1)
+	assert_eq(pane._hooked[17], 1, "an unrelated group stays hooked throughout")
+	chart.select_units(own)
+	pane._update_dots(own)
+	assert_eq(pane._hooked.count(1), own.size())
+	pane.free()
+	chart.free()
+	um.clear()
+	um.free()
+
+
 func test_overview_opens_up_for_an_absent_guide_or_a_straggler() -> void:
 	var sc := ScenarioWorkshop.generate({"blue_ships": 51, "red_ships": 1, "blue_subs": 0, "red_subs": 0})
 	var um := UnitManager.new()

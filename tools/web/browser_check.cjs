@@ -6,7 +6,13 @@
 // delete it and reload again to see the deletion kept.
 // Usage (from the repository root):
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
-// Append --chart-drags to check Escape and a release delivered in the same browser turn.
+// Append --chart-drags for same-frame Escape, multiple ruler legs and named view recall on reload.
+// Append --pause-timer to verify a countdown survives saving and reloading while paused.
+// Use --air-watch alone for live queues, the compact header and a flight pause in F3.
+// Use --tasking alone to follow revised orders and return to the same chart.
+// Use --radio-log alone for a filtered and held COMMS page in Northern Passage.
+// Use --escort alone to go aboard a friendly frigate and return to the same orbit.
+// Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
 // and opens /play/index.html; needs Playwright and a Chromium.
@@ -18,6 +24,11 @@ const path = require('node:path');
 (async () => {
 const builder = process.argv.slice(4).includes('--fleet-builder');
 const returning = process.argv.slice(4).includes('--return-visit');
+const escort = process.argv.slice(4).includes('--escort');
+const moon = process.argv.slice(4).includes('--moon');
+const airWatch = process.argv.slice(4).includes('--air-watch');
+const radioLog = process.argv.slice(4).includes('--radio-log');
+const tasking = process.argv.slice(4).includes('--tasking');
 const served = [];
 const root = path.resolve(process.argv[2] || 'docs');
 const out = path.resolve(process.argv[3] || 'work/browser-check');
@@ -33,6 +44,28 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
+  if ((moon || airWatch || radioLog || tasking || escort) && file === path.join(root, 'play', 'index.html')) {
+    // Use the development harness over the unmodified release packs. Only the
+    // test server supplies the arguments. Northern Passage runs to t=90 to
+    // collect radio traffic. Race control moves the gate by t=400.
+    // The sky, escort and air checks stay at t=0.
+    const args = escort ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
+      '--seed=2', '--pick=HNoMS Roald Amundsen (F 311)', '--no-ai', '--fastforward=0',
+      '--world-view=full', '--world-azimuth=-168', '--world-pitch=13.2',
+      '--world-zoom=0.68', '--world-quality=full'] :
+      tasking ? ['--web-art', '--scenario=res://data/scenarios/lifeline_01_marianas.json',
+      '--seed=2', '--pick=USS Ohio', '--start-paused', '--no-ai', '--fastforward=401'] :
+      radioLog ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
+      '--seed=31', '--no-ai', '--fastforward=90'] :
+      airWatch ? ['--web-art', '--scenario=res://data/scenarios/carrier_qualification.json',
+      '--seed=31', '--pick=USS America', '--no-ai', '--quick-cap', '--fastforward=0'] :
+      ['--web-art', '--scenario=res://data/scenarios/gulf_01_hormuz.json',
+      '--seed=2', '--pick=USS Paul Ignatius', '--no-ai', '--fastforward=0',
+      '--world-view=full', '--world-hours=63', '--world-look=106', '--world-pitch=3.1',
+      '--world-zoom=0.95', '--world-quality=full'];
+    res.end(fs.readFileSync(file, 'utf8').replace('"--web-art"]', JSON.stringify(args).slice(1)));
+    return;
+  }
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -70,6 +103,7 @@ page.on('console', m => {
   if (m.type() === 'error') report.console_errors.push(m.text());
   else if (m.type() === 'warning') {
     report.console_warnings += 1;
+    if (report.console_warnings <= 5) (report.warning_samples ??= []).push(m.text().slice(0, 400));
     if (/WebGL: INVALID_OPERATION/.test(m.text())) report.errors.push(m.text());
   }
 });
@@ -99,7 +133,7 @@ try {
 }
 report.load_seconds = (Date.now() - t0) / 1000;
 await page.waitForTimeout(8000);
-const desk = path.join(out, 'browser-desk.png');
+const desk = path.join(out, moon ? 'browser-sky.png' : 'browser-desk.png');
 await page.screenshot({ path: desk });
 report.screenshots.push(desk);
 if (report.started) {
@@ -119,6 +153,22 @@ if (report.started) {
       if (report.initial_packs.length !== report.packs.length || served.length) {
         report.errors.push('Expected one network request per pack across both visits');
       }
+    } else if (escort) {
+      await checkEscort(page, report, out);
+    } else if (tasking) {
+      await checkTasking(page, report, out);
+    } else if (radioLog) {
+      await checkRadioLog(page, report, out);
+    } else if (airWatch) {
+      await checkAirWatch(page, report, out);
+    } else if (moon) {
+      await frames(page);
+      await shot(page, report, out, 'browser-moon.png');
+      report.moon = await moonLight(page);
+      await checkObserverControls(page, report, out);
+      if (report.moon.disc < 30 || report.moon.glints < 100) {
+        report.errors.push('Expected a moon and its reflected path on the water');
+      }
     } else if (builder) await buildFleet(page, report, out);
     else await playAndSave(page, report, out);
   } catch (error) {
@@ -133,7 +183,9 @@ server.close();
 const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
-const verified = returning ? report.repeated_packs?.length === 0 : (builder ? report.fleet_reloaded : saved);
+const verified = returning ? report.repeated_packs?.length === 0 :
+  escort ? report.escort_restored : tasking ? report.tasking_reviewed :
+  radioLog ? report.radio_log_restored : airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
@@ -189,6 +241,193 @@ async function waitForEngine(page) {
   await page.waitForTimeout(8000);
 }
 
+// Compare the actual lines on a stopped clock. The input, caret and
+// lamp can blink independently and are outside the comparison area.
+async function checkEscort(page, report, out) {
+  async function view(label) {
+    await page.mouse.move(478, 310);
+    await frames(page);
+    await shot(page, report, out, 'escort-' + label + '.png');
+    return page.screenshot({ clip: { x: 310, y: 175, width: 1000, height: 596 } });
+  }
+  const orbit = await view('orbit');
+  await page.mouse.click(1325, 18);  // On deck
+  const bridge = await view('bridge');
+  await page.mouse.click(1325, 18);  // Orbit
+  const restored = await view('return');
+  report.escort_restored = !orbit.equals(bridge) && restored.equals(orbit);
+  if (!report.escort_restored) report.errors.push('Expected a bridge view and the same orbit on return');
+}
+
+async function checkTasking(page, report, out) {
+  async function panel(label) {
+    await page.mouse.move(572, 191);
+    await frames(page);
+    await shot(page, report, out, 'orders-' + label + '.png');
+    return page.screenshot({ clip: { x: 20, y: 79, width: 385, height: 54 } });
+  }
+  const gate = () => page.screenshot({ clip: { x: 692, y: 228, width: 216, height: 136 } });
+  const notice = await panel('unread');
+  const original = await gate();
+  await page.mouse.click(136, 110, { button: 'right' });
+  await panel('located');
+  const located = await gate();
+  await page.keyboard.press('BracketLeft');
+  const back = await panel('back');
+  const previous = await gate();
+  await page.mouse.click(136, 110);
+  const briefing = await panel('briefing');
+  await page.keyboard.press('F1');
+  const read = await panel('read');
+  const returned = await gate();
+  report.tasking_reviewed = !original.equals(located) && previous.equals(original) &&
+    returned.equals(original) && notice.equals(back) && !back.equals(briefing) && !back.equals(read);
+  if (!report.tasking_reviewed) report.errors.push('Changed orders, location or chart return did not match');
+}
+
+async function checkRadioLog(page, report, out) {
+  async function lines(label) {
+    await page.mouse.move(780, 280);
+    await frames(page);
+    await shot(page, report, out, 'radio-' + label + '.png');
+    const clip = (x, y, width, height) => page.screenshot({ clip: { x, y, width, height } });
+    return {
+      top: await clip(48, 420, 800, 17),
+      rows: await clip(48, 420, 1024, 118),
+      hold: await clip(1128, 386, 180, 22)
+    };
+  }
+  await page.mouse.click(1545, 881);  // COMMS label
+  const all = await lines('all');
+  await page.mouse.click(200, 397);
+  await page.keyboard.type('Gorshkov');
+  const search = await lines('search');
+  await page.mouse.click(1212, 397);  // Hold log
+  const held = await lines('held');
+  await page.mouse.click(1385, 397);  // Latest
+  const latest = await lines('latest');
+  await page.mouse.click(1505, 397);  // Expand
+  const expanded = await lines('expanded');
+  await page.mouse.click(1505, 211);  // Compact
+  const compact = await lines('compact');
+  await page.mouse.click(1579, 881);  // Lamp
+  const chart = await lines('chart');
+  // The top report at this time is Gorshkov. It must survive the filter
+  // even as the other lines disappear. Holding must change the button.
+  report.radio_log_restored = all.top.equals(search.top) && !all.rows.equals(search.rows) &&
+    search.rows.equals(held.rows) && !search.hold.equals(held.hold) &&
+    latest.hold.equals(all.hold) && all.rows.equals(latest.rows) &&
+    !latest.rows.equals(expanded.rows) && compact.rows.equals(all.rows) && !chart.rows.equals(all.rows);
+  if (!report.radio_log_restored) report.errors.push('Unexpected change in COMMS traffic or chart return');
+}
+
+// Start a real two-aircraft mission using the test server's startup
+// arguments. Opening Air Operations through the header must also return
+// the queues and the chart exactly where they were.
+async function checkAirWatch(page, report, out) {
+  async function snapshot(label) {
+    await page.mouse.move(850, 425);
+    await frames(page);
+    await shot(page, report, out, 'air-' + label + '.png');
+    return {
+      queues: await page.screenshot({ clip: { x: 1128, y: 14, width: 458, height: 64 } }),
+      chart: await page.screenshot({ clip: { x: 400, y: 115, width: 700, height: 310 } })
+    };
+  }
+  const visible = await snapshot('queues');
+  await page.mouse.click(1573, 25);
+  const folded = await snapshot('folded');
+  await page.mouse.click(1573, 25);
+  const reopened = await snapshot('reopened');
+  await page.mouse.click(1168, 25);
+  const board = await snapshot('operations');
+  const status = () => page.screenshot({ clip: { x: 1000, y: 302, width: 405, height: 34 } });
+  const off = await status();
+  await page.mouse.click(1180, 594);  // Pause at launch
+  await page.mouse.move(850, 425);
+  await frames(page);
+  const on = await status();
+  await page.keyboard.press('Escape');
+  const armed = await snapshot('armed');
+  await page.mouse.click(1168, 25);
+  const pending = await snapshot('pending');
+  const restored = await status();
+  await page.mouse.click(1325, 594);  // Clear flight pause
+  await page.mouse.move(850, 425);
+  await frames(page);
+  const cleared = await status();
+  await page.keyboard.press('Escape');
+  const returned = await snapshot('chart');
+  report.flight_pause_restored = !off.equals(on) && on.equals(restored) &&
+    cleared.equals(off) && !visible.queues.equals(armed.queues) &&
+    visible.chart.equals(armed.chart) && pending.chart.equals(board.chart);
+  if (!report.flight_pause_restored) report.errors.push('Could not arm and clear the same flight pause through F3');
+  report.flight_queues_restored = !visible.queues.equals(folded.queues) &&
+    visible.queues.equals(reopened.queues) && visible.queues.equals(returned.queues) &&
+    visible.chart.equals(folded.chart) && visible.chart.equals(reopened.chart) &&
+    !visible.chart.equals(board.chart) && visible.chart.equals(returned.chart);
+  if (!report.flight_queues_restored) report.errors.push('Flight queues, chart or F3 round trip changed unexpectedly');
+}
+
+// Only the controls should change. The paused observer must retain the
+// subject, camera angle and lighting, including after the top-edge button.
+async function checkObserverControls(page, report, out) {
+  async function snapshot() {
+    await frames(page);
+    return {
+      hud: await page.screenshot({ clip: { x: 12, y: 9, width: 260, height: 52 } }),
+      view: await page.screenshot({ clip: { x: 400, y: 80, width: 1100, height: 690 } }),
+      watch: await page.screenshot({ clip: { x: 1100, y: 864, width: 480, height: 23 } })
+    };
+  }
+  await page.mouse.move(600, 550);
+  const visible = await snapshot();
+  await page.keyboard.press('Shift+h');
+  const clear = await snapshot();
+  await shot(page, report, out, 'browser-clear.png');
+  await page.keyboard.press('Escape');
+  const restored = await snapshot();
+  if (visible.hud.equals(clear.hud) || visible.watch.equals(clear.watch) || !visible.view.equals(clear.view) ||
+      !visible.hud.equals(restored.hud) || !visible.watch.equals(restored.watch) || !visible.view.equals(restored.view)) {
+    report.errors.push('Shift+H and Escape did not hide and restore the observer controls around the same view');
+  }
+  await page.keyboard.press('Shift+h');
+  await frames(page);
+  await page.mouse.move(1520, 18);
+  await frames(page);
+  await page.mouse.click(1520, 18);
+  await page.mouse.move(600, 550);
+  const clicked = await snapshot();
+  if (!visible.hud.equals(clicked.hud) || !visible.watch.equals(clicked.watch) || !visible.view.equals(clicked.view)) {
+    report.errors.push('Top edge did not restore the observer controls around the same view');
+  }
+}
+
+// Look in two fixed patches on a 1600×900 frame clear of the ship, wake
+// and watch controls. A blank render or a few stars must not pass.
+async function moonLight(page) {
+  const patch = await page.screenshot({ clip: { x: 1200, y: 90, width: 300, height: 480 } });
+  return page.evaluate(async png => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    ctx.drawImage(image, 0, 0);
+    function bright(x, y, width, height, threshold) {
+      const pixels = ctx.getImageData(x, y, width, height).data;
+      let found = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * threshold) found++;
+      }
+      return found;
+    }
+    return { disc: bright(80, 0, 140, 135, 145), glints: bright(0, 355, 300, 125, 65) };
+  }, patch.toString('base64'));
+}
+
 // The amber index below the compass is painted only aboard a friendly
 // ship. Read the captured image so even software WebGL has finished.
 async function bridgeView(page, report, out, name) {
@@ -214,15 +453,25 @@ async function bridgeView(page, report, out, name) {
 
 // Pause over a distinctive stretch of coastline, clear of the pointer card,
 // message strip and ships. The same location should draw the same pixels.
+async function coastPatch(page, report, out, name) {
+  await frames(page);
+  const file = path.join(out, 'coast-' + name + '.png');
+  const png = await page.screenshot({ path: file, clip: { x: 413, y: 355, width: 354, height: 149 } });
+  report.screenshots.push(file);
+  return png;
+}
+
+async function dragChart(page, button, x, y, dx, dy) {
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button });
+  await page.mouse.move(x + dx, y + dy, { steps: 2 });
+}
+
+const panCoast = page => dragChart(page, 'right', 1131, 219, 140, 60);
+
 async function chartDrags(page, report, out) {
   await page.keyboard.press('Space');
-  const coast = async name => {
-    await frames(page);
-    const file = path.join(out, 'coast-' + name + '.png');
-    const png = await page.screenshot({ path: file, clip: { x: 413, y: 355, width: 354, height: 149 } });
-    report.screenshots.push(file);
-    return png;
-  };
+  const coast = name => coastPatch(page, report, out, name);
   // Insert a complete Escape stroke immediately before the real mouseup.
   // Separate Playwright calls can accidentally let a frame run between them.
   const escapeOnRelease = async () => page.evaluate(() => {
@@ -235,25 +484,19 @@ async function chartDrags(page, report, out) {
       }
     }, { once: true, capture: true });
   });
-  const drag = async (button, x, y, dx, dy) => {
-    await page.mouse.move(x, y);
-    await page.mouse.down({ button });
-    await page.mouse.move(x + dx, y + dy, { steps: 2 });
-  };
-  const pan = () => drag('right', 1131, 219, 140, 60);
   const original = await coast('start');
-  await pan();
+  await panCoast(page);
   const preview = await coast('drag');
   await escapeOnRelease();
   await page.mouse.up({ button: 'right' });
   const canceled = await coast('cancel');
-  await pan();
+  await panCoast(page);
   await page.mouse.up({ button: 'right' });
   const moved = await coast('release');
   if (preview.equals(original) || !canceled.equals(original) || !moved.equals(preview)) {
     report.errors.push('Chart drag did not preview, cancel or commit at the expected position');
   }
-  await drag('left', 123, 741, 25, 12);
+  await dragChart(page, 'left', 123, 741, 25, 12);
   const regional = await coast('regional');
   await escapeOnRelease();
   await page.mouse.up();
@@ -261,7 +504,46 @@ async function chartDrags(page, report, out) {
   if (regional.equals(moved) || !returned.equals(moved)) {
     report.errors.push('Regional drag did not move and then restore the chart');
   }
+  // Name the second view, then save the engagement at the first one. Z
+  // must still return to exactly the named coast after a page reload.
+  await page.keyboard.press('Shift+z');
+  await frames(page);
+  await page.keyboard.type('Convoy');
+  await frames(page);
+  await page.keyboard.press('Enter');
+  await frames(page);
+  await page.keyboard.press('[');
+  const beforeSave = await coast('back');
+  if (!beforeSave.equals(original)) report.errors.push('Back did not restore the first chart view');
+  // Both legs cross the same patch. Keep the cursor outside it for all
+  // four comparisons so a pointer change cannot stand in for a new leg.
+  await page.keyboard.press('Shift+b');
+  await frames(page);
+  await dragChart(page, 'left', 386, 392, 427, 57);
+  await page.mouse.up();
+  await page.mouse.move(1015, 203);
+  const single = await coast('ruler');
+  await page.keyboard.down('Shift');
+  await page.mouse.click(390, 487);
+  await page.keyboard.up('Shift');
+  await page.mouse.move(1015, 203);
+  const extended = await coast('ruler-extended');
+  await page.keyboard.press('Backspace');
+  const undone = await coast('ruler-back');
+  await page.keyboard.press('Escape');
+  const cleared = await coast('ruler-clear');
+  if (single.equals(original) || extended.equals(single) || !undone.equals(single) || !cleared.equals(original)) {
+    report.errors.push('Ruler did not extend, remove one point and clear over the original chart');
+  }
   // The bridge check below also proves that Escape did not drop the selection.
+}
+
+async function pauseKey(page, report, out, name) {
+  await frames(page);
+  const file = path.join(out, 'pause-' + name + '.png');
+  const image = await page.screenshot({ path: file, clip: { x: 1468, y: 593, width: 126, height: 22 } });
+  report.screenshots.push(file);
+  return image;
 }
 
 async function playAndSave(page, report, out) {
@@ -290,7 +572,21 @@ async function playAndSave(page, report, out) {
   await page.keyboard.press('Enter');
   await frames(page);
   await shot(page, report, out, 'browser-centered.png');
-  if (process.argv.slice(4).includes('--chart-drags')) await chartDrags(page, report, out);
+  const named = process.argv.slice(4).includes('--chart-drags');
+  if (named) await chartDrags(page, report, out);
+  let timer;
+  if (process.argv.slice(4).includes('--pause-timer')) {
+    if (!named) await page.keyboard.press('Space');
+    const stopped = await pauseKey(page, report, out, 'idle');
+    await page.keyboard.press('Shift+t');
+    await frames(page);
+    await page.keyboard.type('07:35');
+    await frames(page);
+    await shot(page, report, out, 'browser-timer.png');
+    await page.keyboard.press('Enter');
+    timer = await pauseKey(page, report, out, 'countdown');
+    if (timer.equals(stopped)) report.errors.push('The timer did not change the pause key');
+  }
   // Resizing the observer redraws the coastline masks. Wait for real
   // frames on both sides of the transition, including on software WebGL.
   for (let i = 0; i < 2; i++) {
@@ -333,6 +629,27 @@ async function playAndSave(page, report, out) {
   report.save.restored_bridge = await bridgeView(page, report, out, 'browser-restored-bridge.png');
   await page.keyboard.press('F10');
   await frames(page);
+  if (timer) {
+    const loaded = await pauseKey(page, report, out, 'restored');
+    report.save.timer_restored = timer.equals(loaded);
+    if (!report.save.timer_restored) report.errors.push('The paused countdown changed after reload');
+  }
+  if (named) {
+    const beforeRecall = await coastPatch(page, report, out, 'loaded');
+    // Render an independent reference by repeating the original gesture.
+    // Keep both pixel comparisons in this WebGL context. A fresh context
+    // can round a handful of shoreline colours differently.
+    await panCoast(page);
+    await page.mouse.up({ button: 'right' });
+    const reference = await coastPatch(page, report, out, 'reference');
+    await page.keyboard.press('[');
+    const back = await coastPatch(page, report, out, 'returned');
+    await page.keyboard.press('z');
+    const recalled = await coastPatch(page, report, out, 'recalled');
+    report.save.view_recalled = !beforeRecall.equals(reference) && beforeRecall.equals(back) && recalled.equals(reference);
+    if (!report.save.view_recalled) report.errors.push('The named chart view changed after reload');
+    await shot(page, report, out, 'browser-view.png');
+  }
   // Delete it from the list and reload: a deletion has to reach the browser's storage too.
   await page.keyboard.press('Control+Shift+O');
   await frames(page);

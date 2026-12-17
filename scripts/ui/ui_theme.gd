@@ -266,6 +266,37 @@ static func caption(text: String) -> Label:
 	return l
 
 
+## Custom TreeItem ink overrides even the white text on a navy highlight.
+## Keep status colours for unselected cells. Touch only the two rows that
+## changed, including when a list is rebuilt with a previous selection.
+static func status_ink(row: TreeItem, column: int, ink: Color) -> void:
+	var table := row.get_tree()
+	var update := _selection_ink.bind(table)
+	if not table.item_selected.is_connected(update):
+		table.item_selected.connect(update)
+		table.nothing_selected.connect(update)
+	var colors: Dictionary = row.get_meta(&"status_ink", {})
+	colors[column] = ink
+	row.set_meta(&"status_ink", colors)
+	if table.get_selected() == row:
+		_selection_ink(table)
+	else:
+		row.set_custom_color(column, ink)
+
+
+static func _selection_ink(table: Tree) -> void:
+	var previous: Variant = table.get_meta(&"ink_row", null) if table.has_meta(&"ink_row") else null
+	if is_instance_valid(previous):
+		var colors: Dictionary = previous.get_meta(&"status_ink", {})
+		for column: int in colors:
+			previous.set_custom_color(column, colors[column])
+	var current := table.get_selected()
+	table.set_meta(&"ink_row", current)
+	if current != null:
+		for column: int in current.get_meta(&"status_ink", {}):
+			current.clear_custom_color(column)
+
+
 ## The one dialog header: the title in the heavy italic face at the left, a single CLOSE button
 ## at the right, so every dialog names itself and closes the same way, with the same word, in the
 ## same place. `close_keys` goes in the button's tooltip ("Esc", "F7 / Esc"). The children are
@@ -631,6 +662,41 @@ static func _panels(t: Theme, on_navy: bool) -> void:
 	t.set_color("title_color", "Window", JFC_GREY_HI)
 	t.set_font("title_font", "Window", ui_font())
 	t.set_stylebox("panel", "AcceptDialog", _pad(_box(JFC_GREY, Color.TRANSPARENT, 0, 0), 10, 8))
+
+
+## Small bank of saved positions on the command strip or the regional chart.
+static func slot_keys(labels: PackedStringArray, width: int) -> Array[Button]:
+	var face := bevel(Color("132a42"), true, 0.0, Color("5e7689"))
+	face.face_top = Color("081b30")
+	var active := bevel(Color("226387"), true, 0.0, Color("90dafa"))
+	active.face_top = Color("134564")
+	var hover := bevel(Color("327294"), false, 0.0, Color("93d4f7"))
+	hover.face_top = Color("255374")
+	for style in [face, active, hover]:
+		style.content_margin_left = 2
+		style.content_margin_right = 2
+		style.content_margin_top = 1
+		style.content_margin_bottom = 1
+	var result: Array[Button] = []
+	for label in labels:
+		var key := Button.new()
+		key.text = label
+		key.focus_mode = Control.FOCUS_NONE
+		key.toggle_mode = true
+		key.custom_minimum_size.x = width
+		key.add_theme_font_size_override("font_size", 14)
+		key.add_theme_stylebox_override("normal", face)
+		key.add_theme_stylebox_override("pressed", active)
+		key.add_theme_stylebox_override("hover_pressed", active)
+		key.add_theme_stylebox_override("hover", hover)
+		key.add_theme_stylebox_override("disabled", face)
+		key.add_theme_color_override("font_disabled_color", Color("8498ae"))
+		key.add_theme_color_override("font_hover_color", Color.WHITE)
+		key.add_theme_color_override("font_hover_pressed_color", Color("ffed9d"))
+		key.add_theme_color_override("font_color", Color("d3ecff"))
+		key.add_theme_color_override("font_pressed_color", Color("ffdf77"))
+		result.append(key)
+	return result
 
 
 ## Sets every state of a bevelled button on `type` with its padding.

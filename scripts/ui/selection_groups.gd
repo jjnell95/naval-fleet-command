@@ -16,35 +16,12 @@ var _space := 0
 
 func _ready() -> void:
 	add_theme_constant_override("separation", GAP)
-	var face := UITheme.bevel(Color("132a42"), true, 0.0, Color("5e7689"))
-	face.face_top = Color("081b30")
-	var active := UITheme.bevel(Color("226387"), true, 0.0, Color("90dafa"))
-	active.face_top = Color("134564")
-	var hover := UITheme.bevel(Color("327294"), false, 0.0, Color("93d4f7"))
-	hover.face_top = Color("255374")
-	for style in [face, active, hover]:
-		style.content_margin_left = 2
-		style.content_margin_right = 2
-		style.content_margin_top = 1
-		style.content_margin_bottom = 1
+	var labels := PackedStringArray()
 	for number in range(1, SLOTS + 1):
-		var key := Button.new()
-		key.text = str(number)
+		labels.append(str(number))
+	for key in UITheme.slot_keys(labels, KEY_WIDTH):
+		var number := int(key.text)
 		key.name = "Group%d" % number
-		key.focus_mode = Control.FOCUS_NONE
-		key.toggle_mode = true
-		key.custom_minimum_size.x = KEY_WIDTH
-		key.add_theme_font_size_override("font_size", 14)
-		key.add_theme_stylebox_override("normal", face)
-		key.add_theme_stylebox_override("pressed", active)
-		key.add_theme_stylebox_override("hover_pressed", active)
-		key.add_theme_stylebox_override("hover", hover)
-		key.add_theme_stylebox_override("disabled", face)
-		key.add_theme_color_override("font_disabled_color", Color("8498ae"))
-		key.add_theme_color_override("font_hover_color", Color.WHITE)
-		key.add_theme_color_override("font_hover_pressed_color", Color("ffed9d"))
-		key.add_theme_color_override("font_color", Color("d3ecff"))
-		key.add_theme_color_override("font_pressed_color", Color("ffdf77"))
 		key.pressed.connect(func() -> void: recall_requested.emit(number))
 		add_child(key)
 		keys.append(key)

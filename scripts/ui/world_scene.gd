@@ -133,6 +133,8 @@ var _flagged: Dictionary = {}  # aircraft key -> the last deck event reported fo
 var _ground: Dictionary = {}  # installation key -> [chart position, ground height there]
 var _warm := false
 var _sun_key := Vector2(INF, INF)
+var _moon_key := Vector3.INF
+var _star_key := Vector3.INF
 var _sun_up := 0.0
 var _bow_mesh: PlaneMesh
 var _bow_material: ShaderMaterial
@@ -352,12 +354,16 @@ func sunlight_needs_update() -> bool:
 
 ## Sky, sun, moon, ambient and haze for a solar elevation. Three palettes, night, twilight and
 ## day, are blended by elevation; cloud cover softens direct light without losing the hull's silhouette. Only
-## touches the renderer when the sun has moved enough to matter.
-func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
+## touches the renderer when the sky has moved enough to matter.
+func set_time_of_day(sun_dir: Vector3, elevation_deg: float, moon_dir := Vector3.DOWN, equator := Basis.IDENTITY) -> void:
 	var key := Vector2(snappedf(elevation_deg, 0.05), snappedf(atan2(sun_dir.x, sun_dir.z), 0.002))
-	if key == _sun_key:
+	var moon_key := moon_dir.snapped(Vector3.ONE * 0.0005)
+	var star_key := Vector3(equator.x.x, equator.x.y, equator.y.z).snapped(Vector3.ONE * 0.0005)
+	if key == _sun_key and moon_key == _moon_key and star_key == _star_key:
 		return
 	_sun_key = key
+	_moon_key = moon_key
+	_star_key = star_key
 	var twilight := smoothstep(-14.0, -3.0, elevation_deg)
 	var day := smoothstep(-3.0, 10.0, elevation_deg)
 	var pal: Array[Color] = []
@@ -410,9 +416,24 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	if sun_dir.length_squared() > 1e-6:
 		var up := Vector3.UP if absf(sun_dir.y) < 0.999 else Vector3.FORWARD
 		_sun.look_at_from_position(sun_dir * 1000.0, Vector3.ZERO, up)
-	_moon.light_energy = 0.18 * (1.0 - twilight)
-	var moon_dir := Vector3(-sun_dir.x, 0.65, -sun_dir.z).normalized()
-	_moon.look_at_from_position(moon_dir * 1000.0, Vector3.ZERO, Vector3.UP if absf(moon_dir.y) < 0.999 else Vector3.FORWARD)
+	# All three views of the moon share one direction. Let the cloud layers
+	# occlude the disc locally and soften the light on the hull and waves.
+	var fraction := LunarSky.fraction(sun_dir, moon_dir)
+	var visible := smoothstep(-0.004, 0.055, moon_dir.y) * (1.0 - smoothstep(-6.0, 8.0, elevation_deg))
+	visible *= smoothstep(0.002, 0.025, fraction)
+	var tint := Color("ffcf9f").lerp(Color("d6e6ff"), smoothstep(0.0, 0.22, moon_dir.y))
+	var moonlight := visible * fraction * fraction * (1.0 - 0.97 * overcast) * (1.0 - murk * 0.85)
+	_sky_material.set_shader_parameter("star_frame", equator)
+	_sky_material.set_shader_parameter("moon_visible", visible)
+	_ocean_material.set_shader_parameter("moon_strength", moonlight)
+	for material: ShaderMaterial in [_sky_material, _ocean_material]:
+		material.set_shader_parameter("moon_dir", moon_dir)
+		material.set_shader_parameter("moon_color", tint)
+	_moon.light_color = tint
+	_moon.light_energy = 0.15 * moonlight
+	if moonlight > 0.0:
+		var lunar_up := Vector3.UP if absf(moon_dir.y) < 0.999 else Vector3.FORWARD
+		_moon.look_at_from_position(moon_dir * 1000.0, Vector3.ZERO, lunar_up)
 	_env.ambient_light_color = Color(0.10, 0.11, 0.20).lerp(Color(0.44, 0.40, 0.60), twilight).lerp(Color(0.57, 0.64, 0.72), day)
 	_env.ambient_light_energy = 0.28 + 0.14 * twilight + 0.16 * day
 	_env.fog_light_color = pal[4]
@@ -425,8 +446,11 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float) -> void:
 	RenderingServer.global_shader_parameter_set("world_sea_color", Color("233554").lerp(Color("384e68"), twilight).lerp(Color("4c677a"), day))
 	RenderingServer.global_shader_parameter_set("world_horizon_color", horizon)
 	RenderingServer.global_shader_parameter_set("world_ambient", 0.40 + 0.23 * twilight + 0.22 * day + overcast * 0.10)
-	# Which quarter of the sky is the bright one: the sun's by day, fading to nothing at night.
-	RenderingServer.global_shader_parameter_set("world_sun_dir", Vector4(sun_dir.x, sun_dir.y, sun_dir.z, twilight * direct_light))
+	# Shift the weak reflected sky light on the hull to the brighter body.
+	var lunar_fill := 0.24 * moonlight * (1.0 - twilight)
+	var source := sun_dir * (twilight * direct_light) + moon_dir * lunar_fill
+	var toward := source.normalized() if source.length_squared() > 0.0000001 else sun_dir
+	RenderingServer.global_shader_parameter_set("world_sun_dir", Vector4(toward.x, toward.y, toward.z, source.length()))
 	RenderingServer.global_shader_parameter_set("world_daylight", daylight)
 	_lamps_lit = daylight < LAMPS_BELOW_DAYLIGHT
 	land.set_daylight(daylight)

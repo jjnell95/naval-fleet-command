@@ -195,6 +195,43 @@ func test_hull_numbers_follow_only_named_own_ships_and_clear_on_pool_reuse() -> 
 	root.free()
 
 
+func test_northern_escort_numbers_require_an_own_callsign_and_the_right_pennant_format() -> void:
+	var marks := preload("res://scripts/ui/world_hull_marks.gd")
+	const NORWAY := "rnon_ffg_fridtjof_nansen"
+	const FRIGATE := "rfn_ffg_admiral_gorshkov"
+	const CORVETTE := "rfn_fsg_steregushchiy"
+	for label: String in ["HNoMS Roald Amundsen (F 311)", "HNoMS Roald Amundsen (F311)", "Custom (F-311)"]:
+		assert_eq(marks.number_from(label, NORWAY), "F311")
+		assert_eq(marks.number_from(label, FRIGATE), "")
+		assert_eq(marks.number_from(label, "usn_ddg_burke_iii"), "")
+	for label: String in ["F311", "Custom (311)", "Custom (F -311)", "Custom (F 11)", "Custom (F 1000)", "Custom (F 2+3)", "Custom (DDG 125)"]:
+		assert_eq(marks.number_from(label, NORWAY), "", label)
+	assert_eq(marks.number_from("Admiral Gorshkov", FRIGATE), "")
+	assert_eq(marks.number_from("Stoikiy (545)", CORVETTE), "545")
+	assert_eq(marks.number_from("Test (545)", "usn_ddg_burke_iii"), "")
+	var art := WorldScene.LightPoints
+	for id: String in [NORWAY, FRIGATE, CORVETTE]:
+		assert_eq(art.POSTS[id].size(), 3, id)
+		assert_true(art.HELIPADS[id].x < -3.0, "the spot rests on the stern")
+		assert_eq(art.DECK_LAMPS[id].size(), 14, id)
+		assert_true(art.ENSIGNS[id].y > art.BOW_MARKS[id][0].y)
+		var root := Node3D.new()
+		var own := Unit.new()
+		own.callsign = "HNoMS Fridtjof Nansen (F 310)" if id == NORWAY else "Ship (417)"
+		marks.paint(root, id, {"kind": "visual", "unit": own})
+		assert_eq(root.get_child_count(), 0)
+		marks.paint(root, id, {"kind": "own", "unit": own})
+		assert_eq(root.get_child_count(), 2)
+		for panel: Label3D in root.get_children():
+			assert_eq(panel.text, "F310" if id == NORWAY else "417")
+			assert_true(panel.position.z * panel.basis.z.z > 0.0, "both numbers face outwards")
+		marks.ensign(root, id, true, Vector3.LEFT, 11.)
+		marks.paint(root, id, {"kind": "visual", "unit": own})
+		for node: Node3D in root.get_children():
+			assert_true(not node.visible, "returning a ship to the pool clears its paint and ensign")
+		root.free()
+
+
 func test_observer_ensign_only_on_the_focused_own_hull() -> void:
 	var marks := preload("res://scripts/ui/world_hull_marks.gd")
 	var authored := preload("res://tools/art/bake_light_points.gd").surface_data()
@@ -230,6 +267,9 @@ func test_flag_uses_the_country_of_the_host_ship() -> void:
 			"fra_lhd_mistral": marks.Flag.FRANCE,
 			"fra_cvn_charles_de_gaulle": marks.Flag.FRANCE,
 			"rn_cvf_queen_elizabeth": marks.Flag.UNITED_KINGDOM,
+			"rnon_ffg_fridtjof_nansen": marks.Flag.NORWAY,
+			"rfn_ffg_admiral_gorshkov": marks.Flag.RUSSIA,
+			"rfn_fsg_steregushchiy": marks.Flag.RUSSIA,
 		}.get(id, marks.Flag.UNITED_STATES)
 		assert_eq(cloth.material_override.get_shader_parameter("country"), expected, id)
 		root.free()

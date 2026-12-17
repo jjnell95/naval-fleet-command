@@ -2797,7 +2797,7 @@ class Chart extends ScenarioChart:
 			if members.has(i) and not groups.has(i) and i != editor.selected_index and i != _hover:
 				continue
 			if groups.has(i) and i != _hover and i != editor.selected_index:
-				FleetOverview.draw_badge(self, draw_at, groups[i].size(), col, _font, false)
+				FleetOverview.draw_badge(self, draw_at, groups[i].size(), col, _font)
 				label_blockers.add(FleetOverview.badge_rect(draw_at).grow(2.0))
 				if not protected.has(u.get("callsign", "")):
 					continue

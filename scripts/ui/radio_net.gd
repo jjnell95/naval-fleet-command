@@ -53,9 +53,10 @@ func flash(msg: String, severity := "info", speaker: RefCounted = null, reported
 		history.resize(MAX_HISTORY)
 	if map != null:
 		map.post_message(line, severity, speaker)
+	var seen := false
 	if boards != null:
-		boards.add_message(line, severity, reported_position if reported_position.is_finite() else _reported_position(speaker))
-	if display != null and severity in ["alert", "warn"] and (boards == null or not boards.showing_comms()):
+		seen = boards.add_message(line, severity, reported_position if reported_position.is_finite() else _reported_position(speaker))
+	if display != null and severity in ["alert", "warn"] and not seen:
 		display.unread_alerts += 1
 	logged.emit(line, severity)
 

@@ -13,6 +13,7 @@ extends RefCounted
 ##   --preset=classic            play under the Classic gameplay options (8× actual ceiling, manual
 ##                               missile defence, attack on orders); any driven run is Normal
 ##                               otherwise, and never reads or saves the player's own options
+##   --start-paused             take command paused, including before a scripted advance
 ##   --fastforward=S             advance S seconds of simulation immediately
 ##   --stop-at-result            end a fast-forward at the exact mission result tick
 ##   --autoplay=S                crude stand-in player: engage, advance, repeat, for S seconds
@@ -59,7 +60,7 @@ extends RefCounted
 ##   --world-focus=track         drop the selection and hook the first plotted contact, for screenshots
 ##   --world-azimuth=DEG         turn the tether this far round its subject from the default
 ##   --tab=N                     open the orders board on tab N (0 navigation … 4 defence), for screenshots
-##   --world-hours=H             move the world view's sun H hours on, to look at dusk or night
+##   --world-hours=H             move the 3D sky H hours on to inspect dusk, night or moonrise
 ##   --world-look=DEG            turn the tether so the camera looks along this true bearing
 ##   --world-pitch=DEG / --world-zoom=F   the tether's height angle and range multiple
 ##   --run[=N]                   resume the clock at speed index N after the other flags, for screenshots

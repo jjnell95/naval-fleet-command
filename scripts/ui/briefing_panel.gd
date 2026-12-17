@@ -12,6 +12,7 @@ signal plan_pressed()
 signal restart_pressed()
 signal menu_pressed()
 signal guide_toggled(on: bool)
+signal report_located(position: Vector2)
 
 var mission_manager: MissionManager
 var unit_manager: UnitManager
@@ -111,6 +112,7 @@ func _ready() -> void:
 	reading.add_child(card)
 	_body = RichTextLabel.new()
 	_body.bbcode_enabled = true
+	_body.meta_clicked.connect(_locate_order)
 	_body.fit_content = false
 	_body.scroll_active = true
 	_body.focus_mode = Control.FOCUS_ALL
@@ -266,14 +268,16 @@ func refresh(reset_scroll := false) -> void:
 	_title.text = _scenario_name.replace(" — ", " / ").to_upper()
 	var details := PackedStringArray()
 	var date := str(_scenario.get("start_time_utc", ""))
-	if date.length() >= 16:
+	if not _pre_mission:
+		details.append(SimClock.datetime_string())
+	elif date.length() >= 16:
 		details.append(date.substr(0, 10) + "  " + date.substr(11, 5) + " Z")
 	if _scenario.has("role"):
 		details.append(str(_scenario["role"]))
 	if _scenario.has("difficulty"):
 		details.append(str(_scenario["difficulty"]))
 	var duration := int(_scenario.get("duration_minutes", 0))
-	if duration > 0:
+	if _pre_mission and duration > 0:
 		details.append("About %d min play" % duration)
 	# The preset rides on the meta line too: the posture rail that spells it out is hidden on a
 	# compact screen, and the rules of play belong in the orders at every size.
@@ -283,6 +287,8 @@ func refresh(reset_scroll := false) -> void:
 	_meta.tooltip_text = "\n".join(options_lines)
 	_meta.visible = not details.is_empty()
 	_intent.text = _scenario.get("commander_intent", mission_manager.briefing if mission_manager.briefing != "" else "Establish the tactical picture and accomplish the objectives below.")
+	if not _pre_mission and not mission_manager.briefing.is_empty() and mission_manager.briefing != str(_scenario.get("objectives", {}).get("text", "")):
+		_intent.text = mission_manager.briefing
 	_posture.text = "Take Command starts the clock at real time. Choose Start Paused to plot your first orders before time advances." if _pre_mission else "Review your objectives, then resume the operation or return to the chart paused."
 	if options_label != "":
 		_posture.text += "\n\nGAMEPLAY: %s\n%s" % [options_label, "\n".join(options_lines)]
@@ -309,6 +315,55 @@ func refresh(reset_scroll := false) -> void:
 
 
 func _append_orders(out: PackedStringArray) -> void:
+	# Once underway, put the latest change and what still needs doing
+	# ahead of the original plan. Older orders stay available below.
+	var updates := mission_manager.tasking_updates
+	if _pre_mission:
+		_append_plan(out)
+	if not updates.is_empty():
+		out.append(_section("LATEST ORDERS"))
+		out.append(_order_line(updates.size() - 1))
+	_append_conditions(out)
+	if updates.size() > 1:
+		out.append("\n" + _section("EARLIER ORDERS"))
+		for i in range(updates.size() - 2, -1, -1):
+			out.append(_order_line(i))
+	if not _pre_mission:
+		out.append("")
+		_append_plan(out)
+	if _scenario.has("learning"):
+		out.append("\n" + _section("COMMAND CHALLENGE"))
+		out.append(_safe(str(_scenario["learning"])))
+
+
+func _locate_order(meta: Variant) -> void:
+	if not visible or _pre_mission or _active_section != "orders" or mission_manager == null:
+		return
+	var index := str(meta).trim_prefix("order-")
+	if not index.is_valid_int():
+		return
+	var i := int(index)
+	if i < 0 or i >= mission_manager.tasking_updates.size():
+		return
+	var point: Variant = mission_manager.tasking_updates[i].get("position")
+	if point is Vector2 and point.is_finite():
+		report_located.emit(point)
+
+
+func _order_line(index: int) -> String:
+	var update: Dictionary = mission_manager.tasking_updates[index]
+	var seconds := float(update["time_s"])
+	var stamp := Geo.format_duration(seconds)
+	if SimClock.start_unix_time > 0:
+		stamp = Time.get_datetime_string_from_unix_time(SimClock.start_unix_time + int(seconds), true) + "Z"
+	var link := ""
+	var point: Variant = update.get("position")
+	if not _pre_mission and point is Vector2 and point.is_finite():
+		link = "[color=#75d9ed][url=order-%d][b]LOCATE[/b][/url][/color]   " % index
+	return "%s[color=#ffcc72][b]%s[/b][/color]   %s\n" % [link, stamp, _safe(str(update["text"]))]
+
+
+func _append_plan(out: PackedStringArray) -> void:
 	if _scenario.get("campaign_start") is Dictionary:
 		out.append(_section("CAMPAIGN ROSTER"))
 		out.append(_safe(CampaignForce.summary(CampaignForce.clean(_scenario.campaign_start.get("changes")))) + "\n")
@@ -327,12 +382,9 @@ func _append_orders(out: PackedStringArray) -> void:
 	else:
 		out.append(_section("OPENING ORDERS"))
 		out.append("01   Select your command ship and review the force.\n02   Set your course, speed and emissions before committing.\n03   Classify contacts and protect the units named below.\n")
-	# Orders received since the operation began, newest first: what changed and when.
-	if not mission_manager.tasking_updates.is_empty():
-		out.append(_section("TASKING UPDATES"))
-		for i in range(mission_manager.tasking_updates.size() - 1, -1, -1):
-			var update: Dictionary = mission_manager.tasking_updates[i]
-			out.append("[color=%s][b]%s[/b][/color]   %s\n" % ["#ffcc72", Geo.format_duration(float(update["time_s"])), _safe(str(update["text"]))])
+
+
+func _append_conditions(out: PackedStringArray) -> void:
 	out.append(_section("SUCCESS CONDITIONS  /  " + ("COMPLETE EITHER" if mission_manager.victory_mode == "any" else "COMPLETE ALL")))
 	if mission_manager.victory_objectives.is_empty():
 		out.append("Free command. This operation has no fixed victory conditions.")
@@ -342,9 +394,6 @@ func _append_orders(out: PackedStringArray) -> void:
 		out.append("\n" + _section("PROTECT AGAINST"))
 		for o in mission_manager.loss_objectives:
 			out.append(_line(o, true))
-	if _scenario.has("learning"):
-		out.append("\n" + _section("COMMAND CHALLENGE"))
-		out.append(_safe(str(_scenario["learning"])))
 
 
 func _append_situation(out: PackedStringArray) -> void:
@@ -398,7 +447,7 @@ func _append_controls(out: PackedStringArray) -> void:
 		out.append("[b]Ctrl-click[/b] zooms in and [b]Ctrl-right-click[/b] zooms out. [b]Tab[/b] selects the next friendly platform.\n")
 	else:
 		out.append("[b]Ctrl-click[/b] lists nearby symbols. [b]Tab[/b] switches between NTDS and graphic symbols. [b]B[/b] draws a range circle.\n")
-	out.append("[b]Ctrl-drag[/b] frames a rectangle. [b]Shift+B[/b] measures distance and bearing. Drag or click two points. [b]Esc[/b] clears the ruler. [b]Shift+G[/b] expands the chart or restores the panes.")
+	out.append("[b]Ctrl-drag[/b] frames a rectangle. [b]Shift+B[/b] measures distance and bearing. Drag or click two points. [b]Shift-click[/b] adds a leg. [b]Backspace[/b] removes a point. [b]Esc[/b] clears the ruler. [b]Shift+G[/b] expands the chart or restores the panes.")
 	out.append("[b]Wheel / pinch[/b] zooms. Right-drag, middle-drag or the arrow keys pan. The regional map at the bottom left pans and zooms the chart too.\n[b]Home[/b] fits the force. [b]F[/b] follows the hooked platform or contact. [b]C[/b] centres the shooter-target problem.\n[b]N / Shift-N[/b] cycles priority contacts; [b].[/b] hooks the next own platform. [b]Shift-V / K / I[/b] velocity leaders, track numbers, tags.\n")
 	out.append(_section("3D VIEW"))
 	if not classic:
@@ -420,7 +469,7 @@ func _line(o: MissionObjective, loss := false) -> String:
 		mark = "[color=%s]PENDING[/color]" % "#a4bdce"
 	if loss:
 		mark = "[color=%s]TRIGGERED[/color]" % "#ff8f7a" if o.complete else "[color=%s]AVOID[/color]" % "#a4bdce"
-	var detail := o.progress(unit_manager, SimClock.sim_time) if unit_manager != null else ""
+	var detail := MissionReports.progress(o, unit_manager, mission_manager.player_faction, SimClock.sim_time) if unit_manager != null and mission_manager != null else ""
 	# A bonus task is credited when done and never needed for the win; say so beside it.
 	var bonus := "   [color=%s]BONUS[/color]" % "#75d9ed" if o.optional and not loss else ""
 	return "[font_size=12][b]%s[/b][/font_size]   %s%s\n[color=%s][font_size=12]%s[/font_size][/color]" % [mark, _safe(o.text), bonus, "#a4bdce", _safe(detail)]

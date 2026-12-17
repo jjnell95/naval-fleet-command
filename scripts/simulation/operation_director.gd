@@ -24,7 +24,7 @@ extends Node
 ## sensor, weapon and damage streams, and every seeded outcome already pinned, are untouched.
 
 ## A message for the player's side, already composed (coordinates filled in).
-signal message(text: String)
+signal message(text: String, reported_position: Vector2)
 ## Units entered the battle; the simulation gives any new side its commander.
 signal reinforced()
 ## One of a side's own units was given a new standing route or posture by the scenario.
@@ -226,14 +226,16 @@ func _fire(e: Dictionary, now: float) -> void:
 		_retask(item, side)
 	for item: Dictionary in e.get("ready", []):
 		_bring_forward(item, side)
-	var text := _compose(str(e.get("message", "")), reports)
+	var dispatch := _compose(str(e.get("message", "")), reports)
+	var text := str(dispatch.get("text", ""))
+	var point: Vector2 = dispatch.get("position", Vector2.INF)
 	# Only a message for the player's side is heard, and only that is kept with the briefing's
 	# tasking updates: the other side's orders are never read out, on the radio or in F1.
 	var heard := text != "" and str(e.get("audience", side)) == player_faction
 	if e.has("objectives") and mission_manager != null:
-		mission_manager.apply_update(e["objectives"], now, text if heard else "")
+		point = mission_manager.apply_update(e["objectives"], now, text if heard else "", true, point)
 	if heard:
-		message.emit(text)
+		message.emit(text, point)
 
 
 ## A contact report on a named unit: its position now, moved by a draw within the report's error,
@@ -252,20 +254,28 @@ func _report(item: Dictionary, side: String, now: float) -> Variant:
 	return at
 
 
-## "{pos}" (or "{pos0}", "{pos1}" ...) is the reported position of the event's first (or nth)
-## contact report, as the chart's latitude and longitude read it. A message whose report could not
-## be made is not sent at all rather than sent with a hole in it.
-func _compose(text: String, reports: Array) -> String:
-	if text == "" or not text.contains("{pos"):
-		return text
-	text = text.replace("{pos}", "{pos0}")
+## Resolve the chart positions quoted in the dispatch. Locate always uses
+## the first one in reading order, even if it is {pos1}. Never expose an
+## unquoted report. Suppress the message if a quoted report is missing.
+func _compose(text: String, reports: Array) -> Dictionary:
+	if not text.contains("{pos"):
+		return {"text": text}
+	var template := text.replace("{pos}", "{pos0}")
+	text = template
+	var point := Vector2.INF
+	var first := template.length()
 	for i in reports.size():
 		var key := "{pos%d}" % i
-		if text.contains(key):
-			if reports[i] == null:
-				return ""
-			text = text.replace(key, chart_position(reports[i]))
-	return "" if text.contains("{pos") else text
+		var start := template.find(key)
+		if start < 0:
+			continue
+		if reports[i] == null:
+			return {}
+		if start < first:
+			point = reports[i]
+			first = start
+		text = text.replace(key, chart_position(reports[i]))
+	return {} if text.contains("{pos") else {"text": text, "position": point}
 
 
 ## A world position as the chart labels it: "68°41.2′N 07°12.9′E".

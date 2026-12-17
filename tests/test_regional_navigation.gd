@@ -96,6 +96,29 @@ func test_escape_right_click_and_focus_loss_cancel_only_the_regional_gesture() -
 	_close(main)
 
 
+func test_saving_during_a_regional_drag_keeps_the_accepted_position_and_follow_switch() -> void:
+	var main := _watch()
+	var chart := main.map
+	chart.select_units([chart._own_units()[0]])
+	chart.set_follow_selection(true)
+	var pane := main.regional
+	var before := chart.chart_view()
+	var at := pane.view_rect().get_center()
+	var end := at + Vector2(17, 11)
+	_button(main, at, true)
+	_drag(main, end, end - at)
+	var preview := chart.chart_view()
+	assert_true(preview != before)
+	assert_eq(main.save_engagement("panning", "manual", "Regional"), "")
+	assert_true(pane.drag_pending() and chart.chart_view() == preview)
+	_button(main, end, false)
+	assert_eq(main._capture_presentation().view, preview)
+	assert_eq(main.load_engagement(SaveGame.slot_path("panning")), "")
+	assert_eq(chart.chart_view(), before, "a save must not commit a drag")
+	assert_true(chart.follow_selection, "return to the same follow mode")
+	_close(main)
+
+
 func test_pan_from_open_water_lands_in_the_clear_area_and_ignores_the_wheel_until_release() -> void:
 	var main := _watch()
 	var chart := main.map
