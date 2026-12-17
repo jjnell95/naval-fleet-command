@@ -148,7 +148,8 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_c
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
-godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon, night hull contrast, lunar disc and reflected light
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --moon --output-dir=res://work/moon   # just the night sky frames
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # check the observer posts on four ships and both airfields
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --polar --output-dir=res://work/polar   # compare snowfall, drift ice and open water at one instant
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --splashes --output-dir=res://work/water   # check the spray, foam and return to clear water
@@ -184,6 +185,7 @@ NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot 
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags --pause-timer  # cancel both chart drags and restore a saved coast and timer
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-moon --moon  # check the lunar disc and reflected path in WebGL
 ```
 
 Append `--timings` to the `--fleet-scale-only` command to measure pointer movement, regional map updates and 200 individual simulation ticks. The regional samples time 64 CPU updates after reloading the paused fleet, first with one ship selected and then with the full friendly roster. They include preparing the dots and layers. Rendering and presentation to the screen are separate. The JSON report also gives the median, 95th percentile and slowest simulation tick in milliseconds, separately from save and load time. Compare the same seed, build type and machine.

@@ -236,7 +236,11 @@ void fragment() {
 	// the deck, and a little cool bounce reaches the side away from the moon.
 	float fill = 1.0 - smoothstep(0.38, 0.98, world_daylight);
 	float sky_fill = clamp(0.74 + 0.39 * nw.y, 0.3, 1.0);
-	lit += base * vec3(0.14, 0.18, 0.245) * fill * sky_fill * (1.0 - 0.7 * metal);
+	// Keep the waterline legible against the wake before moonrise too.
+	// This is diffuse sky fill only on a hull above the surface.
+	float night = underwater ? 0.0 : at_sea * (1.0 - smoothstep(0.08, 0.44, world_daylight));
+	vec3 bounce = mix(vec3(0.14, 0.18, 0.245), vec3(0.265, 0.318, 0.405), night);
+	lit += base * bounce * fill * sky_fill * (1.0 - 0.7 * metal);
 	// The sky mirrored at a grazing angle, by what a reflection off this face would see.
 	vec3 r = normalize((INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz);
 	vec3 seen = mix(world_sea_color.rgb * 0.6, world_horizon_color.rgb, smoothstep(-0.12, 0.04, r.y));

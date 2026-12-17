@@ -45,6 +45,10 @@ Watch the water at the bow. Foam traces the hull below an overhanging deck. A ca
 
 ![USS Jack H. Lucas in the North Cape observer with her own bow number, bridge and wake](docs/2026-12-14-ship-view.png)
 
+**Night watch.** The Moon follows the date, time and position of the 3D view. Look across the water toward a low full Moon to see the reflection move with the waves. A crescent casts less light. Heavy cloud dims the reflection. The stars turn with the sky, using an illustrative pattern. The lunar position is approximate.
+
+![USS Paul Ignatius at night in the Persian Gulf, with the 3D sky advanced for this demonstration](docs/2026-12-17-moonrise.png)
+
 Watch one of your [Nimitz or Ford carriers](docs/2026-12-14-flight-deck.png) or Wasp in **Tether**. The observer shows a selection of the air wing. A departure leaves an empty spot until the aircraft returns. Open **Air Operations** with **F3** for the full roster and readiness times.
 
 In **Pacific Lifeline** select Andersen Air Force Base. With **Tether** active, click **At base** for a view from the [tower](docs/2026-12-14-tower.png). Use **Apron** for a closer look at parked aircraft or **Runway** to watch departures. **Orbit** returns to the previous view. Each field shows a sample of its own roster. The layout and last few seconds on the ground are illustrations. Chart positions, delivery times and quantities come from the simulation.

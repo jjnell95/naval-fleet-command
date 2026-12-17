@@ -8,6 +8,7 @@
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
 // Append --chart-drags for same-frame Escape and named view recall across a browser restart.
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
+// Use --moon alone for the 3D night rendering check with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
 // and opens /play/index.html; needs Playwright and a Chromium.
@@ -19,6 +20,7 @@ const path = require('node:path');
 (async () => {
 const builder = process.argv.slice(4).includes('--fleet-builder');
 const returning = process.argv.slice(4).includes('--return-visit');
+const moon = process.argv.slice(4).includes('--moon');
 const served = [];
 const root = path.resolve(process.argv[2] || 'docs');
 const out = path.resolve(process.argv[3] || 'work/browser-check');
@@ -34,6 +36,16 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
+  if (moon && file === path.join(root, 'play', 'index.html')) {
+    // Use the development harness over the unmodified release packs. Only the
+    // test server supplies the arguments. The simulated mission stays at t=0.
+    const args = ['--web-art', '--scenario=res://data/scenarios/gulf_01_hormuz.json',
+      '--seed=2', '--pick=USS Paul Ignatius', '--no-ai', '--fastforward=0',
+      '--world-view=full', '--world-hours=63', '--world-look=106', '--world-pitch=3.1',
+      '--world-zoom=0.95', '--world-quality=full'];
+    res.end(fs.readFileSync(file, 'utf8').replace('"--web-art"]', JSON.stringify(args).slice(1)));
+    return;
+  }
   fs.createReadStream(file).pipe(res);
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -71,6 +83,7 @@ page.on('console', m => {
   if (m.type() === 'error') report.console_errors.push(m.text());
   else if (m.type() === 'warning') {
     report.console_warnings += 1;
+    if (report.console_warnings <= 5) (report.warning_samples ??= []).push(m.text().slice(0, 400));
     if (/WebGL: INVALID_OPERATION/.test(m.text())) report.errors.push(m.text());
   }
 });
@@ -100,7 +113,7 @@ try {
 }
 report.load_seconds = (Date.now() - t0) / 1000;
 await page.waitForTimeout(8000);
-const desk = path.join(out, 'browser-desk.png');
+const desk = path.join(out, moon ? 'browser-sky.png' : 'browser-desk.png');
 await page.screenshot({ path: desk });
 report.screenshots.push(desk);
 if (report.started) {
@@ -120,6 +133,13 @@ if (report.started) {
       if (report.initial_packs.length !== report.packs.length || served.length) {
         report.errors.push('Expected one network request per pack across both visits');
       }
+    } else if (moon) {
+      await frames(page);
+      await shot(page, report, out, 'browser-moon.png');
+      report.moon = await moonLight(page);
+      if (report.moon.disc < 30 || report.moon.glints < 100) {
+        report.errors.push('Expected a moon and its reflected path on the water');
+      }
     } else if (builder) await buildFleet(page, report, out);
     else await playAndSave(page, report, out);
   } catch (error) {
@@ -134,7 +154,7 @@ server.close();
 const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
-const verified = returning ? report.repeated_packs?.length === 0 : (builder ? report.fleet_reloaded : saved);
+const verified = returning ? report.repeated_packs?.length === 0 : (moon ? !!report.moon : (builder ? report.fleet_reloaded : saved));
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
@@ -188,6 +208,31 @@ async function shot(page, report, out, name) {
 async function waitForEngine(page) {
   await page.waitForFunction(() => document.getElementById('status') === null, null, { timeout: 180000 });
   await page.waitForTimeout(8000);
+}
+
+// Look in two fixed patches on a 1600×900 frame clear of the ship, wake
+// and watch controls. A blank render or a few stars must not pass.
+async function moonLight(page) {
+  const patch = await page.screenshot({ clip: { x: 1200, y: 90, width: 300, height: 480 } });
+  return page.evaluate(async png => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + png;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width;
+    canvas.height = image.height;
+    const ctx = canvas.getContext('2d', {willReadFrequently: true});
+    ctx.drawImage(image, 0, 0);
+    function bright(x, y, width, height, threshold) {
+      const pixels = ctx.getImageData(x, y, width, height).data;
+      let found = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (pixels[i] + pixels[i + 1] + pixels[i + 2] > 3 * threshold) found++;
+      }
+      return found;
+    }
+    return { disc: bright(80, 0, 140, 135, 145), glints: bright(0, 355, 300, 125, 65) };
+  }, patch.toString('base64'));
 }
 
 // The amber index below the compass is painted only aboard a friendly

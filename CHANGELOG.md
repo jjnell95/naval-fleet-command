@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Moonlight at sea, December 2026
+
+- The 3D observer shows the Moon at its approximate position and phase for the mission date and location. Its reflection follows the waves and fades under heavy cloud. The stars turn with the sky.
+- Ship sides stay visible against the wake before moonrise. The lighting changes affect the observer only.
+
 ## Selecting part of a fleet, December 2026
 
 - A partially selected group has amber brackets and a bar showing how many ships are selected. Hover for the count, the group leader and the name of a single selected member.

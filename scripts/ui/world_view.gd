@@ -707,7 +707,9 @@ func _update_sun(unix: float, chart: Dictionary) -> void:
 	_sun_anchor = anchor
 	var latlon := WorldPresentation.latlon_of(_origin_nm, chart)
 	var sun := WorldPresentation.sun_angles(unix, latlon.x, latlon.y)
-	_scene.set_time_of_day(WorldPresentation.sun_direction_from_angles(sun), sun.x)
+	var frame := LunarSky.equator(unix, latlon.x, latlon.y)
+	_scene.set_time_of_day(WorldPresentation.sun_direction_from_angles(sun), sun.x,
+		LunarSky.direction(unix, frame), frame)
 
 
 ## The subject for this frame: what is hooked (WorldPresentation.choose_focus), except that a
