@@ -35,6 +35,12 @@ var paused := true
 var frame_budget_usec := FRAME_BUDGET_USEC
 var _accum := 0.0
 var _last_wall_usec := 0
+## Presentation only, never read by a tick: the engine frame (Engine.get_process_frames()) in which
+## the clock last emitted ticks, and how many it emitted then. A heavy display refresh that follows
+## the plot can wait for the frame after a tick (`ticked_this_frame()`), so a tick's cost and the
+## redraw it causes do not land on the same frame.
+var last_tick_frame := -1
+var last_frame_ticks := 0
 ## Simulation seconds actually stepped per wall second, smoothed. It is the asked rate until a frame
 ## has to drop backlog it had no time for. Presentation only: no tick reads it.
 var _achieved := 1.0
@@ -73,6 +79,9 @@ func _advance_frame(delta: float) -> void:
 		sim_time += TICK_DT
 		n += 1
 		tick.emit(TICK_DT)
+	if n > 0:
+		last_tick_frame = Engine.get_process_frames()
+		last_frame_ticks = n
 	var dropped := 0.0
 	if n >= MAX_TICKS_PER_FRAME or over_budget:
 		dropped = _accum
@@ -88,6 +97,12 @@ func _note_rate(wall_s: float, sim_s: float) -> void:
 		return
 	var sample := maxf(sim_s, 0.0) / wall_s
 	_achieved += (sample - _achieved) * (1.0 - exp(-wall_s / RATE_SMOOTHING_S))
+
+
+## True during the engine frame in which the clock stepped the simulation. The clock is an autoload,
+## so it processes before the screen: a display's _process sees this frame's ticks already run.
+func ticked_this_frame() -> bool:
+	return last_tick_frame == Engine.get_process_frames()
 
 
 ## The time rate the simulation is actually running at, smoothed over the last second or two.
