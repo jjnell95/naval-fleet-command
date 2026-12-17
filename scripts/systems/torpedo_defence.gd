@@ -144,7 +144,9 @@ static func _soft_kill(u: Unit, w: Weapon, weapon_manager: WeaponManager) -> int
 	var towed := u.spec.towed_torpedo_decoy and u.speed_kn >= TOWED_MIN_SPEED_KN
 	if not towed and u.torpedo_decoys <= 0 and not active:
 		return 0
-	if not w.acoustic_decoy_tried.has(u.id):
+	# An expendable-only ship has answered. A ship with a tow still has a chance to stream
+	# it when she gains speed, even if she has already fired an expendable.
+	if (towed or not u.spec.towed_torpedo_decoy) and not w.acoustic_decoy_tried.has(u.id):
 		w.acoustic_decoy_tried[u.id] = true
 		if towed and weapon_manager.rng.randf() < decoy_chance(u.spec, w.spec):
 			weapon_manager.seduce(w, u)

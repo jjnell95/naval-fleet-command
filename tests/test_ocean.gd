@@ -327,6 +327,33 @@ func test_a_loud_ship_is_heard_in_the_convergence_zone_and_not_short_of_it() -> 
 	_reset()
 
 
+func test_sonar_displays_leave_the_simulations_last_bottom_sample_in_place() -> void:
+	_water(3000.0, 80.0, 1.0, 30.0)
+	var ship := _unit(_ship_spec(), "BLUE", Vector2.ZERO, 5.0)
+	ship.sensors.append(_sonar(30.0, 120.0, true))
+	ship.array_phase = TowedArray.Phase.LISTENING
+	ship.active_sonar_on = true
+	# A stale sample in shallow water must neither suppress the display nor be replaced by it.
+	ship.bottom_generation = Bathymetry.generation
+	ship.bottom_sampled_at = Vector2(1, 0)
+	ship.bottom_depth_m = 10.0
+	assert_eq(SensorCoverage.cover_at(SensorCoverage.discs([ship]), Vector2(1, 0)), "sonar")
+	assert_true(not Detection.deaf_astern(ship))
+	assert_true(Acoustics.column_summary(ship).contains("CZ 30 nm"))
+	CdsMenus.orders_items([ship], null, true, true)
+	var panel := UnitPanel.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(panel)
+	panel.set_units([ship])
+	assert_true(panel._body.text.contains("STREAMED"))
+	panel.free()
+	assert_eq(ship.bottom_depth_m, 10.0)
+	assert_eq(ship.bottom_sampled_at, Vector2(1, 0))
+	assert_true(ship.active_sonar_emitting(), "simulation still samples the water")
+	assert_eq(ship.bottom_depth_m, 3000.0)
+	assert_eq(ship.bottom_sampled_at, ship.position)
+	_reset()
+
+
 func test_convergence_zones_need_deep_water_a_big_array_and_a_loud_source() -> void:
 	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO, 5.0)
 	var small := _sonar(13.0, 0.0, false)

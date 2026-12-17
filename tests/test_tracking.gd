@@ -182,6 +182,30 @@ func test_signature_class_affiliation_and_name_are_separate_evidence() -> void:
 	tm.free()
 
 
+func test_signature_can_resolve_affiliation_without_downgrading_a_visual_class() -> void:
+	for source: String in ["esm", "sonar_passive"]:
+		var target := _target()
+		target.spec.id = "known_frigate"
+		var tm := TrackManager.new()
+		tm.configure_recognition({"BLUE": {"known_frigate": "HOSTILE"}})
+		var sighting := SensorContact.make(target, Vector2(4, 0), 0.1, 0.8, 1.0, 4.0, "visual")
+		sighting.visual_identification = true
+		sighting.visual_named = false
+		tm.observe_contact("BLUE", sighting, 0.0, 1.0)
+		var t := tm.find_track("BLUE", target)
+		assert_eq(t.classification, Track.Classification.CLASS_KNOWN)
+		assert_eq(t.identity, "UNKNOWN")
+		t.signature_time_s = Track.CLASS_TIMES_S[2]
+		var report := SensorContact.make(target, Vector2(4, 0), 0.5, 0.8, 1.0, 4.0, source)
+		tm.observe_contact("BLUE", report, 5.0, 1.0)
+		assert_true(not t.class_is_probable, source)
+		assert_eq(t.class_evidence, "Visual recognition")
+		assert_eq(t.known_callsign, "")
+		assert_eq(t.identity, "HOSTILE")
+		assert_eq(t.identity_evidence, "Scenario recognition brief")
+		tm.free()
+
+
 func test_serialized_bearing_history_continues_identically() -> void:
 	var target := _target()
 	var history := []

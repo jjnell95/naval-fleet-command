@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep sonar displays from changing a battle, December 2026
+
+- Read the depth under an array without changing the simulation’s last sample when opening a panel, drawing sonar rings or watching a helicopter lower its sonar.
+- Keep a class confirmed by a lookout when an electronic or acoustic report arrives. A recognition brief can still establish which side the contact belongs to.
+- Limit sonobuoy reports to surface ships and submarines. A slow ship that fires an expendable decoy can still try its towed decoy once it picks up speed.
+
 ## Show the final landing cycle over a deck or runway, December 2026
 
 - Once a returning aircraft is over its landing spot, the chart, task group, 3D view and Air Operations show the deck or runway cycle. Hide the speed vector until the aircraft moves clear. The displays now round fuel and cycle times consistently.

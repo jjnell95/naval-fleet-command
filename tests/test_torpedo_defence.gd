@@ -131,6 +131,25 @@ func test_the_towed_decoy_needs_way_on_and_waits_for_the_torpedo_to_close() -> v
 	_cleanup(h)
 
 
+func test_using_an_expendable_at_low_speed_preserves_the_towed_decoy_attempt() -> void:
+	var ship := _ship(_hull(true, 2, 0.0), Vector2.ZERO, 2.0)  # force both attempts to miss
+	var h := _harness([ship])
+	var wm: WeaponManager = h[2]
+	var torp := _homing(h, ship, Vector2(0, 1))
+	assert_eq(TorpedoDefence.run_cycle(h[0], h[1], wm, 0.0), 1)
+	assert_true(not torp.acoustic_decoy_tried.has(ship.id))
+	var after_pulse := wm.rng.state
+	ship.speed_kn = TorpedoDefence.TOWED_MIN_SPEED_KN
+	TorpedoDefence.run_cycle(h[0], h[1], wm, 1.0)
+	assert_true(torp.acoustic_decoy_tried.has(ship.id))
+	var after_tow := wm.rng.state
+	assert_true(after_tow != after_pulse, "the towed decoy got its chance")
+	TorpedoDefence.run_cycle(h[0], h[1], wm, 2.0)
+	assert_eq(wm.rng.state, after_tow, "no repeated roll against the same torpedo")
+	assert_eq(ship.torpedo_decoys, 1)
+	_cleanup(h)
+
+
 func test_an_expendable_is_spent_only_when_the_towed_decoy_fails_and_each_ship_tries_once() -> void:
 	var ship := _ship(_hull(true, 4, 0.0))  # every try fails
 	var h := _harness([ship])
@@ -199,6 +218,7 @@ func test_a_torpedo_decoyed_onto_a_consort_meets_the_consorts_own_countermeasure
 	(h[1] as ThreatManager).mark_detected("BLUE", torp, 0.0, second)
 	TorpedoDefence.run_cycle(h[0], h[1], h[2], 0.0)
 	assert_true(torp.acoustic_decoy_tried.has(second.id), "the new target gets its own try")
+	assert_eq(second.torpedo_decoys, 1, "the second ship actually fired an expendable")
 	assert_eq(first.torpedo_decoys, 2, "and the first ship spends nothing more on it")
 	_cleanup(h)
 

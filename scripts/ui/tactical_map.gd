@@ -3166,7 +3166,7 @@ func _draw_sensor_rings() -> void:
 			draw_arc(sp, sonar * ppn, 0.0, TAU, _arc_segments(sonar * ppn), COL_SONAR_RING, 1.0, true)
 		if Acoustics.cz_available(u):
 			_draw_convergence_zones(sp)
-		var active := Detection.best_active_sonar_nm(u)
+		var active := Detection.best_active_sonar_nm(u, true)
 		if active > 0.0:
 			draw_arc(sp, active * ppn, 0.0, TAU, _arc_segments(active * ppn), COL_SONAR_ACTIVE, 1.0, true)
 		if u.has_jammer():

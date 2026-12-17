@@ -68,6 +68,7 @@ func test_helicopter_torpedoes_and_dipping_cable_follow_current_rounds_and_phase
 	u.dip_timer_s = DippingSonar.RAISE_S * 0.25
 	_apply(r, u)
 	assert_near(cable.scale.y, half_length * 0.5)
+	assert_eq(u.bottom_generation, -1, "drawing the cable must not refresh the helicopter's saved depth sample")
 	u.dip_phase = DippingSonar.Phase.STOWED
 	u.magazines["mk54_lwt"] = 1
 	_apply(r, u)
