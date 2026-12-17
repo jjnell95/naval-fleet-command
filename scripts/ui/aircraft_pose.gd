@@ -69,7 +69,7 @@ static func prepare(root: Node3D) -> void:
 		root.set_meta(pair[0], root.find_children(pair[1] + "*", "Node3D", true, false))
 
 
-## The Osprey and the Sea Knight each have two three-blade rotors.
+## The Osprey, Sea Knight and Kamovs each have two three-blade rotors.
 ## Put the blur on each pivot, so it tilts or counter-rotates with that hub.
 static func add_sweeps(root: Node3D, plane: PlaneMesh, material: ShaderMaterial) -> void:
 	var pods: Array = root.get_meta("tilt_rotors", [])

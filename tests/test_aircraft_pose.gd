@@ -143,7 +143,7 @@ func test_a_hover_climb_holds_the_cabin_level_and_pauses_rotor_motion() -> void:
 
 func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 	var scene := _scene()
-	var extra_hinges := {"usaf_c5m": 2, "usaf_c17a": 2, "cw90_kc10a": 1}
+	var extra_hinges := {"usaf_c5m": 2, "usaf_c17a": 2, "cw90_kc10a": 1, "cw90_sh3h": -1}
 	for id in ["cw90_f14a", "cw90_s3a", "cw90_e2c", "usn_aew_e2d", "fra_aew_e2c",
 			"usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
 			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
@@ -155,7 +155,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"usaf_aew_e3", "usaf_fighter_f15ex", "usaf_fighter_f35a",
 			"usn_uav_mq25", "usn_uav_mq4c", "rfn_uav_orion",
 			"fra_mpa_atlantic2", "rfn_mpa_il38n", "jmsdf_mpa_p1", "pla_aew_kj500", "pla_mpa_y8q",
-			"usaf_c5m", "usaf_c17a", "usaf_kc46a", "usaf_kc135r", "usaf_c130j30",
+			"cw90_sh3h", "rfn_aew_ka31", "usaf_c5m", "usaf_c17a", "usaf_kc46a", "usaf_kc135r", "usaf_c130j30",
 			"uscg_hc130j", "usn_c40a", "usn_transport_c2a"]:
 		var u := _aircraft(id)
 		var root: Node3D = _show(scene, u, 0.0).root
@@ -250,7 +250,7 @@ func _check_conversion(id: String) -> void:
 func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
 	for id in ["usaf_hh60w", "uscg_mh60t", "uscg_mh65e", "cw90_hh65a", "usmc_ch53k", "usn_mh53e", "cw90_sh60b",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "rn_helo_wildcat", "fra_helo_panther",
-			"deu_uas_skeldar", "usn_uav_mq8c"]:
+			"deu_uas_skeldar", "usn_uav_mq8c", "jmsdf_helo_sh60k", "cw90_sh3h"]:
 		var scene := _scene()
 		var u := _aircraft(id)
 		scene.paused = false
@@ -265,7 +265,7 @@ func test_support_rotors_turn_in_their_own_planes_and_freeze_on_pause() -> void:
 		_show(scene, u, 0.03)
 		assert_true(tail.basis != initial)
 		assert_eq(main.basis.y, Vector3.UP)
-		if id not in ["usaf_hh60w", "uscg_mh60t", "cw90_sh60b"]:
+		if id not in ["usaf_hh60w", "uscg_mh60t", "cw90_sh60b", "jmsdf_helo_sh60k"]:
 			assert_near(tail.basis.z.dot(Vector3.BACK), 1.0, 0.0001, id)
 		else:
 			assert_true(tail.basis.z.distance_to(Vector3.BACK) > 0.001, id)
@@ -308,8 +308,40 @@ func test_sea_knight_has_two_opposed_sweeps_held_when_paused_and_hidden_when_par
 	scene.free()
 
 
+func test_coaxial_helicopters_counter_rotate_on_a_single_mast() -> void:
+	for id in ["cw90_ka27", "rfn_helo_ka27", "rfn_aew_ka31"]:
+		var scene := _scene()
+		var u := _aircraft(id)
+		var root: Node3D = _show(scene, u, .1).root
+		var hubs: Array = root.get_meta("rotors", [])
+		assert_eq(hubs.size(), 2, id)
+		assert_true(not root.has_meta("rotor_disc"), "no phantom third sweep")
+		assert_true(root.get_meta("tail_rotors", []).is_empty(), id)
+		if hubs.size() == 2:
+			var a: Node3D = hubs[0]
+			var b: Node3D = hubs[1]
+			assert_near(a.position.x, b.position.x, .001, id)
+			assert_near(a.position.z, b.position.z, .001, id)
+			assert_true(absf(a.position.y - b.position.y) > .1, id + " stacked heads")
+			assert_true(absf(a.rotation.y) > .01, id)
+			assert_near(a.rotation.y, -b.rotation.y, .001, id)
+			var pose := [a.basis, b.basis]
+			scene.paused = true
+			_show(scene, u, .1)
+			assert_eq([a.basis, b.basis], pose, id)
+			for hub: Node3D in hubs:
+				var disc: MeshInstance3D = hub.get_meta("sweep")
+				assert_true(disc.get_parent() == hub and disc.visible, id)
+				assert_near(disc.scale.x, 5., .25, id)
+			WorldScene.AircraftPose.animate(root, .5, 0., false)
+			for hub: Node3D in hubs:
+				assert_true(not hub.get_meta("sweep").visible, id)
+		scene.free()
+
+
 func test_single_rotor_blur_follows_blade_count_motion_and_pause() -> void:
 	var profiles := {"deu_uas_skeldar": 2, "usn_uav_mq8c": 4, "cw90_hh3f": 5,
+			"cw90_sh3h": 5, "jmsdf_helo_sh60k": 4,
 			"rn_helo_merlin_hm2": 5, "rn_aew_crowsnest": 5, "usn_mh53e": 7, "usmc_ch53k": 7}
 	var scene := _scene()
 	var by_size := {}

@@ -134,6 +134,12 @@ The eight exteriors in `tools/art/build_fleet_hulls.py` share the existing pipel
 models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_independence usn_lcs_freedom usn_ddg_zumwalt usn_sub_los_angeles cw90_sturgeon"
 ```
 
+## Shipboard helicopters
+
+`tools/art/build_shipboard_rotors.py` builds the Sea King, SH-60K and Kamov family. The lower and upper Kamov heads have their own pivots on one shaft. Each carries a three-blade sweep. Never add a third disc at the centre. Preserve the offset of the Sea King’s fixed tailwheel when adjusting the moving main trucks. The SH-60K has a canted tail rotor.
+
+`python3 tools/art/check_airframes.py` checks tip count, spacing, counter-rotation and tyre contact heights. The pose tests check each assembly in motion, on pause and during recovery.
+
 ## Patrol and early warning aircraft
 
 `tools/art/build_patrol_air.py` builds the Atlantique 2, Il-38N, P-1, KJ-500 and Y-8Q. The two Shaanxi models share a wing and engine layout. Check the KJ-500’s fixed disc, its tail fins and the Y-8Q’s long boom in Profile. Keep the disc stationary when the six-bladed propellers turn. The Atlantique and Ilyushin have four-bladed propellers. The P-1 has four jets and a red disc on each outer wing. Check the curved rudder joints and tail markings from both sides.

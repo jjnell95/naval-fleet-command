@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check engine mounts and the moving landing gear of aircraft.
+"""Check engine mounts, rotor assemblies and aircraft landing gear.
 
 Run with the same numpy and trimesh environment as build_models.py. The
 exporter merges surfaces by material, so test the original parts here.
@@ -42,6 +42,52 @@ WHEELS = {
     "usmc_kc130j": (2, 2, 2), "usaf_c130j30": (2, 2, 2), "uscg_hc130j": (2, 2, 2),
     "cw90_c130h": (2, 2, 2), "uscg_c27j": (2, 2, 2), "uscg_hc144b": (2, 2, 2),
 }
+
+
+# Blade counts on each main rotor, tail rotor and number of tyre contacts.
+ROTORS = {
+    "cw90_ka27": ((3, 3), 0, 4), "rfn_helo_ka27": ((3, 3), 0, 4),
+    "rfn_aew_ka31": ((3, 3), 0, 4), "cw90_sh3h": ((5,), 5, 5),
+    "jmsdf_helo_sh60k": ((4,), 4, 4),
+}
+
+
+def inspect_rotors(model, main, tail, wheels):
+    """Count blade tips, check the two levels of a coaxial head and the ground plane."""
+    hubs = [k for k in model.pivots if k.startswith("MainRotorPivot")]
+    tails = [k for k in model.pivots if k.startswith("TailRotorPivot")]
+    if len(hubs) != len(main) or len(tails) != int(tail > 0):
+        yield "unexpected number of rotor pivots"
+        return
+    if len(hubs) == 2:
+        a, b = (model.pivots[k] for k in hubs)
+        if not np.allclose(a[:2], b[:2]) or abs(a[2]-b[2]) < .5:
+            yield "coaxial rotors need separate heights on the same shaft"
+        if sum(k.startswith("MainRotorPivotCounter") for k in hubs) != 1:
+            yield "one coaxial head must counter-rotate"
+    for k, count in zip(hubs + tails, (*main, tail)):
+        origin = model.pivots[k]
+        blades = [p.verts - origin for p in model.named("blade") if p.pivot == k]
+        if not blades:
+            yield f"{k} is missing its blades"
+            continue
+        # Each blade ends in a separate tip. Check spacing in the plane of
+        # rotation, including canted tail rotors, without relying on colour.
+        furthest = [v[np.argmax(np.linalg.norm(v, axis=1))] for v in blades]
+        radius = max(map(np.linalg.norm, furthest))
+        tips = np.array([v for v in furthest if np.linalg.norm(v) > .985*radius])
+        if len(tips) != count:
+            yield f"{k} expected {count} tips, got {len(tips)}"
+            continue
+        distances = np.linalg.norm(tips[None, :] - tips[:, None], axis=2)
+        chords = 2*radius * np.sin(np.arange(count)*np.pi/count)
+        if not np.allclose(np.sort(distances), np.sort(chords), atol=.02):
+            yield f"{k} blade tips are uneven"
+    tyres = model.named("tyre") + [p for p in model.named("wheel") if p.material == "rubber"]
+    if len(tyres) != wheels:
+        yield f"expected {wheels} wheels, got {len(tyres)}"
+    if tyres and np.ptp([p.bounds()[0][2] for p in tyres]) > .012:
+        yield "fixed and moving wheels must share a ground plane"
 
 
 def _edges_cross(first, second):
@@ -198,9 +244,11 @@ def inspect_lettering(model):
 def main():
     specs = platform_specs()
     problems = []
-    for key in sorted(AIRCRAFT.keys() | WHEELS.keys()):
+    for key in sorted(AIRCRAFT.keys() | WHEELS.keys() | ROTORS.keys()):
         model = Model("naval_paint")
         BUILDERS[key](model, specs[key])
+        if key in ROTORS:
+            problems.extend(f"{key}: {item}" for item in inspect_rotors(model, *ROTORS[key]))
         if key in AIRCRAFT:
             problems.extend(f"{key}: {item}" for item in inspect(model, *AIRCRAFT[key]))
         if key in PATROL_PROPS:
@@ -217,8 +265,10 @@ def main():
     if problems:
         raise SystemExit("\n".join(problems))
     engines = sum(map(sum, AIRCRAFT.values())) + 2*len(AFT_ENGINES) + sum(n for n, _ in PATROL_PROPS.values())
-    print(f"Checked {engines} engines, "
-          f"{sum(map(sum, WHEELS.values()))} wheels on {len(WHEELS)} airframes.")
+    wheels = sum(map(sum, WHEELS.values())) + sum(w for _, _, w in ROTORS.values())
+    rotors = sum(len(main) + int(tail > 0) for main, tail, _ in ROTORS.values())
+    print(f"Checked {engines} engines, {rotors} rotors, {wheels} wheels "
+          f"on {len(WHEELS.keys() | ROTORS.keys())} airframes.")
 
 
 if __name__ == "__main__":

@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Shipboard helicopters, December 2026
+
+- Compare the SH-3H Sea King, SH-60K, Ka-27PL and Ka-31 in F7. New models have their own cabins, wheels, windows and blade counts. Both periods of the Ka-27 now appear at the same size.
+- The Ka-27 and Ka-31 have two rotors turning in opposite directions. Look underneath for the Ka-31’s folded panel. The Sea King’s main wheels retract into the floats and its tailwheel stays down.
+
 ## Rescue from the chart, December 2026
 
 - Right-click a friendly ship with people waiting. The first command sends the quickest ready rescue flight. Check the crew, number of people and estimated round trip before choosing it.

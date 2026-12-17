@@ -8,6 +8,12 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Shipboard helicopters in Reference
+
+The [National Naval Aviation Museum](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/s/sh-3a-sea-king.html) describes the Sea King’s boat hull and retractable wheels. [Hickory Aviation Museum](https://www.hickoryaviationmuseum.org/aircraft/sikorsky-sh-3h-sea-king/) lists the SH-3H fuselage and rotor dimensions. [This Day in Aviation](https://www.thisdayinaviation.com/tag/sikorsky-sh-3a-sea-king/) gives a 22.1 m overall size for the family. [Mitsubishi](https://www.mhi.com/business/products-services/space-defense/defense-aircraft/sh-60k-maritime-patrol-helicopter) gives the SH-60K dimensions with rotors turning. [SeaForces](https://www.seaforces.org/marint/Japan-Maritime-Self-Defense-Force/AIRCRAFT/Mitsubishi-SH-60K.htm) describes the expanded cabin.
+
+The [Ka-27](https://en.wikipedia.org/wiki/Kamov_Ka-27) and [Ka-31](https://en.wikipedia.org/wiki/Kamov_Ka-31) galleries show the paired rotors and the panel folded under the Ka-31. The game scales both eras of the Ka-27 to a 15.8 m rotor footprint and uses 15.9 m for the Ka-31. The 1990 Sea King and Seahawks also use overall sizes with blades spread. The models, paint and moving parts are original approximations. The panel stays folded in this view.
+
 ## Patrol and early warning aircraft in Reference
 
 [Dassault’s Atlantique 2](https://www.dassault-aviation.com/en/passion/aircraft/military-dassault-aircraft/atlantique-2/) and [Kawasaki’s P-1](https://www.khi.co.jp/en/mobility/air/aircrafts/p_1.html) provide dimensions and views of the glazed nose and the four separate jet nacelles respectively. The [Atlantic](https://en.wikipedia.org/wiki/Breguet_1150_Atlantic) and [Il-38](https://en.wikipedia.org/wiki/Ilyushin_Il-38) galleries illustrate the different profiles and the fairings on the Il-38N. Compare the [KJ-500](https://en.wikipedia.org/wiki/Shaanxi_KJ-500) and its [fixed disc](https://migflug.com/aircraft/kj-500/) with the [Y-8Q / KQ-200](https://www.navalnews.com/naval-news/2019/04/new-details-on-chinas-kq-200-maritime-patrol-aircraft/) for the shared high wing and different tails.

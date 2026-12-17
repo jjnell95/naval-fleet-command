@@ -267,6 +267,8 @@ Aircraft fill the width of the display in **Front** and **Profile**. Try **Front
 
 [Compare the KJ-500 and Y-8Q](docs/2026-12-17-patrol-profiles.png) in **Plan**, then switch to **Profile**. Pin the **KJ-500** and search for `Y8Q` to try it. Both have a high wing and four engines. The KJ-500 has a fixed disc above the wing, while the Y-8Q has a long boom in the tail. Switch to **Front** and compare either aircraft with the low-wing Il-38N.
 
+[Compare the SH-3H and SH-60K](docs/2026-12-17-shipboard-helicopters.png) to see the difference between the Sea King’s twin floats and the patrol helicopter’s shallow belly. In **Plan**, pin the Ka-27PL from 1990 and search for `Ka31`. The stacked rotors leave an unobstructed view of the twin fins.
+
 To find an aircraft, press **F7** and search for `evacuate 1990`, `evacuate 2027`, `crates` or `sea rescue`. The flight options below the model show each unarmed transport’s capacity in the game.
 
 For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.

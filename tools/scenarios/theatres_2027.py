@@ -543,6 +543,7 @@ def catalogue():
     helicopter("jmsdf_helo_sh60k", "SH-60K patrol helicopter", "SH-60K", "Japan",
                ["jmsdf_hps104", "jmsdf_hqs104"], {"jmsdf_type97_torpedo": 2}, 145,
                length_m=19.8, endurance_s=10800.0, health=20.0, sonobuoy_count=16, sonobuoy_sensitivity_nm=15.0,
+               recognition_note="A red roundel sits on the tall cabin. Look for the shallow belly fairing, small nose bubble and two close-set wheels under the tail boom.",
                role="Shipboard ASW / localization")
     aircraft("jasdf_fighter_f35b", "F-35B Lightning II (Air Self-Defense Force)", "F-35B", "Japan", "fighter",
              ["an_apg_81", "an_asq_239"], {"aim120_family": 4, "aim9x_air": 2}, 1000,

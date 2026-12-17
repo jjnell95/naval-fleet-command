@@ -816,7 +816,7 @@ func _rotor_blur(model_id: String) -> ShaderMaterial:
 	match model_id:
 		"deu_uas_skeldar":
 			count = 2
-		"rn_helo_merlin_hm2", "rn_aew_crowsnest", "cw90_hh3f":
+		"rn_helo_merlin_hm2", "rn_aew_crowsnest", "cw90_hh3f", "cw90_sh3h":
 			count = 5
 		"usn_mh53e", "usmc_ch53k":
 			count = 7

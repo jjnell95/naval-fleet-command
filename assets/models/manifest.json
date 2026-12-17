@@ -222,7 +222,7 @@
   {
     "id": "cw90_ka27",
     "kind": "platform",
-    "triangles": 1908
+    "triangles": 12304
   },
   {
     "id": "cw90_kc10a",
@@ -357,7 +357,7 @@
   {
     "id": "cw90_sh3h",
     "kind": "platform",
-    "triangles": 5932
+    "triangles": 16716
   },
   {
     "id": "cw90_sh60b",
@@ -672,7 +672,7 @@
   {
     "id": "jmsdf_helo_sh60k",
     "kind": "platform",
-    "triangles": 996
+    "triangles": 13928
   },
   {
     "id": "jmsdf_mpa_p1",
@@ -1132,7 +1132,7 @@
   {
     "id": "rfn_aew_ka31",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 12112
   },
   {
     "id": "rfn_battery_bastion",
@@ -1182,7 +1182,7 @@
   {
     "id": "rfn_helo_ka27",
     "kind": "platform",
-    "triangles": 1908
+    "triangles": 11800
   },
   {
     "id": "rfn_mpa_il38n",

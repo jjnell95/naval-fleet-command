@@ -173,6 +173,11 @@
   "domain": "air",
   "recognition_revision": "2026-12-14"
  },
+ "cw90_ka27": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
  "cw90_kc10a": {
   "kind": "platform",
   "domain": "air",
@@ -625,6 +630,11 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-12-14"
+ },
+ "cw90_sh3h": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
  },
  "cw90_sh60b": {
   "kind": "platform",
@@ -1575,6 +1585,11 @@
   "kind": "platform",
   "domain": "land"
  },
+ "jmsdf_helo_sh60k": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
  "jmsdf_mpa_p1": {
   "kind": "platform",
   "domain": "air",
@@ -1666,6 +1681,11 @@
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "rfn_aew_ka31": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
  },
  "rfn_battery_bastion": {
   "kind": "platform",
@@ -1923,6 +1943,11 @@
     -5.73
    ]
   ]
+ },
+ "rfn_helo_ka27": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
  },
  "rfn_mpa_il38n": {
   "kind": "platform",
