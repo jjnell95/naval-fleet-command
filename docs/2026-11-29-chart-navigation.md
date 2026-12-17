@@ -28,6 +28,8 @@ Choose **Chart → Measure distance and bearing** or press **Shift+B** on either
 
 Zoom with the wheel and pan with the middle button or **Alt-drag**. The points stay on the chart and the reading stays on the command strip. Start a fresh measurement by clicking again. **Esc** or **right-click** clears the temporary ruler without changing the selection or giving an order.
 
+![A two-point measurement on the North Cape chart](2026-12-14-chart-ruler.png)
+
 To measure around an island, set two points and then **Shift-click** at each turn. The gold label shows the distance and true bearing of the last leg and the total length of the path. It adds the lengths before rounding. The points stay where you put them, even if a ship moves away.
 
 Press **Backspace** to take out the last point. During a drag, the first **Backspace** cancels the unfinished leg. The ruler measures straight lines between your points. It does not check water depth or look for a navigable course.
