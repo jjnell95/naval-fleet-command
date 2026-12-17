@@ -169,14 +169,16 @@ static func nearby_base(unit: Unit) -> Unit:
 	return dest
 
 
-static func pad_z(id: String, hover: bool) -> float:
-	if hover:
-		match id:
-			"usn_lhd_wasp": return -7.65
-			"usn_lha_america": return -7.0
-			"fra_lhd_mistral": return -2.0
-			"rn_cvf_queen_elizabeth": return -14.0
-	return 0.0
+## Metres ahead and to starboard of the flight deck origin. Use a
+## painted circle clear of parked aircraft on the small flat-tops.
+## FlatTop.spot_circles marks stations as fractions from the stern.
+static func hover_spot(ship: PlatformSpec) -> Vector2:
+	match ship.id:
+		"usn_lhd_wasp": return Vector2(0.0, -7.65)
+		"usn_lha_america": return Vector2(ship.length_m * 0.06, -7.0)
+		"fra_lhd_mistral": return Vector2(ship.length_m * 0.08, -2.0)
+		"rn_cvf_queen_elizabeth": return Vector2(ship.length_m * 0.12, -20.0)
+	return Vector2.ZERO
 
 
 ## Chart position in nautical miles and altitude in metres. Draw only
@@ -237,8 +239,8 @@ static func settle(unit: Unit, records: Dictionary, aircraft: Node3D, clearance:
 			contact = host.transform * Vector3(circle.x + offset.x * circle.w, circle.y, circle.z + offset.y * circle.w)
 		elif Art.FLIGHT_DECKS.has(rec.model_id):
 			var fit: Vector4 = Art.FLIGHT_DECKS[rec.model_id]
-			var pad := pad_z(rec.model_id, unit.spec.can_hover)
-			contact = host.transform * Vector3(fit.x, fit.y, fit.z + pad * fit.w)
+			var pad := hover_spot(base.spec) if unit.spec.can_hover else Vector2.ZERO
+			contact = host.transform * Vector3(fit.x + pad.x * fit.w, fit.y, fit.z + pad.y * fit.w)
 		else:
 			if not host.has_meta("landing_surface"):
 				var flight := host.find_child("flight_deck", true, false) as MeshInstance3D

@@ -375,6 +375,9 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	var following: bool = subject.get("follow_flight", false) == true and subject.has("airframe") and subject.has("own_deck")
 	var rate := 1.0 if _cut or not _valid else 1.0 - exp(-FOLLOW_RATE * delta)
 	_az = wrapf(_az + Geo.heading_delta(_az, want_az) * rate, 0.0, 360.0)
+	if following and subject.has("deck_slope"):
+		var slope: float = subject.deck_slope.dot(WorldPresentation.heading_vector(_az))
+		want_pitch = maxf(want_pitch, minf(MAX_PITCH, rad_to_deg(atan(slope))))
 	_pitch = lerpf(_pitch, want_pitch, minf(rate * 2.0, 1.0))
 	var direction := orbit_offset(_az, _pitch, 1.0)
 	var want_dist := tether_distance(frame_span, zoom, want_pitch, viewport_aspect)

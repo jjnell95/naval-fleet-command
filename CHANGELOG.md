@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Landing on the spot, December 2026
+
+- The observer shows vertical departures and arrivals on the same marked circle aboard America, Wasp, Mistral and Queen Elizabeth.
+- **Follow Flight** raises the camera over the ship’s island or deckhouse when it would block the view. It keeps your orbit angle as a helicopter turns over the pad. A normal orbit around a ship is unchanged.
+
 ## Smoother takeoffs and landings, December 2026
 
 - Aircraft now roll down the launch lane and runway throughout each flight deck cycle. A suspended launch stays put until the deck reopens.

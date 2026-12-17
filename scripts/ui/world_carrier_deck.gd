@@ -144,9 +144,8 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 		# The simulation hands the aircraft to the airborne view above
 		# its ship's centre. Finish the short deck animation at that point.
 		var fraction := clampf(1.0 - (first.state_timer_s - lead) / ROLL_TIME_S, 0.0, 1.0)
-		var distance := 0.0 if first.spec.can_hover else -64.0 * (1.0 - fraction * fraction)
-		var pad := Pose.pad_z(id, first.spec.can_hover)
-		_place(first, Vector3(distance, pad, 0.0), phase, true)
+		var spot := Pose.hover_spot(ship.spec) if first.spec.can_hover else Vector2(-64.0 * (1.0 - fraction * fraction), 0.0)
+		_place(first, Vector3(spot.x, spot.y, 0.0), phase, true)
 		if not first.spec.can_hover and parked.has(first):
 			var roll := parked[first].node as Node3D
 			var rotation_fraction := smoothstep(0.69, 1.0, fraction)

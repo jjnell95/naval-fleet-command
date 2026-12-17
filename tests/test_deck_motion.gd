@@ -198,3 +198,78 @@ func test_aircraft_post_prefers_the_current_departure_then_the_nearest_visible_r
 	records["u:3"].entry = WorldPresentation.visual_entry(b, null, true)
 	assert_true(Shot.subject(deck, records).is_empty())
 	scene.free()
+
+
+func test_vertical_flights_use_the_same_painted_spot_for_launch_and_landing() -> void:
+	var scene := _scene()
+	var expected := {
+		"usn_lha_america": Vector2(15.438, -7.0),
+		"usn_lhd_wasp": Vector2(0.0, -7.65),
+		"fra_lhd_mistral": Vector2(15.92, -2.0),
+		"rn_cvf_queen_elizabeth": Vector2(33.6, -20.0),
+	}
+	for id: String in expected:
+		var ship := _unit(1, id)
+		ship.speed_kn = 12.0
+		ship.flooding = 0.1
+		var a := _unit(2, "usn_helo_mh60r")
+		a.home = ship
+		ship.embarked.append(a)
+		a.flight_state = Unit.FlightState.LAUNCHING
+		a.state_timer_s = 1.0
+		var host := WorldPresentation.own_entry(ship)
+		scene.update(0.016, [host], host.key)
+		var deck := scene._flight_deck
+		var launch: Vector3 = deck.parked[a].node.position / deck._deck.w
+		assert_true(Vector2(launch.x, launch.z).distance_to(expected[id]) < 0.01, id)
+		for state in [Unit.FlightState.AIRBORNE, Unit.FlightState.RECOVERING]:
+			a.flight_state = state
+			a.recovery_base = ship if state == Unit.FlightState.RECOVERING else null
+			var air := WorldPresentation.own_entry(a)
+			scene.update(0.016, [air, host], air.key)
+			var body: Node3D = scene._records[air.key].root
+			var spot: Vector3 = (deck.transform.affine_inverse() * body.position) / deck._deck.w
+			assert_true(Vector2(spot.x, spot.z).distance_to(expected[id]) < 0.01, "%s / %s" % [id, spot])
+			assert_eq(a.position, ship.position)
+			assert_eq(a.altitude_m, 0.0)
+		a.recovery_base = null
+		ship.embarked.clear()
+		a.home = null
+		scene.reset()
+	scene.free()
+
+
+func test_follow_flight_keeps_the_hovering_aircraft_in_front_of_the_island() -> void:
+	var scene := _scene()
+	var cam := WorldCamera.new()
+	cam.viewport_aspect = 1.78
+	for id: String in ["usn_lha_america", "usn_lhd_wasp", "fra_lhd_mistral", "rn_cvf_queen_elizabeth", "usn_cvn_ford", "usn_cvn_nimitz", "cw90_nimitz", "fra_cvn_charles_de_gaulle", "usn_ddg_burke_iii"]:
+		var ship := _unit(1, id)
+		var a := _unit(2, "usn_helo_mh60r")
+		a.home = ship
+		a.recovery_base = ship
+		a.flight_state = Unit.FlightState.RECOVERING
+		var host := WorldPresentation.own_entry(ship)
+		var blocked: Array = []
+		for height in [0.0, 7.0, 18.0]:
+			a.altitude_m = height
+			var air := WorldPresentation.own_entry(a)
+			scene.update(0.016, [air, host], air.key)
+			var deck: Dictionary = scene._records[host.key]
+			var body: Node3D = scene._records[air.key].root
+			var frame := scene.follow_frame(air.key, a, scene.focus_frame(air.key))
+			var hull: Node3D = deck.root
+			for az in range(0, 360, 10):
+				cam.orbit_az = az
+				cam.orbit_pitch = 6.0
+				cam.cut()
+				var shot := cam.update(0.016, Vector2.ZERO, frame, Callable())
+				var eye: Vector3 = shot.eye
+				var hit := WorldScene._aboard_hit(deck, hull.global_transform.affine_inverse(), eye, eye.direction_to(body.global_position))
+				if not hit.is_empty() and eye.distance_to(hull.global_transform * hit.position) < eye.distance_to(body.global_position) - 0.5:
+					blocked.append([height, az])
+		assert_true(blocked.is_empty(), "%s bridge blocks %s" % [id, blocked])
+		a.home = null
+		a.recovery_base = null
+		scene.reset()
+	scene.free()
