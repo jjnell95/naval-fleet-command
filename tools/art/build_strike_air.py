@@ -4,40 +4,10 @@ The pose rig uses pivots in build space. These are illustrative exterior
 shapes and markings. The simulation never reads the model geometry.
 """
 
-import math
-
-from build_air_subs import body_panel, duct, foil, loft, wing_panel
+from build_air_subs import body_panel, duct, foil, glazed_canopy, loft, wing_panel
 from build_lifeline_air import BLUE, DARK, GREY, METAL, SIDES, SKIN, WHITE
 from build_livery import stencil
 from build_transport_gear import carriage
-
-
-def _glazing(m, rows, bows, paint="canopy_gold"):
-    """Fair each sloping sill into the spine, with a separate curved windscreen."""
-    # (X, half width at sill, crown above sill, sill elevation). Pull the
-    # hidden half of the glass flat so it can't bulge below the cockpit.
-    canopy = loft(m, rows, "canopy", paint, 28)
-    for i, (x, width, height, z) in enumerate(rows):
-        rib = canopy.verts[i*28:(i+1)*28, 2]
-        below = rib < z
-        rib[below] = z + (rib[below]-z)*.05
-        if i in bows:
-            arch = [(x, (width+.004)*math.cos(j*math.pi/16),
-                     z + (height+.006)*math.sin(j*math.pi/16)) for j in range(17)]
-            for p, q in zip(arch, arch[1:]):
-                m.rod(p, q, .022, "canopy frame", SKIN, 6)
-    # The seat fairing has a broad top and blends into the curved sides
-    # below the rails. A thin line of gasket follows the glazing.
-    support = loft(m, [(x, width+.05, min(width*.6+.12, .44), z-.015)
-                       for x, width, _, z in rows], "cockpit sill", SKIN, 24)
-    for i, (x, width, _, z) in enumerate(rows):
-        rib = support.verts[i*24:(i+1)*24, 2]
-        high = rib > z
-        rib[high] = z + (rib[high]-z)*.09
-        if i:
-            prev, w, _, h = rows[i-1]
-            for s in SIDES:
-                m.rod((prev, s*w, h+.026), (x, s*width, z+.026), .019, "glazing seal", DARK)
 
 
 def _ports(m, x, z, y, size, paint, group):
@@ -73,7 +43,7 @@ def harrier(m, spec):
     loft(m, [(-4.55, .12, .14, .61), (-1.22, .47, .33, .68),
              (1.43, .45, .32, .80), (2.94, .42, .19, .89),
              (3.56, .24, .15, .72)], "spine", SKIN, 22)
-    _glazing(m, [(2.68, .287, .33, .73), (2.94, .427, .48, .733),
+    glazed_canopy(m, [(2.68, .287, .33, .73), (2.94, .427, .48, .733),
                  (3.41, .501, .61, .711), (3.93, .49, .637, .66),
                  (4.22, .459, .587, .62), (4.45, .394, .485, .566),
                  (4.84, .306, .32, .434), (5.19, .182, .13, .306),

@@ -1549,13 +1549,16 @@ func _apply_emitters(rec: Dictionary, e: Dictionary, at: Vector3, heading: float
 	if rec.has("pose"):
 		var root: Node3D = rec["root"]
 		var outlets: PackedVector3Array = root.get_meta("jet_outlets", PackedVector3Array())
+		var pipe := root.transform
+		if root.has_meta("exhaust_pivot"):
+			pipe *= (root.get_meta("exhaust_pivot") as Node3D).transform
 		for i in outlets.size():
 			var field := "glow" if i == 0 else "second_glow"
 			if rec.get(field) == null:
 				rec[field] = effects.acquire_glow()
-			var tail := root.transform * outlets[i]
+			var tail := pipe * outlets[i]
 			var glow: MeshInstance3D = rec[field]
-			var aft := -root.basis.x.normalized().dot(tail.direction_to(eye))
+			var aft := -pipe.basis.x.normalized().dot(tail.direction_to(eye))
 			glow.visible = aft > 0.0
 			if glow.visible:
 				var size := length * 0.047 * lerpf(1.25, 0.52, daylight) * smoothstep(0.0, 0.65, aft)

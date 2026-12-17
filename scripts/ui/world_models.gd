@@ -125,9 +125,9 @@ static func _marker(kind: String) -> Node3D:
 
 
 ## These models use the art builder's open titanium tailpipes. Find the centres
-## of the exit rims once, in model coordinates, so the glow follows a bank or climb.
+## of the exit rims once, relative to the model or its moving exhaust pivot.
 ## Other craft (including turboprops) get no speculative point of light.
-const SINGLE_PIPE := ["usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b",
+const SINGLE_PIPE := ["usn_fighter_f35c", "usmc_fighter_f35b", "rn_fighter_f35b", "jasdf_fighter_f35b",
 	"swe_fighter_gripen_c", "usaf_fighter_f16c", "usaf_fighter_f35a", "jasdf_fighter_f2"]
 const TWIN_PIPE := ["usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
 	"cw90_f14a", "rfn_fighter_su35s", "rfn_strike_su30sm", "pla_fighter_j15", "pla_fighter_j16",
@@ -143,7 +143,7 @@ static func jet_outlets(model_id: String, meshes: Array) -> PackedVector3Array:
 	if not twin and model_id not in SINGLE_PIPE:
 		return outlets
 	for mi: MeshInstance3D in meshes:
-		if mi.mesh == null or mi.name != &"titanium":
+		if mi.mesh == null or (mi.name != &"titanium" and not mi.name.begins_with("titanium_JetVectorPivotExhaust")):
 			continue
 		var x := mi.get_aabb().position.x
 		var rim := AABB()

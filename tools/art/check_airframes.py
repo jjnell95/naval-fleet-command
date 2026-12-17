@@ -35,6 +35,8 @@ WHEELS = {
     "pla_aew_kj500": (2, 4, 4), "pla_mpa_y8q": (2, 4, 4),
     "usn_uav_mq25": (2, 1, 1), "usn_uav_mq4c": (1, 2, 2), "rfn_uav_orion": (1, 1, 1),
     "usaf_aew_e3": (2, 4, 4), "usaf_fighter_f15ex": (1, 1, 1), "usaf_fighter_f35a": (1, 1, 1),
+    "usmc_fighter_f35b": (1, 1, 1), "rn_fighter_f35b": (1, 1, 1),
+    "jasdf_fighter_f35b": (1, 1, 1), "usn_fighter_f35c": (2, 1, 1),
     **{sid: (2, 2, 2) for sid in AFT_ENGINES},
     "usaf_c5m": (4, 6, 6, 6, 6), "usaf_c17a": (2, 3, 3, 3, 3),
     "usaf_kc46a": (2, 4, 4), "usaf_kc135r": (2, 4, 4), "cw90_c141b": (2, 4, 4),

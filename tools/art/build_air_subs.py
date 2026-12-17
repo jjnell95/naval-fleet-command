@@ -45,11 +45,18 @@ def foil(m, stations, name="wing", material="airframe", side=1):
     return m.add(name, verts, faces, material, smooth=48)
 
 
+def wing_point(rows, span, chord, side, offset=.009):
+    """Point on the upper surface at a span station and fraction of its chord."""
+    section_u = [0, .06, .22, .48, .78, 1]
+    section_h = [0, .32, .50, .39, .19, .01]
+    le, width, z, thick = [np.interp(span, rows[:, 0], rows[:, i]) for i in range(1, 5)]
+    return (le - chord * width, side * span,
+            z + thick * np.interp(chord, section_u, section_h) + offset)
+
+
 def wing_panel(m, stations, corners, side, material, name):
     """Paint a convex marking in span/chord coordinates, following the upper airfoil."""
     rows = np.asarray(stations)
-    section_u = [0, .06, .22, .48, .78, 1]
-    section_h = [0, .32, .50, .39, .19, .01]
     n = 5
     points, faces = [], []
     corners = np.asarray(corners)
@@ -57,9 +64,7 @@ def wing_panel(m, stations, corners, side, material, name):
         for u in np.linspace(0, 1, n):
             span, chord = ((1-u)*(1-v)*corners[0] + u*(1-v)*corners[1]
                            + u*v*corners[2] + (1-u)*v*corners[3])
-            le, width, z, thick = [np.interp(span, rows[:, 0], rows[:, i]) for i in range(1, 5)]
-            points.append((le - chord * width, side * span,
-                           z + thick * np.interp(chord, section_u, section_h) + .009))
+            points.append(wing_point(rows, span, chord, side))
     for j in range(n - 1):
         for i in range(n - 1):
             k = j*n+i
@@ -100,6 +105,34 @@ def duct(m, x0, x1, radius, thickness, y=0, z=0, material="titanium", name="nozz
     faces = [(i * n + j, i * n + (j + 1) % n, ((i + 1) % 4) * n + (j + 1) % n,
               ((i + 1) % 4) * n + j) for i in range(4) for j in range(n)]
     return m.add(name, verts, faces, material, smooth=48)
+
+
+def glazed_canopy(m, rows, bows, paint="canopy_gold"):
+    """Fair each sloping sill into the spine, with a separate curved windscreen."""
+    # (X, half width at sill, crown above sill, sill elevation). Pull the
+    # hidden half of the glass flat so it can't bulge below the cockpit.
+    canopy = loft(m, rows, "canopy", paint, 28)
+    for i, (x, width, height, z) in enumerate(rows):
+        rib = canopy.verts[i*28:(i+1)*28, 2]
+        below = rib < z
+        rib[below] = z + (rib[below]-z)*.05
+        if i in bows:
+            arch = [(x, (width+.004)*math.cos(j*math.pi/16),
+                     z + (height+.006)*math.sin(j*math.pi/16)) for j in range(17)]
+            for p, q in zip(arch, arch[1:]):
+                m.rod(p, q, .022, "canopy frame", "airframe", 6)
+    # The seat fairing has a broad top and blends into the curved sides
+    # below the rails. A thin line of gasket follows the glazing.
+    support = loft(m, [(x, width+.05, min(width*.6+.12, .44), z-.015)
+                       for x, width, _, z in rows], "cockpit sill", "airframe", 24)
+    for i, (x, width, _, z) in enumerate(rows):
+        rib = support.verts[i*24:(i+1)*24, 2]
+        high = rib > z
+        rib[high] = z + (rib[high]-z)*.09
+        if i:
+            prev, w, _, h = rows[i-1]
+            for s in (-1, 1):
+                m.rod((prev, s*w, h+.026), (x, s*width, z+.026), .019, "glazing seal", "rubber")
 
 
 def cockpit(m, L, x=.22, length=.20, width=.07, base=.044, height=.038, twin=False):
@@ -263,53 +296,6 @@ def deck_trim(m, body, L, wing, side, accent):
     for x in [.05, -.085, -.26]:
         body_panel(m, L, body, [(x, 1), (x+.0025, 1), (x+.004, 48), (x+.0015, 48)],
                    side, "array_face", "panel line", 6)
-
-
-def lightning(m, spec, variant="B"):
-    carrier = variant == "C"
-    L = spec["length_m"]
-    span = 13.1 if carrier else 10.7
-    body = jet_body(m, L, width=.056, height=.055, broad=.086)
-    for s in (-1, 1):
-        wing = [(L * .046, L * .15, L * .42, -.05, .46),
-                (1.85, L * .05, L * .35, -.05, .24),
-                (span / 2, -L * .17, L * .083, -.02, .065)]
-        foil(m, wing, side=s)
-        deck_trim(m, body, L, wing, s, "airframe_blue")
-        landing_leg(m, (-.58, s*1.00, -.32), (-1.59, s*1.59, -1.91), .385)
-        foil(m, [(L * .045, -L * .255, L * .235, -.02, .18),
-                 (L * .235, -L * .395, L * .10, .02, .065)], "stabilator", side=s)
-        m.fin(-L * .22, L * .235, L * .09, L * .16, L * .155,
-              y=s * L * .078, cant=-s * .46, z0=.23, thickness=.11, m="airframe")
-        # Shoulder chine follows the body; no gaps between separate wing-root slabs.
-        foil(m, [(L * .035, L * .29, L * .60, .10, .34),
-                 (L * .10, L * .13, L * .46, .01, .17)], "chine", side=s)
-        if carrier:
-            # Outboard wing fold, drawn flush in the flight pose.
-            m.rod((-L * .10, s * 4.4, .055), (-L * .24, s * 4.4, .055), .012,
-                  "wing_fold", "array_face", 5)
-        for v, height, paint in [(.753, .054, "airframe_light"), (.822, .165, "airframe_blue")]:
-            points = []
-            for t, u in [(v, .01), (v, .99), (v+height, .99), (v+height, .01)]:
-                xx = -L*(.22+.155*t+(.235-.145*t)*u)
-                points.append((xx, .23+L*.16*t))
-            mark = m.vplate(points, -.061, .061, "fin cap", paint)
-            mark.rotate((1,0,0), -s*.46, (0,0,.23)).translate((0,s*L*.078,0))
-    landing_leg(m, (3.99, 0, -.59), (4.36, 0, -2.0), .295, nose=True)
-    intake(m, L, .19, L * .068, -.20, .58, .67)
-    jet_engine(m, L, 0, -.10, L * .045)
-    cockpit(m, L, x=.22, length=.21, width=.084, base=.057, height=.049)
-    if variant == "B":
-        # Closed lift-fan door follows the upper fuselage, without a raised disc.
-        m.ellipsoid(-.20, 0, L * .054, .79, .66, .042, 28, 6, "lift_fan_door", "airframe_light")
-    elif variant == "A":
-        # A flush receptacle on the centreline, just aft of the canopy.
-        for side in (-1, 1):
-            for a, b, w, colour in ((.023, .091, 13, "array_face"),
-                                    (.027, .087, 11, "airframe_light")):
-                shell = body if w == 13 else [(x, y, z+.008, h) for x, y, z, h in body]
-                body_panel(m, L, shell, [(a, 0), (b, 0), (b-.009, w), (a+.009, w)],
-                           side, colour, "refuelling door")
 
 
 def delta_fighter(m, spec, kind="rafale"):
@@ -790,8 +776,6 @@ BUILDERS.update({
     "rfn_strike_su30sm": partial(twin_fighter, kind="flanker", twin=True, canards=True),
     "pla_fighter_j15": partial(twin_fighter, kind="flanker", canards=True),
     "pla_fighter_j16": partial(twin_fighter, kind="flanker", twin=True),
-    "usn_fighter_f35c": partial(lightning, variant="C"),
-    "rn_fighter_f35b": lightning,
     "fra_fighter_rafale_m": delta_fighter,
     "raf_fighter_typhoon": partial(delta_fighter, kind="typhoon"),
     "swe_fighter_gripen_c": partial(delta_fighter, kind="gripen"),

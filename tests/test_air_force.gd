@@ -28,6 +28,21 @@ func test_air_force_aircraft_resolve_and_preserve_deck_distinctions() -> void:
 	assert_true(stovl.can_operate(DataDB.platform("rn_fighter_f35b")))
 
 
+func test_america_embarks_marine_lightnings_and_accepts_an_allied_detachment() -> void:
+	var america := DataDB.platform("usn_lha_america")
+	var marine := DataDB.platform("usmc_fighter_f35b")
+	assert_eq(marine.nation, "USA")
+	assert_eq(marine.flight_requirement(), "stovl")
+	assert_true(america.can_operate(marine))
+	assert_true(america.can_operate(DataDB.platform("rn_fighter_f35b")))
+	assert_eq(america.default_air_wing.get(marine.id, 0), 6)
+	assert_true(not america.default_air_wing.has("rn_fighter_f35b"))
+	var sc := ScenarioLoader.load_file("res://data/scenarios/carrier_qualification.json")
+	assert_eq(sc.units[1].platform, america.id)
+	assert_eq(sc.units[1].air_wing[0].platform, marine.id)
+	assert_eq(int(sc.units[1].air_wing[0].count), 3)
+
+
 func _edited_mission() -> Dictionary:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)

@@ -132,7 +132,11 @@ func test_an_unknown_or_shared_report_cannot_inherit_a_pinned_identification() -
 		assert_true(lib._stage._model == null and lib._compare.disabled)
 		assert_true(lib._list.get_selected_items().is_empty())
 		if known:
-			assert_eq(lib._specs.size(), 2)
+			var operators := PackedStringArray()
+			for choice: PlatformSpec in lib._specs:
+				operators.append(choice.id)
+			operators.sort()
+			assert_eq(operators, PackedStringArray(["jasdf_fighter_f35b", "rn_fighter_f35b", "usmc_fighter_f35b"]))
 		else:
 			assert_eq(lib._title.text, "CLASS UNREPORTED")
 	lib.free()

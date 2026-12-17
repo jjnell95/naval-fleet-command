@@ -12,12 +12,11 @@ its {id, kind, triangles} row, and tools/art/render_manifest.json records what
 tools/art/render_assets.gd needs to frame it (domain and the waterline height).
 
 These are evocations of a class for a command display, not blueprints or engineering models;
-no external meshes or drawings are used. Two ids share a donor's geometry and renders (the Air
-Self-Defense Force F-35B and the Iranian Kilo), copied here under the new id.
+no external meshes or drawings are used. The Iranian Kilo uses the Russian Kilo's
+geometry and renders, copied here under its own id.
 """
 import json
 import math
-import os
 import re
 import shutil
 import sys
@@ -27,7 +26,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from artkit import Model, split_hull_materials, SMOOTH  # noqa: E402
+from artkit import Model, split_hull_materials  # noqa: E402
 import build_air_weapons as aw  # noqa: E402
 import build_flattops as flattops  # noqa: E402
 import build_air_subs as air_subs  # noqa: E402
@@ -45,6 +44,7 @@ import build_merchants as merchants  # noqa: E402
 import build_fleet_hulls as fleet_hulls  # noqa: E402
 import build_deck_air as deck_air  # noqa: E402
 import build_rescue_air as rescue_air  # noqa: E402
+import build_lightning as lightning  # noqa: E402
 import build_air_force as air_force  # noqa: E402
 import build_uncrewed as uncrewed  # noqa: E402
 import build_patrol_air as patrol_air  # noqa: E402
@@ -61,7 +61,7 @@ PLATFORM_ART = ROOT / "assets" / "platforms"
 WEAPON_ART = ROOT / "assets" / "weapons"
 SIDECAR = HERE / "render_manifest.json"
 NEW_RECORDS = DATA / "theatres_2027_manifest.json"
-COPIES = {"jasdf_fighter_f35b": "rn_fighter_f35b", "irn_ssk_kilo_877ekm": "rfn_ssk_kilo_877"}
+COPIES = {"irn_ssk_kilo_877ekm": "rfn_ssk_kilo_877"}
 TRIANGLE_BUDGET = 25000
 
 
@@ -1116,6 +1116,7 @@ BUILDERS.update(airfields.BUILDERS)
 BUILDERS.update(escorts.BUILDERS)
 BUILDERS.update(northern.BUILDERS)
 BUILDERS.update(air_force.BUILDERS)
+BUILDERS.update(lightning.BUILDERS)
 BUILDERS.update(uncrewed.BUILDERS)
 BUILDERS.update(patrol_air.BUILDERS)
 BUILDERS.update(shipboard_rotors.BUILDERS)
@@ -1161,12 +1162,12 @@ def build_one(sid, spec, is_weapon):
     entry = {"kind": "weapon" if is_weapon else "platform"}
     if not is_weapon:
         entry["domain"] = spec["domain"]
-        if any(sid in source.BUILDERS for source in (northern, air_force, uncrewed, patrol_air, shipboard_rotors, strike_air)):
+        if any(sid in source.BUILDERS for source in (northern, air_force, lightning, uncrewed, patrol_air, shipboard_rotors, strike_air)):
             entry["recognition_revision"] = "2026-12-17"
         elif sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"
         elif sid in ("usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
-                     "usn_fighter_f35c", "rn_fighter_f35b", "fra_fighter_rafale_m",
+                     "fra_fighter_rafale_m",
                      "usn_aew_e2d", "fra_aew_e2c", "cw90_e2c", "cw90_s3a"):
             entry["recognition_revision"] = "2026-12-14"
         elif hasattr(m, "deck_height") or hasattr(m, "posts") or any(sid in source.BUILDERS for source in (airfields, escorts, deck_air, rescue_air, fleet_hulls, maritime, deep_sea, relief_air, shuttle_air)):

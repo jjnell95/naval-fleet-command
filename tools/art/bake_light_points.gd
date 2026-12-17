@@ -370,7 +370,7 @@ static func _extremes(model: Node3D, moving := true) -> Array:
 			for p in to_root * verts:
 				unique[p] = true
 	if moving:
-		_rotor_sweeps(model, unique)
+		_moving_parts(model, unique)
 	var points := PackedVector3Array(unique.keys())
 	var selected := {}
 	var slopes := [-9.0, -5.0, -3.0, -1.6, -0.8, -0.37, 0.0, 0.37, 0.8, 1.6, 3.0, 5.0, 9.0]
@@ -397,9 +397,21 @@ static func _extremes(model: Node3D, moving := true) -> Array:
 
 ## The parked mesh misses the moving blade tips. Bound the disc and the
 ## range through which it tilts so the camera never tracks each revolution.
-static func _rotor_sweeps(model: Node3D, unique: Dictionary) -> void:
+static func _moving_parts(model: Node3D, unique: Dictionary) -> void:
 	const Pose := preload("res://scripts/ui/aircraft_pose.gd")
+	const Motion := preload("res://scripts/ui/world_carrier_motion.gd")
 	Pose.prepare(model)
+	# The raised lift door becomes the highest point in a vertical landing.
+	if model.has_meta("lift_door"):
+		var door: Node3D = model.get_meta("lift_door")
+		var local := model.global_transform.affine_inverse() * door.global_transform
+		for part: MeshInstance3D in door.find_children("*", "MeshInstance3D", true, false):
+			var relative := door.global_transform.affine_inverse() * part.global_transform
+			for surface in part.mesh.get_surface_count():
+				var verts: PackedVector3Array = part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+				for v in relative * verts:
+					for step in range(1, 6):
+						unique[local * v.rotated(Vector3.BACK, Motion.LID_OPEN * step / 5.0)] = true
 	for group: String in ["rotors", "tail_rotors", "tilt_rotors", "propellers"]:
 		for hub: Node3D in model.get_meta(group, []):
 			var rim := Vector3.ZERO

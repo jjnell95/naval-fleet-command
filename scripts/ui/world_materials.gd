@@ -48,6 +48,7 @@ const TABLE := {
 	"airframe": [Finish.AIRFRAME, Color("89939c"), 0.55, 0.0],  # the tactical ghost greys, lighter underneath
 	"airframe_light": [Finish.AIRFRAME, Color("a2abb1"), 0.58, 0.0],
 	"airframe_blue": [Finish.AIRFRAME, Color("47607a"), 0.6, 0.0],
+	"airframe_slate": [Finish.AIRFRAME, Color("555f69"), 0.6, 0.06],
 	"missile_body": [Finish.ORDNANCE, Color("c3c8c4"), 0.5, 0.0],
 	"seeker": [Finish.ORDNANCE, Color("3b4240"), 0.3, 0.3],
 	"field_turf": [Finish.GROUND, Color("505e36"), 0.98, 0.0],

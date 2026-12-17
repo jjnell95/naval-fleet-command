@@ -11,6 +11,7 @@ nation = "UK"
 category = "fighter"
 domain = "air"
 length_m = 15.7
+recognition_note = "A wide lift-fan door sits just aft of the cockpit. Look for a single swivelling nozzle between the canted fins. This British example has a pale fin band."
 max_speed_kn = 1000.0
 cruise_speed_kn = 480.0
 turn_rate_deg_s = 7.0

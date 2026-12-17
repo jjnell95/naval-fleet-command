@@ -2,26 +2,11 @@
 import math
 
 from build_air_subs import (body_panel, cockpit, deck_trim, duct, foil, jet_body, jet_engine,
-                            landing_leg, lightning, loft)
+                            landing_leg, loft)
 from build_lifeline_air import (BLUE, DARK, GREY, METAL, SIDES, SKIN, WHITE, YELLOW, cabin,
                                 panel_lines, wing_mount)
-from build_livery import STENCIL, stencil
+from build_livery import stencil, tail_code
 from build_transport_gear import carriage
-
-
-def _tail_code(m, label, x, y, z, size, side, width, tilt=0.0, origin_z=0):
-    """Short low-visibility codes on the outer face of the fin."""
-    y1 = side*(width*.5 + .009)
-    for i, letter in enumerate(label):
-        for path in STENCIL[letter]:
-            points = [(6*i+int(a)-5, 3-int(b)) for a, b in zip(path[::2], path[1::2])]
-            for (a, b), (c, d) in zip(points, points[1:]):
-                t = .47 / math.hypot(c-a, d-b)
-                u, v = (d-b)*t, (a-c)*t
-                corners = [(a+u, b+v), (c+u, d+v), (c-u, d-v), (a-u, b-v)]
-                paint = m.vplate([(x-side*size*r, z+size*h) for r, h in corners],
-                                 y1-.006, y1+.006, "tail code", DARK)
-                paint.rotate((1, 0, 0), tilt, (0, 0, origin_z)).translate((0, y, 0))
 
 
 def _bands(m, leading, root, tip, sweep, height, z0, y, thickness, colours):
@@ -84,7 +69,7 @@ def sentry(m, spec):
     _bands(m, -11.64, 10.86, 2.94, 7.38, 8.78, .98, 0, .40, (WHITE, BLUE))
     m.rod((-18.52, 0, 9.61), (-23.91, 0, 9.61), .17, "fin aerial", GREY, 12)
     for side in SIDES:
-        _tail_code(m, "OK", -18.42, 0, 6.21, .213, side, .40)
+        tail_code(m, "OK", -18.42, 0, 6.21, .213, side, .40)
         stencil(m, "US AIR FORCE", shell, .139*L, 9.6, 62, 12.5, side, DARK)
         m.ellipsoid(16.39, side*1.80, -.51, 1.84, .27, .43, 22, 8, "cheek", GREY)
         foil(m, wing, side=side)
@@ -148,22 +133,14 @@ def eagle(m, spec):
         fin_y = side*1.44
         m.fin(-4.51, 4.63, 1.82, 3.48, 2.47, y=fin_y, z0=.25, thickness=.13, m=SKIN)
         _bands(m, -4.51, 4.63, 1.82, 2.47, 3.48, .25, fin_y, .13, (YELLOW, BLUE))
-        _tail_code(m, "ET", -7.12, fin_y, 2.12, .097, side, .13)
+        tail_code(m, "ET", -7.12, fin_y, 2.12, .097, side, .13)
         m.rod((-6.81, fin_y, 3.71), (-8.47, fin_y, 3.71), .135 if side > 0 else .069,
               "fin pod", GREY, 12)
         landing_leg(m, (-.45, side*.96, -.39), (-1.47, side*1.36, -1.77), .39)
     landing_leg(m, (4.17, 0, -.39), (4.82, 0, -1.88), .28, nose=True)
 
 
-def lightning_a(m, spec):
-    lightning(m, spec, variant="A")
-    L = spec["length_m"]
-    for side in SIDES:
-        _tail_code(m, "LF", -5.60, side*L*.078, 1.53, .075, side, .11, -side*.46, .23)
-
-
 BUILDERS = {
     "usaf_aew_e3": sentry,
     "usaf_fighter_f15ex": eagle,
-    "usaf_fighter_f35a": lightning_a,
 }

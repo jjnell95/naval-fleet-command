@@ -1,4 +1,4 @@
-"""Paint short service marks on a lofted cabin in the observer."""
+"""Paint short service marks on aircraft skins and fins in the observer."""
 
 import math
 
@@ -42,3 +42,18 @@ def stencil(m, label, shell, centre, width, angle, degrees, s, paint):
                         (x1-dy*normal, y1+dx*normal), (x0-dy*normal, y0+dx*normal)]
                 patch = [(centre-s*(x*cell-width/2), angle+(y-3)*degrees/6) for x, y in rect]
                 body_panel(m, 1, shell, patch, s, paint, "service lettering", 2)
+
+
+def tail_code(m, label, x, y, z, size, side, width, tilt=0.0, origin_z=0):
+    """Short low-visibility codes on the outer face of the fin."""
+    y1 = side*(width*.5 + .009)
+    for i, letter in enumerate(label):
+        for path in STENCIL[letter]:
+            points = [(6*i+int(a)-5, 3-int(b)) for a, b in zip(path[::2], path[1::2])]
+            for (a, b), (c, d) in zip(points, points[1:]):
+                t = .47 / math.hypot(c-a, d-b)
+                u, v = (d-b)*t, (a-c)*t
+                corners = [(a+u, b+v), (c+u, d+v), (c-u, d-v), (a-u, b-v)]
+                paint = m.vplate([(x-side*size*r, z+size*h) for r, h in corners],
+                                 y1-.006, y1+.006, "tail code", "rubber")
+                paint.rotate((1, 0, 0), tilt, (0, 0, origin_z)).translate((0, y, 0))

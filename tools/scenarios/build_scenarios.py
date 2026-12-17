@@ -334,7 +334,7 @@ def carrier_qualification():
                      {"platform": "nato_helo_nh90_nfh", "count": 1, "callsign": "Caiman", "first_modex": 31},
                      {"platform": "fra_helo_panther", "count": 1, "callsign": "Panther", "first_modex": 41}])
     s.unit("usn_lha_america", "USS America (LHA 6)", "BLUE", s.xy(67.20, 12.05), 0, 0,
-           air_wing=[{"platform": "rn_fighter_f35b", "count": 3, "callsign": "Lightning", "first_modex": 51},
+           air_wing=[{"platform": "usmc_fighter_f35b", "count": 3, "callsign": "Lightning", "first_modex": 51},
                      {"platform": "usn_helo_mh60r", "count": 2, "callsign": "Seahawk", "first_modex": 61},
                      {"platform": "usmc_fighter_av8b", "count": 2, "callsign": "Harrier", "first_modex": 101}])
     s.unit("ita_ddg_horizon", "Andrea Doria (D 553)", "BLUE", s.xy(67.35, 12.0), 0, 0)

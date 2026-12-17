@@ -42,6 +42,7 @@ PALETTE = {
     "airframe": ((.30, .36, .40), .58, .0),
     "airframe_light": ((.49, .56, .59), .62, .0),
     "airframe_blue": ((.23, .33, .39), .70, .0),
+    "airframe_slate": ((.145, .174, .202), .6, .06),
     "missile_body": ((.66, .70, .68), .50, .0),
     "seeker": ((.21, .24, .23), .27, .40),
     # Fixed sites: packed earth, concrete pads and drab vehicles read as land on the chart.

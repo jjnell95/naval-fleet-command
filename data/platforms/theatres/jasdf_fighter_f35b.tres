@@ -34,4 +34,5 @@ acoustic_signature = 0.0
 length_m = 15.7
 launch_requirement = "stovl"
 can_refuel = true
+recognition_note = "A red roundel marks the short wings. A broad panel behind the cockpit opens over the lift fan for a vertical landing."
 source_status = "PUBLIC: class identity, dimensions and broad fit; see docs/THEATRES_2027.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings, magazines and detachments. A 2027 recognition model, not a capability claim."

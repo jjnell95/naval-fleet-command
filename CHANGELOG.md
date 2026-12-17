@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Fly the Marine Corps F-35B from USS America, December 2026
+
+- America now embarks Marine Corps F-35Bs, including in Carrier Qualification. The British aircraft remains available for custom missions and saved engagements.
+- Follow a short takeoff or vertical landing to see the lift fan, door and turning exhaust. Distinguish the three F-35B operators in Reference and compare the F-35A with the wider carrier wing of the F-35C.
+
 ## Keep group orders in step with the pointer, December 2026
 
 - The command strip updates by the next frame when moving from open water onto a ship or back. Changing the selection also updates the available controls.

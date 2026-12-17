@@ -36,6 +36,12 @@ The meshes and paint are original approximations. The small nationality markings
 
 The [Navy’s MQ-4C](https://www.navair.navy.mil/product/MQ-4C) and [Boeing’s MQ-25A](https://www.boeing.com/defense/autonomous-and-unmanned-systems/mq-25-stingray) listings give the proportions used for the extended wings. The [Fire Scout](https://www.navair.navy.mil/news/MQ-8C-Fire-Scout-achieves-initial-operational-capability/Mon-07082019-1039) is based on the Bell 407. [Insitu](https://www.insitu.com/products/scaneagle) and [UMS Skeldar](https://umsskeldar.aero/unmanned-vtol-system-v-200-skeldar/) show the much smaller ScanEagle and V-200. See the pictures of the [Orlan-10](https://en.wikipedia.org/wiki/STC_Orlan-10), [Orion](https://commons.wikimedia.org/wiki/Category:Orion_UAV) and [Mohajer-6](https://en.wikipedia.org/wiki/Qods_Mohajer-6) for the different wing, tail and propeller arrangements. The meshes, details and markings are our own approximations. The existing flight and sensor values are unchanged.
 
+## Marine Corps F-35B
+
+The [Marine Corps photograph and caption](https://www.marines.mil/Photos/igsearch/f-35/igphoto/2001665680/) document an F-35B aboard USS America. [Rolls-Royce](https://www.rolls-royce.com/products-and-services/defence/aerospace/combat-jets/rolls-royce-liftsystem.aspx) describes the lift fan and swivelling rear nozzle. The model uses these as recognition cues. The markings, motion, timing and flight paths are illustrative.
+
+The default detachment for America and the training mission use a US Marine Corps aircraft. The earlier British entry remains available to old saves and custom scenarios. The Marine patrol fit shares the Japanese entry’s game load. Detachment sizes, loads, sensor and combat values are scenario choices and gameplay estimates.
+
 ## US Air Force runway aircraft
 
 The [Air Force E-3 Sentry fact sheet](https://www.af.mil/About-Us/Fact-Sheets/Display/article/104504/e-3-sentry-awacs/) gives the aircraft's role, dimensions and distinctive 707 airframe with a rotating dome. [Northrop Grumman](https://news.northropgrumman.com/e-2d/How-Northrop-Grumman-Leads-in-Airborne-Early-Warning-and-Control) lists the AN/APY-1 and AN/APY-2 on the E-3 family. The game uses an AN/APY-2 fit. The stripe turns for recognition regardless of sensor orders.

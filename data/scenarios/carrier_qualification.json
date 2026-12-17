@@ -13517,7 +13517,7 @@
       "speed_kn": 0,
       "air_wing": [
         {
-          "platform": "rn_fighter_f35b",
+          "platform": "usmc_fighter_f35b",
           "count": 3,
           "callsign": "Lightning",
           "first_modex": 51

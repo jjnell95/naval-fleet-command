@@ -637,7 +637,7 @@
   {
     "id": "jasdf_fighter_f35b",
     "kind": "platform",
-    "triangles": 6092
+    "triangles": 12492
   },
   {
     "id": "jgsdf_type12_battery",
@@ -1272,7 +1272,7 @@
   {
     "id": "rn_fighter_f35b",
     "kind": "platform",
-    "triangles": 6092
+    "triangles": 12756
   },
   {
     "id": "rn_helo_merlin_hm2",
@@ -1447,7 +1447,7 @@
   {
     "id": "usaf_fighter_f35a",
     "kind": "platform",
-    "triangles": 6700
+    "triangles": 11378
   },
   {
     "id": "usaf_hc130j",
@@ -1530,6 +1530,11 @@
     "triangles": 15348
   },
   {
+    "id": "usmc_fighter_f35b",
+    "kind": "platform",
+    "triangles": 12122
+  },
+  {
     "id": "usmc_kc130j",
     "kind": "platform",
     "triangles": 15704
@@ -1607,7 +1612,7 @@
   {
     "id": "usn_fighter_f35c",
     "kind": "platform",
-    "triangles": 5844
+    "triangles": 11506
   },
   {
     "id": "usn_fighter_fa18e",

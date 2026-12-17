@@ -149,7 +149,7 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 		if not first.spec.can_hover and parked.has(first):
 			var roll := parked[first].node as Node3D
 			var rotation_fraction := smoothstep(0.69, 1.0, fraction)
-			Motion.vector_ports(roll, Motion.ROLL_VECTOR * rotation_fraction)
+			Motion.vector_ports(roll, Motion.ROLL_VECTOR * rotation_fraction, smoothstep(.0, .26, fraction))
 			roll.rotate_object_local(Vector3.BACK, Motion.ROTATE_RAD * rotation_fraction)
 			roll.position.y += Motion.ROTATE_M * rotation_fraction * _deck.w
 	_ground_shadows(id, shore, first != null, occupied, records)

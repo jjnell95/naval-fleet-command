@@ -146,7 +146,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 	var extra_hinges := {"usaf_c5m": 2, "usaf_c17a": 2, "cw90_kc10a": 1, "cw90_sh3h": -1, "usmc_fighter_av8b": 1}
 	for id in ["cw90_f14a", "cw90_s3a", "cw90_e2c", "usn_aew_e2d", "fra_aew_e2c",
 			"usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
-			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
+			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "usmc_fighter_f35b", "fra_fighter_rafale_m",
 			"rn_helo_merlin_hm2", "rn_aew_crowsnest", "nato_helo_nh90_nfh", "fra_helo_panther",
 			"usn_cmv22b", "usmc_mv22b", "usaf_cv22b", "usaf_hc130j", "uscg_hc144b",
 			"usn_mh53e", "usmc_ch53k", "uscg_mh65e", "cw90_hh65a", "usmc_kc130j", "pla_helo_z9c",
