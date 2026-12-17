@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Read the speed the game is delivering, December 2026
+
+- When a heavy battle drops below real time, the clock now shows the lower rate. A half-speed frame average reads 1× > 0.5×.
+- Keep fractional steps from saved time settings consistent in the briefing, options, menus, controls and clock. Preset speeds still use whole numbers.
+
 ## Spend less time checking distant fleets, December 2026
 
 - Work out transmitter strength when a receiver can first use it. Reuse it within the same sensor update and discard it before the next one. Keep report order and the quarter-second clock unchanged.

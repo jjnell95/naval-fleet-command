@@ -2161,7 +2161,7 @@ func _palette_actions() -> Array[Dictionary]:
 		actions.append({"id": "ui_scale_%d" % percent, "label": "Interface size: %d%%" % percent, "description": "Scale text, chart labels and controls together.", "shortcut": "", "enabled": true, "state": "selected" if InterfaceScale.percent == percent else ""})
 	var ladder := SimClock.speeds()
 	for i in ladder.size():
-		actions.append({"id": "speed_%d" % i, "label": "Set time to %d×" % int(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
+		actions.append({"id": "speed_%d" % i, "label": "Set time to %s" % SimClock.speed_text(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
 	return actions
 
 
@@ -2919,7 +2919,10 @@ func set_classic_keys(on: bool, persist := true) -> void:
 func _set_time_scale(index: int) -> void:
 	var ladder := SimClock.speeds()
 	if index >= ladder.size():
-		radio.advise("%d× is the ceiling: %s" % [int(SimClock.ceiling()), ("T steps the time scale" if classic_keys else "keys 1 to %d set the time scale" % ladder.size()) if ladder.size() > 1 else "time runs at real time only"])
+		var hint := "Time runs at real time only."
+		if ladder.size() > 1:
+			hint = "T steps the time scale." if classic_keys else "Keys 1 to %d set the time scale." % ladder.size()
+		radio.advise("%s is the ceiling. %s" % [SimClock.speed_text(SimClock.ceiling()), hint])
 		return
 	SimClock.set_speed_index(maxi(index, 0))
 

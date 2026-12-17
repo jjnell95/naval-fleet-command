@@ -2,6 +2,8 @@
 
 How the code is laid out, how to run and test it, and what to check before calling a change done. What the game is and how to play it is in [README.md](README.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
 
+The [December engineering review](plans/2026-12-17-engineering-review.md) records the save and replay findings, timings for large fleets and a release checklist.
+
 ## The one rule
 
 Simulation and presentation are separate, and the separation is load-bearing.

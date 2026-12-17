@@ -185,10 +185,10 @@ func refresh() -> void:
 			watch_clock.add_theme_color_override("font_color", UITheme.FACE_INK_ALERT if unread else UITheme.INK)
 	buttons["weapon_control"].disabled = map.selected.is_empty()
 	# The asked rate, with what is delivered beside it while the battle cannot keep up.
-	buttons["time_menu"].text = "%s ▾" % SimClock.rate_text().replace("x", "×")
+	buttons["time_menu"].text = "%s ▾" % SimClock.rate_text("×")
 	var speed_tip := "Choose time acceleration or set a pause timer. Combat returns the watch to 1×."
 	if SimClock.rate_short():
-		speed_tip += "\nRunning at %d× of the %d× asked: the battle is too heavy for this speed." % [maxi(1, roundi(SimClock.achieved_rate())), int(SimClock.multiplier())]
+		speed_tip += "\nRequested %s. Running at %s under the current load." % [SimClock.speed_text(SimClock.multiplier()), SimClock.achieved_text()]
 	buttons["time_menu"].tooltip_text = speed_tip + "  [%s]" % KeyCommands.scale_keys()
 	buttons["toggle_pause"].tooltip_text = "Pause / resume [%s]. Orders can be issued while paused." % KeyCommands.pause_key()
 	buttons["options_menu"].text = options_label
@@ -197,7 +197,7 @@ func refresh() -> void:
 	if int(SimClock.paused) != _pause_state:
 		_pause_state = int(SimClock.paused)
 		buttons["toggle_pause"].icon = UITheme.watch_light(SimClock.paused)
-	var caption := "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
+	var caption := "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text("×")
 	buttons["toggle_pause"].text = pause_timer.pause_caption(caption) if pause_timer != null else caption
 	_update_hint()
 
@@ -336,6 +336,6 @@ static func time_items() -> Array:
 	for i in ladder.size():
 		var note := "  Real time" if i == 0 else ("  Ceiling" if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else "")
 		var shortcut := "" if KeyCommands.classic else "  [%d]" % (i + 1)
-		items.append(CdsMenus.item("%d×%s%s" % [int(ladder[i]), note, shortcut],
+		items.append(CdsMenus.item("%s%s%s" % [SimClock.speed_text(ladder[i]), note, shortcut],
 			{"kind": "palette", "id": "speed_%d" % i}, false, "Choosing a speed leaves a paused watch paused.", 1 if SimClock.speed_index == i else 0))
 	return items
