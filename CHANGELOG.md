@@ -2,6 +2,16 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep group orders in step with the pointer, December 2026
+
+- The command strip updates by the next frame when moving from open water onto a ship or back. Changing the selection also updates the available controls.
+- Keep the existing course preview while moving across the same type of water between regular updates. The game still checks the current orders and positions when you click.
+
+## Keep the current watch when a save has broken screen records, December 2026
+
+- Check the saved track numbers, groups, logs and clock before leaving the current engagement. A rejected load keeps the selection, pause state and recovery slots.
+- Restore usable chart marks, circles and corridors up to the same 64-item limit as the live chart. Continue numbering from the last valid label.
+
 ## Check the engagement that actually ran, December 2026
 
 - The scenario sweep checks the loaded operation, seed, AI mode, terrain and exact finish time. It rejects incomplete runs and engine errors even after a successful process exit.

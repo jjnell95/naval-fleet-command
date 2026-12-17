@@ -62,6 +62,7 @@ const DRAG_MASK := {
 	MOUSE_BUTTON_RIGHT: MOUSE_BUTTON_MASK_RIGHT,
 }
 enum InteractionMode { SELECT, MOVE, PATROL, PICK, RULER }
+enum CourseTarget { NONE, WATER, LAND }
 ## NTDS frames, or the platforms' plan views at three sizes (JFC's graphic symbols).
 enum SymbolMode { NTDS, SMALL, MEDIUM, LARGE }
 ## The quick range circle: off, following the cursor, fixed.
@@ -2649,19 +2650,23 @@ func _move_acceptance(target: Vector2) -> CoursePreview:
 
 ## The group line in the command strip follows a possible right-click.
 ## Only offer a course over empty chart, never over a contact or leg.
-func group_course_at_pointer() -> CoursePreview:
+func course_target_at_pointer() -> CourseTarget:
 	if selected.size() < 2 or not _mouse_inside or not _chart_accepts_point(_mouse) or not is_visible_in_tree():
-		return null
+		return CourseTarget.NONE
 	if interaction_mode != InteractionMode.SELECT or _drag_mode != DragMode.NONE or overlay_covered or menu_open:
-		return null
+		return CourseTarget.NONE
 	if _tasking_at(_mouse) or _air_board_at(_mouse) or not _radio_at(_mouse).is_empty():
-		return null
+		return CourseTarget.NONE
 	var sample := _hover_sample()
 	if _symbol_at(_mouse, true, sample) != null or not _waypoint_at(_mouse, sample).is_empty():
+		return CourseTarget.NONE
+	return CourseTarget.LAND if _chart_land_at(screen_to_world(_mouse)) else CourseTarget.WATER
+
+
+func group_course_at_pointer(target: CourseTarget = course_target_at_pointer()) -> CoursePreview:
+	if target == CourseTarget.NONE or not _has_controllable_selection():
 		return null
-	if not _has_controllable_selection():
-		return null
-	return _move_acceptance(screen_to_world(_mouse))
+	return CoursePreview.new(selected, player_faction, screen_to_world(_mouse), target == CourseTarget.LAND)
 
 
 ## Land as the chart draws it: the scenario's coastline polygons inside the charted box, and beyond

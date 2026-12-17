@@ -18,6 +18,10 @@ var options_label := "NORMAL"
 var options_tooltip := ""
 var _hint: Label
 var _refresh := 0.0
+var _group_pointer := Vector2.INF
+var _group_target := TacticalMap.CourseTarget.NONE
+var _selection_dirty := false
+var _group_append := false
 var _icons := false
 var _pause_state := -1
 var _last_unread := -1
@@ -90,6 +94,8 @@ func _ready() -> void:
 	if map != null:
 		map.interaction_mode_changed.connect(func(_moving: bool) -> void: _update_hint())
 		map.tool_step_changed.connect(_update_hint)
+		map.selection_changed.connect(_selection_changed)
+		map.track_selected.connect(_selection_changed)
 	# The expanded chart covers the data display. Keep a clock and its message lamp
 	# by the speed controls, and a single click back to the player's split.
 	restore_panes = _extra_key(row, "Panes", "Restore the lower panes [Shift+G]", "chart_full")
@@ -168,14 +174,22 @@ func _fit_icons() -> void:
 
 func _process(delta: float) -> void:
 	_refresh += delta
-	if _refresh >= 0.15:
+	if _selection_dirty or _refresh >= 0.15:
 		_refresh = 0.0
 		refresh()
+	elif map != null and map.selected.size() > 1 and map.interaction_mode == TacticalMap.InteractionMode.SELECT:
+		_group_hint(true)
+
+
+## Coalesce chart selection and contact signals from one click.
+func _selection_changed(_value: Variant) -> void:
+	_selection_dirty = true
 
 
 func refresh() -> void:
 	if map == null or buttons.is_empty():
 		return
+	_selection_dirty = false
 	if watch_clock.visible:
 		var unread := display.unread_alerts if display != null else 0
 		watch_clock.text = ("● " if unread else "") + DataDisplay.clock_text()
@@ -235,12 +249,7 @@ func _selection_hint() -> void:
 		_prompt("Click a platform to select it   •   Right-click for options   •   H for keys",
 			["Click a platform   •   H for keys", "Click to select  •  H for keys", "H for keys"])
 	elif count > 1:
-		var course := map.group_course_at_pointer()
-		if course != null:
-			_course_hint(course, Input.is_key_pressed(KEY_SHIFT))
-			return
-		_prompt("%d selected   •   Right-click a selected platform for orders" % count,
-			["%d selected   •   Right-click for orders" % count, "%d   •   Right-click for orders" % count, "%d  •  Right-click orders" % count, "%d selected  •  Orders" % count])
+		_group_hint(false)
 	else:
 		var u: Unit = map.selected[0]
 		var number := map.track_number_text(u)
@@ -251,6 +260,30 @@ func _selection_hint() -> void:
 		else:
 			var order := DataDisplay.orders_text(u)
 			_prompt("%s  |  %s" % [u.callsign, order], ["%s  |  %s" % [number, order], order, "%s  |  %s…" % [number, order.get_slice(" ", 0)], number])
+
+
+## Respond to motion by the next frame. Moving between two points on open
+## water need not recheck every selected platform. A regular refresh always
+## rebuilds the tally so a change in flight state or orders is picked up.
+func _group_hint(motion_only: bool) -> void:
+	var point := map._mouse if map._mouse_inside else Vector2.INF
+	var append := Input.is_key_pressed(KEY_SHIFT)
+	var count := map.selected.size()
+	var same_action := motion_only and append == _group_append
+	if same_action and point == _group_pointer:
+		return
+	_group_pointer = point
+	var target := map.course_target_at_pointer()
+	if same_action and target == _group_target:
+		return
+	_group_target = target
+	_group_append = append
+	var course := map.group_course_at_pointer(target)
+	if course != null:
+		_course_hint(course, append)
+		return
+	_prompt("%d selected   •   Right-click a selected platform for orders" % count,
+		["%d selected   •   Right-click for orders" % count, "%d   •   Right-click for orders" % count, "%d  •  Right-click orders" % count, "%d selected  •  Orders" % count])
 
 
 func _course_hint(course: CoursePreview, append: bool) -> void:
