@@ -4,6 +4,7 @@ extends PanelContainer
 ## The front end's REFERENCE: the dusk backdrop, a grey-metal panel, a starred-list look for the
 ## catalogue, the 3D stage in the three-line frame and the dossier in a text box.
 signal closed()
+const Search := preload("res://scripts/ui/equipment_search.gd")
 const ORBIT_HINT := "DRAG TO ORBIT  ·  SCROLL TO ZOOM"
 const FACILITY_NAMES := {
 	"airfield": "Airfield",
@@ -70,6 +71,7 @@ var _detail: RichTextLabel
 var _stage: ModelStage
 var _search: LineEdit
 var _specs: Array = []
+var _matched_ships := {}
 ## The list's rows: an index into _specs, or -1 for a heading row.
 var _rows: Array[int] = []
 ## Set by Main when it can; otherwise the sibling Simulation node is used. The library opens on
@@ -139,12 +141,17 @@ func _ready() -> void:
 	_weapon_button.pressed.connect(func() -> void: _set_mode(true))
 	modes.add_child(_weapon_button)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search class, aircraft, weapon, nation or role"
+	_search.placeholder_text = "Search ship, class, aircraft, weapon or role"
 	_search.right_icon = UIIcons.get_icon("search", 16, UITheme.INK_FAINT, 1.0)
 	_search.custom_minimum_size.y = 30
 	_search.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search.clear_button_enabled = true
 	_search.text_changed.connect(_filter)
+	_search.text_submitted.connect(func(_text: String) -> void:
+		if not _specs.is_empty():
+			_list.grab_focus()
+			_list.ensure_current_is_visible())
 	toolbar.add_child(_search)
 	_domain_picker = OptionButton.new()
 	_domain_picker.custom_minimum_size = Vector2(190, 30)
@@ -395,20 +402,30 @@ func _filter(query: String, candidates: Array = [], select_first := true) -> voi
 	var records := candidates
 	if records.is_empty():
 		records = sorted_catalogue(_weapons)
-	var terms := Array(query.to_lower().split(" ", false))
+	var terms := Search.words(query)
+	var first := 0
+	var best := -1
+	_matched_ships.clear()
 	for p in records:
+		if _domain != "all" and (not WeaponPresentation.matches(p, _domain) if _weapons else p.domain != _domain):
+			continue
 		var name_text: String = p.family if _weapons else p.short_name
-		var search_text: String = p.display_name + " " + name_text
-		if not _weapons:
-			var era := "1990" if p.id.begins_with(DataDB.COLD_WAR_PREFIX) else "2027"
-			search_text += " " + " ".join([p.nation, p.role, p.category, era]) + SupportFlightStrip.keywords(p)
+		var score := 0
+		if _weapons:
+			if not Search.matches(terms, " ".join([p.display_name, p.family, p.short_name])):
+				continue
+			score = Search.name_rank(terms, p.short_name, p.display_name)
+		else:
+			score = Search.platform_rank(terms, p, _matched_ships)
+			if score < 0:
+				continue
 			if DataDB.platforms_by_short_name(p.short_name).size() > 1:
+				var era := "1990" if p.id.begins_with(DataDB.COLD_WAR_PREFIX) else "2027"
 				var qualifier: String = era if DataDB.platforms_by_short_name(p.short_name, p.id).size() == 1 else p.nation
 				name_text += " · " + qualifier
-		var category: String = p.type if _weapons else p.domain
-		search_text = search_text.to_lower()
-		if not terms.all(func(term: String) -> bool: return term in search_text) or (_domain != "all" and (not WeaponPresentation.matches(p, _domain) if _weapons else category != _domain)):
-			continue
+		if score > best:
+			first = _specs.size()
+			best = score
 		if grouped:
 			var heading := group_name(p, _weapons)
 			if _specs.is_empty() or group_name(_specs[-1], _weapons) != heading:
@@ -424,8 +441,10 @@ func _filter(query: String, candidates: Array = [], select_first := true) -> voi
 		_list.set_item_tooltip(_list.item_count - 1, p.display_name)
 	_count.text = count_text(_specs.size(), _weapons)
 	if select_first and not _specs.is_empty():
-		_list.select(_rows.find(0))
-		_select(0)
+		_list.select(_rows.find(first))
+		_list.ensure_current_is_visible()
+		_list.ensure_current_is_visible.call_deferred()
+		_select(first)
 	elif _specs.is_empty():
 		_empty_entry("No matches", "Try another search or domain.")
 
@@ -491,6 +510,7 @@ func _empty_entry(title: String, subtitle: String) -> void:
 	_stage.show_asset("", _weapons)
 	_title.text = title.to_upper()
 	_subtitle.text = subtitle
+	_subtitle.tooltip_text = ""
 	_eyebrow.text = "RECOGNITION LIBRARY"
 	_detail.text = ""
 	_clear_loadout()
@@ -520,11 +540,15 @@ func _select(index: int) -> void:
 	_stage.show_asset(p.id, _weapons)
 	_clear_loadout()
 	if _weapons:
+		_subtitle.tooltip_text = ""
 		_show_weapon(p)
 		return
 	_eyebrow.text = "%s  /  %s  /  %s" % [p.nation, p.domain.to_upper(), p.category.to_upper()]
 	_title.text = p.short_name.to_upper()
 	_subtitle.text = p.display_name
+	if _matched_ships.has(p.id):
+		_subtitle.text = "%s   ·   %s" % [_matched_ships[p.id], p.display_name]
+	_subtitle.tooltip_text = _subtitle.text
 	var lines := PackedStringArray()
 	lines.append("[font_size=18][b]%s[/b][/font_size]\n" % p.role)
 	if p.recognition_note != "":

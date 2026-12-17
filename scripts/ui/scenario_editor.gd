@@ -13,6 +13,7 @@ enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
 const Desk := preload("res://scripts/ui/operations_style.gd")
 const Protection := preload("res://scripts/ui/editor_protection.gd")
+const Search := preload("res://scripts/ui/equipment_search.gd")
 const AirWingEditor := preload("res://scripts/ui/air_wing_editor.gd")
 const RadioEditor := preload("res://scripts/ui/scenario_radio.gd")
 const EMPTY_PALETTE_HINT := "No platforms match. Change the search or equipment era to place a unit."
@@ -710,31 +711,38 @@ func _spin(parent: Node, label: String, lo: float, hi: float, step: float, on_ch
 func _fill_palette() -> void:
 	_palette.clear()
 	_palette_specs = []
-	var query := _palette_search.text.to_lower() if _palette_search != null else ""
+	var query := _palette_search.text.strip_edges().to_lower() if _palette_search != null else ""
+	var terms := Search.words(query)
+	var first := 0
+	var best := -1
+	var names := {}
 	var era := _palette_era.selected if _palette_era != null else 0
 	for spec: PlatformSpec in DataDB.all_platforms():
 		if era == 1 and spec.id.begins_with("cw90_"):
 			continue
 		if era == 2 and not spec.id.begins_with("cw90_"):
 			continue
-		if query != "" and not (spec.id + " " + spec.display_name + " " + spec.nation + " " + spec.category).to_lower().contains(query):
+		var rank := Search.platform_rank(terms, spec, names)
+		if rank < 0 and spec.id.contains(query):
+			rank = 0
+		if rank < 0:
 			continue
+		# Prefer a ship on a tie. Aircraft need a compatible host.
+		var score := rank * 2 + int(spec.domain == "surface")
+		if score > best:
+			first = _palette_specs.size()
+			best = score
 		_palette_specs.append(spec)
 	for spec: PlatformSpec in _palette_specs:
 		var glyph := MapSymbols.category_glyph(spec.category, spec.domain)
 		_palette.add_item("%-3s %s · %s" % [glyph, spec.nation if spec.nation != "" else "—", spec.display_name])
+		if names.has(spec.id):
+			_palette.set_item_tooltip(_palette.item_count - 1, "%s  ·  %s" % [names[spec.id], spec.display_name])
 	_preview.visible = not _palette_specs.is_empty()
 	if _palette_specs.is_empty():
 		palette_platform = ""
 		_preview.spec_override = null
 	else:
-		# Start on a surface ship: an aircraft cannot be placed until a deck exists, so opening
-		# on one makes the first click on the chart fail.
-		var first := 0
-		for i in _palette_specs.size():
-			if _palette_specs[i].domain == "surface":
-				first = i
-				break
 		_palette.select(first)
 		_palette.ensure_current_is_visible()
 		_palette.ensure_current_is_visible.call_deferred()

@@ -7,6 +7,7 @@ signal applied(side: String, rows: Array)
 
 const Desk := preload("res://scripts/ui/operations_style.gd")
 const RowList := preload("res://scripts/ui/tactical_row_list.gd")
+const Search := preload("res://scripts/ui/equipment_search.gd")
 const ShipNames := preload("res://scripts/simulation/ship_names.gd")
 
 var _side := ""
@@ -191,19 +192,20 @@ func _filter(key: String) -> void:
 
 func _show_catalogue(prefer := "") -> void:
 	var focus_id := prefer if prefer != "" or _spec == null else _spec.id
-	var query := _search.text.strip_edges().to_lower()
+	var terms := Search.words(_search.text)
 	var selected := 0
+	var best := -1
 	_shown.clear()
 	_list.clear_rows()
 	for spec in _catalogue:
 		if _category != "" and FleetClasses.kind(spec) != _category:
 			continue
-		if query != "":
-			var text := " ".join([spec.display_name, spec.short_name, spec.nation, spec.category, " ".join(ShipNames.choices(spec.id))])
-			if not text.to_lower().contains(query):
-				continue
-		if spec.id == focus_id:
+		var score := Search.platform_rank(terms, spec)
+		if score < 0:
+			continue
+		if score > best or (score == best and spec.id == focus_id):
 			selected = _shown.size()
+			best = score
 		_shown.append(spec)
 		_list.add_row(spec.display_name, spec.nation)
 	if _shown.is_empty():

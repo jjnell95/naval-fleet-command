@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Find a class by ship name or hull number, December 2026
+
+- F7, Fleet Builder and the mission editor accept names from the ship register, including numbers where recorded. Type `ddg79` for USS Oscar Austin, or `USS Nevada` for the Ohio class.
+- F7 highlights a matching aircraft ahead of ships that mention it. Press Enter to browse the results with the arrow keys. The list keeps its national headings and an ambiguous contact still requires a choice.
+- Searching by designation accepts or omits punctuation on aircraft, platforms and ordnance.
+
 ## Air wings in the mission editor, December 2026
 
 - Choose a complete air group, review the aircraft and add them together at a shore station. One Undo removes just that addition. Each era has its own choices.
