@@ -399,3 +399,38 @@ func test_indexed_cycle_matches_the_reference_under_an_enemy_mission_plan() -> v
 ## timed on each path's plot, saved and restored half way like the rest of the engagement.
 func test_indexed_cycle_matches_the_reference_through_a_group_attack() -> void:
 	_battle(HORMUZ, 45, 900.0, 600.0, "RED")
+
+
+func test_transmitter_power_is_measured_only_within_the_listeners_horizon() -> void:
+	var world := _world()
+	var um: UnitManager = world[0]
+	var tm: TrackManager = world[1]
+	var sm: SensorManager = world[2]
+	var listener := _named(um, "Burke")
+	var near := _named(um, "Nanchang")
+	var far := _named(um, "Eye")
+	near.position = Vector2(-3, 0)
+	far.position = Vector2(-2000, 0)
+	far.radar_on = true
+	near.radar_on = true
+	var oi := um.units.find(listener)
+	var a := um.units.find(near)
+	var b := um.units.find(far)
+	var slice := SensorManager.CycleFacts.new(um.units)
+	assert_true(slice.emitting[a] and slice.emitting[b])
+	assert_true(slice.power[a] < 0.0 and slice.power[b] < 0.0, "no receiver has looked yet")
+	sm._esm_pass_indexed(slice, oi, 1.0)
+	assert_true(slice.power[a] > 0.0)
+	assert_eq(slice.power[a], Detection.emitted_radar_power(near))
+	assert_true(slice.power[b] < 0.0, "outside the horizon")
+	# A different slice can have a different set of transmitters.
+	near.radar_on = false
+	far.position = Vector2(-6, 0)
+	slice = SensorManager.CycleFacts.new(um.units)
+	sm._esm_pass_indexed(slice, oi, 2.0)
+	assert_true(slice.power[a] < 0.0, "no stale value from the previous slice")
+	assert_eq(slice.power[b], Detection.emitted_radar_power(far))
+	sm.free()
+	tm.free()
+	um.free()
+	Terrain.clear()

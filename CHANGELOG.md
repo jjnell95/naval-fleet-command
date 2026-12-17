@@ -2,6 +2,10 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Spend less time checking distant fleets, December 2026
+
+- Work out transmitter strength when a receiver can first use it. Reuse it within the same sensor update and discard it before the next one. Keep report order and the quarter-second clock unchanged.
+
 ## Delete only the saved engagement you confirmed, December 2026
 
 - Check that the selected slot still contains the version shown when you pressed Delete. If another session replaced it, refresh the list and leave the newer file alone.
