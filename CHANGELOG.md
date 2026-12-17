@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Check the saved simulation before replacing an engagement, December 2026
+
+- Refuse damaged clocks, broken flight lists and mismatched equipment or weapon records before loading. A rejected save leaves the current watch at the same time.
+- Restore only the fields an engagement can save. Keep the scene's own connections, counters and caches intact when loading older files with extra keys.
+
 ## Fly the Marine Corps F-35B from USS America, December 2026
 
 - America now embarks Marine Corps F-35Bs, including in Carrier Qualification. The British aircraft remains available for custom missions and saved engagements.

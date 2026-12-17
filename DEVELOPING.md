@@ -110,7 +110,7 @@ Units are in nautical miles on a flat plane with y north; speeds in knots, beari
 | `scripts/ui/ui_theme.gd`, `jfc_style.gd`, `ui_icons.gd`, `interface_scale.gd` | the theme (built in code, no `.tres`) and the shared dialog header, bevels and lamps, icons, interface size |
 | `scripts/ui/confirm_discard.gd` | the shared question before leaving, restarting, clearing or deleting work |
 | `scripts/ui/sound_fx.gd`, `crew_voice.gd`, `user_settings.gd` | sound cues and the ambient bed, the bundled crew radio clips, preferences in `user://settings.cfg` |
-| `scripts/simulation/sim_snapshot.gd`, `scripts/core/save_game.gd` | saved engagements: the whole simulation state, and the files on disk |
+| `scripts/simulation/sim_snapshot.gd`, `scripts/simulation/snapshot_checks.gd`, `scripts/core/save_game.gd` | saved engagement format, model checks before loading and files on disk |
 | `scripts/simulation/scenario_workshop.gd` | seeded custom fleets, authoring validation and reinforcement export |
 | `scripts/systems/ai_controller.gd`, `ai_plan.gd` | the opposing commander: it works from its own tracks and follows the scenario's plan |
 | `scripts/core/commander_log.gd`, `campaign_book.gd`, `campaign_force.gd` | best results per mission, campaign gates and optional returning ship condition over `data/campaigns.json` |
@@ -274,6 +274,8 @@ The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a
 ## Save history
 
 A load first checks the file, then validates the command screen in `scripts/ui/saved_presentation.gd` and the model in `SimSnapshot.Checked`. A malformed group, track number, clock or log fails before the current engagement changes or any recovery slot rotates. Missing presentation fields still use their legacy defaults. Optional overlays such as chart aids keep the entries they can draw and ignore unusable ones.
+
+`snapshot_checks.gd` checks the saved timers, observer positions, operational lists and references before the simulation installs the embedded scenario. The reader uses the same entity variables, exceptions and manager field lists as the writer. Native properties, scene connections and retired fields stay out of the restore. Keep the old sensor cycle valid until its first tick, including when a player immediately saves again. When changing the format, run `test_snapshot_validation.gd`, `test_save_migration.gd` and the continuation checks.
 
 Use `SaveGame.next_autosave_slot()` for automatic writes. It returns the next number after all existing numbered slots, including files that cannot be read. Pruning checks the header and checksum before counting a file against the history. Non-canonical numbers and headers tagged as manual or quick are excluded. Older automatic files can lack a kind. Manual saves start with the current millisecond and skip occupied slots, including interrupted writes. File listing and rotation both accept an interrupted replacement with only a `.previous` file.
 
