@@ -23,6 +23,10 @@ func run(scene_tree: SceneTree) -> void:
 	await _frames()
 	await _library_key(KEY_F7)
 	checks["F7 on the operations desk opens a rotating Reference model"] = main._library.visible and not main._menu.visible and main._library._stage._spin and main._library._spin_button.button_pressed
+	if OS.get_cmdline_user_args().has("--compare-only"):
+		await _comparison()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--lookup-only"):
 		await _look_up()
 		_finish()
@@ -172,6 +176,101 @@ func _support_workshop() -> void:
 ## A paused fixture isolates the library's response to a held report. The plot first
 ## knows no class, then knows the class shared by both operators. Its hidden aircraft is
 ## Japanese in both cases. Only the player chooses a particular catalogue entry.
+func _comparison() -> void:
+	var library := main._library
+	var board := library._board
+	var live := library._stage
+	checks["no second viewport before first use"] = board.reference == null
+	await _type_in(library._search, "uss nevada")
+	await _click_control(_button_named(library, "PROFILE"))
+	await _click_control(library._compare)
+	checks["pin keeps focus on search"] = library._search.has_focus() and board.pinned == DataDB.platform("usn_sub_ohio")
+	await _shot("pin")
+	await _type_in(library._search, "2027 los angeles")
+	await _frames()
+	var fixed := board.reference
+	if fixed == null:
+		checks["reference stage loaded"] = false
+		return
+	checks["paired hulls"] = live._id == "usn_sub_los_angeles" and fixed._id == "usn_sub_ohio"
+	checks["hull profiles fit"] = _model_fits(live) and _model_fits(fixed)
+	checks["linked hulls"] = _same_pose(live, fixed) and board._pair.vertical
+	checks["equal scale uses class lengths"] = absf(_projection(fixed) / maxf(1.0, _projection(live)) - 170.0 / 110.0) < 0.012
+	checks["two names in the dossier"] = library._detail.text.contains("Ohio") and library._detail.text.contains("Los Angeles")
+	await _shot("boats")
+	checks["idle plates only redraw on change"] = live._viewport.render_target_update_mode in [SubViewport.UPDATE_DISABLED, SubViewport.UPDATE_ONCE] and fixed._viewport.render_target_update_mode in [SubViewport.UPDATE_DISABLED, SubViewport.UPDATE_ONCE]
+	checks["both scale bars calibrated"] = is_equal_approx(board._held.ruler.metres / board._held.ruler.pixels, board._active.ruler.metres / board._active.ruler.pixels)
+	var before_turn := hash(fixed._viewport.get_texture().get_image().get_data())
+	await _click_control(board._same)
+	checks["individual fit enlarges shorter hull"] = not board._same.button_pressed and _projection(live) > _projection(fixed) * 0.93
+	await _shot("fit")
+	await _click_control(board._same)
+	var point := fixed.get_global_rect().get_center()
+	var span := live._camera.size
+	await _click(point, MOUSE_BUTTON_WHEEL_DOWN)
+	checks["zoom from pinned model"] = live._camera.size > span and is_equal_approx(live._zoom, fixed._zoom)
+	var pose := live._camera.global_basis
+	await _orbit_plate(point)
+	checks["orbit from pinned model"] = not live._camera.global_basis.is_equal_approx(pose) and _same_pose(live, fixed)
+	await _shot("orbit")
+	checks["turn repaints the model texture"] = hash(fixed._viewport.get_texture().get_image().get_data()) != before_turn
+	await _click_control(_button_named(library, "3D"))
+	await _type_in(library._search, "zzz no such class")
+	checks["no match leaves only the pin"] = live._model == null and fixed._model != null and fixed.is_visible_in_tree() and not live.is_visible_in_tree()
+	await _shot("missing")
+	pose = fixed._camera.global_basis
+	await _click_control(library._spin_button)
+	await _frames()
+	checks["pin still turns without match"] = not fixed._camera.global_basis.is_equal_approx(pose)
+	await _click_control(library._spin_button)
+	await _type_in(library._search, "f35a")
+	await _click_control(library._compare)
+	checks["unpin restores fits"] = board.pinned == null and fixed._model == null and library._belt.visible and live._id == "usaf_fighter_f35a"
+	await _click_control(library._compare)
+	await _type_in(library._search, "f35c")
+	await _click_control(_button_named(library, "PLAN"))
+	checks["paired aircraft fit"] = _model_fits(live) and _model_fits(fixed)
+	checks["linked plan view"] = _same_pose(live, fixed) and not board._pair.vertical
+	checks["equal length aircraft have equal projected length"] = absf(_projection(fixed) - _projection(live)) <= 2.0 and _projection(live) > 80.0
+	await _shot("wings")
+	await _click_control(_button_named(library, "FRONT"))
+	checks["front view from either model"] = live._camera.global_basis.z.is_equal_approx(Vector3.RIGHT) and _same_pose(live, fixed) and _model_fits(live) and _model_fits(fixed)
+	await _shot("front")
+	await _click_control(library._spin_button)
+	await _frames()
+	checks["both rotate together"] = live._spin and _same_pose(live, fixed)
+	await _library_key(KEY_F7)
+	checks["close releases pin and both views stop rendering"] = board.pinned == null and fixed._model == null and fixed._viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED and live._viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED
+
+
+func _projection(stage: ModelStage) -> float:
+	var half := Vector3.RIGHT * stage._model_bounds.size.x * 0.5
+	var centre := stage._model_bounds.get_center()
+	return stage._camera.unproject_position(centre + half).distance_to(stage._camera.unproject_position(centre - half))
+
+
+func _same_pose(a: ModelStage, b: ModelStage) -> bool:
+	return a._camera.global_basis.is_equal_approx(b._camera.global_basis)
+
+
+func _orbit_plate(point: Vector2) -> void:
+	var window := main.get_viewport()
+	var press := InputEventMouseButton.new()
+	press.position = point
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	window.push_input(press, true)
+	var turn := InputEventMouseMotion.new()
+	turn.relative = Vector2(-86, 48)
+	turn.position = point + turn.relative
+	turn.button_mask = MOUSE_BUTTON_MASK_LEFT
+	window.push_input(turn, true)
+	press.pressed = false
+	press.position = turn.position
+	window.push_input(press, true)
+	await _frames()
+
+
 func _look_up() -> void:
 	var library := main._library
 	await _type_in(library._search, "F-35")

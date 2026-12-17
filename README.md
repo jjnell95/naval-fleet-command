@@ -257,6 +257,8 @@ These are game values. A delivery spends the load once. Each crate shortens one 
 
 Press **F7** and type a class, a Fleet Builder ship name or a hull number. Try [`USS Nevada`](docs/2026-12-17-ship-lookup.png), `DDG-79`, `F35` or `Air Force F15EX`. Names take priority over mentions in other descriptions. Press **Enter** to move into the list and use the arrow keys. **Ordnance** also understands designations such as `AIM120`. The ship register spans each class’s history. It does not indicate which ships are at sea or available in a particular year.
 
+In **F7**, select a platform and choose **Compare**. Type the second name or click another row. Try **Profile** with [Ohio and Los Angeles](docs/2026-12-17-compare-boats.png), or **Plan** with [F-35A and F-35C](docs/2026-12-17-compare-wings.png). Drag either view to turn both. The wheel zooms both together. The scale bars use each class’s listed length, so the comparison is approximate. Clear **Same scale** to fit each model independently. **Unpin** returns to the selected entry and its fit.
+
 To find an aircraft, press **F7** and search for `evacuate 1990`, `evacuate 2027`, `crates` or `sea rescue`. The flight options below the model show each unarmed transport’s capacity in the game.
 
 For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.

@@ -154,6 +154,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_c
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --timer-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-timer   # set, cancel and run to a scheduled pause
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --compare-only --capture --ui-scale=125 --output-dir=res://work/ci-compare  # linked angles, scale, independent framing, empty search and release
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --lookup-only --capture --ui-scale=125 --output-dir=res://work/ci-lookup  # keyboard search, ship register, ordnance, focus and return
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon, night hull contrast, lunar disc and reflected light

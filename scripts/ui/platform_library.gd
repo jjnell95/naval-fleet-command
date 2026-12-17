@@ -4,7 +4,9 @@ extends PanelContainer
 ## The front end's REFERENCE: the dusk backdrop, a grey-metal panel, a starred-list look for the
 ## catalogue, the 3D stage in the three-line frame and the dossier in a text box.
 signal closed()
+const Board := preload("res://scripts/ui/recognition_board.gd")
 const Search := preload("res://scripts/ui/equipment_search.gd")
+const COMPARE_HINT := "Pin the selected class, then choose another to compare both models."
 const ORBIT_HINT := "DRAG TO ORBIT  ·  SCROLL TO ZOOM"
 const FACILITY_NAMES := {
 	"airfield": "Airfield",
@@ -69,6 +71,9 @@ const PROFILES := {
 var _list: ItemList
 var _detail: RichTextLabel
 var _stage: ModelStage
+var _board: Board
+var _compare: Button
+var _dossier_title: Label
 var _search: LineEdit
 var _specs: Array = []
 var _matched_ships := {}
@@ -160,6 +165,13 @@ func _ready() -> void:
 		_domain = _domain_picker.get_item_metadata(index)
 		_filter(_search.text))
 	toolbar.add_child(_domain_picker)
+	_compare = Button.new()
+	_compare.text = "COMPARE"
+	_compare.custom_minimum_size = Vector2(106, 30)
+	_compare.theme_type_variation = "QuietButton"
+	_compare.tooltip_text = COMPARE_HINT
+	_compare.pressed.connect(_toggle_comparison)
+	toolbar.add_child(_compare)
 	_build_domains()
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -197,14 +209,9 @@ func _ready() -> void:
 	_subtitle.theme_type_variation = "MenuLabel"
 	_subtitle.clip_text = true
 	center.add_child(_subtitle)
-	var stage_frame := PanelContainer.new()
-	stage_frame.theme_type_variation = "BevelFrame"
-	stage_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	center.add_child(stage_frame)
-	_stage = ModelStage.new()
-	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_stage.custom_minimum_size = Vector2(260, 240)
-	stage_frame.add_child(_stage)
+	_board = Board.new()
+	center.add_child(_board)
+	_stage = _board.stage
 	var view_bar := HBoxContainer.new()
 	center.add_child(view_bar)
 	var view_frame := PanelContainer.new()
@@ -255,6 +262,7 @@ func _ready() -> void:
 	var dossier_v := VBoxContainer.new()
 	dossier.add_child(dossier_v)
 	var dh := Label.new()
+	_dossier_title = dh
 	dh.text = "CAPABILITY DOSSIER"
 	dh.add_theme_color_override("font_color", UITheme.INK_BLUE)
 	dh.add_theme_font_override("font", UITheme.data_font())
@@ -274,7 +282,9 @@ func _ready() -> void:
 	_apply_layout()
 	visibility_changed.connect(func() -> void:
 		if visible:
-			open_home())
+			open_home()
+		else:
+			_stop_comparison())
 	_filter("")
 
 
@@ -293,7 +303,7 @@ func _apply_layout() -> void:
 	_kicker.visible = not compact
 	_hint.visible = not compact
 	_title.add_theme_font_size_override("font_size", 28 if compact else 40)
-	_stage.custom_minimum_size = Vector2(260, 150 if compact else 240)
+	_stage.custom_minimum_size = Vector2(128, 80) if _board.pinned != null else Vector2(260, 150 if compact else 240)
 	_belt.custom_minimum_size.y = 100 if compact else 116
 
 
@@ -315,7 +325,44 @@ func _build_domains() -> void:
 		_domain_picker.set_item_metadata(_domain_picker.item_count - 1, entry[1])
 	_domain = "all"
 
+func _toggle_comparison() -> void:
+	if _board.pinned != null:
+		_stop_comparison()
+		return
+	if _weapons or _board.current == null:
+		return
+	_board.pin(_board.current)
+	_comparison_layout(true)
+	_detail.text = _board.recognition_text()
+	_search.grab_focus()
+	_search.select_all()
+
+
+func _stop_comparison() -> void:
+	if _board.pinned == null:
+		return
+	_board.release()
+	_comparison_layout(false)
+	var index := _specs.find(_board.current)
+	if index >= 0:
+		_select(index)
+	else:
+		_empty_entry("No matches", "Try another search or domain.")
+
+
+func _comparison_layout(active: bool) -> void:
+	_compare.text = "UNPIN" if active else "COMPARE"
+	_compare.tooltip_text = "Return to the selected model and its dossier." if active else COMPARE_HINT
+	_dossier_title.text = "RECOGNITION" if active else "CAPABILITY DOSSIER"
+	for control: Control in [_title, _eyebrow, _subtitle, _loadout_title, _belt]:
+		control.visible = not active
+	_apply_layout()
+
+
 func _set_mode(weapons: bool, refresh := true) -> void:
+	if weapons:
+		_stop_comparison()
+	_compare.visible = not weapons
 	if _weapons != weapons:
 		_search.text = ""
 	_weapons = weapons
@@ -336,6 +383,7 @@ static func entry_for_track(t: Track, hint_id := "") -> PlatformSpec:
 
 ## Match only the reported class. If multiple operators use it, let the player compare entries.
 func inspect_track(t: Track, hint_id: String) -> void:
+	_stop_comparison()
 	var entry := entry_for_track(t, hint_id)
 	if entry != null:
 		var variants := DataDB.platforms_by_short_name(t.known_class, hint_id)
@@ -508,11 +556,13 @@ static func _nation_key(nation: String) -> String:
 
 func _empty_entry(title: String, subtitle: String) -> void:
 	_stage.show_asset("", _weapons)
+	_board.show_platform(null)
+	_compare.disabled = _board.pinned == null
 	_title.text = title.to_upper()
 	_subtitle.text = subtitle
 	_subtitle.tooltip_text = ""
 	_eyebrow.text = "RECOGNITION LIBRARY"
-	_detail.text = ""
+	_detail.text = "" if _board.pinned == null else _board.recognition_text()
 	_clear_loadout()
 	_loadout_title.text = ""
 
@@ -542,6 +592,11 @@ func _select(index: int) -> void:
 	if _weapons:
 		_subtitle.tooltip_text = ""
 		_show_weapon(p)
+		return
+	_board.show_platform(p)
+	_compare.disabled = false
+	if _board.pinned != null:
+		_detail.text = _board.recognition_text()
 		return
 	_eyebrow.text = "%s  /  %s  /  %s" % [p.nation, p.domain.to_upper(), p.category.to_upper()]
 	_title.text = p.short_name.to_upper()

@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Compare models in Reference, December 2026
+
+- Pin one platform in F7 and choose another. Aircraft appear side by side. Long hulls use stacked profiles. Both display the same angle and zoom.
+- Scale the pair by listed length or fit each model separately. Each has a metric scale bar. Stationary pairs redraw only when their framing changes.
+- Unpin to see the current platform’s full dossier. Closing F7, opening ordnance or inspecting a contact clears the comparison.
+
 ## Find a class by ship name or hull number, December 2026
 
 - F7, Fleet Builder and the mission editor accept names from the ship register, including numbers where recorded. Type `ddg79` for USS Oscar Austin, or `USS Nevada` for the Ohio class.
