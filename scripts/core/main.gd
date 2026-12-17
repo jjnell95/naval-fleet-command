@@ -853,7 +853,7 @@ func _install_engagement(payload: Dictionary) -> String:
 	_briefing.configure(simulation.scenario_name, simulation.scenario.get("forces", ""), simulation.scenario.get("description", ""), simulation.scenario.get("environment", {}), simulation.scenario)
 	_briefing.set_mode(false)
 	_restore_presentation(presentation)
-	_report.begin_recording(map, radio)
+	_report.begin_recording(map, radio, presentation.get("plot_record"))
 	_command_taken = true
 	_modal_pause_captured = false
 	_set_background_input_enabled(true)
@@ -900,6 +900,7 @@ func _capture_presentation() -> Dictionary:
 		"journal": radio.journal.duplicate(),
 		"journal_omitted": radio.journal_omitted,
 		"flight_history": _air_operations.flight_history.duplicate(true),
+		"plot_record": _report.saved_recording(),
 		"chart_labels": map.chart_marks.duplicate(),
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),
@@ -1252,6 +1253,9 @@ func _build_screens() -> void:
 	_report.restart_pressed.connect(_request_restart)
 	_report.menu_pressed.connect(_show_menu)
 	add_child(_report)
+	status_boards.comms.replay_available = _report.can_review
+	status_boards.report_review_requested.connect(_review_radio_report)
+	_report.returned_to_log.connect(_restore_modal_pause_if_clear)
 
 	_command_palette = CommandPalette.new()
 	_command_palette.action_requested.connect(_run_palette_action)
@@ -1900,6 +1904,13 @@ func _close_library() -> void:
 	_library_previous_focus = null
 
 
+func _review_radio_report(time_s: float, line: String, position: Vector2) -> void:
+	if _has_visible_modal() or not _report.can_review(time_s):
+		return
+	_begin_modal_pause()
+	_report.review_radio_report(time_s, line, position)
+
+
 func _close_report() -> void:
 	_report.hide()
 	_set_background_input_enabled(true)
@@ -2375,6 +2386,9 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	var focus := get_viewport().gui_get_focus_owner()
+	if _report.visible and _report.replay_key(k):
+		get_viewport().set_input_as_handled()
+		return
 	# The debrief opens with its first button focused, and Space is the key a commander has under
 	# his hand as the mission ends: it must not dismiss the report unread. Enter still presses.
 	if k.keycode == KEY_SPACE and _report.visible and not (focus is LineEdit or focus is TextEdit):

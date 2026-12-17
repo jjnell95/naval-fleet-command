@@ -7,6 +7,7 @@ extends Control
 signal review_pressed()
 signal restart_pressed()
 signal menu_pressed()
+signal returned_to_log()
 
 const PlotRecord := preload("res://scripts/ui/plot_record.gd")
 const PlotReplay := preload("res://scripts/ui/plot_replay.gd")
@@ -15,6 +16,7 @@ var _chart: TacticalMap
 var _radio: RadioNet
 var _record := PlotRecord.new()
 var _playback: PlotReplay
+var _from_log := false
 var _replay: Button
 var _report_page: CenterContainer
 var _title: Label
@@ -138,7 +140,7 @@ func _ready() -> void:
 	_replay = Button.new()
 	_replay.text = "CHART REPLAY"
 	_replay.theme_type_variation = "PrimaryButton"
-	_replay.tooltip_text = "Replay the plotted positions held on your chart since start or load"
+	_replay.tooltip_text = "Replay the plotted positions and reports on your chart"
 	_replay.focus_mode = Control.FOCUS_ALL
 	_replay.pressed.connect(_open_replay)
 	buttons.add_child(_replay)
@@ -169,13 +171,18 @@ func _ready() -> void:
 			back_to_report())
 
 
-## Tick-driven sampling also covers compressed time. Reset when loading a save
-## so a restored engagement never inherits another battle's history.
-func begin_recording(chart: TacticalMap, radio: RadioNet = null) -> void:
+func saved_recording() -> Dictionary:
+	return _record.snapshot()
+
+
+## Tick-driven sampling also covers compressed time. Start a new recording
+## for a new battle or a save that did not include the earlier plots.
+func begin_recording(chart: TacticalMap, radio: RadioNet = null, saved: Variant = null) -> void:
 	_chart = chart
 	_radio = radio
 	_record = PlotRecord.new()
-	_record.capture(_chart, SimClock.sim_time, _radio)
+	if not _record.restore(saved, SimClock.sim_time):
+		_record.capture(_chart, SimClock.sim_time, _radio)
 	if not SimClock.tick.is_connected(_record_tick):
 		SimClock.tick.connect(_record_tick)
 
@@ -192,13 +199,34 @@ func mark_replay_event(label: String, position := Vector2.INF, flight := false) 
 func _open_replay(event_index := -1) -> void:
 	if _replay.disabled or _playback != null:
 		return
+	_start_playback(false)
+	if event_index >= 0:
+		_playback.show_event(event_index)
+
+
+func can_review(time_s: float) -> bool:
+	return not _record.frames.is_empty() and time_s >= _record.frames[0].time_s and time_s <= SimClock.sim_time
+
+
+## Reviewing a call pauses the live chart without ending the recording
+## or showing the referee's after-action report.
+func review_radio_report(time_s: float, line: String, position: Vector2) -> void:
+	_start_playback(true)
+	_playback.show_report_at(time_s, line, position)
+	show()
+
+
+func _start_playback(from_log: bool) -> void:
+	_from_log = from_log
 	_report_page.hide()
 	_playback = PlotReplay.new()
 	add_child(_playback)
 	_playback.closed.connect(back_to_report)
-	_playback.open(_record, _chart.simulation)
-	if event_index >= 0:
-		_playback.show_event(event_index)
+	_playback.open(_record, _chart.simulation, from_log)
+
+
+func replay_key(k: InputEventKey) -> bool:
+	return _playback != null and _playback.handle_key(k)
 
 
 func back_to_report() -> bool:
@@ -208,7 +236,12 @@ func back_to_report() -> bool:
 	_playback.queue_free()
 	_playback = null
 	_report_page.show()
-	if visible:
+	if _from_log:
+		_from_log = false
+		if visible:
+			hide()
+			returned_to_log.emit()
+	elif visible:
 		_replay.grab_focus()
 	return true
 
