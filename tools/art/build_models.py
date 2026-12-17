@@ -45,6 +45,7 @@ import build_merchants as merchants  # noqa: E402
 import build_fleet_hulls as fleet_hulls  # noqa: E402
 import build_deck_air as deck_air  # noqa: E402
 import build_rescue_air as rescue_air  # noqa: E402
+import build_air_force as air_force  # noqa: E402
 import build_lifeline_air as lifeline_air  # noqa: E402
 import build_relief_air as relief_air  # noqa: E402
 import build_shuttle_air as shuttle_air  # noqa: E402
@@ -1110,6 +1111,7 @@ BUILDERS.update(polar.BUILDERS)
 BUILDERS.update(airfields.BUILDERS)
 BUILDERS.update(escorts.BUILDERS)
 BUILDERS.update(northern.BUILDERS)
+BUILDERS.update(air_force.BUILDERS)
 
 
 # --------------------------------------------------------------------------------------------
@@ -1151,7 +1153,7 @@ def build_one(sid, spec, is_weapon):
     entry = {"kind": "weapon" if is_weapon else "platform"}
     if not is_weapon:
         entry["domain"] = spec["domain"]
-        if sid in northern.BUILDERS:
+        if sid in northern.BUILDERS or sid in air_force.BUILDERS:
             entry["recognition_revision"] = "2026-12-17"
         elif sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"

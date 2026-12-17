@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="PlatformSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/platform_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "usaf_aew_e3"
+display_name = "E-3 Sentry (AWACS)"
+short_name = "E-3"
+nation = "USA"
+category = "airborne early warning"
+domain = "air"
+recognition_note = "A large striped radar disc rides above the rear fuselage on paired supports. Four slender jet pods hang under the swept wings."
+length_m = 46.6
+max_speed_kn = 480.0
+cruise_speed_kn = 380.0
+turn_rate_deg_s = 2.0
+accel_kn_s = 2.0
+health = 40.0
+signature_factor = 1.15
+sensor_ids = PackedStringArray("an_apy_2", "nato_esm_suite")
+cruise_altitude_m = 9000.0
+max_altitude_m = 12000.0
+altitude_rate_m_s = 14.0
+endurance_s = 27600.0
+launch_time_s = 120.0
+recovery_time_s = 120.0
+fire_control_channels = 0
+decoy_count = 0
+weapon_loadout = {}
+launch_requirement = "runway"
+can_refuel = true
+role = "Airborne warning and control"
+service_note = "Land-based radar watch. The rotating dome and its stripe are visual details. The game models a shared air picture and omits individual controller stations."
+source_status = "PUBLIC: aircraft and radar identities, broad roles and visible proportions. See DATA_SOURCES.md. GAMEPLAY_ESTIMATE: all flight, endurance, signature, sensor, loadout and combat values. Fictional scenario fit."

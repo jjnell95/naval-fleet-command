@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Air Force watch, December 2026
+
+- Add the E-3 Sentry, F-15EX Eagle II and F-35A Lightning II to modern air stations. All three can launch, take fuel in flight and return to a runway in custom missions. Existing operations keep their assigned flights.
+- Inspect the Sentry's turning radar dome, the Eagle's twin jets and the Lightning's short wing in the 3D observer. Each has a new recognition model, chart symbol and reference card.
+
 ## Review a radio call, December 2026
 
 - Click an underlined time in COMMS to pause the watch and review the latest plot available when the call arrived. A ring marks a reported position. Escape returns to the same group, radio page and clock setting.

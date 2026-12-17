@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SensorSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/sensor_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "an_apy_2"
+display_name = "AN/APY-2 airborne early warning radar"
+kind = "radar"
+emits = true
+range_surface_nm = 100.0
+range_air_nm = 260.0
+antenna_height_m = 3.0
+classify_rate = 1.4
+source_status = "PUBLIC: aircraft and radar identities, broad roles and visible proportions. See DATA_SOURCES.md. GAMEPLAY_ESTIMATE: all flight, endurance, signature, sensor, loadout and combat values. Fictional scenario fit."

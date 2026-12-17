@@ -2470,6 +2470,11 @@
    ]
   ]
  },
+ "usaf_aew_e3": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
  "usaf_c130j30": {
   "kind": "platform",
   "domain": "air",
@@ -2495,10 +2500,20 @@
   "domain": "air",
   "recognition_revision": "2026-12-13"
  },
+ "usaf_fighter_f15ex": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
  "usaf_fighter_f16c": {
   "kind": "platform",
   "domain": "air",
   "recognition_revision": "2026-10-02"
+ },
+ "usaf_fighter_f35a": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
  },
  "usaf_hc130j": {
   "kind": "platform",
