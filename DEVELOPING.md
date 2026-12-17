@@ -2,6 +2,8 @@
 
 How the code is laid out, how to run and test it, and what to check before calling a change done. What the game is and how to play it is in [README.md](README.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
 
+The [December engineering review](plans/2026-12-17-engineering-review.md) records the save and replay findings, timings for large fleets and a release checklist.
+
 ## The one rule
 
 Simulation and presentation are separate, and the separation is load-bearing.
@@ -132,6 +134,8 @@ python3 tools/test_runner_self_check.py "$(command -v godot)"                   
 
 Each run creates a private library under `user://test-run-…` and redirects the default log, saves and settings with it. Tests with their own overrides should restore the previous values when done. The runner discovers every `tests/test_*.gd` file in name order, so a new test file needs no registration. Each file extends `TestCase` (`tests/test_case.gd`) and each `test_*` method is a test. The runner resets the static world state (terrain, sea floor, weather, light, jammers) before each file, so a file starts from open ocean in daylight; within a file, a test that loads a coast or sets the environment should clear it again. An engine error during a test fails it. The full suite takes several minutes. It ends with `N tests, 0 failed`.
 
+The two replay drivers call `tools/replay_run.py` to give each engine process its own output path. A missing or empty result, a script or engine error in the log or a nonzero exit fails that step. An older file in the output directory cannot satisfy it. Northern Passage also checks each requested policy, seed and verdict, including under optimized Python. The runner self-check includes these cases. Run `python3 -O tools/test_replay_verifiers.py` to check the drivers alone without starting the engine.
+
 ## Interface suites
 
 For a targeted run, `--only` takes comma-separated filenames from `tests/`. Repeating the flag combines the selections. Files run once each, in discovery order. A missing suite or empty selection stops the run before the first test and exits with code 2.
@@ -184,6 +188,10 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 ```
 
 `--scenario-storage=res://work/<name>` gives a run its own custom-mission library, so it neither reads nor writes yours. Screenshots and results go under `work/`, which is not committed.
+
+The scenario sweep reads one machine-readable result from the game's `--dump` log. It checks the scenario ID, seed, AI control, landmass count, final grounding count and exact quarter-second time. A sample runs to 6,000 seconds even when a mission ends earlier. A campaign run needs a victory or defeat within 12 simulated hours. The report checks positions at the finish. Engine errors, missing or duplicate reports and timeouts fail the run. The current log stays in the results directory on timeout.
+
+Run `python3 -O tools/test_smoke_scenarios.py` for the controlled failure cases. The runner self-check includes them.
 
 Slower checks that CI does not run:
 
@@ -264,6 +272,8 @@ A base with a loaded transport can be given `"airlift_to": "East Field"` to let 
 The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a positive whole `count` of crates and either a `faction` or the receiving hosts in `callsigns`. A task with `after` counts deliveries from unlock. The task uses the cumulative `cargo_received` at each base independently of the remaining `service_crates`. Both counters, the remaining cargo and the original destination ID survive a save.
 
 ## Save history
+
+A load first checks the file, then validates the command screen in `scripts/ui/saved_presentation.gd` and the model in `SimSnapshot.Checked`. A malformed group, track number, clock or log fails before the current engagement changes or any recovery slot rotates. Missing presentation fields still use their legacy defaults. Optional overlays such as chart aids keep the entries they can draw and ignore unusable ones.
 
 Use `SaveGame.next_autosave_slot()` for automatic writes. It returns the next number after all existing numbered slots, including files that cannot be read. Pruning checks the header and checksum before counting a file against the history. Non-canonical numbers and headers tagged as manual or quick are excluded. Older automatic files can lack a kind. Manual saves start with the current millisecond and skip occupied slots, including interrupted writes. File listing and rotation both accept an interrupted replacement with only a `.previous` file.
 
