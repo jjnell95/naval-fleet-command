@@ -98,6 +98,10 @@ var _dev: DevHarness
 var _stats := EMPTY_STATS.duplicate()
 var _losses: PackedStringArray = []
 var _kills: PackedStringArray = []
+# The live board can repeat only confirmed reports. Keep the complete
+# after-action lists above separate, including across a save and reload.
+var _reported_losses := PackedStringArray()
+var _reported_kills := PackedStringArray()
 var _civilian_incidents: PackedStringArray = []
 ## What the debrief was shown with when the mission ended, so it can be opened again; empty while
 ## the mission runs.
@@ -359,6 +363,7 @@ func _ready() -> void:
 		if a.faction == simulation.player_faction:
 			SimClock.drop_to_realtime()
 			_losses.append(a.callsign)
+			_reported_losses.append(a.callsign)
 			radio.flash("%s LOST — %s" % [a.callsign, reason], "alert", a)
 			voice.say("unit_lost", null, {"name": a.callsign})
 		Debug.event("[Air] %s lost: %s" % [a.callsign, reason]))
@@ -688,6 +693,8 @@ func _reset_command_screen(restoring := false) -> void:
 	_stats = EMPTY_STATS.duplicate()
 	_losses = PackedStringArray()
 	_kills = PackedStringArray()
+	_reported_losses = PackedStringArray()
+	_reported_kills = PackedStringArray()
 	_civilian_incidents = PackedStringArray()
 	_foundered.clear()
 	_unannounced.clear()
@@ -894,6 +901,8 @@ func _capture_presentation() -> Dictionary:
 		"stats": _stats.duplicate(),
 		"losses": _losses,
 		"kills": _kills,
+		"reported_kills": _reported_kills,
+		"reported_losses": _reported_losses,
 		"civilian_incidents": _civilian_incidents,
 		"foundered": foundered,
 		"control_groups": _control_groups.duplicate(true),
@@ -936,6 +945,9 @@ func _restore_presentation(d: Dictionary) -> void:
 	_stats = EMPTY_STATS.merged(d.get("stats", {}), true)
 	_losses = PackedStringArray(d.get("losses", []))
 	_kills = PackedStringArray(d.get("kills", []))
+	# Older saves have no record of which events were witnessed.
+	_reported_kills = PackedStringArray(d.get("reported_kills", []))
+	_reported_losses = PackedStringArray(d.get("reported_losses", []))
 	_civilian_incidents = PackedStringArray(d.get("civilian_incidents", []))
 	_foundered.clear()
 	for id in d.get("foundered", []):
@@ -1079,6 +1091,14 @@ func _battle_assessment() -> Dictionary:
 	var mm := simulation.mission_manager
 	if mm == null or simulation.unit_manager == null:
 		return {}
+	if mm.result == MissionManager.Result.RUNNING:
+		var progress := {}
+		for o: MissionObjective in mm.victory_objectives + mm.loss_objectives:
+			if o.unlocked and not o.complete and not o.phase_only:
+				progress[o] = MissionReports.progress(o, simulation.unit_manager, mm.player_faction, SimClock.sim_time)
+		return {"assessment": mm.command_estimate(_reported_losses), "objectives": mm.victory_objectives,
+			"loss_conditions": mm.loss_objectives, "progress": progress, "any_task": mm.victory_mode == "any",
+			"kills": _reported_kills, "losses": _reported_losses}
 	return {"assessment": mm.assessment(), "objectives": mm.victory_objectives, "kills": _kills, "losses": _losses}
 
 
@@ -1958,7 +1978,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "camera_detached", "label": "Detached camera", "description": "Stop the camera where it is and watch the platform move away.", "shortcut": "F8", "enabled": true},
 		{"id": "find_friendly", "label": "Find friendly unit", "description": "Search the task group by callsign, class or chart number.", "shortcut": "Shift+F", "enabled": true},
 		{"id": "status_boards", "label": "Status boards", "description": "Orders, task group, track file, comms and assessment boards over the chart.", "shortcut": "A", "enabled": true, "state": "open" if status_boards.visible else "closed"},
-		{"id": "battle_assessment", "label": "Battle assessment", "description": "Mission effectiveness so far, losses on both sides and each task's state.", "shortcut": "", "enabled": true},
+		{"id": "battle_assessment", "label": "Battle assessment", "description": "Provisional score, reported losses and each task's state.", "shortcut": "", "enabled": true},
 		{"id": "plot_move", "label": "Plot route", "description": "Arm a left-click route; Shift chains waypoints. Right-click water moves the hooked platform at once.", "shortcut": "W", "enabled": movable, "state": "armed" if map.interaction_mode == TacticalMap.InteractionMode.MOVE else "off", "reason": "Hook a deployed mobile platform first."},
 		{"id": "return_to_station", "label": "Return to station", "description": "Resume the patrol, screen or air station that an investigation, attack or refuelling interrupted.", "shortcut": "S", "enabled": movable and map.selected.any(func(u: Unit) -> bool: return u.has_station()), "reason": "The hooked platforms hold no station."},
 		{"id": "auto_return", "label": "Auto-return to station", "description": "Go back to station by itself once an identification, interception or attack ends. A newer order always stands.", "shortcut": "", "enabled": movable, "state": _auto_return_state(), "reason": "Hook a deployed mobile platform first."},
@@ -3427,6 +3447,10 @@ func _on_unit_destroyed(u: Unit, killer_faction: String) -> void:
 		if neutral: _civilian_incidents.append(_radio_name(u))
 		else: _kills.append(_radio_name(u))
 	if not _combat_observed(u, own): return
+	if own:
+		_reported_losses.append(u.callsign)
+	elif killer_faction == simulation.player_faction and not neutral:
+		_reported_kills.append(_radio_name(u))
 	SimClock.drop_to_realtime()
 	SoundFx.play("impact", 0.0)
 	map.add_effect(u.position, "destroyed", own and _receives_report(u), u)

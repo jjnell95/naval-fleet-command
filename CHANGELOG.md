@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## A provisional assessment, December 2026
+
+- **A → Assessment** shows points earned for tasks, bonuses and the condition of your force. Changing the health of an undetected ship no longer changes the running score.
+- The board lists losses confirmed on the watch and remembers them across saves. Older saves keep their full debrief record and collect new reports from the time you resume.
+- The final grade, campaign results and aircraft loss weighting are unchanged.
+
 ## Mission status during the watch, December 2026
 
 - **F1** shows changed orders with the time in UTC, then the conditions for success and defeat. Scroll down for earlier orders and the original plan.
