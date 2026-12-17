@@ -287,3 +287,39 @@ func test_a_fixed_land_site_does_not_read_as_if_it_might_move() -> void:
 	var detail := panel._detail_text(_site(), null, 0.0)
 	assert_true(detail.contains("fixed site") and not detail.contains("estimating"), "the contact panel says the same: %s" % detail)
 	panel.free()
+
+
+func test_only_complete_finite_chart_aids_are_restored() -> void:
+	var aids := ChartAnnotations.new()
+	var mark := {"kind": "mark", "at": Vector2.ONE, "label": "M7"}
+	var circle := {"kind": "circle", "at": Vector2.ONE, "label": "R8", "radius_nm": 5.0}
+	var lane := {"kind": "corridor", "at": Vector2.ZERO, "to": Vector2(1, 2), "width_nm": 2, "label": "C9"}
+	var rows := [
+		{"kind": "mark", "at": Vector2.INF, "label": "M5"},
+		{"kind": "circle", "at": Vector2.ONE, "label": "R1"},
+		{"kind": "circle", "at": Vector2.ONE, "radius_nm": -2, "label": "R2"},
+		{"kind": "circle", "at": Vector2.ONE, "radius_nm": INF, "label": "R3"},
+		{"kind": "corridor", "at": Vector2.ZERO, "to": Vector2.INF, "width_nm": 2, "label": "C2"},
+		{"kind": "corridor", "at": Vector2.ZERO, "to": Vector2.ONE, "label": "C1"},
+		{"kind": "mark", "at": Vector2.ONE},
+		mark, circle, lane, mark,
+	]
+	aids.restore({"items": rows})
+	assert_eq(aids.items, [mark, circle, lane])
+	assert_eq(aids.add_circle(Vector2.ZERO, 5.0), "R9")
+	assert_eq(aids.add_circle(Vector2.ONE, INF), "")
+	aids.start_corridor(Vector2.ONE)
+	assert_eq(aids.end_corridor(Vector2.INF, 2.0), "")
+	assert_eq(aids.end_corridor(Vector2.ZERO, INF), "")
+	aids.restore({"items": "broken", "counters": {"mark": "bad"}})
+	assert_true(aids.is_empty())
+	assert_eq(aids.add_mark(Vector2.ONE), "M1")
+
+
+func test_chart_restore_observes_the_limit_used_when_adding_marks() -> void:
+	var aids := ChartAnnotations.new()
+	var rows := []
+	for i in ChartAnnotations.LIMIT + 5:
+		rows.append({"kind": "mark", "label": "M%d" % (i + 1), "at": Vector2(i, 0)})
+	aids.restore({"items": rows})
+	assert_eq(aids.items.size(), ChartAnnotations.LIMIT)
