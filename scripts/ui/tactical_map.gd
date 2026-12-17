@@ -3060,7 +3060,7 @@ func _draw_objectives() -> void:
 	if simulation == null:
 		return
 	var mission := simulation.mission_manager
-	for mark: Dictionary in objective_marks(mission.victory_objectives, mission.loss_objectives):
+	for mark: Dictionary in objective_marks(mission.victory_objectives, mission.loss_objectives, unit_manager, player_faction):
 		var sp := world_to_screen(mark["center"])
 		var r := float(mark["radius_nm"]) * ppn
 		draw_arc(sp, r, 0.0, TAU, _arc_segments(r), COL_ROUTE, 1.0, true)
@@ -3071,7 +3071,7 @@ func _draw_objectives() -> void:
 ## tasks can share an area (reach the box, then hold it), so where they do the name is the one
 ## that matters now, in this order: a box to deny, a station to hold, an objective area, a station
 ## to hold later. A task still to come never prints over the one in hand.
-static func objective_marks(victory: Array, loss: Array) -> Array:
+static func objective_marks(victory: Array, loss: Array, units: UnitManager = null, side := "") -> Array:
 	var marks: Dictionary = {}
 	for o: MissionObjective in victory + loss:
 		if o.kind not in [MissionObjective.Kind.REACH_AREA, MissionObjective.Kind.HOLD_AREA] or o.complete:
@@ -3086,7 +3086,10 @@ static func objective_marks(victory: Array, loss: Array) -> Array:
 			rank = 1 if o.unlocked else 3
 		if not o.chart_label.is_empty():
 			text = o.chart_label if rank == 2 else "%s · %s" % [text, o.chart_label]
-		if o.sample_depth_m > 0 and o.unlocked and not loss.has(o):
+		var show_time := o.unlocked and not loss.has(o) and (o.sample_depth_m > 0 or not o.opposed_by.is_empty())
+		if show_time and not side.is_empty():
+			show_time = MissionReports.can_time(o, units, side)
+		if o.sample_depth_m > 0 and show_time:
 			var remaining := ceili(maxf(0.0, o.seconds - o.held_seconds))
 			text = "%s · %d m · %d:%02d" % [o.chart_label if not o.chart_label.is_empty() else "SAMPLE",
 					o.sample_depth_m, floori(remaining / 60.0), remaining % 60]
@@ -3096,7 +3099,7 @@ static func objective_marks(victory: Array, loss: Array) -> Array:
 			if loss.has(o):
 				rank = 4
 				text = "DEFEND · " + o.chart_label
-			elif o.unlocked:
+			elif show_time:
 				var remaining := ceili(maxf(0.0, o.seconds - o.held_seconds))
 				text = "%s · %s%d:%02d" % [o.chart_label if not o.chart_label.is_empty() else "CONTROL", "CONTESTED · " if o.contested else "", floori(remaining / 60.0), remaining % 60]
 		var key := "%.3f,%.3f,%.3f" % [o.center.x, o.center.y, o.radius_nm]

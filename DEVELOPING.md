@@ -102,6 +102,7 @@ Units are in nautical miles on a flat plane with y north; speeds in knots, beari
 | `scripts/ui/status_boards.gd` | the boards on A, hosting `orders_panel.gd`, `unit_panel.gd`, `contact_panel.gd`, `defence_board.gd` and the comms history |
 | `scripts/ui/cds_menus.gd`, `key_commands.gd`, `command_palette.gd`, `command_bar.gd` | right-click menus, the H board, Ctrl+K and the command strip |
 | `scripts/ui/fleet_operations.gd`, `fleet_roster.gd` | task-group readiness, selection, formation and defence orders; the roster and its search |
+| `scripts/ui/mission_reports.gd` | Progress from the commander's reports. Use `MissionReports.progress()` for live displays. `MissionObjective.progress()` alone may read unreported damage or positions. |
 | `scripts/ui/air_operations.gd`, `weapon_control.gd`, `briefing_panel.gd`, `after_action.gd` | in-mission dialogs |
 | `scripts/ui/scenario_menu.gd`, `scenario_editor.gd`, `platform_library.gd`, `saved_engagements.gd` | the front end: operations desk, editor, Reference and saves |
 | `scripts/ui/ui_theme.gd`, `jfc_style.gd`, `ui_icons.gd`, `interface_scale.gd` | the theme (built in code, no `.tres`) and the shared dialog header, bevels and lamps, icons, interface size |

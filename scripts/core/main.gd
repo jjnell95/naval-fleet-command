@@ -564,11 +564,7 @@ func _uncleared_inbound(threats: Array) -> int:
 
 
 func _objective_summary() -> String:
-	var mm := simulation.mission_manager
-	for o in mm.victory_objectives:
-		if not o.complete:
-			return "%s  (%s)" % [o.text, o.progress(simulation.unit_manager, SimClock.sim_time)]
-	return "objectives complete" if not mm.victory_objectives.is_empty() else ""
+	return MissionReports.summary(simulation.mission_manager, simulation.unit_manager, SimClock.sim_time)
 
 
 # --- Scenario lifecycle -------------------------------------------------------------------

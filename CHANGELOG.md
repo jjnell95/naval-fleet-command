@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Mission status during the watch, December 2026
+
+- **F1** shows changed orders with the time in UTC, then the conditions for success and defeat. Scroll down for earlier orders and the original plan.
+- Current tasks take priority over locked and optional work. Group arrivals show the count inside and the distance left for the next ship.
+- The briefing, task readout and station displays no longer reveal opposing positions, health, strength or hold times. A silent submarine’s last report is marked as such.
+
 ## Northern Passage escorts, December 2026
 
 - The Fridtjof Nansen, Admiral Gorshkov and Steregushchiy have distinct silhouettes, boat bays, bridge glazing, hangars and marked flight decks. The identification cards use the new models.

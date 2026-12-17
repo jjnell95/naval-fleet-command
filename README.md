@@ -33,6 +33,8 @@ Choose a mission to preview the area and your own starting force. Each grid squa
 
 Choose **Start Paused** in the briefing to plot your first orders before time advances. Press **Space** to start the clock, or choose **Take Command** in the briefing to start immediately at 1×.
 
+During play, **F1** puts the latest change of orders, success conditions and risks above the opening plan. Earlier changes are dated in UTC. For a group arrival, check how many ships are inside the area and how far the next one has to travel. A silent boat’s last report can be out of date. An unconfirmed ship’s position or condition stays unknown.
+
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
 
 ## The 3D observer
@@ -187,7 +189,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Shift+F | Find friendly unit by name, class or #number |
 | A | Status boards: orders, task group, track file, comms |
 | F3 | Air operations |
-| F1 | Orders and briefing during play, or the report and replay from the final chart |
+| F1 | [Current orders and progress](docs/2026-12-17-mission-status.png) during play, or the report and replay from the final chart |
 | F7 | Reference for the selected platform or inspected contact |
 | Ctrl+K | Actions, a searchable list of every command |
 | M / Ctrl+E | Missions / scenario editor |
