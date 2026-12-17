@@ -36,6 +36,10 @@ func run(scene_tree: SceneTree) -> void:
 		await _tasking_trial()
 		_finish()
 		return
+	if OS.get_cmdline_user_args().has("--air-wing-only"):
+		await _air_wing_trial()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--coastal-editor-only"):
 		await _coastal_editor()
 		_finish()
@@ -301,6 +305,41 @@ func _check_protection(editor: ScenarioEditor, original: Dictionary) -> void:
 	editor.select_unit(-1)
 	editor._properties_scroll.scroll_vertical = 0
 	await _frames()
+
+
+func _air_wing_trial() -> void:
+	await _click_control(_button_named(main._menu, "BUILD A FLEET / EDIT MISSION"))
+	var editor := main._editor
+	var sc := ScenarioLoader.load_file("res://data/scenarios/carrier_qualification.json")
+	sc.units[3].air_wing = []
+	checks["station mission loads"] = editor.load_dict(sc)
+	editor.select_unit(3)
+	await _frames()
+	var panel := editor._wing_box
+	editor._properties_scroll.ensure_control_visible(panel)
+	await _frames()
+	checks["air group preview visible"] = panel._description.is_visible_in_tree() and panel._free == 24
+	checks["group fits inside inspector"] = editor._properties_scroll.get_global_rect().encloses(panel._add.get_global_rect())
+	await _click_control(panel._add)
+	await _frames()
+	editor._properties_scroll.ensure_control_visible(panel)
+	await _frames()
+	checks["one click adds six aircraft"] = panel._free == 18 and panel._spins.size() == 4
+	await _shot("group")
+	await _type_in(panel._search, "p8a")
+	checks["name without punctuation finds Poseidon"] = panel._picker.item_count == 2
+	await _shot("search")
+	await _key_in(tree.root, KEY_ENTER)
+	await _frames()
+	checks["enter adds the only match"] = panel._free == 17 and panel._spins.has("usn_mpa_p8a")
+	var rows_fit := true
+	for spin: SpinBox in panel._spins.values():
+		rows_fit = rows_fit and spin.get_global_rect().end.x <= editor._properties_scroll.get_global_rect().end.x
+	checks["aircraft counts fit"] = rows_fit
+	await _shot("mixed")
+	editor.undo()
+	editor.select_unit(3)
+	checks["undo removes just the last edit"] = panel._free == 18 and not panel._spins.has("usn_mpa_p8a")
 
 
 func _coastal_editor() -> void:
@@ -1799,6 +1838,8 @@ func _finish() -> void:
 		suffix = "-large-workshop"
 	if OS.get_cmdline_user_args().has("--coastal-editor-only"):
 		suffix = "-coastal-editor"
+	if OS.get_cmdline_user_args().has("--air-wing-only"):
+		suffix = "-air-wing"
 	var file := FileAccess.open(output_dir.path_join("fleet-command%s-%d.json" % [suffix, tree.root.size.x]), FileAccess.WRITE)
 	file.store_string(JSON.stringify(result, "\t") + "\n")
 	file.close()

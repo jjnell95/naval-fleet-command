@@ -255,6 +255,8 @@ Each transport starts with a fixed load.
 
 These are game values. A delivery spends the load once. Each crate shortens one subsequent non-transport turnaround at the receiving base by 25%. A base's delivery total still counts after crates are used.
 
+Press **F7** and type a class, a Fleet Builder ship name or a hull number. Try [`USS Nevada`](docs/2026-12-17-ship-lookup.png), `DDG-79`, `F35` or `Air Force F15EX`. Names take priority over mentions in other descriptions. Press **Enter** to move into the list and use the arrow keys. **Ordnance** also understands designations such as `AIM120`. The ship register spans each class’s history. It does not indicate which ships are at sea or available in a particular year.
+
 To find an aircraft, press **F7** and search for `evacuate 1990`, `evacuate 2027`, `crates` or `sea rescue`. The flight options below the model show each unarmed transport’s capacity in the game.
 
 For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.
@@ -376,7 +378,11 @@ For a moving flight deck, try **Wasp** with its starting detachment of King Stal
 
 For a land-based air watch in the **2027** editor, give a shore air station an [**E-3 Sentry**](docs/2026-12-17-air-force.png) and a pair of **F-15EX Eagle II** or **F-35A Lightning II** fighters. Use **F3** to launch and recover them. In **F7** compare the A's short wing and refuelling door with the B's lift-fan cover and the C's wide folding wing. All three new aircraft need a runway.
 
-Select a shore air station and use **Add aircraft** to choose a flight from its era. Adjust its size beside the aircraft name. The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
+Select a shore air station and scroll to [**Air wing**](docs/2026-12-17-air-wing.png). In 2027, **USAF watch → Add 6** gives you one E-3, two F-15EXs, two F-35As and one KC-46A. Check the preview for maritime patrol, rescue and 1990 groups. Adding a group takes one edit. If it needs more places than the field has free, the button stays disabled.
+
+To add a single aircraft, type a name, nation or role and press **Enter**. For example, try `p8a` or `air force sentry`. If several match, pick one in **Add aircraft**. Adjust each type’s count beside its name.
+
+The Air Force C-5M, C-17A and C-130J-30 transports, KC-135R and KC-46A tankers and Navy C-40A operate from runways. The Navy CMV-22B can also use helicopter decks, including the Lewis B. Puller sea base, Blue Ridge command ship, Spearhead fast transport, Lewis and Clark dry cargo ship and John Lewis fleet oiler.
 
 For an evacuation, place two friendly airfields. Select the departure field, set **Awaiting evacuation** and assign a transport. Choose **Evacuate by air**, then set **People to evacuate**. The task counts people from the selected departure field or faction, including those who land at an alternate field.
 

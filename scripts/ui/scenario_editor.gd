@@ -13,6 +13,8 @@ enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
 const Desk := preload("res://scripts/ui/operations_style.gd")
 const Protection := preload("res://scripts/ui/editor_protection.gd")
+const Search := preload("res://scripts/ui/equipment_search.gd")
+const AirWingEditor := preload("res://scripts/ui/air_wing_editor.gd")
 const RadioEditor := preload("res://scripts/ui/scenario_radio.gd")
 const EMPTY_PALETTE_HINT := "No platforms match. Change the search or equipment era to place a unit."
 const OBJECTIVE_KINDS := ["Survive for a time", "Destroy the opposing force", "Reach an area", "Hold an area continuously", "Recover aircraft", "Deliver supplies by air", "Rescue people at sea", "Evacuate by air"]
@@ -107,7 +109,7 @@ var _victory_mode: OptionButton
 var _arrival: SpinBox
 var _unit_policy: OptionButton
 var _loadout_box: VBoxContainer
-var _wing_box: VBoxContainer
+var _wing_box: AirWingEditor
 var _recipe_popup: PopupPanel
 var _recipe_total: Label
 var _recipe_counts: Dictionary = {}
@@ -410,7 +412,8 @@ func _ready() -> void:
 	_unit_box.add_child(_unit_policy)
 	_loadout_box = VBoxContainer.new()
 	_unit_box.add_child(_loadout_box)
-	_wing_box = VBoxContainer.new()
+	_wing_box = AirWingEditor.new()
+	_wing_box.edited.connect(_apply_wing)
 	_unit_box.add_child(_wing_box)
 
 	_section(props, "COASTLINE")
@@ -708,31 +711,46 @@ func _spin(parent: Node, label: String, lo: float, hi: float, step: float, on_ch
 func _fill_palette() -> void:
 	_palette.clear()
 	_palette_specs = []
-	var query := _palette_search.text.to_lower() if _palette_search != null else ""
+	var query := _palette_search.text.strip_edges().to_lower() if _palette_search != null else ""
+	var terms := Search.words(query)
+	var first := 0
+	var best := -1
+	var names := {}
 	var era := _palette_era.selected if _palette_era != null else 0
-	for spec: PlatformSpec in DataDB.all_platforms():
+	var catalogue := DataDB.all_platforms()
+	# A pasted catalogue title names a particular fit. Resolve it before
+	# filtering so a shared hull name cannot select the other era's version.
+	if era != 0 and not query.is_empty():
+		var title := Search.key(query)
+		var exact := catalogue.filter(func(p: PlatformSpec) -> bool: return Search.key(p.display_name) == title)
+		if not exact.is_empty():
+			catalogue = exact
+	for spec: PlatformSpec in catalogue:
 		if era == 1 and spec.id.begins_with("cw90_"):
 			continue
 		if era == 2 and not spec.id.begins_with("cw90_"):
 			continue
-		if query != "" and not (spec.id + " " + spec.display_name + " " + spec.nation + " " + spec.category).to_lower().contains(query):
+		var rank := Search.platform_rank(terms, spec, names)
+		if rank < 0 and spec.id.contains(query):
+			rank = 0
+		if rank < 0:
 			continue
+		# Prefer a ship on a tie. Aircraft need a compatible host.
+		var score := rank * 2 + int(spec.domain == "surface")
+		if score > best:
+			first = _palette_specs.size()
+			best = score
 		_palette_specs.append(spec)
 	for spec: PlatformSpec in _palette_specs:
 		var glyph := MapSymbols.category_glyph(spec.category, spec.domain)
 		_palette.add_item("%-3s %s · %s" % [glyph, spec.nation if spec.nation != "" else "—", spec.display_name])
+		if names.has(spec.id):
+			_palette.set_item_tooltip(_palette.item_count - 1, "%s  ·  %s" % [names[spec.id], spec.display_name])
 	_preview.visible = not _palette_specs.is_empty()
 	if _palette_specs.is_empty():
 		palette_platform = ""
 		_preview.spec_override = null
 	else:
-		# Start on a surface ship: an aircraft cannot be placed until a deck exists, so opening
-		# on one makes the first click on the chart fail.
-		var first := 0
-		for i in _palette_specs.size():
-			if _palette_specs[i].domain == "surface":
-				first = i
-				break
 		_palette.select(first)
 		_palette.ensure_current_is_visible()
 		_palette.ensure_current_is_visible.call_deferred()
@@ -1702,10 +1720,10 @@ func _remove_task() -> void:
 func _rebuild_fit_controls() -> void:
 	if _loadout_box == null:
 		return
-	for box in [_loadout_box, _wing_box]:
-		for child in box.get_children():
-			box.remove_child(child)
-			child.queue_free()
+	_wing_box.clear()
+	for child in _loadout_box.get_children():
+		_loadout_box.remove_child(child)
+		child.queue_free()
 	if selected_index < 0 or selected_index >= scenario["units"].size():
 		return
 	var u: Dictionary = scenario["units"][selected_index]
@@ -1745,44 +1763,16 @@ func _rebuild_fit_controls() -> void:
 				show_fit.call())
 			spin.set_value_no_signal(int(u.get("loadout", spec.weapon_loadout).get(wid, 0)))
 	if spec.aircraft_capacity > 0:
-		_build_wing_controls(spec, u.get("air_wing", ScenarioLoader._default_wing(spec)))
+		_wing_box.inspect(u, spec, ScenarioWorkshop.authored_roster(scenario))
 
 
-func _build_wing_controls(spec: PlatformSpec, wing: Array) -> void:
-	_section(_wing_box, "AIR WING / CAPACITY %d" % spec.aircraft_capacity)
-	var counts := {}
-	for entry: Dictionary in wing:
-		var pid := str(entry.get("platform", ""))
-		counts[pid] = int(counts.get(pid, 0)) + int(entry.get("count", 1))
-
-	# Generic air stations have no nationality. Offer a compact list instead of
-	# filling the inspector with a zero-count row for every aircraft in the era.
-	var picker: OptionButton
-	if spec.nation.is_empty() and spec.flight_facility() == "airfield":
-		picker = OptionButton.new()
-		picker.name = "AddAircraft"
-		picker.fit_to_longest_item = false
-		picker.add_item("Add aircraft…")
-		picker.item_selected.connect(func(i: int) -> void:
-			if i > 0:
-				_set_wing_count(str(picker.get_item_metadata(i)), 1)
-				_rebuild_fit_controls())
-		_wing_box.add_child(picker)
-	for aircraft: PlatformSpec in DataDB.all_platforms():
-		if not spec.can_operate(aircraft) or aircraft.id.begins_with("cw90_") != spec.id.begins_with("cw90_"):
-			continue
-		var pid := aircraft.id
-		if not counts.has(pid) and not spec.default_air_wing.has(pid):
-			if picker != null:
-				picker.add_item("%s   %s" % [aircraft.nation, aircraft.short_name])
-				picker.set_item_metadata(picker.item_count - 1, pid)
-				continue
-			if aircraft.nation != spec.nation:
-				continue
-		var spin := _spin(_wing_box, aircraft.short_name, 0, spec.aircraft_capacity, 1, func(value: float) -> void: _set_wing_count(pid, int(value)))
-		spin.set_value_no_signal(int(counts.get(pid, 0)))
-	if picker != null:
-		picker.disabled = picker.item_count <= 1
+func _apply_wing(host: Dictionary, entries: Array) -> void:
+	if _syncing or selected_index < 0 or selected_index >= scenario["units"].size():
+		return
+	if not is_same(host, scenario["units"][selected_index]):
+		return
+	_checkpoint()
+	host["air_wing"] = entries
 
 
 func _set_magazine_preset(empty: bool) -> void:
@@ -1798,37 +1788,8 @@ func _set_magazine_preset(empty: bool) -> void:
 
 
 func _set_wing_count(pid: String, count: int) -> void:
-	if _syncing or selected_index < 0:
-		return
-	_checkpoint()
-	var u: Dictionary = scenario["units"][selected_index]
-	var spec := DataDB.platform(str(u["platform"]))
-	var entries: Array = u.get("air_wing", ScenarioLoader._default_wing(spec)).duplicate(true)
-	var current := 0
-	var matching: Array[Dictionary] = []
-	for entry: Dictionary in entries:
-		if entry.get("platform", "") == pid:
-			current += int(entry.get("count", 1))
-			matching.append(entry)
-	if matching.is_empty() and count > 0:
-		entries.append({"platform": pid, "count": count, "callsign": "%s %s" % [u["callsign"], DataDB.platform(pid).short_name]})
-	elif count > current:
-		var last: Dictionary = matching.back()
-		last["count"] = int(last.get("count", 1)) + count - current
-	elif count < current:
-		matching.reverse()
-		for flight in matching:
-			if current == count:
-				break
-			var assigned := int(flight.get("count", 1))
-			var removed := mini(assigned, current - count)
-			flight["count"] = assigned - removed
-			current -= removed
-	var kept: Array = []
-	for entry: Dictionary in entries:
-		if int(entry.get("count", 1)) > 0:
-			kept.append(entry)
-	u["air_wing"] = kept
+	if not _syncing and selected_index >= 0:
+		_wing_box.set_count(pid, count)
 
 
 func _build_recipe_popup() -> void:
