@@ -4,6 +4,15 @@ import tempfile
 from pathlib import Path
 
 
+def engine_error(lines):
+    """Godot can log a failure and still exit successfully."""
+    for line in lines:
+        if (line.lstrip().startswith(("ERROR:", "FATAL:"))
+                or "SCRIPT ERROR" in line or "Parse Error" in line):
+            return line.strip()
+    return None
+
+
 def run_leg(command: list[str], target: Path, log: Path, *, timeout: int, flag: str = "--out") -> None:
     """Give the engine an unused filename, then publish a completed file beside the log."""
     with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
@@ -17,9 +26,9 @@ def run_leg(command: list[str], target: Path, log: Path, *, timeout: int, flag: 
         if result.returncode:
             raise SystemExit(f"{log.stem} failed (exit {result.returncode}). See {log}")
         with log.open(encoding="utf-8", errors="replace") as stream:
-            for line in stream:
-                if line.lstrip().startswith(("SCRIPT ERROR:", "ERROR:", "FATAL:")):
-                    raise SystemExit(f"{log.stem} reported {line.strip()}. See {log}")
+            error = engine_error(stream)
+            if error:
+                raise SystemExit(f"{log.stem} reported {error}. See {log}")
         if not fresh.is_file() or not fresh.stat().st_size:
             raise SystemExit(f"{log.stem} produced no new data for {target.name}. See {log}")
         fresh.replace(target)
