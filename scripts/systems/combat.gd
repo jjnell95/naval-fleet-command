@@ -12,6 +12,9 @@ const AIR_ESCAPE_FLOOR := 0.6
 const AIR_REACTION_S := 5.0
 ## The turn rate assumed for an aircraft whose type the plot does not know. GAMEPLAY_ESTIMATE.
 const AIR_DEFAULT_TURN_DEG_S := 6.0
+## How far apart a round's speed and a running aircraft's top speed must be for the no-escape walk
+## to skip the stretch where both fly straight (air_no_escape_range_nm). Not a tuning value.
+const LINEAR_GAP_KN := 1.0
 const TORPEDO_EVASION_BENEFIT := 0.45
 const BMD_INTERCEPTOR_ADVANTAGE := 0.45  # GAMEPLAY_ESTIMATE
 
@@ -373,6 +376,13 @@ static func air_no_escape_range_nm(spec: WeaponSpec, track: Track, from: Vector2
 	# that do not change from one second to the next worked out once: a long-range round flies for
 	# minutes, and a fighter asks this of every air contact each cycle. The arithmetic for each
 	# second is the same, in the same order, so the answer is too.
+	#
+	# Once the aircraft has turned and reached its top speed, both are flying straight at constant
+	# speed, so the margin changes by the same amount every second: it only grows, and the best is
+	# at the end of the flight, or it only shrinks, and the best is already behind. The walk skips
+	# that stretch, still working out the last whole second and the end exactly as before. The
+	# skip needs the two speeds at least LINEAR_GAP_KN apart, so that a second's change dwarfs any
+	# rounding; closer than that the walk takes every second.
 	var off_rad := deg_to_rad(off)
 	var held := speed * cos(off_rad)
 	var held_full := held * AIR_REACTION_S / 3600.0
@@ -400,6 +410,16 @@ static func air_no_escape_range_nm(spec: WeaponSpec, track: Track, from: Vector2
 				opened += (speed * climbing + 0.5 * accel * climbing * climbing) / 3600.0
 				var at_top := speed + accel * climbing
 				opened += at_top * (running - climbing) / 3600.0
+				if running > to_top and t < flight_s:
+					var gain := spec.speed_kn - at_top
+					var last_whole := ceilf(flight_s) - 1.0
+					if gain >= LINEAR_GAP_KN and last_whole > second:
+						best = maxf(best, spec.speed_kn * t / 3600.0 - opened)
+						second = last_whole
+						continue
+					if gain <= -LINEAR_GAP_KN and flight_s - t >= 0.5:
+						best = maxf(best, spec.speed_kn * t / 3600.0 - opened)
+						break
 		best = maxf(best, spec.speed_kn * t / 3600.0 - opened)
 		if t >= flight_s:
 			break

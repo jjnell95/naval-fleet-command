@@ -664,6 +664,11 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 	var engaged: Dictionary = b["engaged"]
 	var best: Dictionary = {}
 	var best_range := INF
+	# Against an aircraft the weapons that suit, and their order, depend on nothing but what the
+	# unit carries (Unit.weapons_for_track), which no choice here changes; a fighter facing a
+	# raid asks once rather than once per bandit.
+	var air_weapons: Array[WeaponSpec] = []
+	var air_weapons_read := false
 	for t: Track in hostiles:
 		var bucket := 0
 		if plan != null:
@@ -676,7 +681,10 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 			continue  # never shoot at a stale track, nor at one the side has already seen go down
 		if t.classification < Track.Classification.CLASS_KNOWN:
 			continue  # not confirmed hostile yet
-		if now - float(engaged.get(t.id, -10000.0)) < float(b.get("cooldown_%s" % t.id, ENGAGE_COOLDOWN_S)):
+		# A cooldown is written only with the salvo it follows, so a contact never shot at has none
+		# to look up (and its default, ENGAGE_COOLDOWN_S, is long past): the name is built only for
+		# one that has been.
+		if engaged.has(t.id) and now - float(engaged[t.id]) < float(b.get("cooldown_%s" % t.id, ENGAGE_COOLDOWN_S)):
 			continue  # a salvo is already on its way; assess before spending more
 		var cap := MAX_ROUNDS_IN_FLIGHT_PER_TRACK
 		if t.domain == "air":
@@ -692,7 +700,15 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 		var committed := _rounds_already_committed(t)
 		if committed >= cap:
 			continue
-		for spec: WeaponSpec in u.weapons_for_track(t):
+		var suited: Array[WeaponSpec]
+		if t.domain == "air":
+			if not air_weapons_read:
+				air_weapons = u.weapons_for_track(t)
+				air_weapons_read = true
+			suited = air_weapons
+		else:
+			suited = u.weapons_for_track(t)
+		for spec: WeaponSpec in suited:
 			# A boat breaking out does not announce itself. A missile launch fixes its position for
 			# everyone listening, so it keeps its missiles and holds its torpedoes for whatever is
 			# close enough to be in its way.
@@ -700,6 +716,10 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 			if quiet_transit and not spec.is_torpedo():
 				continue
 			if _offensive_rounds(u, spec) <= 0 or refused.has(spec.id):
+				continue
+			# Out of reach is by far the commonest refusal, and Combat.check_engagement never passes
+			# a contact further off than this; it is seen here without building the whole check.
+			if u.position.distance_to(t.position) > Combat.effective_range_nm(u, spec):
 				continue
 			var check := Combat.check_engagement(u, spec, t)
 			if not check["ok"]:
