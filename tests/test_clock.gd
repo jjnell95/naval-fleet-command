@@ -168,3 +168,30 @@ func test_an_invalid_saved_ladder_cannot_stall_an_active_clock() -> void:
 		clock._process(0.25)
 		assert_near(clock.sim_time - before, 0.5, 0.0001, "2× remains usable")
 	clock.free()
+
+
+func test_below_real_time_the_rate_text_shows_the_shortfall() -> void:
+	var clock := ClockScript.new()
+	clock.set_paused(false)
+	# One quarter-second tick per half second of wall time.
+	for frame in 40:
+		clock._note_rate(0.5, 0.25)
+	assert_true(clock.rate_short())
+	assert_near(clock.achieved_rate(), 0.5, 0.001)
+	assert_eq(clock.rate_text(), "1x > 0.5x")
+	clock.set_paused(true)
+	assert_eq(clock.rate_text(), "1x")
+	clock.free()
+
+
+func test_fractional_time_steps_keep_their_saved_labels() -> void:
+	var clock := ClockScript.new()
+	var ladder := [1.0, 1.5, 2.25]
+	clock.set_speeds(ladder)
+	clock.set_speed_index(1)
+	clock.set_paused(false)
+	clock._process(1.0)
+	assert_eq(clock.sim_time, 1.5)
+	assert_eq(clock.rate_text(), "1.5x")
+	assert_eq(GameOptions.ladder_text(ladder), "1×, 1.5×, 2.25×")
+	clock.free()

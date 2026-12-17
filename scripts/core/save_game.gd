@@ -6,20 +6,11 @@ extends RefCounted
 ## user:// is the player's storage on the desktop and the browser's persistent storage on the web;
 ## nothing here is a mission definition, and nothing is written into the custom-mission library,
 ## which would list it as a mission.
-##
-## The layout is plain and checked before anything is decoded: the magic, a format byte, a SHA-256
-## of everything after it, then the header and the zstd-compressed engagement, each behind its
-## length. A damaged file fails the checksum; it never reaches a decoder that could read a garbage
-## length, and it never loads as a different battle.
 
+const EngagementFile := preload("res://scripts/core/engagement_file.gd")
 const EXTENSION := "nfcsave"
 const StagedFile := preload("res://scripts/core/staged_file.gd")
 const PREVIOUS := StagedFile.PREVIOUS
-const MAGIC := "NFC-ENGAGEMENT"
-## The file layout's own version (the engagement inside has SimSnapshot.VERSION).
-const FILE_FORMAT := 2
-## The same bound applies before compression on write and before allocating on read.
-const MAX_ENGAGEMENT_BYTES := 256 * 1024 * 1024
 const QUICKSAVE := "quicksave"
 const AUTOSAVE_PREFIX := "autosave-"
 ## Autosaves kept per engagement history, oldest dropped first, and how often one is taken in
@@ -50,47 +41,7 @@ static func slot_path(slot: String) -> String:
 ## Stages the complete file beside its destination before replacing the slot. Returns "" or
 ## the reason the save failed.
 static func write(path: String, header: Dictionary, payload: Dictionary) -> String:
-	return _store(path, _pack(header, _encode(payload)))
-
-
-static func _encode(payload: Dictionary) -> PackedByteArray:
-	if not payload.get("simulation") is Dictionary:
-		return PackedByteArray()
-	return var_to_bytes(payload)
-
-
-static func _valid_size(size: int) -> bool:
-	return size > 0 and size <= MAX_ENGAGEMENT_BYTES
-
-
-## The file's body: the header and the compressed engagement, each behind its length.
-static func _pack(header: Dictionary, raw: PackedByteArray) -> PackedByteArray:
-	# A pack the reader would refuse must never reach the staged writer.
-	if not _valid_size(raw.size()):
-		return PackedByteArray()
-	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
-	var header_bytes := var_to_bytes(header)
-	if packed.is_empty() or header_bytes.is_empty():
-		return PackedByteArray()
-	var body := StreamPeerBuffer.new()
-	body.put_u32(header_bytes.size())
-	body.put_data(header_bytes)
-	body.put_u32(raw.size())
-	body.put_u32(packed.size())
-	body.put_data(packed)
-	return body.data_array
-
-
-static func _store(path: String, body: PackedByteArray) -> String:
-	if body.is_empty():
-		return "Cannot encode this engagement (save limit %d MiB before compression)" % (MAX_ENGAGEMENT_BYTES >> 20)
-	var prefix := MAGIC.to_utf8_buffer()
-	prefix.append(FILE_FORMAT)
-	prefix.append_array(_digest(body))
-	var err := StagedFile.write(path, body, prefix)
-	if err == FAILED:
-		return "Check free space and write access to the save folder"
-	return "" if err == OK else "Cannot finish the save (%s)" % error_string(err)
+	return EngagementFile.store_file(path, EngagementFile.pack(header, EngagementFile.encode(payload)))
 
 
 # --- Autosaves written a stage at a time -----------------------------------------------------
@@ -147,7 +98,7 @@ class Writing:
 					_stage = 1
 					_task = WorkerThreadPool.add_task(_encode_and_rest, false, "Autosave")
 					return false
-				_raw = SaveGame._encode(_payload)
+				_raw = EngagementFile.encode(_payload)
 				_payload = {}
 				_stage = 1
 				return false
@@ -171,20 +122,20 @@ class Writing:
 		return error
 
 	func _encode_and_rest() -> void:
-		_raw = SaveGame._encode(_payload)
+		_raw = EngagementFile.encode(_payload)
 		_payload = {}
 		_pack_stage()
 		_store_stage()
 		_prune_stage()
 
 	func _pack_stage() -> void:
-		_body = SaveGame._pack(_header, _raw)
+		_body = EngagementFile.pack(_header, _raw)
 		_raw = PackedByteArray()
 		_stage = 2
 
 	func _store_stage() -> void:
 		path = SaveGame.slot_path(SaveGame.next_autosave_slot())
-		error = SaveGame._store(path, _body)
+		error = EngagementFile.store_file(path, _body)
 		_body = PackedByteArray()
 		_stage = 3
 
@@ -240,92 +191,28 @@ static func finish_writing() -> String:
 
 ## The header alone, for a list of saves. Empty when the file is not a readable save.
 static func read_header(path: String) -> Dictionary:
-	var parts := _open(StagedFile.readable_path(path), true)
-	return parts["header"] if str(parts["error"]) == "" else {}
+	return EngagementFile.new(path).finish_header()
 
 
-## {"header", "payload", "error"}. A damaged, truncated or foreign file reports why instead of
-## reaching the simulation; objects are never decoded from a file (bytes_to_var, not
-## bytes_to_var_with_objects).
 static func read(path: String) -> Dictionary:
-	path = StagedFile.readable_path(path)
-	if not FileAccess.file_exists(path):
-		return {"error": "No saved engagement there"}
-	var parts := _open(path)
-	if str(parts["error"]) != "":
-		return {"error": parts["error"]}
-	var raw := (parts["packed"] as PackedByteArray).decompress(int(parts["raw_size"]), FileAccess.COMPRESSION_ZSTD)
-	if raw.size() != int(parts["raw_size"]):
-		return {"error": "The save file is damaged (does not decompress)"}
-	var payload: Variant = bytes_to_var(raw)
-	if not payload is Dictionary or not (payload as Dictionary).get("simulation") is Dictionary:
-		return {"error": "The save file is damaged (incomplete)"}
-	return {"header": parts["header"], "payload": payload, "error": ""}
-
-
-## Checks a file's magic, format and checksum, then splits it into its header and the still
-## compressed engagement. {"error", "header", "packed", "raw_size"}.
-static func _open(path: String, header_only := false) -> Dictionary:
-	var out := {"error": "", "header": {}, "packed": PackedByteArray(), "raw_size": 0}
-	var bytes := FileAccess.get_file_as_bytes(path)
-	var magic := MAGIC.to_utf8_buffer()
-	var lead := magic.size() + 1 + 32
-	if bytes.size() < lead or bytes.slice(0, magic.size()) != magic:
-		out["error"] = "Not a saved engagement"
-		return out
-	var format := bytes[magic.size()]
-	if format > FILE_FORMAT:
-		out["error"] = "Saved by a newer version of the game"
-		return out
-	if format < FILE_FORMAT:
-		out["error"] = "The save file is from an earlier test build and cannot be read"
-		return out
-	var body := bytes.slice(lead)
-	if _digest(body) != bytes.slice(magic.size() + 1, lead):
-		out["error"] = "The save file is damaged (checksum does not match)"
-		return out
-	# The checksum matched, so the lengths are the ones written; they are still bounded, because a
-	# file can be complete and consistent and still not be one of ours.
-	var at := 0
-	var header_size := _u32(body, at)
-	at += 4
-	if header_size < 0 or at + header_size > body.size():
-		out["error"] = "The save file is damaged (header)"
-		return out
-	var header: Variant = bytes_to_var(body.slice(at, at + header_size))
-	at += header_size
-	var raw_size := _u32(body, at)
-	var packed_size := _u32(body, at + 4)
-	at += 8
-	if typeof(header) != TYPE_DICTIONARY or not _valid_size(raw_size) or packed_size <= 0 or at + packed_size != body.size():
-		out["error"] = "The save file is damaged (incomplete)"
-		return out
-	out["header"] = header
-	if not header_only:
-		out["packed"] = body.slice(at)
-	out["raw_size"] = raw_size
-	return out
-
-
-## A little-endian u32 at `at`, or -1 past the end.
-static func _u32(bytes: PackedByteArray, at: int) -> int:
-	return bytes.decode_u32(at) if at >= 0 and at + 4 <= bytes.size() else -1
-
-
-static func _digest(bytes: PackedByteArray) -> PackedByteArray:
-	var hashing := HashingContext.new()
-	hashing.start(HashingContext.HASH_SHA256)
-	hashing.update(bytes)
-	return hashing.finish()
+	return EngagementFile.new(path).read()
 
 
 ## Remove both generations so an interrupted replacement cannot resurrect a deleted slot.
-static func remove(path: String) -> void:
+static func remove(path: String, confirmed := PackedByteArray()) -> String:
 	path = path.trim_suffix(PREVIOUS)
-	if FileAccess.file_exists(path + PREVIOUS):
-		DirAccess.remove_absolute(path + PREVIOUS)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
+	if not FileAccess.file_exists(path) and not FileAccess.file_exists(path + PREVIOUS):
+		return "That save is no longer available."
+	if not confirmed.is_empty() and EngagementFile.new(path).generation() != confirmed:
+		return "That save changed. Check the refreshed list."
+	# If a backup is locked, leave the current file in place. Removing
+	# just the current file would bring the older generation back.
+	for version: String in [path + PREVIOUS, path]:
+		if FileAccess.file_exists(version):
+			var err := DirAccess.remove_absolute(version)
+			if err != OK:
+				return "Check write access to the save folder (%s)." % error_string(err)
+	return ""
 
 
 ## Return each slot once, including one whose last replacement was
@@ -348,20 +235,45 @@ static func _slot_names(prefix := "") -> PackedStringArray:
 	return names
 
 
+## A reader is kept across frames only for a large file. Dropping the
+## listing cancels it and releases that file, including on a dialog close.
+class Listing:
+	extends RefCounted
+	var headers: Array[Dictionary] = []
+	var checked := 0
+	var slots := SaveGame._slot_names()
+	var _folder := SaveGame.root()
+	var _reader: EngagementFile
+
+	## A zero budget still checks one block. A negative budget drains the
+	## list for synchronous callers. Avoid showing a partial sort as final.
+	func step(budget_us: int) -> bool:
+		var end := Time.get_ticks_usec() + budget_us
+		while checked < slots.size():
+			var slot := slots[checked]
+			var path := _folder.path_join(slot + "." + EXTENSION)
+			if _reader == null:
+				_reader = EngagementFile.new(path)
+			if _reader.step():
+				var header := _reader.header
+				if not header.is_empty():
+					header["path"] = path
+					header["slot"] = slot
+					header["generation"] = _reader.generation()
+					headers.append(header)
+				_reader = null
+				checked += 1
+			if budget_us >= 0 and checked < slots.size() and Time.get_ticks_usec() >= end:
+				return false
+		headers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("serial", 0)) > int(b.get("serial", 0)))
+		return true
+
+
 ## Every readable save, newest first, as headers with their "path" added.
 static func list_saves() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var folder := root()
-	for slot in _slot_names():
-		var path := folder.path_join(slot + "." + EXTENSION)
-		var header := read_header(path)
-		if header.is_empty():
-			continue
-		header["path"] = path
-		header["slot"] = slot
-		out.append(header)
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("serial", 0)) > int(b.get("serial", 0)))
-	return out
+	var listing := Listing.new()
+	listing.step(-1)
+	return listing.headers
 
 
 ## Only canonical positive decimal slots belong to rotation. Do not open
