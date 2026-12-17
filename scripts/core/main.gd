@@ -3798,14 +3798,28 @@ func _apply_order_to_selection(order: Order) -> void:
 	var refusal := ""
 	var refused_by := ""
 	var deployed: Array[Unit] = []
+	var accepted_receipt := ""
+	var acknowledged_by: Unit
+	var detour: Unit
+	# At a raster coastline beyond the simulation's polygon box an aircraft
+	# can take the leg, but that mustn't send its accompanying ships inland.
+	var land_endpoint := order.type == Order.Type.MOVE and map._chart_land_at(order.target_pos)
 	for u in map.selected:
 		if u.faction == simulation.player_faction:
 			var before := _committed_for_order(u, order)
-			order.receipt = ""  # each platform's delivery or refusal, if it has one
-			if simulation.unit_manager.issue_order(u, order):
+			order.receipt = "Destination is ashore" if land_endpoint and u.needs_sea_room() else ""
+			if order.receipt == "" and simulation.unit_manager.issue_order(u, order):
 				accepted += 1
-				if order.receipt.begins_with("Queued for submarine"): queued += 1
-				elif order.type == Order.Type.DEPLOY_COUNTERMEASURES: deployed.append(u)
+				accepted_receipt = order.receipt
+				if order.receipt.begins_with("Queued for submarine"):
+					queued += 1
+				elif _receives_report(u):
+					if acknowledged_by == null:
+						acknowledged_by = u
+					if order.type == Order.Type.MOVE and not order.append and detour == null and u.needs_sea_room() and u.waypoints.size() > 1:
+						detour = u
+				if order.type == Order.Type.DEPLOY_COUNTERMEASURES:
+					deployed.append(u)
 				if order.type == Order.Type.ENGAGE:
 					rounds_committed += maxi(_committed_for_order(u, order) - before, 0)
 			else:
@@ -3813,6 +3827,10 @@ func _apply_order_to_selection(order: Order) -> void:
 				if refusal == "":
 					refusal = _refusal_reason(u, order)
 					refused_by = u.callsign
+	# The last platform may have refused. Its reason belongs after the
+	# refusal count, never in the acknowledgement from a different crew.
+	if accepted > 0:
+		order.receipt = accepted_receipt
 	var receipt := _order_acknowledgement(Order.engage(order.track, order.weapon_id, rounds_committed)) if order.type == Order.Type.ENGAGE and accepted > 0 else ""
 	if receipt != "":
 		receipt += " · %d rounds committed" % rounds_committed
@@ -3823,7 +3841,9 @@ func _apply_order_to_selection(order: Order) -> void:
 			receipt = _order_acknowledgement(order) + (" · %d interceptor%s away" % [away, "" if away == 1 else "s"] if away > 0 else " · cleared to fire as it closes")
 	if queued > 0:
 		receipt = "Queued for submarine check-in · %d orders" % queued if queued == accepted else "%d orders sent · %d queued for submarine check-in" % [accepted - queued, queued]
-	_report_orders(order, accepted, refused, receipt, "%s: %s" % [refused_by, refusal.to_lower()] if refusal != "" else "")
+	_report_orders(order, accepted, refused, receipt, "%s: %s" % [refused_by, refusal.to_lower()] if refusal != "" else "", acknowledged_by)
+	if detour != null:
+		radio.flash("Routing round the coast", "info", detour)
 	_report_idle_countermeasures(deployed, order.countermeasure_kind)
 
 
@@ -3941,6 +3961,8 @@ func _apply_unit_orders(pairs: Array) -> void:
 	var refused := 0
 	var queued := 0
 	var sample: Order = null
+	var acknowledged: Order
+	var acknowledged_by: Unit
 	var volleys := {}
 	var rounds_committed := 0
 	var first_refusal := ""
@@ -3953,7 +3975,11 @@ func _apply_unit_orders(pairs: Array) -> void:
 		pair[1].execution_accepted = simulation.unit_manager.issue_order(u, pair[1])
 		if pair[1].execution_accepted:
 			accepted += 1
-			if sample.receipt.begins_with("Queued for submarine"): queued += 1
+			if sample.receipt.begins_with("Queued for submarine"):
+				queued += 1
+			elif acknowledged_by == null and _receives_report(u):
+				acknowledged_by = u
+				acknowledged = sample
 			if sample.type == Order.Type.ENGAGE:
 				var key := "%s|%s" % [sample.track.id, sample.weapon_id]
 				if not volleys.has(key):
@@ -3978,7 +4004,7 @@ func _apply_unit_orders(pairs: Array) -> void:
 			receipt += " · %d rounds committed" % rounds_committed
 		if queued > 0:
 			receipt = "Queued for submarine check-in · %d orders" % queued if queued == accepted else "%d orders sent · %d queued for submarine check-in" % [accepted - queued, queued]
-		_report_orders(sample, accepted, refused, receipt, first_refusal)
+		_report_orders(acknowledged if acknowledged != null else sample, accepted, refused, receipt, first_refusal, acknowledged_by)
 
 
 func _committed_for_order(u: Unit, order: Order) -> int:
@@ -3990,13 +4016,12 @@ func _committed_for_order(u: Unit, order: Order) -> int:
 
 ## `refusal` is the first platform to refuse and its reason, "<callsign>: <reason>": a group order
 ## that only some platforms took says who did not and why.
-func _report_orders(order: Order, accepted: int, refused: int, receipt_override := "", refusal := "") -> void:
+func _report_orders(order: Order, accepted: int, refused: int, receipt_override: String, refusal: String, acknowledged_by: Unit) -> void:
 	var attempted := accepted + refused
 	if accepted > 0:
 		SoundFx.play("click", 0.05)
 		var receipt := receipt_override if receipt_override != "" else _order_acknowledgement(order)
-		var speaker: Unit = map.selected[0] if map.selected.size() == 1 else null
-		if not _receives_report(speaker): speaker = null
+		var speaker := acknowledged_by if map.selected.size() == 1 else null
 		if speaker == null or accepted > 1:
 			receipt += " · %d order%s accepted" % [accepted, "" if accepted == 1 else "s"]
 		if refused > 0:
@@ -4004,17 +4029,10 @@ func _report_orders(order: Order, accepted: int, refused: int, receipt_override 
 			if refusal != "":
 				receipt += " · %s" % refusal
 		radio.flash(receipt, "warn" if refused > 0 else "good", speaker)
-		var reporter := speaker if speaker != null else _first_own(map.selected)
-		if not receipt.begins_with("Queued for submarine") and reporter != null:
-			voice.say(_ack_event(order), reporter, {"track": order.track})
+		if acknowledged_by != null:
+			voice.say(_ack_event(order), acknowledged_by, {"track": order.track})
 		if order.type == Order.Type.SET_ROE and order.roe == Unit.Roe.FREE:
 			radio.flash("Weapons free permits firing on unidentified contacts. Neutral sinkings can fail the mission.", "warn")
-		if order.type == Order.Type.MOVE and not order.append and not receipt.begins_with("Queued for submarine"):
-			# A destination behind a headland is reached by a route round it, laid as extra legs.
-			for u in map.selected:
-				if u.faction == simulation.player_faction and u.needs_sea_room() and u.waypoints.size() > 1:
-					radio.flash("Routing round the coast", "info", u)
-					break
 	elif attempted > 0:
 		# The platform says it cannot; the console says why.
 		var reporter := _first_own(map.selected)

@@ -144,6 +144,8 @@ godot --path . --resolution 1600x900 -- --cold-war-smoke                        
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --coastal-editor-only --seed=31 --capture --scenario-storage=res://work/ci-coastal-saves --output-dir=res://work/ci-coastal   # the coastal test fixture, from import to the chart
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --views-only --capture --seed=31 --output-dir=res://work/ci-views   # name, preview, recall and remove a view
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --course-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-course  # two ships change course while a flight returns
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --ruler-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-ruler  # chain, undo and dismiss chart measurements
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --timer-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-timer   # set, cancel and run to a scheduled pause
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition

@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Giving a group a course, December 2026
+
+- With several platforms selected, point at open water to see how many can take a course. Press **W** for a route preview. It counts returning or refuelling aircraft, crews waiting for a submarine check-in, full order queues and ships that need open water.
+- A flight can cross a coastline at the edge of a chart without sending its ships inland. A ship that declines an order keeps its previous route.
+- The radio acknowledgement comes from a crew that took the order. A refusal from another unit can no longer replace it or trigger a false detour call.
+
 ## Smoother plotting with large fleets, December 2026
 
 - Pan and inspect a group of hundreds of ships with less work between ticks. The regional map refreshes friendly positions and radar coverage on movement and orders. Changes to contact reports, filters and selection still appear immediately.

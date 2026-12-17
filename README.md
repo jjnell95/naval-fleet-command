@@ -130,7 +130,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Ctrl-drag | Zoom into a rectangle on either keyboard layout |
 | Shift+B | Drag or click twice to measure. Shift-click adds a leg. Backspace removes a point. Esc or right-click puts the ruler away |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
-| Shift+right-click | Contact menu: weapons, salvos, investigate, cancel fire |
+| Shift+right-click | Add a waypoint on open water. On a contact, open the menu for weapons, salvos, investigation or cancel fire |
 | Right-drag, arrows | Pan |
 | Wheel, + / - | Zoom |
 | Home / C / F | Fit force / centre / follow |
@@ -206,6 +206,8 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 **Finding a unit.** **Shift+F** opens the Task Group search. Enter part of a callsign or class, or type a chart number like `#8` or `#0008`. Choose **In flight**, **Submarines** or another filter to narrow the results. **Rescue** shows ships waiting for a pickup and aircraft on the job. Press **Enter** to select a unique result or exact callsign, then **Enter** again to center the chart. **Select listed** replaces the selection with all matches. With more than 20 selected, the chart omits automatic previews and the data display summarizes the group. **Details** still lists every unit. Select one unit and open **Readiness** to see its status bars. **Previous** and **Next** page through the details of a large selection without changing who receives an order.
 
 **Editing a course.** Select one ship and drag a boxed **+** to add a turn. The old leg fades while the new course appears in blue dashes. You can also click the **+**, then click the new position. To edit a short leg, right-click its destination and choose **Insert waypoint before this one**. On a patrol, right-click the preceding corner and choose **Add corner after this one**. **Esc** cancels. A patrol needs at least three corners. Choose **Clear patrol** to end it.
+
+**Group courses.** With a group selected, point at water to see how many can take a course. **Right-click** to send the order. **Shift+right-click** adds a leg. Press **W** to [preview a route and see why a platform will stay on task](docs/2026-11-29-chart-navigation.md#give-a-group-a-course).
 
 **Saved groups.** Select the lead ship first. Shift-click to add other platforms, then open **Groups** and choose an empty slot. Click its number on the command strip to recall and centre it. The strip highlights matching groups and keeps room for the active order or measurement. Hover over a short prompt for the full instructions. **Groups** always lists all nine slots, including any hidden at larger interface sizes. Use the same menu to replace or clear a group. Clearing a slot leaves your selection and orders alone.
 

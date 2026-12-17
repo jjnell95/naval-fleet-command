@@ -1346,12 +1346,13 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 						var target := screen_to_world(e.position)
 						var acceptance := _move_acceptance(target)
 						var why := ""
-						if selected.size() == 1:
+						if acceptance.accepted == 0:
+							why = acceptance.title(e.shift_pressed or _chaining_route)
+						elif selected.size() == 1:
 							why = UnitManager.move_rejection(selected[0], Order.move(target, e.shift_pressed or _chaining_route))
-						if int(acceptance["accepted"]) == 0 or not why.is_empty():
+						if not why.is_empty():
 							add_effect(target, "refused")
-							if not why.is_empty():
-								post_message(why, "alert")
+							post_message(why, "alert")
 						else:
 							move_order_requested.emit(target, e.shift_pressed or _chaining_route)
 							_chaining_route = e.shift_pressed
@@ -2382,16 +2383,10 @@ func _draw_move_preview() -> void:
 	var target := screen_to_world(_mouse)
 	var append := Input.is_key_pressed(KEY_SHIFT) or _chaining_route
 	var acceptance := _move_acceptance(target)
-	var accepted := int(acceptance["accepted"])
-	var total := int(acceptance["total"])
+	var accepted := acceptance.accepted
 	var crosses_land := false
 	var course := PackedVector2Array()
-	var order := Order.move(target)
-	for u: Unit in selected:
-		if u.faction != player_faction:
-			continue
-		if not UnitManager.can_accept_order(u, order):
-			continue
+	for u: Unit in acceptance.candidates:
 		var start := u.waypoints[-1] if append and u.has_route() and SubmarineComms.connected(u) else SubmarineComms.reported_position(u)
 		var a := world_to_screen(start)
 		var hit := Terrain.first_land_contact(start, target) if u.needs_sea_room() and not Terrain.is_empty() else -1.0
@@ -2412,12 +2407,8 @@ func _draw_move_preview() -> void:
 	draw_arc(m, 7.0, 0.0, TAU, 24, col, 1.0, true)
 	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		draw_line(m + d * 10.0, m + d * 15.0, col, 1.0)
-	var label := "Add waypoint" if append else "Set course"
-	if accepted == 0:
-		label = "Platform unavailable" if total == 0 else "Choose open water"
-	elif accepted < total:
-		label = "%d of %d can move here" % [accepted, total]
-	_preview_lines.append(label)
+	_preview_lines.append(acceptance.title(append))
+	_preview_lines.append_array(acceptance.notes())
 	if selected.size() == 1 and accepted > 0:
 		var u := selected[0]
 		var index := u.waypoints.size() if append and SubmarineComms.connected(u) and u.has_route() else 0
@@ -2428,8 +2419,12 @@ func _draw_move_preview() -> void:
 		else:
 			_preview_lines[0] = "No sea route · Choose another point"
 	elif crosses_land and accepted > 0:
-		_preview_lines.append("Land blocks the direct route")
-	_preview_color = COL_RADIO_ALERT if crosses_land or accepted == 0 else COL_FRIENDLY
+		_preview_lines.append("Coast on direct path  ·  Routes checked on order")
+	_preview_color = COL_FRIENDLY
+	if accepted == 0 or crosses_land:
+		_preview_color = COL_RADIO_ALERT
+	elif accepted < acceptance.total or acceptance.waiting > 0:
+		_preview_color = UITheme.COL_AMBER
 
 
 func _detour_pending() -> bool:
@@ -2605,24 +2600,32 @@ func _draw_patrol_preview() -> void:
 ## the chart's right-click sends: false, and nothing sent, when the hook cannot be moved or no
 ## hooked hull could reach the point. The regional display uses it for its right-click too.
 func request_move(world_pos: Vector2, append: bool) -> bool:
-	if not _has_controllable_selection() or int(_move_acceptance(world_pos)["accepted"]) == 0:
+	if not _has_controllable_selection() or _move_acceptance(world_pos).accepted == 0:
 		return false
 	move_order_requested.emit(world_pos, append)
 	return true
 
 
-func _move_acceptance(target: Vector2) -> Dictionary:
-	var total := 0
-	var accepted := 0
-	var target_is_land := _chart_land_at(target)
-	var order := Order.move(target)
-	for u: Unit in selected:
-		if u.faction != player_faction or not UnitManager.can_accept_order(u, order):
-			continue
-		total += 1
-		if not target_is_land or not u.needs_sea_room():
-			accepted += 1
-	return {"accepted": accepted, "total": total}
+func _move_acceptance(target: Vector2) -> CoursePreview:
+	return CoursePreview.new(selected, player_faction, target, _chart_land_at(target))
+
+
+## The group line in the command strip follows a possible right-click.
+## Only offer a course over empty chart, never over a contact or leg.
+func group_course_at_pointer() -> CoursePreview:
+	if selected.size() < 2 or not _mouse_inside or not _chart_accepts_point(_mouse) or not is_visible_in_tree():
+		return null
+	if interaction_mode != InteractionMode.SELECT or _drag_mode != DragMode.NONE or overlay_covered or menu_open:
+		return null
+	for row: Dictionary in _air_board_rows:
+		if (row.rect as Rect2).has_point(_mouse):
+			return null
+	var sample := _hover_sample()
+	if _symbol_at(_mouse, true, sample) != null or not _waypoint_at(_mouse, sample).is_empty():
+		return null
+	if not _has_controllable_selection():
+		return null
+	return _move_acceptance(screen_to_world(_mouse))
 
 
 ## Land as the chart draws it: the scenario's coastline polygons inside the charted box, and beyond

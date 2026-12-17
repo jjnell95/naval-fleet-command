@@ -46,6 +46,18 @@ To pick one ship from a group, **Alt-click** its badge and choose a name. This w
 
 **Esc** cancels a selection or a pan. **Ctrl-drag** frames a rectangle on either layout. Use **[** to return to the preceding view. With Classic keys, **Ctrl+click** zooms in on a point and **Ctrl+right-click** zooms out.
 
+## Give a group a course
+
+Point at open water with two or more platforms selected. The command strip shows what a right-click will do. Press **W** to preview a route before you commit to it.
+
+![Two ships can change course. The Seahawk is returning to base.](2026-12-17-course-preview.png)
+
+Here, **2 of 3 eligible** means both ships can take the course. The helicopter is returning to base and stays on its recovery order. An aircraft taking fuel also keeps its assignment. With submarine check-ins enabled, the preview counts instructions that will wait for the next report. A full outbox prevents another order.
+
+A group preview checks each platform and the destination. If land crosses a direct path, the navigator checks for a sea route when you order the move. Ships that decline the order keep their earlier routes. An aircraft can accept a destination ashore.
+
+In route mode, click to commit or press **Esc** to cancel. During normal selection, **right-click** to replace the route or **Shift+right-click** to add a leg. The radio reports how many orders went through and names the first refusal.
+
 ## Arrange the command screen
 
 Drag the ribbed divider under the command keys. The blue line previews where it will settle. Release to resize the panes, press **Esc** to cancel, or double-click the divider to restore its original height.

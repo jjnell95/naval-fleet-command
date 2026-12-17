@@ -66,6 +66,10 @@ func run(scene_tree: SceneTree) -> void:
 		await _shortcut_board()
 		_finish()
 		return
+	if OS.get_cmdline_user_args().has("--course-only"):
+		await _mixed_course()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--ruler-only"):
 		await _measure_chart()
 		_finish()
@@ -892,6 +896,53 @@ func _regional_pan() -> void:
 	await _key_in(viewport, KEY_BRACKETLEFT)
 	await _move(chart.get_global_rect().get_center())
 	checks["return to chart in one step and clear the regional preview"] = chart.chart_view() == view and not pane._caption.visible
+
+
+## A real launch and a return order leave one member of the group
+## unavailable. Check the strip, plot preview and the right-click itself.
+func _mixed_course() -> void:
+	var m := main.map
+	var manager := main.simulation.unit_manager
+	var bar := main.command_bar
+	checks["launch a Seahawk"] = manager.issue_order(host, Order.launch_aircraft())
+	# Use this deck's actual timetable, including weather and light.
+	facts["launch_seconds"] = helo.state_timer_s
+	SimClock.advance(ceilf(helo.state_timer_s) + 1.0)
+	checks["the flight can accept a course"] = helo.airborne() and manager.issue_order(helo, Order.move(Vector2(8, 6)))
+	SimClock.advance(54.0)
+	checks["recall the flight"] = manager.issue_order(helo, Order.return_to_base()) and helo.returning
+	await _frames()
+	var group := [host, frigate, helo]
+	m.select_units(group)
+	var target := Vector2(10, 8)
+	var point := m.get_global_transform_with_canvas() * m.world_to_screen(target)
+	checks["target is open water"] = m.get_global_rect().has_point(point) and m.context_at(m.world_to_screen(target)).kind == "water"
+	await _move(point)
+	bar.refresh()
+	await _frames()
+	facts["course_hint"] = bar._hint.text
+	checks["the compact strip still gives the fraction"] = bar._hint.text.contains("2/3") or bar._hint.text.contains("2 of 3")
+	checks["the complete hint gives the reason"] = bar._hint.tooltip_text.contains("1 returning")
+	var width := bar._hint.get_theme_font("font").get_string_size(bar._hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, bar._hint.get_theme_font_size("font_size")).x
+	checks["the summary fits the strip"] = width + bar._hint.get_theme_stylebox("normal").get_minimum_size().x <= bar._hint.size.x
+	await _shot("group-order")
+	await _key_in(main.get_viewport(), KEY_W)
+	await _move(point)
+	await _shot("group-route")
+	facts["course_card"] = Array(m._preview_lines)
+	var card := " ".join(m._preview_lines)
+	checks["the chart names the eligible pair and the flight returning"] = card.contains("2 of 3") and card.contains("1 returning")
+	await _key_in(main.get_viewport(), KEY_ESCAPE)
+	var time := SimClock.sim_time
+	await _chart_click(target, MOUSE_BUTTON_RIGHT)
+	checks["the two ships get the destination"] = not host.waypoints.is_empty() and not frigate.waypoints.is_empty() and host.waypoints[-1].distance_to(target) < 0.1 and frigate.waypoints[-1].distance_to(target) < 0.1
+	checks["the aircraft is still returning"] = helo.returning
+	checks["the hook and watch are unchanged"] = m.selected == group and SimClock.paused and SimClock.sim_time == time
+	checks["the receipt gives both results"] = main.radio.latest_text.contains("2 orders accepted / 1 refused") and main.radio.latest_text.contains(helo.callsign)
+	await _shot("group-receipt")
+	var leg := Vector2(15, 8)
+	await _chart_click(leg, MOUSE_BUTTON_RIGHT, true)
+	checks["Shift adds a second waypoint to the same pair"] = host.waypoints.size() == 2 and frigate.waypoints.size() == 2 and host.waypoints[-1].distance_to(leg) < 0.1 and helo.returning
 
 
 func _measure_chart() -> void:
