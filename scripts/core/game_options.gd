@@ -75,15 +75,15 @@ static func preset_named(name: String, voice_now: bool, ambient_now: bool) -> Ga
 ## only, never a year: Classic is a way of playing any operation, not a period.
 static func preset_description(name: String) -> String:
 	if name == CLASSIC:
-		return "%s actual time ceiling, missile defence on your orders (X), attack on orders, submarine communication windows, crew voice and ambient sound on" % _times(CLASSIC_CEILING)
-	return "The full time ladder to %s, automatic missile defence, ships that attack only when ordered" % _times(NORMAL_SCALES[-1])
+		return "%s actual time ceiling, missile defence on your orders (X), attack on orders, submarine communication windows, crew voice and ambient sound on" % SimClock.speed_text(CLASSIC_CEILING)
+	return "The full time ladder to %s, automatic missile defence, ships that attack only when ordered" % SimClock.speed_text(NORMAL_SCALES[-1])
 
 
 ## The menu text of a single option.
 static func option_text(key: String) -> String:
 	match key:
 		"ceiling":
-			return "Time ceiling %s (%s)" % [_times(CLASSIC_CEILING), ladder_text(CLASSIC_SCALES)]
+			return "Time ceiling %s (%s)" % [SimClock.speed_text(CLASSIC_CEILING), ladder_text(CLASSIC_SCALES)]
 		"manual_defence":
 			return "Manual missile defence (X engages inbound)"
 		"engage_on_id":
@@ -105,7 +105,7 @@ static func option_text(key: String) -> String:
 static func option_tooltip(key: String) -> String:
 	match key:
 		"ceiling":
-			return "Only %s; off, the ladder runs to %s." % [ladder_text(CLASSIC_SCALES), _times(NORMAL_SCALES[-1])]
+			return "Only %s; off, the ladder runs to %s." % [ladder_text(CLASSIC_SCALES), SimClock.speed_text(NORMAL_SCALES[-1])]
 		"manual_defence":
 			return "Area SAMs engage inbound missiles only when ordered (X or right-click the round; X clears the whole raid); close-in guns and point-defence missiles fire by themselves, chaff and flares keep their own settings."
 		"engage_on_id":
@@ -194,15 +194,15 @@ func label() -> String:
 		NORMAL:
 			return "NORMAL"
 		CLASSIC:
-			return "CLASSIC %d×" % int(ceiling())
-	return "CUSTOM %d×" % int(ceiling())
+			return "CLASSIC %s" % SimClock.speed_text(ceiling())
+	return "CUSTOM %s" % SimClock.speed_text(ceiling())
 
 
 ## "8× ceiling · manual missile defence · attack on orders" and the like: the rules in
 ## one line, for the desk and the radio (the preset's name is shown beside it).
 func summary() -> String:
 	var parts := PackedStringArray()
-	parts.append("%s ceiling" % _times(ceiling()))
+	parts.append("%s ceiling" % SimClock.speed_text(ceiling()))
 	if air_initiative or auto_array:
 		# Leave room for every active rule on the two-line compact desk.
 		parts.append("manual defence" if manual_missile_defence() else "auto defence")
@@ -225,7 +225,7 @@ func summary() -> String:
 ## One line per option, for the chip's tooltip, the desk and the briefing.
 func summary_lines() -> PackedStringArray:
 	var out := PackedStringArray()
-	out.append("Time: up to %d× (%s)" % [int(ceiling()), ", ".join(_scale_names())])
+	out.append("Time: up to %s (%s)" % [SimClock.speed_text(ceiling()), ladder_text(time_scales)])
 	out.append("Missile defence: %s" % ("manual — area SAMs fire only when ordered (X); close-in guns and point-defence missiles fire by themselves" if manual_missile_defence() else "automatic"))
 	out.append("Auto-attack after investigation: %s" % ("on, within the rules of engagement" if engage_on_hostile_id else "off"))
 	out.append("Submarine communications: %s" % ("150 ft / 46 m communication windows (gameplay abstraction)" if submarine_comms else "immediate orders"))
@@ -339,23 +339,12 @@ static func save_preferred(o: GameOptions) -> bool:
 	return UserSettings.write_config(cfg)
 
 
-func _scale_names() -> PackedStringArray:
-	var out := PackedStringArray()
-	for v in time_scales:
-		out.append(_times(v))
-	return out
-
-
 ## "1×, 2×, 4×".
-static func ladder_text(list: Array) -> String:
+static func ladder_text(list: Array, mark := "×") -> String:
 	var out := PackedStringArray()
 	for v in list:
-		out.append(_times(float(v)))
+		out.append(SimClock.speed_text(float(v), mark))
 	return ", ".join(out)
-
-
-static func _times(v: float) -> String:
-	return "%d×" % int(v)
 
 
 static func _same_scales(a: Array, b: Array) -> bool:
