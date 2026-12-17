@@ -235,7 +235,7 @@ Two additional switches in **Options** start off in both presets. **Aircraft ini
 
 The [**AIR** display](docs/2026-11-29-chart-navigation.md#follow-deck-activity) shows missions, alert orders, launch queues, inbound flights, final approaches and turnaround work. Click a row to select its aircraft or base. Right-click to center the chart and keep your current selection. The arrows and mouse wheel change pages.
 
-Open **Air Operations** with **F3**. Choose [**Schedule**](docs/2026-11-29-chart-navigation.md#find-a-flight-and-pause-on-its-report) to search across all decks and fields, follow a flight or pause at a launch, landing or return to readiness. Clicking **AIR** goes straight to the schedule when it has entries.
+Open **Air Operations** with **F3**. Choose [**Schedule**](docs/2026-11-29-chart-navigation.md#find-a-flight-and-pause-on-its-report) to find a flight from launch through turnaround. Select an airborne aircraft to check its fuel, follow it in 3D or choose **Pause on RTB call**. The clock stops when that aircraft actually starts back. Clicking **AIR** goes straight to the schedule when it has entries.
 
 The launch board shows deck condition and extra cycle time. Rough water affects ship decks. Rain, low visibility and darkness also affect airfields. The board estimates the last departure of the selected group, including the queue. A launch, approach or turnaround keeps the conditions it started under.
 

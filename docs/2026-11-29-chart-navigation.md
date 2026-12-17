@@ -69,6 +69,8 @@ The right column tells you what to expect next. An air mission shows the lowest 
 | Row | What to watch |
 | --- | --- |
 | LAUNCH | Time until the next departure |
+| AIRBORNE / TANKING | Fuel on the flight you chose to watch in F3 |
+| EXITING | Fuel on an aircraft leaving for a base outside this chart |
 | INBOUND | Lowest fuel among aircraft returning to that destination |
 | FINAL | Time left in the approach cycle. **CLOSING** means the aircraft still needs to reach the deck. |
 | SERVICE | Time until the next aircraft finishes turnaround |
@@ -88,9 +90,15 @@ Choose a deck or field, or type part of the aircraft name, callsign, base, activ
 
 Select a row and use **Show on chart** or press **Enter** to see the flight or its deck. **Follow flight** puts the 3D camera on a departing or airborne aircraft. Both leave your chart selection in place.
 
-The **Cycle** column shows the time remaining for deck work, or fuel for a flight on its way back. The due time for a launch or release assumes the deck keeps working. **+1d** means tomorrow. A return or final approach has no promised touchdown time.
+The **Cycle** column shows the time remaining for deck work or the fuel on a flight. Within the airborne group the flights with the least fuel come first. Select an aircraft to see **bingo**, the fuel level that prompts the crew to seek a tanker or turn for recovery. The time to this check assumes the present speed and range. Changes of course, speed or available landing field can change it.
 
-Choose **Pause at launch**, **Pause at landing** or **Pause when ready**. Resume the game after closing F3 if you were already paused. A closed deck or a diversion can delay the event. The clock stops only when that airframe reports. A cancelled event or lost aircraft clears the pause.
+![A Seahawk on a return watch and three other flights over the Norwegian Sea](2026-12-17-flight-airborne.png)
+
+**Pause on RTB call** waits for the flight to start its return to base. Either an automatic return or your own return order triggers the pause. If you see **TANKING**, the flight is joining or taking fuel from a tanker, so the watch stays active. On a flight going off the chart, choose **Pause at exit** to stop as it leaves.
+
+The due time for a launch or release assumes the deck keeps working. **+1d** means tomorrow. A return or final approach has no promised touchdown time.
+
+For a deck cycle choose **Pause at launch**, **Pause at landing** or **Pause when ready**. Resume the game after closing F3 if you were already paused. A closed deck or a diversion can delay the event. The clock stops only when that airframe reports. A cancelled event or lost aircraft clears the pause.
 
 You can watch one flight at a time. Switch to another row and choose **Move pause to this flight**, or cancel from the schedule or the speed menu. Saving an engagement keeps the flight pause and the separate **Shift+T** interval timer.
 

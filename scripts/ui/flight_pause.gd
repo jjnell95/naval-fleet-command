@@ -6,6 +6,8 @@ extends RefCounted
 signal changed(message: String)
 
 const DEPARTURE := "launch"
+const RETURNING := "return"
+const EXIT := "exit"
 const LANDING := "landing"
 const READY := "ready"
 
@@ -14,14 +16,17 @@ var event := ""
 
 
 static func action_for(a: Unit, side: String) -> String:
-	if a == null or not a.alive or a.faction != side or not a.is_aircraft():
+	if a == null or not a.alive or a.departed or a.faction != side or not a.is_aircraft():
 		return ""
 	match a.flight_state:
 		Unit.FlightState.LAUNCHING:
 			return DEPARTURE
-		Unit.FlightState.AIRBORNE, Unit.FlightState.RECOVERING:
-			if a.returning or a.flight_state == Unit.FlightState.RECOVERING:
-				return LANDING
+		Unit.FlightState.AIRBORNE:
+			if not a.returning:
+				return RETURNING
+			return EXIT if a.recovery_base == null else LANDING
+		Unit.FlightState.RECOVERING:
+			return LANDING
 		Unit.FlightState.TURNAROUND, Unit.FlightState.RESERVE:
 			return READY
 	return ""
@@ -64,7 +69,13 @@ func validate(side: String) -> void:
 
 
 func reported(a: Unit, action: String, side: String) -> void:
-	if not armed() or aircraft != a or event != action or a.faction != side or not a.alive:
+	if not armed() or aircraft != a or event != action or a.faction != side:
+		return
+	# A normal off-chart exit retires the aircraft before the report.
+	if action == EXIT:
+		if not a.departed:
+			return
+	elif not a.alive or a.departed:
 		return
 	var was := caption()
 	reset()

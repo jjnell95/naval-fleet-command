@@ -1,6 +1,6 @@
 class_name FlightSchedulePanel
 extends VBoxContainer
-## Fleet-wide deck work while Air Operations has time stopped. A cycle
+## Fleet-wide flights while Air Operations has time stopped. A cycle
 ## countdown is not a predicted landing. Keep unknown times open.
 
 signal located(position: Vector2)
@@ -151,10 +151,10 @@ func prepare_table() -> void:
 		if not seen.has(entry.base):
 			seen[entry.base] = true
 			_bases.append(entry.base)
-	_bases.sort_custom(func(a: Unit, b: Unit) -> bool: return a.callsign.naturalnocasecmp_to(b.callsign) < 0)
-	_filter.add_item("All flight decks and fields")
+	_bases.sort_custom(func(a: Unit, b: Unit) -> bool: return FlightSchedule.base_label(a).naturalnocasecmp_to(FlightSchedule.base_label(b)) < 0)
+	_filter.add_item("All flights")
 	for base: Unit in _bases:
-		_filter.add_item(base.callsign)
+		_filter.add_item(FlightSchedule.base_label(base))
 	_filter.select(0)
 	_filter.disabled = _bases.size() < 2
 	_all.sort_custom(_before)
@@ -162,10 +162,18 @@ func prepare_table() -> void:
 	_prepare_index()
 
 
+static func _section(entry: FlightSchedule.Entry) -> int:
+	if entry.phase == FlightSchedule.Phase.FLYING:
+		return 3
+	if entry.hold != "":
+		return 2
+	return int(entry.phase == FlightSchedule.Phase.RETURN)
+
+
 static func _before(a: FlightSchedule.Entry, b: FlightSchedule.Entry) -> bool:
-	# First active timers, then returning flights by fuel, then holds.
-	var first := 2 if a.hold != "" else int(a.phase == FlightSchedule.Phase.RETURN)
-	var second := 2 if b.hold != "" else int(b.phase == FlightSchedule.Phase.RETURN)
+	# Active timers, incoming flights, holds, then flights still out by fuel.
+	var first := _section(a)
+	var second := _section(b)
 	if first != second:
 		return first < second
 	if a.priority() != b.priority():
@@ -174,7 +182,7 @@ static func _before(a: FlightSchedule.Entry, b: FlightSchedule.Entry) -> bool:
 
 
 static func due(entry: FlightSchedule.Entry, aviation: AviationManager) -> String:
-	if entry.hold != "" or entry.phase in [FlightSchedule.Phase.RETURN, FlightSchedule.Phase.FINAL]:
+	if entry.hold != "" or entry.phase in [FlightSchedule.Phase.RETURN, FlightSchedule.Phase.FINAL, FlightSchedule.Phase.FLYING]:
 		return "—"
 	var then := ceili(SimClock.sim_time + aviation.cycle_delay(entry.seconds))
 	if SimClock.start_unix_time <= 0:
@@ -200,7 +208,7 @@ func _prepare_index() -> void:
 	for entry: FlightSchedule.Entry in _all:
 		var a := entry.aircraft
 		var title: String = _titles.get(a, "")
-		_search_key[a] = ("%s %s %s %s %s %s" % [a.callsign, a.spec.short_name, a.spec.display_name, entry.base.callsign, entry.label(), title]).to_lower()
+		_search_key[a] = ("%s %s %s %s %s %s" % [a.callsign, a.spec.short_name, a.spec.display_name, entry.base_name(), entry.label(), title]).to_lower()
 	_filter_rows()
 
 
@@ -212,7 +220,7 @@ func _filter_rows() -> void:
 	var focus := 0
 	_found.clear()
 	for entry: FlightSchedule.Entry in _all:
-		if base != null and base != entry.base:
+		if _filter.selected > 0 and base != entry.base:
 			continue
 		if not query.is_empty() and not _search_key[entry.aircraft].contains(query):
 			continue
@@ -243,16 +251,16 @@ func _display(focus: int) -> void:
 		var title: String = _titles.get(a, "")
 		# Generated squadrons include the ship name in every callsign.
 		# Keep each aircraft number visible beside the separate base column.
-		var name := a.callsign.trim_prefix(entry.base.callsign + " ")
-		var fields := [name, a.spec.short_name, entry.base.callsign, entry.label(), entry.remaining(), due(entry, simulation.aviation_manager), title]
-		var hint := "%s · %s\n%s\n%s" % [a.callsign, a.spec.display_name, entry.base.callsign, entry.explanation()]
+		var name := entry.flight_name()
+		var fields := [name, a.spec.short_name, entry.base_name(), entry.label(), entry.remaining(), due(entry, simulation.aviation_manager), title]
+		var hint := "%s · %s\n%s\n%s" % [a.callsign, a.spec.display_name, entry.base_name(), entry.explanation()]
 		for col in fields.size():
 			item.set_text(col, fields[col])
 			item.set_tooltip_text(col, hint)
 		UITheme.status_ink(item, 3, UITheme.INK_BLUE)
 		if entry.hold != "":
 			UITheme.status_ink(item, 4, UITheme.INK_RED)
-		elif entry.phase in [FlightSchedule.Phase.FINAL, FlightSchedule.Phase.RETURN]:
+		elif entry.phase in [FlightSchedule.Phase.FINAL, FlightSchedule.Phase.RETURN] or (entry.phase == FlightSchedule.Phase.FLYING and a.fuel_fraction() < 0.35):
 			UITheme.status_ink(item, 4, UITheme.INK_AMBER)
 	_prev.visible = _found.size() > PAGE_SIZE
 	_next.visible = _prev.visible
@@ -313,7 +321,7 @@ func _actions() -> void:
 	var action := FlightPause.action_for(a, simulation.player_faction)
 	_locate.disabled = a == null
 	_follow.disabled = not _can_follow(a)
-	_detail.text = "%s · %s · %s" % [a.callsign.trim_prefix(entry.base.callsign + " "), entry.base.callsign, entry.explanation()] if a != null else "No matches. Try another flight or clear the filter."
+	_detail.text = "%s · %s · %s" % [entry.flight_name(), entry.base_name(), entry.explanation(simulation.aviation_manager)] if a != null else "No matches. Try another flight or clear the filter."
 	_detail.tooltip_text = _detail.text
 	_clear.disabled = not watch.armed()
 	_status.text = "FLIGHT PAUSE · " + watch.caption() if watch.armed() else "Flight pause off · Select an aircraft to set"
@@ -327,9 +335,13 @@ func _actions() -> void:
 		_pause.text = "PAUSE SET"
 	elif watch.armed():
 		_pause.text = "MOVE PAUSE TO THIS FLIGHT"
+	elif action == FlightPause.RETURNING:
+		_pause.text = "PAUSE ON RTB CALL"
 	else:
 		_pause.text = "PAUSE WHEN READY" if action == FlightPause.READY else "PAUSE AT " + action.to_upper()
 	_pause.tooltip_text = "Pause on this aircraft's actual report, even if delayed. One flight pause at a time. The interval timer remains separate."
+	if action == FlightPause.RETURNING:
+		_pause.tooltip_text = "Pause when this flight starts its return, whether ordered or automatic. Joining a tanker keeps the watch active."
 
 
 func _show_position() -> void:

@@ -503,10 +503,16 @@ static func transit_fuel_required(spec: PlatformSpec, origin: Vector2, altitude_
 	return travel_s * spec.fuel_burn_rate(speed) + approach_s * spec.fuel_burn_rate(speed * 0.5) + spec.endurance_s * LANDING_RESERVE_FRACTION
 
 
+## The schedule reads the same threshold as the flight. A tanker may
+## still keep a receiver on station when it reaches this level.
+func bingo_fuel_required(a: Unit) -> float:
+	return return_fuel_required(a, _preferred_base(a))
+
+
 func _step_airborne(a: Unit, dt: float) -> void:
 	if not _burn_fuel(a, dt):
 		return
-	if not a.returning and a.tanking_on == null and a.fuel_s <= return_fuel_required(a, _preferred_base(a)):
+	if not a.returning and a.tanking_on == null and a.fuel_s <= bingo_fuel_required(a):
 		var tanker := _find_tanker(a) if a.rescue_ship == null else null
 		if tanker != null:
 			DippingSonar.recover(a)

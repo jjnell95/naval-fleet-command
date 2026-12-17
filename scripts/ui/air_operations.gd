@@ -583,7 +583,7 @@ func _ready() -> void:
 	_receipt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_receipt.max_lines_visible = 2
 	_footer.add_child(_receipt)
-	_schedule_help = _label("Due times can slip. Flight pauses wait for the actual launch, landing or readiness report.", 12, UITheme.INK)
+	_schedule_help = _label("Bingo is the fuel level for a return or tanker check. Pauses wait for the actual flight report.", 12, UITheme.INK)
 	_schedule_help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_schedule_help.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_schedule_help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

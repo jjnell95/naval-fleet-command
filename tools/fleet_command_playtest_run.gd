@@ -1215,7 +1215,34 @@ func _air_watch_trial() -> void:
 	m.revisit_chart_view()
 	SimClock.advance(ceilf(helicopter.state_timer_s) + 2.0)
 	checks["the watched aircraft has departed"] = choice.in_flight() and not pause.armed()
+	# Return to the same flight after launch, then watch a different one
+	# through the actual recovery request and the service cycle.
+	await _key_in(main.get_viewport(), KEY_F3)
+	await _click_control(operations._switch_schedule)
+	checks["schedule keeps the flight through departure"] = _fits(schedule) and schedule.selected() != null and schedule.selected().aircraft == choice
+	if not _fits(schedule) or schedule.selected() == null:
+		return
+	await _type_in(schedule._find, "Seahawk")
+	checks["search finds the helicopter underway"] = schedule.selected() != null and schedule.selected().aircraft == helicopter
+	if not checks["search finds the helicopter underway"]:
+		return
+	var flying := schedule.table.get_selected()
+	checks["airborne fuel without a due time"] = flying.get_text(3) == "AIRBORNE" and flying.get_text(4).begins_with("Fuel ") and flying.get_text(5) == "—"
+	checks["watch the return with the keyboard or mouse"] = _fits(schedule._pause) and schedule._pause.text == "PAUSE ON RTB CALL" and not schedule._pause.disabled
+	checks["selected flight shows its fuel check"] = _fits(schedule._detail) and schedule._detail.text.contains("bingo")
+	await _click_control(schedule._pause)
+	await _click_control(schedule._find)
+	await _key_in(main.get_viewport(), KEY_A, true)
+	await _key_in(main.get_viewport(), KEY_BACKSPACE)
+	await _key_in(main.get_viewport(), KEY_ENTER)
+	checks["return watch stays selected when the search clears"] = schedule._find.text == "" and schedule.selected().aircraft == helicopter and pause.aircraft == helicopter and pause.event == FlightPause.RETURNING
+	await _shot("flight-airborne")
+	await _key_in(main.get_viewport(), KEY_ESCAPE)
+	await _frames()
+	checks["the one watched flight stays on the chart"] = not operations.visible and not watch.rows.is_empty() and watch.rows[0].code == "AIRBORNE" and watch.rows[0].units == [helicopter] and m.selected == [america]
+	await _shot("flight-rtb-watch")
 	checks["recall the airborne helicopter"] = helicopter.airborne() and manager.issue_order(helicopter, Order.return_to_base())
+	checks["returning clears the watch on the same clock tick"] = SimClock.paused and not pause.armed()
 	await _shot("flight-inbound")
 	var on_final := false
 	for second in 360:

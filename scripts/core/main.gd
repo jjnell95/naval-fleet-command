@@ -336,7 +336,12 @@ func _ready() -> void:
 		if a.airlift_target_id >= 0:
 			var leg := "Evacuation" if a.evacuation_party > 0 else "Airlift"
 			event = leg if base != null and base.id == a.airlift_target_id else "Diversion"
-		_air_operations.record_flight(a, event, base.callsign if base != null else "Off-map base"))
+		_air_operations.record_flight(a, event, base.callsign if base != null else "Off-map base")
+		_flight_pause.reported(a, FlightPause.RETURNING, simulation.player_faction))
+	simulation.aviation_manager.aircraft_departed.connect(func(a: Unit) -> void:
+		if a.faction == simulation.player_faction:
+			_air_operations.record_flight(a, "Left chart", "Off-map base")
+			_flight_pause.reported(a, FlightPause.EXIT, simulation.player_faction))
 	simulation.air_mission_manager.relief_requested.connect(func(m: AirMission, a: Unit) -> void:
 		_air_operations.record_flight(a, "Relief requested", m.label()))
 	simulation.aviation_manager.aircraft_bingo.connect(func(a: Unit) -> void:

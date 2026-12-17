@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Following a flight from launch to recovery, December 2026
+
+- The F3 schedule keeps aircraft on the list between takeoff and recovery. See fuel, mission, tanker rendezvous and off-chart returns. Select a flight to check its current bingo fuel level and estimated time to reach it.
+- **Pause on RTB call** stops the clock when the pilot starts the return, including a return you order yourself. A tanker rendezvous keeps the watch active. You can then watch for landing or departure from the chart.
+- The AIR panel on the chart shows the selected watch without listing every aircraft aloft. Saving and resuming keep the watch with the aircraft.
+
 ## Patrol and early warning aircraft, December 2026
 
 - The Atlantique 2, Il-38N, Kawasaki P-1, KJ-500 and Y-8Q have new models and recognition pictures. F7 points out the differences in their noses, wings and tails.

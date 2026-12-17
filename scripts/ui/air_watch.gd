@@ -56,10 +56,10 @@ static func _cycle_line(group: Array) -> Dictionary:
 			units.append(member.aircraft)
 	else:
 		units.append(entry.base)
-	var who := entry.aircraft.callsign.trim_prefix(entry.base.callsign + " ")
+	var who := entry.flight_name()
 	if group.size() > 1:
 		who += " +%d" % (group.size() - 1)
-	var name := entry.base.callsign.get_slice(" (", 0)
+	var name := entry.base_name().get_slice(" (", 0)
 	var warn := held or (entry.aircraft.in_flight() and entry.aircraft.fuel_fraction() < 0.35)
 	return _line(entry.label(), "%s · %s" % [who, name], entry.remaining(), entry.explanation(), units, warn)
 
@@ -72,12 +72,12 @@ static func lines(manager: UnitManager, missions: AirMissionManager, side: Strin
 	if manager == null:
 		return out
 	var schedule := FlightSchedule.new(manager.units, side)
-	# A reserve normally stays off the chart. Show a single countdown
-	# when the commander has chosen that aircraft's release as a pause.
-	if pause != null and pause.armed() and pause.aircraft.flight_state == Unit.FlightState.RESERVE:
-		var reserve := FlightSchedule.event_for(pause.aircraft, side)
-		if reserve != null:
-			out.append(_cycle_line([reserve]))
+	# Reserve and airborne rows are normally in F3. Keep just the
+	# individual flight the player asked to watch on the first page.
+	if pause != null and pause.armed():
+		var chosen := FlightSchedule.event_for(pause.aircraft, side)
+		if chosen != null and chosen.phase in [FlightSchedule.Phase.RESERVE, FlightSchedule.Phase.FLYING]:
+			out.push_front(_cycle_line([chosen]))
 	for group: Array in schedule.groups:
 		out.append(_cycle_line(group))
 	for base: Unit in schedule.alerts:

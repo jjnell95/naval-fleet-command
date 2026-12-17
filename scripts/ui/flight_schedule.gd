@@ -1,11 +1,11 @@
 class_name FlightSchedule
 extends RefCounted
-## A read-only view of the player's deck work. Use the live cycle clocks,
+## A read-only view of the player's flights. Use the live cycle clocks,
 ## including the current deck and weather adjustments. The end of the
 ## approach cycle is not a promise of touchdown on a moving ship.
 
-enum Phase { DEPART, FINAL, RETURN, SERVICE, RESERVE }
-const HEADINGS := ["LAUNCH", "FINAL", "INBOUND", "SERVICE", "RESERVE"]
+enum Phase { DEPART, FINAL, RETURN, SERVICE, RESERVE, FLYING }
+const HEADINGS := ["LAUNCH", "FINAL", "INBOUND", "SERVICE", "RESERVE", "AIRBORNE"]
 
 
 class Entry:
@@ -16,18 +16,28 @@ class Entry:
 	var hold := ""
 
 	func label() -> String:
+		if phase == Phase.FLYING and aircraft.tanking_on != null:
+			return "TANKING"
+		if phase == Phase.RETURN and aircraft.recovery_base == null:
+			return "EXITING"
 		return HEADINGS[phase]
+
+	func base_name() -> String:
+		return FlightSchedule.base_label(base)
+
+	func flight_name() -> String:
+		return aircraft.callsign.trim_prefix(base.callsign + " ") if base != null else aircraft.callsign
 
 	func remaining() -> String:
 		if hold != "":
 			return "HOLD"
-		if phase == Phase.RETURN:
+		if phase == Phase.RETURN or phase == Phase.FLYING:
 			return "Fuel %d%%" % roundi(aircraft.fuel_fraction() * 100.0)
 		if phase == Phase.FINAL and seconds <= 0.0:
 			return "CLOSING"
 		return FlightSchedule.duration(seconds)
 
-	func explanation() -> String:
+	func explanation(aviation: AviationManager = null) -> String:
 		if hold != "":
 			return hold.capitalize()
 		match phase:
@@ -35,18 +45,45 @@ class Entry:
 				return "Departure in " + remaining()
 			Phase.FINAL:
 				return "Approach cycle complete, closing with the deck" if seconds <= 0.0 else "Approach cycle remaining %s. Touchdown depends on position and height." % remaining()
+			Phase.FLYING:
+				if aircraft.tanking_on != null:
+					var tanker := aircraft.tanking_on
+					var who := " · " + tanker.callsign if tanker.alive and tanker.faction == aircraft.faction else ""
+					return remaining() + " · Rendezvous or refuelling" + who
+				return _fuel_check(aviation)
 			Phase.RETURN:
+				if aircraft.recovery_base == null:
+					return "Leaving the chart  ·  " + remaining()
 				return "Returning for recovery  ·  " + remaining()
 			Phase.SERVICE:
 				return "Ready after turnaround in " + remaining()
 		return "Released from reserve in " + remaining()
 
+	# Resolve the preferred field only for the selected flight. A closed
+	# home deck can make this a search through the entire fleet.
+	func _fuel_check(aviation: AviationManager) -> String:
+		if aviation == null or aircraft.spec.endurance_s <= 0.0:
+			return "Airborne  ·  " + remaining()
+		var threshold := aviation.bingo_fuel_required(aircraft)
+		var rate := aircraft.spec.fuel_burn_rate(aircraft.speed_kn)
+		var info := "%s · bingo %d%%" % [remaining(), roundi(threshold * 100.0 / aircraft.spec.endurance_s)]
+		if aircraft.fuel_s <= threshold:
+			return info + " · Fuel check due"
+		if rate <= 0.0:
+			return info
+		var interval := FlightSchedule.duration((aircraft.fuel_s - threshold) / rate)
+		return info + " · ~%s to fuel check at current speed and range" % interval
+
 	func priority() -> float:
 		if hold != "":
 			return 0.0
-		if phase == Phase.RETURN:
+		if phase == Phase.RETURN or phase == Phase.FLYING:
 			return aircraft.fuel_fraction()
 		return seconds
+
+
+static func base_label(base: Unit) -> String:
+	return base.callsign if base != null else "No base on chart"
 
 
 static func duration(seconds: float) -> String:
@@ -57,7 +94,7 @@ static func duration(seconds: float) -> String:
 
 
 static func event_for(a: Unit, side: String) -> Entry:
-	if a == null or a.faction != side or not a.alive or not a.is_aircraft():
+	if a == null or a.faction != side or not a.alive or a.departed or not a.is_aircraft():
 		return null
 	var phase: Phase
 	var base := a.home
@@ -69,10 +106,8 @@ static func event_for(a: Unit, side: String) -> Entry:
 			if a.recovery_base != null:
 				base = a.recovery_base
 		Unit.FlightState.AIRBORNE:
-			if not a.returning:
-				return null
-			phase = Phase.RETURN
-			if a.recovery_base != null:
+			phase = Phase.RETURN if a.returning else Phase.FLYING
+			if a.returning:
 				base = a.recovery_base
 		Unit.FlightState.TURNAROUND:
 			phase = Phase.SERVICE
@@ -81,11 +116,15 @@ static func event_for(a: Unit, side: String) -> Entry:
 		_:
 			return null
 	if base == null or base.faction != side or not base.alive:
-		return null
+		if not a.airborne():
+			return null
+		base = null
 	var entry := Entry.new()
 	entry.aircraft = a
 	entry.base = base
 	entry.phase = phase
+	if phase == Phase.FLYING or base == null:
+		return entry
 	if phase != Phase.RETURN:
 		entry.seconds = maxf(0.0, a.state_timer_s)
 	if phase == Phase.DEPART:
@@ -108,6 +147,9 @@ func _init(units: Array[Unit], side: String, include_reserve := false) -> void:
 		if a.ready_alert > 0 and a.faction == side and a.alive:
 			alerts.append(a)
 		if a.flight_state == Unit.FlightState.STOWED or (not include_reserve and a.flight_state == Unit.FlightState.RESERVE):
+			continue
+		# The chart has mission rows already. Keep individual flights in F3.
+		if a.flight_state == Unit.FlightState.AIRBORNE and not a.returning:
 			continue
 		var entry := event_for(a, side)
 		if entry == null:
