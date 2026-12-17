@@ -174,3 +174,61 @@ func test_reopening_the_briefing_leads_with_current_orders_and_keeps_the_origina
 	assert_eq(panel._intent.text, "Cover the return")
 	panel.free()
 	sim.free()
+
+
+func test_live_score_cannot_reveal_hidden_enemy_damage_or_conduct_adjustments() -> void:
+	var sim := _scenario("cold_war_02_barrier")
+	var mm := sim.mission_manager
+	var reports := PackedStringArray()
+	var before := mm.command_estimate(reports)
+	assert_eq(before.percent, 20)
+	for u: Unit in sim.unit_manager.units:
+		if u.faction == "RED":
+			u.health *= .21
+	var full := mm.assessment()
+	assert_eq(full.percent, 36, "the referee still scores actual damage")
+	mm.civilian_incidents.append({"callsign": "Unreported incident"})
+	mm.own_fire_hits += 1
+	mm.rounds_spent["1"] = 999999
+	mm.screen_s = 12
+	mm.screen_short_s = 10
+	assert_eq(mm.command_estimate(reports), before)
+	var adjusted := mm.assessment()
+	assert_true(adjusted.percent < full.percent)
+	assert_true(adjusted.civilian > 0 and adjusted.own_fire > 0 and adjusted.economy > 0 and adjusted.screen > 0)
+	assert_true(MissionManager.assessment_text(before).contains("Attrition pending"))
+	mm.pace_par_s = 3600
+	assert_true(MissionManager.assessment_text(mm.command_estimate(reports)).contains("Pace pending"))
+	assert_true(MissionManager.assessment_text(mm.assessment()).contains("Pace 0/20"))
+	sim.free()
+
+
+func test_force_estimate_waits_for_a_silent_boat_to_report() -> void:
+	var mm := MissionManager.new()
+	var um := UnitManager.new()
+	mm.unit_manager = um
+	var boat := Unit.new()
+	boat.spec = DataDB.platform("usn_ssn_virginia")
+	boat.faction = "BLUE"
+	boat.callsign = "Virginia"
+	boat.comms_enabled = true
+	boat.depth_m = 120
+	boat.opening_hull = .8
+	boat.health = boat.spec.health * boat.opening_hull
+	um.add_unit(boat)
+	var reports := PackedStringArray()
+	boat.health *= .5
+	assert_eq(mm.command_estimate(reports).force, 20.0, "without a check-in use the starting condition")
+	SubmarineComms.initialize(boat, 0)
+	boat.health = 0
+	assert_near(mm.command_estimate(reports).force, 10.0, .01, "last known loss during this mission")
+	boat.depth_m = SubmarineComms.DEPTH_M
+	assert_eq(mm.command_estimate(reports).force, 0.0, "on the link, take the report")
+	boat.depth_m = 120
+	boat.alive = false
+	assert_near(mm.command_estimate(reports).force, 10.0)
+	assert_eq(mm.assessment().force, 0.0)
+	reports.append(boat.callsign)
+	assert_eq(mm.command_estimate(reports).force, 0.0, "a witnessed loss counts")
+	mm.free()
+	um.free()

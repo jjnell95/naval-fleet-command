@@ -39,7 +39,7 @@ var _messages: Array[Dictionary] = []
 var _fit_queued := false
 var _assessment: RichTextLabel
 var _assessment_accum := 0.0
-## Returns the running battle assessment: {"assessment": MissionManager.assessment(),
+## Returns the running battle assessment: {"assessment": MissionManager.command_estimate(),
 ## "objectives": [MissionObjective], "kills": [String], "losses": [String]}. Main supplies it.
 var assessment_source: Callable
 
@@ -77,6 +77,7 @@ func _ready() -> void:
 	_assessment.fit_content = true
 	_assessment.scroll_active = false
 	_assessment.selection_enabled = false
+	_assessment.add_theme_constant_override("table_h_separation", 36)
 	_assessment.minimum_size_changed.connect(_queue_fit)
 
 
@@ -202,42 +203,70 @@ func showing_assessment() -> bool:
 	return visible and current_board() == BOARD_ASSESSMENT
 
 
-## The battle as it stands: mission effectiveness and its parts, the enemy and own losses, and
-## each task with whether it is done. Read again every second while it is on screen.
+## Show the running estimate alongside the work still to do. The progress
+## lines use exactly the same reported facts as the current briefing.
 func render_assessment() -> void:
 	_assessment_accum = 0.0
 	if not assessment_source.is_valid():
 		return
 	var d: Dictionary = assessment_source.call()
 	var a: Dictionary = d.get("assessment", {})
-	var lines := PackedStringArray()
 	if a.is_empty():
-		lines.append("No operation is running.")
-	else:
-		lines.append("[b]MISSION EFFECTIVENESS  %d%%[/b]" % int(a.get("percent", 0)))
-		lines.append(MissionManager.assessment_text(a).replace("[", "[lb]"))
+		_assessment.text = "No operation is running."
+		return
+	var score := UITheme.section_bb("MISSION EFFECTIVENESS  %d%%" % int(a.percent), true)
+	if a.has("pending"):
+		score += "   [color=%s][b]PROVISIONAL[/b][/color]" % SEVERITY_COLORS.warn
+	var summary := MissionManager.assessment_text(a).replace("[", "[lb]")
+	var left := PackedStringArray(["[font_size=16]%s[/font_size]" % score, summary])
+	if a.has("pending"):
+		left.append("Reported losses only. Final adjustments at debrief.")
 	var kills: Array = d.get("kills", [])
 	var losses: Array = d.get("losses", [])
-	lines.append("")
-	lines.append("[b]ENEMY LOSSES  %d[/b]" % kills.size())
-	lines.append(_listing(kills, "None confirmed"))
-	lines.append("[b]OWN LOSSES  %d[/b]" % losses.size())
-	lines.append(_listing(losses, "None"))
-	lines.append("")
-	var tasks: Array = d.get("objectives", [])
+	left.append("\n" + UITheme.section_bb("ENEMY LOSSES  %d" % kills.size(), true))
+	left.append(_listing(kills, "None confirmed"))
+	left.append("\n" + UITheme.section_bb("OWN LOSSES  %d" % losses.size(), true))
+	left.append(_listing(losses, "None reported"))
+	var right := _task_summary(d)
+	var text := "\n".join(left) + "\n\n" + right
+	if size.x >= 840.0:
+		text = "[table=2][cell=5]%s\n\n[/cell][cell=6]%s[/cell][/table]" % ["\n".join(left), right]
+	text = "[font_size=14]" + text + "[/font_size]"
+	if _assessment.text != text:
+		_assessment.text = text
+
+
+static func _task_summary(d: Dictionary) -> String:
 	var done := 0
-	var task_lines := PackedStringArray()
-	for o: MissionObjective in tasks:
+	var progress: Dictionary = d.get("progress", {})
+	var lines := PackedStringArray()
+	for o: MissionObjective in d.get("objectives", []):
 		if o.phase_only:
 			continue
 		done += int(o.complete)
-		var state := "[color=%s]DONE[/color]" % SEVERITY_COLORS["good"] if o.complete else ("OPEN" if o.unlocked else "LATER")
-		task_lines.append("%s   %s%s" % [state, o.text.replace("[", "[lb]"), "  (bonus)" if o.optional else ""])
-	lines.append("[b]TASKS  %d OF %d DONE[/b]" % [done, task_lines.size()])
-	if task_lines.is_empty():
-		task_lines.append("No set tasks")
-	lines.append_array(task_lines)
-	_assessment.text = "\n".join(lines)
+		var state := "[color=%s]DONE[/color]" % SEVERITY_COLORS.good if o.complete else ("OPEN" if o.unlocked else "LATER")
+		lines.append(_task_line(o, state, progress))
+	var heading := "TASKS  %d OF %d DONE" % [done, lines.size()]
+	if lines.is_empty():
+		lines.append("No set tasks")
+	elif d.get("any_task", false):
+		heading += "   ·   COMPLETE ANY"
+	lines.insert(0, "[font_size=16]%s[/font_size]" % UITheme.section_bb(heading, true))
+	var conditions: Array = d.get("loss_conditions", [])
+	if not conditions.is_empty():
+		lines.append("\n" + UITheme.section_bb("Protect against", true))
+		for o: MissionObjective in conditions:
+			var state := "[color=%s]MET[/color]" % SEVERITY_COLORS.alert if o.complete else ("AVOID" if o.unlocked else "LATER")
+			lines.append(_task_line(o, state, progress))
+	return "\n".join(lines)
+
+
+static func _task_line(o: MissionObjective, state: String, progress: Dictionary) -> String:
+	var line := "[b]%s[/b]   %s%s" % [state, o.text.replace("[", "[lb]"), "  (bonus)" if o.optional else ""]
+	var note := str(progress.get(o, ""))
+	if not note.is_empty():
+		line += "\n       [font_size=13][color=%s]%s[/color][/font_size]" % [UITheme.HEX_INK_BLUE, note.replace("[", "[lb]")]
+	return line
 
 
 func _listing(names: Array, none: String) -> String:

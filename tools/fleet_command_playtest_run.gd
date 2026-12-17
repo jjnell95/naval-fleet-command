@@ -32,6 +32,10 @@ func _start_scene(scene_tree: SceneTree) -> void:
 
 func run(scene_tree: SceneTree) -> void:
 	await _start_scene(scene_tree)
+	if OS.get_cmdline_user_args().has("--tasking-only"):
+		await _tasking_trial()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--coastal-editor-only"):
 		await _coastal_editor()
 		_finish()
@@ -429,6 +433,61 @@ func _play_harbor_watch() -> void:
 	checks["Resume runs the relief watch with Mercy under way and Coast Guard 14 airborne"] = not SimClock.paused and mercy.speed_kn > 0.0 and survey.flight_state == Unit.FlightState.AIRBORNE
 	await _move(Vector2(3, 3))
 	await _shot("coastal-editor-chart")
+
+
+func _tasking_trial() -> void:
+	main._apply_options(GameOptions.normal(), false, false)
+	main.simulation.seed_override = 2
+	main.start_scenario("res://data/scenarios/lifeline_01_marianas.json")
+	main._on_briefing_start(true)
+	await _frames()
+	var group: Array[Unit] = []
+	for u: Unit in main.simulation.unit_manager.units:
+		if u.callsign == "USS Ohio":
+			group.push_front(u)
+		elif u.callsign == "USS Blue Ridge":
+			group.append(u)
+	var map := main.map
+	map.select_units(group)
+	var mm := main.simulation.mission_manager
+	var note := map.tasking_notice
+	# Race control moves the relay gate between the fourth minute
+	# and 06:40. Advance through the real event on quarter-second ticks.
+	var old := mm.objective("relay").center
+	SimClock.advance(401.0)
+	await _frames()
+	var gate := mm.objective("relay").center
+	var sent := mm.orders_given
+	checks["Marianas race control moved the gate"] = gate != old and note.point == gate and note.seen == 0
+	checks["notice fits the chart and clears the compass"] = note.box.has_area() and Rect2(Vector2.ZERO, map.size).encloses(note.box) and not note.box.intersects(ChartInstruments.STAMP)
+	checks["new location and dismissal are separate"] = note.locate.has_area() and not note.dismiss.intersects(note.locate)
+	await _shot("changed-orders")
+	var before := map.chart_view()
+	await _click(map.global_position + note.box.get_center(), MOUSE_BUTTON_RIGHT)
+	checks["right-click locates the new gate without clearing the notice"] = map.world_to_screen(gate).distance_to(map.unobstructed_chart_rect().get_center()) < 1.0 and note.box.has_area()
+	await _shot("located-gate")
+	await _key_in(main.get_viewport(), KEY_BRACKETLEFT)
+	checks["back restores the earlier chart view"] = before == map.chart_view()
+	await _click(map.global_position + note.locate.get_center())
+	checks["Locate reaches the same position"] = map.world_to_screen(gate).distance_to(map.unobstructed_chart_rect().get_center()) < 1.0
+	await _click(map.global_position + note.box.get_center())
+	await _frames()
+	var briefing := main._briefing
+	checks["orders open to the current date and gate"] = briefing.visible and briefing._body.get_parsed_text().contains(mm.tasking_updates.back().text) and note.seen == 1
+	await _shot("orders-briefing")
+	await _key_in(main.get_viewport(), KEY_F1)
+	await _frames()
+	checks["F1 returns to a clear chart"] = not briefing.visible and not note.box.has_area()
+	checks["reading orders preserves the group, clock and issued orders"] = group.size() == 2 and group == map.selected and mm.orders_given == sent and SimClock.paused and SimClock.sim_time == 401.0
+	await _shot("orders-read")
+	await _key_in(main.get_viewport(), KEY_BRACKETLEFT)
+	await _key_in(main.get_viewport(), KEY_F1)
+	await _frames()
+	var body := briefing._body
+	await _click(body.global_position + Vector2(28, body.get_line_offset(1) + 10))
+	await _frames()
+	checks["the dated order locates the gate after the notice clears"] = not briefing.visible and map.world_to_screen(gate).distance_to(map.unobstructed_chart_rect().get_center()) < 1.0
+	checks["locating an old report preserves the watch and hook"] = SimClock.paused and group == map.selected and mm.orders_given == sent
 
 
 func _find_intro_units() -> void:

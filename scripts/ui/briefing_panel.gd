@@ -12,6 +12,7 @@ signal plan_pressed()
 signal restart_pressed()
 signal menu_pressed()
 signal guide_toggled(on: bool)
+signal report_located(position: Vector2)
 
 var mission_manager: MissionManager
 var unit_manager: UnitManager
@@ -111,6 +112,7 @@ func _ready() -> void:
 	reading.add_child(card)
 	_body = RichTextLabel.new()
 	_body.bbcode_enabled = true
+	_body.meta_clicked.connect(_locate_order)
 	_body.fit_content = false
 	_body.scroll_active = true
 	_body.focus_mode = Control.FOCUS_ALL
@@ -320,12 +322,12 @@ func _append_orders(out: PackedStringArray) -> void:
 		_append_plan(out)
 	if not updates.is_empty():
 		out.append(_section("LATEST ORDERS"))
-		out.append(_order_line(updates.back()))
+		out.append(_order_line(updates.size() - 1))
 	_append_conditions(out)
 	if updates.size() > 1:
 		out.append("\n" + _section("EARLIER ORDERS"))
 		for i in range(updates.size() - 2, -1, -1):
-			out.append(_order_line(updates[i]))
+			out.append(_order_line(i))
 	if not _pre_mission:
 		out.append("")
 		_append_plan(out)
@@ -334,12 +336,31 @@ func _append_orders(out: PackedStringArray) -> void:
 		out.append(_safe(str(_scenario["learning"])))
 
 
-static func _order_line(update: Dictionary) -> String:
+func _locate_order(meta: Variant) -> void:
+	if not visible or _pre_mission or _active_section != "orders" or mission_manager == null:
+		return
+	var index := str(meta).trim_prefix("order-")
+	if not index.is_valid_int():
+		return
+	var i := int(index)
+	if i < 0 or i >= mission_manager.tasking_updates.size():
+		return
+	var point: Variant = mission_manager.tasking_updates[i].get("position")
+	if point is Vector2 and point.is_finite():
+		report_located.emit(point)
+
+
+func _order_line(index: int) -> String:
+	var update: Dictionary = mission_manager.tasking_updates[index]
 	var seconds := float(update["time_s"])
 	var stamp := Geo.format_duration(seconds)
 	if SimClock.start_unix_time > 0:
 		stamp = Time.get_datetime_string_from_unix_time(SimClock.start_unix_time + int(seconds), true) + "Z"
-	return "[color=#ffcc72][b]%s[/b][/color]   %s\n" % [stamp, _safe(str(update["text"]))]
+	var link := ""
+	var point: Variant = update.get("position")
+	if not _pre_mission and point is Vector2 and point.is_finite():
+		link = "[color=#75d9ed][url=order-%d][b]LOCATE[/b][/url][/color]   " % index
+	return "%s[color=#ffcc72][b]%s[/b][/color]   %s\n" % [link, stamp, _safe(str(update["text"]))]
 
 
 func _append_plan(out: PackedStringArray) -> void:
