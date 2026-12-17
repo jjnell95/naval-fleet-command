@@ -1413,7 +1413,7 @@ func _build_screens() -> void:
 	_saves.name = "SavedEngagements"
 	_saves.closed.connect(_close_saved_engagements)
 	_saves.save_requested.connect(func() -> void:
-		var why := save_engagement("save-%d" % SaveGame.next_serial(), "manual", "Saved %s" % SimClock.datetime_string())
+		var why := save_engagement(SaveGame.next_manual_slot(), "manual", "Saved %s" % SimClock.datetime_string())
 		_saves.refresh()
 		_saves.show_message("Saved." if why == "" else "Cannot save: " + why, why == ""))
 	_saves.delete_requested.connect(func(path: String) -> void:

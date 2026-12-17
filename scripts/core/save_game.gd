@@ -18,7 +18,7 @@ const PREVIOUS := StagedFile.PREVIOUS
 const MAGIC := "NFC-ENGAGEMENT"
 ## The file layout's own version (the engagement inside has SimSnapshot.VERSION).
 const FILE_FORMAT := 2
-## No engagement decompresses to more than this; a larger claim is damage, not a battle.
+## The same bound applies before compression on write and before allocating on read.
 const MAX_ENGAGEMENT_BYTES := 256 * 1024 * 1024
 const QUICKSAVE := "quicksave"
 const AUTOSAVE_PREFIX := "autosave-"
@@ -50,14 +50,29 @@ static func slot_path(slot: String) -> String:
 ## Stages the complete file beside its destination before replacing the slot. Returns "" or
 ## the reason the save failed.
 static func write(path: String, header: Dictionary, payload: Dictionary) -> String:
-	return _store(path, _pack(header, var_to_bytes(payload)))
+	return _store(path, _pack(header, _encode(payload)))
+
+
+static func _encode(payload: Dictionary) -> PackedByteArray:
+	if not payload.get("simulation") is Dictionary:
+		return PackedByteArray()
+	return var_to_bytes(payload)
+
+
+static func _valid_size(size: int) -> bool:
+	return size > 0 and size <= MAX_ENGAGEMENT_BYTES
 
 
 ## The file's body: the header and the compressed engagement, each behind its length.
 static func _pack(header: Dictionary, raw: PackedByteArray) -> PackedByteArray:
+	# A pack the reader would refuse must never reach the staged writer.
+	if not _valid_size(raw.size()):
+		return PackedByteArray()
 	var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
-	var body := StreamPeerBuffer.new()
 	var header_bytes := var_to_bytes(header)
+	if packed.is_empty() or header_bytes.is_empty():
+		return PackedByteArray()
+	var body := StreamPeerBuffer.new()
 	body.put_u32(header_bytes.size())
 	body.put_data(header_bytes)
 	body.put_u32(raw.size())
@@ -67,6 +82,8 @@ static func _pack(header: Dictionary, raw: PackedByteArray) -> PackedByteArray:
 
 
 static func _store(path: String, body: PackedByteArray) -> String:
+	if body.is_empty():
+		return "Cannot encode this engagement (save limit %d MiB before compression)" % (MAX_ENGAGEMENT_BYTES >> 20)
 	var prefix := MAGIC.to_utf8_buffer()
 	prefix.append(FILE_FORMAT)
 	prefix.append_array(_digest(body))
@@ -108,8 +125,12 @@ class Writing:
 	var _task := -1
 
 	func _init(header: Dictionary, payload: Dictionary) -> void:
-		_header = header
-		_payload = payload
+		# The simulation snapshot already owns its data. Copy the screen here,
+		# while it still describes this tick, before yielding even one frame.
+		_header = header.duplicate(true)
+		_payload = payload.duplicate()
+		if payload.get("presentation") is Dictionary:
+			_payload["presentation"] = (payload["presentation"] as Dictionary).duplicate(true)
 
 	## One stage, on the frame that calls it; true once there is nothing left to do in a frame.
 	func step() -> bool:
@@ -123,15 +144,10 @@ class Writing:
 		match _stage:
 			0:
 				if SaveGame.use_worker:
-					# A worker holds only what nothing else can change: the captured engagement is
-					# a copy already, and the presentation, which may share entries with the live
-					# boards, is copied whole here first.
-					if _payload.has("presentation"):
-						_payload["presentation"] = (_payload["presentation"] as Dictionary).duplicate(true)
 					_stage = 1
 					_task = WorkerThreadPool.add_task(_encode_and_rest, false, "Autosave")
 					return false
-				_raw = var_to_bytes(_payload)
+				_raw = SaveGame._encode(_payload)
 				_payload = {}
 				_stage = 1
 				return false
@@ -155,7 +171,7 @@ class Writing:
 		return error
 
 	func _encode_and_rest() -> void:
-		_raw = var_to_bytes(_payload)
+		_raw = SaveGame._encode(_payload)
 		_payload = {}
 		_pack_stage()
 		_store_stage()
@@ -224,7 +240,7 @@ static func finish_writing() -> String:
 
 ## The header alone, for a list of saves. Empty when the file is not a readable save.
 static func read_header(path: String) -> Dictionary:
-	var parts := _open(StagedFile.readable_path(path))
+	var parts := _open(StagedFile.readable_path(path), true)
 	return parts["header"] if str(parts["error"]) == "" else {}
 
 
@@ -242,14 +258,14 @@ static func read(path: String) -> Dictionary:
 	if raw.size() != int(parts["raw_size"]):
 		return {"error": "The save file is damaged (does not decompress)"}
 	var payload: Variant = bytes_to_var(raw)
-	if typeof(payload) != TYPE_DICTIONARY or not (payload as Dictionary).has("simulation"):
+	if not payload is Dictionary or not (payload as Dictionary).get("simulation") is Dictionary:
 		return {"error": "The save file is damaged (incomplete)"}
 	return {"header": parts["header"], "payload": payload, "error": ""}
 
 
 ## Checks a file's magic, format and checksum, then splits it into its header and the still
 ## compressed engagement. {"error", "header", "packed", "raw_size"}.
-static func _open(path: String) -> Dictionary:
+static func _open(path: String, header_only := false) -> Dictionary:
 	var out := {"error": "", "header": {}, "packed": PackedByteArray(), "raw_size": 0}
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var magic := MAGIC.to_utf8_buffer()
@@ -281,11 +297,12 @@ static func _open(path: String) -> Dictionary:
 	var raw_size := _u32(body, at)
 	var packed_size := _u32(body, at + 4)
 	at += 8
-	if typeof(header) != TYPE_DICTIONARY or raw_size <= 0 or raw_size > MAX_ENGAGEMENT_BYTES or packed_size <= 0 or at + packed_size != body.size():
+	if typeof(header) != TYPE_DICTIONARY or not _valid_size(raw_size) or packed_size <= 0 or at + packed_size != body.size():
 		out["error"] = "The save file is damaged (incomplete)"
 		return out
 	out["header"] = header
-	out["packed"] = body.slice(at)
+	if not header_only:
+		out["packed"] = body.slice(at)
 	out["raw_size"] = raw_size
 	return out
 
@@ -311,48 +328,90 @@ static func remove(path: String) -> void:
 		DirAccess.remove_absolute(path)
 
 
+## Return each slot once, including one whose last replacement was
+## interrupted on Windows. A complete current file takes precedence.
+static func _slot_names(prefix := "") -> PackedStringArray:
+	var names := PackedStringArray()
+	var folder := root()
+	var dir := DirAccess.open(folder)
+	if dir == null:
+		return names
+	for name in dir.get_files():
+		if not name.begins_with(prefix):
+			continue
+		if name.ends_with(PREVIOUS):
+			name = name.trim_suffix(PREVIOUS)
+			if FileAccess.file_exists(folder.path_join(name)):
+				continue
+		if name.ends_with("." + EXTENSION):
+			names.append(name.get_basename())
+	return names
+
+
 ## Every readable save, newest first, as headers with their "path" added.
 static func list_saves() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var dir := DirAccess.open(root())
-	if dir == null:
-		return out
-	for name in dir.get_files():
-		if name.ends_with(PREVIOUS):
-			name = name.trim_suffix(PREVIOUS)
-			if FileAccess.file_exists(root().path_join(name)):
-				continue
-		if not name.ends_with("." + EXTENSION):
-			continue
-		var path := root().path_join(name)
+	var folder := root()
+	for slot in _slot_names():
+		var path := folder.path_join(slot + "." + EXTENSION)
 		var header := read_header(path)
 		if header.is_empty():
 			continue
 		header["path"] = path
-		header["slot"] = name.get_basename()
+		header["slot"] = slot
 		out.append(header)
 	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.get("serial", 0)) > int(b.get("serial", 0)))
 	return out
 
 
-## The slot for the next autosave, dropping the oldest beyond AUTOSAVE_KEEP once it is written.
+## Only canonical positive decimal slots belong to rotation. Do not open
+## manual saves to allocate a new name, or overwrite a damaged slot.
+static func _autosave_indices() -> Array[int]:
+	var indices: Array[int] = []
+	for slot in _slot_names(AUTOSAVE_PREFIX):
+		var suffix := slot.trim_prefix(AUTOSAVE_PREFIX)
+		# Leave room for the next generation in a signed 64-bit integer.
+		if suffix.length() > 18 or not suffix.is_valid_int():
+			continue
+		var index := suffix.to_int()
+		if index > 0 and suffix == str(index):
+			indices.append(index)
+	return indices
+
+
+## A wall clock can move backwards between sessions. SAVE NOW always
+## creates an entry, even beside an interrupted replacement.
+static func next_manual_slot() -> String:
+	var slot := "save-%d" % next_serial()
+	while FileAccess.file_exists(slot_path(slot)):
+		slot = "save-%d" % next_serial()
+	return slot
+
+
 static func next_autosave_slot() -> String:
-	var serial := 0
-	for header in list_saves():
-		if str(header.get("slot", "")).begins_with(AUTOSAVE_PREFIX):
-			serial = maxi(serial, int(str(header["slot"]).trim_prefix(AUTOSAVE_PREFIX)))
-	return AUTOSAVE_PREFIX + str(serial + 1)
+	var indices := _autosave_indices()
+	var next := 1 if indices.is_empty() else int(indices.max()) + 1
+	while FileAccess.file_exists(slot_path(AUTOSAVE_PREFIX + str(next))):
+		next += 1
+	return AUTOSAVE_PREFIX + str(next)
 
 
+## Retain five readable autosaves. An unreadable slot or a player file
+## copied under an automatic name cannot cost the commander a recovery.
 static func prune_autosaves() -> void:
-	var autos: Array[Dictionary] = []
-	for header in list_saves():
-		if str(header.get("slot", "")).begins_with(AUTOSAVE_PREFIX):
-			autos.append(header)
-	autos.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return int(str(a["slot"]).trim_prefix(AUTOSAVE_PREFIX)) > int(str(b["slot"]).trim_prefix(AUTOSAVE_PREFIX)))
-	for i in range(AUTOSAVE_KEEP, autos.size()):
-		remove(str(autos[i]["path"]))
+	var indices := _autosave_indices()
+	if indices.size() <= AUTOSAVE_KEEP:
+		return
+	indices.sort()
+	var seen := 0
+	for i in range(indices.size() - 1, -1, -1):
+		var path := slot_path(AUTOSAVE_PREFIX + str(indices[i]))
+		var header := read_header(path)
+		if header.is_empty() or str(header.get("kind", "auto")) != "auto":
+			continue
+		seen += 1
+		if seen > AUTOSAVE_KEEP:
+			remove(path)
 
 
 ## A number that orders saves newest first across sessions: wall-clock seconds, then a counter

@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep automatic saves separate from player files, December 2026
+
+- Keep the last five readable automatic saves. Leave damaged entries and renamed backups in place, including manual saves with an `autosave-` prefix.
+- Choose the next slot from file names. Rotating automatic saves no longer reads every manual engagement twice.
+- **Save Now** always picks a free slot, even if the computer clock has moved backwards.
+- Refuse incomplete saves and engagements above the 256 MiB decompressed size limit before replacing a good file. Keep pending reports and labels as they were at the moment of capture.
+
 ## Save gameplay options as one change, December 2026
 
 - Write a complete preference update in one operation. A stored campaign choice, interface size or display setting survives a gameplay change and recovery from an interrupted replacement.

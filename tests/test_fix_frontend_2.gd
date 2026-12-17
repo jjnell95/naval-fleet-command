@@ -457,3 +457,25 @@ func test_choosing_whether_to_discard_unsaved_progress_holds_the_clock() -> void
 	assert_true(SimClock.paused and main.map.keyboard_navigation_enabled, "cancel respects an existing pause")
 	assert_eq(DirAccess.remove_absolute(block), OK)
 	_close_main(main)
+
+
+func test_save_now_never_reuses_a_manual_slot_after_a_clock_change() -> void:
+	var main := _open_main()
+	var last := SaveGame._last_serial
+	# Reproduce the clock picking two existing names, the second one
+	# interrupted between Windows renames. Both files must survive.
+	var base := 5000000000000
+	for i in [1, 2]:
+		var path := SaveGame.slot_path("save-%d" % (base + i))
+		assert_eq(SaveGame.write(path, {"label": "Keep %d" % i, "serial": i}, {"simulation": {}}), "")
+		if i == 2:
+			assert_eq(DirAccess.rename_absolute(path, path + SaveGame.PREVIOUS), OK)
+	SaveGame._last_serial = base
+	main._toggle_saved_engagements()
+	main._saves.save_requested.emit()
+	SaveGame._last_serial = last
+	assert_eq(SaveGame.list_saves().size(), 3)
+	for i in [1, 2]:
+		var path := SaveGame.slot_path("save-%d" % (base + i))
+		assert_eq(SaveGame.read_header(path).get("label"), "Keep %d" % i)
+	_close_main(main)
