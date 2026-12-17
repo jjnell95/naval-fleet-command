@@ -143,3 +143,26 @@ func test_unannounced_changes_never_raise_a_notice_or_slow_the_watch() -> void:
 	assert_true(not main.map.tasking_notice.box.has_area())
 	assert_eq(SimClock.speed_index, 3)
 	_close(main)
+
+
+func test_new_task_can_point_at_an_announced_station_but_never_at_hidden_units() -> void:
+	var main := _open_relay()
+	var mm := main.simulation.mission_manager
+	var tasks := [{"type": "reach_area", "id": "first", "center_nm": [0, 21], "radius_nm": 2}]
+	assert_eq(mm.apply_update({"add": tasks}, 402, "New circle"), Vector2(0, 21))
+	var closed := {"type": "hold_area", "id": "later", "center_nm": [43, 3], "radius_nm": 5, "after": ["first"]}
+	assert_eq(mm.apply_update({"add": [closed]}, 405, "Later orders"), Vector2.INF)
+	var hold := {"type": "hold_area", "id": "hold", "center_nm": [7, 8], "radius_nm": 1}
+	assert_eq(mm.apply_update({"add": [hold]}, 407, "Quoted position", true, Vector2(6, 4)), Vector2(6, 4))
+	var rival: Unit
+	for u: Unit in main.simulation.unit_manager.units:
+		if u.faction != mm.player_faction and u.spec.domain == "surface":
+			rival = u
+			break
+	assert_true(rival != null)
+	if rival != null:
+		rival.awaiting_rescue = 4
+		var other := {"type": "people_rescued", "id": "other", "callsigns": [rival.callsign], "count": 4}
+		assert_eq(mm.apply_update({"add": [other]}, 410, "No location"), Vector2.INF)
+		assert_true(not mm.tasking_updates.back().has("position"))
+	_close(main)

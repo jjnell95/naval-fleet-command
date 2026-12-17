@@ -652,6 +652,11 @@ static func validate(sc: Dictionary) -> String:
 	var objectives: Dictionary = sc.get("objectives", {})
 	if objectives.get("victory", []).is_empty():
 		return "Add a victory task"
+	# Named air-wing entries are real aircraft as soon as their host
+	# loads. Keep them out of formation, base and AI plan validation.
+	var task_names := names
+	var ambiguous := {}
+	var flights_indexed := false
 	var ids: Dictionary = {}
 	for o: Dictionary in objectives.get("victory", []):
 		var id := str(o.get("id", ""))
@@ -670,13 +675,18 @@ static func validate(sc: Dictionary) -> String:
 			if o.get("type", "") == "force_destroyed" and not units.any(func(u: Dictionary) -> bool: return u.get("faction", "BLUE") == o.get("faction", "RED")):
 				return "A destroy-force task needs an opposing force"
 			for callsign in o.get("callsigns", []):
-				if not names.has(callsign):
+				if not flights_indexed and not names.has(callsign):
+					task_names = _include_flights(names, units, ambiguous)
+					flights_indexed = true
+				if not task_names.has(callsign):
 					return "An objective names missing unit %s" % callsign
-				if o.has("opposed_by") and names[callsign].get("faction", "BLUE") != ("BLUE" if o.opposed_by == "RED" else "RED"):
+				if ambiguous.has(callsign):
+					return "An objective needs a unique aircraft callsign: %s" % callsign
+				if o.has("opposed_by") and task_names[callsign].get("faction", "BLUE") != ("BLUE" if o.opposed_by == "RED" else "RED"):
 					return "%s cannot hold this station against %s" % [callsign, o.opposed_by]
 			if o.has("opposed_by") and o.get("callsigns", []).is_empty() and o.get("faction", sc.get("player_faction", "BLUE")) == o.opposed_by:
 				return "Objective opposed_by must differ from the side holding the area"
-			var named_problem := _named_task_problem(o, names, sc.get("events", []))
+			var named_problem := _named_task_problem(o, task_names, sc.get("events", []))
 			if named_problem != "":
 				return named_problem
 			if o.has("center_nm") and not _valid_pair(o["center_nm"]):
@@ -697,6 +707,21 @@ static func validate(sc: Dictionary) -> String:
 		return events_problem
 	# Include reserve stock and every possible reinforcement, even in a variant.
 	return ScenarioLoader.refusal(sc)
+
+
+## Called only after the editor has checked wing types and capacity.
+static func _include_flights(names: Dictionary, units: Array, ambiguous: Dictionary) -> Dictionary:
+	var indexed := names.duplicate()
+	for host: Dictionary in units:
+		for entry: Dictionary in host.get("air_wing", []):
+			for callsign in ScenarioLoader.flight_names(entry, int(entry.get("count", 1))):
+				if names.has(callsign):
+					continue
+				if indexed.has(callsign):
+					ambiguous[callsign] = true
+				else:
+					indexed[callsign] = {"platform": entry.platform, "faction": host.get("faction", "BLUE")}
+	return indexed
 
 
 ## A named task can count each unit only once. The roster includes scheduled arrivals.

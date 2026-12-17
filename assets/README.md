@@ -134,6 +134,26 @@ The eight exteriors in `tools/art/build_fleet_hulls.py` share the existing pipel
 models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_independence usn_lcs_freedom usn_ddg_zumwalt usn_sub_los_angeles cw90_sturgeon"
 ```
 
+## Harrier II Plus
+
+`tools/art/build_strike_air.py` builds the AV-8B+. Each of its two `JetVectorPivot` nodes carries a pair of outlets. Forward is +X, so positive Z rotation in the observer swings the aft-facing openings down. The gear has four hinges for the centreline nose and main wheels and two outriggers. Run `python3 tools/art/check_airframes.py` to check all four ducts, their moving inserts and their full sweep above the tyre plane.
+
+## Z-series helicopters
+
+`build_shipboard_rotors.py` houses the Z-18 and Z-20F. The Z-9C shares the Dauphin family constructor in `build_rescue_air.py`. Keep its eleven-blade tail fan inside the open rim. The main rotors use four, five and six blades on the Z-9C, Z-20F and Z-18 respectively. Check both the meshes and their in-flight sweeps when changing the models.
+
+## Shipboard helicopters
+
+`tools/art/build_shipboard_rotors.py` builds the Sea King, SH-60K and Kamov family. The lower and upper Kamov heads have their own pivots on one shaft. Each carries a three-blade sweep. Never add a third disc at the centre. Preserve the offset of the Sea King’s fixed tailwheel when adjusting the moving main trucks. The SH-60K has a canted tail rotor.
+
+`python3 tools/art/check_airframes.py` checks tip count, spacing, counter-rotation and tyre contact heights. The pose tests check each assembly in motion, on pause and during recovery.
+
+## Patrol and early warning aircraft
+
+`tools/art/build_patrol_air.py` builds the Atlantique 2, Il-38N, P-1, KJ-500 and Y-8Q. The two Shaanxi models share a wing and engine layout. Check the KJ-500’s fixed disc, its tail fins and the Y-8Q’s long boom in Profile. Keep the disc stationary when the six-bladed propellers turn. The Atlantique and Ilyushin have four-bladed propellers. The P-1 has four jets and a red disc on each outer wing. Check the curved rudder joints and tail markings from both sides.
+
+Run `python3 tools/art/check_airframes.py` after rebuilding. The checks cover the engine mounts, propellers, wheel clearance and retractable undercarriages. Update the portrait sets and light positions after a geometry change.
+
 ## Uncrewed aircraft
 
 `tools/art/build_uncrewed.py` supplies eight airframes. Use `build_models.py`, import, render the four pictures per airframe and bake lights again after geometry changes. Check the nose or pusher propeller position in Plan and watch both helicopter rotors turn in the observer. A single rotor uses the number of blades recorded in `WorldScene._rotor_blur`. Multiple rotors carry individual sweeps on their hubs. The silhouette bake samples the moving parts about the same axes used in flight.

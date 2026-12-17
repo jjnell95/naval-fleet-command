@@ -33,4 +33,5 @@ recovery_time_s = 90.0
 acoustic_signature = 0.0
 length_m = 34.0
 launch_requirement = "runway"
+recognition_note = "A broad fixed disc sits on two supports above the high wing. Two small upright fins cross the tailplane."
 source_status = "PUBLIC: class identity, dimensions and broad fit; see docs/THEATRES_2027.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings, magazines and detachments. A 2027 recognition model, not a capability claim."

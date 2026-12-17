@@ -200,3 +200,24 @@ func test_group_respects_aircraft_callsigns_and_losing_the_selected_host() -> vo
 	assert_eq(editor.to_json(), original)
 	editor.free()
 	sim.free()
+
+
+func test_objectives_can_reference_explicit_aircraft_by_callsign_or_squadron() -> void:
+	var sc := ScenarioLoader.load_file("res://data/scenarios/carrier_qualification.json")
+	var field: Dictionary = sc.units[FIELD]
+	field.air_wing = [{"platform": "usaf_fighter_f16c", "count": 2, "squadron": "Falcon", "first_modex": 31}]
+	var goal: Dictionary = sc.objectives.victory[1]
+	goal.callsigns = ["Falcon 32"]
+	assert_eq(ScenarioWorkshop.validate(sc), "")
+	goal.callsigns = ["Falcon 33"]
+	assert_true(ScenarioWorkshop.validate(sc).contains("missing unit Falcon 33"))
+	field.air_wing.append({"platform": "usaf_hc130j", "count": 1, "callsign": "Falcon", "first_modex": 33})
+	assert_eq(ScenarioWorkshop.validate(sc), "")
+	field.air_wing[1].first_modex = 32
+	goal.callsigns = ["Falcon 32"]
+	assert_true(ScenarioWorkshop.validate(sc).contains("unique aircraft callsign"))
+	goal.callsigns = ["Falcon 31"]
+	assert_eq(ScenarioWorkshop.validate(sc), "", "an unrelated name remains usable")
+	field.air_wing[0].erase("squadron")
+	assert_true(ScenarioWorkshop.validate(sc).contains("missing unit Falcon 31"))
+	assert_eq(ScenarioLoader.flight_names({"callsign": "Ferry", "count": 1000000}, 2), PackedStringArray(["Ferry 1", "Ferry 2"]))

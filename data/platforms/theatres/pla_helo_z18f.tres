@@ -36,4 +36,5 @@ launch_requirement = "helicopter"
 length_m = 23.0
 sonobuoy_count = 32
 sonobuoy_sensitivity_nm = 15.0
+recognition_note = "The long cabin hangs below a six-blade rotor. A pale dome under the chin and two short wings distinguish it from the Z-18J."
 source_status = "PUBLIC: class identity, dimensions and broad fit; see docs/THEATRES_2027.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings, magazines and detachments. A 2027 recognition model, not a capability claim."

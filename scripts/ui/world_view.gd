@@ -243,6 +243,8 @@ func follow_aircraft(a: Unit) -> void:
 	if not a.in_flight() and a.flight_state != Unit.FlightState.LAUNCHING:
 		return
 	cancel_drag()
+	_leave_deck()
+	_lift.choose(null)
 	_followed_aircraft = a
 	set_camera_mode(CAM_TETHER)
 	rig.cut()
@@ -580,6 +582,8 @@ func _process(delta: float) -> void:
 		_chart_generation = Terrain.generation
 		_scene.set_chart(_charted_rect())
 	_scene.lead_s = 0.0 if SimClock.paused else clampf(SimClock._accum, 0.0, SimClock.TICK_DT)
+	var aviation := simulation.aviation_manager
+	_scene.flight_cycle_s = aviation._accum if aviation != null else 0.0
 	var env := Detection.environment
 	_scene.set_weather(Detection.sea_state, WorldPresentation.visibility_nm(env), env)
 	var reference := map.reference_unit()
@@ -719,7 +723,8 @@ func _update_sun(unix: float, chart: Dictionary) -> void:
 ## chooses another subject. Most shots only need one ship or report.
 func _pick_focus(hooked_anew: bool) -> Dictionary:
 	if _followed_aircraft != null:
-		if _followed_aircraft.alive and (_followed_aircraft.in_flight() or _followed_aircraft.flight_state == Unit.FlightState.LAUNCHING):
+		var a := _followed_aircraft
+		if a.alive and not a.departed and a.faction == simulation.player_faction and (a.in_flight() or a.flight_state == Unit.FlightState.LAUNCHING):
 			return WorldPresentation.choose_focus([_followed_aircraft], null, [])
 		_followed_aircraft = null
 	var inspected := map.inspection_track()
@@ -849,6 +854,8 @@ func _update_camera(delta: float) -> void:
 	if subject.is_empty() and not _focus.is_empty():
 		subject = _point_frame(_focus)
 	var tether := rig.mode == CAM_TETHER
+	if tether and _followed_aircraft != null:
+		subject = _scene.follow_frame(_focus_key, _followed_aircraft, subject)
 	var boat: bool = tether and subject.get("domain") == "subsurface" and subject.get("live", false) == true
 	_dive_button.visible = boat and size.x >= 380.0
 	if boat:

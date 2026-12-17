@@ -649,7 +649,7 @@ static func _row_bb(row: Array) -> String:
 static func general_rows(p: PlatformSpec) -> Array:
 	var rows: Array = []
 	if p.length_m > 0.0:
-		rows.append(["Length", "%.1f m" % p.length_m])
+		rows.append(["Model size" if p.can_hover else "Length", "%.1f m" % p.length_m])
 	if p.domain in ["surface", "subsurface"] and p.displacement_t > 0.0:
 		rows.append(["Displacement", "%s t" % _thousands(roundi(p.displacement_t))])
 	if p.domain == "land":

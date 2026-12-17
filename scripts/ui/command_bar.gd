@@ -18,6 +18,10 @@ var options_label := "NORMAL"
 var options_tooltip := ""
 var _hint: Label
 var _refresh := 0.0
+var _group_pointer := Vector2.INF
+var _group_target := TacticalMap.CourseTarget.NONE
+var _selection_dirty := false
+var _group_append := false
 var _icons := false
 var _pause_state := -1
 var _last_unread := -1
@@ -32,7 +36,7 @@ const KEYS := [
 	["sailing", "Sail", "Sailing Orders [O] · Ship routes, arrival times and mission stations"],
 	["weapon_control", "Attack", "Weapon, salvo and target-quality control [Shift+E]"],
 	["open_defence", "Defence", "Countermeasures, evasion, interceptor policy and inbound weapon tracking"],
-	["air_operations", "Air  F3", "Launch, task and recover aircraft"],
+	["air_operations", "Air  F3", "Launch, task and recover aircraft. Shift+F3 opens the flight schedule."],
 	["groups_menu", "Groups ▾", "Save, recall or clear selection groups. The first platform leads."],
 ]
 
@@ -90,6 +94,8 @@ func _ready() -> void:
 	if map != null:
 		map.interaction_mode_changed.connect(func(_moving: bool) -> void: _update_hint())
 		map.tool_step_changed.connect(_update_hint)
+		map.selection_changed.connect(_selection_changed)
+		map.track_selected.connect(_selection_changed)
 	# The expanded chart covers the data display. Keep a clock and its message lamp
 	# by the speed controls, and a single click back to the player's split.
 	restore_panes = _extra_key(row, "Panes", "Restore the lower panes [Shift+G]", "chart_full")
@@ -168,14 +174,22 @@ func _fit_icons() -> void:
 
 func _process(delta: float) -> void:
 	_refresh += delta
-	if _refresh >= 0.15:
+	if _selection_dirty or _refresh >= 0.15:
 		_refresh = 0.0
 		refresh()
+	elif map != null and map.selected.size() > 1 and map.interaction_mode == TacticalMap.InteractionMode.SELECT:
+		_group_hint(true)
+
+
+## Coalesce chart selection and contact signals from one click.
+func _selection_changed(_value: Variant) -> void:
+	_selection_dirty = true
 
 
 func refresh() -> void:
 	if map == null or buttons.is_empty():
 		return
+	_selection_dirty = false
 	if watch_clock.visible:
 		var unread := display.unread_alerts if display != null else 0
 		watch_clock.text = ("● " if unread else "") + DataDisplay.clock_text()
@@ -185,10 +199,10 @@ func refresh() -> void:
 			watch_clock.add_theme_color_override("font_color", UITheme.FACE_INK_ALERT if unread else UITheme.INK)
 	buttons["weapon_control"].disabled = map.selected.is_empty()
 	# The asked rate, with what is delivered beside it while the battle cannot keep up.
-	buttons["time_menu"].text = "%s ▾" % SimClock.rate_text().replace("x", "×")
+	buttons["time_menu"].text = "%s ▾" % SimClock.rate_text("×")
 	var speed_tip := "Choose time acceleration or set a pause timer. Combat returns the watch to 1×."
 	if SimClock.rate_short():
-		speed_tip += "\nRunning at %d× of the %d× asked: the battle is too heavy for this speed." % [maxi(1, roundi(SimClock.achieved_rate())), int(SimClock.multiplier())]
+		speed_tip += "\nRequested %s. Running at %s under the current load." % [SimClock.speed_text(SimClock.multiplier()), SimClock.achieved_text()]
 	buttons["time_menu"].tooltip_text = speed_tip + "  [%s]" % KeyCommands.scale_keys()
 	buttons["toggle_pause"].tooltip_text = "Pause / resume [%s]. Orders can be issued while paused." % KeyCommands.pause_key()
 	buttons["options_menu"].text = options_label
@@ -197,7 +211,7 @@ func refresh() -> void:
 	if int(SimClock.paused) != _pause_state:
 		_pause_state = int(SimClock.paused)
 		buttons["toggle_pause"].icon = UITheme.watch_light(SimClock.paused)
-	var caption := "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
+	var caption := "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text("×")
 	buttons["toggle_pause"].text = pause_timer.pause_caption(caption) if pause_timer != null else caption
 	_update_hint()
 
@@ -235,12 +249,7 @@ func _selection_hint() -> void:
 		_prompt("Click a platform to select it   •   Right-click for options   •   H for keys",
 			["Click a platform   •   H for keys", "Click to select  •  H for keys", "H for keys"])
 	elif count > 1:
-		var course := map.group_course_at_pointer()
-		if course != null:
-			_course_hint(course, Input.is_key_pressed(KEY_SHIFT))
-			return
-		_prompt("%d selected   •   Right-click a selected platform for orders" % count,
-			["%d selected   •   Right-click for orders" % count, "%d   •   Right-click for orders" % count, "%d  •  Right-click orders" % count, "%d selected  •  Orders" % count])
+		_group_hint(false)
 	else:
 		var u: Unit = map.selected[0]
 		var number := map.track_number_text(u)
@@ -251,6 +260,30 @@ func _selection_hint() -> void:
 		else:
 			var order := DataDisplay.orders_text(u)
 			_prompt("%s  |  %s" % [u.callsign, order], ["%s  |  %s" % [number, order], order, "%s  |  %s…" % [number, order.get_slice(" ", 0)], number])
+
+
+## Respond to motion by the next frame. Moving between two points on open
+## water need not recheck every selected platform. A regular refresh always
+## rebuilds the tally so a change in flight state or orders is picked up.
+func _group_hint(motion_only: bool) -> void:
+	var point := map._mouse if map._mouse_inside else Vector2.INF
+	var append := Input.is_key_pressed(KEY_SHIFT)
+	var count := map.selected.size()
+	var same_action := motion_only and append == _group_append
+	if same_action and point == _group_pointer:
+		return
+	_group_pointer = point
+	var target := map.course_target_at_pointer()
+	if same_action and target == _group_target:
+		return
+	_group_target = target
+	_group_append = append
+	var course := map.group_course_at_pointer(target)
+	if course != null:
+		_course_hint(course, append)
+		return
+	_prompt("%d selected   •   Right-click a selected platform for orders" % count,
+		["%d selected   •   Right-click for orders" % count, "%d   •   Right-click for orders" % count, "%d  •  Right-click orders" % count, "%d selected  •  Orders" % count])
 
 
 func _course_hint(course: CoursePreview, append: bool) -> void:
@@ -336,6 +369,6 @@ static func time_items() -> Array:
 	for i in ladder.size():
 		var note := "  Real time" if i == 0 else ("  Ceiling" if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else "")
 		var shortcut := "" if KeyCommands.classic else "  [%d]" % (i + 1)
-		items.append(CdsMenus.item("%d×%s%s" % [int(ladder[i]), note, shortcut],
+		items.append(CdsMenus.item("%s%s%s" % [SimClock.speed_text(ladder[i]), note, shortcut],
 			{"kind": "palette", "id": "speed_%d" % i}, false, "Choosing a speed leaves a paused watch paused.", 1 if SimClock.speed_index == i else 0))
 	return items

@@ -36,4 +36,5 @@ launch_requirement = "runway"
 sonobuoy_count = 70
 sonobuoy_sensitivity_nm = 18.0
 sonobuoy_life_s = 3600.0
+recognition_note = "Four small jets hang under a low wing. A narrow boom extends aft below the capped fin. Look for the red discs on the cabin sides."
 source_status = "PUBLIC: class identity, dimensions and broad fit; see docs/THEATRES_2027.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings, magazines and detachments. A 2027 recognition model, not a capability claim."
