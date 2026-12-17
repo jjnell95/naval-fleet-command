@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Large fleet movement, December 2026
+
+- Aircraft aboard a ship follow the deck without running through the full order and steering checks when idle. Returning flights keep their approach, and any remaining timers still run.
+- Formation leaders still pace their escorts after a loss, repair or change of station. The simulation now revisits just the members when it calculates the speed limits.
+
 ## Changed orders on the chart, December 2026
 
 - New orders stay under the compass until you review them with **F1** or dismiss the notice. Saving keeps the read state.

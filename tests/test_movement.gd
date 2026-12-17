@@ -47,6 +47,20 @@ func test_turn_rate() -> void:
 	assert_near(u.heading_deg, 90.0, 1e-3, "settles on ordered course")
 
 
+func test_a_steady_course_still_wraps_and_obeys_a_new_speed_cap() -> void:
+	var ship := _make(15.0, -90.0)
+	ship.formation_speed_cap_kn = 8.0
+	Movement.step(ship, DT)
+	assert_eq(ship.heading_deg, 270.0)
+	assert_near(ship.speed_kn, 15.0 - ship.spec.accel_kn_s * DT)
+	ship.ordered_heading_deg = 270.0
+	ship.components["propulsion"] = 0.0
+	ship.formation_speed_cap_kn = INF
+	_run(ship, 60.0)
+	assert_eq(ship.heading_deg, 270.0)
+	assert_near(ship.speed_kn, ship.effective_max_speed())
+
+
 func test_shortest_turn() -> void:
 	var u := _make(10.0, 350.0)
 	u.apply_order(Order.set_course(10.0))

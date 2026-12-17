@@ -155,26 +155,26 @@ static func enter_hold(u: Unit, center: Vector2, along_deg := NAN) -> void:
 
 
 static func step(u: Unit, dt: float) -> void:
-	if u.is_aircraft() and u.flight_state == Unit.FlightState.RECOVERING:
-		return  # AviationManager owns the final approach, descent and moving-deck intercept.
-	if u.is_aircraft() and not u.airborne():
-		# Sitting in a hangar: it goes where its parent goes and does nothing of its own.
-		if u.home != null:
-			u.position = u.home.position
-			u.heading_deg = u.home.heading_deg
-		u.speed_kn = 0.0
-		u.altitude_m = 0.0
+	if u.is_aircraft() and u.flight_state != Unit.FlightState.AIRBORNE:
+		# AviationManager owns the final approach to a moving deck.
+		if u.flight_state != Unit.FlightState.RECOVERING:
+			u.ride_deck()
 		return
 	if u.rescue_ship != null and RescueFlight.approach(u, dt):
 		_step_altitude(u, dt)
 		return
-	if DippingSonar.step_motion(u, dt):
+	if u.dip_phase != DippingSonar.Phase.STOWED and DippingSonar.step_motion(u, dt):
 		return
-	TowedArray.step(u, dt)
-	SubmarinePower.step(u, dt)
+	if u.array_phase != TowedArray.Phase.STOWED:
+		TowedArray.step(u, dt)
+	var powered := SubmarinePower.fitted(u)
+	if powered:
+		SubmarinePower.step(u, dt)
 	var evading := u.evasion_remaining_s > 0.0
 	var desired := u.evasion_course_deg if evading else u.ordered_heading_deg
-	if u.needs_sea_room():
+	var afloat := u.needs_sea_room()
+	var fixed_wing := must_keep_flying(u)
+	if afloat and not u.waypoints.is_empty():
 		_drop_stranded_waypoints(u)
 	var approach_limit_kn := INF
 	if not evading and not u.waypoints.is_empty():
@@ -184,7 +184,7 @@ static func step(u: Unit, dt: float) -> void:
 		var inside_turn := distance > arrive and _passing_inside_turn(u, wp)
 		# Visit the intermediate points of a transit route as well as its destination.
 		# Patrols, holds and temporary tasks manage their own turns and moving goals.
-		var transit := not u.patrol_active and not u.plan_kept and not u.returning and u.tanking_on == null and not must_keep_flying(u)
+		var transit := not u.patrol_active and not u.plan_kept and not u.returning and u.tanking_on == null and not fixed_wing
 		var final_stop := transit and u.waypoints.size() == 1
 		if inside_turn and not u.patrol_active and (transit or u.waypoints.size() == 1) and _open_out(u, wp):
 			pass  # the point is kept, and the leg out from it now leads
@@ -198,7 +198,7 @@ static func step(u: Unit, dt: float) -> void:
 			if u.waypoints.is_empty():
 				desired = u.heading_deg
 				u.ordered_heading_deg = desired
-				if must_keep_flying(u):
+				if fixed_wing:
 					enter_hold(u, wp)  # a jet arriving with nowhere to go holds there
 				else:
 					u.ordered_speed_kn = 0.0
@@ -210,36 +210,38 @@ static func step(u: Unit, dt: float) -> void:
 			desired = Geo.bearing_deg(u.position, u.waypoints[0])
 			u.ordered_heading_deg = desired
 
-	if not evading and must_keep_flying(u) and u.waypoints.is_empty() and u.ordered_speed_kn < u.spec.flight_speed("patrol") * 0.5:
+	if not evading and fixed_wing and u.waypoints.is_empty() and u.ordered_speed_kn < u.spec.flight_speed("patrol") * 0.5:
 		# Ordered to stop, or left with no speed by anything else: a fixed-wing aircraft holds.
 		enter_hold(u, u.position)
 		desired = Geo.bearing_deg(u.position, u.waypoints[0])
-	if not evading:
+	if not evading and u.baffle_clear_interval_s > BAFFLE_CLEAR_S:
 		desired += _baffle_clearing_offset(u, dt)
-	var max_turn := turn_rate_now(u) * dt
 	var off_course := Geo.heading_delta(u.heading_deg, desired)
-	if u.needs_sea_room() and absf(off_course) > SEA_ROOM_TURN_DEG and not Terrain.is_empty() and turn_meets_land(u, off_course) and not turn_meets_land(u, off_course - signf(off_course) * 360.0):
+	if afloat and absf(off_course) > SEA_ROOM_TURN_DEG and not Terrain.is_empty() and turn_meets_land(u, off_course) and not turn_meets_land(u, off_course - signf(off_course) * 360.0):
 		# The short way round would put her on the shore: she comes round the other way.
 		off_course -= signf(off_course) * 360.0
-	var delta := clampf(off_course, -max_turn, max_turn)
-	u.heading_deg = fposmod(u.heading_deg + delta, 360.0)
+	var max_turn := turn_rate_now(u) * dt if off_course != 0.0 else 0.0
+	u.heading_deg = fposmod(u.heading_deg + clampf(off_course, -max_turn, max_turn), 360.0)
 
-	var target_speed := clampf(u.ordered_speed_kn, 0.0, u.effective_max_speed())
-	if must_keep_flying(u):
+	var top_speed := u.effective_max_speed()
+	var target_speed := clampf(u.ordered_speed_kn, 0.0, top_speed)
+	if fixed_wing:
 		# A wing stops flying long before it stops moving: no order holds a jet below this.
-		target_speed = maxf(target_speed, minf(u.spec.flight_speed("patrol") * MIN_FLYING_FRACTION, u.effective_max_speed()))
+		target_speed = maxf(target_speed, minf(u.spec.flight_speed("patrol") * MIN_FLYING_FRACTION, top_speed))
 	if evading:
-		target_speed = u.effective_max_speed()
+		target_speed = top_speed
 	else:
 		target_speed = minf(target_speed, u.formation_speed_cap_kn)
 		target_speed = minf(target_speed, approach_limit_kn)
-	target_speed = minf(target_speed, TowedArray.speed_limit(u))
-	target_speed = minf(target_speed, SubmarinePower.speed_limit(u))
+	if u.array_phase != TowedArray.Phase.STOWED:
+		target_speed = minf(target_speed, TowedArray.speed_limit(u))
+	if powered:
+		target_speed = minf(target_speed, SubmarinePower.speed_limit(u))
 	var max_dv := u.spec.accel_kn_s * dt
 	u.speed_kn += clampf(target_speed - u.speed_kn, -max_dv, max_dv)
 
 	var advance := Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn) * dt
-	if u.needs_sea_room():
+	if afloat:
 		# The one guarantee that holds however the heading was chosen: by an order, by station
 		# keeping, by a turn-away under fire. The step is projected along the shore rather than
 		# refused outright, so a ship pressed onto a coast follows it instead of grinding at it.

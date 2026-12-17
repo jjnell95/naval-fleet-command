@@ -172,6 +172,26 @@ func test_a_wide_screen_settles_on_station_and_regains_it_after_a_turn() -> void
 	um.free()
 
 
+func test_a_guide_loses_its_cap_when_the_last_consort_leaves_and_regains_it_on_rejoin() -> void:
+	Terrain.clear()
+	var um := UnitManager.new()
+	var group := _group(um, [Vector2(2, 0)])
+	var guide := group[0]
+	var escort := group[1]
+	um.tick(DT)
+	var old_cap := guide.formation_speed_cap_kn
+	assert_true(is_finite(old_cap))
+	assert_true(um.issue_order(escort, Order.break_formation()))
+	um.tick(DT)
+	assert_eq(guide.formation_speed_cap_kn, INF)
+	escort.components["propulsion"] = 0.25
+	assert_true(um.issue_order(escort, Order.form_up(guide, Vector2(2, 0))))
+	um.tick(DT)
+	assert_true(guide.formation_speed_cap_kn < old_cap, "use the returning ship's present condition")
+	assert_near(guide.formation_speed_cap_kn, Formation.stationing_cap(escort))
+	um.free()
+
+
 func test_the_guide_keeps_knots_in_hand_for_its_consorts() -> void:
 	Terrain.clear()
 	var um := UnitManager.new()

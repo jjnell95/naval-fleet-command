@@ -134,6 +134,19 @@ func test_systems_wait_until_the_ship_is_safe() -> void:
 	assert_true(u.component("sensors") > 0.2, "repair resumes once the fire is out")
 
 
+func test_a_quiet_deck_starts_repairs_as_soon_as_a_single_component_takes_damage() -> void:
+	var ship := _ship()
+	ship.spec.aircraft_capacity = 2
+	Damage.tick([ship], 0.25)
+	assert_eq(ship.component("flight_deck"), 1.0)
+	ship.components["flight_deck"] = 0.5
+	Damage.tick([ship], 0.25)
+	assert_near(ship.component("flight_deck"), 0.5 + 0.25 * Damage.REPAIR_RATE_PER_S, 1e-8)
+	Damage.tick([ship], 1500.0)
+	assert_eq(ship.component("flight_deck"), Damage.REPAIR_CAP)
+	assert_eq(ship.component("propulsion"), 1.0)
+
+
 func test_focused_repairs_reassign_available_work_until_the_cap() -> void:
 	var u := _ship()
 	u.components["propulsion"] = 0.75
