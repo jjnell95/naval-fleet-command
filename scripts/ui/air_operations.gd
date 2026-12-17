@@ -1633,7 +1633,12 @@ func _refresh_recovery() -> void:
 			stores.append("Picking up %s from %s  ·  %.0f s left" % [RescueFlight.passengers(a.rescue_party), a.rescue_ship.callsign, RescueFlight.transfer_time(a.rescue_party) - a.rescue_elapsed_s])
 		else:
 			stores.append("En route to %s for %s  ·  Return cancels pickup" % [a.rescue_ship.callsign, RescueFlight.passengers(a.rescue_party)])
-	_aircraft_detail.text = "%s  /  %s  ·  %s  ·  Fuel %d%% (%.0f min at cruise)  ·  %.0f m  ·  %.0f kn\n%s" % [a.callsign, a.spec.display_name, status_text(a), int(a.fuel_fraction() * 100.0), a.fuel_s / 60.0, a.altitude_m, a.speed_kn, ", ".join(stores) if not stores.is_empty() else "No expendable weapons carried"]
+	var motion := FlightSchedule.landing_readout(a)
+	if motion == "":
+		motion = "%.0f m  ·  %.0f kn" % [a.altitude_m, a.speed_kn]
+	_aircraft_detail.text = "%s  /  %s  ·  %s  ·  Fuel %d%% (%.0f min at cruise)  ·  %s\n%s" % [
+		a.callsign, a.spec.display_name, status_text(a), int(a.fuel_fraction() * 100.0),
+		a.fuel_s / 60.0, motion, ", ".join(stores) if not stores.is_empty() else "No expendable weapons carried"]
 	if a.flight_state == Unit.FlightState.RECOVERING:
 		_destination.add_item(a.recovery_base.callsign if a.recovery_base != null else "Landing in progress")
 		_destination.disabled = true

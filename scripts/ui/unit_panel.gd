@@ -393,8 +393,12 @@ func _refresh() -> void:
 			lines.append(_kv("DECK", u.spec.flight_facility().to_upper()))
 		lines.append(_h("NAVIGATION"))
 		lines.append(_kv("POS", "%s  %s" % [Geo.format_axis(u.position.x, "E", "W"), Geo.format_axis(u.position.y, "N", "S")]))
-		lines.append(_kv("HDG", "%s   ordered %s" % [Geo.format_bearing(u.heading_deg), Geo.format_bearing(u.ordered_heading_deg)]))
-		lines.append(_kv("SPD", "%.1f kn   ordered %.0f · max %.0f" % [u.speed_kn, u.ordered_speed_kn, u.effective_max_speed()]))
+		var final := FlightSchedule.landing_readout(u)
+		if final != "":
+			lines.append(_kv("FINAL", final))
+		else:
+			lines.append(_kv("HDG", "%s   ordered %s" % [Geo.format_bearing(u.heading_deg), Geo.format_bearing(u.ordered_heading_deg)]))
+			lines.append(_kv("SPD", "%.1f kn   ordered %.0f · max %.0f" % [u.speed_kn, u.ordered_speed_kn, u.effective_max_speed()]))
 		if u.spec.max_depth_m > 0.0:
 			var limit := Acoustics.max_operating_depth_m(u, true)
 			var limit_text := "max %.0f" % u.spec.max_depth_m if limit >= u.spec.max_depth_m - 0.5 else "[color=%s]floor-limited %.0f[/color]" % [UITheme.HEX_AMBER, limit]
@@ -420,7 +424,8 @@ func _refresh() -> void:
 			else:
 				lines.append(_kv("PICKUP", "%s from %s" % [RescueFlight.passengers(u.rescue_party), source]))
 		if u.is_aircraft():
-			lines.append(_kv("ALT", "%.0f m   ordered %.0f · ceiling %.0f" % [u.altitude_m, u.ordered_altitude_m, u.spec.max_altitude_m]))
+			if final == "":
+				lines.append(_kv("ALT", "%.0f m   ordered %.0f · ceiling %.0f" % [u.altitude_m, u.ordered_altitude_m, u.spec.max_altitude_m]))
 			lines.append(_kv("FLIGHT", _flight_state_text(u)))
 			if u.recovery_base != null:
 				lines.append(_kv("LAND AT", u.recovery_base.callsign))
@@ -517,7 +522,7 @@ func _refresh() -> void:
 			continue
 		var cond := Damage.condition_text(u)
 		lines.append("[b]%s[/b]  [color=%s]%s[/color]" % [u.callsign, UITheme.HEX_DIM, u.spec.short_name])
-		lines.append("   %s   [color=%s]%s[/color]" % [u.status_line(), UITheme.HEX_GREEN if cond == "OPERATIONAL" else UITheme.HEX_AMBER, cond])
+		lines.append("   %s   [color=%s]%s[/color]" % [DataDisplay.navigation_text(u), UITheme.HEX_GREEN if cond == "OPERATIONAL" else UITheme.HEX_AMBER, cond])
 	_body.text = "\n".join(lines)
 
 
