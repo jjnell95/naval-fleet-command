@@ -110,6 +110,7 @@ func test_unreported_loss_has_no_live_position_effect_voice_or_slowdown() -> voi
 	_main._on_unit_destroyed(_boat, "RED")
 	_assert_no_live_reports()
 	assert_true(_main._losses.has(_boat.callsign), "loss remains in after-action accounting")
+	assert_true(_main._reported_losses.is_empty(), "the live assessment receives no such report")
 	_done()
 
 

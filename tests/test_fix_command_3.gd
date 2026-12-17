@@ -341,8 +341,22 @@ func test_the_assessment_board_shows_effectiveness_losses_and_tasks_while_the_mi
 			first_task = o
 			break
 	assert_true(first_task != null and text.contains(first_task.text.left(30)), "each task is listed with its state")
-	# A ship of the other side sunk by the force, and one of the force's own lost.
+	# Neither unreported damage nor an unseen loss can update this board.
+	assert_true(text.contains("PROVISIONAL") and text.contains("Attrition pending"))
+	assert_true(text.contains("PROTECT AGAINST") and text.contains("3 of 3 still up"))
+	var unseen := _enemy_ship(main)
+	assert_true(not main._combat_observed(unseen, false))
+	unseen.health *= 0.1
+	unseen.alive = false
+	sim.weapon_manager.unit_destroyed.emit(unseen, sim.player_faction)
+	main.status_boards.render_assessment()
+	assert_eq(main.status_boards._assessment.get_parsed_text(), text)
+	assert_eq(main._kills.size(), 1, "the debrief still includes the loss")
+	# A ship on the plot sunk by the force, and one of the force's own lost.
 	var enemy := _enemy_ship(main)
+	var fix := SensorContact.make(enemy, enemy.position, 0.2, 1.0, 1.0, 12.0)
+	sim.track_manager.observe_contact(sim.player_faction, fix, SimClock.sim_time, 1.0)
+	assert_true(main._combat_observed(enemy, false))
 	enemy.alive = false
 	sim.weapon_manager.unit_destroyed.emit(enemy, sim.player_faction)
 	var own := _own(main, "Duncan")
@@ -352,6 +366,40 @@ func test_the_assessment_board_shows_effectiveness_losses_and_tasks_while_the_mi
 	text = main.status_boards._assessment.get_parsed_text()
 	assert_true(text.contains("ENEMY LOSSES  1"), "the enemy loss is counted: %s" % text)
 	assert_true(text.contains("OWN LOSSES  1") and text.contains(own.callsign), "the own loss is named")
+	assert_eq(main._kills.size(), 2)
+	assert_eq(main._reported_kills.size(), 1)
+	assert_true(text.contains(main._reported_kills[0]) and not text.contains(enemy.callsign))
+	var report := main._battle_assessment()
+	assert_eq(main.save_engagement("losses", "manual", "Losses"), "")
+	main._reported_kills = PackedStringArray()
+	main._reported_losses = PackedStringArray()
+	assert_eq(main.load_engagement(SaveGame.slot_path("losses")), "")
+	var restored := main._battle_assessment()
+	assert_eq(restored.kills, report.kills)
+	assert_eq(restored.losses, report.losses)
+	assert_eq(restored.assessment, report.assessment)
+	var legacy := main._capture_presentation()
+	legacy.erase("reported_kills")
+	legacy.erase("reported_losses")
+	main._restore_presentation(legacy)
+	assert_true(main._battle_assessment().kills.is_empty() and main._battle_assessment().losses.is_empty())
+	main.simulation.mission_manager.result = MissionManager.Result.VICTORY
+	assert_eq(main._battle_assessment().kills.size(), 2)
+	assert_eq(main._battle_assessment().losses.size(), 1)
+	assert_true(not main._battle_assessment().assessment.has("pending"))
+	_close(main)
+
+
+func test_reported_air_losses_are_named_on_the_running_board() -> void:
+	var main := _open("northern_passage.json")
+	for u: Unit in main.simulation.unit_manager.units:
+		if u.faction == main.simulation.player_faction and u.is_aircraft():
+			u.alive = false
+			main.simulation.aviation_manager.aircraft_lost.emit(u, "Out of fuel")
+			assert_eq(main._battle_assessment().losses, PackedStringArray([u.callsign]))
+			assert_eq(main._battle_assessment().assessment.air_loss_weight, MissionManager.AIR_LOSS_WEIGHT)
+			break
+	assert_eq(main._losses.size(), 1)
 	_close(main)
 
 

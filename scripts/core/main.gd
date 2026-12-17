@@ -14,7 +14,7 @@ const EMPTY_STATS := {
 }
 ## Flags that mean the session is being driven programmatically, so the menu and briefing are
 ## skipped and the simulation is left ready to be advanced.
-const SCRIPTED_FLAGS := ["--weapon-control-smoke", "--fleet-workshop-smoke", "--cold-war-smoke", "--aviation-smoke", "--open-air-ops", "--combat", "--defence", "--defence-once", "--engage-once", "--smoke", "--dump", "--autoplay", "--reload-check", "--ping", "--autopilot", "--select", "--move-mode", "--open-palette"]
+const SCRIPTED_FLAGS := ["--start-paused", "--weapon-control-smoke", "--fleet-workshop-smoke", "--cold-war-smoke", "--aviation-smoke", "--open-air-ops", "--combat", "--defence", "--defence-once", "--engage-once", "--smoke", "--dump", "--autoplay", "--reload-check", "--ping", "--autopilot", "--select", "--move-mode", "--open-palette"]
 
 @onready var simulation: Simulation = %Simulation
 @onready var map: TacticalMap = %TacticalMap
@@ -37,6 +37,7 @@ var _control_groups: Dictionary = {}
 var regional: RegionalMap
 var _view_editor: ChartViewEditor
 @onready var _pause_timer := PauseTimer.new()
+var _flight_pause := FlightPause.new()
 
 var _library: PlatformLibrary
 var _report: AfterAction
@@ -97,6 +98,10 @@ var _dev: DevHarness
 var _stats := EMPTY_STATS.duplicate()
 var _losses: PackedStringArray = []
 var _kills: PackedStringArray = []
+# The live board can repeat only confirmed reports. Keep the complete
+# after-action lists above separate, including across a save and reload.
+var _reported_losses := PackedStringArray()
+var _reported_kills := PackedStringArray()
 var _civilian_incidents: PackedStringArray = []
 ## What the debrief was shown with when the mission ended, so it can be opened again; empty while
 ## the mission runs.
@@ -228,6 +233,9 @@ func _ready() -> void:
 
 	map.selection_changed.connect(_on_selection_changed)
 	map.move_order_requested.connect(_on_move_order_requested)
+	map.air_watch.flight_pause = _flight_pause
+	map.air_operations_requested.connect(_open_flight_schedule)
+	map.briefing_requested.connect(_show_briefing)
 	regional.advice.connect(radio.advise)
 	map.patrol_order_requested.connect(_apply_order_to_selection)
 	map.mission_station_move_requested.connect(func(m: AirMission, at: Vector2) -> void: _revise_chart_mission(m, at, m.radius_nm))
@@ -271,13 +279,16 @@ func _ready() -> void:
 	simulation.weapon_manager.weapon_seduced.connect(_on_weapon_seduced)
 	simulation.weapon_manager.decoys_spent.connect(_on_decoys_spent)
 	simulation.casualty_event.connect(_on_casualty_event)
-	simulation.operation_message.connect(func(message: String) -> void:
-		radio.flash(message, "info")
+	simulation.operation_message.connect(func(message: String, position: Vector2) -> void:
+		radio.flash(message, "info", null, position)
 		Debug.event("[Operation] %s" % message))
-	# New tasking: the order itself is the event's message above. Time drops to real time so it is
-	# read, and the objective line and an open briefing read the objectives again.
+	# Only a dispatch heard by this command interrupts the watch.
 	simulation.mission_manager.objectives_changed.connect(func() -> void:
-		SimClock.drop_to_realtime()
+		var updates := simulation.mission_manager.tasking_updates
+		if updates.size() > map.tasking_notice.total:
+			SimClock.drop_to_realtime()
+			map.tasking_notice.refresh(updates, map.tasking_notice.seen)
+			map.queue_redraw()
 		radio.set_objective_text(_objective_summary())
 		if _briefing != null and _briefing.visible:
 			_briefing.refresh())
@@ -288,12 +299,16 @@ func _ready() -> void:
 			_air_operations.record_flight(a, "Departure", parent.callsign if parent != null else "Off-map base")
 			radio.flash("Airborne from %s" % (parent.callsign if parent != null else "base"), "good", a)
 			SoundFx.play("click")
+			_flight_pause.reported(a, FlightPause.DEPARTURE, simulation.player_faction)
 		Debug.event("[Air] %s launched" % a.callsign))
 	simulation.aviation_manager.aircraft_recovered.connect(func(a: Unit, base: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			_air_operations.record_flight(a, "Landing", base.callsign)
 			var report := "Landed at %s" if base.spec.flight_facility() == "airfield" else "Recovered aboard %s"
-			radio.flash(report % base.callsign, "info", a))
+			radio.flash(report % base.callsign, "info", a)
+			_flight_pause.reported(a, FlightPause.LANDING, simulation.player_faction))
+	simulation.aviation_manager.aircraft_ready.connect(func(a: Unit, _base: Unit) -> void:
+		_flight_pause.reported(a, FlightPause.READY, simulation.player_faction))
 	simulation.aviation_manager.people_picked_up.connect(func(a: Unit, ship: Unit, count: int) -> void:
 		if a.faction == simulation.player_faction:
 			var text := "%s aboard from %s" % [RescueFlight.passengers(count), ship.callsign]
@@ -352,6 +367,7 @@ func _ready() -> void:
 		if a.faction == simulation.player_faction:
 			SimClock.drop_to_realtime()
 			_losses.append(a.callsign)
+			_reported_losses.append(a.callsign)
 			radio.flash("%s LOST — %s" % [a.callsign, reason], "alert", a)
 			voice.say("unit_lost", null, {"name": a.callsign})
 		Debug.event("[Air] %s lost: %s" % [a.callsign, reason]))
@@ -479,6 +495,8 @@ func _ready() -> void:
 	start_scenario(start_path)
 	if args.has("--brief"):
 		_show_briefing()
+	elif args.has("--start-paused"):
+		_on_briefing_start(true)
 	elif scripted:
 		_hide_screens()
 	else:
@@ -557,11 +575,7 @@ func _uncleared_inbound(threats: Array) -> int:
 
 
 func _objective_summary() -> String:
-	var mm := simulation.mission_manager
-	for o in mm.victory_objectives:
-		if not o.complete:
-			return "%s  (%s)" % [o.text, o.progress(simulation.unit_manager, SimClock.sim_time)]
-	return "objectives complete" if not mm.victory_objectives.is_empty() else ""
+	return MissionReports.summary(simulation.mission_manager, simulation.unit_manager, SimClock.sim_time)
 
 
 # --- Scenario lifecycle -------------------------------------------------------------------
@@ -612,6 +626,7 @@ func _close_engagement_dialogs() -> void:
 	_view_editor.hide()
 	_pause_timer.hide()
 	_pause_timer.reset()
+	_flight_pause.reset()
 	regional.views.restore({})
 	command_bar.groups.refresh(_control_groups, map)
 	if _mark_dialog != null:
@@ -684,6 +699,8 @@ func _reset_command_screen(restoring := false) -> void:
 	_stats = EMPTY_STATS.duplicate()
 	_losses = PackedStringArray()
 	_kills = PackedStringArray()
+	_reported_losses = PackedStringArray()
+	_reported_kills = PackedStringArray()
 	_civilian_incidents = PackedStringArray()
 	_foundered.clear()
 	_unannounced.clear()
@@ -886,9 +903,13 @@ func _capture_presentation() -> Dictionary:
 		"chart_labels": map.chart_marks.duplicate(),
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),
+		"unread_alerts": data_display.unread_alerts,
+		"orders_seen": map.tasking_notice.seen,
 		"stats": _stats.duplicate(),
 		"losses": _losses,
 		"kills": _kills,
+		"reported_kills": _reported_kills,
+		"reported_losses": _reported_losses,
 		"civilian_incidents": _civilian_incidents,
 		"foundered": foundered,
 		"control_groups": _control_groups.duplicate(true),
@@ -908,6 +929,7 @@ func _capture_presentation() -> Dictionary:
 		"time_rate": SimClock.multiplier(),
 		"pause_at_station": _sailing.pause_at_station,
 		"pause_after": _pause_timer.remaining(),
+		"flight_pause": _flight_pause.capture(),
 		"autosaved_at": _autosaved_at,
 		# The rules the engagement is fought under; a load continues under them (_install_engagement).
 		"options": engagement_options(),
@@ -925,9 +947,19 @@ func _restore_presentation(d: Dictionary) -> void:
 	radio.journal_omitted = int(d.get("journal_omitted", 0))
 	radio.history.assign(d.get("history", []))
 	status_boards.restore_messages(d.get("board_messages", []))
+	# Existing saves predate the notice. Keep their orders in F1 without
+	# making an old message look like a change that just happened.
+	var updates := simulation.mission_manager.tasking_updates
+	var seen: Variant = d.get("orders_seen")
+	map.tasking_notice.refresh(updates, int(seen) if seen is int or seen is float else updates.size())
+	var unread: Variant = d.get("unread_alerts", 0)
+	data_display.unread_alerts = maxi(0, int(unread)) if unread is int or unread is float else 0
 	_stats = EMPTY_STATS.merged(d.get("stats", {}), true)
 	_losses = PackedStringArray(d.get("losses", []))
 	_kills = PackedStringArray(d.get("kills", []))
+	# Older saves have no record of which events were witnessed.
+	_reported_kills = PackedStringArray(d.get("reported_kills", []))
+	_reported_losses = PackedStringArray(d.get("reported_losses", []))
 	_civilian_incidents = PackedStringArray(d.get("civilian_incidents", []))
 	_foundered.clear()
 	for id in d.get("foundered", []):
@@ -983,6 +1015,7 @@ func _restore_presentation(d: Dictionary) -> void:
 	SimClock.set_speed_index(index)
 	_sailing.pause_at_station = bool(d.get("pause_at_station", false))
 	_pause_timer.restore(d.get("pause_after"))
+	_flight_pause.restore(d.get("flight_pause"), by_id, simulation.player_faction)
 	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
@@ -1070,6 +1103,14 @@ func _battle_assessment() -> Dictionary:
 	var mm := simulation.mission_manager
 	if mm == null or simulation.unit_manager == null:
 		return {}
+	if mm.result == MissionManager.Result.RUNNING:
+		var progress := {}
+		for o: MissionObjective in mm.victory_objectives + mm.loss_objectives:
+			if o.unlocked and not o.complete and not o.phase_only:
+				progress[o] = MissionReports.progress(o, simulation.unit_manager, mm.player_faction, SimClock.sim_time)
+		return {"assessment": mm.command_estimate(_reported_losses), "objectives": mm.victory_objectives,
+			"loss_conditions": mm.loss_objectives, "progress": progress, "any_task": mm.victory_mode == "any",
+			"kills": _reported_kills, "losses": _reported_losses}
 	return {"assessment": mm.assessment(), "objectives": mm.victory_objectives, "kills": _kills, "losses": _losses}
 
 
@@ -1118,7 +1159,10 @@ func _toggle_boards(board := -1) -> void:
 ## what is on screen, so a click on a lit lamp always shows the messages it is lit for.
 func _on_message_lamp() -> void:
 	if status_boards.showing_comms():
-		_toggle_boards(StatusBoards.BOARD_COMMS)
+		if data_display.unread_alerts > 0:
+			status_boards.comms.catch_up()
+		else:
+			_toggle_boards(StatusBoards.BOARD_COMMS)
 	else:
 		status_boards.open_board(StatusBoards.BOARD_COMMS)
 
@@ -1191,6 +1235,9 @@ func _build_screens() -> void:
 	_briefing.unit_manager = simulation.unit_manager
 	_briefing.start_pressed.connect(_on_briefing_start)
 	_briefing.plan_pressed.connect(_on_briefing_start.bind(true))
+	_briefing.report_located.connect(func(point: Vector2) -> void:
+		_hide_screens()
+		_show_chart_location(point))
 	# RESTART on the orders board, mid-mission, asks first and autosaves the engagement it ends.
 	_briefing.restart_pressed.connect(_request_restart)
 	_briefing.menu_pressed.connect(_show_menu)
@@ -1214,6 +1261,7 @@ func _build_screens() -> void:
 	_air_operations = AirOperations.new()
 	_air_operations.name = "AirOperations"
 	_air_operations.simulation = simulation
+	_air_operations.flight_pause = _flight_pause
 	_air_operations.closed.connect(_close_air_operations)
 	_air_operations.order_requested.connect(_issue_air_order)
 	_air_operations.chart_pick_requested.connect(_begin_air_pick)
@@ -1323,6 +1371,7 @@ func _build_screens() -> void:
 	_view_editor = ChartViewEditor.new()
 	_view_editor.notice.connect(radio.advise)
 	_pause_timer.changed.connect(radio.advise)
+	_flight_pause.changed.connect(radio.advise)
 	for window: Window in [_view_editor, _pause_timer]:
 		window.theme = theme
 		window.visibility_changed.connect(func() -> void:
@@ -1448,6 +1497,8 @@ func _show_briefing() -> void:
 	_menu.hide()
 	_report.hide()
 	_editor.hide()
+	map.tasking_notice.acknowledge()
+	map.queue_redraw()
 	_briefing.set_mode(not _command_taken)
 	_briefing._select_section("orders")
 	_briefing.refresh()
@@ -1543,6 +1594,12 @@ func _restore_modal_pause_if_clear() -> void:
 	_modal_pause_captured = false
 	SimClock.set_paused(restore)
 	_set_background_input_enabled(true)
+
+
+func _open_flight_schedule() -> void:
+	_toggle_air_operations()
+	if _air_operations.visible and _air_operations.schedule.count() > 0:
+		_air_operations.show_schedule()
 
 
 func _toggle_air_operations() -> void:
@@ -1938,7 +1995,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "camera_detached", "label": "Detached camera", "description": "Stop the camera where it is and watch the platform move away.", "shortcut": "F8", "enabled": true},
 		{"id": "find_friendly", "label": "Find friendly unit", "description": "Search the task group by callsign, class or chart number.", "shortcut": "Shift+F", "enabled": true},
 		{"id": "status_boards", "label": "Status boards", "description": "Orders, task group, track file, comms and assessment boards over the chart.", "shortcut": "A", "enabled": true, "state": "open" if status_boards.visible else "closed"},
-		{"id": "battle_assessment", "label": "Battle assessment", "description": "Mission effectiveness so far, losses on both sides and each task's state.", "shortcut": "", "enabled": true},
+		{"id": "battle_assessment", "label": "Battle assessment", "description": "Provisional score, reported losses and each task's state.", "shortcut": "", "enabled": true},
 		{"id": "plot_move", "label": "Plot route", "description": "Arm a left-click route; Shift chains waypoints. Right-click water moves the hooked platform at once.", "shortcut": "W", "enabled": movable, "state": "armed" if map.interaction_mode == TacticalMap.InteractionMode.MOVE else "off", "reason": "Hook a deployed mobile platform first."},
 		{"id": "return_to_station", "label": "Return to station", "description": "Resume the patrol, screen or air station that an investigation, attack or refuelling interrupted.", "shortcut": "S", "enabled": movable and map.selected.any(func(u: Unit) -> bool: return u.has_station()), "reason": "The hooked platforms hold no station."},
 		{"id": "auto_return", "label": "Auto-return to station", "description": "Go back to station by itself once an identification, interception or attack ends. A newer order always stands.", "shortcut": "", "enabled": movable, "state": _auto_return_state(), "reason": "Hook a deployed mobile platform first."},
@@ -1976,6 +2033,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "toggle_key", "label": "Symbol key", "description": "The NTDS symbol key.", "shortcut": "F2", "enabled": true, "state": _on_off(layers, "key")},
 		{"id": "range_circle", "label": "Range circle", "description": "Draw a circle from the selected platform to the cursor. Choose again to fix it, then clear it.", "shortcut": "" if classic_keys else "B", "enabled": true},
 		{"id": "pause_timer", "label": "Set pause timer", "description": "Pause automatically after an interval of game time.", "shortcut": "Shift+T", "enabled": not _mission_over(), "state": PauseTimer.format_time(ceili(_pause_timer.remaining())) if _pause_timer.armed() else "off"},
+		{"id": "clear_flight_pause", "label": "Clear flight pause", "description": "Cancel the flight pause set in the F3 schedule.", "enabled": _flight_pause.armed(), "state": _flight_pause.caption()},
 		{"id": "clear_pause_timer", "label": "Clear pause timer", "description": "Cancel the scheduled pause.", "enabled": _pause_timer.armed()},
 		{"id": "toggle_pause", "label": "Pause or resume time", "description": "Stop or resume simulation time without changing acceleration.", "shortcut": "P" if classic_keys else "Space", "enabled": true, "state": "paused" if SimClock.paused else "running"},
 		{"id": "debrief", "label": "Debrief", "description": "Review the after-action report and replay the chart once the mission ends.", "shortcut": "F1", "enabled": not _last_report.is_empty(), "reason": "The mission is still running."},
@@ -2079,6 +2137,8 @@ func _run_palette_action(id: String) -> void:
 						button = _world_view.watch.buttons.time_menu
 					items = CommandBar.time_items()
 					items.append_array(_pause_timer.menu_items(_mission_over()))
+					if _flight_pause.armed():
+						items.append(CdsMenus.item("Clear flight pause · " + _flight_pause.caption(), {"kind": "palette", "id": "clear_flight_pause"}))
 				"options_menu":
 					items = CdsMenus.options_items(_cds_state())
 			_cds_menus.open(items, button.get_global_rect().position + Vector2(0, button.size.y))
@@ -2223,6 +2283,8 @@ func _run_palette_action(id: String) -> void:
 				_pause_timer.open_timer()
 		"clear_pause_timer":
 			_pause_timer.clear_timer()
+		"clear_flight_pause":
+			_flight_pause.cancel()
 		"toggle_pause":
 			_toggle_pause()
 		"briefing":
@@ -2678,7 +2740,11 @@ func _toggle_engage_cursor() -> void:
 func _hook_speaker() -> void:
 	var speaker := radio.last_speaker
 	var u := speaker as Unit
-	if u != null and u.alive and u.faction == simulation.player_faction:
+	if u != null and u.alive and u.faction == simulation.player_faction and u.is_aircraft() and not u.in_flight():
+		# Recovery reports are spoken by the aircraft after it has gone
+		# below decks. Hook its receiving ship or field if still available.
+		u = u.home
+	if u != null and u.is_engageable() and u.faction == simulation.player_faction and simulation.unit_manager.units.has(u):
 		map.select_units([u])
 		if not Rect2(Vector2.ZERO, map.size).has_point(map.world_to_screen(SubmarineComms.reported_position(u))):
 			map.center_on_selection()
@@ -3398,6 +3464,10 @@ func _on_unit_destroyed(u: Unit, killer_faction: String) -> void:
 		if neutral: _civilian_incidents.append(_radio_name(u))
 		else: _kills.append(_radio_name(u))
 	if not _combat_observed(u, own): return
+	if own:
+		_reported_losses.append(u.callsign)
+	elif killer_faction == simulation.player_faction and not neutral:
+		_reported_kills.append(_radio_name(u))
 	SimClock.drop_to_realtime()
 	SoundFx.play("impact", 0.0)
 	map.add_effect(u.position, "destroyed", own and _receives_report(u), u)
@@ -3479,7 +3549,9 @@ func _on_engagement_rejected(shooter: Unit, spec: WeaponSpec, reason: String) ->
 
 
 func _on_mission_ended(result: String, summary: String) -> void:
+	map.tasking_notice.acknowledge()
 	_pause_timer.reset()
+	_flight_pause.reset()
 	_flush_round_reports(true)
 	if data_display != null:
 		data_display.close_details()
@@ -4284,6 +4356,7 @@ func _keep_contact_hooked() -> void:
 
 func _on_clock_tick(_dt: float) -> void:
 	_pause_timer.check_deadline()
+	_flight_pause.validate(simulation.player_faction)
 	_keep_contact_hooked()
 	_flush_round_reports()
 	_report_damage_control()
