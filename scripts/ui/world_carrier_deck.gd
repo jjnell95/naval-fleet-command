@@ -144,12 +144,12 @@ func update(records: Dictionary, focus: String, phase: float, lead: float, lamps
 		# The simulation hands the aircraft to the airborne view above
 		# its ship's centre. Finish the short deck animation at that point.
 		var fraction := clampf(1.0 - (first.state_timer_s - lead) / ROLL_TIME_S, 0.0, 1.0)
-		var distance := 0.0 if first.spec.can_hover else -64.0 * (1.0 - fraction * fraction)
-		var pad := Pose.pad_z(id, first.spec.can_hover)
-		_place(first, Vector3(distance, pad, 0.0), phase, true)
+		var spot := Pose.hover_spot(ship.spec) if first.spec.can_hover else Vector2(-64.0 * (1.0 - fraction * fraction), 0.0)
+		_place(first, Vector3(spot.x, spot.y, 0.0), phase, true)
 		if not first.spec.can_hover and parked.has(first):
 			var roll := parked[first].node as Node3D
 			var rotation_fraction := smoothstep(0.69, 1.0, fraction)
+			Motion.vector_ports(roll, Motion.ROLL_VECTOR * rotation_fraction)
 			roll.rotate_object_local(Vector3.BACK, Motion.ROTATE_RAD * rotation_fraction)
 			roll.position.y += Motion.ROTATE_M * rotation_fraction * _deck.w
 	_ground_shadows(id, shore, first != null, occupied, records)
@@ -217,14 +217,6 @@ func circles(airborne: Array[Dictionary], records: Dictionary) -> Dictionary:
 			continue
 		var rec: Dictionary = records.get("u:%d" % base.id, {})
 		if rec.is_empty() or rec.entry.kind != "own" or rec.entry.unit != base:
-			continue
-		if Art.FLIGHT_DECKS.has(rec.model_id):
-			# Full decks have a clear centre lane. Keep their returns in
-			# the visible list without claiming a helicopter circle.
-			if a.flight_state == Unit.FlightState.RECOVERING:
-				if not result.has(base):
-					result[base] = {}
-				result[base][a] = 0
 			continue
 		if not a.spec.can_hover or not Art.HELIPADS.has(rec.model_id):
 			continue

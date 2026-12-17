@@ -142,3 +142,50 @@ func test_a_closed_catapult_never_runs_forward_on_a_frozen_countdown() -> void:
 	_advance_frame(main)
 	assert_true(deck.parked[a].node.position.x > fixed.x)
 	_close(main)
+
+
+func test_harrier_pair_uses_separate_stations_over_the_last_deck_cycle() -> void:
+	var main := _open("carrier_qualification.json")
+	_window(main)
+	var ship := _own(main, "USS America")
+	var a := _own(main, "Harrier 101")
+	var b := _own(main, "Harrier 102")
+	var view := main._world_view
+	var manager := main.simulation.unit_manager
+	main.map.select_units([ship])
+	for flight: Unit in [a, b]:
+		assert_true(flight.home == ship and flight.spec.id == "usmc_fighter_av8b")
+		assert_true(manager.issue_order(ship, Order.launch_aircraft(flight.callsign)))
+	SimClock.advance(ceilf(maxf(a.state_timer_s, b.state_timer_s)) + 6.0)
+	for flight: Unit in [a, b]:
+		assert_true(flight.airborne())
+		assert_true(manager.issue_order(flight, Order.return_to_base()))
+	for i in 240:
+		if a.flight_state == Unit.FlightState.RECOVERING and a.state_timer_s <= 4.0:
+			break
+		SimClock.advance(1.0)
+	assert_eq(a.flight_state, Unit.FlightState.RECOVERING)
+	assert_eq(b.flight_state, Unit.FlightState.RECOVERING)
+	view.follow_aircraft(a)
+	SimClock.set_speed_index(0)
+	SimClock.set_paused(false)
+	view._process(.01)
+	var deck := view._scene._flight_deck
+	var first: Node3D = view._scene._records["u:%d" % a.id].root
+	var second: Node3D = view._scene._records["u:%d" % b.id].root
+	var previous := deck.transform.affine_inverse() * first.position
+	var countdown := a.state_timer_s
+	for i in 8:
+		_advance_frame(main)
+		assert_true(first.position.distance_to(second.position) > 22.0)
+		var next := deck.transform.affine_inverse() * first.position
+		assert_near(next.x, previous.x, .001)
+		assert_near(next.z, previous.z, .001)
+		assert_true(next.y < previous.y, "descends throughout each simulated second")
+		previous = next
+		assert_eq(a.state_timer_s, countdown if i < 7 else countdown - 1.0)
+	SimClock.advance(12.0)
+	for flight: Unit in [a, b]:
+		assert_eq(flight.flight_state, Unit.FlightState.TURNAROUND)
+		assert_eq(flight.home, ship)
+	_close(main)

@@ -459,7 +459,7 @@ func _append_controls(out: PackedStringArray) -> void:
 	out.append("[b]O[/b] opens Sailing Orders for ship routes and mission stations. [b]A[/b] opens the status boards: orders, task group, track file and comms. [b]F3[/b] opens air operations: choose the host deck, the aircraft type and how many, then LAUNCH NOW (the button shows the quantity and aircraft once selected), or pick a mission, place it with PICK ON CHART and ASSIGN it; below, select an airborne airframe and RETURN & LAND it on a carrier or airfield. [b]F7[/b] reference. [b]M[/b] missions, [b]Ctrl-E[/b] editor, [b]Ctrl-F10[/b] requests a restart.\n")
 	out.append(_section("TIME & DISPLAY"))
 	if not classic:
-		out.append("[b]Space[/b] pauses. [b]1–%d[/b] selects a time scale up to %d×." % [SimClock.speeds().size(), int(SimClock.ceiling())])
+		out.append("[b]Space[/b] pauses. [b]1–%d[/b] selects a time scale up to %s." % [SimClock.speeds().size(), SimClock.speed_text(SimClock.ceiling())])
 	out.append("Click TIME to pause or SCALE to change speed.\n[b]F2[/b] symbol key · [b]F4[/b] sensor rings · [b]F5[/b] trails · [b]F6[/b] relief shading · [b]Ctrl-L / S / W[/b] lat-long, scale, radar coverage · [b]Ctrl-M[/b] sound.\n[b]H[/b] lists every key command. [b]Command-K / Control-K[/b] opens the searchable Actions palette.")
 
 

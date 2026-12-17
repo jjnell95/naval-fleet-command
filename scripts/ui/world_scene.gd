@@ -816,8 +816,10 @@ func _rotor_blur(model_id: String) -> ShaderMaterial:
 	match model_id:
 		"deu_uas_skeldar":
 			count = 2
-		"rn_helo_merlin_hm2", "rn_aew_crowsnest", "cw90_hh3f":
+		"rn_helo_merlin_hm2", "rn_aew_crowsnest", "cw90_hh3f", "cw90_sh3h", "pla_helo_z20f":
 			count = 5
+		"pla_aew_z18j", "pla_helo_z18f":
+			count = 6
 		"usn_mh53e", "usmc_ch53k":
 			count = 7
 	if not _rotor_profiles.has(count):
@@ -1785,11 +1787,13 @@ func follow_frame(key: String, flight: Unit, subject: Dictionary) -> Dictionary:
 	if entry.get("kind") != "own":
 		return subject
 	if flight.in_flight() and entry.get("unit") == flight and subject.has("airframe"):
-		# The last metres of a landing use the displayed attitude of the
-		# moving deck. Turn with that model as it lines up over the pad.
 		if subject.has("own_deck"):
-			var nose: Vector3 = subject.attitude.x
-			subject["heading"] = rad_to_deg(atan2(nose.x, -nose.z))
+			var base := AircraftPose.nearby_base(flight)
+			# Keep the orbit steady as a hover turns in place over a pad.
+			if not flight.spec.can_hover:
+				var nose: Vector3 = subject.attitude.x
+				subject["heading"] = rad_to_deg(atan2(nose.x, -nose.z))
+			_flight_sightline(subject, _records["u:%d" % base.id])
 		subject["follow_flight"] = true
 		return subject
 	if flight.flight_state != Unit.FlightState.LAUNCHING or not _flight_deck.visible or not _flight_deck.parked.has(flight):
@@ -1809,7 +1813,31 @@ func follow_frame(key: String, flight: Unit, subject: Dictionary) -> Dictionary:
 	}
 	if entry.get("domain") == "surface":
 		frame["own_deck"] = {"position": (rec.root as Node3D).position, "length": float(entry.length_m), "height": float(rec.height_m)}
+		_flight_sightline(frame, rec)
 	return frame
+
+
+## Raise a Follow Flight eye only on the obstructed side of a visible
+## friendly ship. The required slope falls as the flight climbs or moves
+## away. A continuous slope avoids camera jumps as a mast passes the lens.
+static func _flight_sightline(frame: Dictionary, deck: Dictionary) -> void:
+	var hull: Node3D = deck.root
+	var length := float(deck.entry.length_m)
+	var toward: Vector3 = hull.position - frame.position
+	var span := Vector3(toward.x, 0, toward.z)
+	var near := 1.0 - smoothstep(length * 0.48, length * 0.95, span.length())
+	var top: Vector3 = hull.transform * Vector3(0.0, deck.bounds.end.y, 0.0)
+	var rise := maxf(0.0, top.y - float(frame.position.y))
+	if near == 0.0 or rise == 0.0:
+		return
+	if LightPoints.FLIGHT_DECKS.has(deck.model_id):
+		# A flat-top's island is to starboard of its operating lane.
+		var side := hull.basis.z.normalized()
+		var gap := maxf(8.0, length * 0.045 + toward.dot(side))
+		frame["deck_slope"] = side * (near * rise / gap)
+	elif LightPoints.HELIPADS.has(deck.model_id):
+		# For the end pad on an escort it is the inboard arc instead.
+		frame["deck_slope"] = span.normalized() * (near * rise / maxf(8.0, span.length() * 0.5))
 
 
 ## Pick from the drawn models, including unlabelled hulls that can obscure a held contact.

@@ -379,6 +379,21 @@ static func _link_aircraft(um: UnitManager) -> void:
 			a.position = a.home.position
 
 
+## Explicit callsigns can be used in objectives and scripted orders even
+## before the flight is launched. Automatic detachments have no fixed name.
+static func flight_names(entry: Dictionary, capacity: int) -> PackedStringArray:
+	var names := PackedStringArray()
+	var base := str(entry.get("callsign", ""))
+	if base.is_empty():
+		base = str(entry.get("squadron", ""))
+	if base.is_empty():
+		return names
+	var first := int(entry.get("first_modex", 1))
+	for i in clampi(int(entry.get("count", 1)), 0, capacity):
+		names.append("%s %d" % [base, first + i])
+	return names
+
+
 ## Puts a ship's aircraft in its hangar. This is where "a destroyer carries a helicopter" stops
 ## being a property of the data model and becomes something the player actually has.
 ## Give explicitly named flights priority even if they belong to a later
@@ -395,16 +410,9 @@ static func _reserved_callsigns(um: UnitManager, hosts: Array[Dictionary]) -> Di
 				break
 			if not entry is Dictionary:
 				continue
-			var base := str(entry.get("callsign", ""))
-			if base.is_empty():
-				base = str(entry.get("squadron", ""))
-			var count := clampi(int(entry.get("count", 1)), 0, places)
-			places -= count
-			if base.is_empty():
-				continue
-			var first := int(entry.get("first_modex", 1))
-			for i in count:
-				taken["%s %d" % [base, first+i]] = true
+			for callsign in flight_names(entry, places):
+				taken[callsign] = true
+			places -= clampi(int(entry.get("count", 1)), 0, places)
 	return taken
 
 

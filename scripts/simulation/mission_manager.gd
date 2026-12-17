@@ -283,6 +283,8 @@ func apply_update(update: Dictionary, now: float, note := "", announce := true, 
 	if update.has("briefing"):
 		briefing = str(update["briefing"])
 	if note != "":
+		if not point.is_finite():
+			point = _added_point(update.get("add", []))
 		var dispatch := {"time_s": now, "text": note}
 		if point.is_finite():
 			dispatch["position"] = point
@@ -290,6 +292,22 @@ func apply_update(update: Dictionary, now: float, note := "", announce := true, 
 	if announce:
 		objectives_changed.emit()
 	return point if note != "" else Vector2.INF
+
+
+## A dispatch can assign a new station or a rescue that is already on our own plot.
+## An enemy or third party named by an objective never supplies its live position.
+func _added_point(added: Array) -> Vector2:
+	for d: Dictionary in added:
+		var task := objective(str(d.get("id", "")))
+		if task == null or task.complete or not task.unlocked:
+			continue
+		if task.kind in [MissionObjective.Kind.REACH_AREA, MissionObjective.Kind.HOLD_AREA] and d.has("center_nm"):
+			return task.center
+		if task.kind == MissionObjective.Kind.PEOPLE_RESCUED and unit_manager != null:
+			for u: Unit in unit_manager.units:
+				if task.callsigns.has(u.callsign) and u.faction == player_faction and u.is_engageable() and u.awaiting_rescue > 0:
+					return u.position
+	return Vector2.INF
 
 
 ## A revised station needs a fresh continuous hold under its new terms.

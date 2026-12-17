@@ -341,3 +341,69 @@ func test_weapon_trails_do_not_reveal_unobserved_history() -> void:
 	map.free()
 	tm.free()
 	wm.free()
+
+
+func test_sparse_local_reports_keep_fleet_priority_and_follow_communications() -> void:
+	var tm := TrackManager.new()
+	var um := UnitManager.new()
+	var ship := _unit("usn_ddg_burke_iii")
+	var first := _unit("rn_ssn_astute")
+	var second := _unit("rn_ssn_astute")
+	var other := _unit("rfn_ffg_admiral_gorshkov", "RED")
+	first.depth_m = 100.0
+	second.depth_m = 100.0
+	for u: Unit in [ship, first, second, other]:
+		um.add_unit(u)
+	for i in 24:
+		um.add_unit(_unit("usn_ddg_burke_iii"))
+	var report := tm.report_intel("BLUE", other, Vector2.ZERO, 2.0, 0.0, "Brief")
+	# Second boat reports first. Priority for the same track is fleet
+	# order, even when our compact list was built in the other order.
+	for source: Unit in [second, first]:
+		tm.observe_contact("BLUE", SensorContact.make(other, Vector2(source.id, 0), 1, 1, 1, 7, "sonar", source), 1, 1)
+	var a := tm.find_for(first, other)
+	var b := tm.find_for(second, other)
+	assert_true(a != null and b != null and a != b)
+	assert_eq(tm.local_candidates(um.units), [first, second])
+	assert_eq(CommanderPicture.tracks(tm, um, "BLUE"), [a])
+	assert_eq(tm.get_tracks("BLUE"), [report], "the actual shared plot was not edited")
+	first.comms_enabled = true
+	assert_eq(CommanderPicture.tracks(tm, um, "BLUE"), [b])
+	second.alive = false
+	assert_eq(CommanderPicture.tracks(tm, um, "BLUE"), [report], "no report from a silent or lost boat")
+	second.alive = true
+	first.comms_enabled = false
+	um.units.reverse()
+	assert_eq(CommanderPicture.tracks(tm, um, "BLUE"), [b], "honour an explicitly reordered fleet")
+	um.units.erase(second)
+	assert_eq(CommanderPicture.tracks(tm, um, "BLUE"), [a], "the detached boat no longer reports")
+	tm.observe_contact("BLUE", SensorContact.make(other, Vector2(6, 7), 1, 1, 1, 7, "radar", ship), 2, 1)
+	var shared := tm.find_track("BLUE", other)
+	assert_true(shared != null and not shared.reported)
+	assert_eq(CommanderPicture.tracks(tm, um, "BLUE"), [shared])
+	tm.clear()
+	tm.free()
+	um.clear()
+	um.free()
+
+
+func test_lookup_accepts_a_partly_indexed_plot_and_tracks_its_expiry() -> void:
+	var tm := TrackManager.new()
+	var left := _unit("rfn_ffg_admiral_gorshkov", "RED")
+	var right := _unit("rfn_ffg_admiral_gorshkov", "RED")
+	left.id = 51
+	right.id = 52
+	tm.observe("BLUE", left, Vector2.ZERO, 1, 1, 1, 1, 5)
+	assert_eq(tm.find_track("BLUE", right), null)
+	var extra := Track.new()
+	extra.truth = right
+	extra.owner_faction = "BLUE"
+	extra.id = "T5002"
+	tm.get_tracks("BLUE").append(extra)
+	assert_eq(tm.find_track("BLUE", right), extra, "a hand-built entry still joins the lookup")
+	extra.confirmed_destroyed = true
+	tm.tick(2.0, 1.0)
+	assert_eq(tm.find_track("BLUE", right), null)
+	assert_true(tm.find_track("BLUE", left) != null)
+	tm.clear()
+	tm.free()

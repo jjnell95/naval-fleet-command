@@ -2,6 +2,8 @@
 
 How the code is laid out, how to run and test it, and what to check before calling a change done. What the game is and how to play it is in [README.md](README.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
 
+The [December engineering review](plans/2026-12-17-engineering-review.md) records the save and replay findings, timings for large fleets and a release checklist.
+
 ## The one rule
 
 Simulation and presentation are separate, and the separation is load-bearing.
@@ -40,7 +42,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the sixteen missions (JSON); data/campaigns.json orders the operations into campaigns
+data/scenarios/         the seventeen missions (JSON); data/campaigns.json orders the operations into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -127,12 +129,16 @@ godot --path .                               # the operations desk
 ```sh
 godot --headless --path . --script tests/run_tests.gd                                  # the whole suite
 godot --headless --path . --script tests/run_tests.gd -- --only=test_attack.gd,test_cds.gd   # a few files
-python3 tools/test_runner_self_check.py "$(command -v godot)"                         # the runner catches immediate and deferred errors
+python3 tools/test_runner_self_check.py "$(command -v godot)"                         # check targeted runs and immediate and deferred errors
 ```
 
 Each run creates a private library under `user://test-run-…` and redirects the default log, saves and settings with it. Tests with their own overrides should restore the previous values when done. The runner discovers every `tests/test_*.gd` file in name order, so a new test file needs no registration. Each file extends `TestCase` (`tests/test_case.gd`) and each `test_*` method is a test. The runner resets the static world state (terrain, sea floor, weather, light, jammers) before each file, so a file starts from open ocean in daylight; within a file, a test that loads a coast or sets the environment should clear it again. An engine error during a test fails it. The full suite takes several minutes. It ends with `N tests, 0 failed`.
 
+The two replay drivers call `tools/replay_run.py` to give each engine process its own output path. A missing or empty result, a script or engine error in the log or a nonzero exit fails that step. An older file in the output directory cannot satisfy it. Northern Passage also checks each requested policy, seed and verdict, including under optimized Python. The runner self-check includes these cases. Run `python3 -O tools/test_replay_verifiers.py` to check the drivers alone without starting the engine.
+
 ## Interface suites
+
+For a targeted run, `--only` takes comma-separated filenames from `tests/`. Repeating the flag combines the selections. Files run once each, in discovery order. A missing suite or empty selection stops the run before the first test and exits with code 2.
 
 `.github/workflows/tests.yml` runs on every pull request and on pushes to `main`. It first checks that the scenario data is what the builders write (`rebuild_all.py --check`, under Data builders), imports the project, runs `tools/test_runner_self_check.py` and the regression tests, and then these. The two Python scripts run headless; the rest drive the real game window with mouse and keyboard and need a display, so on a server wrap each in `xvfb-run -a -s "-screen 0 1280x720x24"` with the screen size matching `--resolution`. `$GODOT` is the path to the Godot binary.
 
@@ -147,6 +153,8 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_c
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --views-only --capture --seed=31 --output-dir=res://work/ci-views   # name, preview, recall and remove a view
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --air-wing-only --capture --seed=31 --ui-scale=125 --scenario-storage=res://work/ci-wing-saves --output-dir=res://work/ci-wing  # station group, Enter, capacity and Undo
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --air-watch-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-air-watch  # live queues, Shift-click, Shift+F3, search, airborne fuel, RTB watch, recovery and right-click flight commands
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --broken-signal-only --capture --seed=1 --ui-scale=125 --output-dir=res://work/ci-rescue  # south via Andersen, seed 2 for USS America
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/fleet_command_playtest.gd -- --broken-signal-only --quick-rescue --capture --seed=2 --ui-scale=125 --output-dir=res://work/ci-quick-rescue  # dispatch by right-click
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --tasking-only --capture --seed=2 --ui-scale=125 --output-dir=res://work/ci-orders  # Marianas Relay, changes to USS Ohio's station, locate and revisit
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --comms-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-comms  # filter and hold COMMS through a landing, locate the report and return to live traffic
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --course-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-course  # two ships change course while a flight returns
@@ -181,19 +189,26 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 
 `--scenario-storage=res://work/<name>` gives a run its own custom-mission library, so it neither reads nor writes yours. Screenshots and results go under `work/`, which is not committed.
 
+The scenario sweep reads one machine-readable result from the game's `--dump` log. It checks the scenario ID, seed, AI control, landmass count, final grounding count and exact quarter-second time. A sample runs to 6,000 seconds even when a mission ends earlier. A campaign run needs a victory or defeat within 12 simulated hours. The report checks positions at the finish. Engine errors, missing or duplicate reports and timeouts fail the run. The current log stays in the results directory on timeout.
+
+Run `python3 -O tools/test_smoke_scenarios.py` for the controlled failure cases. The runner self-check includes them.
+
 Slower checks that CI does not run:
 
 ```sh
-python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all sixteen missions to 6,000 s, AI on both sides
+python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all seventeen missions to 6,000 s, AI on both sides
 python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # twelve operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
+godot --headless --path . --script tools/measure_save_history.gd  # opening, checking and rotating 70 private saves
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-airborne --airborne  # Shift-click a patrol, set an RTB watch, reopen with Shift+F3 and cancel
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-air --air-watch  # compare the flight queues and chart after folding, arming a launch pause and clearing it through F3
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-rescue --rescue  # Send a crew straight from a casualty on the chart
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-orders --tasking  # --start-paused takes command before advancing to the change of orders
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-player --player-session  # toggle crew voice and check quicksave and autosave after reload
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-comms --radio-log  # review a timed call and compare three retained plots after reloading from browser storage
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags --pause-timer  # cancel both chart drags and restore a saved coast and timer
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-wing --air-wing  # add a shore group and P-8A, then check the saved aircraft across reload
@@ -232,6 +247,12 @@ After reimporting a ship or aircraft, run `godot --headless --script tools/art/b
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
 
+### Changing orders during an exercise
+
+`training_beacon` shows a search with two possible outcomes. Use a distinct objective ID for each possible fix. The ship arrives only after the objective chosen at the previous check-in is complete. The first legs use `phase_only` so finishing one cannot end the watch. Gate a landing task with `after` if earlier landings should give no credit. The radio and F1 can locate a newly assigned area or a friendly rescue ship visible when the change is issued. A quoted report or a revised station takes priority.
+
+A named wing entry with `callsign` or `squadron` can provide an objective name such as `King 71`. The number starts at `first_modex`, defaulting to 1. A wing with automatic names has no stable name to use here.
+
 ### Takeoff and recovery motion
 
 Flight operations step once per `AviationManager.CYCLE_DT`. A roll or recovery timer needs the time since that cycle, including the completed navigation ticks and the fraction of a tick still on the clock. The observer uses the visible landing site and the same approach functions as the simulation. A drawn aircraft cannot change its orders, advance fuel burn or report touchdown. `tests/test_approach_motion.gd` measures launch and landing progress between ticks and checks a stopped catapult.
@@ -249,6 +270,20 @@ The observer keeps its process callback active. `world_pause.gd` can stop the 3D
 A base with a loaded transport can be given `"airlift_to": "East Field"` to let the computer commander dispatch to a friendly host by callsign. A human commander uses the Airlift tab in F3. The named destination is preselected. The order reserves space using the existing recovery queue. Dispatch is a one-way transfer and cargo is issued only when an aircraft enters the scenario.
 
 The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a positive whole `count` of crates and either a `faction` or the receiving hosts in `callsigns`. A task with `after` counts deliveries from unlock. The task uses the cumulative `cargo_received` at each base independently of the remaining `service_crates`. Both counters, the remaining cargo and the original destination ID survive a save.
+
+## Save history
+
+A load first checks the file, then validates the command screen in `scripts/ui/saved_presentation.gd` and the model in `SimSnapshot.Checked`. A malformed group, track number, clock or log fails before the current engagement changes or any recovery slot rotates. Missing presentation fields still use their legacy defaults. Optional overlays such as chart aids keep the entries they can draw and ignore unusable ones.
+
+Use `SaveGame.next_autosave_slot()` for automatic writes. It returns the next number after all existing numbered slots, including files that cannot be read. Pruning checks the header and checksum before counting a file against the history. Non-canonical numbers and headers tagged as manual or quick are excluded. Older automatic files can lack a kind. Manual saves start with the current millisecond and skip occupied slots, including interrupted writes. File listing and rotation both accept an interrupted replacement with only a `.previous` file.
+
+The file format lives in `scripts/core/engagement_file.gd`. Both loading and listing verify the checksum before decoding any Variant. `SaveGame.Listing` reads compressed data in 128 KiB blocks. The dialog checks one block when opening and aims for 4 ms per subsequent frame. A single block or OS delay can take longer. Closing the dialog releases the reader. Loading reopens and checks the selected file.
+
+The headless history benchmark creates 65 manual saves and five automatic saves in a private directory. Each includes a reproducible 512 KiB byte array. It reports nine runs after two warmups. The timer measures time spent inside the listed calls. Total time to display every row also depends on the frame rate. Compare runs on the same machine under similar load.
+
+## Preferences
+
+Use `UserSettings` for single settings. A group of changes belongs in one read and one write through `read_config()` and `write_config()`. An unreadable file is left alone. The staged writer keeps a previous complete copy readable if a replacement is interrupted. `GameOptions` keeps voice and ambient in the audio section and applies both at runtime before publishing a gameplay choice. Loading a saved engagement leaves the player's preferences intact.
 
 ## The dev harness
 
@@ -278,7 +313,7 @@ python3 tools/web/test_split_pack.py         # binary round trips and negative c
 GODOT=/path/to/godot tools/web/build_web.sh
 ```
 
-The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into four regular PCKs. Commit `index.pck`, `models.pck`, `models-2.pck`, `portraits.pck` and `index.html` together. The main pack contains code, data, audio, maps, import paths and UID remaps. The models and recognition artwork load through the first autoload before the desk opens. Only the web loader passes `--web-art`.
+The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into four regular PCKs. Commit `index.pck`, `models.pck`, `models-2.pck`, `portraits.pck` and `index.html` together. The main pack contains code, data, audio, maps, import paths and UID remaps. The models and recognition artwork load through the first autoload before the desk opens. The web loader passes `--web-art` to mount the artwork. This flag alone on the web is a player session. Additional arguments, headless launches and scripts keep the run separate from player preferences and automatic saves.
 
 A browser may decline to cache a single large file. The two model packs divide the imported scenes by a hash of the model name. A ship and its shading and deck textures travel together. Each pack URL carries a version from the file content. Changes to one model leave the other pack available for reuse.
 
