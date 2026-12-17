@@ -111,6 +111,28 @@ func test_unreported_loss_has_no_live_position_effect_voice_or_slowdown() -> voi
 	_done()
 
 
+func test_a_local_picture_joins_the_plot_only_while_its_owner_can_report() -> void:
+	_setup()
+	var tm := _main.map.track_manager
+	var target := Unit.new()
+	target.spec = DataDB.platform("usn_ddg_burke_iii")
+	target.faction = "RED"
+	target.position = Vector2(110, 75)
+	_main.map.unit_manager.add_unit(target)
+	assert_true(not tm.has_local_pictures())
+	var observation := SensorContact.make(target, target.position, 0.3, 1.0, 1.0, 30.0, "sonar", _boat)
+	tm.observe_contact("BLUE", observation, 10.0, 1.0)
+	assert_true(tm.has_local_pictures())
+	assert_true(_main.map._visible_tracks().is_empty(), "the silent boat's private fix stays aboard")
+	_main.map.unit_manager.configure_submarine_comms("BLUE", false)
+	assert_eq(_main.map._visible_tracks().size(), 1)
+	assert_true(tm.get_tracks("BLUE").is_empty(), "the shared plot remains unchanged")
+	tm.clear()
+	assert_true(not tm.has_local_pictures())
+	assert_true(_main.map._visible_tracks().is_empty())
+	_done()
+
+
 func test_private_detection_waits_then_announces_once_when_checkin_reports_it() -> void:
 	_setup()
 	var threat := _torpedo()

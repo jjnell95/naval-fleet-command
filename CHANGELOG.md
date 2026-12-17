@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Smoother plotting with large fleets, December 2026
+
+- Pan and inspect a group of hundreds of ships with less work between ticks. The regional map refreshes friendly positions and radar coverage on movement and orders. Changes to contact reports, filters and selection still appear immediately.
+- The observer can follow a ship or flight without rebuilding the entire force list each frame. A restart also starts a new chart trail straight away.
+- A headless command session no longer allocates a pause dialog it never displays.
+
 ## Measuring a path on the chart, December 2026
 
 - Press **Shift+B**, drag or click twice, then **Shift-click** to measure around a headland or along a proposed route. The chart shows the last leg's length and true bearing alongside the total distance.

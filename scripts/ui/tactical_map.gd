@@ -283,6 +283,8 @@ var _font: Font
 var _trails: Dictionary = {}  # Unit -> PackedVector2Array (presentation memory only)
 var _own_numbers: Dictionary = {}  # Unit -> own track number, stable for the mission
 var _wrecks: Dictionary = {}  # own Unit lost -> {pos, domain, rotary, t} (presentation memory only)
+var _wreck_sample_time := -INF
+var _wreck_sample_at := -INF
 var _own_alive: Dictionary = {}  # own Unit -> true while it was alive at the last check
 var _range_unit: Unit
 var _range_track: Track
@@ -713,7 +715,10 @@ func _process(delta: float) -> void:
 			_center_world_in_chart(SubmarineComms.reported_position(selected[0] as Unit))
 	_record_trails()
 	_record_weapon_trails()
-	_record_wrecks()
+	# A ship can go down on a tick. Between ticks keep the same idle
+	# refresh as the chart instead of polling every airframe each frame.
+	if SimClock.sim_time != _wreck_sample_time or _anim - _wreck_sample_at >= IDLE_REFRESH_S:
+		_record_wrecks()
 	if (_range_unit != null and not _range_unit.alive) or (_range_track != null and _range_track.status == Track.Status.LOST):
 		_clear_range_circle()
 	_expire_effects()
@@ -762,6 +767,8 @@ func _record_wrecks() -> void:
 	if unit_manager == null:
 		return
 	var now := SimClock.sim_time
+	_wreck_sample_time = now
+	_wreck_sample_at = _anim
 	for u: Unit in unit_manager.units:
 		if u.faction != player_faction:
 			continue
@@ -821,6 +828,7 @@ func _record_trails() -> void:
 	var now := SimClock.sim_time
 	if now < _trail_last_s:
 		_trails.clear()  # scenario restarted
+		_trail_last_s = -1.0e9
 	if now - _trail_last_s < TRAIL_INTERVAL_S:
 		return
 	_trail_last_s = now
@@ -889,6 +897,7 @@ func reset_presentation() -> void:
 	_own_numbers.clear()
 	_wrecks.clear()
 	_own_alive.clear()
+	_wreck_sample_time = -INF
 	_clear_range_circle()
 	annotations.clear()
 	_weapon_trails.clear()

@@ -36,7 +36,7 @@ var voice: CrewVoice
 var _control_groups: Dictionary = {}
 var regional: RegionalMap
 var _view_editor: ChartViewEditor
-var _pause_timer := PauseTimer.new()
+@onready var _pause_timer := PauseTimer.new()
 
 var _library: PlatformLibrary
 var _report: AfterAction
