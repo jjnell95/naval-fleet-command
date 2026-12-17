@@ -111,6 +111,27 @@ func has_local_pictures() -> bool:
 	return not _local_keys.is_empty()
 
 
+## The order of the roster breaks ties between reports. Ordinary rosters
+## are append-only and assign id = position + 1. A reordered, partial or
+## hand-built roster still works by inspecting every unit in its own order.
+## The result can be the roster itself. Callers must leave it untouched.
+func local_candidates(roster: Array[Unit]) -> Array[Unit]:
+	# With at least half as many local entries as units, avoid a large sort.
+	if _local_keys.size() * 2 >= roster.size():
+		return roster
+	var positions := PackedInt32Array()
+	for u: Unit in _local_keys:
+		var at := u.id - 1
+		if at < 0 or at >= roster.size() or roster[at] != u:
+			return roster
+		positions.append(at)
+	positions.sort()
+	var ordered: Array[Unit] = []
+	for at in positions:
+		ordered.append(roster[at])
+	return ordered
+
+
 ## Whether a unit keeps a picture of its own beside the shared plot: one that can be off the link
 ## while it is in the fight (a boat that dives, a ship or aircraft fitted with no datalink) needs
 ## what its own sensors hold when it gets there. Any other unit is on the link whenever it can
@@ -140,8 +161,12 @@ func find_track(faction: String, target: Unit) -> Track:
 	var index: Dictionary = _by_target.get(faction, {})
 	if index.has(target):
 		return index[target]
-	# Legacy fixture/debug pictures may be supplied directly; normal observations maintain index.
-	for t: Track in get_tracks(faction):
+	# A complete index also answers misses. A hand-built or legacy plot
+	# can still supply tracks without indexing them first.
+	var picture := get_tracks(faction)
+	if index.size() == picture.size():
+		return null
+	for t: Track in picture:
 		if t.truth == target:
 			index[target] = t
 			_by_target[faction] = index

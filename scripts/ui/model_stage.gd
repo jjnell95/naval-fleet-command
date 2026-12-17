@@ -3,6 +3,14 @@ extends Control
 ## A self-contained inspection stage. Only the visible library runs a 3D viewport.
 ## Public catalogue models never reveal scenario contact identity.
 signal spin_changed(enabled: bool)
+signal framed()
+
+# In comparison mode the two panels share one gesture and rotation clock.
+var gesture_target: ModelStage
+# Keep the last chosen layout through drags. Rotating past a particular
+# angle must never move a plate out from under the player's pointer.
+var framing_preset := "three_quarter"
+var _fit_span := 0.0
 var _viewport: SubViewport
 var _container: SubViewportContainer
 var _pivot: Node3D
@@ -149,6 +157,7 @@ func _load_model() -> void:
 	queue_redraw()
 
 func reset_view() -> void:
+	framing_preset = "three_quarter"
 	_yaw = 0.5
 	_pitch = 0.38
 	_zoom = 13.5
@@ -156,6 +165,7 @@ func reset_view() -> void:
 	_camera_pose()
 
 func set_view(preset: String) -> void:
+	framing_preset = preset
 	set_spin(false)
 	match preset:
 		"profile":
@@ -201,7 +211,9 @@ func _camera_pose() -> void:
 	# both fit the stage, including after orbiting or changing to a plan/profile view.
 	var aspect := maxf(size.x / maxf(size.y, 1.0), .1)
 	if _model_bounds.size == Vector3.ZERO:
-		_camera.size = _zoom / maxf(aspect, 1.0)
+		_fit_span = _zoom / maxf(aspect, 1.0)
+		_camera.size = _fit_span
+		framed.emit()
 		return
 	var minimum := Vector2(INF, INF)
 	var maximum := Vector2(-INF, -INF)
@@ -211,9 +223,48 @@ func _camera_pose() -> void:
 		minimum = minimum.min(Vector2(point.x, point.y))
 		maximum = maximum.max(Vector2(point.x, point.y))
 	var extent := maximum - minimum
-	_camera.size = maxf(extent.y, extent.x / aspect) * 1.18 * (_zoom / 13.5)
+	_fit_span = maxf(extent.y, extent.x / aspect) * 1.18 * (_zoom / 13.5)
+	_camera.size = _fit_span
+	framed.emit()
+
+
+func follow_view(stage: ModelStage) -> void:
+	framing_preset = stage.framing_preset
+	_yaw = stage._yaw
+	_pitch = stage._pitch
+	_zoom = stage._zoom
+	_camera_pose()
+
+
+## Models are built nose along X. Use the class length to undo each
+## mesh's normalisation. The orthographic camera size is its vertical span.
+func fitted_scale(length_m: float) -> float:
+	if _model_bounds.size.x <= 0.0 or size.y <= 0.0:
+		return 0.0
+	return _fit_span * length_m / (_model_bounds.size.x * size.y)
+
+
+func reset_framing() -> void:
+	_camera_pose()
+	_sync_visibility()
+
+
+func use_scale(metres_per_pixel: float, length_m: float) -> float:
+	var own_scale := fitted_scale(length_m)
+	var scale_m := metres_per_pixel if own_scale > 0 and metres_per_pixel > 0 else own_scale
+	_camera.size = _fit_span * (scale_m / own_scale if own_scale > 0 else 1.0)
+	# A linked pair only needs to render when a camera, model or scale changes.
+	if _model != null and is_visible_in_tree():
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	return scale_m
+
 
 func _gui_input(event: InputEvent) -> void:
+	var driver: ModelStage = gesture_target if gesture_target != null else self
+	driver._gesture(event)
+
+
+func _gesture(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_dragging = event.pressed
@@ -232,11 +283,21 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 
 func _process(delta: float) -> void:
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or _model == null:
 		return
+	# During a search with no results only the pinned panel is visible.
+	# Let it keep the single rotation clock moving.
+	if gesture_target != null:
+		if not gesture_target.is_visible_in_tree():
+			gesture_target._advance_view(delta)
+		return
+	_advance_view(delta)
+
+
+func _advance_view(delta: float) -> void:
 	if _dragging and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_dragging = false
-	if _spin and not _dragging and _model != null:
+	if _spin and not _dragging:
 		_yaw += delta * 0.18
 		_camera_pose()
 

@@ -18,6 +18,7 @@ const PLATES := {
 	"fra_cvn_charles_de_gaulle": [10.0, 308, 11.5, 0.72],
 	"uscg_wagb_healy": [0.0, 40, 9.5, 0.75],
 	"us_hov_alvin": [0.0, 45, 12.5, 0.90],
+	"usn_lha_america": [10.90, 48, 9.5, 0.73],
 }
 
 
@@ -28,7 +29,12 @@ func _stills() -> void:
 	view._hud.hide()
 	view.get_node("CameraControls").hide()
 	view._subject_label.hide()
+	var weather := Detection.environment.duplicate()
+	var chart_anchor: Dictionary = simulation.scenario.get("map", {})
 	for id: String in PLATES:
+		# The last portrait may have been on a polar chart.
+		Detection.set_environment(weather)
+		simulation.scenario["map"] = chart_anchor
 		simulation.unit_manager.clear()
 		var hull := _platform(id, "", Vector2.ZERO)
 		hull.speed_kn = 23.0
@@ -50,8 +56,12 @@ func _stills() -> void:
 			simulation.scenario["map"] = {"anchor_lat": 78.18, "anchor_lon": 12.6}
 			Detection.set_environment({"sea_state": 1, "wind_from_deg": 265, "wind_kn": 7.0,
 					"visibility_nm": 18.0, "cloud_cover": 0.32, "drift_ice": 0.20})
-		for type in hull.spec.default_air_wing:
-			for i in int(hull.spec.default_air_wing[type]):
+		var wing := hull.spec.default_air_wing
+		if id == "usn_lha_america":
+			simulation.scenario["map"] = {"anchor_lat": 14.3, "anchor_lon": 145.3}
+			wing = {"usn_mh53e": 1}
+		for type in wing:
+			for i in int(wing[type]):
 				var a := _platform(type, "%s-%d" % [type, i], Vector2.ZERO)
 				a.home = hull
 				a.flight_state = Unit.FlightState.STOWED

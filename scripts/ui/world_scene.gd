@@ -88,6 +88,9 @@ var _weather_key: Array = []
 var sim_now := 0.0
 ## Simulation seconds since the last tick, for drawing moving things where they are between ticks.
 var lead_s := 0.0
+## Whole clock ticks since the last aviation cycle. Use only for shapes
+## driven by that cycle. Ordinary navigation already steps each tick.
+var flight_cycle_s := 0.0
 var paused := false
 ## The simulation's time compression, for the pace of smoke and fire.
 var time_rate := 1.0
@@ -144,6 +147,7 @@ var _bow_material: ShaderMaterial
 var _waterplanes := {}  # one small section texture per ship design, shared across hulls
 var _rotor_mesh: PlaneMesh
 var _rotor_material: ShaderMaterial
+var _rotor_profiles: Dictionary[int, ShaderMaterial] = {}
 var _three_blade_material: ShaderMaterial
 var _lamp_mesh: QuadMesh
 var _lamp_materials: Dictionary = {}
@@ -255,6 +259,8 @@ func build() -> void:
 	_rotor_material = ShaderMaterial.new()
 	_rotor_material.shader = load("res://scripts/ui/world_rotor.gdshader")
 	_rotor_material.render_priority = 2
+	_rotor_material.set_shader_parameter("blades", 4.0)
+	_rotor_profiles[4] = _rotor_material
 	_three_blade_material = _rotor_material.duplicate()
 	_three_blade_material.set_shader_parameter("blades", 3.0)
 	_lamp_mesh = QuadMesh.new()
@@ -529,7 +535,8 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 		var step := delta * clampf(time_rate, 0.0, 1.0)
 		prop_phase = fmod(prop_phase + step * PROPELLER_RAD_S, TAU)
 		_dome_phase = fmod(_dome_phase + step * DOME_RAD_S, TAU)
-	_rotor_material.set_shader_parameter("phase", prop_phase)
+	for count: int in _rotor_profiles:
+		_rotor_profiles[count].set_shader_parameter("phase", prop_phase)
 	_sky_material.set_shader_parameter("weather_time", weather_time)
 	_focus_key = focus_key
 	if not allow_dive or dive.key != focus_key:
@@ -564,7 +571,7 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 		if not wanted.has(key):
 			_flagged.erase(key)
 	var apron_light := 1.0 - smoothstep(0.18, LAMPS_BELOW_DAYLIGHT, daylight)
-	_flight_deck.update(_records, focus_key, prop_phase, lead_s, _lamps_lit, landings, apron_light)
+	_flight_deck.update(_records, focus_key, prop_phase, flight_cycle_s + lead_s, _lamps_lit, landings, apron_light)
 	effects.tick(delta)
 	_warm = true
 	_settling = false
@@ -687,9 +694,16 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	var scale := WorldPresentation.model_scale(length, bounds.size.x if domain == "air" else WorldPresentation.MODEL_UNITS)
 	var height_units := bounds.size.y
 	rec["height_m"] = height_units * scale
+	var unit: Unit = e.get("unit")
 	var pos := _render_position(e)
+	var height: float = e.height_m
+	var recovering: bool = domain == "air" and e.kind == "own" and unit != null and unit.flight_state == Unit.FlightState.RECOVERING
+	if recovering:
+		var sample := AircraftPose.approach(unit, _records, flight_cycle_s + lead_s)
+		pos = Vector2(sample.x, sample.y)
+		height = sample.z
 	rec["nm"] = pos
-	var base := WorldPresentation.to_world(pos, origin_nm, float(e["height_m"]))
+	var base := WorldPresentation.to_world(pos, origin_nm, height)
 	var heading: float = e["heading_deg"] if e["has_heading"] else 0.0
 	var yaw := WorldPresentation.heading_to_yaw(heading)
 	var pitch := 0.0
@@ -697,7 +711,6 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	var lift := 0.0
 	var landing_clearance := -INF
 	var field_lift := 0.0
-	var unit: Unit = e.get("unit")
 	root.visible = true
 	root.scale = Vector3.ONE * scale
 	match domain:
@@ -720,16 +733,19 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 			var pose: AircraftPose = rec.get("pose")
 			if flying:
 				if e["kind"] == "own":
-					var profile := Field.climb_profile(unit, _records, base.y)
+					var profile := Field.climb_profile(unit, _records, base.y, flight_cycle_s)
 					base.y = profile.x
 					field_lift = profile.y
 				if pose == null:
 					pose = AircraftPose.new()
 					rec["pose"] = pose
-				pose.sample(unit, heading, base.y, sim_now, lead_s, paused, e["kind"] == "own")
+				if recovering:
+					pose.sample(unit, heading, base.y, sim_now + lead_s, 0.0, paused, true)
+				else:
+					pose.sample(unit, heading, base.y, sim_now, lead_s, paused, e["kind"] == "own")
+					base.y = maxf(0.0, base.y + pose.climb * lead_s)
 				roll = pose.bank
 				pitch = pose.pitch
-				base.y = maxf(0.0, base.y + pose.climb * lead_s)
 			else:
 				rec.erase("pose")
 			AircraftPose.animate(root, prop_phase, pose.gear if flying else 0.0, flying,
@@ -760,7 +776,7 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	root.rotation = Vector3(roll, yaw, pitch)
 	rec.erase("pickup")
 	if is_finite(landing_clearance):
-		AircraftPose.settle(unit, _records, root, landing_clearance, landings, lead_s)
+		AircraftPose.settle(unit, _records, root, landing_clearance, landings, flight_cycle_s + lead_s, pos)
 		if unit.rescue_ship != null:
 			var service := Rescue.align(unit, root, _records, landings)
 			if not service.is_empty():
@@ -791,6 +807,27 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	_apply_emitters(rec, e, root.position, heading)
 	if e["kind"] == "own" and domain == "air":
 		_air_events(rec, e, fresh)
+
+
+## The single-rotor disc is fixed to the body, so its streaks follow the
+## same phase as the blades. Twin sweeps ride on their own rotating hubs.
+func _rotor_blur(model_id: String) -> ShaderMaterial:
+	var count := 4
+	match model_id:
+		"deu_uas_skeldar":
+			count = 2
+		"rn_helo_merlin_hm2", "rn_aew_crowsnest", "cw90_hh3f", "cw90_sh3h", "pla_helo_z20f":
+			count = 5
+		"pla_aew_z18j", "pla_helo_z18f":
+			count = 6
+		"usn_mh53e", "usmc_ch53k":
+			count = 7
+	if not _rotor_profiles.has(count):
+		var material := _rotor_material.duplicate() as ShaderMaterial
+		material.set_shader_parameter("blades", float(count))
+		material.set_shader_parameter("phase", prop_phase)
+		_rotor_profiles[count] = material
+	return _rotor_profiles[count]
 
 
 ## A model just taken from the pool for this record: whether its finishes meet the sea, and the
@@ -832,7 +869,7 @@ func _fit_out(rec: Dictionary, e: Dictionary) -> void:
 			var disc := MeshInstance3D.new()
 			disc.name = "Rotor"
 			disc.mesh = _rotor_mesh
-			disc.material_override = _rotor_material
+			disc.material_override = _rotor_blur(rec.model_id)
 			disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var plane := WorldModels.rotor_plane(rec["model_id"], rec["meshes"], bounds)
 			disc.position = Vector3(plane.x, plane.y + 0.02, plane.z)
@@ -1738,6 +1775,69 @@ func focus_frame(key: String, fit_model := false) -> Dictionary:
 			if deck.get("root") != null and shown.get("unit") == host and shown.get("kind") == "own" and shown.get("domain") == "surface":
 				frame["own_deck"] = {"position": (deck["root"] as Node3D).position, "length": float(deck["entry"]["length_m"]), "height": float(deck["height_m"])}
 	return frame
+
+
+## Follow Flight uses one specific visible airframe, even when another
+## aircraft is next to launch. Until we draw it, keep the ordinary host view.
+func follow_frame(key: String, flight: Unit, subject: Dictionary) -> Dictionary:
+	if flight == null or not flight.alive or flight.departed or subject.is_empty():
+		return subject
+	var rec: Dictionary = _records.get(key, {})
+	var entry: Dictionary = rec.get("entry", {})
+	if entry.get("kind") != "own":
+		return subject
+	if flight.in_flight() and entry.get("unit") == flight and subject.has("airframe"):
+		if subject.has("own_deck"):
+			var base := AircraftPose.nearby_base(flight)
+			# Keep the orbit steady as a hover turns in place over a pad.
+			if not flight.spec.can_hover:
+				var nose: Vector3 = subject.attitude.x
+				subject["heading"] = rad_to_deg(atan2(nose.x, -nose.z))
+			_flight_sightline(subject, _records["u:%d" % base.id])
+		subject["follow_flight"] = true
+		return subject
+	if flight.flight_state != Unit.FlightState.LAUNCHING or not _flight_deck.visible or not _flight_deck.parked.has(flight):
+		return subject
+	var base := _flight_deck.ship
+	if base == null or flight.home != base or entry.get("unit") != base or base.faction != flight.faction or not base.alive or base.departed:
+		return subject
+	var node: Node3D = _flight_deck.parked[flight].node
+	if not node.visible or not LightPoints.AIRFRAMES.has(flight.spec.id):
+		return subject
+	var pose := _flight_deck.transform * node.transform
+	var frame := {
+		"position": pose.origin, "attitude": pose.basis, "domain": "air",
+		"length": flight.spec.length_m, "heading": rad_to_deg(atan2(pose.basis.x.x, -pose.basis.x.z)),
+		"live": true, "follow_flight": true, "airframe": LightPoints.AIRFRAMES[flight.spec.id],
+		"detail": "%s  ·  Launching" % flight.callsign,
+	}
+	if entry.get("domain") == "surface":
+		frame["own_deck"] = {"position": (rec.root as Node3D).position, "length": float(entry.length_m), "height": float(rec.height_m)}
+		_flight_sightline(frame, rec)
+	return frame
+
+
+## Raise a Follow Flight eye only on the obstructed side of a visible
+## friendly ship. The required slope falls as the flight climbs or moves
+## away. A continuous slope avoids camera jumps as a mast passes the lens.
+static func _flight_sightline(frame: Dictionary, deck: Dictionary) -> void:
+	var hull: Node3D = deck.root
+	var length := float(deck.entry.length_m)
+	var toward: Vector3 = hull.position - frame.position
+	var span := Vector3(toward.x, 0, toward.z)
+	var near := 1.0 - smoothstep(length * 0.48, length * 0.95, span.length())
+	var top: Vector3 = hull.transform * Vector3(0.0, deck.bounds.end.y, 0.0)
+	var rise := maxf(0.0, top.y - float(frame.position.y))
+	if near == 0.0 or rise == 0.0:
+		return
+	if LightPoints.FLIGHT_DECKS.has(deck.model_id):
+		# A flat-top's island is to starboard of its operating lane.
+		var side := hull.basis.z.normalized()
+		var gap := maxf(8.0, length * 0.045 + toward.dot(side))
+		frame["deck_slope"] = side * (near * rise / gap)
+	elif LightPoints.HELIPADS.has(deck.model_id):
+		# For the end pad on an escort it is the inboard arc instead.
+		frame["deck_slope"] = span.normalized() * (near * rise / maxf(8.0, span.length() * 0.5))
 
 
 ## Pick from the drawn models, including unlabelled hulls that can obscure a held contact.

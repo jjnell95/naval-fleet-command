@@ -13527,6 +13527,12 @@
           "count": 2,
           "callsign": "Seahawk",
           "first_modex": 61
+        },
+        {
+          "platform": "usmc_fighter_av8b",
+          "count": 2,
+          "callsign": "Harrier",
+          "first_modex": 101
         }
       ]
     },
@@ -13588,7 +13594,7 @@
     "Choose Bodo training airfield and launch one F-16C the same way. Close Air Operations and resume time if paused.",
     "Once both are airborne, reopen F3. In Airborne & Recovery, select each aircraft, choose its original base under Land At and press Return & Land. Close the window and let time run until both land."
   ],
-  "setting_note": "A fictional training exercise off Bodø, Norway. The chart places the exercise airfield inland.",
+  "setting_note": "A fictional training exercise off Bodø, Norway. The chart places the exercise airfield inland. The two legacy Harriers are guest aircraft in this exercise.",
   "objectives": {
     "text": "Complete a carrier landing and an airfield landing. Use AIR F3 to select aircraft and destinations.",
     "victory": [
@@ -13621,7 +13627,7 @@
       }
     ]
   },
-  "forces": "Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. You can launch aircraft from both flight decks and the airfield.",
+  "forces": "Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. For a vertical landing, launch a Harrier from USS America and return it to the ship.",
   "force_note": "Fictional 2027 deployment; established platform fits. Reduced air detachments; no claim of actual readiness or deployment.",
   "operation_revision": 30,
   "collection": "exercises"

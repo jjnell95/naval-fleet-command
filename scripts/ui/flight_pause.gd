@@ -4,27 +4,41 @@ extends RefCounted
 ## transition can stop time. The chart and F3 estimates are advisory.
 
 signal changed(message: String)
+signal triggered
 
 const DEPARTURE := "launch"
+const RETURNING := "return"
+const EXIT := "exit"
 const LANDING := "landing"
 const READY := "ready"
 
 var aircraft: Unit
 var event := ""
+var _reported_id := -1
 
 
 static func action_for(a: Unit, side: String) -> String:
-	if a == null or not a.alive or a.faction != side or not a.is_aircraft():
+	if a == null or not a.alive or a.departed or a.faction != side or not a.is_aircraft():
 		return ""
 	match a.flight_state:
 		Unit.FlightState.LAUNCHING:
 			return DEPARTURE
-		Unit.FlightState.AIRBORNE, Unit.FlightState.RECOVERING:
-			if a.returning or a.flight_state == Unit.FlightState.RECOVERING:
-				return LANDING
+		Unit.FlightState.AIRBORNE:
+			if not a.returning:
+				return RETURNING
+			return EXIT if a.recovery_base == null else LANDING
+		Unit.FlightState.RECOVERING:
+			return LANDING
 		Unit.FlightState.TURNAROUND, Unit.FlightState.RESERVE:
 			return READY
 	return ""
+
+
+static func button_text(action: String) -> String:
+	match action:
+		READY: return "Pause when ready"
+		RETURNING: return "Pause on RTB call"
+		_: return "Pause at " + action
 
 
 func armed() -> bool:
@@ -38,6 +52,15 @@ func caption() -> String:
 func reset() -> void:
 	aircraft = null
 	event = ""
+	_reported_id = -1
+
+
+## On reopening the schedule after a pause, show the flight that
+## made the call. Looking at other flights must not move the watch.
+func take_reported_id() -> int:
+	var result := _reported_id
+	_reported_id = -1
+	return result
 
 
 func cancel() -> void:
@@ -54,6 +77,7 @@ func arm(a: Unit, side: String) -> bool:
 		return false
 	aircraft = a
 	event = action
+	_reported_id = -1
 	changed.emit("Flight pause set · " + caption())
 	return true
 
@@ -64,11 +88,20 @@ func validate(side: String) -> void:
 
 
 func reported(a: Unit, action: String, side: String) -> void:
-	if not armed() or aircraft != a or event != action or a.faction != side or not a.alive:
+	if not armed() or aircraft != a or event != action or a.faction != side:
+		return
+	# A normal off-chart exit retires the aircraft before the report.
+	if action == EXIT:
+		if not a.departed:
+			return
+	elif not a.alive or a.departed:
 		return
 	var was := caption()
 	reset()
+	if action in [DEPARTURE, RETURNING, LANDING]:
+		_reported_id = a.id
 	SimClock.set_paused(true)
+	triggered.emit()
 	changed.emit("Flight pause · " + was)
 
 

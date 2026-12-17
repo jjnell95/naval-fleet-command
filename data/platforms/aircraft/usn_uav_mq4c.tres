@@ -37,6 +37,7 @@ decoy_count = 6
 decoy_effectiveness = 0.30
 weapon_loadout = {}
 
+recognition_note = "Very long narrow wings stretch out from a bulbous nose. A single jet sits high on the back ahead of a V-tail."
 role = "Unarmed maritime ISR • persistent wide-area surveillance"
 
 service_note = "Land based. Electronic support is a generic suite abstraction; no weapons or acoustic buoy role."

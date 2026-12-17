@@ -29,6 +29,7 @@ launch_requirement = "helicopter"
 weapon_loadout = {}
 decoy_count = 0
 fire_control_channels = 1
+recognition_note = "The swept wings turn up into little fins at the tips. The short body ends in a pusher propeller with no separate tail."
 role = "Embarked passive ISR • contact classification"
 service_note = "A very small, very quiet, entirely passive drone. It sees almost nothing at range and identifies almost anything it gets close to, which makes it a classification tool rather than a search one."
 source_status = "PUBLIC: platform identity, broad role and configuration family; see docs/REALISM.md. GAMEPLAY_ESTIMATE: speeds, endurance, sensor envelopes, loadouts, signatures and every combat parameter. Fictional scenario fit; not an operational capability claim."

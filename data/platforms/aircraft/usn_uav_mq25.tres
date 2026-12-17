@@ -30,6 +30,7 @@ tanker_offload_s = 32000.0
 weapon_loadout = {}
 decoy_count = 0
 fire_control_channels = 1
+recognition_note = "A shallow inlet sits on the back of the broad body. From the front, look under the port wing for the single hose pod."
 role = "Carrier tanker drone • organic air wing reach"
 service_note = "Unmanned carrier tanker. Its job is give, not weapons: it is what turns a strike radius into an operating radius, and it is unarmed."
 source_status = "PUBLIC: platform identity, broad role and configuration family; see docs/REALISM.md. GAMEPLAY_ESTIMATE: speeds, endurance, sensor envelopes, loadouts, signatures and every combat parameter. Fictional scenario fit; not an operational capability claim."

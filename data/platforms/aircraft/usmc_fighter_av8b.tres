@@ -11,6 +11,7 @@ nation = "USA / Spain / Italy"
 category = "STOVL fighter"
 domain = "air"
 length_m = 14.12
+recognition_note = "Look for a pair of deep side intakes, four turning nozzles below a high wing and one small outrigger wheel under each wing. The main wheels sit on the centreline."
 max_speed_kn = 580.0
 cruise_speed_kn = 420.0
 turn_rate_deg_s = 7.0

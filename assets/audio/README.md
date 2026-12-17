@@ -1,7 +1,7 @@
 # Command audio
 
-The game ships 76 short crew performances in two stable voices, 23 effect takes and five ambient
-loops (104 Ogg Vorbis clips, about 1.6 MB). Playback is local on desktop and web: no operating-system
+The game ships 124 short crew performances in two stable voices, 23 effect takes and five ambient
+loops (152 Ogg Vorbis clips, about 2.2 MB). Playback is local on desktop and web: no operating-system
 speech voice, audio service, model download or Python installation is needed by a player.
 
 The crew uses complete, concise phrases at the original render speed. A 180–4,200 Hz communications
@@ -43,10 +43,14 @@ Install authoring dependencies in a virtual environment and put those two model 
 python3 -m venv work/audio-authoring/venv
 work/audio-authoring/venv/bin/pip install -r tools/audio/requirements.txt
 work/audio-authoring/venv/bin/python tools/audio/build_audio.py
-# Effects alone need no model or inference runtime:
+# Rebuild selected crew events only, leaving other clips untouched
+work/audio-authoring/venv/bin/python tools/audio/build_audio.py --events launch_ack airborne
+# Effects alone need no model or inference runtime
 work/audio-authoring/venv/bin/python tools/audio/build_audio.py --effects-only
 godot --headless --path . --import --quit
 ```
+
+The two profiles each have two takes for every event. A launch order and a confirmed departure have separate calls. The arrival report depends on the receiving field or ship. Only the player’s own flight events reach the spoken channel.
 
 The phrase table is `data/voice/phrases.json`. Rebuild the crew bank whenever its audible wording
 changes. `bank.json` records each output's duration, decoded peak and hash. The model stays in the

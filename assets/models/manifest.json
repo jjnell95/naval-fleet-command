@@ -222,7 +222,7 @@
   {
     "id": "cw90_ka27",
     "kind": "platform",
-    "triangles": 1908
+    "triangles": 12304
   },
   {
     "id": "cw90_kc10a",
@@ -357,7 +357,7 @@
   {
     "id": "cw90_sh3h",
     "kind": "platform",
-    "triangles": 5932
+    "triangles": 16716
   },
   {
     "id": "cw90_sh60b",
@@ -437,7 +437,7 @@
   {
     "id": "deu_uas_skeldar",
     "kind": "platform",
-    "triangles": 3968
+    "triangles": 2836
   },
   {
     "id": "dnk_ffg_iver_huitfeldt",
@@ -492,7 +492,7 @@
   {
     "id": "fra_mpa_atlantic2",
     "kind": "platform",
-    "triangles": 5144
+    "triangles": 11282
   },
   {
     "id": "fra_ssn_suffren",
@@ -607,7 +607,7 @@
   {
     "id": "irn_uav_mohajer6",
     "kind": "platform",
-    "triangles": 1122
+    "triangles": 3584
   },
   {
     "id": "ita_ddg_horizon",
@@ -672,12 +672,12 @@
   {
     "id": "jmsdf_helo_sh60k",
     "kind": "platform",
-    "triangles": 996
+    "triangles": 13928
   },
   {
     "id": "jmsdf_mpa_p1",
     "kind": "platform",
-    "triangles": 1906
+    "triangles": 16234
   },
   {
     "id": "jmsdf_ssk_taigei",
@@ -872,12 +872,12 @@
   {
     "id": "pla_aew_kj500",
     "kind": "platform",
-    "triangles": 2554
+    "triangles": 14938
   },
   {
     "id": "pla_aew_z18j",
     "kind": "platform",
-    "triangles": 1570
+    "triangles": 18494
   },
   {
     "id": "pla_aor_type903a",
@@ -947,17 +947,17 @@
   {
     "id": "pla_helo_z18f",
     "kind": "platform",
-    "triangles": 1626
+    "triangles": 17790
   },
   {
     "id": "pla_helo_z20f",
     "kind": "platform",
-    "triangles": 1008
+    "triangles": 14866
   },
   {
     "id": "pla_helo_z9c",
     "kind": "platform",
-    "triangles": 1366
+    "triangles": 13904
   },
   {
     "id": "pla_hhq10",
@@ -1002,7 +1002,7 @@
   {
     "id": "pla_mpa_y8q",
     "kind": "platform",
-    "triangles": 2546
+    "triangles": 14330
   },
   {
     "id": "pla_pgg_type022",
@@ -1132,7 +1132,7 @@
   {
     "id": "rfn_aew_ka31",
     "kind": "platform",
-    "triangles": 3092
+    "triangles": 12112
   },
   {
     "id": "rfn_battery_bastion",
@@ -1182,12 +1182,12 @@
   {
     "id": "rfn_helo_ka27",
     "kind": "platform",
-    "triangles": 1908
+    "triangles": 11800
   },
   {
     "id": "rfn_mpa_il38n",
     "kind": "platform",
-    "triangles": 2464
+    "triangles": 12862
   },
   {
     "id": "rfn_mpa_tu142",
@@ -1232,12 +1232,12 @@
   {
     "id": "rfn_uav_orion",
     "kind": "platform",
-    "triangles": 3968
+    "triangles": 3736
   },
   {
     "id": "rfn_uav_orlan10",
     "kind": "platform",
-    "triangles": 3968
+    "triangles": 1236
   },
   {
     "id": "rgm_139_vla",
@@ -1527,7 +1527,7 @@
   {
     "id": "usmc_fighter_av8b",
     "kind": "platform",
-    "triangles": 5208
+    "triangles": 15348
   },
   {
     "id": "usmc_kc130j",
@@ -1707,22 +1707,22 @@
   {
     "id": "usn_uas_scaneagle",
     "kind": "platform",
-    "triangles": 3968
+    "triangles": 1512
   },
   {
     "id": "usn_uav_mq25",
     "kind": "platform",
-    "triangles": 3972
+    "triangles": 5600
   },
   {
     "id": "usn_uav_mq4c",
     "kind": "platform",
-    "triangles": 1812
+    "triangles": 8288
   },
   {
     "id": "usn_uav_mq8c",
     "kind": "platform",
-    "triangles": 3972
+    "triangles": 5676
   },
   {
     "id": "usns_ah_mercy",
