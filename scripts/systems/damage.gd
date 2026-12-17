@@ -210,13 +210,16 @@ static func damage_control(u: Unit, units: Array = []) -> float:
 
 
 ## True when any subsystem is being worked on right now.
+## Asked of every hull every tick, most of them sound, so the conditions are read straight from
+## the components dictionary, as Unit.component reads them, rather than through a call apiece.
 static func repairing(u: Unit) -> bool:
 	if not u.alive or u.is_aircraft():
 		return false
 	if u.fire > 0.0 or u.flooding > 0.0:
 		return true
-	for name in u.repairable_systems():
-		if u.component(name) < REPAIR_CAP:
+	var components := u.components
+	for name: String in u.repairable_systems():
+		if float(components.get(name, 1.0)) < REPAIR_CAP:
 			return true
 	return false
 

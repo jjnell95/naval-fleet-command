@@ -246,6 +246,12 @@ static func elevation_at(p: Vector2) -> float:
 	return _grid[row * _cols + col]
 
 
+## The tallest ground anywhere on the chart, in metres: no point or stretch reads higher. Zero
+## over a chart without land.
+static func highest_ground_m() -> float:
+	return _grid_top
+
+
 # --- Line queries -----------------------------------------------------------------------
 
 ## The highest ground anywhere on the stretch from `a` to `b`, endpoints included, walked at half
