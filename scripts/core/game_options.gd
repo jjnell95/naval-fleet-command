@@ -75,15 +75,15 @@ static func preset_named(name: String, voice_now: bool, ambient_now: bool) -> Ga
 ## only, never a year: Classic is a way of playing any operation, not a period.
 static func preset_description(name: String) -> String:
 	if name == CLASSIC:
-		return "%s actual time ceiling, missile defence on your orders (X), attack on orders, submarine communication windows, crew voice and ambient sound on" % _times(CLASSIC_CEILING)
-	return "The full time ladder to %s, automatic missile defence, ships that attack only when ordered" % _times(NORMAL_SCALES[-1])
+		return "%s actual time ceiling, missile defence on your orders (X), attack on orders, submarine communication windows, crew voice and ambient sound on" % SimClock.speed_text(CLASSIC_CEILING)
+	return "The full time ladder to %s, automatic missile defence, ships that attack only when ordered" % SimClock.speed_text(NORMAL_SCALES[-1])
 
 
 ## The menu text of a single option.
 static func option_text(key: String) -> String:
 	match key:
 		"ceiling":
-			return "Time ceiling %s (%s)" % [_times(CLASSIC_CEILING), ladder_text(CLASSIC_SCALES)]
+			return "Time ceiling %s (%s)" % [SimClock.speed_text(CLASSIC_CEILING), ladder_text(CLASSIC_SCALES)]
 		"manual_defence":
 			return "Manual missile defence (X engages inbound)"
 		"engage_on_id":
@@ -105,7 +105,7 @@ static func option_text(key: String) -> String:
 static func option_tooltip(key: String) -> String:
 	match key:
 		"ceiling":
-			return "Only %s; off, the ladder runs to %s." % [ladder_text(CLASSIC_SCALES), _times(NORMAL_SCALES[-1])]
+			return "Only %s; off, the ladder runs to %s." % [ladder_text(CLASSIC_SCALES), SimClock.speed_text(NORMAL_SCALES[-1])]
 		"manual_defence":
 			return "Area SAMs engage inbound missiles only when ordered (X or right-click the round; X clears the whole raid); close-in guns and point-defence missiles fire by themselves, chaff and flares keep their own settings."
 		"engage_on_id":
@@ -194,15 +194,15 @@ func label() -> String:
 		NORMAL:
 			return "NORMAL"
 		CLASSIC:
-			return "CLASSIC %d×" % int(ceiling())
-	return "CUSTOM %d×" % int(ceiling())
+			return "CLASSIC %s" % SimClock.speed_text(ceiling())
+	return "CUSTOM %s" % SimClock.speed_text(ceiling())
 
 
 ## "8× ceiling · manual missile defence · attack on orders" and the like: the rules in
 ## one line, for the desk and the radio (the preset's name is shown beside it).
 func summary() -> String:
 	var parts := PackedStringArray()
-	parts.append("%s ceiling" % _times(ceiling()))
+	parts.append("%s ceiling" % SimClock.speed_text(ceiling()))
 	if air_initiative or auto_array:
 		# Leave room for every active rule on the two-line compact desk.
 		parts.append("manual defence" if manual_missile_defence() else "auto defence")
@@ -225,7 +225,7 @@ func summary() -> String:
 ## One line per option, for the chip's tooltip, the desk and the briefing.
 func summary_lines() -> PackedStringArray:
 	var out := PackedStringArray()
-	out.append("Time: up to %d× (%s)" % [int(ceiling()), ", ".join(_scale_names())])
+	out.append("Time: up to %s (%s)" % [SimClock.speed_text(ceiling()), ladder_text(time_scales)])
 	out.append("Missile defence: %s" % ("manual — area SAMs fire only when ordered (X); close-in guns and point-defence missiles fire by themselves" if manual_missile_defence() else "automatic"))
 	out.append("Auto-attack after investigation: %s" % ("on, within the rules of engagement" if engage_on_hostile_id else "off"))
 	out.append("Submarine communications: %s" % ("150 ft / 46 m communication windows (gameplay abstraction)" if submarine_comms else "immediate orders"))
@@ -267,8 +267,10 @@ static func from_dict(d: Dictionary) -> GameOptions:
 	if typeof(scales) in [TYPE_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY]:
 		var clean: Array[float] = []
 		for v in scales:
-			if typeof(v) in [TYPE_INT, TYPE_FLOAT]:
-				clean.append(float(v))
+			if typeof(v) not in [TYPE_INT, TYPE_FLOAT]:
+				clean.clear()
+				break
+			clean.append(float(v))
 		if valid_scales(clean):
 			o.time_scales = clean
 	var defence := str(d.get("missile_defence", DEFENCE_AUTO))
@@ -303,63 +305,46 @@ static func scales_to(ceiling_x: float) -> Array[float]:
 ## Start a new player in Classic. Stored rules, including earlier versions, keep their
 ## original defaults for missing fields. Never override a previous sound preference.
 static func load_preferred() -> GameOptions:
-	if not UserSettings.has_section(SECTION):
-		var initial := classic().to_dict()
-		initial["voice"] = UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, true)
-		initial["ambient"] = UserSettings.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true)
-		return from_dict(initial)
-	var d := {
-		"time_scales": UserSettings.get_value(SECTION, "time_scales", NORMAL_SCALES),
-		"missile_defence": UserSettings.get_value(SECTION, "missile_defence", DEFENCE_AUTO),
-		"engage_on_hostile_id": UserSettings.get_value(SECTION, "engage_on_hostile_id", false),
-		"submarine_comms": UserSettings.get_value(SECTION, "submarine_comms", false),
-		"air_initiative": UserSettings.get_value(SECTION, "air_initiative", false),
-		"auto_array": UserSettings.get_value(SECTION, "auto_array", false),
-		"voice": UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on()),
-		"ambient": UserSettings.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true),
-	}
-	return from_dict(d)
+	var cfg := UserSettings.read_config()
+	if cfg == null:
+		return classic()
+	var values := {}
+	if cfg.has_section(SECTION):
+		for key in cfg.get_section_keys(SECTION):
+			values[key] = cfg.get_value(SECTION, key)
+	else:
+		values = classic().to_dict()
+	values["voice"] = cfg.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on())
+	values["ambient"] = cfg.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true)
+	return from_dict(values)
 
 
-## Saves these options as the player's preference. A scripted run's settings are read-only
-## (UserSettings.writable) and nothing is written. Voice and ambient are written only where they
-## differ from what is stored, so choosing a preset never turns a platform default into an
-## explicit choice it was not.
+## Apply the whole choice to one copy. Keep unrelated display and campaign
+## entries, and leave unchanged audio defaults implicit.
 static func save_preferred(o: GameOptions) -> bool:
 	if not UserSettings.writable:
 		return false
-	var ok := UserSettings.set_value(SECTION, "version", VERSION)
-	ok = UserSettings.set_value(SECTION, "preset", o.preset()) and ok
-	ok = UserSettings.set_value(SECTION, "time_scales", Array(o.time_scales)) and ok
-	ok = UserSettings.set_value(SECTION, "missile_defence", o.missile_defence) and ok
-	ok = UserSettings.set_value(SECTION, "engage_on_hostile_id", o.engage_on_hostile_id) and ok
-	ok = UserSettings.set_value(SECTION, "air_initiative", o.air_initiative) and ok
-	ok = UserSettings.set_value(SECTION, "auto_array", o.auto_array) and ok
-	ok = UserSettings.set_value(SECTION, "submarine_comms", o.submarine_comms) and ok
-	if bool(UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on())) != o.voice:
-		ok = UserSettings.set_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, o.voice) and ok
-	if bool(UserSettings.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true)) != o.ambient:
-		ok = UserSettings.set_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, o.ambient) and ok
-	return ok
-
-
-func _scale_names() -> PackedStringArray:
-	var out := PackedStringArray()
-	for v in time_scales:
-		out.append(_times(v))
-	return out
+	var cfg := UserSettings.read_config()
+	if cfg == null:
+		return false
+	var values := o.to_dict()
+	values.erase("voice")
+	values.erase("ambient")
+	for key in values:
+		cfg.set_value(SECTION, key, values[key])
+	if not is_same(cfg.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on()), o.voice):
+		cfg.set_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, o.voice)
+	if not is_same(cfg.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true), o.ambient):
+		cfg.set_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, o.ambient)
+	return UserSettings.write_config(cfg)
 
 
 ## "1×, 2×, 4×".
-static func ladder_text(list: Array) -> String:
+static func ladder_text(list: Array, mark := "×") -> String:
 	var out := PackedStringArray()
 	for v in list:
-		out.append(_times(float(v)))
+		out.append(SimClock.speed_text(float(v), mark))
 	return ", ".join(out)
-
-
-static func _times(v: float) -> String:
-	return "%d×" % int(v)
 
 
 static func _same_scales(a: Array, b: Array) -> bool:
