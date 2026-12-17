@@ -154,6 +154,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j",
 			"usaf_aew_e3", "usaf_fighter_f15ex", "usaf_fighter_f35a",
 			"usn_uav_mq25", "usn_uav_mq4c", "rfn_uav_orion",
+			"fra_mpa_atlantic2", "rfn_mpa_il38n", "jmsdf_mpa_p1", "pla_aew_kj500", "pla_mpa_y8q",
 			"usaf_c5m", "usaf_c17a", "usaf_kc46a", "usaf_kc135r", "usaf_c130j30",
 			"uscg_hc130j", "usn_c40a", "usn_transport_c2a"]:
 		var u := _aircraft(id)
@@ -336,6 +337,30 @@ func test_single_rotor_blur_follows_blade_count_motion_and_pause() -> void:
 		assert_eq(sweep.get_shader_parameter("phase"), phase, id + " paused")
 		WorldScene.AircraftPose.animate(root, phase, 0, false)
 		assert_true(not disc.visible and hubs[0].basis == Basis.IDENTITY)
+	scene.free()
+
+
+func test_maritime_patrol_propellers_turn_and_the_kj500_dome_stays_fixed() -> void:
+	var motors := {"fra_mpa_atlantic2": 2, "rfn_mpa_il38n": 4, "jmsdf_mpa_p1": 0,
+			"pla_aew_kj500": 4, "pla_mpa_y8q": 4}
+	var scene := _scene()
+	for id: String in motors:
+		var u := _aircraft(id)
+		assert_true(not u.spec.recognition_note.is_empty(), id)
+		var root: Node3D = _show(scene, u, 0.0).root
+		var hubs: Array = root.get_meta("propellers")
+		assert_eq(hubs.size(), motors[id], id)
+		assert_true(root.get_meta("domes").is_empty(), id + " has no rotating radome")
+		assert_true(root.get_meta("rotors").is_empty(), id + " has no helicopter rotor")
+		_show(scene, u, 0.25)
+		for hub: Node3D in hubs:
+			assert_true(hub.basis != Basis.IDENTITY and hub.basis.x == Vector3.RIGHT, id)
+		scene.paused = true
+		var phase := scene.prop_phase
+		_show(scene, u, 0.25)
+		for hub: Node3D in hubs:
+			assert_true(hub.basis.is_equal_approx(Basis(Vector3.RIGHT, phase)), id + " paused")
+		scene.paused = false
 	scene.free()
 
 

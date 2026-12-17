@@ -8,6 +8,12 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Patrol and early warning aircraft in Reference
+
+[Dassault’s Atlantique 2](https://www.dassault-aviation.com/en/passion/aircraft/military-dassault-aircraft/atlantique-2/) and [Kawasaki’s P-1](https://www.khi.co.jp/en/mobility/air/aircrafts/p_1.html) provide dimensions and views of the glazed nose and the four separate jet nacelles respectively. The [Atlantic](https://en.wikipedia.org/wiki/Breguet_1150_Atlantic) and [Il-38](https://en.wikipedia.org/wiki/Ilyushin_Il-38) galleries illustrate the different profiles and the fairings on the Il-38N. Compare the [KJ-500](https://en.wikipedia.org/wiki/Shaanxi_KJ-500) and its [fixed disc](https://migflug.com/aircraft/kj-500/) with the [Y-8Q / KQ-200](https://www.navalnews.com/naval-news/2019/04/new-details-on-chinas-kq-200-maritime-patrol-aircraft/) for the shared high wing and different tails.
+
+The meshes and paint are original approximations. The small nationality markings help with recognition and do not identify individual aircraft. The visual references inform the silhouettes, with no change to in-game sensors, weapons or performance.
+
 ## Uncrewed aircraft in Reference
 
 The [Navy’s MQ-4C](https://www.navair.navy.mil/product/MQ-4C) and [Boeing’s MQ-25A](https://www.boeing.com/defense/autonomous-and-unmanned-systems/mq-25-stingray) listings give the proportions used for the extended wings. The [Fire Scout](https://www.navair.navy.mil/news/MQ-8C-Fire-Scout-achieves-initial-operational-capability/Mon-07082019-1039) is based on the Bell 407. [Insitu](https://www.insitu.com/products/scaneagle) and [UMS Skeldar](https://umsskeldar.aero/unmanned-vtol-system-v-200-skeldar/) show the much smaller ScanEagle and V-200. See the pictures of the [Orlan-10](https://en.wikipedia.org/wiki/STC_Orlan-10), [Orion](https://commons.wikimedia.org/wiki/Category:Orion_UAV) and [Mohajer-6](https://en.wikipedia.org/wiki/Qods_Mohajer-6) for the different wing, tail and propeller arrangements. The meshes, details and markings are our own approximations. The existing flight and sensor values are unchanged.

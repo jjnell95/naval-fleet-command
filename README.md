@@ -261,6 +261,8 @@ In **F7**, select a platform and choose **Compare**. Type the second name or cli
 
 Aircraft fill the width of the display in **Front** and **Profile**. Try **Front** with the MQ-25 and MQ-4C to see the difference between a carrier tanker’s refuelling pod and the Triton’s high engine. In **Plan** compare the Fire Scout’s four blades to the Skeldar’s two. With **Same scale** on, both the wings and the rotors show how much space an aircraft takes up.
 
+[Compare the KJ-500 and Y-8Q](docs/2026-12-17-patrol-profiles.png) in **Plan**, then switch to **Profile**. Pin the **KJ-500** and search for `Y8Q` to try it. Both have a high wing and four engines. The KJ-500 has a fixed disc above the wing, while the Y-8Q has a long boom in the tail. Switch to **Front** and compare either aircraft with the low-wing Il-38N.
+
 To find an aircraft, press **F7** and search for `evacuate 1990`, `evacuate 2027`, `crates` or `sea rescue`. The flight options below the model show each unarmed transport’s capacity in the game.
 
 For passengers, select the departure airfield and open **F3 → Airlift → Evacuate to**. Pick another friendly airfield. Check the aircraft, destination and group size, then choose **Evacuate**. The board reserves seats and parking immediately. Only the people who land at a different field count. A flight that turns back puts its group back on the waiting list. Crates stay with the aircraft until a cargo delivery, and an empty transport can still take people.

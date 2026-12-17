@@ -406,12 +406,14 @@ def catalogue():
              ["pla_kj500_radar", "pla_air_esm"], {}, 300,
              cruise_speed_kn=260.0, cruise_altitude_m=8000.0, max_altitude_m=10000.0, endurance_s=28800.0, health=35.0,
              signature_factor=1.2, length_m=34.0, launch_requirement="runway", turn_rate_deg_s=3.0,
+             recognition_note="A broad fixed disc sits on two supports above the high wing. Two small upright fins cross the tailplane.",
              role="Airborne radar picture / raid direction")
     aircraft("pla_mpa_y8q", "Y-8Q maritime patrol aircraft (KQ-200)", "Y-8Q", "China", "maritime patrol aircraft",
              ["pla_y8q_radar", "pla_air_esm"], {"pla_yu7": 4}, 330,
              cruise_speed_kn=280.0, cruise_altitude_m=3000.0, max_altitude_m=9000.0, endurance_s=28800.0, health=35.0,
              signature_factor=1.1, length_m=34.0, launch_requirement="runway", turn_rate_deg_s=3.0,
              sonobuoy_count=50, sonobuoy_sensitivity_nm=17.0, sonobuoy_life_s=3600.0,
+             recognition_note="Four six-blade propellers sit on a high wing. Look under the nose for a rounded fairing and along the tail for a projecting boom.",
              role="Long-endurance ASW search / surface surveillance",
              service_note="Sonobuoys stand in for its acoustic processing and magnetic anomaly detector.")
     helicopter("pla_helo_z9c", "Z-9C shipboard helicopter", "Z-9C", "China",
@@ -536,6 +538,7 @@ def catalogue():
              cruise_speed_kn=400.0, cruise_altitude_m=3000.0, max_altitude_m=13000.0, endurance_s=28800.0, health=35.0,
              signature_factor=1.0, length_m=38.0, launch_requirement="runway", turn_rate_deg_s=3.0,
              sonobuoy_count=70, sonobuoy_sensitivity_nm=18.0, sonobuoy_life_s=3600.0,
+             recognition_note="Four small jets hang under a low wing. A narrow boom extends aft below the capped fin. Look for the red discs on the cabin sides.",
              role="Long-endurance ASW search / surface surveillance")
     helicopter("jmsdf_helo_sh60k", "SH-60K patrol helicopter", "SH-60K", "Japan",
                ["jmsdf_hps104", "jmsdf_hqs104"], {"jmsdf_type97_torpedo": 2}, 145,

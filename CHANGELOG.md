@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Patrol and early warning aircraft, December 2026
+
+- The Atlantique 2, Il-38N, Kawasaki P-1, KJ-500 and Y-8Q have new models and recognition pictures. F7 points out the differences in their noses, wings and tails.
+- The KJ-500 has a fixed disc above the wing. The four turboprop types show their own blade counts in the observer. All five aircraft retract their landing gear in flight.
+
 ## Recognising uncrewed aircraft, December 2026
 
 - All eight drones have their own 3D models, updated recognition pictures and visual cues in F7. Look under the MQ-25’s port wing for the hose pod or compare the Fire Scout and Skeldar from above.

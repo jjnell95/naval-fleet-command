@@ -10,10 +10,18 @@ from build_models import BUILDERS, Model, platform_specs
 
 # Number of engines mounted beneath wings, number mounted directly in the fin.
 AIRCRAFT = {
+    "jmsdf_mpa_p1": (4, 0),
     "usaf_aew_e3": (4, 0),
     "usaf_c17a": (4, 0), "usaf_c5m": (4, 0), "usaf_kc46a": (2, 0),
     "usaf_kc135r": (4, 0), "usn_c40a": (2, 0), "cw90_c141b": (4, 0),
     "cw90_kc10a": (2, 1),
+}
+
+
+# Engines mounted directly on the wing and the number of blades at each hub.
+PATROL_PROPS = {
+    "fra_mpa_atlantic2": (2, 4), "rfn_mpa_il38n": (4, 4),
+    "pla_aew_kj500": (4, 6), "pla_mpa_y8q": (4, 6),
 }
 
 
@@ -22,6 +30,8 @@ AFT_ENGINES = {"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b"}
 
 # Number of tyres on the nose, then on each main assembly (sorted).
 WHEELS = {
+    "fra_mpa_atlantic2": (2, 2, 2), "rfn_mpa_il38n": (2, 4, 4), "jmsdf_mpa_p1": (2, 4, 4),
+    "pla_aew_kj500": (2, 4, 4), "pla_mpa_y8q": (2, 4, 4),
     "usn_uav_mq25": (2, 1, 1), "usn_uav_mq4c": (1, 2, 2), "rfn_uav_orion": (1, 1, 1),
     "usaf_aew_e3": (2, 4, 4), "usaf_fighter_f15ex": (1, 1, 1), "usaf_fighter_f35a": (1, 1, 1),
     **{sid: (2, 2, 2) for sid in AFT_ENGINES},
@@ -84,6 +94,40 @@ def inspect(model, wing_count, tail_count):
             yield f"engine {n} has no unique mounting"
     if tail_count:
         yield "tail engine misses the fin"
+
+
+def inspect_props(model, count, blades):
+    pods = model.named("turboprop_nacelle")
+    hubs = {name: point for name, point in model.pivots.items() if name.startswith("PropellerPivot")}
+    if len(pods) != count or len(hubs) != count:
+        yield f"expected {count} pods and propellers, got {len(pods)} and {len(hubs)}"
+    for i, pod in enumerate(pods, 1):
+        if sum(touches(pod, wing) for wing in model.named("wing")) != 1:
+            yield f"nacelle {i} must meet exactly one wing"
+        lo, hi = pod.bounds()
+        if sum(lo[1] < p[1] < hi[1] and lo[2] < p[2] < hi[2] and hi[0] < p[0] < hi[0]+.3
+               for p in hubs.values()) != 1:
+            yield f"nacelle {i} needs one propeller just ahead of its nose"
+    ground = min((p.bounds()[0][2] for p in model.named("tyre")), default=0)
+    for name, point in hubs.items():
+        parts = [p for p in model.named("propeller_blade") if p.pivot == name]
+        if len(parts) != blades:
+            yield f"{name} expected {blades} blades, got {len(parts)}"
+            continue
+        radius = max(np.linalg.norm(p.verts[:, 1:] - point[1:], axis=1).max() for p in parts)
+        if point[2] - radius <= ground:
+            yield f"{name} clips the ground"
+
+
+def inspect_fixed_dome(model):
+    supports = model.named("dome support")
+    cap = model.named("fixed dome")
+    if len(supports) != 2 or len(cap) != 1 or cap[0].pivot is not None:
+        yield "expected a stationary dome on two supports"
+        return
+    for leg in supports:
+        if not touches(leg, cap[0]) or not any(touches(leg, body) for body in model.named("cabin")):
+            yield "dome support must meet both cap and cabin"
 
 
 def inspect_fuselage_mounts(model):
@@ -159,6 +203,10 @@ def main():
         BUILDERS[key](model, specs[key])
         if key in AIRCRAFT:
             problems.extend(f"{key}: {item}" for item in inspect(model, *AIRCRAFT[key]))
+        if key in PATROL_PROPS:
+            problems.extend(f"{key}: {item}" for item in inspect_props(model, *PATROL_PROPS[key]))
+        if key == "pla_aew_kj500":
+            problems.extend(f"{key}: {item}" for item in inspect_fixed_dome(model))
         if key == "usaf_aew_e3":
             problems.extend(f"{key}: {item}" for item in inspect_dome(model))
         if key in AFT_ENGINES:
@@ -168,7 +216,8 @@ def main():
         problems.extend(f"{key}: {item}" for item in inspect_lettering(model))
     if problems:
         raise SystemExit("\n".join(problems))
-    print(f"Checked {sum(map(sum, AIRCRAFT.values())) + 2*len(AFT_ENGINES)} engines, "
+    engines = sum(map(sum, AIRCRAFT.values())) + 2*len(AFT_ENGINES) + sum(n for n, _ in PATROL_PROPS.values())
+    print(f"Checked {engines} engines, "
           f"{sum(map(sum, WHEELS.values()))} wheels on {len(WHEELS)} airframes.")
 
 

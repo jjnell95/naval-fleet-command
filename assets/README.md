@@ -134,6 +134,12 @@ The eight exteriors in `tools/art/build_fleet_hulls.py` share the existing pipel
 models="usn_lhd_wasp usn_lsd_whidbey_island usn_lsd_harpers_ferry usn_lcs_independence usn_lcs_freedom usn_ddg_zumwalt usn_sub_los_angeles cw90_sturgeon"
 ```
 
+## Patrol and early warning aircraft
+
+`tools/art/build_patrol_air.py` builds the Atlantique 2, Il-38N, P-1, KJ-500 and Y-8Q. The two Shaanxi models share a wing and engine layout. Check the KJ-500’s fixed disc, its tail fins and the Y-8Q’s long boom in Profile. Keep the disc stationary when the six-bladed propellers turn. The Atlantique and Ilyushin have four-bladed propellers. The P-1 has four jets and a red disc on each outer wing. Check the curved rudder joints and tail markings from both sides.
+
+Run `python3 tools/art/check_airframes.py` after rebuilding. The checks cover the engine mounts, propellers, wheel clearance and retractable undercarriages. Update the portrait sets and light positions after a geometry change.
+
 ## Uncrewed aircraft
 
 `tools/art/build_uncrewed.py` supplies eight airframes. Use `build_models.py`, import, render the four pictures per airframe and bake lights again after geometry changes. Check the nose or pusher propeller position in Plan and watch both helicopter rotors turn in the observer. A single rotor uses the number of blades recorded in `WorldScene._rotor_blur`. Multiple rotors carry individual sweeps on their hubs. The silhouette bake samples the moving parts about the same axes used in flight.
