@@ -42,6 +42,7 @@ signal waypoint_insert_requested(unit: Unit, index: int, destination: Vector2)
 ## (as world_to_screen); `context` is context_at(screen_pos) plus "viewport_pos" for placing a popup.
 signal context_menu_requested(screen_pos: Vector2, context: Dictionary)
 signal air_operations_requested
+signal briefing_requested
 signal interaction_mode_changed(active: bool)
 signal tool_step_changed()
 ## Air Operations asked for a point (a CAP station, a search area) or a held contact (a strike
@@ -200,6 +201,7 @@ var coverage_discs: Array[Vector4] = []
 ## The top-right display tracks missions, deck cycles and standby alerts.
 var show_air_board := true
 var air_watch := AirWatch.new()
+var tasking_notice := TaskingNotice.new()
 var show_trails := true
 ## Relief shading on land and sea floor (F6). Land and water are always drawn.
 var show_terrain := true
@@ -885,6 +887,7 @@ func reset_presentation() -> void:
 	set_move_mode(false)
 	_last_click_ms = -1000000
 	air_watch.reset()
+	tasking_notice.reset()
 	_hover.clear()
 	_threats.clear()
 	_threat_candidates.clear()
@@ -1200,6 +1203,8 @@ func _chart_accepts_point(point: Vector2) -> bool:
 ## Inspect a plotted round without changing the shooter or contact selection. Enemy rounds
 ## use the hooked observer's picture and never expose a launcher or an enemy target at truth.
 func _get_tooltip(at: Vector2) -> String:
+	if _tasking_at(at):
+		return tasking_notice.tooltip(at)
 	if _air_board_at(at):
 		return air_watch.tooltip(at)
 	if interaction_mode == InteractionMode.RULER:
@@ -1255,6 +1260,10 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 	if e.canceled:
 		if _drag_button == e.button_index:
 			cancel_drag()
+		return
+	# A location jump must not send an order to the water below.
+	if _drag_mode == DragMode.NONE and _tasking_at(e.position) and not (e.alt_pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		tasking_notice.handle(self, e)
 		return
 	# A live air row or header owns its pointer, including right-clicks.
 	# A drag that started on the chart still owns its matching release.
@@ -1477,6 +1486,8 @@ static func default_contact_verb(t: Track) -> String:
 ## The cursor over the chart says what a right-click would do: a cross over a contact the hooked
 ## platforms would attack, a query over one they would investigate, the arrow otherwise.
 func hover_cursor_shape(screen_pos: Vector2) -> Control.CursorShape:
+	if _tasking_at(screen_pos):
+		return Control.CURSOR_POINTING_HAND
 	if _air_board_at(screen_pos):
 		return Control.CURSOR_POINTING_HAND if air_watch.target_at(screen_pos).has_area() else Control.CURSOR_ARROW
 	if interaction_mode != InteractionMode.SELECT:
@@ -2195,7 +2206,7 @@ func select_track(t: Track, inspect := true) -> void:
 ## mode, no drag or menu open, and the same nearest symbol as a left click. The data display
 ## reads it when nothing is hooked.
 func hovered_track() -> Track:
-	if not _mouse_inside or _drag_mode != DragMode.NONE or menu_open or interaction_mode != InteractionMode.SELECT or _air_board_at(_mouse):
+	if not _mouse_inside or _drag_mode != DragMode.NONE or menu_open or interaction_mode != InteractionMode.SELECT or _tasking_at(_mouse) or _air_board_at(_mouse):
 		return null
 	return _symbol_at(_mouse, false, _hover_sample()) as Track
 
@@ -2347,6 +2358,7 @@ func _draw() -> void:
 		air_watch.layout(air_board_lines(), size)
 	else:
 		air_watch.clear()
+	tasking_notice.layout(self)
 	_draw_chart_labels()
 	_draw_labels()
 	Debug.time_add("plot/labels", Time.get_ticks_usec() - label_start)
@@ -2354,6 +2366,7 @@ func _draw() -> void:
 	if not overlay_covered:
 		_draw_key()
 		air_watch.draw(self)
+		tasking_notice.draw(self)
 	if _cursor != null:
 		_coordinates.queue_redraw()
 		_cursor.queue_redraw()
@@ -2628,7 +2641,7 @@ func group_course_at_pointer() -> CoursePreview:
 		return null
 	if interaction_mode != InteractionMode.SELECT or _drag_mode != DragMode.NONE or overlay_covered or menu_open:
 		return null
-	if _air_board_at(_mouse):
+	if _tasking_at(_mouse) or _air_board_at(_mouse):
 		return null
 	var sample := _hover_sample()
 	if _symbol_at(_mouse, true, sample) != null or not _waypoint_at(_mouse, sample).is_empty():
@@ -3563,6 +3576,8 @@ func _place_labels() -> void:
 			obstacles.append(ChartInstruments.STAMP)
 		if _instrument_box.has_area():
 			obstacles.append(_instrument_box)
+		if tasking_notice.box.has_area():
+			obstacles.append(tasking_notice.box)
 		if air_watch.box.has_area():
 			obstacles.append(air_watch.box)
 	_label_queue = _merge_coincident_labels(_label_queue)
@@ -4353,6 +4368,10 @@ func air_board_lines() -> Array[Dictionary]:
 	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction, air_watch.flight_pause)
 
 
+func _tasking_at(point: Vector2) -> bool:
+	return not overlay_covered and not show_key and interaction_mode == InteractionMode.SELECT and tasking_notice.box.has_point(point)
+
+
 func _air_board_at(point: Vector2) -> bool:
 	return show_air_board and not overlay_covered and interaction_mode == InteractionMode.SELECT and air_watch.box.has_point(point)
 
@@ -4426,6 +4445,11 @@ func _draw_cursor() -> void:
 
 
 func _draw_hover_card() -> void:
+	if _tasking_at(_mouse):
+		var notice := tasking_notice
+		var rect := notice.dismiss if notice.dismiss.has_point(_mouse) else notice.locate if notice.locate.has_point(_mouse) else notice.box
+		_cursor.draw_rect(rect, Color(ChartInstruments.AMBER, 0.15))
+		return
 	if _air_board_at(_mouse):
 		_cursor.draw_rect(air_watch.target_at(_mouse), Color(COL_FRIENDLY, 0.15))
 		return

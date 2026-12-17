@@ -146,6 +146,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_c
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --coastal-editor-only --seed=31 --capture --scenario-storage=res://work/ci-coastal-saves --output-dir=res://work/ci-coastal   # the coastal test fixture, from import to the chart
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --views-only --capture --seed=31 --output-dir=res://work/ci-views   # name, preview, recall and remove a view
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --air-watch-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-air-watch  # live queues, F3 schedule, search, flight pause, recovery and chart return
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --tasking-only --capture --seed=2 --ui-scale=125 --output-dir=res://work/ci-orders  # Marianas Relay, changes to USS Ohio's station, locate and revisit
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --comms-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-comms  # filter and hold COMMS through a landing, locate the report and return to live traffic
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --course-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-course  # two ships change course while a flight returns
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --ruler-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-ruler  # chain, undo and dismiss chart measurements
@@ -188,6 +189,7 @@ godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-air --air-watch  # compare the flight queues and chart after folding, arming a launch pause and clearing it through F3
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-orders --tasking  # --start-paused takes command before advancing to the change of orders
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-comms --radio-log  # search Northern Passage reports, hold, expand, restore the same chart
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags --pause-timer  # cancel both chart drags and restore a saved coast and timer
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls

@@ -14,7 +14,7 @@ const EMPTY_STATS := {
 }
 ## Flags that mean the session is being driven programmatically, so the menu and briefing are
 ## skipped and the simulation is left ready to be advanced.
-const SCRIPTED_FLAGS := ["--weapon-control-smoke", "--fleet-workshop-smoke", "--cold-war-smoke", "--aviation-smoke", "--open-air-ops", "--combat", "--defence", "--defence-once", "--engage-once", "--smoke", "--dump", "--autoplay", "--reload-check", "--ping", "--autopilot", "--select", "--move-mode", "--open-palette"]
+const SCRIPTED_FLAGS := ["--start-paused", "--weapon-control-smoke", "--fleet-workshop-smoke", "--cold-war-smoke", "--aviation-smoke", "--open-air-ops", "--combat", "--defence", "--defence-once", "--engage-once", "--smoke", "--dump", "--autoplay", "--reload-check", "--ping", "--autopilot", "--select", "--move-mode", "--open-palette"]
 
 @onready var simulation: Simulation = %Simulation
 @onready var map: TacticalMap = %TacticalMap
@@ -235,6 +235,7 @@ func _ready() -> void:
 	map.move_order_requested.connect(_on_move_order_requested)
 	map.air_watch.flight_pause = _flight_pause
 	map.air_operations_requested.connect(_open_flight_schedule)
+	map.briefing_requested.connect(_show_briefing)
 	regional.advice.connect(radio.advise)
 	map.patrol_order_requested.connect(_apply_order_to_selection)
 	map.mission_station_move_requested.connect(func(m: AirMission, at: Vector2) -> void: _revise_chart_mission(m, at, m.radius_nm))
@@ -278,13 +279,16 @@ func _ready() -> void:
 	simulation.weapon_manager.weapon_seduced.connect(_on_weapon_seduced)
 	simulation.weapon_manager.decoys_spent.connect(_on_decoys_spent)
 	simulation.casualty_event.connect(_on_casualty_event)
-	simulation.operation_message.connect(func(message: String) -> void:
-		radio.flash(message, "info")
+	simulation.operation_message.connect(func(message: String, position: Vector2) -> void:
+		radio.flash(message, "info", null, position)
 		Debug.event("[Operation] %s" % message))
-	# New tasking: the order itself is the event's message above. Time drops to real time so it is
-	# read, and the objective line and an open briefing read the objectives again.
+	# Only a dispatch heard by this command interrupts the watch.
 	simulation.mission_manager.objectives_changed.connect(func() -> void:
-		SimClock.drop_to_realtime()
+		var updates := simulation.mission_manager.tasking_updates
+		if updates.size() > map.tasking_notice.total:
+			SimClock.drop_to_realtime()
+			map.tasking_notice.refresh(updates, map.tasking_notice.seen)
+			map.queue_redraw()
 		radio.set_objective_text(_objective_summary())
 		if _briefing != null and _briefing.visible:
 			_briefing.refresh())
@@ -491,6 +495,8 @@ func _ready() -> void:
 	start_scenario(start_path)
 	if args.has("--brief"):
 		_show_briefing()
+	elif args.has("--start-paused"):
+		_on_briefing_start(true)
 	elif scripted:
 		_hide_screens()
 	else:
@@ -898,6 +904,7 @@ func _capture_presentation() -> Dictionary:
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),
 		"unread_alerts": data_display.unread_alerts,
+		"orders_seen": map.tasking_notice.seen,
 		"stats": _stats.duplicate(),
 		"losses": _losses,
 		"kills": _kills,
@@ -940,6 +947,11 @@ func _restore_presentation(d: Dictionary) -> void:
 	radio.journal_omitted = int(d.get("journal_omitted", 0))
 	radio.history.assign(d.get("history", []))
 	status_boards.restore_messages(d.get("board_messages", []))
+	# Existing saves predate the notice. Keep their orders in F1 without
+	# making an old message look like a change that just happened.
+	var updates := simulation.mission_manager.tasking_updates
+	var seen: Variant = d.get("orders_seen")
+	map.tasking_notice.refresh(updates, int(seen) if seen is int or seen is float else updates.size())
 	var unread: Variant = d.get("unread_alerts", 0)
 	data_display.unread_alerts = maxi(0, int(unread)) if unread is int or unread is float else 0
 	_stats = EMPTY_STATS.merged(d.get("stats", {}), true)
@@ -1223,6 +1235,9 @@ func _build_screens() -> void:
 	_briefing.unit_manager = simulation.unit_manager
 	_briefing.start_pressed.connect(_on_briefing_start)
 	_briefing.plan_pressed.connect(_on_briefing_start.bind(true))
+	_briefing.report_located.connect(func(point: Vector2) -> void:
+		_hide_screens()
+		_show_chart_location(point))
 	# RESTART on the orders board, mid-mission, asks first and autosaves the engagement it ends.
 	_briefing.restart_pressed.connect(_request_restart)
 	_briefing.menu_pressed.connect(_show_menu)
@@ -1482,6 +1497,8 @@ func _show_briefing() -> void:
 	_menu.hide()
 	_report.hide()
 	_editor.hide()
+	map.tasking_notice.acknowledge()
+	map.queue_redraw()
 	_briefing.set_mode(not _command_taken)
 	_briefing._select_section("orders")
 	_briefing.refresh()
@@ -3532,6 +3549,7 @@ func _on_engagement_rejected(shooter: Unit, spec: WeaponSpec, reason: String) ->
 
 
 func _on_mission_ended(result: String, summary: String) -> void:
+	map.tasking_notice.acknowledge()
 	_pause_timer.reset()
 	_flight_pause.reset()
 	_flush_round_reports(true)
