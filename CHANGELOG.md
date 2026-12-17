@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Save gameplay options as one change, December 2026
+
+- Write a complete preference update in one operation. A stored campaign choice, interface size or display setting survives a gameplay change and recovery from an interrupted replacement.
+- Reject non-numeric or non-finite steps in a saved time ladder and use the Normal speeds. A bad step could stop the simulation clock when selected.
+
 ## Keep browser options and autosaves, December 2026
 
 - A first browser visit now starts in Classic with crew voice on, matching the desktop. A returning player gets their stored gameplay, sound, keyboard, interface scale and observer choices.

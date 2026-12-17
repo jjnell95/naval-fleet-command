@@ -267,8 +267,10 @@ static func from_dict(d: Dictionary) -> GameOptions:
 	if typeof(scales) in [TYPE_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY]:
 		var clean: Array[float] = []
 		for v in scales:
-			if typeof(v) in [TYPE_INT, TYPE_FLOAT]:
-				clean.append(float(v))
+			if typeof(v) not in [TYPE_INT, TYPE_FLOAT]:
+				clean.clear()
+				break
+			clean.append(float(v))
 		if valid_scales(clean):
 			o.time_scales = clean
 	var defence := str(d.get("missile_defence", DEFENCE_AUTO))
@@ -303,44 +305,38 @@ static func scales_to(ceiling_x: float) -> Array[float]:
 ## Start a new player in Classic. Stored rules, including earlier versions, keep their
 ## original defaults for missing fields. Never override a previous sound preference.
 static func load_preferred() -> GameOptions:
-	if not UserSettings.has_section(SECTION):
-		var initial := classic().to_dict()
-		initial["voice"] = UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, true)
-		initial["ambient"] = UserSettings.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true)
-		return from_dict(initial)
-	var d := {
-		"time_scales": UserSettings.get_value(SECTION, "time_scales", NORMAL_SCALES),
-		"missile_defence": UserSettings.get_value(SECTION, "missile_defence", DEFENCE_AUTO),
-		"engage_on_hostile_id": UserSettings.get_value(SECTION, "engage_on_hostile_id", false),
-		"submarine_comms": UserSettings.get_value(SECTION, "submarine_comms", false),
-		"air_initiative": UserSettings.get_value(SECTION, "air_initiative", false),
-		"auto_array": UserSettings.get_value(SECTION, "auto_array", false),
-		"voice": UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on()),
-		"ambient": UserSettings.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true),
-	}
-	return from_dict(d)
+	var cfg := UserSettings.read_config()
+	if cfg == null:
+		return classic()
+	var values := {}
+	if cfg.has_section(SECTION):
+		for key in cfg.get_section_keys(SECTION):
+			values[key] = cfg.get_value(SECTION, key)
+	else:
+		values = classic().to_dict()
+	values["voice"] = cfg.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on())
+	values["ambient"] = cfg.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true)
+	return from_dict(values)
 
 
-## Saves these options as the player's preference. A scripted run's settings are read-only
-## (UserSettings.writable) and nothing is written. Voice and ambient are written only where they
-## differ from what is stored, so choosing a preset never turns a platform default into an
-## explicit choice it was not.
+## Apply the whole choice to one copy. Keep unrelated display and campaign
+## entries, and leave unchanged audio defaults implicit.
 static func save_preferred(o: GameOptions) -> bool:
 	if not UserSettings.writable:
 		return false
-	var ok := UserSettings.set_value(SECTION, "version", VERSION)
-	ok = UserSettings.set_value(SECTION, "preset", o.preset()) and ok
-	ok = UserSettings.set_value(SECTION, "time_scales", Array(o.time_scales)) and ok
-	ok = UserSettings.set_value(SECTION, "missile_defence", o.missile_defence) and ok
-	ok = UserSettings.set_value(SECTION, "engage_on_hostile_id", o.engage_on_hostile_id) and ok
-	ok = UserSettings.set_value(SECTION, "air_initiative", o.air_initiative) and ok
-	ok = UserSettings.set_value(SECTION, "auto_array", o.auto_array) and ok
-	ok = UserSettings.set_value(SECTION, "submarine_comms", o.submarine_comms) and ok
-	if bool(UserSettings.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on())) != o.voice:
-		ok = UserSettings.set_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, o.voice) and ok
-	if bool(UserSettings.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true)) != o.ambient:
-		ok = UserSettings.set_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, o.ambient) and ok
-	return ok
+	var cfg := UserSettings.read_config()
+	if cfg == null:
+		return false
+	var values := o.to_dict()
+	values.erase("voice")
+	values.erase("ambient")
+	for key in values:
+		cfg.set_value(SECTION, key, values[key])
+	if not is_same(cfg.get_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, CrewVoice.default_on()), o.voice):
+		cfg.set_value(AUDIO_SECTION, CrewVoice.SETTINGS_KEY, o.voice)
+	if not is_same(cfg.get_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, true), o.ambient):
+		cfg.set_value(AUDIO_SECTION, SoundFx.AMBIENT_SETTINGS_KEY, o.ambient)
+	return UserSettings.write_config(cfg)
 
 
 func _scale_names() -> PackedStringArray:

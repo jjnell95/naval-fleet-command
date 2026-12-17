@@ -136,9 +136,10 @@ func ceiling() -> float:
 ## the one it was running at, so a lower ceiling slows it down and never speeds it up.
 func set_speeds(list: Array) -> void:
 	var clean: Array[float] = []
-	for v in list:
-		clean.append(float(v))
-	if not valid_ladder(clean):
+	if valid_ladder(list):
+		for v in list:
+			clean.append(float(v))
+	else:
 		clean = SPEEDS.duplicate()
 	var current := multiplier()
 	var index := 0
@@ -171,12 +172,17 @@ static func ladder_to(max_multiplier: float) -> Array[float]:
 
 ## Starts at real time, rises, and has at most one step per number key (1 to 6).
 static func valid_ladder(list: Array) -> bool:
-	if list.is_empty() or list.size() > SPEEDS.size() or not is_equal_approx(float(list[0]), 1.0):
+	if list.is_empty() or list.size() > SPEEDS.size():
 		return false
-	for i in range(1, list.size()):
-		if float(list[i]) <= float(list[i - 1]) or float(list[i]) > SPEEDS[SPEEDS.size() - 1]:
+	var previous := 0.0
+	for value in list:
+		if typeof(value) not in [TYPE_INT, TYPE_FLOAT]:
 			return false
-	return true
+		var step := float(value)
+		if not is_finite(step) or step <= previous or step > SPEEDS[-1]:
+			return false
+		previous = step
+	return is_equal_approx(float(list[0]), 1.0)
 
 
 func set_speed_index(i: int) -> void:

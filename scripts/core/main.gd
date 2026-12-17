@@ -2930,8 +2930,10 @@ func _choose_options(o: GameOptions) -> void:
 	var was := options.preset()
 	_preferred = o.duplicate_options()
 	_options_from_engagement = false
-	_apply_options(_preferred, true, true)
-	if options.preset() != was:
+	var stored := _apply_options(_preferred, true, true)
+	if not stored and not _driven_run:
+		radio.advise("Settings applied for this session. Could not save your preferences.")
+	elif options.preset() != was:
 		radio.advise("Gameplay %s: %s" % [options.label(), options.summary()])
 
 
@@ -2941,17 +2943,16 @@ func _choose_options(o: GameOptions) -> void:
 ## player's preference; a restored engagement's options are applied without it. `sound` switches
 ## the voice and ambient bed to match: always for the commander's own choice, never on its own in a
 ## driven run, which must not reach the system's speech unasked.
-func _apply_options(o: GameOptions, persist: bool, sound: bool) -> void:
+func _apply_options(o: GameOptions, persist: bool, sound: bool) -> bool:
 	options = o.duplicate_options()
 	SimClock.set_speeds(options.time_scales)
 	# Under the Classic ceiling the watch is slow enough to listen to, so routine reports are spoken.
 	voice.routine_ceiling = options.ceiling() if options.ceiling() <= GameOptions.CLASSIC_CEILING else 1.0
 	_apply_doctrine()
 	if sound:
-		_apply_sound(options, persist)
-	if persist:
-		GameOptions.save_preferred(options)
+		_apply_sound(options)
 	_show_options()
+	return not persist or GameOptions.save_preferred(options)
 
 
 ## The simulation's share of the options, for the side the player commands: engagement after
@@ -2984,13 +2985,13 @@ func _set_arrival_doctrine(u: Unit) -> void:
 		simulation.unit_manager.issue_order(u, Order.set_air_defence_mode(automatic))
 
 
-func _apply_sound(o: GameOptions, persist: bool) -> void:
+func _apply_sound(o: GameOptions) -> void:
 	if o.voice != voice.enabled:
-		var note := voice.toggle(persist)
+		var note := voice.toggle(false)
 		if _command_taken or voice.enabled != o.voice:
 			radio.advise(note)
 	if o.ambient != SoundFx.ambient_enabled:
-		SoundFx.set_ambient_enabled(o.ambient, persist)
+		SoundFx.set_ambient_enabled(o.ambient, false)
 
 
 func _show_options() -> void:

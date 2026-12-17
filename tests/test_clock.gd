@@ -155,3 +155,16 @@ func test_a_fast_simulation_still_reaches_the_full_multiplier() -> void:
 	assert_eq(ticks[0], 240, "a light battle steps everything 60x asks for in one frame")
 	assert_near(clock.sim_time, 60.0, 0.001)
 	clock.free()
+
+
+func test_an_invalid_saved_ladder_cannot_stall_an_active_clock() -> void:
+	var clock := ClockScript.new()
+	for steps in [[1.0, NAN], [1, 4, INF], [1, NAN, 8], [1, "2"], [1, null], [1, true]]:
+		clock.set_speeds(steps)
+		assert_eq(clock.speeds(), ClockScript.SPEEDS)
+		clock.set_speed_index(1)
+		clock.set_paused(false)
+		var before := clock.sim_time
+		clock._process(0.25)
+		assert_near(clock.sim_time - before, 0.5, 0.0001, "2× remains usable")
+	clock.free()

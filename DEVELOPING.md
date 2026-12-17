@@ -262,6 +262,10 @@ A base with a loaded transport can be given `"airlift_to": "East Field"` to let 
 
 The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a positive whole `count` of crates and either a `faction` or the receiving hosts in `callsigns`. A task with `after` counts deliveries from unlock. The task uses the cumulative `cargo_received` at each base independently of the remaining `service_crates`. Both counters, the remaining cargo and the original destination ID survive a save.
 
+## Preferences
+
+Use `UserSettings` for single settings. A group of changes belongs in one read and one write through `read_config()` and `write_config()`. An unreadable file is left alone. The staged writer keeps a previous complete copy readable if a replacement is interrupted. `GameOptions` keeps voice and ambient in the audio section and applies both at runtime before publishing a gameplay choice. Loading a saved engagement leaves the player's preferences intact.
+
 ## The dev harness
 
 For a chart regression pass, use [the earlier Classic frame](docs/2026-12-11-classic-command.png) to check the space available to each pane. [The current North Cape frame](docs/2026-12-14-command-chart.png) shows the distance rails, inset readout and ship profile. Check their clearance at both interface scales, then swap the chart and observer. The smaller chart should release the compass and keep its scale bar.

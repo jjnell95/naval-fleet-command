@@ -788,3 +788,41 @@ func test_automatic_arrays_obey_the_helm_manual_recovery_and_restored_orders() -
 	assert_true(um.units.back().auto_array, "an arriving unit takes current orders")
 	main.free()
 	SimClock.set_paused(true)
+
+
+func test_a_preference_update_recovers_an_interrupted_file_and_preserves_other_sections() -> void:
+	_with_scratch_settings(func() -> void:
+		var path := ProjectSettings.globalize_path(UserSettings.path)
+		var previous := path + ".previous"
+		assert_true(UserSettings.set_value("display", "interface_scale", 125))
+		assert_true(UserSettings.set_value("campaign", "losses", true))
+		assert_true(GameOptions.save_preferred(GameOptions.normal(false, false)))
+		assert_eq(DirAccess.rename_absolute(path, previous), OK)
+		assert_eq(UserSettings.get_value("display", "interface_scale", 100), 125)
+		assert_true(UserSettings.has_section("campaign") and UserSettings.has_value("campaign", "losses"))
+		assert_eq(GameOptions.load_preferred().to_dict(), GameOptions.normal(false, false).to_dict())
+		assert_true(GameOptions.save_preferred(GameOptions.classic()))
+		assert_true(not FileAccess.file_exists(previous))
+		assert_eq(UserSettings.get_value("campaign", "losses", false), true)
+		assert_eq(UserSettings.get_value("display", "interface_scale", 100), 125)
+		assert_eq(GameOptions.load_preferred().to_dict(), GameOptions.classic().to_dict())
+		if FileAccess.file_exists(previous):
+			DirAccess.remove_absolute(previous))
+
+
+func test_nonfinite_speed_steps_cannot_disable_the_simulation_clock() -> void:
+	for steps in [[1.0, NAN], [1, 2, NAN, 8], [1, INF], [NAN, 2.0]]:
+		assert_true(not GameOptions.valid_scales(steps))
+		assert_eq(GameOptions.from_dict({"time_scales": steps}).time_scales, GameOptions.NORMAL_SCALES)
+
+
+func test_changing_rules_repairs_non_boolean_audio_and_rejects_partial_ladders() -> void:
+	_with_scratch_settings(func() -> void:
+		assert_true(UserSettings.set_value("audio", "voice", "off"))
+		assert_true(UserSettings.set_value("audio", "ambient", 1))
+		assert_true(GameOptions.save_preferred(GameOptions.classic()))
+		assert_eq(GameOptions.load_preferred().to_dict(), GameOptions.classic().to_dict())
+		assert_eq(UserSettings.get_value("audio", "voice", null), true)
+		assert_eq(UserSettings.get_value("audio", "ambient", null), true)
+		assert_true(UserSettings.set_value("gameplay", "time_scales", [1, "broken", 8]))
+		assert_eq(GameOptions.load_preferred().time_scales, GameOptions.NORMAL_SCALES))
