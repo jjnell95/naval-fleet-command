@@ -235,6 +235,10 @@ func _selection_hint() -> void:
 		_prompt("Click a platform to select it   •   Right-click for options   •   H for keys",
 			["Click a platform   •   H for keys", "Click to select  •  H for keys", "H for keys"])
 	elif count > 1:
+		var course := map.group_course_at_pointer()
+		if course != null:
+			_course_hint(course, Input.is_key_pressed(KEY_SHIFT))
+			return
 		_prompt("%d selected   •   Right-click a selected platform for orders" % count,
 			["%d selected   •   Right-click for orders" % count, "%d   •   Right-click for orders" % count, "%d  •  Right-click orders" % count, "%d selected  •  Orders" % count])
 	else:
@@ -247,6 +251,26 @@ func _selection_hint() -> void:
 		else:
 			var order := DataDisplay.orders_text(u)
 			_prompt("%s  |  %s" % [u.callsign, order], ["%s  |  %s" % [number, order], order, "%s  |  %s…" % [number, order.get_slice(" ", 0)], number])
+
+
+func _course_hint(course: CoursePreview, append: bool) -> void:
+	var notes := course.notes()
+	if notes.is_empty() and course.accepted == course.total:
+		var action := "order another leg" if append else "order a course"
+		var count := course.total
+		_prompt("%d selected   •   Right-click to %s   •   Shift adds a leg" % [count, action],
+			["%d selected   •   Right-click to %s" % [count, action], "%d   •   Right-click orders" % count])
+		return
+	var summary := course.title(append)
+	var brief := summary
+	if course.accepted > 0:
+		summary = "Right-click  ·  " + summary
+		brief = "%s %d/%d" % ["Add leg" if append else "Course", course.accepted, course.total]
+	if not notes.is_empty():
+		summary += "  ·  " + "  ·  ".join(notes)
+		_prompt(summary, [brief + "  ·  " + notes[0], brief], "Sea routes are checked when you give the order.")
+	else:
+		_prompt(summary, ["No course here"])
 
 
 func _prompt(full: String, shorter: Array, detail := "") -> void:

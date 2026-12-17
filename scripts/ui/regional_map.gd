@@ -490,9 +490,13 @@ func _gui_input(event: InputEvent) -> void:
 func right_click(point: Vector2, append: bool) -> void:
 	if map == null:
 		return
-	if map.request_move(regional_to_world(point), append):
+	var target := regional_to_world(point)
+	if map.request_move(target, append):
 		return
-	advice.emit("Hook a platform before you send it from the regional display" if map.selected.is_empty() else "No hooked platform can be sent there")
+	if map._has_controllable_selection():
+		advice.emit(map._move_acceptance(target).title(append))
+	else:
+		advice.emit("Hook a platform before you send it from the regional display" if map.selected.is_empty() else "No hooked platform can be sent there")
 
 
 # --- Drawing ----------------------------------------------------------------------------
