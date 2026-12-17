@@ -6,7 +6,7 @@
 // delete it and reload again to see the deletion kept.
 // Usage (from the repository root):
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
-// Append --chart-drags to check Escape and a release delivered in the same browser turn.
+// Append --chart-drags for same-frame Escape and named view recall across a browser restart.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
 // and opens /play/index.html; needs Playwright and a Chromium.
@@ -214,15 +214,25 @@ async function bridgeView(page, report, out, name) {
 
 // Pause over a distinctive stretch of coastline, clear of the pointer card,
 // message strip and ships. The same location should draw the same pixels.
+async function coastPatch(page, report, out, name) {
+  await frames(page);
+  const file = path.join(out, 'coast-' + name + '.png');
+  const png = await page.screenshot({ path: file, clip: { x: 413, y: 355, width: 354, height: 149 } });
+  report.screenshots.push(file);
+  return png;
+}
+
+async function dragChart(page, button, x, y, dx, dy) {
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button });
+  await page.mouse.move(x + dx, y + dy, { steps: 2 });
+}
+
+const panCoast = page => dragChart(page, 'right', 1131, 219, 140, 60);
+
 async function chartDrags(page, report, out) {
   await page.keyboard.press('Space');
-  const coast = async name => {
-    await frames(page);
-    const file = path.join(out, 'coast-' + name + '.png');
-    const png = await page.screenshot({ path: file, clip: { x: 413, y: 355, width: 354, height: 149 } });
-    report.screenshots.push(file);
-    return png;
-  };
+  const coast = name => coastPatch(page, report, out, name);
   // Insert a complete Escape stroke immediately before the real mouseup.
   // Separate Playwright calls can accidentally let a frame run between them.
   const escapeOnRelease = async () => page.evaluate(() => {
@@ -235,25 +245,19 @@ async function chartDrags(page, report, out) {
       }
     }, { once: true, capture: true });
   });
-  const drag = async (button, x, y, dx, dy) => {
-    await page.mouse.move(x, y);
-    await page.mouse.down({ button });
-    await page.mouse.move(x + dx, y + dy, { steps: 2 });
-  };
-  const pan = () => drag('right', 1131, 219, 140, 60);
   const original = await coast('start');
-  await pan();
+  await panCoast(page);
   const preview = await coast('drag');
   await escapeOnRelease();
   await page.mouse.up({ button: 'right' });
   const canceled = await coast('cancel');
-  await pan();
+  await panCoast(page);
   await page.mouse.up({ button: 'right' });
   const moved = await coast('release');
   if (preview.equals(original) || !canceled.equals(original) || !moved.equals(preview)) {
     report.errors.push('Chart drag did not preview, cancel or commit at the expected position');
   }
-  await drag('left', 123, 741, 25, 12);
+  await dragChart(page, 'left', 123, 741, 25, 12);
   const regional = await coast('regional');
   await escapeOnRelease();
   await page.mouse.up();
@@ -261,6 +265,17 @@ async function chartDrags(page, report, out) {
   if (regional.equals(moved) || !returned.equals(moved)) {
     report.errors.push('Regional drag did not move and then restore the chart');
   }
+  // Name the second view, then save the engagement at the first one. Z
+  // must still return to exactly the named coast after a page reload.
+  await page.keyboard.press('Shift+z');
+  await frames(page);
+  await page.keyboard.type('Convoy');
+  await frames(page);
+  await page.keyboard.press('Enter');
+  await frames(page);
+  await page.keyboard.press('[');
+  const beforeSave = await coast('back');
+  if (!beforeSave.equals(original)) report.errors.push('Back did not restore the first chart view');
   // The bridge check below also proves that Escape did not drop the selection.
 }
 
@@ -290,7 +305,8 @@ async function playAndSave(page, report, out) {
   await page.keyboard.press('Enter');
   await frames(page);
   await shot(page, report, out, 'browser-centered.png');
-  if (process.argv.slice(4).includes('--chart-drags')) await chartDrags(page, report, out);
+  const named = process.argv.slice(4).includes('--chart-drags');
+  if (named) await chartDrags(page, report, out);
   // Resizing the observer redraws the coastline masks. Wait for real
   // frames on both sides of the transition, including on software WebGL.
   for (let i = 0; i < 2; i++) {
@@ -333,6 +349,22 @@ async function playAndSave(page, report, out) {
   report.save.restored_bridge = await bridgeView(page, report, out, 'browser-restored-bridge.png');
   await page.keyboard.press('F10');
   await frames(page);
+  if (named) {
+    const beforeRecall = await coastPatch(page, report, out, 'loaded');
+    // Render an independent reference by repeating the original gesture.
+    // Keep both pixel comparisons in this WebGL context. A fresh context
+    // can round a handful of shoreline colours differently.
+    await panCoast(page);
+    await page.mouse.up({ button: 'right' });
+    const reference = await coastPatch(page, report, out, 'reference');
+    await page.keyboard.press('[');
+    const back = await coastPatch(page, report, out, 'returned');
+    await page.keyboard.press('z');
+    const recalled = await coastPatch(page, report, out, 'recalled');
+    report.save.view_recalled = !beforeRecall.equals(reference) && beforeRecall.equals(back) && recalled.equals(reference);
+    if (!report.save.view_recalled) report.errors.push('The named chart view changed after reload');
+    await shot(page, report, out, 'browser-view.png');
+  }
   // Delete it from the list and reload: a deletion has to reach the browser's storage too.
   await page.keyboard.press('Control+Shift+O');
   await frames(page);

@@ -35,6 +35,7 @@ var radio := RadioNet.new()
 var voice: CrewVoice
 var _control_groups: Dictionary = {}
 var regional: RegionalMap
+var _view_editor: ChartViewEditor
 
 var _library: PlatformLibrary
 var _report: AfterAction
@@ -187,6 +188,8 @@ func _ready() -> void:
 	regional.name = "RegionalMap"
 	regional.map = map
 	_regional_frame.add_child(regional)
+	regional.views.recall_requested.connect(_recall_view)
+	regional.views.edit_requested.connect(_edit_view)
 	_bottom_strip.resized.connect(_fit_bottom_strip)
 	_cds_menus = CdsMenus.new()
 	_cds_menus.name = "CdsMenus"
@@ -603,6 +606,8 @@ func _refused(path: String, document: Dictionary = {}) -> bool:
 
 func _close_engagement_dialogs() -> void:
 	_control_groups.clear()
+	_view_editor.hide()
+	regional.views.restore({})
 	command_bar.groups.refresh(_control_groups, map)
 	if _mark_dialog != null:
 		_mark_dialog.hide()
@@ -859,6 +864,7 @@ func _autosave_if_due(leaving := false, kept := {}) -> void:
 ## What the screen itself has recorded that the simulation does not hold: the observed journal and
 ## comms, the after-action counters, the commander's groups, own track numbers and the view.
 func _capture_presentation() -> Dictionary:
+	var navigation := regional.capture_navigation()
 	var numbers := []
 	for u: Unit in map._own_numbers:
 		numbers.append([u.id, map._own_numbers[u]])
@@ -883,7 +889,8 @@ func _capture_presentation() -> Dictionary:
 		"control_groups": _control_groups.duplicate(true),
 		"own_numbers": numbers,
 		"selected": selected,
-		"view": map.chart_view(),
+		"view": navigation.view,
+		"saved_views": regional.views.saved.duplicate(true),
 		"camera": _world_view.capture_camera_view(),
 		"views_swapped": _views_swapped,
 		"chart_full": _chart_full,
@@ -891,7 +898,7 @@ func _capture_presentation() -> Dictionary:
 		"world_full": _world_full,
 		"selected_track": map.selected_track.id if map.selected_track != null else "",
 		"inspecting_track": map.inspection_track() != null,
-		"follow_selection": map.follow_selection,
+		"follow_selection": navigation.follow,
 		"reveal_on_return": map.reveal_on_return,
 		"time_rate": SimClock.multiplier(),
 		"pause_at_station": _sailing.pause_at_station,
@@ -951,6 +958,7 @@ func _restore_presentation(d: Dictionary) -> void:
 		_arrange_views()
 		_world_view.restore_camera_view(camera)
 	map.restore_chart_view(view)
+	regional.views.restore(d.get("saved_views"))
 	var marks: Variant = d.get("chart_marks", {})
 	map.annotations.restore(marks)
 	# Old label-only saves used Vector2 keys inside chart_marks. The label reader ignores
@@ -1305,6 +1313,14 @@ func _build_screens() -> void:
 	add_child(_saves)
 	_saves.hide()
 	_build_mark_dialog()
+	_view_editor = ChartViewEditor.new()
+	_view_editor.theme = theme
+	_view_editor.notice.connect(radio.advise)
+	_view_editor.visibility_changed.connect(func() -> void:
+		if not _view_editor.visible:
+			_restore_modal_pause_if_clear()
+			call_deferred("_focus_map_if_clear"))
+	add_child(_view_editor)
 
 
 func _build_mark_dialog() -> void:
@@ -1494,6 +1510,7 @@ func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -
 func _has_visible_modal() -> bool:
 	return _air_picking \
 		or (_mark_dialog != null and _mark_dialog.visible) \
+		or (_view_editor != null and _view_editor.visible) \
 		or (_menu != null and _menu.visible) \
 		or (_briefing != null and _briefing.visible) \
 		or (_editor != null and _editor.visible) \
@@ -1925,6 +1942,8 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "focus_selection", "label": "Centre on selection and target", "description": "Center one item or fit the complete shooter-target problem.", "shortcut": "C", "enabled": not map.selected.is_empty() or has_target, "reason": "Hook a platform or contact first."},
 		{"id": "follow_selection", "label": "Follow selection or target", "description": "Keep the hooked contact or single hooked platform centered.", "shortcut": "F", "enabled": map.can_follow_selection(), "state": "on" if map.follow_selection else "off", "reason": "Hook one platform or a contact first."},
 		{"id": "fit_fleet", "label": "Fit friendly force", "description": "Frame the force's ships and boats with sea room round them.", "shortcut": "Home", "enabled": true},
+		{"id": "save_chart_view", "label": "Save chart view", "description": "Name this area and zoom level for quick recall in this engagement.", "shortcut": "Shift+Z", "enabled": true},
+		{"id": "cycle_chart_view", "label": "Next saved chart view", "description": "Visit the next named view. Keep the current selection.", "shortcut": "Z", "enabled": not regional.views.saved.is_empty()},
 		{"id": "previous_chart_view", "label": "Previous chart view", "description": "Return to the position and scale before a chart jump.", "shortcut": "[", "enabled": map.can_revisit_chart_view()},
 		{"id": "next_chart_view", "label": "Next chart view", "description": "Go forward through the chart views you revisited.", "shortcut": "]", "enabled": map.can_revisit_chart_view(true)},
 		{"id": "fit_theatre", "label": "Fit operation area", "description": "Return to the scenario's full chart extent.", "shortcut": "", "enabled": true},
@@ -2041,7 +2060,7 @@ func _run_palette_action(id: String) -> void:
 				"orders_menu":
 					items = CdsMenus.orders_items(map.selected, map.selected_track, _all_controllable(map.selected), _all_movable(map.selected), simulation.weapon_manager)
 				"chart_menu":
-					items = CommandBar.chart_items(map, _chart_full)
+					items = CommandBar.chart_items(map, _chart_full, regional.views)
 				"time_menu":
 					if _world_full:
 						button = _world_view.watch.buttons.time_menu
@@ -2058,6 +2077,10 @@ func _run_palette_action(id: String) -> void:
 			_apply_order_to_selection(Order.intercept())
 		"chart_ruler":
 			_toggle_chart_tool(TacticalMap.InteractionMode.RULER)
+		"save_chart_view":
+			_edit_view("")
+		"cycle_chart_view":
+			_recall_view(regional.views.next_slot(map))
 		"chart_mark":
 			_leave_air_pick_for_tool()
 			if _has_visible_modal():
@@ -2304,7 +2327,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# time hotkeys cannot leak through and change a mission behind a modal.
 	if _command_palette.visible:
 		return
-	if _mark_dialog.visible:
+	if _mark_dialog.visible or _view_editor.visible:
 		return
 	if _key_help.visible:
 		_key_help.close()
@@ -2441,6 +2464,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if k.shift_pressed:
 		match k.keycode:
+			KEY_Z:
+				_run_palette_action("save_chart_view")
 			KEY_B:
 				_run_palette_action("chart_ruler")
 			KEY_G:
@@ -2502,6 +2527,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			map.toggle_range_circle()
 		KEY_COMMA, KEY_PERIOD:
 			_cycle_platform(-1 if k.keycode == KEY_COMMA else 1)
+		KEY_Z:
+			_run_palette_action("cycle_chart_view")
 		KEY_INSERT:
 			_run_palette_action("chart_mark")
 		KEY_F3:
@@ -2876,7 +2903,35 @@ func _reveal_chart() -> void:
 		map.grab_focus()
 
 
+func _edit_view(slot: String) -> void:
+	if not slot.is_empty() and not regional.views.saved.has(slot):
+		return
+	_reveal_chart()
+	_begin_modal_pause(true)
+	_view_editor.open_for(regional.views, map, slot)
+
+
+func _recall_view(slot: String) -> void:
+	if not regional.views.saved.has(slot):
+		radio.advise("No saved views. Shift+Z saves the current chart.")
+		return
+	# Stop an unfinished pointer gesture before the jump. A delayed button
+	# release must not restore the old camera or complete a chart order.
+	map.cancel_drag()
+	regional.cancel_drag()
+	map.reveal_on_return = false
+	_reveal_chart()
+	var before := map.chart_view()
+	var view: Dictionary = regional.views.saved[slot]
+	map.restore_chart_view(view)
+	map.remember_chart_jump(before)
+	regional.views.sync(map)
+	radio.advise("View %s  ·  %s" % [slot, view.label])
+
+
 func _navigate_chart(id: String) -> void:
+	map.cancel_drag()
+	regional.cancel_drag()
 	match id:
 		"focus_selection":
 			map.center_on_selection()
@@ -3579,6 +3634,10 @@ func _on_display_menu(viewport_pos := Vector2.INF) -> void:
 
 func _run_cds_action(action: Dictionary) -> void:
 	match str(action.get("kind", "")):
+		"recall_view":
+			_recall_view(action.slot)
+		"edit_view":
+			_edit_view(action.slot)
 		"store_group":
 			_store_control_group(int(action["number"]))
 		"recall_group":

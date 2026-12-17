@@ -24,6 +24,7 @@ const COMMANDS := [
 		["Wheel, + / -", "Zoom · Ctrl-drag to zoom into a box"],
 		["Home / C / F", "Fit force / centre / follow"],
 		["[ / ]", "Previous / next chart view"],
+		["Shift+Z / Z", "Save a named chart view / recall the next one"],
 		["Insert", "Click to label a chart position or edit a mark"],
 		["W", "Plot a route · Shift adds legs · Drag a waypoint to move it"],
 		["Shift+W", "Patrol area: click two opposite corners"],

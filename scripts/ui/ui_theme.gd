@@ -633,6 +633,41 @@ static func _panels(t: Theme, on_navy: bool) -> void:
 	t.set_stylebox("panel", "AcceptDialog", _pad(_box(JFC_GREY, Color.TRANSPARENT, 0, 0), 10, 8))
 
 
+## Small bank of saved positions on the command strip or the regional chart.
+static func slot_keys(labels: PackedStringArray, width: int) -> Array[Button]:
+	var face := bevel(Color("132a42"), true, 0.0, Color("5e7689"))
+	face.face_top = Color("081b30")
+	var active := bevel(Color("226387"), true, 0.0, Color("90dafa"))
+	active.face_top = Color("134564")
+	var hover := bevel(Color("327294"), false, 0.0, Color("93d4f7"))
+	hover.face_top = Color("255374")
+	for style in [face, active, hover]:
+		style.content_margin_left = 2
+		style.content_margin_right = 2
+		style.content_margin_top = 1
+		style.content_margin_bottom = 1
+	var result: Array[Button] = []
+	for label in labels:
+		var key := Button.new()
+		key.text = label
+		key.focus_mode = Control.FOCUS_NONE
+		key.toggle_mode = true
+		key.custom_minimum_size.x = width
+		key.add_theme_font_size_override("font_size", 14)
+		key.add_theme_stylebox_override("normal", face)
+		key.add_theme_stylebox_override("pressed", active)
+		key.add_theme_stylebox_override("hover_pressed", active)
+		key.add_theme_stylebox_override("hover", hover)
+		key.add_theme_stylebox_override("disabled", face)
+		key.add_theme_color_override("font_disabled_color", Color("8498ae"))
+		key.add_theme_color_override("font_hover_color", Color.WHITE)
+		key.add_theme_color_override("font_hover_pressed_color", Color("ffed9d"))
+		key.add_theme_color_override("font_color", Color("d3ecff"))
+		key.add_theme_color_override("font_pressed_color", Color("ffdf77"))
+		result.append(key)
+	return result
+
+
 ## Sets every state of a bevelled button on `type` with its padding.
 static func _bevel_button(t: Theme, type: String, face: Color, h: float, v: float, radius := float(RADIUS), ink := INK) -> void:
 	t.set_stylebox("normal", type, _pad(bevel(face, false, radius), h, v))

@@ -64,6 +64,25 @@ func test_quick_orbit_finishes_on_release_with_or_without_one_last_mouse_event()
 	_close(main)
 
 
+func test_save_during_an_orbit_or_bridge_turn_preserves_the_committed_heading() -> void:
+	var main := _watch()
+	var view := main._world_view
+	for aboard in [false, true]:
+		if aboard:
+			view._toggle_deck()
+			view._process(0.016)
+		var before := view.capture_camera_view()
+		var at := view.size * 0.5
+		var motion := Vector2(68, 20)
+		_button(view, at, true)
+		_turn(view, at + motion, motion)
+		assert_eq(main._capture_presentation().camera, before, "do not save a half-finished turn")
+		assert_true(view.drag_pending())
+		_button(view, at + motion, false)
+		assert_true(main._capture_presentation().camera != before, "commit the released angle")
+	_close(main)
+
+
 func test_cancel_orbit_keeps_the_full_view_hook_and_menu_untouched() -> void:
 	var main := _watch()
 	var view := main._world_view

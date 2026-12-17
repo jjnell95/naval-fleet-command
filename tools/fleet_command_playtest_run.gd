@@ -60,6 +60,10 @@ func run(scene_tree: SceneTree) -> void:
 	await _chart_click(frigate.position)
 	checks["own ship selected through chart input"] = main.map.selected == [frigate]
 	await _shot("command")
+	await _saved_views()
+	if OS.get_cmdline_user_args().has("--views-only"):
+		_finish()
+		return
 	await _command_panes()
 	if OS.get_cmdline_user_args().has("--command-panes-only"):
 		_finish()
@@ -521,6 +525,57 @@ func _key_in(viewport: Viewport, keycode: Key, ctrl := false, shift := false) ->
 		event.shift_pressed = shift
 		viewport.push_input(event, true)
 	await _frames()
+
+
+func _saved_views() -> void:
+	var chart := main.map
+	var pane := main.regional
+	var tabs := pane.views
+	var edit := main._view_editor
+	var viewport := main.get_viewport()
+	var original := chart.chart_view()
+	var selection := chart.selected.duplicate()
+	await _key_in(viewport, KEY_Z, false, true)
+	checks["name the current chart from the keyboard"] = edit.visible and edit._name.has_focus() and edit.get_ok_button().disabled
+	if not edit.visible:
+		return
+	await _type_in(edit._name, "Convoy")
+	await _key_in(edit, KEY_ENTER)
+	checks["named view gets a regional key"] = not edit.visible and _fits(tabs._keys.A) and tabs.saved.has("A")
+	if not checks["named view gets a regional key"]:
+		return
+	chart.fit_to(chart.center_nm + Vector2(7, 5), 66.0)
+	await _frames()
+	var second := chart.chart_view()
+	await _click_control(tabs._add)
+	checks["plus opens the next empty slot"] = edit.visible and edit._slot == "B"
+	if not edit.visible:
+		return
+	await _type_in(edit._name, "Northern exit")
+	await _shot("name-chart-view")
+	await _key_in(edit, KEY_ENTER)
+	await _move(tabs._keys.A.get_global_rect().get_center())
+	checks["one caption for a named view"] = tabs._keys.A.tooltip_text.is_empty() and _fits(pane._caption)
+	checks["preview the saved area without panning"] = pane._saved_box.has_area() and chart.chart_view() == second and pane._caption.text.contains("Convoy") and not pane._caption.get_global_rect().intersects(tabs.get_global_rect())
+	await _shot("chart-views")
+	await _click_control(tabs._keys.A)
+	checks["recall by letter preserves the group"] = chart.chart_view() == original and chart.selected == selection and tabs._keys.A.button_pressed
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	checks["back undoes the saved jump"] = chart.chart_view() == second
+	await _key_in(viewport, KEY_Z)
+	checks["Z cycles around the row"] = chart.chart_view() == original and SimClock.paused
+	var course := frigate.waypoints.duplicate()
+	await _click(tabs._keys.B.get_global_rect().get_center(), MOUSE_BUTTON_RIGHT)
+	checks["right-click edits a slot without plotting"] = edit.visible and edit._name.text == "Northern exit" and frigate.waypoints == course
+	if edit.visible:
+		await _type_in(edit._name, "Discard")
+		await _key_in(edit, KEY_ESCAPE)
+		checks["Escape retains both views"] = not edit.visible and tabs.saved.B.label == "Northern exit"
+	for slot: String in ["B", "A"]:
+		await _click(tabs._keys[slot].get_global_rect().get_center(), MOUSE_BUTTON_RIGHT)
+		if edit.visible:
+			await _window_click(edit, edit._remove.get_global_rect().get_center())
+	checks["last removal clears the tabs"] = not tabs.visible and tabs.saved.is_empty() and chart.selected == selection and chart.chart_view() == original
 
 
 func _command_panes() -> void:

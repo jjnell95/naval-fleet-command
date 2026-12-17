@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Named chart views, December 2026
+
+- Keep up to four named views with an engagement. **Shift+Z** saves the current position and zoom. **Z** cycles through them. The regional map previews each area when you hover over its letter.
+- Use **[** to return after panning the main chart. A cancelled drag leaves the history alone.
+- Saving during a chart drag or a 3D camera turn keeps the position from before the gesture. If you were following a ship when you started dragging, the save remembers that too.
+
 ## Returning to the browser game, December 2026
 
 - The browser now downloads the 3D models in two smaller files. A browser that skipped caching the previous 50 MB file can reuse both parts on a return visit. The first visit still downloads the full artwork.

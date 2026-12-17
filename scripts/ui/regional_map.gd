@@ -52,6 +52,8 @@ var _origin_box := Rect2()
 var _pointer := Vector2.INF
 var _marked := Vector2.INF
 var _caption: Label
+var views: ChartViews
+var _saved_box := Rect2()
 
 
 func _ready() -> void:
@@ -87,6 +89,8 @@ func _ready() -> void:
 	_caption.add_theme_stylebox_override("normal", plate)
 	_caption.hide()
 	add_child(_caption)
+	views = ChartViews.new()
+	add_child(views)
 	mouse_exited.connect(_leave)
 	resized.connect(cancel_drag)
 	visibility_changed.connect(_sync_visibility)
@@ -100,6 +104,7 @@ func _sync_visibility() -> void:
 	else:
 		cancel_drag()
 		_leave()
+		_saved_box = Rect2()
 
 
 func _process(delta: float) -> void:
@@ -149,6 +154,12 @@ func _update_layers(own: Array[Unit]) -> void:
 
 func drag_pending() -> bool:
 	return _press_position.is_finite()
+
+
+func capture_navigation() -> Dictionary:
+	if _dragging and not _pan_view.is_empty():
+		return {"view": _pan_view.duplicate(), "follow": _pan_follow}
+	return map.capture_navigation()
 
 
 ## Roll back the camera only if this gesture actually moved it.
@@ -304,12 +315,31 @@ func _mark(dot: Vector2, text: String) -> void:
 		_caption.size.x = size.x - 8.0
 		_caption.max_lines_visible = 2 if size.y >= 108.0 else 1
 		_caption.size.y = 42.0 if _caption.max_lines_visible == 2 and _caption.get_line_count() > 1 else 22.0
-		_caption.position = Vector2(4, size.y - _caption.size.y - 4 if dot.y < size.y * 0.5 else 4)
+		var bottom := size.y - _caption.size.y - 4.0
+		if views.visible:
+			bottom -= views.size.y + ChartViews.MARGIN
+		_caption.position = Vector2(4, bottom if dot.y < size.y * 0.5 and bottom >= 4.0 else 4.0)
 	if not _dragging:
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if dot.is_finite() else Control.CURSOR_ARROW
 
 
 func _preview(tracks: Array, own: Array[Unit]) -> void:
+	var box := Rect2()
+	if views != null and map != null:
+		views.sync(map)
+		if not _dragging and views.saved.has(views.hover):
+			var area: Dictionary = views.saved[views.hover]
+			var span := map.size * (_scale() / float(area.ppn))
+			box = Rect2(world_to_regional(area.center) - span * 0.5, span)
+			var caption := "%s  ·  %s" % [views.hover, area.label]
+			if size.y >= 150.0:
+				caption += "\nRight-click to edit"
+			_mark(box.get_center(), caption)
+	if _saved_box != box:
+		_saved_box = box
+		queue_redraw()
+	if box.has_area():
+		return
 	if _dragging:
 		_mark(view_rect().get_center(), map._position_text(map.center_nm))
 	elif _pointer.is_finite() and Rect2(Vector2.ZERO, size).has_point(_pointer):
@@ -487,6 +517,11 @@ func _draw() -> void:
 		else:
 			draw_circle(_view_box.get_center(), 3.0, COL_VIEW_EDGE)
 			draw_circle(_view_box.get_center(), 2.0, COL_VIEW)
+	if _saved_box.has_area():
+		# The gold outline is a preview. The violet one remains the actual chart.
+		draw_rect(_saved_box, Color(COL_MARK, 0.12))
+		draw_rect(_saved_box, COL_VIEW_EDGE, false, 3.0)
+		draw_rect(_saved_box, COL_MARK, false, 1.0)
 	if _dragging and _origin_box.has_area():
 		var a := _origin_box.position.round()
 		var b := _origin_box.end.round()

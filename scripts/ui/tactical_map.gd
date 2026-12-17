@@ -977,9 +977,20 @@ func chart_view() -> Dictionary:
 	return {"center": center_nm, "ppn": ppn}
 
 
+## A save can occur between mouse down and release. Keep the last accepted
+## picture and the follow switch together, without interrupting the drag.
+func capture_navigation() -> Dictionary:
+	if _drag_mode == DragMode.PAN and _drag_moved:
+		return {"view": _pan_view.duplicate(), "follow": _pan_follow}
+	return {"view": chart_view(), "follow": follow_selection}
+
+
 func restore_chart_view(view: Dictionary) -> void:
 	var center: Variant = view.get("center")
-	var scale_px: float = float(view.get("ppn", ppn))
+	var zoom: Variant = view.get("ppn", ppn)
+	if not (zoom is float or zoom is int):
+		return
+	var scale_px := float(zoom)
 	if not center is Vector2 or not center.is_finite() or not is_finite(scale_px) or scale_px <= 0.0:
 		return
 	_pending_fit = false
@@ -989,7 +1000,7 @@ func restore_chart_view(view: Dictionary) -> void:
 	queue_redraw()
 
 
-## Only explicit jumps and fits add history. Following a moving ship and rolling the wheel
+## Jumps, fits and completed pans add history. Following a moving ship and rolling the wheel
 ## leave the original view one step away. History contains positions and scale, never units.
 func remember_chart_jump(before: Dictionary) -> void:
 	if before == chart_view():
@@ -1528,6 +1539,7 @@ func _finish_pan(e: InputEventMouseButton) -> void:
 	var additive := _shift_at_press or e.shift_pressed
 	if _drag_moved:
 		_pan_to(e.position)
+		remember_chart_jump(_pan_view)
 	_end_drag()
 	if not clicked:
 		return

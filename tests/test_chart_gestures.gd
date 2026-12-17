@@ -136,6 +136,32 @@ func test_chart_pan_commits_the_exact_preview() -> void:
 	_close(main)
 
 
+func test_completed_pan_has_one_history_step_and_a_save_keeps_only_the_accepted_view() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var chart := main.map
+	chart.select_units([chart._own_units()[0]])
+	chart.set_follow_selection(true)
+	var before := chart.chart_view()
+	var start := Vector2(910, 230)
+	var end := start + Vector2(84, 24)
+	_button(main, start, MOUSE_BUTTON_RIGHT, true)
+	_drag(main, start, end, MOUSE_BUTTON_MASK_RIGHT)
+	var preview := chart.chart_view()
+	var save := main._capture_presentation()
+	assert_eq(save.view, before, "ignore the unfinished pan")
+	assert_true(save.follow_selection, "follow still belongs to the accepted view")
+	assert_true(chart.drag_pending() and chart.chart_view() == preview, "saving leaves the gesture alone")
+	_button(main, end, MOUSE_BUTTON_RIGHT, false)
+	assert_eq(main._capture_presentation().view, preview, "the release commits the pan")
+	_key(main, KEY_BRACKETLEFT)
+	assert_eq(chart.chart_view(), before)
+	assert_true(not chart.can_revisit_chart_view())
+	_key(main, KEY_BRACKETRIGHT)
+	assert_eq(chart.chart_view(), preview)
+	_close(main)
+
+
 func test_a_coalesced_drag_pans_to_the_release_and_cannot_issue_a_course_change() -> void:
 	var main := _open("northern_passage.json")
 	_window(main)

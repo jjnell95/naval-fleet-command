@@ -11,6 +11,17 @@ The 1999 *Fleet Command* manual describes clicking a contact on the regional dis
 
 ![A player-written Watch Point on the North Cape chart, with the selected destroyer visible below](2026-11-29-chart-mark.png)
 
+## Keep a few places in reach
+
+Frame the area you want and press **Shift+Z** or choose **Chart → Saved views → Save current view**. Type a name and press **Enter**. The first free letter is selected for a new area. Once all four are in use, choose which one to replace. A saved view keeps its position and zoom as ships move. It travels with the saved engagement.
+
+- Hover over a letter on the regional map to preview that area in gold. The violet box still shows the current chart.
+- Click a letter, choose the name from **Chart → Saved views** or press **Z** to cycle through the views. The chart stops following a moving ship. You keep your selection and plotting tool. **[** returns to the previous view.
+- Right-click a letter to rename it or remove it. Renaming keeps the original position. To move a view, frame the new area and use **Shift+Z** to replace that letter.
+- Use **+** to add another view. The letters disappear when you remove the last view. Both keyboard layouts use the same shortcuts.
+
+![Preview of the Convoy view in gold inside the current violet frame](2026-12-17-chart-views.png)
+
 ## Measure between two points
 
 Choose **Chart → Measure distance and bearing** or press **Shift+B** on either keyboard layout. Drag from the first point to the second, or click once at each end. The arrow points toward the second mark. The gold label shows nautical miles and bearing clockwise from true north. Long ticks match the scale bar.

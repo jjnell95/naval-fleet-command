@@ -10,6 +10,8 @@ The main chart is north-up. The longer ticks along its edges are one scale bar a
 
 Hover over a regional dot to see its chart number. Click it to center the report. Drag the violet frame to pan, press **Esc** to cancel or use **[** to return to the previous view. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Use **Shift+B** to measure a distance and true bearing without moving the selected ship. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
 
+**Shift+Z** saves a named view. Keep up to four per engagement. Hover over a letter on the regional map to preview the area, click it to return there or press **Z** to cycle through your [saved views](docs/2026-12-17-chart-views.png). Your ships stay selected. Right-click a letter to rename or remove it.
+
 ## Play
 
 **In the browser:** [jjnell95.github.io/naval-fleet-command](https://jjnell95.github.io/naval-fleet-command/). Nothing to install. It needs a desktop or laptop with a keyboard and a mouse or trackpad, and a browser with WebGL 2 and WebAssembly (current Chrome, Edge, Firefox and Safari). The first visit downloads the game once and the browser keeps it. A phone is told before the download that the chart is too small to read and that many orders need keys.
@@ -121,6 +123,7 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Right-drag, arrows | Pan |
 | Wheel, + / - | Zoom |
 | Home / C / F | Fit force / centre / follow |
+| Shift+Z / Z | Save the chart position and zoom / cycle through saved views |
 | [ / ] | Previous / next chart view |
 | W | Plot a route. Shift-click each turn, then click the destination |
 | Click or drag a boxed + on the selected route | Insert a turn and preview the arrival time. Right-click a waypoint to insert a turn on a short leg |

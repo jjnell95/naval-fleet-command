@@ -98,7 +98,8 @@ var _hook_track: Track = null
 var _hook_inspection: Track = null
 var _dragging := false
 var _last_drag := Vector2.ZERO
-var _start_angles := Vector2.ZERO
+var _start_pan := 0.0
+var _start_pitch := 0.0
 var _entries: Array = []
 ## The simulation only moves on its ticks, so the entries (what may be drawn, and where) are rebuilt
 ## when it has ticked or the hook has changed, not every frame; in between the scene carries things
@@ -251,6 +252,17 @@ func capture_camera_view() -> Dictionary:
 		saved["aboard"] = _deck.save()
 	elif _lift.flight != null:
 		saved["lift"] = _lift.save()
+	if _dragging:
+		# Snapshot what Escape would restore. Wheel zoom is independent.
+		if saved.has("aboard"):
+			saved.aboard.x = _start_pan
+			saved.aboard.y = _start_pitch
+		elif saved.has("lift"):
+			saved.lift.pan = _start_pan
+			saved.lift.pitch = _start_pitch
+		else:
+			saved.azimuth = _start_pan
+			saved.pitch = _start_pitch
 	if _followed_aircraft != null:
 		saved["followed_aircraft"] = _followed_aircraft.id
 	return saved
@@ -941,11 +953,14 @@ func _begin_drag(point: Vector2) -> void:
 	_dragging = true
 	_last_drag = point
 	if _lift.flight != null:
-		_start_angles = Vector2(_lift.pan, _lift.pitch)
+		_start_pan = _lift.pan
+		_start_pitch = _lift.pitch
 	elif _deck.ship != null:
-		_start_angles = _deck.pan
+		_start_pan = _deck.pan.x
+		_start_pitch = _deck.pan.y
 	else:
-		_start_angles = Vector2(rig.orbit_az, rig.orbit_pitch)
+		_start_pan = rig.orbit_az
+		_start_pitch = rig.orbit_pitch
 	mouse_default_cursor_shape = Control.CURSOR_DRAG
 
 
@@ -973,13 +988,13 @@ func cancel_drag() -> void:
 	if not _dragging:
 		return
 	if _lift.flight != null:
-		_lift.pan = _start_angles.x
-		_lift.pitch = _start_angles.y
+		_lift.pan = _start_pan
+		_lift.pitch = _start_pitch
 	elif _deck.ship != null:
-		_deck.pan = _start_angles
+		_deck.pan = Vector2(_start_pan, _start_pitch)
 	else:
-		rig.orbit_az = _start_angles.x
-		rig.orbit_pitch = _start_angles.y
+		rig.orbit_az = _start_pan
+		rig.orbit_pitch = _start_pitch
 	_end_drag()
 
 

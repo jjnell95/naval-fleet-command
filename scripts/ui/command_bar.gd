@@ -260,8 +260,8 @@ func _prompt(full: String, shorter: Array, detail := "") -> void:
 
 
 ## The basic chart tools are available even with a shooter selected, without knowing a key.
-static func chart_items(chart: TacticalMap, expanded := false) -> Array:
-	return [
+static func chart_items(chart: TacticalMap, expanded := false, views: ChartViews = null) -> Array:
+	var items := [
 		CdsMenus.item("Restore panes  [Shift+G]" if expanded else "Expand chart  [Shift+G]", {"kind": "palette", "id": "chart_full"}, false, "Keep the command strip visible while the chart fills the desk."),
 		CdsMenus.sep(),
 		CdsMenus.item("Graphic ship & aircraft symbols", {"kind": "symbols", "mode": TacticalMap.SymbolMode.MEDIUM}, false, "Recognized platforms use their plan-view silhouettes; uncertain contacts retain their reported symbols.", 1 if chart.symbol_mode != TacticalMap.SymbolMode.NTDS else 0),
@@ -287,6 +287,9 @@ static func chart_items(chart: TacticalMap, expanded := false) -> Array:
 		CdsMenus.sep(),
 		CdsMenus.item("Next priority contact  [N]", {"kind": "palette", "id": "next_contact"}),
 	]
+	if views != null:
+		items.insert(1, CdsMenus.submenu("Saved views", views.menu_items(chart), false, "Name and revisit fixed chart areas in this engagement."))
+	return items
 
 
 ## Which of the chart's filters are showing, for their check marks.
