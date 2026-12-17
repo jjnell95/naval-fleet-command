@@ -41,6 +41,7 @@ signal waypoint_insert_requested(unit: Unit, index: int, destination: Vector2)
 ## A right-click the chart does not act on by itself. `screen_pos` is in the chart's own pixels
 ## (as world_to_screen); `context` is context_at(screen_pos) plus "viewport_pos" for placing a popup.
 signal context_menu_requested(screen_pos: Vector2, context: Dictionary)
+signal air_operations_requested
 signal interaction_mode_changed(active: bool)
 signal tool_step_changed()
 ## Air Operations asked for a point (a CAP station, a search area) or a held contact (a strike
@@ -196,10 +197,9 @@ var show_rings := false
 var show_coverage := false
 ## This frame's coverage discs, refreshed by _process and read by the chart layers.
 var coverage_discs: Array[Vector4] = []
-## The live air board in the chart's top-right corner: every air mission and deck alert, updating
-## while time runs. Clicking a line hooks that mission's aircraft. Layer "air_board".
+## The top-right display tracks missions, deck cycles and standby alerts.
 var show_air_board := true
-var _air_board_rows: Array = []  # {rect: Rect2, units: Array} for this frame's clickable lines
+var air_watch := AirWatch.new()
 var show_trails := true
 ## Relief shading on land and sea floor (F6). Land and water are always drawn.
 var show_terrain := true
@@ -884,7 +884,7 @@ func reset_presentation() -> void:
 	chart_marks.clear()
 	set_move_mode(false)
 	_last_click_ms = -1000000
-	_air_board_rows.clear()
+	air_watch.reset()
 	_hover.clear()
 	_threats.clear()
 	_threat_candidates.clear()
@@ -1200,6 +1200,8 @@ func _chart_accepts_point(point: Vector2) -> bool:
 ## Inspect a plotted round without changing the shooter or contact selection. Enemy rounds
 ## use the hooked observer's picture and never expose a launcher or an enemy target at truth.
 func _get_tooltip(at: Vector2) -> String:
+	if _air_board_at(at):
+		return air_watch.tooltip(at)
 	if interaction_mode == InteractionMode.RULER:
 		return ""
 	var handle := station_handle_at(at, _hover_sample())
@@ -1254,6 +1256,11 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 		if _drag_button == e.button_index:
 			cancel_drag()
 		return
+	# A live air row or header owns its pointer, including right-clicks.
+	# A drag that started on the chart still owns its matching release.
+	if _drag_mode == DragMode.NONE and _air_board_at(e.position) and not (e.alt_pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		air_watch.handle(self, e)
+		return
 	if not e.pressed and _drag_button == e.button_index and e.position.distance_to(_drag_start) > DRAG_THRESHOLD_PX:
 		# The OS can coalesce away the last motion event. Never turn a drag into an order.
 		_drag_moved = true
@@ -1300,8 +1307,6 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 						ruler.place(screen_to_world(e.position), _drag_moved, _shift_at_press or e.shift_pressed)
 						tool_step_changed.emit()
 					_end_drag()
-				return
-			if e.pressed and interaction_mode == InteractionMode.SELECT and _click_air_board(e.position):
 				return
 			if interaction_mode == InteractionMode.PICK:
 				if e.pressed:
@@ -1472,6 +1477,8 @@ static func default_contact_verb(t: Track) -> String:
 ## The cursor over the chart says what a right-click would do: a cross over a contact the hooked
 ## platforms would attack, a query over one they would investigate, the arrow otherwise.
 func hover_cursor_shape(screen_pos: Vector2) -> Control.CursorShape:
+	if _air_board_at(screen_pos):
+		return Control.CURSOR_POINTING_HAND if air_watch.target_at(screen_pos).has_area() else Control.CURSOR_ARROW
 	if interaction_mode != InteractionMode.SELECT:
 		return Control.CURSOR_CROSS
 	var sample := _hover_sample()
@@ -2188,7 +2195,7 @@ func select_track(t: Track, inspect := true) -> void:
 ## mode, no drag or menu open, and the same nearest symbol as a left click. The data display
 ## reads it when nothing is hooked.
 func hovered_track() -> Track:
-	if not _mouse_inside or _drag_mode != DragMode.NONE or menu_open or interaction_mode != InteractionMode.SELECT:
+	if not _mouse_inside or _drag_mode != DragMode.NONE or menu_open or interaction_mode != InteractionMode.SELECT or _air_board_at(_mouse):
 		return null
 	return _symbol_at(_mouse, false, _hover_sample()) as Track
 
@@ -2336,13 +2343,17 @@ func _draw() -> void:
 		_draw_speaker_rings()
 	_draw_range_circle()
 	var label_start := Time.get_ticks_usec()
+	if show_air_board and not overlay_covered and interaction_mode == InteractionMode.SELECT:
+		air_watch.layout(air_board_lines(), size)
+	else:
+		air_watch.clear()
 	_draw_chart_labels()
 	_draw_labels()
 	Debug.time_add("plot/labels", Time.get_ticks_usec() - label_start)
 	var t4 := Time.get_ticks_usec()
 	if not overlay_covered:
 		_draw_key()
-		_draw_air_board()
+		air_watch.draw(self)
 	if _cursor != null:
 		_coordinates.queue_redraw()
 		_cursor.queue_redraw()
@@ -2617,9 +2628,8 @@ func group_course_at_pointer() -> CoursePreview:
 		return null
 	if interaction_mode != InteractionMode.SELECT or _drag_mode != DragMode.NONE or overlay_covered or menu_open:
 		return null
-	for row: Dictionary in _air_board_rows:
-		if (row.rect as Rect2).has_point(_mouse):
-			return null
+	if _air_board_at(_mouse):
+		return null
 	var sample := _hover_sample()
 	if _symbol_at(_mouse, true, sample) != null or not _waypoint_at(_mouse, sample).is_empty():
 		return null
@@ -3550,6 +3560,8 @@ func _place_labels() -> void:
 			obstacles.append(ChartInstruments.STAMP)
 		if _instrument_box.has_area():
 			obstacles.append(_instrument_box)
+		if air_watch.box.has_area():
+			obstacles.append(air_watch.box)
 	_label_queue = _merge_coincident_labels(_label_queue)
 	var count := _label_queue.size() + _chart_captions.size()
 	if _labels.due(_anim, count, obstacles, _chart_captions):
@@ -4333,70 +4345,13 @@ func _draw_speaker_rings() -> void:
 			draw_arc(at, SPEAKER_RING_PX, 0.0, TAU, 40, COL_READOUT, 1.5, true)
 
 
-## F2: the symbol key, top-left, in the chart's plain white readout style with no card behind it.
-## The air board's lines: one per active air mission and one per deck holding an alert. Each is
-## {text, units (the airframes a click hooks), warn}. Reads only the commander's own side.
+## The live air display uses only the player's mission and deck activity.
 func air_board_lines() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if simulation == null or simulation.air_mission_manager == null:
-		return out
-	for m: AirMission in simulation.air_mission_manager.active_missions(player_faction):
-		var flying: Array = m.aircraft.filter(func(a: Unit) -> bool: return a.alive and a.in_flight())
-		var fuel := 1.0
-		for a: Unit in flying:
-			fuel = minf(fuel, a.fuel_fraction())
-		var base := m.base.callsign.get_slice(" (", 0) if m.base != null else "?"
-		var text := "%s %d  %s · %s" % [m.kind_name(), m.id, base, m.summary().get_slice(" · ", 1) if m.summary().contains(" · ") else m.summary()]
-		if not flying.is_empty():
-			text += " · fuel %d%%" % int(round(fuel * 100.0))
-		out.append({"text": text, "units": flying, "warn": not flying.is_empty() and fuel < 0.35})
-	for u: Unit in unit_manager.get_faction_units(player_faction) if unit_manager != null else []:
-		if u.alive and u.ready_alert > 0:
-			out.append({"text": "ALERT  %s · %d fighters ready to scramble" % [u.callsign.get_slice(" (", 0), u.ready_alert], "units": [u], "warn": false})
-	return out
+	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction)
 
 
-func _draw_air_board() -> void:
-	_air_board_rows.clear()
-	if not show_air_board:
-		return
-	var lines := air_board_lines()
-	if lines.is_empty():
-		return
-	var font := _readout_font()
-	var fs := 11
-	var line_h := 15.0
-	var width := 0.0
-	for l: Dictionary in lines:
-		width = maxf(width, font.get_string_size(str(l["text"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	width = minf(width + 16.0, size.x * 0.45)
-	var x := size.x - width - 8.0
-	var y := 8.0
-	var shown := mini(lines.size(), 8)
-	var box := Rect2(x, y, width, 20.0 + line_h * shown)
-	draw_rect(box, Color(0.02, 0.05, 0.10, 0.72))
-	draw_rect(box, Color(COL_FRIENDLY, 0.35), false, 1.0)
-	_shadow_text(Vector2(x + 8.0, y + 13.0), "AIR · click a line to hook its aircraft · L returns them", 10, Color(COL_READOUT, 0.7), HORIZONTAL_ALIGNMENT_LEFT, width - 12.0)
-	for i in shown:
-		var l: Dictionary = lines[i]
-		var ly := y + 20.0 + line_h * i
-		var row := Rect2(x, ly, width, line_h)
-		_shadow_text(Vector2(x + 8.0, ly + 11.0), str(l["text"]), fs, Color(1.0, 0.75, 0.3) if bool(l["warn"]) else COL_FRIENDLY, HORIZONTAL_ALIGNMENT_LEFT, width - 12.0)
-		_air_board_rows.append({"rect": row, "units": l["units"]})
-
-
-## A click on an air board line hooks that line's aircraft (or the alert deck) and frames them.
-func _click_air_board(at: Vector2) -> bool:
-	if not show_air_board or overlay_covered:
-		return false
-	for r: Dictionary in _air_board_rows:
-		if (r["rect"] as Rect2).has_point(at):
-			var units: Array = r["units"]
-			if not units.is_empty():
-				select_units(units)
-				center_on_selection()
-			return true
-	return false
+func _air_board_at(point: Vector2) -> bool:
+	return show_air_board and not overlay_covered and interaction_mode == InteractionMode.SELECT and air_watch.box.has_point(point)
 
 
 func _draw_key() -> void:
@@ -4468,10 +4423,9 @@ func _draw_cursor() -> void:
 
 
 func _draw_hover_card() -> void:
-	for row in _air_board_rows:
-		if (row["rect"] as Rect2).has_point(_mouse):
-			_cursor.draw_rect(row["rect"], Color(COL_FRIENDLY, 0.15))
-			return
+	if _air_board_at(_mouse):
+		_cursor.draw_rect(air_watch.target_at(_mouse), Color(COL_FRIENDLY, 0.15))
+		return
 	var sample := _hover_sample()
 	var group := _group_at(_mouse, sample)
 	if not group.is_empty():

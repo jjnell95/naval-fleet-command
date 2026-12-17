@@ -58,6 +58,25 @@ A group preview checks each platform and the destination. If land crosses a dire
 
 In route mode, click to commit or press **Esc** to cancel. During normal selection, **right-click** to replace the route or **Shift+right-click** to add a leg. The radio reports how many orders went through and names the first refusal.
 
+## Follow deck activity
+
+The **AIR** panel appears in the top right when there is activity to follow. **Click** a row to select the flights or, for aircraft still on deck, their base. **Right-click** a row to center its first aircraft or base without changing your selection. Press **[** to return to your previous view.
+
+![A carrier patrol and three departure queues on the Norwegian Sea chart](2026-12-17-air-watch.png)
+
+The right column tells you what to expect next. An air mission shows the lowest fuel still airborne. A queue shows the next aircraft and how many more are in that group. Point at a row for its full name and status.
+
+| Row | What to watch |
+| --- | --- |
+| LAUNCH | Time until the next departure |
+| INBOUND | Lowest fuel among aircraft returning to that destination |
+| FINAL | Time left in the approach cycle. **CLOSING** means the aircraft still needs to reach the deck. |
+| SERVICE | Time until the next aircraft finishes turnaround |
+| ALERT | Number of fighters ordered on alert. Their availability can change. |
+| HOLD | A flight restriction is in force. Point at the row to see the reason. |
+
+Use the arrows or roll the wheel over the panel to change pages. Click **−** to fold it away and **+** to expand it. Click **AIR** or press **F3** to open Air Operations. The panel steps aside when you pick chart points, measure or plot a course.
+
 ## Arrange the command screen
 
 Drag the ribbed divider under the command keys. The blue line previews where it will settle. Release to resize the panes, press **Esc** to cancel, or double-click the divider to restore its original height.

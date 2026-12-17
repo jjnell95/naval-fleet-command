@@ -66,6 +66,10 @@ func run(scene_tree: SceneTree) -> void:
 		await _shortcut_board()
 		_finish()
 		return
+	if OS.get_cmdline_user_args().has("--air-watch-only"):
+		await _air_watch_trial()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--course-only"):
 		await _mixed_course()
 		_finish()
@@ -896,6 +900,86 @@ func _regional_pan() -> void:
 	await _key_in(viewport, KEY_BRACKETLEFT)
 	await _move(chart.get_global_rect().get_center())
 	checks["return to chart in one step and clear the regional preview"] = chart.chart_view() == view and not pane._caption.visible
+
+
+func _air_watch_trial() -> void:
+	main.start_scenario("res://data/scenarios/carrier_qualification.json")
+	main._on_briefing_start(true)
+	await _frames()
+	var m := main.map
+	var watch := m.air_watch
+	var manager := main.simulation.unit_manager
+	var field: Unit
+	var america: Unit
+	var carrier: Unit
+	for u: Unit in m._own_units():
+		if u.callsign.begins_with("Bodo"):
+			field = u
+		if u.callsign.begins_with("USS America"):
+			america = u
+		if u.callsign.begins_with("Charles de Gaulle"):
+			carrier = u
+	checks["the two ships and air station are present"] = field != null and america != null and carrier != null
+	if not checks["the two ships and air station are present"]:
+		return
+	var launch := main.simulation.air_mission_manager.quick_order(carrier, AirMission.Kind.CAP, carrier.position + Vector2(8, 18))
+	checks["the carrier assigns a patrol"] = launch != null and manager.issue_order(carrier, launch)
+	var helicopter: Unit
+	for a: Unit in america.embarked:
+		if a.spec.can_hover:
+			helicopter = a
+			break
+	checks["a helicopter and a shore aircraft start their deck cycles"] = helicopter != null and manager.issue_order(america, Order.launch_aircraft(helicopter.callsign)) and manager.issue_order(field, Order.launch_aircraft())
+	m.select_units([america, carrier])
+	var selection := m.selected.duplicate()
+	var original := america.waypoints.duplicate()
+	await _frames()
+	await _shot("flight-queues")
+	facts["rows"] = watch.rows.map(func(row: Dictionary) -> String: return row.text)
+	checks["three decks and a patrol shown"] = watch.rows.size() >= 4
+	checks["watch fits above the controls"] = Rect2(Vector2.ZERO, m.size).encloses(watch.box)
+	var target := Vector2.INF
+	for row: Dictionary in watch.rows:
+		if row.code == "LAUNCH" and row.units.has(field):
+			target = row.rect.get_center()
+	checks["the field has its own row"] = target.is_finite()
+	if not target.is_finite() or helicopter == null:
+		return
+	var transform := m.get_global_transform_with_canvas()
+	var original_view := m.chart_view()
+	await _click(transform * target, MOUSE_BUTTON_RIGHT)
+	checks["right-click centres the air station and keeps the ships"] = m.selected == selection and m.center_nm.is_equal_approx(field.position) and america.waypoints == original
+	m.revisit_chart_view()
+	await _frames()
+	checks["one history step goes back"] = m.chart_view() == original_view
+	var fold := transform * watch.fold_button.get_center()
+	await _click(fold)
+	checks["collapse with no change of course"] = watch.folded and watch.rows.is_empty() and m.selected == selection and america.waypoints == original
+	await _shot("flight-folded")
+	checks["the fold button stays under the cursor"] = fold == transform * watch.fold_button.get_center()
+	await _click(fold)
+	checks["open the same board"] = not watch.folded and watch.rows.size() >= 4
+	await _click(transform * target)
+	checks["click selects the launching base"] = m.selected == [field]
+	m.select_units([america])
+	m.revisit_chart_view()
+	SimClock.advance(ceilf(helicopter.state_timer_s) + 2.0)
+	checks["recall the airborne helicopter"] = helicopter.airborne() and manager.issue_order(helicopter, Order.return_to_base())
+	await _shot("flight-inbound")
+	var on_final := false
+	for second in 360:
+		if helicopter.flight_state == Unit.FlightState.RECOVERING:
+			on_final = true
+		if helicopter.flight_state == Unit.FlightState.TURNAROUND:
+			break
+		SimClock.advance(1.0)
+	checks["the flight recovers into turnaround"] = on_final and helicopter.flight_state == Unit.FlightState.TURNAROUND
+	await _shot("flight-turnaround")
+	checks["the servicing aircraft selects USS America"] = watch.rows.any(func(row: Dictionary) -> bool: return row.code == "SERVICE" and row.units == [america])
+	await _click(transform * watch.title.get_center())
+	checks["the title opens F3"] = main._air_operations.visible
+	await _key_in(main.get_viewport(), KEY_ESCAPE)
+	checks["return to the same paused chart"] = not main._air_operations.visible and m.selected == [america] and SimClock.paused
 
 
 ## A real launch and a return order leave one member of the group

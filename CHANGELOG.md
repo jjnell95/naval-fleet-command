@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Air activity at a glance, December 2026
+
+- The AIR display now includes individual launches, inbound flights, final approach and turnaround alongside patrols and alert orders. A closed deck shows a hold and its cause.
+- Page through every row, fold the display, or click AIR to open Air Operations. Right-click a flight to see its position without replacing the command group or sending orders to the water underneath.
+
 ## Giving a group a course, December 2026
 
 - With several platforms selected, point at open water to see how many can take a course. Press **W** for a route preview. It counts returning or refuelling aircraft, crews waiting for a submarine check-in, full order queues and ships that need open water.

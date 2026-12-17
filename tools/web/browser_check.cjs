@@ -8,6 +8,7 @@
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
 // Append --chart-drags for same-frame Escape, multiple ruler legs and named view recall on reload.
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
+// Use --air-watch alone for live flight queues, the compact header and the F3 round trip.
 // Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
@@ -21,6 +22,7 @@ const path = require('node:path');
 const builder = process.argv.slice(4).includes('--fleet-builder');
 const returning = process.argv.slice(4).includes('--return-visit');
 const moon = process.argv.slice(4).includes('--moon');
+const airWatch = process.argv.slice(4).includes('--air-watch');
 const served = [];
 const root = path.resolve(process.argv[2] || 'docs');
 const out = path.resolve(process.argv[3] || 'work/browser-check');
@@ -36,10 +38,12 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
-  if (moon && file === path.join(root, 'play', 'index.html')) {
+  if ((moon || airWatch) && file === path.join(root, 'play', 'index.html')) {
     // Use the development harness over the unmodified release packs. Only the
     // test server supplies the arguments. The simulated mission stays at t=0.
-    const args = ['--web-art', '--scenario=res://data/scenarios/gulf_01_hormuz.json',
+    const args = airWatch ? ['--web-art', '--scenario=res://data/scenarios/carrier_qualification.json',
+      '--seed=31', '--pick=USS America', '--no-ai', '--quick-cap', '--fastforward=0'] :
+      ['--web-art', '--scenario=res://data/scenarios/gulf_01_hormuz.json',
       '--seed=2', '--pick=USS Paul Ignatius', '--no-ai', '--fastforward=0',
       '--world-view=full', '--world-hours=63', '--world-look=106', '--world-pitch=3.1',
       '--world-zoom=0.95', '--world-quality=full'];
@@ -133,6 +137,8 @@ if (report.started) {
       if (report.initial_packs.length !== report.packs.length || served.length) {
         report.errors.push('Expected one network request per pack across both visits');
       }
+    } else if (airWatch) {
+      await checkAirWatch(page, report, out);
     } else if (moon) {
       await frames(page);
       await shot(page, report, out, 'browser-moon.png');
@@ -155,7 +161,8 @@ server.close();
 const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
-const verified = returning ? report.repeated_packs?.length === 0 : (moon ? !!report.moon : (builder ? report.fleet_reloaded : saved));
+const verified = returning ? report.repeated_packs?.length === 0 :
+  airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
 
@@ -209,6 +216,35 @@ async function shot(page, report, out, name) {
 async function waitForEngine(page) {
   await page.waitForFunction(() => document.getElementById('status') === null, null, { timeout: 180000 });
   await page.waitForTimeout(8000);
+}
+
+// Start a real two-aircraft mission using the test server's startup
+// arguments. Opening Air Operations through the header must also return
+// the queues and the chart exactly where they were.
+async function checkAirWatch(page, report, out) {
+  async function snapshot(label) {
+    await page.mouse.move(850, 425);
+    await frames(page);
+    await shot(page, report, out, 'air-' + label + '.png');
+    return {
+      queues: await page.screenshot({ clip: { x: 1128, y: 14, width: 458, height: 64 } }),
+      chart: await page.screenshot({ clip: { x: 400, y: 115, width: 700, height: 310 } })
+    };
+  }
+  const visible = await snapshot('queues');
+  await page.mouse.click(1573, 25);
+  const folded = await snapshot('folded');
+  await page.mouse.click(1573, 25);
+  const reopened = await snapshot('reopened');
+  await page.mouse.click(1168, 25);
+  const board = await snapshot('operations');
+  await page.keyboard.press('Escape');
+  const returned = await snapshot('chart');
+  report.flight_queues_restored = !visible.queues.equals(folded.queues) &&
+    visible.queues.equals(reopened.queues) && visible.queues.equals(returned.queues) &&
+    visible.chart.equals(folded.chart) && visible.chart.equals(reopened.chart) &&
+    !visible.chart.equals(board.chart) && visible.chart.equals(returned.chart);
+  if (!report.flight_queues_restored) report.errors.push('Flight queues, chart or F3 round trip changed unexpectedly');
 }
 
 // Only the controls should change. The paused observer must retain the
