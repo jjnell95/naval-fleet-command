@@ -36,23 +36,85 @@ static func available(ship: Unit, roster: Array) -> int:
 	return maxi(0, count)
 
 
+## One row per ready type at each base. The chart compares the same estimates
+## as F3. The order handler always checks the ship and available seats afresh.
+class Options:
+	var waiting := 0
+	var flights: Array[RescueFlight] = []
+	var refusal := ""
+
+
+static func options(ship: Unit, side: String, missions: AirMissionManager, limit := 0) -> Options:
+	if ship == null or not ship.alive or ship.departed or ship.faction != side or ship.spec.domain != "surface" or ship.awaiting_rescue < 1:
+		return null
+	if missions == null or missions.unit_manager == null or not missions.unit_manager.units.has(ship):
+		return null
+	var offer := Options.new()
+	var roster := missions.unit_manager.units
+	offer.waiting = available(ship, roster)
+	if offer.waiting == 0:
+		return offer
+	for base: Unit in roster:
+		if base == ship or base.faction != side or not base.alive or base.departed or base.embarked.is_empty():
+			continue
+		var seen := {}
+		for a: Unit in base.embarked:
+			if not a.ready_to_launch() or a.departed or a.faction != side or a.home != base or a.spec.rescue_seats <= 0 or seen.has(a.spec.id):
+				continue
+			seen[a.spec.id] = true
+			# A shorter menu only needs the quickest flights. Even with
+			# instant launch, pickup and landing, both legs take time.
+			if limit > 0 and offer.flights.size() == limit:
+				var speed := maxf(1.0, a.spec.flight_speed("transit"))
+				if 2.0 * _leg_seconds(base, ship, speed) > offer.flights[limit - 1].eta_s:
+					continue
+			var quote := _quote(base, a.spec.id, ship, missions, offer.waiting)
+			if quote.reason == "":
+				offer.flights.append(quote)
+				if limit > 0:
+					offer.flights.sort_custom(_earlier)
+					if offer.flights.size() > limit:
+						offer.flights.pop_back()
+			elif offer.refusal == "":
+				offer.refusal = "%s · %s" % [base.callsign, quote.reason]
+	if limit <= 0:
+		offer.flights.sort_custom(_earlier)
+	return offer
+
+
+static func _leg_seconds(base: Unit, ship: Unit, speed: float) -> float:
+	return base.position.distance_to(ship.position) / Geo.knots_to_nm_per_s(speed)
+
+
+static func _earlier(a: RescueFlight, b: RescueFlight) -> bool:
+	if a.eta_s != b.eta_s:
+		return a.eta_s < b.eta_s
+	if a.party != b.party:
+		return a.party > b.party
+	return a.aircraft.callsign < b.aircraft.callsign
+
+
 static func plan(base: Unit, type_id: String, ship: Unit, missions: AirMissionManager) -> RescueFlight:
+	return _quote(base, type_id, ship, missions, -1)
+
+
+static func _quote(base: Unit, type_id: String, ship: Unit, missions: AirMissionManager, waiting: int) -> RescueFlight:
 	var flight := RescueFlight.new()
 	flight.reason = flight._select(base, type_id, missions, Job.RESCUE)
 	if flight.reason == "":
-		flight.reason = flight._check_rescue(base, ship, missions.unit_manager.units)
+		flight.reason = flight._check_rescue(base, ship, missions.unit_manager.units, waiting)
 	return flight
 
 
-func _check_rescue(base: Unit, ship: Unit, roster: Array) -> String:
+func _check_rescue(base: Unit, ship: Unit, roster: Array, waiting: int) -> String:
 	if not eligible(ship, base) or not roster.has(ship):
 		return "Choose another friendly ship with people awaiting rescue."
 	var spec := aircraft.spec
-	party = mini(spec.rescue_seats, available(ship, roster))
+	party = mini(spec.rescue_seats, waiting if waiting >= 0 else available(ship, roster))
 	if party < 1:
 		return "All remaining passengers on this ship have a flight coming."
 	var speed := maxf(1.0, spec.flight_speed("transit"))
-	var trip_s := base.position.distance_to(ship.position) / Geo.knots_to_nm_per_s(speed)
+	var trip_s := _leg_seconds(base, ship, speed)
 	var work_s := transfer_time(party) + HOVER_M / maxf(spec.altitude_rate_m_s, 1.0)
 	var outbound := trip_s * spec.fuel_burn_rate(speed) + work_s * spec.fuel_burn_rate(0.0)
 	var inbound := AviationManager.transit_fuel_required(spec, ship.position, spec.cruise_altitude_m, base)

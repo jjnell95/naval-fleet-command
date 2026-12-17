@@ -799,6 +799,16 @@ func _focus_aircraft_row() -> void:
 		_roster.scroll_to_item(row, true)
 
 
+## The chart request chooses the pickup even if the base has its own
+## suggested ship. Only the Rescue button dispatches this preview.
+func open_rescue(base: Unit, aircraft: Unit, ship: Unit) -> void:
+	open_for([base])
+	_type_id = aircraft.spec.id
+	set_mission_kind(-1, false, false, true)
+	_airlift_destination = ship
+	_refresh_launch()
+
+
 ## Opens on a strike at a held contact: from the contact menu's "Air strike...".
 func open_strike(selection: Array, target: Track) -> void:
 	open_for(selection)

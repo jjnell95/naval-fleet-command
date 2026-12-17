@@ -273,6 +273,8 @@ For passengers, select the departure airfield and open **F3 → Airlift → Evac
 
 Each flight moves one group. The game uses groups of up to 40 on the C-5M, 32 on the C-17A, 22 on the C-141B, 20 on the C-9B or C-40A, 18 on the C-9A, C-130H or C-130J-30, 12 on the C-27J or LC-130H, and 6 on the C-37A or C-37B. **Shift+F → Rescue** finds fields with people waiting and flights carrying them.
 
+[Right-click a friendly ship with people waiting](docs/2026-12-17-quick-rescue.png). The first **Rescue** command sends the named flight straight away and leaves the clock alone. The minutes estimate covers launch, pickup and the flight home. For another crew, open **Rescue options**. The chart lists the five quickest available combinations of base and aircraft type. **Plan rescue in F3** opens the board for the suggested crew and ship without committing a flight.
+
 On [**Rescue**](docs/2026-12-14-rescue.png), select the ship that needs help. The board shows how many people still need a flight, how many have one on the way and how many have landed. Review the aircraft and round-trip estimate, then choose **Rescue** to send it. The aircraft follows the moving ship, waits clear if another pickup is in progress, then brings the group home. Check **Flight History** for the pickup and the safe landing.
 
 During a pickup, select the aircraft and choose **Tether**. On a ship with a marked deck, the view widens to show both aircraft and landing spot. Choose [**Hoist**](docs/2026-12-14-hoist.png) to follow the basket. Drag to look around, use the wheel to zoom and middle-click to reset. Choose **Orbit** to return to your earlier view. The camera returns automatically when the last passenger boards.

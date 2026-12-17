@@ -571,17 +571,28 @@ func _broken_signal_trial() -> void:
 	await _key_in(viewport, KEY_BRACKETLEFT)
 	var base: Unit = units["usn_lha_america"] if north else field
 	var rescue: Unit = units["usn_mh53e" if north else "usaf_hh60w"]
-	await _chart_click(base.position)
-	await _key_in(viewport, KEY_F3)
-	var tabs := hangar._plan_tabs.get_tab_bar()
-	await _click(tabs.global_position + tabs.get_tab_rect(4).get_center())
-	await _frames()
-	checks["the nearby helicopter can pick up the team"] = hangar._rescuing and hangar._base == base and hangar._type_id == rescue.spec.id and _fits(hangar._launch) and not hangar._launch.disabled
-	await _shot("rescue-plan")
-	if not checks["the nearby helicopter can pick up the team"]:
-		return
-	await _click_control(hangar._launch)
-	await _click_control(hangar._back)
+	var quick := OS.get_cmdline_user_args().has("--quick-rescue")
+	if quick:
+		await _chart_click(fix, MOUSE_BUTTON_RIGHT)
+		var popup := main._cds_menus._root
+		checks["the ship offers a rescue at the top of its menu"] = popup != null and popup.visible and popup.get_item_text(0).begins_with("Rescue ")
+		if not checks["the ship offers a rescue at the top of its menu"]:
+			return
+		await _shot("rescue-choice")
+		await _choose_action({"kind": "rescue_now", "flight": rescue})
+		checks["the quick order preserves the chart and clock"] = not hangar.visible and SimClock.paused and map.selected == [rescue.rescue_ship]
+	else:
+		await _chart_click(base.position)
+		await _key_in(viewport, KEY_F3)
+		var tabs := hangar._plan_tabs.get_tab_bar()
+		await _click(tabs.global_position + tabs.get_tab_rect(4).get_center())
+		await _frames()
+		checks["the nearby helicopter can pick up the team"] = hangar._rescuing and hangar._base == base and hangar._type_id == rescue.spec.id and _fits(hangar._launch) and not hangar._launch.disabled
+		await _shot("rescue-plan")
+		if not checks["the nearby helicopter can pick up the team"]:
+			return
+		await _click_control(hangar._launch)
+		await _click_control(hangar._back)
 	checks["four seats assigned on the right aircraft"] = rescue.rescue_ship != null and rescue.rescue_party == 4
 	if not checks["four seats assigned on the right aircraft"]:
 		return

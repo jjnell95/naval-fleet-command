@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Rescue from the chart, December 2026
+
+- Right-click a friendly ship with people waiting. The first command sends the quickest ready rescue flight. Check the crew, number of people and estimated round trip before choosing it.
+- **Rescue options** compares up to four alternatives. **Plan rescue in F3** opens the board on the waiting ship and the suggested crew without sending an order.
+- The menu excludes people already assigned a lift. If the crew or the number of people has changed when you click, the game asks you to choose again.
+
 ## Broken Signal, December 2026
 
 - A fifth Training exercise pairs an Air Force HC-130J with an HH-60W at Andersen and a Navy MH-53E on USS America. Trace a broken distress call east of Guam. The next bearing changes from one draw to the next, and the nearer rescue helicopter changes with it.

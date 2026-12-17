@@ -1897,7 +1897,8 @@ func _issue_air_order(u: Unit, order: Order) -> void:
 		message = "%s will wait at %s for a landing spot." % [u.callsign, u.recovery_base.callsign]
 	else:
 		message = "%s: return and land at %s. Recovery includes approach, landing, refuelling and rearming." % [u.callsign, u.recovery_base.callsign]
-	_air_operations.show_receipt(message, accepted)
+	if _air_operations.visible:
+		_air_operations.show_receipt(message, accepted)
 	radio.flash(message, "good" if accepted else "warn")
 	voice.say(_ack_event(order, u) if accepted else "order_refused", u)
 
@@ -3756,6 +3757,8 @@ func _on_map_context(screen_pos: Vector2, context: Dictionary) -> void:
 				var air := CdsMenus.air_deck_items(simulation.air_mission_manager, decks)
 				if not air.is_empty():
 					items = air + items
+			if _command_taken and simulation.mission_manager.result == MissionManager.Result.RUNNING:
+				items = CdsMenus.rescue_items(u, simulation.player_faction, simulation.air_mission_manager) + items
 		"weapon":
 			var w: Weapon = context.get("weapon")
 			if w == null:
@@ -3812,6 +3815,33 @@ func _on_display_menu(viewport_pos := Vector2.INF) -> void:
 		_on_map_context(Vector2.ZERO, {"viewport_pos": viewport_pos})
 
 
+func _rescue_choice(action: Dictionary) -> void:
+	var base: Unit = action.get("base")
+	var ship: Unit = action.get("ship")
+	var a: Unit = action.get("flight")
+	if not _command_taken or simulation.mission_manager.result != MissionManager.Result.RUNNING or _has_visible_modal():
+		return
+	var side := simulation.player_faction
+	if base == null or base.faction != side or base.departed or ship == null or a == null or a.faction != side or a.departed:
+		radio.advise("Rescue crew or pickup no longer available.")
+		return
+	var quote := RescueFlight.plan(base, a.spec.id, ship, simulation.air_mission_manager)
+	if quote.reason != "":
+		radio.advise(quote.reason)
+		return
+	if quote.aircraft != a or quote.party != action.get("party"):
+		radio.advise("The crew or pickup changed. Right-click the ship for a new flight.")
+		return
+	if action.kind == "plan_rescue":
+		if not _quick_air.is_empty():
+			map.cancel_interaction_mode()
+		_begin_modal_pause()
+		_air_operations.open_rescue(base, a, ship)
+		_air_operations.set_clock_context(_modal_was_paused)
+	else:
+		_issue_air_order(base, Order.rescue(a.spec.id, ship))
+
+
 func _apply_flight_pause(action: Dictionary) -> void:
 	var a: Unit = action.get("flight")
 	var side := simulation.player_faction
@@ -3833,6 +3863,8 @@ func _run_cds_action(action: Dictionary) -> void:
 			_open_flight_schedule(action["flight"])
 		"flight_pause":
 			_apply_flight_pause(action)
+		"rescue_now", "plan_rescue":
+			_rescue_choice(action)
 		"recall_view":
 			_recall_view(action.slot)
 		"edit_view":

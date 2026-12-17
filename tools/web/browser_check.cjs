@@ -11,6 +11,7 @@
 // Use --air-wing alone to build a shore group and add a single aircraft using Enter.
 // Use --air-watch alone for live queues, the compact header and a flight pause in F3.
 // Use --airborne alone to open the lowest-fuel patrol flight, watch for RTB and cancel.
+// Use --rescue alone to send a crew from the chart and revisit the casualty.
 // Use --tasking alone to follow revised orders and return to the same chart.
 // Use --radio-log alone to read held traffic and reopen a call after a browser restart.
 // Use --escort alone to go aboard a friendly frigate and return to the same orbit.
@@ -32,6 +33,7 @@ const moon = process.argv.slice(4).includes('--moon');
 const airborne = process.argv.slice(4).includes('--airborne');
 const airWatch = airborne || process.argv.slice(4).includes('--air-watch');
 const radioLog = process.argv.slice(4).includes('--radio-log');
+const rescue = process.argv.slice(4).includes('--rescue');
 const tasking = process.argv.slice(4).includes('--tasking');
 const served = [];
 const root = path.resolve(process.argv[2] || 'docs');
@@ -48,7 +50,7 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
-  if ((moon || airWatch || radioLog || tasking || escort) && file === path.join(root, 'play', 'index.html') &&
+  if ((moon || airWatch || radioLog || rescue || tasking || escort) && file === path.join(root, 'play', 'index.html') &&
       !req.url.endsWith('?resume=1')) {
     // Use the development harness over the unmodified release packs. Only the
     // test server supplies the arguments. Northern Passage runs to t=90 to
@@ -58,6 +60,8 @@ const server = http.createServer((req, res) => {
       '--seed=2', '--pick=HNoMS Roald Amundsen (F 311)', '--no-ai', '--fastforward=0',
       '--world-view=full', '--world-azimuth=-168', '--world-pitch=13.2',
       '--world-zoom=0.68', '--world-quality=full'] :
+      rescue ? ['--web-art', '--scenario=res://data/scenarios/lifeline_03_squall.json',
+      '--seed=2', '--pick=USNS Pecos', '--start-paused', '--no-ai', '--fastforward=0', '--chart-view=-47,-7,12'] :
       tasking ? ['--web-art', '--scenario=res://data/scenarios/lifeline_01_marianas.json',
       '--seed=2', '--pick=USS Ohio', '--start-paused', '--no-ai', '--fastforward=401'] :
       radioLog ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
@@ -160,6 +164,8 @@ if (report.started) {
       }
     } else if (escort) {
       await checkEscort(page, report, out);
+    } else if (rescue) {
+      await checkRescue(page, report, out);
     } else if (tasking) {
       await checkTasking(page, report, out);
     } else if (radioLog) {
@@ -191,7 +197,7 @@ const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
 const verified = airWing ? report.wing_reloaded : returning ? report.repeated_packs?.length === 0 :
-  escort ? report.escort_restored : tasking ? report.tasking_reviewed :
+  escort ? report.escort_restored : rescue ? report.pickup_booked : tasking ? report.tasking_reviewed :
   radioLog ? report.radio_log_restored : airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
@@ -264,6 +270,34 @@ async function checkEscort(page, report, out) {
   const restored = await view('return');
   report.escort_restored = !orbit.equals(bridge) && restored.equals(orbit);
   if (!report.escort_restored) report.errors.push('Expected a bridge view and the same orbit on return');
+}
+
+async function checkRescue(page, report, out) {
+  async function view(label) {
+    await page.mouse.move(605, 247);
+    await frames(page);
+    await shot(page, report, out, 'pickup-' + label + '.png');
+    return {
+      menu: await page.screenshot({ clip: { x: 820, y: 308, width: 270, height: 80 } }),
+      watch: await page.screenshot({ clip: { x: 1159, y: 17, width: 362, height: 48 } }),
+    };
+  }
+  const start = await view('start');
+  await page.mouse.click(800, 291, { button: 'right' });  // USNS Pecos
+  const choices = await view('menu');
+  await page.mouse.click(866, 305);  // Osprey 1 has room for all six.
+  const booked = await view('booked');
+  await page.mouse.click(800, 291, { button: 'right' });
+  const assigned = await view('assigned');
+  await page.mouse.click(866, 305);  // All pickups assigned. No second launch.
+  await page.keyboard.press('Escape');
+  const returned = await view('return');
+  report.pickup_booked = !start.menu.equals(choices.menu) && start.menu.equals(booked.menu) &&
+    !booked.menu.equals(assigned.menu) && !assigned.menu.equals(choices.menu) &&
+    start.watch.equals(choices.watch) && !start.watch.equals(booked.watch) &&
+    booked.watch.equals(assigned.watch) && booked.watch.equals(returned.watch) &&
+    returned.menu.equals(start.menu);
+  if (!report.pickup_booked) report.errors.push('Expected one launch, a changed rescue menu and the same plot on return');
 }
 
 async function checkTasking(page, report, out) {
