@@ -193,7 +193,7 @@ func test_serialized_bearing_history_continues_identically() -> void:
 	var refs := SimSnapshot.Refs.new()
 	var fields := SimSnapshot.fields_of(saved_track, SimSnapshot.TRACK_SKIP, refs)
 	var loaded_track := Track.new()
-	SimSnapshot._fill(loaded_track, bytes_to_var(var_to_bytes(fields)), refs)
+	SimSnapshot._fill(loaded_track, bytes_to_var(var_to_bytes(fields)), refs, SimSnapshot.TRACK_SKIP)
 	var resumed := loaded_track.bearing_history
 	for second in range(310, 601, 10):
 		var origin := Vector2(2.5, float(second - 300) / 120.0)
@@ -259,7 +259,7 @@ func test_snapshot_preserves_the_partial_ten_second_solution_update_cycle() -> v
 	refs.units_by_id[target.id] = target
 	var saved := SimSnapshot.fields_of(t, SimSnapshot.TRACK_SKIP, refs)
 	var loaded := Track.new()
-	SimSnapshot._fill(loaded, bytes_to_var(var_to_bytes(saved)), refs)
+	SimSnapshot._fill(loaded, bytes_to_var(var_to_bytes(saved)), refs, SimSnapshot.TRACK_SKIP)
 	var resumed := TrackManager.new()
 	resumed._tracks = {"BLUE": [loaded]}
 	resumed._by_target = {"BLUE": {target: loaded}}
