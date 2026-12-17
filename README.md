@@ -106,7 +106,7 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 
 ### Reports and damage control
 
-Open **COMMS** to [search radio traffic](docs/2026-11-29-chart-navigation.md#read-the-radio-log). Scroll to hold a page while the watch continues. **Locate** centres the chart on the recorded position and keeps your selection. **Latest** returns to live reports with all filters cleared.
+Open **COMMS** to [search radio traffic](docs/2026-11-29-chart-navigation.md#read-the-radio-log). Scroll to hold a page while the watch continues. **Locate** centres the chart on the recorded position and keeps your selection. Click an underlined time to [replay the call](docs/2026-12-17-radio-replay.png) on the chart. **Esc** returns to the same page and clock setting. **Latest** returns to live reports with all filters cleared.
 
 When reports stop, the chart shows the age of the last report. Select a contact to check whether the plot is a last bearing, a last position or an estimate based on its previous movement.
 
@@ -281,7 +281,7 @@ Each role uses only part or all of the aircraft’s original mission loadout. **
 
 ## After-action review
 
-Choose **Chart Replay** in the report to see the positions and reports available to you at the time. Press **Play** or drag the time slider, use the wheel to zoom and drag the chart to pan. **Fit** shows the whole route. **Esc** returns to the report. New saves keep the earlier plots and reports with the engagement. A save made before this feature starts its recording when loaded. Long missions retain the opening and progressively space out the samples.
+Choose **Chart Replay** in the report to see the positions and reports available to you at the time. Press **Space** to play or pause. Step with **Left** and **Right** or go to the opening and last plots with **Home** and **End**. Drag the slider to scrub, use the wheel to zoom and drag the chart to pan. **Fit** shows the whole route. **Esc** returns to the report. New saves keep the earlier plots and reports with the engagement. A save made before this feature starts its recording when loaded. Long missions retain the opening and progressively space out the samples.
 
 ![Northern Passage replay showing the reported positions, latest crew message and time slider](docs/2026-12-11-chart-replay.png)
 

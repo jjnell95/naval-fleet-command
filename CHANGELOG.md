@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Review a radio call, December 2026
+
+- Click an underlined time in COMMS to pause the watch and review the latest plot available when the call arrived. A ring marks a reported position. Escape returns to the same group, radio page and clock setting.
+- Jumping to an event in the debrief now uses the preceding plot when a call falls between samples. The call keeps its exact time and position. A resize no longer loses the selected location.
+- Step through plots with the arrow buttons or keys. Home and End show the first and last samples. Space plays or pauses the recording.
+
 ## Chart Replay across saves, December 2026
 
 - Reload an engagement and review the opening of the mission in the debrief. The replay keeps earlier flight reports and shows the positions, identities and radio messages available at the time.
