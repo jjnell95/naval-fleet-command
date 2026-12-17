@@ -43,5 +43,6 @@ if set(names) != {"PASS  test_clock.gd", "PASS  test_geo.gd"} or names != sorted
     raise SystemExit(f"Unexpected suite selection or order: {names}")
 print("PASS: targeted runs reject missing suites and run each selected file in order")
 
-# Optimized Python removes assert statements. Replay failures must still fail CI.
-subprocess.run([sys.executable, "-O", str(Path(__file__).with_name("test_replay_verifiers.py"))], check=True)
+# Optimized Python removes assert statements. The verifiers must still fail CI.
+for script in ("test_replay_verifiers.py", "test_smoke_scenarios.py"):
+    subprocess.run([sys.executable, "-O", str(Path(__file__).with_name(script))], check=True)

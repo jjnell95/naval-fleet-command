@@ -68,6 +68,7 @@ var _autosaved_at := 0.0
 var _autosave_enabled := false
 var _fleet_operations: FleetOperations
 const SailingOrders := preload("res://scripts/ui/sailing_orders.gd")
+const SavedPresentation := preload("res://scripts/ui/saved_presentation.gd")
 var _sailing: SailingOrders
 var _weapon_control: WeaponControl
 var _modal_pause_captured := false
@@ -844,6 +845,9 @@ func load_engagement(path: String, leave_unsaved := false) -> String:
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
 	var payload: Dictionary = file["payload"]
+	var screen_error := SavedPresentation.validate(payload.get("presentation", {}))
+	if screen_error != "":
+		return screen_error
 	var checked := SimSnapshot.Checked.new(payload.get("simulation"))
 	if checked.error != "":
 		return checked.error
@@ -1082,7 +1086,8 @@ func _restore_presentation(d: Dictionary) -> void:
 	_sailing.pause_at_station = bool(d.get("pause_at_station", false))
 	_pause_timer.restore(d.get("pause_after"))
 	_flight_pause.restore(d.get("flight_pause"), by_id, simulation.player_faction)
-	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
+	# A future timestamp must not postpone the next periodic save.
+	_autosaved_at = minf(SimClock.sim_time, float(d.get("autosaved_at", SimClock.sim_time)))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
 	for t: Track in map._visible_tracks():
@@ -2161,7 +2166,7 @@ func _palette_actions() -> Array[Dictionary]:
 		actions.append({"id": "ui_scale_%d" % percent, "label": "Interface size: %d%%" % percent, "description": "Scale text, chart labels and controls together.", "shortcut": "", "enabled": true, "state": "selected" if InterfaceScale.percent == percent else ""})
 	var ladder := SimClock.speeds()
 	for i in ladder.size():
-		actions.append({"id": "speed_%d" % i, "label": "Set time to %d×" % int(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
+		actions.append({"id": "speed_%d" % i, "label": "Set time to %s" % SimClock.speed_text(ladder[i]), "description": "Set simulation acceleration; time remains paused until resumed." + (" The ceiling." if i == ladder.size() - 1 and ladder.size() < SimClock.SPEEDS.size() else ""), "shortcut": "" if classic_keys else str(i + 1), "enabled": true, "state": "selected" if SimClock.speed_index == i else ""})
 	return actions
 
 
@@ -2919,7 +2924,10 @@ func set_classic_keys(on: bool, persist := true) -> void:
 func _set_time_scale(index: int) -> void:
 	var ladder := SimClock.speeds()
 	if index >= ladder.size():
-		radio.advise("%d× is the ceiling: %s" % [int(SimClock.ceiling()), ("T steps the time scale" if classic_keys else "keys 1 to %d set the time scale" % ladder.size()) if ladder.size() > 1 else "time runs at real time only"])
+		var hint := "Time runs at real time only."
+		if ladder.size() > 1:
+			hint = "T steps the time scale." if classic_keys else "Keys 1 to %d set the time scale." % ladder.size()
+		radio.advise("%s is the ceiling. %s" % [SimClock.speed_text(SimClock.ceiling()), hint])
 		return
 	SimClock.set_speed_index(maxi(index, 0))
 

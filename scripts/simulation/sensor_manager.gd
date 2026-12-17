@@ -87,7 +87,7 @@ class CycleFacts:
 	var in_flight := PackedByteArray()
 	var clutter := PackedFloat64Array()  # Detection.clutter_factor, for a target on the surface
 	var emitting := PackedByteArray()  # Unit.radar_emitting
-	var power := PackedFloat64Array()  # Detection.emitted_radar_power
+	var power := PackedFloat64Array()  # Detection.emitted_radar_power. Negative until first use.
 	var emitter_root := PackedFloat64Array()  # square root of Detection.emitter_height_m
 	## Sight lines already walked this cycle, observer-major: 0 not yet, 1 clear, 2 masked. A
 	## radar plot and an ESM bearing from the same unit on the same contact share one walk.
@@ -121,6 +121,7 @@ class CycleFacts:
 		clutter.resize(n)
 		emitting.resize(n)
 		power.resize(n)
+		power.fill(-1.0)
 		emitter_root.resize(n)
 		terrain = not Terrain.is_empty()
 		if terrain:
@@ -147,7 +148,6 @@ class CycleFacts:
 			clutter[i] = Detection.clutter_factor(signature[i])
 			emitting[i] = 1 if u.radar_emitting() else 0
 			if emitting[i]:
-				power[i] = Detection.emitted_radar_power(u)
 				emitter_root[i] = sqrt(maxf(Detection.emitter_height_m(u), 0.0))
 				max_emitter_root = maxf(max_emitter_root, emitter_root[i])
 			submerged[i] = 1 if u.submerged() else 0
@@ -596,7 +596,7 @@ func _report_cz(observer: Unit, target: Unit, _d: float, zone: Dictionary, senso
 ## turning a radar off is a decision rather than a handicap.
 ##
 ## The pass works on the cycle's figures: Detection.best_esm's arithmetic in its order, with each
-## emitter's power and antenna height taken once a cycle instead of once per listener.
+## emitter's power and antenna height taken at most once per slice.
 func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 	var observer := facts.units[oi]
 	var sets: Array[SensorSpec] = []
@@ -623,7 +623,12 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 		var d := from.distance_to(facts.position[ti])
 		if d > Detection.HORIZON_K * (highest_root + facts.emitter_root[ti]) * efficiency:
 			continue
+		# A transmitter can be outside every receiver's horizon. Measure it
+		# on the first look that reaches it and reuse that value this slice.
 		var power := facts.power[ti]
+		if power < 0.0:
+			power = Detection.emitted_radar_power(facts.units[ti])
+			facts.power[ti] = power
 		var reach := 0.0
 		var best := -1
 		for k in sets.size():
