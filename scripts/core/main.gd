@@ -64,9 +64,8 @@ var _mark_remove: Button
 var _mark_position := Vector2.ZERO
 ## Simulated time of the last autosave attempt in this engagement.
 var _autosaved_at := 0.0
-## Autosave in play only. Any run with command-line arguments (the test suites, the validation
-## tools, the dev harness) leaves the player's saves alone, as it does their settings.
-var _autosave_enabled := OS.get_cmdline_user_args().is_empty()
+## Enabled for a player session after the launch arguments are checked.
+var _autosave_enabled := false
 var _fleet_operations: FleetOperations
 const SailingOrders := preload("res://scripts/ui/sailing_orders.gd")
 var _sailing: SailingOrders
@@ -146,6 +145,12 @@ var _driven_run := false
 ## The Classic key layout (off by default): a translation in front of the default key handler for
 ## the keys a commander raised on the late-1990s fleet games reaches for. A user setting.
 var classic_keys := false
+
+
+## The browser loader needs one flag for its split packs. Additional
+## arguments, scripts and headless runs must still leave the profile alone.
+static func player_session(args: PackedStringArray, web: bool, automated: bool) -> bool:
+	return not automated and (args.is_empty() or (web and args.size() == 1 and args[0] == WebArt.PACK_ARGUMENT))
 
 
 func _ready() -> void:
@@ -486,10 +491,8 @@ func _ready() -> void:
 		print("[Dev] seed pinned to %d" % seed_value)
 	if scripted:
 		SoundFx.enabled = false
-	# A player launches with no arguments, in the browser or on the desktop. Anything else is a
-	# driven run (a smoke, a probe, a screenshot), which never saves preferences and never reaches
-	# crew audio playback.
-	_driven_run = scripted or CrewVoice.automated_run() or not args.is_empty()
+	_driven_run = not player_session(args, OS.has_feature("web"), CrewVoice.automated_run())
+	_autosave_enabled = not _driven_run
 	InterfaceScale.initialize(get_window(), _driven_run, args)
 	_world_view.set_quality(ObserverQuality.preference(_driven_run, args), false)
 	set_classic_keys(args.has("--classic-keys") or (not _driven_run and bool(UserSettings.get_value("controls", "classic_keys", false))), false)

@@ -199,6 +199,7 @@ NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs wor
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-air --air-watch  # compare the flight queues and chart after folding, arming a launch pause and clearing it through F3
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-rescue --rescue  # Send a crew straight from a casualty on the chart
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-orders --tasking  # --start-paused takes command before advancing to the change of orders
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-player --player-session  # toggle crew voice and check quicksave and autosave after reload
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-comms --radio-log  # review a timed call and compare three retained plots after reloading from browser storage
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags --pause-timer  # cancel both chart drags and restore a saved coast and timer
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-wing --air-wing  # add a shore group and P-8A, then check the saved aircraft across reload
@@ -289,7 +290,7 @@ python3 tools/web/test_split_pack.py         # binary round trips and negative c
 GODOT=/path/to/godot tools/web/build_web.sh
 ```
 
-The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into four regular PCKs. Commit `index.pck`, `models.pck`, `models-2.pck`, `portraits.pck` and `index.html` together. The main pack contains code, data, audio, maps, import paths and UID remaps. The models and recognition artwork load through the first autoload before the desk opens. Only the web loader passes `--web-art`.
+The script uses Godot 4.7.2 and Python 3. It exports one temporary web pack, verifies the resource checksums and groups the unchanged files into four regular PCKs. Commit `index.pck`, `models.pck`, `models-2.pck`, `portraits.pck` and `index.html` together. The main pack contains code, data, audio, maps, import paths and UID remaps. The models and recognition artwork load through the first autoload before the desk opens. The web loader passes `--web-art` to mount the artwork. This flag alone on the web is a player session. Additional arguments, headless launches and scripts keep the run separate from player preferences and automatic saves.
 
 A browser may decline to cache a single large file. The two model packs divide the imported scenes by a hash of the model name. A ship and its shading and deck textures travel together. Each pack URL carries a version from the file content. Changes to one model leave the other pack available for reuse.
 

@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep browser options and autosaves, December 2026
+
+- A first browser visit now starts in Classic with crew voice on, matching the desktop. A returning player gets their stored gameplay, sound, keyboard, interface scale and observer choices.
+- The browser launcher passes a flag to load the artwork. The game used to mistake it for an automated test, disabling the player profile and autosaves. Actual test launches stay isolated.
+
 ## Protect an engagement when saving fails, December 2026
 
 - A failed autosave before restart, quickload, loading from the list, or changing operation leaves the current engagement in place. Choose **Stay here** to keep it or **Leave unsaved** to proceed. The clock waits while you decide.
