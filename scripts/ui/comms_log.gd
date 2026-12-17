@@ -8,6 +8,7 @@ signal height_changed
 
 var view := RichTextLabel.new()
 var reports: Array[Dictionary] = []
+var replay_available: Callable
 var _snapshot: Array[Dictionary] = []
 var _find := LineEdit.new()
 var _alerts: Button
@@ -108,6 +109,26 @@ static func _located_report(row: Dictionary) -> bool:
 	return position is Vector2 and position.is_finite()
 
 
+## A time of day alone is ambiguous on a long watch. Only a stamped
+## report with a plot from the same engagement can open playback.
+func can_replay(row: Dictionary) -> bool:
+	var at: Variant = row.get("time_s")
+	return at is float and replay_available.is_valid() and replay_available.call(at)
+
+
+func _append_report(row: Dictionary) -> void:
+	var line: String = row.line
+	var end := line.find("[/b]")
+	if line.begins_with("[b]") and end > 3 and can_replay(row):
+		view.push_meta(row, RichTextLabel.META_UNDERLINE_ALWAYS, "Pause and review the chart as of this report")
+		view.push_bold()
+		view.add_text(line.substr(3, end - 3))
+		view.pop()
+		view.pop()
+		line = line.substr(end + 4)
+	view.append_text(line)
+
+
 func _passes(row: Dictionary) -> bool:
 	if _alerts.button_pressed and row.severity not in ["alert", "warn"]:
 		return false
@@ -206,7 +227,7 @@ func _draw_log(opened := false) -> void:
 			view.add_text("Locate")
 			view.pop()
 			view.add_text("   ")
-		view.append_text(row.line)
+		_append_report(row)
 		shown += 1
 	if shown == 0:
 		view.add_text("No reports yet." if _snapshot.is_empty() else "No matching reports. Choose LATEST to clear filters.")

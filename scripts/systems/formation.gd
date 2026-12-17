@@ -175,14 +175,18 @@ static func update_speed_caps(units: Array) -> void:
 	var orphan_groups: Dictionary = {}
 	# Consorts away on a task keep their station on the lost guide; they follow the succession too.
 	var absent_members: Dictionary = {}
+	var members: Array[Unit] = []
 	for u: Unit in units:
-		u.formation_speed_cap_kn = INF
-		if u.alive and u.formation_leader != null and not u.formation_leader.alive:
-			var old := u.formation_leader
-			if not orphan_groups.has(old):
-				orphan_groups[old] = []
-			orphan_groups[old].append(u)
-		elif u.alive and u.station_kind == "formation" and u.station_leader != null and not u.station_leader.alive:
+		if not u.reset_formation_cap():
+			continue
+		var leader := u.formation_leader
+		if leader != null:
+			members.append(u)
+		if leader != null and not leader.alive:
+			if not orphan_groups.has(leader):
+				orphan_groups[leader] = []
+			orphan_groups[leader].append(u)
+		elif u.station_kind == "formation" and u.station_leader != null and not u.station_leader.alive:
 			if not absent_members.has(u.station_leader):
 				absent_members[u.station_leader] = []
 			absent_members[u.station_leader].append(u)
@@ -224,8 +228,8 @@ static func update_speed_caps(units: Array) -> void:
 			guide.station_speed_kn = old.station_speed_kn
 		for i in range(1, group.size()):
 			(group[i] as Unit).station_leader = guide
-	for u: Unit in units:
-		if u.alive and u.in_formation() and u.evasion_remaining_s <= 0:
+	for u: Unit in members:
+		if u.in_formation() and u.evasion_remaining_s <= 0:
 			var leader := u.formation_leader
 			var cap := stationing_cap(u)
 			# Most groups are one level deep. Reserve cycle checks for

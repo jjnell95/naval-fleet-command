@@ -313,7 +313,15 @@ func evaluate(um: UnitManager, now: float, tm: TrackManager = null) -> bool:
 func _test(um: UnitManager, now: float, tm: TrackManager = null) -> bool:
 	match kind:
 		Kind.FORCE_DESTROYED:
-			return um.get_engageable_units(faction).size() <= max_alive
+			# Referee needs a threshold, not a roster. Stop when even
+			# one more unit than the goal is known to be in play.
+			var remaining := max_alive
+			for u: Unit in um.units:
+				if u.faction == faction and u.is_engageable():
+					remaining -= 1
+					if remaining < 0:
+						return false
+			return remaining >= 0
 		Kind.UNIT_LOST:
 			for name in callsigns:
 				var u := _find(um, name)

@@ -12,6 +12,7 @@ signal closed
 ## The comms history came on screen, by any route: the lamp, A, or a click on the COMMS tab.
 signal comms_shown
 signal report_located(position: Vector2)
+signal report_review_requested(time_s: float, line: String, position: Vector2)
 
 const BOARD_ORDERS := 0
 const BOARD_TASK_GROUP := 1
@@ -68,9 +69,12 @@ func _ready() -> void:
 	comms.caught_up.connect(comms_shown.emit)
 	comms.height_changed.connect(_queue_fit)
 	_comms = comms.view
-	_comms.meta_clicked.connect(func(position: Variant) -> void:
-		if position is Vector2 and position.is_finite():
-			report_located.emit(position))
+	_comms.meta_clicked.connect(func(link: Variant) -> void:
+		if link is Vector2 and link.is_finite():
+			report_located.emit(link)
+		elif link is Dictionary and comms.can_replay(link):
+			var point: Vector2 = link.position if CommsLog._located_report(link) else Vector2.INF
+			report_review_requested.emit(link.time_s, CommsLog._plain(link.line), point))
 	_assessment = RichTextLabel.new()
 	_assessment.name = "Assessment"
 	_assessment.bbcode_enabled = true
@@ -291,7 +295,7 @@ func add_message(text: String, severity := "info", reported_position := Vector2.
 	var stamp := DataDisplay.clock_text()
 	var colour: String = SEVERITY_COLORS.get(severity, "")
 	var body := text.replace("[", "[lb]")
-	var report := {"severity": severity, "line": "[b]%s[/b]   %s" % [stamp, body if colour == "" else "[color=%s]%s[/color]" % [colour, body]]}
+	var report := {"time_s": SimClock.sim_time, "severity": severity, "line": "[b]%s[/b]   %s" % [stamp, body if colour == "" else "[color=%s]%s[/color]" % [colour, body]]}
 	if reported_position.is_finite():
 		report["position"] = reported_position
 	_messages.push_front(report)

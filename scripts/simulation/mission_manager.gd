@@ -214,7 +214,7 @@ func _count_screen(now: float) -> void:
 	var kept := false
 	var short := false
 	for u: Unit in unit_manager.units:
-		if not u.alive or u.departed or u.faction != player_faction or u.is_aircraft() or u.station_kind != "formation":
+		if u.station_kind != "formation" or not u.alive or u.departed or u.faction != player_faction or u.is_aircraft():
 			continue
 		var point := u.station_point()
 		if not point.is_finite():

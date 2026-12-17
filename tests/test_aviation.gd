@@ -133,6 +133,37 @@ func test_a_stowed_aircraft_is_not_on_the_board() -> void:
 	h.free_all()
 
 
+func test_every_deck_state_rides_the_moving_ship_but_final_approach_stays_in_the_air() -> void:
+	var ship := _unit(_ship_spec(), "BLUE", Vector2(12, 5), 15.0)
+	var helo := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+	_embark(ship, helo)
+	var h := _harness([ship, helo])
+	ship.heading_deg = 90.0
+	ship.ordered_heading_deg = 90.0
+	helo.countermeasure_reload_s = 2.0 * DT
+	for state in [Unit.FlightState.TURNAROUND, Unit.FlightState.RESERVE, Unit.FlightState.STOWED, Unit.FlightState.LAUNCHING]:
+		helo.flight_state = state
+		helo.speed_kn = 4.0
+		helo.altitude_m = 3.0
+		h.um.tick(DT)
+		assert_eq(helo.position, ship.position)
+		assert_eq(helo.heading_deg, ship.heading_deg)
+		assert_eq(helo.speed_kn, 0.0)
+		assert_eq(helo.altitude_m, 0.0)
+		assert_true(not helo.is_engageable())
+		if state == Unit.FlightState.TURNAROUND:
+			assert_eq(helo.countermeasure_reload_s, DT, "a timer can outlive the sortie")
+	assert_eq(helo.countermeasure_reload_s, 0.0)
+	helo.flight_state = Unit.FlightState.RECOVERING
+	helo.position = Vector2(10, 5)
+	helo.altitude_m = 38.0
+	h.um.tick(DT)
+	assert_true(helo.in_flight() and helo.is_engageable() and not helo.airborne())
+	assert_eq(helo.position, Vector2(10, 5), "only AviationManager flies final approach")
+	assert_eq(helo.altitude_m, 38.0)
+	h.free_all()
+
+
 func test_launch_takes_time_then_puts_the_aircraft_up() -> void:
 	var ship := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
 	var helo := _unit(_helo_spec(), "BLUE", Vector2.ZERO)

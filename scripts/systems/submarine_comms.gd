@@ -17,7 +17,7 @@ static var events: Array = []
 
 
 static func restricted(u: Unit) -> bool:
-	return u != null and u.spec != null and u.is_submarine() and u.comms_enabled
+	return u != null and u.comms_enabled and u.spec != null and u.is_submarine()
 
 
 static func connected(u: Unit) -> bool:

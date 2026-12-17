@@ -311,7 +311,28 @@ func airborne() -> bool:
 
 ## Physical flight includes final approach, while airborne() means available for mission orders.
 func in_flight() -> bool:
-	return is_aircraft() and flight_state in [FlightState.AIRBORNE, FlightState.RECOVERING]
+	return is_aircraft() and _off_deck()
+
+
+func _off_deck() -> bool:
+	return flight_state == FlightState.AIRBORNE or flight_state == FlightState.RECOVERING
+
+
+## A plane on deck travels with the ship. Aircraft on approach are
+## positioned by AviationManager instead. Finish any residual timers,
+## orders or formation work before taking the shorter path.
+func idle_on_deck() -> bool:
+	return is_aircraft() and not _off_deck() \
+		and evasion_remaining_s == 0.0 and countermeasure_remaining_s == 0.0 and countermeasure_reload_s == 0.0 \
+		and investigation_track == null and attack_track == null and not plan_kept and formation_leader == null
+
+
+func ride_deck() -> void:
+	if home != null:
+		position = home.position
+		heading_deg = home.heading_deg
+	speed_kn = 0.0
+	altitude_m = 0.0
 
 
 ## Fit to be sent off the deck right now. An airframe still being turned round is aboard and
@@ -335,7 +356,7 @@ func is_sensor_aircraft() -> bool:
 ## On the board: something a sensor could find or a weapon could hit. An aircraft in a hangar is
 ## none of those things.
 func is_engageable() -> bool:
-	return alive and (not is_aircraft() or in_flight())
+	return alive and (not is_aircraft() or _off_deck())
 
 
 func is_hovering() -> bool:
@@ -1165,6 +1186,13 @@ const MIN_ALTITUDE_FIXED_WING_M := 30.0
 
 func min_altitude_m() -> float:
 	return MIN_ALTITUDE_ROTARY_M if spec.can_hover else MIN_ALTITUDE_FIXED_WING_M
+
+
+## Every hull must drop last tick's cap, including a former guide.
+## Only active members and absent consorts can need another pass.
+func reset_formation_cap() -> bool:
+	formation_speed_cap_kn = INF
+	return alive and (formation_leader != null or (station_kind == "formation" and station_leader != null))
 
 
 func in_formation() -> bool:

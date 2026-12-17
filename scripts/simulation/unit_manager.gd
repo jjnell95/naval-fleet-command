@@ -106,6 +106,9 @@ func tick(dt: float, now := -1.0) -> void:
 	for u in units:
 		if not u.alive:
 			continue
+		if u.idle_on_deck():
+			u.ride_deck()
+			continue
 		var comms := SubmarineComms.restricted(u)
 		if comms:
 			_deliver_submarine_orders(u, SubmarineComms.step(u, now_s))

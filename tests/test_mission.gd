@@ -157,6 +157,21 @@ func test_force_destroyed_respects_max_alive() -> void:
 	_cleanup(h)
 
 
+func test_force_threshold_counts_a_landing_aircraft_until_it_reaches_the_deck() -> void:
+	var um := UnitManager.new()
+	var flight := _unit("RED", "Flight", Vector2.ZERO)
+	flight.spec.domain = "air"
+	flight.flight_state = Unit.FlightState.RECOVERING
+	um.add_unit(_unit("BLUE", "Blue", Vector2.ZERO))
+	um.add_unit(_unit("RED", "Deck", Vector2.ZERO))
+	um.add_unit(flight)
+	var goal := MissionObjective.from_dict({"type": "force_destroyed", "faction": "RED", "max_alive": 1})
+	assert_true(not goal.evaluate(um, 0.0))
+	flight.flight_state = Unit.FlightState.TURNAROUND
+	assert_true(goal.evaluate(um, 1.0))
+	um.free()
+
+
 func test_unknown_objective_type_does_not_complete() -> void:
 	expect_engine_error("MissionObjective: unknown type")
 	var o := MissionObjective.from_dict({"type": "not_a_real_type"})

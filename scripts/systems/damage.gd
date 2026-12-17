@@ -64,7 +64,7 @@ static var rng := RandomNumberGenerator.new()
 static func tick(units: Array, dt: float) -> Array:
 	var events: Array = []
 	for u: Unit in units:
-		if not u.alive or u.is_aircraft():
+		if not repairing(u):
 			continue
 		if u.fire > 0.0 or u.flooding > 0.0:
 			_fight_casualties(u, units, dt, events)
