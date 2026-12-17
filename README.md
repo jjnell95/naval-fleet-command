@@ -33,11 +33,19 @@ Choose a mission to preview the area and your own starting force. Each grid squa
 
 Choose **Start Paused** in the briefing to plot your first orders before time advances. Press **Space** to start the clock, or choose **Take Command** in the briefing to start immediately at 1×.
 
+When [**New orders**](docs/2026-11-29-chart-navigation.md#respond-to-changed-orders) appears under the compass, click the message to review your updated mission. Right-click it or choose **Locate** to center the chart on a reported position. `[` takes you back. Your group and its orders stay intact.
+
+During play, **F1** puts the latest change of orders, success conditions and risks above the opening plan. Earlier changes are dated in UTC. For a group arrival, check how many ships are inside the area and how far the next one has to travel. A silent boat’s last report can be out of date. An unconfirmed ship’s position or condition stays unknown.
+
 New players start with the **Classic** gameplay preset and the default controls. The optional **Classic keys** layout is a separate setting. Existing preferences and saved engagements retain their rules.
 
 ## The 3D observer
 
 Select a ship and press **F10** to open the full-screen observer. Drag to orbit and turn the wheel to zoom. Both modern Arleigh Burke variants and Ticonderoga have new hulls, bridges, hangars and detailed decks. On your own ships the observer can also show the number from the mission callsign and a flag that moves with the wind.
+
+In **Northern Passage**, select **HNoMS Roald Amundsen** and choose **On deck**. Look forward from the bridge, stand on the helicopter deck, or watch the wake astern. Choose **Orbit** to return to the same view. The Fridtjof Nansen has a broad square tower. The Admiral Gorshkov has a tall tapering mast and the smaller Steregushchiy a round white dome.
+
+![The Norwegian frigate Roald Amundsen in Northern Passage with F311 on the hull](docs/2026-12-17-northern-escorts.png)
 
 Use **Prev** and **Next** to step through friendly platforms. When you return to the chart, it stays put if your selection is visible. Otherwise the chart centres on the last platform you picked. Press **[** to go back one view.
 
@@ -92,7 +100,7 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 3. **Position.** Move, patrol, form a screen, put a combat air patrol up. A patrol, a formation slot or an air station is a standing assignment: an investigation, attack or refuelling interrupts it, and **S** sends the platform back.
 4. **Engage.** Right-click a hostile and the hooked platforms close to their best weapon's range, fire, wait for the salvo to land and read the plot, and fire again until the contact is destroyed or lost, the magazines are empty or weapons are put on hold. Shift+right-click a contact for a finite salvo, a chosen weapon, a group attack under one round budget or an air strike. No missile or gun is fired on a stale plot (torpedoes, anti-radiation missiles and sites ashore may still use one), and nothing is fired with a held neutral in the seeker's basket.
 5. **Defend.** Detected inbound rounds are drawn on the chart. Interceptors fire by themselves under Normal rules; under manual missile defence the area SAMs wait for **X**, while point-defence missiles and close-in guns still fire by themselves. Chaff, flares, acoustic decoys and evasion are under **Defence** in a platform's menu.
-6. **Assess and reposition.** A kill is reported only on a plot with a current fix. Radio traffic runs along the bottom of the chart, and **A** opens the boards: orders, task group, track file, comms history and the battle assessment.
+6. **Assess and reposition.** Watch the radio traffic along the bottom of the chart. **A** opens the orders, task group, track file, COMMS and Assessment boards. A loss reaches the live board when your force receives a report, has a current fix or witnesses it.
 
 ![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](docs/2026-12-12-carrier-watch.png)
 
@@ -183,7 +191,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Shift+F | Find friendly unit by name, class or #number |
 | A | Status boards: orders, task group, track file, comms |
 | F3 | Air operations |
-| F1 | Orders and briefing during play, or the report and replay from the final chart |
+| F1 | [Current orders and progress](docs/2026-12-17-mission-status.png) during play, or the report and replay from the final chart |
 | F7 | Reference for the selected platform or inspected contact |
 | Ctrl+K | Actions, a searchable list of every command |
 | M / Ctrl+E | Missions / scenario editor |
@@ -311,6 +319,8 @@ In **Svalbard Soundings**, select [Alvin](docs/2026-12-14-alvin.png) and open [*
 **Pacific Lifeline** has three unarmed timed exercises. In the first two, open **F3 → Airlift** to send loaded transports. Plot the submarine to the named circle and watch for a revised gate. The other team sails and flies its own course. Its finish can end the exercise before the time limit. In **After the Squall**, choose **F3 → Rescue**. Bertholf can send two helicopters for the six people on Pecos. Wasp’s King Stallion can pick up all eight on Alan Shepard. Keep a crew ready at Andersen for Choctaw County’s call. Plot Mercy to South Roads while the aircraft are away.
 
 All three missions award up to 20 points for **Pace** in place of enemy losses. Finish by the time in the operation plan for full points. Credit then falls steadily to zero at the deadline.
+
+During the watch, [**A → Assessment**](docs/2026-12-17-assessment.png) shows current tasks and risks alongside provisional points for tasks, your own force and bonuses. A submarine out of contact counts at its last report unless its loss is witnessed. Enemy losses on the board are those confirmed to your command. The debrief accounts for attrition or pace, conduct and other adjustments. When you load an older save without a separate record of confirmed losses, the board starts with the next report. Earlier results still count at debrief.
 
 Every mission ends with a **mission effectiveness** from 0 to 100%. In a combat operation the task is worth 60 (nothing on a defeat), the force you kept 20 and the enemy's losses 20, with up to 10 more for bonus tasks unless the mission was lost. Conduct is charged against that: each hit your weapons land on a neutral (a civilian incident, listed in the debrief's figures) or on your own force costs 10 whatever the damage, each neutral vessel they sink 25 more, pro rata for damage, and rounds spent far beyond what their targets were worth up to 10. A formation escort more than 1.5 nm off her station leaves a hole in the screen, and the share of the mission the screen was short costs up to 20. A mission won without an order that put the force to work (emission, rules of engagement and automation switches do not count), where there was an enemy at sea, earns only a quarter of the task. Aircraft losses cost twice their usual platform value in the **Force** term, which stays between 0 and 20. Only new damage counts against a returning ship. The commander's log keeps each mission's best result.
 

@@ -226,11 +226,13 @@ static func _matches(o: MissionObjective, u: Unit) -> bool:
 	return u.callsign in o.callsigns if not o.callsigns.is_empty() else u.faction == o.faction
 
 
-static func _status(o: MissionObjective) -> String:
+func _status(o: MissionObjective) -> String:
 	if o.complete:
 		return "Complete"
 	if not o.unlocked:
 		return "Waiting"
+	if o.kind == MissionObjective.Kind.HOLD_AREA and not MissionReports.can_time(o, simulation.unit_manager, simulation.player_faction):
+		return "Unconfirmed"
 	if o.contested:
 		return "Contested"
 	if o.kind == MissionObjective.Kind.HOLD_AREA:
@@ -410,9 +412,9 @@ func _preview() -> void:
 		if _station != null:
 			info = _station.text
 			if not _station.unlocked or _station.complete:
-				info += "\n" + _station.progress(simulation.unit_manager, SimClock.sim_time).capitalize()
+				info += "\n" + MissionReports.progress(_station, simulation.unit_manager, simulation.player_faction, SimClock.sim_time).capitalize()
 			elif _ship.position.distance_to(_station.center) <= _station.radius_nm:
-				info += "\nInside station. " + _station.progress(simulation.unit_manager, SimClock.sim_time)
+				info += "\nInside station. " + MissionReports.progress(_station, simulation.unit_manager, simulation.player_faction, SimClock.sim_time)
 				if not _ship.waypoints.is_empty() or _ship.ordered_speed_kn > 0.0:
 					info += "   Select All Stop to stay here."
 			else:

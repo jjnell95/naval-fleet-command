@@ -747,9 +747,12 @@ static func mission_rows(sim: Simulation, m: TacticalMap) -> Array:
 	if mm != null and not mm.victory_objectives.is_empty():
 		rows.append([["TASKING:", LABEL]])
 		for o in mm.victory_objectives:
-			var progress := o.progress(sim.unit_manager, SimClock.sim_time)
+			var progress := "" if o.complete else MissionReports.progress(o, sim.unit_manager, sim.player_faction, SimClock.sim_time)
 			var text := o.text if progress == "" else "%s (%s)" % [o.text, progress]
-			rows.append([[("Done: " if o.complete else "") + text, WHITE if o.complete else VALUE], ["FLOW", ""]])
+			var prefix := "Done: " if o.complete else ("Later: " if not o.unlocked else "")
+			if o.optional:
+				prefix += "Bonus · "
+			rows.append([[prefix + text, WHITE if o.complete else VALUE], ["FLOW", ""]])
 	var tracks: Array = m._visible_tracks() if m != null else []
 	var hostile := 0
 	for t: Track in tracks:
