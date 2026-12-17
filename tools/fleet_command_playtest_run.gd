@@ -595,6 +595,28 @@ func _read_live_comms() -> void:
 	checks["unseen warning lights the lamp"] = main.data_display.unread_alerts > 0 and log._latest.text.contains("UNREAD")
 	facts["held_since"] = start
 	await _shot("radio-held")
+	var heard := log._snapshot.filter(func(row: Dictionary) -> bool: return log._passes(row))
+	var inset := log.view.get_theme_stylebox("normal").get_offset()
+	var stamp := log.view.get_global_transform_with_canvas() * (inset + Vector2(92, log.view.get_line_height(0) * 0.5))
+	await _click(stamp)
+	await _frames()
+	var replay := main._report._playback
+	checks["clicking the stamp pauses at the earlier plot"] = replay != null and not replay._playing and SimClock.paused and not heard.is_empty()
+	if replay != null and not heard.is_empty():
+		var frozen := SimClock.sim_time
+		var index := replay.chart.index
+		var when: float = heard[0].time_s
+		checks["radio review fits this display"] = _fits(replay) and _fits(replay._play) and _fits(replay._slider) and _fits(replay._clock) and _fits(replay.chart)
+		checks["report uses the fix and no later plot"] = replay.record.frames[index].time_s <= when and replay.chart.event_fix == heard[0].position and replay.chart.floor_layer.view_center_nm == heard[0].position
+		checks["call is still legible"] = replay._radio.text.contains(helo.callsign) and replay._radio.text.contains("Recovered")
+		await _shot("radio-replay")
+		await _key_in(main.get_viewport(), KEY_HOME)
+		checks["rewind edits only the displayed sample"] = replay.chart.index == 0 and replay.chart.event_fix == Vector2.INF and SimClock.sim_time == frozen and m.selected == group
+		await _key_in(main.get_viewport(), KEY_RIGHT)
+		checks["one key advances one recorded plot"] = replay.chart.index == 1 and not replay._playing
+		await _key_in(main.get_viewport(), KEY_ESCAPE)
+		await _frames()
+		checks["return to the held page at the original rate"] = not SimClock.paused and not main._report.visible and boards.showing_comms() and log._hold.button_pressed and log.view.get_parsed_text() == text and m.selected == group and m.chart_view() == old_view
 	SimClock.set_paused(true)
 	await _click(lamp)
 	checks["lamp clears filters and shows missed report"] = boards.showing_comms() and log._find.text == "" and not log._hold.button_pressed and not log._located.button_pressed and log.view.get_parsed_text().contains("Communications check") and main.data_display.unread_alerts == 0

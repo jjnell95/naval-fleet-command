@@ -219,13 +219,13 @@ func add_event(at_s: float, label: String, position: Vector2, flight: bool) -> v
 					break
 
 
-## A long replay may have thinned older frames. Use its first retained plot at
-## or after the report; the event's timestamp and fix remain exact.
+## The report may lie between retained samples. Show the latest plot
+## already on hand so a later fix or identification cannot appear early.
 func frame_for_event(at_s: float) -> int:
-	for i in frames.size():
-		if frames[i].time_s >= at_s:
+	for i in range(frames.size() - 1, -1, -1):
+		if frames[i].time_s <= at_s:
 			return i
-	return frames.size() - 1
+	return 0
 
 
 ## Use one frame of reference for the whole replay, even when a track drops out.

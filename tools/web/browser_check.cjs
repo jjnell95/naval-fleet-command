@@ -10,7 +10,7 @@
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
 // Use --air-watch alone for live queues, the compact header and a flight pause in F3.
 // Use --tasking alone to follow revised orders and return to the same chart.
-// Use --radio-log alone for a filtered and held COMMS page in Northern Passage.
+// Use --radio-log alone to read held traffic and reopen a call after a browser restart.
 // Use --escort alone to go aboard a friendly frigate and return to the same orbit.
 // Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
@@ -44,7 +44,8 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
-  if ((moon || airWatch || radioLog || tasking || escort) && file === path.join(root, 'play', 'index.html')) {
+  if ((moon || airWatch || radioLog || tasking || escort) && file === path.join(root, 'play', 'index.html') &&
+      !req.url.endsWith('?resume=1')) {
     // Use the development harness over the unmodified release packs. Only the
     // test server supplies the arguments. Northern Passage runs to t=90 to
     // collect radio traffic. Race control moves the gate by t=400.
@@ -56,7 +57,7 @@ const server = http.createServer((req, res) => {
       tasking ? ['--web-art', '--scenario=res://data/scenarios/lifeline_01_marianas.json',
       '--seed=2', '--pick=USS Ohio', '--start-paused', '--no-ai', '--fastforward=401'] :
       radioLog ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
-      '--seed=31', '--no-ai', '--fastforward=90'] :
+      '--seed=31', '--start-paused', '--no-ai', '--fastforward=90'] :
       airWatch ? ['--web-art', '--scenario=res://data/scenarios/carrier_qualification.json',
       '--seed=31', '--pick=USS America', '--no-ai', '--quick-cap', '--fastforward=0'] :
       ['--web-art', '--scenario=res://data/scenarios/gulf_01_hormuz.json',
@@ -304,6 +305,25 @@ async function checkRadioLog(page, report, out) {
   const search = await lines('search');
   await page.mouse.click(1212, 397);  // Hold log
   const held = await lines('held');
+  async function review(prefix) {
+    async function plot(name) {
+      await page.mouse.move(36, 98);
+      await frames(page);
+      await shot(page, report, out, 'radio-' + prefix + name + '.png');
+      return page.screenshot({ clip: { x: 120, y: 148, width: 1350, height: 602 } });
+    }
+    await page.mouse.click(132, 427);  // Gorshkov report time
+    const call = await plot('call');
+    await page.keyboard.press('Home');
+    const opening = await plot('opening');
+    await page.keyboard.press('End');
+    const last = await plot('end');
+    await page.keyboard.press('Escape');
+    await frames(page);
+    return { call, opening, last };
+  }
+  const before = await review('');
+  const returned = await lines('returned');
   await page.mouse.click(1385, 397);  // Latest
   const latest = await lines('latest');
   await page.mouse.click(1505, 397);  // Expand
@@ -316,9 +336,37 @@ async function checkRadioLog(page, report, out) {
   // even as the other lines disappear. Holding must change the button.
   report.radio_log_restored = all.top.equals(search.top) && !all.rows.equals(search.rows) &&
     search.rows.equals(held.rows) && !search.hold.equals(held.hold) &&
+    held.rows.equals(returned.rows) && held.hold.equals(returned.hold) &&
     latest.hold.equals(all.hold) && all.rows.equals(latest.rows) &&
     !latest.rows.equals(expanded.rows) && compact.rows.equals(all.rows) && !chart.rows.equals(all.rows);
   if (!report.radio_log_restored) report.errors.push('Unexpected change in COMMS traffic or chart return');
+
+  // Reopen at the unmodified operations desk. The previous watch must
+  // come from the IndexedDB save, never another scripted advance.
+  await page.keyboard.press('Control+Shift+S');
+  await frames(page);
+  const files = await waitForSaveState(page, true);
+  await page.goto(report.url + '?resume=1');
+  await waitForEngine(page);
+  const reloaded = await savedFiles(page);
+  await page.click('canvas', { position: { x: 5, y: 5 } });
+  await page.keyboard.press('Control+Shift+O');
+  await frames(page);
+  await shot(page, report, out, 'radio-saves.png');
+  await page.keyboard.press('Enter');
+  await frames(page);
+  await page.mouse.click(1545, 881);
+  await frames(page);
+  await page.mouse.click(200, 397);
+  await page.keyboard.type('Gorshkov');
+  await frames(page);
+  await page.mouse.click(1212, 397);
+  await lines('reloaded');
+  const after = await review('saved-');
+  report.replay_restored = files.some(name => reloaded.includes(name)) &&
+    !before.call.equals(before.opening) && !before.call.equals(before.last) &&
+    before.call.equals(after.call) && before.opening.equals(after.opening) && before.last.equals(after.last);
+  if (!report.replay_restored) report.errors.push('The saved radio call, opening plot or last plot did not match');
 }
 
 // Start a real two-aircraft mission using the test server's startup

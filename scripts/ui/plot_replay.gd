@@ -17,7 +17,7 @@ var _playing := false
 var _cursor := 0.0
 
 
-func open(history: Record, simulation: Simulation) -> void:
+func open(history: Record, simulation: Simulation, from_log := false) -> void:
 	record = history
 	theme_type_variation = "JfcDialog"
 	anchor_left = 0.055
@@ -28,10 +28,11 @@ func open(history: Record, simulation: Simulation) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	add_child(column)
-	var head := UITheme.dialog_header("Chart replay · %s" % simulation.scenario_name, closed.emit)
+	var title := "Radio replay" if from_log else "Chart replay"
+	var head := UITheme.dialog_header("%s · %s" % [title, simulation.scenario_name], closed.emit)
 	column.add_child(head)
 	var back := head.get_node("Close") as Button
-	back.tooltip_text = "Return to the after-action report  [Esc]"
+	back.tooltip_text = "Return to the radio log  [Esc]" if from_log else "Return to the after-action report  [Esc]"
 	var fit := _button(head, "FIT", "Frame all reported positions")
 	head.move_child(fit, 1)
 
@@ -49,6 +50,7 @@ func open(history: Record, simulation: Simulation) -> void:
 	status.add_theme_constant_override("separation", 12)
 	column.add_child(status)
 	_counts = UITheme.eyebrow("", true)
+	_counts.clip_text = true
 	_counts.size_flags_horizontal = SIZE_EXPAND_FILL
 	status.add_child(_counts)
 	_events = OptionButton.new()
@@ -66,6 +68,7 @@ func open(history: Record, simulation: Simulation) -> void:
 	status.add_child(_events)
 	var hint := UITheme.eyebrow("Wheel to zoom   ·   Drag to pan")
 	hint.add_theme_color_override("font_color", UITheme.INK_DIM)
+	hint.visible = get_viewport_rect().size.x >= 1360
 	status.add_child(hint)
 	_radio = Label.new()
 	_radio.clip_text = true
@@ -80,13 +83,14 @@ func open(history: Record, simulation: Simulation) -> void:
 	var controls := HBoxContainer.new()
 	controls.add_theme_constant_override("separation", 14)
 	column.add_child(controls)
-	_play = _button(controls, "PLAY", "Play or pause the recorded plots")
+	_play = _button(controls, "PLAY", "Play or pause the recorded plots  [Space]")
 	_play.theme_type_variation = "PrimaryButton"
 	_play.custom_minimum_size.x = 110
-	_play.pressed.connect(func() -> void:
-		if chart.index == record.frames.size() - 1:
-			_seek(0)
-		_set_playing(not _playing))
+	_play.disabled = record.frames.size() < 2
+	_play.pressed.connect(_toggle)
+	var previous := _button(controls, "◀", "Previous plot  [Left]")
+	previous.accessibility_name = "Previous plot"
+	previous.pressed.connect(_step.bind(-1))
 	_slider = HSlider.new()
 	_slider.size_flags_horizontal = SIZE_EXPAND_FILL
 	_slider.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -109,12 +113,18 @@ func open(history: Record, simulation: Simulation) -> void:
 		_seek(int(value))
 		_set_playing(false))
 	controls.add_child(_slider)
+	var next := _button(controls, "▶", "Next plot  [Right]")
+	next.accessibility_name = "Next plot"
+	next.pressed.connect(_step.bind(1))
 	_clock = UITheme.eyebrow("")
 	_clock.add_theme_font_override("font", UITheme.data_font())
 	controls.add_child(_clock)
 	_seek(0)
-	_set_playing(true)
-	_play.call_deferred("grab_focus")
+	_set_playing(not from_log and not _play.disabled)
+	if _play.disabled:
+		back.call_deferred("grab_focus")
+	else:
+		_play.call_deferred("grab_focus")
 
 
 func _button(row: Control, text: String, tip: String) -> Button:
@@ -127,6 +137,32 @@ func _button(row: Control, text: String, tip: String) -> Button:
 	return button
 
 
+func handle_key(k: InputEventKey) -> bool:
+	if k.ctrl_pressed or k.alt_pressed or k.meta_pressed or _events.get_popup().visible:
+		return false
+	match k.keycode:
+		KEY_SPACE: _toggle()
+		KEY_LEFT: _step(-1)
+		KEY_RIGHT: _step(1)
+		KEY_HOME: _step(-record.frames.size())
+		KEY_END: _step(record.frames.size())
+		_: return false
+	return true
+
+
+func _toggle() -> void:
+	if _play.disabled:
+		return
+	if chart.index == record.frames.size() - 1:
+		_seek(0)
+	_set_playing(not _playing)
+
+
+func _step(offset: int) -> void:
+	_seek(clampi(chart.index + offset, 0, record.frames.size() - 1))
+	_set_playing(false)
+
+
 func _set_playing(active: bool) -> void:
 	_playing = active
 	_play.text = "PAUSE" if active else ("REPLAY" if chart.index == record.frames.size() - 1 else "PLAY")
@@ -137,14 +173,18 @@ func show_event(index: int) -> void:
 	if index < 0 or index >= record.events.size():
 		return
 	var event := record.events[index]
-	_set_playing(false)
-	_seek(record.frame_for_event(event.time_s))
+	show_report_at(event.time_s, "%s   %s" % [Geo.format_duration(event.time_s), event.label], event.position)
 	_events.select(index + 1)
-	_radio.text = "%s   %s" % [Geo.format_duration(event.time_s), event.label]
-	_radio.tooltip_text = _radio.text
-	if event.position.is_finite():
-		chart.event_fix = event.position
-		chart._view(event.position, chart.floor_layer.px_per_nm)
+
+
+func show_report_at(time_s: float, label: String, point: Vector2) -> void:
+	_seek(record.frame_for_event(time_s))
+	_set_playing(false)
+	_radio.text = label
+	_radio.tooltip_text = label
+	if point.is_finite():
+		chart.event_fix = point
+		chart._view(point, chart.floor_layer.px_per_nm)
 
 
 func _seek(index: int) -> void:
@@ -155,9 +195,11 @@ func _seek(index: int) -> void:
 	_slider.set_value_no_signal(index)
 	var sample := record.frames[index]
 	var since := "SINCE LOAD" if record.frames.front().time_s > 0 else "SINCE START"
-	_counts.text = "%s   ·   %d OWN   ·   %d PLOTTED CONTACTS" % [since, sample.own, sample.plots.size() - sample.own]
+	var stamp := Time.get_time_string_from_unix_time(SimClock.start_unix_time + int(sample.time_s)) + "Z" if SimClock.start_unix_time > 0 else Geo.format_duration(sample.time_s)
+	_counts.text = "PLOT %s   ·   %s   ·   %d OWN   ·   %d CONTACTS" % [stamp, since, sample.own, sample.plots.size() - sample.own]
 	if sample.bearings:
 		_counts.text += "   ·   %d BEARING ONLY (OFF CHART)" % sample.bearings
+	_counts.tooltip_text = _counts.text
 	_radio.text = "LAST REPORT    %s" % (sample.message if sample.message != "" else "No traffic yet")
 	_radio.tooltip_text = sample.message
 	_clock.text = "%s  /  %s" % [Geo.format_duration(sample.time_s).trim_prefix("D+0 "), Geo.format_duration(record.frames.back().time_s).trim_prefix("D+0 ")]
@@ -190,8 +232,14 @@ class ReplayChart extends Control:
 		for layer: ChartLayer in [floor_layer, land_layer]:
 			layer.brightness = 0.83
 			add_child(layer)
-		resized.connect(fit)
+		resized.connect(_fit_on_resize)
 		fit()
+
+	func _fit_on_resize() -> void:
+		# A jump from the log or debrief can precede the first layout.
+		fit()
+		if event_fix.is_finite():
+			_view(event_fix, floor_layer.px_per_nm)
 
 	func fit() -> void:
 		var available := size - Vector2(140, 86)

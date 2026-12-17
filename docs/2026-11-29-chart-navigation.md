@@ -108,6 +108,10 @@ The location belongs to the message. It can be an approximate position. If the r
 
 ## Read the radio log
 
+Click the underlined time of a report to [replay its chart](2026-12-17-radio-replay.png). This pauses the game. The chart uses the most recent sample at or before the call. The **PLOT** time may be earlier than the time on the radio line. A ring marks the position in the report when there is one. Reports from before the recording began have no replay link.
+
+Use **Left** and **Right** to step one plot, **Space** to play or pause, and **Home** or **End** to see the first or last sample. **Esc** returns to the same COMMS page with the original clock setting, selection and filters.
+
 Click **COMMS** or its lamp to open the 120 most recent reports, newest first. With the chart expanded, click the clock. Search by callsign or any part of the message. **Alerts** includes warnings. **Located** limits the list to reports with a recorded position. You can use both filters together.
 
 ![Reports of a helicopter launch and landing in Northern Passage](2026-12-17-radio-log.png)
