@@ -32,7 +32,7 @@ class Entry:
 		if hold != "":
 			return "HOLD"
 		if phase == Phase.RETURN or phase == Phase.FLYING:
-			return "Fuel %d%%" % roundi(aircraft.fuel_fraction() * 100.0)
+			return "Fuel %d%%" % aircraft.fuel_percent()
 		if phase == Phase.FINAL and seconds <= 0.0:
 			return "CLOSING"
 		return FlightSchedule.duration(seconds)
@@ -91,6 +91,26 @@ static func duration(seconds: float) -> String:
 	if s >= 3600:
 		return "%d:%02d:%02d" % [s / 3600, (s / 60) % 60, s % 60]
 	return "%02d:%02d" % [s / 60, s % 60]
+
+
+## Inside the landing tolerance the model holds the position while the
+## approach cycle finishes. Its speed setting no longer describes motion.
+static func over_landing_site(a: Unit) -> bool:
+	if a.flight_state != Unit.FlightState.RECOVERING or not a.alive or a.departed:
+		return false
+	var base := a.recovery_base
+	return base != null and base.alive and base.faction == a.faction \
+			and a.position.distance_to(base.position) <= AviationManager.LANDING_TOLERANCE_NM
+
+
+static func landing_readout(a: Unit) -> String:
+	if not over_landing_site(a):
+		return ""
+	var entry := event_for(a, a.faction)
+	if entry == null:
+		return ""
+	var kind := "Runway" if entry.base.spec.flight_facility() == "airfield" else "Deck"
+	return kind + " cycle " + entry.remaining()
 
 
 static func event_for(a: Unit, side: String) -> Entry:

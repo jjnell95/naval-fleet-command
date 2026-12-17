@@ -2,6 +2,10 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Show the final landing cycle over a deck or runway, December 2026
+
+- Once a returning aircraft is over its landing spot, the chart, task group, 3D view and Air Operations show the deck or runway cycle. Hide the speed vector until the aircraft moves clear. The displays now round fuel and cycle times consistently.
+
 ## Speed up damage control when several ships are hit, December 2026
 
 - In large battles, check nearby ships for help when several crews are fighting fires or flooding. A ship lost earlier in the same tick still cannot help.
