@@ -281,7 +281,7 @@ Each role uses only part or all of the aircraft’s original mission loadout. **
 
 ## After-action review
 
-Choose **Chart Replay** in the report to see the positions and reports available to you at the time. Press **Play** or drag the time slider, use the wheel to zoom and drag the chart to pan. **Fit** shows the whole route. **Esc** returns to the report. The recording starts at mission launch or the most recent load and stays in memory for that engagement.
+Choose **Chart Replay** in the report to see the positions and reports available to you at the time. Press **Play** or drag the time slider, use the wheel to zoom and drag the chart to pan. **Fit** shows the whole route. **Esc** returns to the report. New saves keep the earlier plots and reports with the engagement. A save made before this feature starts its recording when loaded. Long missions retain the opening and progressively space out the samples.
 
 ![Northern Passage replay showing the reported positions, latest crew message and time slider](docs/2026-12-11-chart-replay.png)
 

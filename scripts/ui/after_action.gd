@@ -138,7 +138,7 @@ func _ready() -> void:
 	_replay = Button.new()
 	_replay.text = "CHART REPLAY"
 	_replay.theme_type_variation = "PrimaryButton"
-	_replay.tooltip_text = "Replay the plotted positions held on your chart since start or load"
+	_replay.tooltip_text = "Replay the plotted positions and reports on your chart"
 	_replay.focus_mode = Control.FOCUS_ALL
 	_replay.pressed.connect(_open_replay)
 	buttons.add_child(_replay)
@@ -169,13 +169,18 @@ func _ready() -> void:
 			back_to_report())
 
 
-## Tick-driven sampling also covers compressed time. Reset when loading a save
-## so a restored engagement never inherits another battle's history.
-func begin_recording(chart: TacticalMap, radio: RadioNet = null) -> void:
+func saved_recording() -> Dictionary:
+	return _record.snapshot()
+
+
+## Tick-driven sampling also covers compressed time. Start a new recording
+## for a new battle or a save that did not include the earlier plots.
+func begin_recording(chart: TacticalMap, radio: RadioNet = null, saved: Variant = null) -> void:
 	_chart = chart
 	_radio = radio
 	_record = PlotRecord.new()
-	_record.capture(_chart, SimClock.sim_time, _radio)
+	if not _record.restore(saved, SimClock.sim_time):
+		_record.capture(_chart, SimClock.sim_time, _radio)
 	if not SimClock.tick.is_connected(_record_tick):
 		SimClock.tick.connect(_record_tick)
 

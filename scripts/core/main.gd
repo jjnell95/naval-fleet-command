@@ -853,7 +853,7 @@ func _install_engagement(payload: Dictionary) -> String:
 	_briefing.configure(simulation.scenario_name, simulation.scenario.get("forces", ""), simulation.scenario.get("description", ""), simulation.scenario.get("environment", {}), simulation.scenario)
 	_briefing.set_mode(false)
 	_restore_presentation(presentation)
-	_report.begin_recording(map, radio)
+	_report.begin_recording(map, radio, presentation.get("plot_record"))
 	_command_taken = true
 	_modal_pause_captured = false
 	_set_background_input_enabled(true)
@@ -900,6 +900,7 @@ func _capture_presentation() -> Dictionary:
 		"journal": radio.journal.duplicate(),
 		"journal_omitted": radio.journal_omitted,
 		"flight_history": _air_operations.flight_history.duplicate(true),
+		"plot_record": _report.saved_recording(),
 		"chart_labels": map.chart_marks.duplicate(),
 		"history": radio.history.duplicate(),
 		"board_messages": status_boards._messages.duplicate(),

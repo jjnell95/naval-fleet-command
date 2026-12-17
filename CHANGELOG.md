@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Chart Replay across saves, December 2026
+
+- Reload an engagement and review the opening of the mission in the debrief. The replay keeps earlier flight reports and shows the positions, identities and radio messages available at the time.
+- A long watch still spaces out samples as it fills. Older saves begin recording when loaded.
+
 ## Large fleet movement, December 2026
 
 - Aircraft aboard a ship follow the deck without running through the full order and steering checks when idle. Returning flights keep their approach, and any remaining timers still run.
