@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep the current watch when a save has broken screen records, December 2026
+
+- Check the saved track numbers, groups, logs and clock before leaving the current engagement. A rejected load keeps the selection, pause state and recovery slots.
+- Restore usable chart marks, circles and corridors up to the same 64-item limit as the live chart. Continue numbering from the last valid label.
+
 ## Check the engagement that actually ran, December 2026
 
 - The scenario sweep checks the loaded operation, seed, AI mode, terrain and exact finish time. It rejects incomplete runs and engine errors even after a successful process exit.

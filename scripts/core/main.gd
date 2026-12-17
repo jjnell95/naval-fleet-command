@@ -68,6 +68,7 @@ var _autosaved_at := 0.0
 var _autosave_enabled := false
 var _fleet_operations: FleetOperations
 const SailingOrders := preload("res://scripts/ui/sailing_orders.gd")
+const SavedPresentation := preload("res://scripts/ui/saved_presentation.gd")
 var _sailing: SailingOrders
 var _weapon_control: WeaponControl
 var _modal_pause_captured := false
@@ -844,6 +845,9 @@ func load_engagement(path: String, leave_unsaved := false) -> String:
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
 	var payload: Dictionary = file["payload"]
+	var screen_error := SavedPresentation.validate(payload.get("presentation", {}))
+	if screen_error != "":
+		return screen_error
 	var checked := SimSnapshot.Checked.new(payload.get("simulation"))
 	if checked.error != "":
 		return checked.error
@@ -1082,7 +1086,8 @@ func _restore_presentation(d: Dictionary) -> void:
 	_sailing.pause_at_station = bool(d.get("pause_at_station", false))
 	_pause_timer.restore(d.get("pause_after"))
 	_flight_pause.restore(d.get("flight_pause"), by_id, simulation.player_faction)
-	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
+	# A future timestamp must not postpone the next periodic save.
+	_autosaved_at = minf(SimClock.sim_time, float(d.get("autosaved_at", SimClock.sim_time)))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
 	for t: Track in map._visible_tracks():
