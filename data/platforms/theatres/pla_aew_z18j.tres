@@ -34,4 +34,5 @@ acoustic_signature = 0.0
 can_hover = true
 launch_requirement = "helicopter"
 length_m = 23.0
+recognition_note = "A raised fairing sits on the boom behind the cabin. Look for a broad folded panel beneath the rear ramp and a six-blade rotor."
 source_status = "PUBLIC: class identity, dimensions and broad fit; see docs/THEATRES_2027.md. GAMEPLAY_ESTIMATE: ranges, signatures, hit probability, damage, timings, magazines and detachments. A 2027 recognition model, not a capability claim."

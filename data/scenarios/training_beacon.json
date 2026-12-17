@@ -1,0 +1,959 @@
+{
+  "id": "training_beacon",
+  "name": "BROKEN SIGNAL",
+  "description": "A broken distress call reaches Guam at first light. A survey team needs help. Your search crew has one position and no reply.",
+  "start_time_utc": "2027-05-08T20:05:00",
+  "player_faction": "BLUE",
+  "map": {
+    "center_nm": [
+      -6.3,
+      -23.0
+    ],
+    "extent_nm": 100,
+    "anchor_lat": 14.3,
+    "anchor_lon": 145.3,
+    "anchor_note": "World coordinates are nautical miles about this point; one minute of latitude is one mile and longitude is scaled by the cosine of the anchor latitude.",
+    "focus_center_nm": [
+      -6,
+      -24
+    ],
+    "focus_extent_nm": 68,
+    "labels": [
+      {
+        "text": "SEA OF JAPAN",
+        "position_nm": [
+          -627.9222,
+          1542.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "EAST CHINA SEA",
+        "position_nm": [
+          -1180.2612,
+          852.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "PHILIPPINE SEA",
+        "position_nm": [
+          -1005.8383,
+          342.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SOUTH CHINA SEA",
+        "position_nm": [
+          -1790.7411,
+          -18.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "TAIWAN STRAIT",
+        "position_nm": [
+          -1505.8504,
+          612.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "BASHI CHANNEL",
+        "position_nm": [
+          -1395.3827,
+          420.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "LUZON STRAIT",
+        "position_nm": [
+          -1377.9404,
+          360.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "TSUSHIMA STRAIT",
+        "position_nm": [
+          -924.441,
+          1200.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "LA PÉROUSE STRAIT",
+        "position_nm": [
+          -191.8651,
+          1896.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "YELLOW SEA",
+        "position_nm": [
+          -1296.543,
+          1272.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "OKINAWA TROUGH",
+        "position_nm": [
+          -1122.1202,
+          732.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "MIYAKO STRAIT",
+        "position_nm": [
+          -1122.1202,
+          660.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SULU SEA",
+        "position_nm": [
+          -1441.8954,
+          -348.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "SPRATLY ISLANDS",
+        "position_nm": [
+          -1790.7411,
+          -282.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "PARACEL ISLANDS",
+        "position_nm": [
+          -1936.0934,
+          132.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "GULF OF TONKIN",
+        "position_nm": [
+          -2197.7277,
+          312.0
+        ],
+        "kind": "water"
+      },
+      {
+        "text": "JAPAN",
+        "position_nm": [
+          -424.4289,
+          1332.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HOKKAIDO",
+        "position_nm": [
+          -133.7242,
+          1752.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HONSHU",
+        "position_nm": [
+          -337.2175,
+          1392.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "KYUSHU",
+        "position_nm": [
+          -831.4155,
+          1098.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "KOREA",
+        "position_nm": [
+          -1011.6524,
+          1344.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "SAKHALIN",
+        "position_nm": [
+          -133.7242,
+          2172.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "PRIMORYE",
+        "position_nm": [
+          -627.9222,
+          1830.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "TAIWAN",
+        "position_nm": [
+          -1412.8249,
+          564.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "LUZON",
+        "position_nm": [
+          -1401.1967,
+          132.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "PALAWAN",
+        "position_nm": [
+          -1546.5491,
+          -270.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "HAINAN",
+        "position_nm": [
+          -2069.8176,
+          294.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "FUJIAN",
+        "position_nm": [
+          -1587.2478,
+          714.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "GUANGDONG",
+        "position_nm": [
+          -1848.882,
+          552.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "OKINAWA",
+        "position_nm": [
+          -1005.8383,
+          732.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "MINDORO",
+        "position_nm": [
+          -1407.0108,
+          -84.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "VIETNAM",
+        "position_nm": [
+          -2168.6572,
+          72.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "BORNEO",
+        "position_nm": [
+          -1819.8115,
+          -678.0
+        ],
+        "kind": "land"
+      },
+      {
+        "text": "GUAM",
+        "position_nm": [
+          -29.0705,
+          -51.0
+        ],
+        "kind": "land"
+      }
+    ],
+    "chart_region": "west_pacific",
+    "charted_nm": [
+      -156.3,
+      -173.0,
+      143.7,
+      127.0
+    ],
+    "chart_note": "Natural Earth 1:10m land and bathymetry · local projection · not for navigation",
+    "projection": "local_equirectangular"
+  },
+  "environment": {
+    "sea_state": 3,
+    "wind_kn": 13,
+    "visibility_nm": 12,
+    "layer_depth_m": 0,
+    "layer_strength": 0.0,
+    "cz_range_nm": 0
+  },
+  "terrain": {
+    "land": [
+      {
+        "id": "ne_0000",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -31.3902,
+            -60.8621
+          ],
+          [
+            -32.8144,
+            -63.0497
+          ],
+          [
+            -33.8364,
+            -63.4891
+          ],
+          [
+            -35.0288,
+            -63.538
+          ],
+          [
+            -36.0081,
+            -63.1937
+          ],
+          [
+            -37.5838,
+            -60.7792
+          ],
+          [
+            -38.1231,
+            -58.1034
+          ],
+          [
+            -39.1688,
+            -57.2782
+          ],
+          [
+            -38.1941,
+            -56.0575
+          ],
+          [
+            -37.9386,
+            -54.2264
+          ],
+          [
+            -38.6768,
+            -52.5883
+          ],
+          [
+            -39.2918,
+            -52.1268
+          ],
+          [
+            -38.5774,
+            -51.4139
+          ],
+          [
+            -38.336,
+            -51.7313
+          ],
+          [
+            -37.5317,
+            -51.6508
+          ],
+          [
+            -30.0322,
+            -46.9999
+          ],
+          [
+            -28.4188,
+            -44.783
+          ],
+          [
+            -26.8243,
+            -40.0345
+          ],
+          [
+            -25.1919,
+            -38.8187
+          ],
+          [
+            -24.3828,
+            -38.7528
+          ],
+          [
+            -23.4507,
+            -40.9208
+          ],
+          [
+            -22.424,
+            -41.6752
+          ],
+          [
+            -20.238,
+            -42.0853
+          ],
+          [
+            -20.2238,
+            -42.7885
+          ],
+          [
+            -22.8498,
+            -46.9999
+          ],
+          [
+            -24.8938,
+            -48.8895
+          ],
+          [
+            -28.5891,
+            -51.2528
+          ],
+          [
+            -30.0322,
+            -52.7713
+          ],
+          [
+            -30.8508,
+            -55.2518
+          ]
+        ]
+      },
+      {
+        "id": "ne_0001",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            -5.2343,
+            -11.3602
+          ],
+          [
+            -7.4629,
+            -10.43
+          ],
+          [
+            -10.1031,
+            -10.6058
+          ],
+          [
+            -10.5053,
+            -10.225
+          ],
+          [
+            -9.8429,
+            -9.1849
+          ],
+          [
+            -8.3004,
+            -8.1742
+          ],
+          [
+            -2.7645,
+            -5.9769
+          ],
+          [
+            -1.1652,
+            -5.8328
+          ],
+          [
+            -0.5501,
+            -7.117
+          ],
+          [
+            -1.0422,
+            -8.3377
+          ],
+          [
+            -2.9159,
+            -8.9969
+          ],
+          [
+            -4.1271,
+            -10.8036
+          ]
+        ]
+      },
+      {
+        "id": "ne_0002",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            17.3208,
+            40.1193
+          ],
+          [
+            16.2705,
+            41.9162
+          ],
+          [
+            16.19,
+            43.049
+          ],
+          [
+            18.0874,
+            46.0079
+          ],
+          [
+            19.3648,
+            46.9259
+          ],
+          [
+            20.1929,
+            46.3253
+          ],
+          [
+            20.5004,
+            45.5563
+          ],
+          [
+            20.1929,
+            43.049
+          ],
+          [
+            21.3852,
+            40.964
+          ],
+          [
+            21.0114,
+            39.4186
+          ],
+          [
+            20.103,
+            37.7853
+          ],
+          [
+            18.9437,
+            36.9161
+          ],
+          [
+            17.8176,
+            37.6876
+          ]
+        ]
+      },
+      {
+        "id": "ne_0003",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            27.5362,
+            51.2765
+          ],
+          [
+            26.5804,
+            51.65
+          ],
+          [
+            25.5111,
+            50.1998
+          ],
+          [
+            25.5489,
+            49.3624
+          ],
+          [
+            26.3155,
+            47.7609
+          ],
+          [
+            24.2052,
+            48.3371
+          ],
+          [
+            22.4166,
+            48.149
+          ],
+          [
+            22.3173,
+            49.8776
+          ],
+          [
+            23.0128,
+            52.0968
+          ],
+          [
+            23.1548,
+            54.1915
+          ],
+          [
+            23.5948,
+            54.7409
+          ],
+          [
+            25.0001,
+            55.3732
+          ],
+          [
+            25.355,
+            56.6036
+          ],
+          [
+            29.1354,
+            58.3297
+          ],
+          [
+            30.0344,
+            58.2101
+          ],
+          [
+            30.4508,
+            57.7438
+          ],
+          [
+            28.6481,
+            55.9347
+          ],
+          [
+            27.6687,
+            53.3713
+          ],
+          [
+            28.1702,
+            52.0968
+          ]
+        ]
+      },
+      {
+        "id": "ne_0004",
+        "name": "",
+        "elevation_m": 450,
+        "points_nm": [
+          [
+            19.6345,
+            124.797
+          ],
+          [
+            23.1359,
+            124.4235
+          ],
+          [
+            23.8077,
+            124.0499
+          ],
+          [
+            24.2809,
+            123.1564
+          ],
+          [
+            23.9071,
+            122.6974
+          ],
+          [
+            21.4609,
+            122.3507
+          ],
+          [
+            19.9894,
+            122.6779
+          ],
+          [
+            19.4074,
+            123.193
+          ],
+          [
+            19.1519,
+            124.421
+          ]
+        ]
+      }
+    ],
+    "source": "Natural Earth 1:10m land 5.1.1; public domain",
+    "generalization_nm": 0.2
+  },
+  "units": [
+    {
+      "platform": "shore_air_station",
+      "callsign": "Andersen Air Force Base",
+      "faction": "BLUE",
+      "position_nm": [
+        -21.5121,
+        -42.96
+      ],
+      "heading_deg": 0,
+      "speed_kn": 0,
+      "air_wing": [
+        {
+          "platform": "usaf_hc130j",
+          "callsign": "King",
+          "first_modex": 71,
+          "count": 1
+        },
+        {
+          "platform": "usaf_hh60w",
+          "callsign": "Jolly",
+          "first_modex": 22,
+          "count": 1
+        }
+      ]
+    },
+    {
+      "platform": "usn_lha_america",
+      "callsign": "USS America (LHA 6)",
+      "faction": "BLUE",
+      "position_nm": [
+        9.0118,
+        -3.0
+      ],
+      "heading_deg": 325,
+      "speed_kn": 0.0,
+      "air_wing": [
+        {
+          "platform": "usn_mh53e",
+          "callsign": "Dragon",
+          "first_modex": 53,
+          "count": 1
+        }
+      ]
+    }
+  ],
+  "order": 14,
+  "theatre": "Mariana Islands",
+  "year": 2027,
+  "difficulty": "Introductory",
+  "duration_minutes": 12,
+  "role": "Rescue coordinator",
+  "learning": "Launching and redirecting a search aircraft, choosing a rescue base and recovering both flights",
+  "commander_intent": "Find the missing ship and bring everyone home within 75 minutes.",
+  "first_orders": [
+    "Select Andersen on Guam. Open F3 and launch the HC-130J (King 71). Close Air Operations and start the clock.",
+    "As King 71 clears the runway, select it on the chart. Right-click inside First Report. Watch for new orders.",
+    "Follow the new fix. When the ship calls in, use Rescue in F3 and return King 71 to Andersen."
+  ],
+  "setting_note": "A fictional search and rescue exercise east of Guam. The air detachments, radio reports and rescue times are exercise assumptions.",
+  "forces": "Andersen has an HC-130J Combat King II and an HH-60W Jolly Green II. USS America has an MH-53E Sea Dragon.",
+  "victory_mode": "all",
+  "pace_par_s": 2700,
+  "force_note": "A fictional search and rescue exercise east of Guam. The air detachments, radio reports and rescue times are exercise assumptions.",
+  "operation_plan": [
+    {
+      "title": "01 / Trace the call",
+      "task": "Send King 71 to First Report. A second signal should narrow the search."
+    },
+    {
+      "title": "02 / Follow the fix",
+      "task": "Open the change of orders and redirect King 71 into the new circle."
+    },
+    {
+      "title": "03 / Bring them home",
+      "task": "Compare the two rescue bases in F3. The pickup counts at landing. Recover King 71 too."
+    }
+  ],
+  "objectives": {
+    "text": "Fly King 71 to First Report and listen for the next bearing.",
+    "victory": [
+      {
+        "id": "datum",
+        "type": "reach_area",
+        "callsigns": [
+          "King 71"
+        ],
+        "center_nm": [
+          -6,
+          -28
+        ],
+        "radius_nm": 3,
+        "phase_only": true,
+        "chart_label": "First Report",
+        "text": "Fly King 71 to First Report"
+      }
+    ],
+    "loss": [
+      {
+        "id": "deadline",
+        "type": "time_elapsed",
+        "seconds": 4500,
+        "text": "The 75-minute window closed before the rescue and recovery were complete."
+      },
+      {
+        "id": "king_lost",
+        "type": "unit_lost",
+        "callsigns": [
+          "King 71"
+        ],
+        "text": "King 71 was lost."
+      }
+    ]
+  },
+  "events": [
+    {
+      "id": "bearing",
+      "after": [
+        "datum"
+      ],
+      "variants": [
+        {
+          "id": "fix_north",
+          "objectives": {
+            "add": [
+              {
+                "id": "fix_north",
+                "type": "reach_area",
+                "callsigns": [
+                  "King 71"
+                ],
+                "center_nm": [
+                  2.907,
+                  -13.2
+                ],
+                "radius_nm": 3,
+                "phase_only": true,
+                "chart_label": "North Fix",
+                "text": "Fly King 71 to North Fix"
+              }
+            ],
+            "briefing": "Redirect King 71 to North Fix. Listen for the ship's call."
+          },
+          "message": "King 71, Guam. We have a second bearing. Turn toward North Fix and check the new circle."
+        },
+        {
+          "id": "fix_south",
+          "objectives": {
+            "add": [
+              {
+                "id": "fix_south",
+                "type": "reach_area",
+                "callsigns": [
+                  "King 71"
+                ],
+                "center_nm": [
+                  2.907,
+                  -45.0
+                ],
+                "radius_nm": 3,
+                "phase_only": true,
+                "chart_label": "South Fix",
+                "text": "Fly King 71 to South Fix"
+              }
+            ],
+            "briefing": "Redirect King 71 to South Fix. Listen for the ship's call."
+          },
+          "message": "King 71, Guam. We have a second bearing. Turn toward South Fix and check the new circle."
+        }
+      ]
+    },
+    {
+      "id": "contact_north",
+      "after": [
+        "fix_north"
+      ],
+      "reinforcements": [
+        {
+          "platform": "us_agor_atlantis",
+          "callsign": "R/V Atlantis",
+          "faction": "BLUE",
+          "position_nm": [
+            2.907,
+            -13.2
+          ],
+          "heading_deg": 110,
+          "speed_kn": 0,
+          "awaiting_rescue": 4,
+          "air_wing": []
+        }
+      ],
+      "objectives": {
+        "briefing": "Bring four people to safety and land King 71 at Andersen.",
+        "add": [
+          {
+            "id": "rescue",
+            "type": "people_rescued",
+            "callsigns": [
+              "R/V Atlantis"
+            ],
+            "count": 4,
+            "text": "Fly four people from R/V Atlantis to safety"
+          },
+          {
+            "id": "home",
+            "type": "aircraft_recovered",
+            "callsigns": [
+              "King 71"
+            ],
+            "after": [
+              "fix_north"
+            ],
+            "facility": "airfield",
+            "count": 1,
+            "text": "Land King 71 at Andersen"
+          }
+        ]
+      },
+      "message": "King 71 has R/V Atlantis in sight. Four need a lift. Send a helicopter in F3 Rescue from America or Andersen. Return King 71 to base."
+    },
+    {
+      "id": "contact_south",
+      "after": [
+        "fix_south"
+      ],
+      "reinforcements": [
+        {
+          "platform": "usns_epf_spearhead",
+          "callsign": "USNS Brunswick",
+          "faction": "BLUE",
+          "position_nm": [
+            2.907,
+            -45.0
+          ],
+          "heading_deg": 110,
+          "speed_kn": 0,
+          "awaiting_rescue": 4,
+          "air_wing": []
+        }
+      ],
+      "objectives": {
+        "briefing": "Bring four people to safety and land King 71 at Andersen.",
+        "add": [
+          {
+            "id": "rescue",
+            "type": "people_rescued",
+            "callsigns": [
+              "USNS Brunswick"
+            ],
+            "count": 4,
+            "text": "Fly four people from USNS Brunswick to safety"
+          },
+          {
+            "id": "home",
+            "type": "aircraft_recovered",
+            "callsigns": [
+              "King 71"
+            ],
+            "after": [
+              "fix_south"
+            ],
+            "facility": "airfield",
+            "count": 1,
+            "text": "Land King 71 at Andersen"
+          }
+        ]
+      },
+      "message": "King 71 has USNS Brunswick in sight. Four need a lift. Send a helicopter in F3 Rescue from America or Andersen. Return King 71 to base."
+    },
+    {
+      "id": "five_left",
+      "at_s": 4200,
+      "message": "Rescue control. Five minutes left to get both flights home."
+    }
+  ],
+  "operation_revision": 30,
+  "collection": "exercises"
+}

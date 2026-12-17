@@ -63,6 +63,56 @@ static func symbol_stack_items(symbols: Array, map: TacticalMap, additive: bool)
 	return items
 
 
+## These entries apply to one named flight, even when the chart still
+## has an entire group hooked. Record both the event and existing watch
+## so a stale popup cannot silently arm a different phase or flight.
+static func flight_items(a: Unit, side: String, watch: FlightPause, ended: bool) -> Array:
+	var entry := FlightSchedule.event_for(a, side)
+	if entry == null:
+		return []
+	var result := [item("Flight schedule · " + entry.flight_name(), {"kind": "show_flight", "flight": a}, false, "Find this flight in F3. Keep the current chart selection.")]
+	var event := FlightPause.action_for(a, side)
+	if event != "" and not ended:
+		var label := FlightPause.button_text(event)
+		var hint := "One flight pause at a time. The interval timer is independent."
+		if watch.aircraft == a:
+			label = "Clear flight pause"
+		elif watch.armed():
+			hint = "Replace the watch on " + watch.caption()
+			label = "Move pause here · " + label
+		result.append(item(label + " · " + entry.flight_name(), {"kind": "flight_pause", "flight": a, "event": event, "previous": watch.aircraft, "previous_event": watch.event}, false, hint))
+	result.append(sep())
+	return result
+
+
+## A quick launch never silently changes crews. The action keeps the
+## quotation shown when the menu opened and Main rechecks it on selection.
+static func rescue_items(ship: Unit, side: String, air: AirMissionManager) -> Array:
+	# Keep a large fleet's menu within the shortest command screen.
+	var options := RescueFlight.options(ship, side, air, 5)
+	if options == null:
+		return []
+	if options.waiting == 0:
+		return [item("Rescue · all pickups assigned", {}, true), sep()]
+	if options.flights.is_empty():
+		var why := options.refusal if options.refusal != "" else "No other friendly base has a ready rescue helicopter or tiltrotor."
+		return [item("Rescue · %d waiting · no flight ready" % options.waiting, {}, true, why), sep()]
+	var items: Array = []
+	for flight: RescueFlight in options.flights:
+		var a := flight.aircraft
+		var minutes := ceili(flight.eta_s / 60.0)
+		var label := "Rescue %s · %s (%s) · ~%d min" % [RescueFlight.passengers(flight.party), a.callsign, a.spec.short_name, minutes]
+		var hint := "Launch from %s to pick up %s on %s. The estimate includes the flight home." % [a.home.callsign, RescueFlight.passengers(flight.party), ship.callsign]
+		items.append(item(label, {"kind": "rescue_now", "base": a.home, "ship": ship, "flight": a, "party": flight.party}, false, hint))
+	var first: Dictionary = items.pop_front()
+	var plan: Dictionary = first.action.duplicate()
+	plan.kind = "plan_rescue"
+	if not items.is_empty():
+		items.append(sep())
+	items.append(item("Plan rescue in F3...", plan, false, "Review the quickest flight or choose a different base."))
+	return [first, submenu("Rescue options · %d waiting" % options.waiting, items), sep()]
+
+
 static func order_action(o: Order) -> Dictionary:
 	return {"kind": "order", "order": o}
 
@@ -748,7 +798,6 @@ static func _on(state: Dictionary, key: String) -> int:
 ## Opens a menu of `items` at `screen_pos` (viewport coordinates).
 func open(items: Array, screen_pos: Vector2) -> void:
 	close()
-	_actions.clear()
 	_root = _build(items)
 	_root.theme = theme_source
 	add_child(_root)
@@ -764,9 +813,14 @@ func open(items: Array, screen_pos: Vector2) -> void:
 
 
 func close() -> void:
-	if _root != null and is_instance_valid(_root):
-		_root.queue_free()
+	# Popup menus are windows. A deferred free alone leaves the old
+	# commands (and mouse capture) active over the new screen.
+	_actions.clear()
+	var old := _root
 	_root = null
+	if is_instance_valid(old):
+		old.hide()
+		old.queue_free()
 
 
 func is_open() -> bool:

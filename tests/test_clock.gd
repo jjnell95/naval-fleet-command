@@ -155,3 +155,43 @@ func test_a_fast_simulation_still_reaches_the_full_multiplier() -> void:
 	assert_eq(ticks[0], 240, "a light battle steps everything 60x asks for in one frame")
 	assert_near(clock.sim_time, 60.0, 0.001)
 	clock.free()
+
+
+func test_an_invalid_saved_ladder_cannot_stall_an_active_clock() -> void:
+	var clock := ClockScript.new()
+	for steps in [[1.0, NAN], [1, 4, INF], [1, NAN, 8], [1, "2"], [1, null], [1, true]]:
+		clock.set_speeds(steps)
+		assert_eq(clock.speeds(), ClockScript.SPEEDS)
+		clock.set_speed_index(1)
+		clock.set_paused(false)
+		var before := clock.sim_time
+		clock._process(0.25)
+		assert_near(clock.sim_time - before, 0.5, 0.0001, "2× remains usable")
+	clock.free()
+
+
+func test_below_real_time_the_rate_text_shows_the_shortfall() -> void:
+	var clock := ClockScript.new()
+	clock.set_paused(false)
+	# One quarter-second tick per half second of wall time.
+	for frame in 40:
+		clock._note_rate(0.5, 0.25)
+	assert_true(clock.rate_short())
+	assert_near(clock.achieved_rate(), 0.5, 0.001)
+	assert_eq(clock.rate_text(), "1x > 0.5x")
+	clock.set_paused(true)
+	assert_eq(clock.rate_text(), "1x")
+	clock.free()
+
+
+func test_fractional_time_steps_keep_their_saved_labels() -> void:
+	var clock := ClockScript.new()
+	var ladder := [1.0, 1.5, 2.25]
+	clock.set_speeds(ladder)
+	clock.set_speed_index(1)
+	clock.set_paused(false)
+	clock._process(1.0)
+	assert_eq(clock.sim_time, 1.5)
+	assert_eq(clock.rate_text(), "1.5x")
+	assert_eq(GameOptions.ladder_text(ladder), "1×, 1.5×, 2.25×")
+	clock.free()
