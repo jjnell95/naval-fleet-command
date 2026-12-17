@@ -32,6 +32,10 @@ func _start_scene(scene_tree: SceneTree) -> void:
 
 func run(scene_tree: SceneTree) -> void:
 	await _start_scene(scene_tree)
+	if OS.get_cmdline_user_args().has("--broken-signal-only"):
+		await _broken_signal_trial()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--tasking-only"):
 		await _tasking_trial()
 		_finish()
@@ -472,6 +476,130 @@ func _play_harbor_watch() -> void:
 	checks["Resume runs the relief watch with Mercy under way and Coast Guard 14 airborne"] = not SimClock.paused and mercy.speed_kn > 0.0 and survey.flight_state == Unit.FlightState.AIRBORNE
 	await _move(Vector2(3, 3))
 	await _shot("coastal-editor-chart")
+
+
+## Run the exercise with the chart and F3 controls. Only waiting time is advanced here.
+func _broken_signal_trial() -> void:
+	var menu := main._menu
+	var viewport := main.get_viewport()
+	main._apply_options(GameOptions.normal(), false, false)
+	menu._set_era("training")
+	var i := menu._entries.find_custom(func(row: Dictionary) -> bool: return row.id == "training_beacon")
+	checks["the exercise is on the Training shelf"] = i >= 0
+	if i < 0:
+		return
+	menu._list.select(i)
+	menu._on_selected(i)
+	await _frames()
+	await _shot("broken-signal")
+	await _click_control(menu._play)
+	checks["the briefing opens"] = main._briefing.visible
+	if not main._briefing.visible:
+		return
+	main._briefing._start.pressed.connect(func() -> void: SimClock.set_paused(true), CONNECT_ONE_SHOT)
+	await _click_control(main._briefing._start)
+	Debug.log_events = false
+	var sim := main.simulation
+	var units := {}
+	for u: Unit in sim.unit_manager.units:
+		units[u.spec.id] = u
+	var field := units.get("shore_air_station") as Unit
+	var king := units.get("usaf_hc130j") as Unit
+	var mm := sim.mission_manager
+	var map := main.map
+	var hangar := main._air_operations
+	checks["the field has a ready rescue support aircraft"] = field != null and king != null and king.ready_to_launch()
+	if not checks["the field has a ready rescue support aircraft"]:
+		return
+	await _shot("first-chart")
+	await _chart_click(field.position)
+	await _key_in(viewport, KEY_F3)
+	await _shot("first-launch")
+	var index := hangar._type_ids.find(king.spec.id)
+	checks["Air Operations opens at Andersen"] = hangar.visible and hangar._base == field and index >= 0
+	if not checks["Air Operations opens at Andersen"]:
+		return
+	if hangar._type_picker.selected != index:
+		await _click_control(hangar._type_picker)
+		await _popup_click(hangar._type_picker.get_popup(), index)
+	await _click_control(hangar._launch)
+	await _click_control(hangar._back)
+	checks["King 71 launches"] = king.flight_state == Unit.FlightState.LAUNCHING
+	if not checks["King 71 launches"]:
+		return
+	SimClock.advance(ceilf(king.state_timer_s) + 55)
+	await _frames()
+	await _chart_click(king.position)
+	checks["the flight can be selected away from its runway"] = map.selected == [king]
+	await _chart_click(mm.objective("datum").center, MOUSE_BUTTON_RIGHT)
+	checks["the chart sends King to First Report"] = king.has_route() and king.waypoints[-1].distance_to(mm.objective("datum").center) < 0.15
+	if not checks["the chart sends King to First Report"]:
+		return
+	await _shot("outbound")
+	for tick in 140:
+		if not mm.tasking_updates.is_empty(): break
+		SimClock.advance(5)
+	await _frames()
+	var note := map.tasking_notice
+	checks["the next fix is in the orders"] = note.box.has_area() and note.locate.has_area() and mm.tasking_updates.size() == 1
+	if not checks["the next fix is in the orders"]:
+		return
+	var fix := note.point
+	var north := mm.objective("fix_north") != null
+	facts["bearing"] = "north" if north else "south"
+	await _shot("second-bearing")
+	await _click(map.global_position + note.locate.get_center())
+	checks["locating the fix keeps the flight"] = map.selected == [king] and map.world_to_screen(fix).distance_to(map.unobstructed_chart_rect().get_center()) < 1
+	await _click(map.global_position + note.dismiss.get_center())
+	await _chart_click(fix, MOUSE_BUTTON_RIGHT)
+	checks["the same aircraft changes course"] = king.has_route() and king.waypoints[-1].distance_to(fix) < 0.15
+	if not checks["the same aircraft changes course"]:
+		return
+	for tick in 140:
+		if mm.tasking_updates.size() == 2: break
+		SimClock.advance(5)
+	await _frames()
+	checks["the pickup report is at the fix"] = mm.tasking_updates.size() == 2 and note.point == fix
+	if not checks["the pickup report is at the fix"]:
+		return
+	await _shot("pickup-report")
+	await _click(map.global_position + note.dismiss.get_center())
+	await _key_in(viewport, KEY_F3)
+	await _click_control(hangar._return)
+	checks["the search pilot accepts the return order"] = king.returning
+	await _click_control(hangar._back)
+	await _key_in(viewport, KEY_BRACKETLEFT)
+	var base: Unit = units["usn_lha_america"] if north else field
+	var rescue: Unit = units["usn_mh53e" if north else "usaf_hh60w"]
+	await _chart_click(base.position)
+	await _key_in(viewport, KEY_F3)
+	var tabs := hangar._plan_tabs.get_tab_bar()
+	await _click(tabs.global_position + tabs.get_tab_rect(4).get_center())
+	await _frames()
+	checks["the nearby helicopter can pick up the team"] = hangar._rescuing and hangar._base == base and hangar._type_id == rescue.spec.id and _fits(hangar._launch) and not hangar._launch.disabled
+	await _shot("rescue-plan")
+	if not checks["the nearby helicopter can pick up the team"]:
+		return
+	await _click_control(hangar._launch)
+	await _click_control(hangar._back)
+	checks["four seats assigned on the right aircraft"] = rescue.rescue_ship != null and rescue.rescue_party == 4
+	if not checks["four seats assigned on the right aircraft"]:
+		return
+	for tick in 300:
+		if rescue.people_aboard > 0: break
+		SimClock.advance(5)
+	await _frames()
+	checks["pickup alone cannot win the exercise"] = rescue.people_aboard == 4 and mm.result == MissionManager.Result.RUNNING
+	await _chart_click(rescue.position)
+	await _shot("return-flight")
+	for tick in 310:
+		if mm.result != MissionManager.Result.RUNNING: break
+		SimClock.advance(5)
+	await _frames()
+	checks["both flights recover and the four people are safe"] = mm.result == MissionManager.Result.VICTORY and king.completed_sorties == 1 and rescue.completed_sorties == 1 and mm.objective("rescue").complete
+	checks["the debrief closes any overlapping chart symbol menu"] = main._report.visible and not main._cds_menus.is_open() and not map.menu_open
+	facts["exercise_seconds"] = SimClock.sim_time
+	await _shot("exercise-result")
 
 
 func _tasking_trial() -> void:

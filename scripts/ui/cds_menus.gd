@@ -770,7 +770,6 @@ static func _on(state: Dictionary, key: String) -> int:
 ## Opens a menu of `items` at `screen_pos` (viewport coordinates).
 func open(items: Array, screen_pos: Vector2) -> void:
 	close()
-	_actions.clear()
 	_root = _build(items)
 	_root.theme = theme_source
 	add_child(_root)
@@ -786,9 +785,14 @@ func open(items: Array, screen_pos: Vector2) -> void:
 
 
 func close() -> void:
-	if _root != null and is_instance_valid(_root):
-		_root.queue_free()
+	# Popup menus are windows. A deferred free alone leaves the old
+	# commands (and mouse capture) active over the new screen.
+	_actions.clear()
+	var old := _root
 	_root = null
+	if is_instance_valid(old):
+		old.hide()
+		old.queue_free()
 
 
 func is_open() -> bool:

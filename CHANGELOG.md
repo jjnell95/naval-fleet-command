@@ -2,6 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Broken Signal, December 2026
+
+- A fifth Training exercise pairs an Air Force HC-130J with an HH-60W at Andersen and a Navy MH-53E on USS America. Trace a broken distress call east of Guam. The next bearing changes from one draw to the next, and the nearer rescue helicopter changes with it.
+- **Locate** in a change of orders can take you to a newly assigned search circle or a friendly ship calling for rescue. The original report stays put if the ship moves.
+- A mission can give an objective to an individual aircraft in a named air wing. The editor checks the squadron or callsign, the starting number and the number of aircraft available.
+- A chart menu left open as an exercise ends now closes before the report appears.
+
 ## Landing on the spot, December 2026
 
 - The observer shows vertical departures and arrivals on the same marked circle aboard America, Wasp, Mistral and Queen Elizabeth.

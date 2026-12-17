@@ -40,7 +40,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the sixteen missions (JSON); data/campaigns.json orders the operations into campaigns
+data/scenarios/         the seventeen missions (JSON); data/campaigns.json orders the operations into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -147,6 +147,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_c
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --views-only --capture --seed=31 --output-dir=res://work/ci-views   # name, preview, recall and remove a view
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --air-wing-only --capture --seed=31 --ui-scale=125 --scenario-storage=res://work/ci-wing-saves --output-dir=res://work/ci-wing  # station group, Enter, capacity and Undo
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --air-watch-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-air-watch  # live queues, Shift-click, Shift+F3, search, airborne fuel, RTB watch, recovery and right-click flight commands
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --broken-signal-only --capture --seed=1 --ui-scale=125 --output-dir=res://work/ci-rescue  # south via Andersen, seed 2 for USS America
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --tasking-only --capture --seed=2 --ui-scale=125 --output-dir=res://work/ci-orders  # Marianas Relay, changes to USS Ohio's station, locate and revisit
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --comms-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-comms  # filter and hold COMMS through a landing, locate the report and return to live traffic
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --course-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-course  # two ships change course while a flight returns
@@ -184,7 +185,7 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 Slower checks that CI does not run:
 
 ```sh
-python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all sixteen missions to 6,000 s, AI on both sides
+python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all seventeen missions to 6,000 s, AI on both sides
 python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # twelve operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
@@ -231,6 +232,12 @@ When changing an angled landing strip, keep the two endpoints in the model manif
 After reimporting a ship or aircraft, run `godot --headless --script tools/art/bake_light_points.gd`. Include the resulting `scripts/ui/world_light_points.gd` in the change. The world view reads those positions directly. The test in `tests/test_world_finishes.gd` checks them against the model vertices.
 
 Models and recognition art are built without Blender by `tools/art/` (`rebuild_air_subs.sh` for the revised aircraft and submarines, `render_assets.gd` for the renders); `tools/blender/` is the earlier pipeline, and must not be used to rebuild the entries `tools/art/` maintains. `assets/README.md` and `assets/audio/README.md` describe both pipelines and the audio build.
+
+### Changing orders during an exercise
+
+`training_beacon` shows a search with two possible outcomes. Use a distinct objective ID for each possible fix. The ship arrives only after the objective chosen at the previous check-in is complete. The first legs use `phase_only` so finishing one cannot end the watch. Gate a landing task with `after` if earlier landings should give no credit. The radio and F1 can locate a newly assigned area or a friendly rescue ship visible when the change is issued. A quoted report or a revised station takes priority.
+
+A named wing entry with `callsign` or `squadron` can provide an objective name such as `King 71`. The number starts at `first_modex`, defaulting to 1. A wing with automatic names has no stable name to use here.
 
 ### Takeoff and recovery motion
 

@@ -128,6 +128,10 @@ When headquarters changes your assignment, the clock returns to real time and **
 
 The location belongs to the message. It can be an approximate position. If the report mentions several positions, Locate uses the first one. A later sighting does not move the earlier report. Messages without a reported location have no Locate link.
 
+Try **Training → Broken Signal**. Launch King 71 from Andersen and right-click inside First Report with the aircraft selected. A new bearing arrives when the aircraft reaches the circle. **Locate** centers the revised search while keeping King 71 selected. Right-click inside the new circle to redirect the flight. The next call marks the waiting ship.
+
+![King 71 receives a second bearing off Guam](2026-12-17-broken-signal.png)
+
 ## Read the radio log
 
 Click the underlined time of a report to [replay its chart](2026-12-17-radio-replay.png). This pauses the game. The chart uses the most recent sample at or before the call. The **PLOT** time may be earlier than the time on the radio line. A ring marks the position in the report when there is one. Reports from before the recording began have no replay link.

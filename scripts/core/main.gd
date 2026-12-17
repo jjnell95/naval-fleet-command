@@ -1560,6 +1560,9 @@ func _begin_modal_pause(keep_world_visible := false) -> void:
 func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -> void:
 	map.keyboard_navigation_enabled = enabled
 	if not enabled:
+		# The watch can finish while a chart popup is still taking input.
+		if _cds_menus != null:
+			_cds_menus.close()
 		map.cancel_drag()
 		regional.cancel_drag()
 		_divider.cancel_drag()
@@ -3781,8 +3784,8 @@ func _on_map_context(screen_pos: Vector2, context: Dictionary) -> void:
 			items = CdsMenus.waypoint_items(owner, int(context.get("waypoint_index", 0)))
 		_:
 			items = CdsMenus.cds_items(_cds_state().merged(map.chart_marks_state(context.get("world_pos"))))
-	map.menu_open = true
 	_cds_menus.open(items, context.get("viewport_pos", map.get_global_transform_with_canvas() * screen_pos))
+	map.menu_open = true
 
 
 ## Right-click on the data display: the menu of what it is reading out. The contact being

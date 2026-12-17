@@ -299,7 +299,7 @@ Choose **Chart Replay** in the report to see the positions and reports available
 
 ## Missions
 
-Sixteen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
+Seventeen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner and the battles you have saved from it, or **My Missions** for everything you have built. Search by name or theatre and filter by year and difficulty. **Reset** restores the full list.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -317,8 +317,11 @@ Sixteen missions ship. Choose **Operations** for the two eras, **Training** for 
 | Operations | Norwegian Sea: Carrier Watch | 1990 | Norwegian Sea | Advanced |
 | Training | Northern Passage | 2027 | Norwegian Sea | Introductory |
 | Training | Carrier Qualification / Air Operations | 2027 | Norwegian Sea | Introductory |
+| Training | Broken Signal | 2027 | Mariana Islands | Introductory |
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
+
+**[Broken Signal](docs/2026-12-17-broken-signal.png)** is a search and rescue exercise off Guam. Select Andersen, open **F3** and launch the HC-130J. Once King 71 clears the runway, send it to **First Report**. Read the second bearing in **New orders** and use **Locate** to plot the next leg. Choose the nearer rescue helicopter when the ship calls in. You have 75 simulated minutes to bring four people to safety and land King 71. Finish within 45 for full pace credit.
 
 The **Campaigns** shelf takes the twelve operations in order as four campaigns, **Northern Flank, September 1990**, **Four Crises, 2027**, **Pacific Lifeline, September 2027** and **Arctic Service, May 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Each operation starts fresh by default. Turn on **Carry losses** on the Campaigns shelf to keep lost ships out of later operations and retain hull or system condition at 50% or below. This applies only when the same named ship returns in the same campaign. Spruance returns in Carrier Watch, Jack H. Lucas in Taiwan Strait, and Ohio and Blue Ridge in Crossdeck at Dusk. The roster appears in the briefing. Aircraft, stocks and orders start fresh.
 
