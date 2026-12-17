@@ -201,10 +201,11 @@ The Python builders in `tools/scenarios/` write every scenario, the 1990 catalog
 ```sh
 pip install -r tools/scenarios/requirements.txt       # shapely and pyshp
 python3 tools/scenarios/rebuild_all.py                # regenerate data/ in dependency order
-python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if git sees a change
+python3 tools/scenarios/rebuild_all.py --check        # rebuild and compare in a temporary copy
+python3 tools/scenarios/test_rebuild_all.py           # verify file isolation and failure handling
 ```
 
-`--check` is the test that `data/` is exactly what the builders write, and CI runs it first. Run it before committing any change under `data/` or `tools/scenarios/`. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
+`--check` runs the builders on a temporary copy of the scripts and data. It compares file contents byte for byte and checks Git for local changes under `data/`. A running game can continue reading the originals even if a builder stops halfway. CI runs this check first. Use the command without `--check` to regenerate the working files. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
 
 After changing a surface or submarine mesh, run `python3 tools/art/bake_hull_shade.py <platform_id>` with Python, NumPy, SciPy, trimesh and Pillow. Reimport and commit its `assets/observer/shade/` sheet and import sidecar. Use `--check` to compare every ship with its current model.
 
