@@ -237,7 +237,7 @@ Two additional switches in **Options** start off in both presets. **Aircraft ini
 
 **Browser profiles.** A first visit starts in Classic with crew voice on. Your gameplay, sound and display choices and saved engagements stay in that browser profile. Clearing site data removes them.
 
-**Saves.** The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back. If that write fails, the game keeps your current engagement unless you choose **Leave unsaved**. A failed periodic save shows a message on the chart. Check storage and use **Ctrl+Shift+S** to try a quicksave.
+**Saves.** Press **Ctrl+Shift+O** to browse saved engagements. You can close the list while it checks your files. Load and Delete become available when the check finishes. The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back. If that write fails, the game keeps your current engagement unless you choose **Leave unsaved**. A failed periodic save shows a message on the chart. Check storage and use **Ctrl+Shift+S** to try a quicksave.
 
 ### Air Operations and the deck
 

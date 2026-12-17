@@ -192,6 +192,7 @@ python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all s
 python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # twelve operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
+godot --headless --path . --script tools/measure_save_history.gd  # opening, checking and rotating 70 private saves
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
@@ -265,6 +266,10 @@ The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a
 ## Save history
 
 Use `SaveGame.next_autosave_slot()` for automatic writes. It returns the next number after all existing numbered slots, including files that cannot be read. Pruning checks the header and checksum before counting a file against the history. Non-canonical numbers and headers tagged as manual or quick are excluded. Older automatic files can lack a kind. Manual saves start with the current millisecond and skip occupied slots, including interrupted writes. File listing and rotation both accept an interrupted replacement with only a `.previous` file.
+
+The file format lives in `scripts/core/engagement_file.gd`. Both loading and listing verify the checksum before decoding any Variant. `SaveGame.Listing` reads compressed data in 128 KiB blocks. The dialog checks one block when opening and aims for 4 ms per subsequent frame. A single block or OS delay can take longer. Closing the dialog releases the reader. Loading reopens and checks the selected file.
+
+The headless history benchmark creates 65 manual saves and five automatic saves in a private directory. Each includes a reproducible 512 KiB byte array. It reports nine runs after two warmups. The timer measures time spent inside the listed calls. Total time to display every row also depends on the frame rate. Compare runs on the same machine under similar load.
 
 ## Preferences
 

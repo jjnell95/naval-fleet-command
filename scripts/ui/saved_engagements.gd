@@ -9,6 +9,7 @@ signal save_requested
 signal delete_requested(path: String)
 signal closed
 
+const CHECK_BUDGET_US := 4000
 const DIALOG_SIZE := Vector2(760.0, 470.0)
 
 var _list: Tree
@@ -16,11 +17,14 @@ var _detail: Label
 var _load: Button
 var _delete: Button
 var _save: Button
-var _headers: Array[Dictionary] = []
-var _can_save := true
+var _listing: SaveGame.Listing
+var _notice := ""
+var _good := false
 
 
 func _ready() -> void:
+	set_process(false)
+	hidden.connect(_stop_checking)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var shade := StyleBoxFlat.new()
@@ -98,48 +102,79 @@ func _button(text: String, action: Callable) -> Button:
 
 ## `can_save` is false when no engagement is running (the desk, an ended battle).
 func open(can_save: bool) -> void:
-	_can_save = can_save
+	_save.disabled = not can_save
 	show()
 	refresh()
 	_list.call_deferred("grab_focus")
 
 
 func refresh() -> void:
-	_headers = SaveGame.list_saves()
 	_list.clear()
-	var root := _list.create_item()
-	for h in _headers:
+	_list.create_item()
+	_load.disabled = true
+	_delete.disabled = true
+	_notice = ""
+	_listing = null
+	# A single small save is ready immediately. Defer longer checks to
+	# process frames so the player can see and dismiss the dialog.
+	_check_saves(0)
+
+
+func _process(_delta: float) -> void:
+	_check_saves(CHECK_BUDGET_US)
+
+
+func _stop_checking() -> void:
+	set_process(false)
+	_listing = null
+
+
+func _check_saves(budget_us: int) -> void:
+	_detail.remove_theme_color_override("font_color")
+	# The worker may still be writing the newest entry or pruning the
+	# oldest one. Do not block the UI or offer a file about to disappear.
+	if SaveGame.writing() != null:
+		_detail.text = "Finishing autosave…"
+		_listing = null
+		set_process(true)
+		return
+	if _listing == null:
+		_listing = SaveGame.Listing.new()
+	if not _listing.step(budget_us):
+		_detail.text = "Checking saved engagements…  %d of %d" % [_listing.checked, _listing.slots.size()]
+		set_process(true)
+		return
+	var headers := _listing.headers
+	_stop_checking()
+	var root := _list.get_root()
+	for h in headers:
 		var item := _list.create_item(root)
-		item.set_metadata(0, str(h["path"]))
+		item.set_metadata(0, h)
 		item.set_text(0, str(h.get("label", h.get("slot", ""))))
 		item.set_text(1, str(h.get("scenario_name", "")))
 		item.set_text(2, str(h.get("clock_text", "")))
 		item.set_text(3, Time.get_datetime_string_from_unix_time(int(h.get("created_unix", 0)), true).replace("T", " ").left(16))
 		for column in 4:
 			item.set_tooltip_text(column, "%s\n%s" % [h.get("scenario_name", ""), h.get("note", "")])
-	if _list.get_root().get_child_count() > 0:
-		_list.get_root().get_child(0).select(0)
-	_save.disabled = not _can_save
+	if root.get_child_count() > 0:
+		root.get_child(0).select(0)
 	_refresh_detail()
+	if _notice != "":
+		show_message(_notice, _good)
 
 
 func _selected() -> Dictionary:
 	var item := _list.get_selected()
-	if item == null:
-		return {}
-	var path := str(item.get_metadata(0))
-	for h in _headers:
-		if str(h["path"]) == path:
-			return h
-	return {}
+	return item.get_metadata(0) if item != null else {}
 
 
 func _refresh_detail() -> void:
+	_detail.remove_theme_color_override("font_color")
 	var h := _selected()
 	_load.disabled = h.is_empty()
 	_delete.disabled = h.is_empty()
 	if h.is_empty():
-		_detail.text = "No saved engagements yet." if _headers.is_empty() else "Select a save."
+		_detail.text = "No saved engagements yet." if _list.get_root().get_child_count() == 0 else "Select a save."
 		return
 	_detail.text = "%s, %s into the battle (%s). %s" % [h.get("scenario_name", ""), h.get("elapsed_text", ""), h.get("clock_text", ""), h.get("note", "")]
 	# The rules it was fought under come back with it, whatever the player's own choice is now.
@@ -154,5 +189,9 @@ func _load_selected() -> void:
 
 
 func show_message(text: String, good: bool) -> void:
+	if is_processing():
+		_notice = text
+		_good = good
+		return
 	_detail.text = text
 	_detail.add_theme_color_override("font_color", UITheme.INK_GREEN if good else UITheme.INK_RED)

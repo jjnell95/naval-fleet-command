@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Browse long save histories without waiting on every file, December 2026
+
+- Open Saved Engagements immediately. Show progress while checking the files, keep the dialog dismissible and enable Load and Delete when the complete list is ready.
+- If a save is in progress, wait for the new history without blocking the screen. Reject damaged files and preserve the selection order, newest first.
+
 ## Keep automatic saves separate from player files, December 2026
 
 - Keep the last five readable automatic saves. Leave damaged entries and renamed backups in place, including manual saves with an `autosave-` prefix.
