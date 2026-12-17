@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Check the engagement that actually ran, December 2026
+
+- The scenario sweep checks the loaded operation, seed, AI mode, terrain and exact finish time. It rejects incomplete runs and engine errors even after a successful process exit.
+- Keep the current log on timeout. Separate victories, defeats and samples that are still in progress.
+
 ## Read the speed the game is delivering, December 2026
 
 - When a heavy battle drops below real time, the clock now shows the lower rate. A half-speed frame average reads 1× > 0.5×.

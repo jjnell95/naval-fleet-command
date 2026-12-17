@@ -189,6 +189,10 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 
 `--scenario-storage=res://work/<name>` gives a run its own custom-mission library, so it neither reads nor writes yours. Screenshots and results go under `work/`, which is not committed.
 
+The scenario sweep reads one machine-readable result from the game's `--dump` log. It checks the scenario ID, seed, AI control, landmass count, final grounding count and exact quarter-second time. A sample runs to 6,000 seconds even when a mission ends earlier. A campaign run needs a victory or defeat within 12 simulated hours. The report checks positions at the finish. Engine errors, missing or duplicate reports and timeouts fail the run. The current log stays in the results directory on timeout.
+
+Run `python3 -O tools/test_smoke_scenarios.py` for the controlled failure cases. The runner self-check includes them.
+
 Slower checks that CI does not run:
 
 ```sh
