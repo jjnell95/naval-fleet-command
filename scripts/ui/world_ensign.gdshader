@@ -23,6 +23,11 @@ void vertex() {
 	float flap = u * (0.089 * sin(wave) + 0.035 * sin(wave * 1.82 + 2.3 * v));
 	vec2 p = along * (u * cos(angle) - 0.03 * u * u) + normal * flap;
 	float aspect = country == 1 ? 1.5 : (country == 2 ? 2.0 : 1.9);
+	if (country == 3) {
+		aspect = 27.0 / 16.0;
+	} else if (country == 4) {
+		aspect = 1.5;
+	}
 	float h = -v / aspect - u * sin(angle) + 0.042 * u * sin(wave + 1.2);
 	VERTEX = vec3(p.x, h, p.y) * flag_length;
 	NORMAL = normalize(vec3(normal.x, 0.24 * cos(wave), normal.y));
@@ -71,6 +76,22 @@ void fragment() {
 			(UV.x < 0.63 ? vec3(0.96, 0.95, 0.90) : vec3(0.77, 0.04, 0.076));
 	} else if (country == 2) {
 		fabric = white_ensign(UV);
+	} else if (country == 3) {
+		// The Norwegian naval ensign is 16 by 27. The outer tongues
+		// and centre pennant taper beyond two square red fields.
+		vec2 p = UV * vec2(27.0, 16.0);
+		float y = abs(p.y - 8.0);
+		float split = max(0.0, (p.x - 16.0) / 11.0);
+		if (y > 2.0 * (1.0 - split) && y < 2.0 + 6.0 * split) {
+			discard;
+		}
+		float cross_bar = min(abs(p.x - 8.0), y);
+		fabric = cross_bar < 1.0 ? vec3(0.02, 0.052, 0.17) :
+			(cross_bar < 2.0 ? vec3(0.96, 0.95, 0.90) : vec3(0.73, 0.034, 0.07));
+	} else if (country == 4) {
+		float distance_to_cross = abs(abs(UV.x - 0.5) - abs(UV.y - 0.5));
+		fabric = mix(vec3(0.028, 0.13, 0.47), vec3(0.96, 0.95, 0.90),
+			smoothstep(0.055, 0.073, distance_to_cross));
 	} else {
 		fabric = american_flag(UV);
 	}

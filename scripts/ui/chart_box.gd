@@ -19,9 +19,7 @@ func capture(chart: TacticalMap, units: Array[Unit], groups: Dictionary, members
 	_totals.clear()
 	_new.clear()
 	_existing = chart.selected.size()
-	var kept := {}
-	for u in chart.selected:
-		kept[u] = true
+	var kept := FleetOverview.unit_set(chart.selected)
 	for u in units:
 		if members.has(u) and not groups.has(u):
 			continue

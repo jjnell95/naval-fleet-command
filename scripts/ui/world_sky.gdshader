@@ -25,6 +25,10 @@ uniform vec3 dawn_light : source_color = vec3(0.0);
 uniform float sun_glow = 0.28;
 uniform float sun_visible = 1.0;
 uniform float stars = 0.0;
+uniform mat3 star_frame = mat3(1.0);
+uniform vec3 moon_dir = vec3(0.0, -1.0, 0.0);
+uniform vec3 moon_color : source_color = vec3(0.84, 0.90, 1.0);
+uniform float moon_visible = 0.0;
 uniform float rain_intensity : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 cloud_light : source_color = vec3(0.9, 0.92, 0.95);
 uniform vec3 cloud_shadow : source_color = vec3(0.4, 0.45, 0.54);
@@ -63,6 +67,42 @@ vec4 cloud_bank(vec2 ray, vec2 offset, vec3 sun, float height, float front) {
 	return vec4(cloud * alpha, alpha);
 }
 
+// Project each sight line onto a sphere of mean lunar angular radius.
+// The outward normal of the visible face points back at the observer.
+// Its dot product with the sun draws the terminator at any latitude.
+vec3 moon_disc(vec3 sky_color, vec3 ray, vec3 sun, float pixel) {
+	float facing = clamp(dot(ray, moon_dir), -1.0, 1.0);
+	if (facing < 0.90) {
+		return sky_color;
+	}
+	float fraction = 0.5 - 0.5 * dot(moon_dir, sun);
+	float glow = fraction * fraction * moon_visible;
+	float radius = 0.00452;
+	vec3 tangent = (ray - moon_dir * facing) / radius;
+	float r2 = dot(tangent, tangent);
+	float rim = smoothstep(0.0, 0.028, ray.y);
+	float scatter = 0.19 / (1.0 + 0.38 * r2) + 0.080 * exp(-0.0014 * r2);
+	vec3 backdrop = sky_color + moon_color * (glow * scatter * rim);
+	if (r2 > 3.0) {
+		return backdrop;
+	}
+	float aa = clamp(pixel / radius, 0.025, 0.65);
+	float mask = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, sqrt(r2));
+	float depth = sqrt(max(0.0, 1.0 - r2));
+	vec3 normal = tangent - moon_dir * depth;
+	float direct = dot(normal, sun);
+	float lit = smoothstep(-aa, aa, direct);
+	// Subtle variations in the rock stay fixed to the disc as the camera
+	// turns. Earthshine on the dark portion is strongest at a crescent.
+	vec3 stone = textureLod(cloud_field, (star_frame * normal).xy * 0.084 + 0.35, 1.4).rgb;
+	float albedo = clamp(0.76 + stone.r * 0.37 + stone.g * 0.12, 0.72, 1.07);
+	float earthshine = 0.021 + 0.055 * (1.0 - fraction);
+	float light = mix(earthshine, 0.68 + 0.38 * max(direct, 0.0), lit);
+	vec3 disc = moon_color * albedo * light;
+	return mix(backdrop, disc, mask * moon_visible * rim);
+}
+
+
 void sky() {
 	vec3 d = normalize(EYEDIR);
 	float y = d.y;
@@ -85,13 +125,20 @@ void sky() {
 	if (stars > 0.0 && y > 0.0) {
 		// Isotropic points on a repeating spherical grid. A soft core avoids
 		// square stars and hot pixels winking as the camera pans.
-		vec2 uv = vec2(atan(d.x, d.z) * 130.38, asin(clamp(y, 0.0, 1.0)) * 133.0);
+		// The grid turns with sidereal time. The pole stays fixed above the
+		// observer's north or south horizon as the rest of the sky turns.
+		vec3 eq = star_frame * d;
+		vec2 uv = vec2(atan(eq.y, eq.x) * 130.38, asin(clamp(eq.z, -1.0, 1.0)) * 133.0);
 		vec2 cell = floor(uv);
 		float seed = hash31(vec3(cell, 0.17));
 		vec2 offset = vec2(hash31(vec3(cell, 2.0)), hash31(vec3(cell, 3.0)));
-		vec2 q = (fract(uv) - 0.22 - 0.56 * offset) * vec2(max(0.3, length(d.xz)), 1.0);
+		vec2 q = (fract(uv) - 0.22 - 0.56 * offset) * vec2(max(0.3, length(eq.xy)), 1.0);
 		float star = smoothstep(0.965, 0.999, seed) * exp(-dot(q, q) * 125.0);
 		col += vec3(0.86, 0.93, 1.0) * (star * stars * smoothstep(0.008, 0.17, y));
+	}
+	// Stars fall behind the disc. Both are behind the moving clouds.
+	if (moon_visible > 0.0) {
+		col = moon_disc(col, d, s, 0.45 * length(fwidth(d)));
 	}
 	// Project through a curved layer to compress the bases near the horizon.
 	// Wrap an integral number of tiles so the moving bank stays precise after

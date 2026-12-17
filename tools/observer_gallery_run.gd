@@ -48,10 +48,13 @@ func run(scene_tree: SceneTree) -> void:
 		await _surface_spray()
 	elif OS.get_cmdline_user_args().has("--polar"):
 		await _polar()
+	elif OS.get_cmdline_user_args().has("--moon"):
+		await _moon_watch()
 	elif OS.get_cmdline_user_args().has("--horizon"):
 		await _horizon()
 		await _night_watch()
 		await _quality_check()
+		await _moon_watch()
 	else:
 		await _stills()
 	view.free()
@@ -407,6 +410,80 @@ func _all_airframes() -> void:
 
 ## Compare a patch of the cargo ship's side with the unbroken water immediately
 ## below. Sampling the projected hull keeps this check independent of the HUD.
+## Use real dates and a normal player camera. The expected locations below
+## come from an independent sea-level ephemeris with refraction switched off.
+func _moon_watch() -> void:
+	simulation.unit_manager.clear()
+	view.sun_offset_s = 0.0
+	view.set_quality(ObserverQuality.FULL, false)
+	simulation.scenario["map"] = {"anchor_lat": 12.0, "anchor_lon": 0.0}
+	Detection.environment = {"sea_state": 3, "cloud_cover": 0.0, "visibility_nm": 30.0}
+	var ship := _platform("usn_ddg_arleigh_burke_iia", "USS Paul Ignatius (DDG 117)", Vector2.ZERO)
+	ship.speed_kn = 16.0
+	SimClock.reset(Time.get_unix_time_from_datetime_string("2027-05-20T19:15:00"))
+	await _frame("moonrise", ship, 219.0, 3.5, 0.90)
+	var full := _check_disc("full", 8.2853, 118.7257)
+	await _frame("moon-path", ship, 260.0, 4.4, 1.04)
+	_check_disc("reflected", 8.2853, 118.7257)
+	var glints := _reflected_light()
+	_check(glints > 0.005, "clear sky reflects off the waves")
+	Detection.environment = {"sea_state": 3, "cloud_cover": 1.0, "visibility_nm": 4.0}
+	await _frame("moon-overcast", ship, 260.0, 4.4, 1.04)
+	_check(_reflected_light() < glints * 0.15, "overcast dims the reflected path")
+	Detection.environment = {"sea_state": 3, "cloud_cover": 0.0, "visibility_nm": 30.0}
+	SimClock.reset(Time.get_unix_time_from_datetime_string("2027-05-09T20:43:00"))
+	await _frame("moon-crescent", ship, 68.0, 2.5, 1.0)
+	var crescent := _check_disc("crescent", 10.5618, 295.1216)
+	_check(crescent > 0 and crescent < 0.35 * full, "only a crescent of the disc is illuminated")
+	SimClock.reset(Time.get_unix_time_from_datetime_string("2027-05-21T19:10:00"))
+	await _frame("moon-below", ship, 260.0, 4.4, 1.04)
+	_check(view._scene._moon.light_energy == 0.0, "no direct lunar light before moonrise")
+	_check(_reflected_light() < glints * 0.15, "no mirrored moon before it rises")
+	_check_side(-0.72)
+
+
+## On this heading the reflection passes to the left of the bow. Compare
+## the same piece of open water in three frames with different lighting.
+func _reflected_light() -> float:
+	var frame := tree.root.get_texture().get_image()
+	var width := frame.get_width()
+	var height := frame.get_height()
+	var lit := 0
+	var count := 0
+	for y in range(int(0.48 * height), int(0.82 * height), 2):
+		for x in range(int(0.035 * width), int(0.185 * width), 2):
+			if frame.get_pixel(x, y).get_luminance() > 0.25:
+				lit += 1
+			count += 1
+	return float(lit) / maxf(count, 1)
+
+
+func _check_disc(label: String, elevation: float, azimuth: float) -> int:
+	var camera := view._scene.camera
+	var frame := tree.root.get_texture().get_image()
+	var ratio := Vector2(frame.get_size()) / Vector2(camera.get_viewport().size)
+	var expected := WorldPresentation.sun_direction_from_angles(Vector2(elevation, azimuth))
+	var at := camera.unproject_position(camera.global_position + expected * 2000.0) * ratio
+	var half := maxi(10, ceili(0.009 * frame.get_width()))
+	var patch := Rect2i(Vector2i(at) - Vector2i(half, half), Vector2i(half, half) * 2)
+	var inside := Rect2i(Vector2i.ZERO, frame.get_size()).encloses(patch)
+	_check(inside, "moon in frame " + label)
+	if not inside:
+		print("[Observer] Outside: ", label, " ", at)
+		return 0
+	var peak := 0.0
+	var lit := 0
+	for y in range(patch.position.y, patch.end.y):
+		for x in range(patch.position.x, patch.end.x):
+			var tone := frame.get_pixel(x, y).get_luminance()
+			peak = maxf(peak, tone)
+			if tone > 0.50:
+				lit += 1
+	print("[Observer] Moon ", label, " at ", at, " peak ", peak, " bright pixels ", lit)
+	_check(peak > 0.55, "luminous disc " + label)
+	return lit
+
+
 func _night_watch() -> void:
 	simulation.unit_manager.clear()
 	simulation.scenario["map"] = {"anchor_lat": 12.0, "anchor_lon": 0.0}

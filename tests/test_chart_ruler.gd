@@ -49,12 +49,13 @@ func test_chart_menu_and_palette_offer_a_ruler_without_a_ship_selected() -> void
 	_close(main)
 
 
-func _button(main: Main, at: Vector2, down: bool, button := MOUSE_BUTTON_LEFT, alt := false) -> void:
+func _button(main: Main, at: Vector2, down: bool, button := MOUSE_BUTTON_LEFT, alt := false, shift := false) -> void:
 	var event := InputEventMouseButton.new()
 	event.position = at
 	event.global_position = at
 	event.button_index = button
 	event.alt_pressed = alt
+	event.shift_pressed = shift
 	event.pressed = down
 	main.get_viewport().push_input(event)
 
@@ -163,6 +164,111 @@ func test_pan_between_clicks_preserves_the_anchor_and_escape_consumes_the_releas
 	_close(main)
 
 
+func test_extend_by_click_or_drag_in_both_layouts_without_changing_a_route() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var r := m.ruler
+	var own := m._own_units()
+	var group := [own[1], own[0]]
+	m.select_units(group)
+	var orders: Array = []
+	m.move_order_requested.connect(func(at: Vector2, _append: bool) -> void: orders.append(at))
+	var a := Vector2(440, 232)
+	var b := Vector2(620, 232)
+	var c := Vector2(620, 412)
+	var d := Vector2(340, 412)
+	for classic in [false, true]:
+		main.set_classic_keys(classic, false)
+		_key(main, KEY_B, true)
+		_button(main, a, true)
+		_button(main, b, false)
+		var original := r.hint()
+		# Shift may be released before the mouse, and the game might
+		# see no intervening motion events at all.
+		_button(main, c, true, MOUSE_BUTTON_LEFT, false, true)
+		_button(main, c, false)
+		var elbow := m.screen_to_world(c)
+		assert_eq(r.leg_count(), 2)
+		assert_true(r.hint().contains("180°T") and r.hint().contains("Total"))
+		m.zoom_at(c, 1.15)
+		m.center_on(elbow)
+		var last := m.screen_to_world(d)
+		_button(main, a, true, MOUSE_BUTTON_LEFT, false, true)
+		_button(main, d, false)
+		assert_eq(r.leg_count(), 3)
+		assert_near(r.total_nm(), 2.0 * r.start_nm.distance_to(elbow) / sqrt(2.0) + elbow.distance_to(last), 0.001)
+		assert_true(r.hint().contains(ChartRuler.reading(elbow, last)), "bearing of the last leg")
+		assert_eq(m.selected, group)
+		_key(main, KEY_BACKSPACE)
+		assert_true(r.end_nm.is_equal_approx(elbow))
+		_key(main, KEY_BACKSPACE)
+		assert_eq(r.hint(), original)
+		_key(main, KEY_BACKSPACE)
+		assert_true(r.waiting_for_end() and r.leg_count() == 0)
+		_key(main, KEY_BACKSPACE)
+		assert_true(not r.start_nm.is_finite() and r.total_nm() == 0.0)
+		assert_eq(m.interaction_mode, TacticalMap.InteractionMode.RULER)
+		_key(main, KEY_ESCAPE)
+	assert_true(orders.is_empty())
+	assert_eq(m.selected, group)
+	_close(main)
+
+
+func test_cancel_an_extension_and_start_a_new_ruler() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var r := m.ruler
+	var a := Vector2(430, 225)
+	var b := Vector2(632, 406)
+	var c := Vector2(884, 360)
+	_key(main, KEY_B, true)
+	_click(main, a)
+	_click(main, b)
+	_button(main, c, true)
+	_button(main, c, false, MOUSE_BUTTON_LEFT, false, true)
+	var fixed := r.preview(false, false, Vector2.INF)
+	assert_eq(fixed.size(), 3, "Shift on release also extends")
+	_button(main, b, true, MOUSE_BUTTON_LEFT, false, true)
+	assert_eq(r.preview(true, true, m.screen_to_world(a)).size(), 4)
+	_key(main, KEY_BACKSPACE)
+	_button(main, a, false)
+	assert_eq(r.preview(false, false, Vector2.INF), fixed, "cancel only the unfinished leg")
+	_button(main, b, true, MOUSE_BUTTON_LEFT, false, true)
+	_button(main, Vector2(b.x, m.size.y + 10), false)
+	assert_eq(r.preview(false, false, Vector2.INF), fixed, "dropping outside retains the entire path")
+	_button(main, a, true)
+	assert_eq(r.preview(true, false, m.screen_to_world(c)).size(), 2)
+	m.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert_eq(r.preview(false, false, Vector2.INF), fixed, "losing focus keeps the previous measure")
+	_click(main, a)
+	assert_true(r.waiting_for_end())
+	_click(main, c)
+	assert_eq(r.leg_count(), 1, "an ordinary click starts afresh")
+	_key(main, KEY_ESCAPE)
+	assert_true(r.preview(false, false, Vector2.INF).is_empty())
+	_close(main)
+
+
+func test_distances_add_before_rounding_and_a_double_click_does_not_add_a_zero_leg() -> void:
+	var r := ChartRuler.new()
+	r.press_nm = Vector2.ZERO
+	var corner := Vector2(10.04, 0)
+	r.place(corner, true)
+	r.place(corner, false, true)
+	assert_eq(r.leg_count(), 1)
+	r.place(Vector2(10.04, 10.04), false, true)
+	assert_near(r.total_nm(), 20.08, 0.0001)
+	assert_true(r.hint().contains("Leg 2") and r.hint().contains("10 nmi") and r.hint().contains("000°T"))
+	assert_eq(r.hint(true), "Total 20.1 nmi [Esc]")
+	r.place(Vector2.ZERO, false, true)
+	assert_eq(r.leg_count(), 3, "a closed circuit is valid")
+	r.clear()
+	assert_eq(r.leg_count(), 0)
+	assert_true(r.preview(false, false, Vector2.INF).is_empty())
+
+
 func test_switching_plot_tools_and_starting_a_mission_release_the_ruler() -> void:
 	var main := _open("northern_passage.json")
 	_window(main)
@@ -182,6 +288,15 @@ func test_switching_plot_tools_and_starting_a_mission_release_the_ruler() -> voi
 	assert_eq(m.interaction_mode, TacticalMap.InteractionMode.SELECT)
 	assert_true(not m.ruler.start_nm.is_finite() and not m.ruler.end_nm.is_finite())
 	_close(main)
+
+
+func test_last_leg_label_leaves_room_for_an_earlier_crossing() -> void:
+	var screen := Rect2(0, 0, 900, 450)
+	var path := PackedVector2Array([Vector2(200, 178), Vector2(630, 178), Vector2(630, 200), Vector2(200, 200)])
+	var rect := ChartRuler.plate(screen, path[-2], path[-1], 260, path)
+	assert_true(screen.encloses(rect) and rect.position.y > 200.0, "caption goes below the return leg")
+	for i in range(1, path.size()):
+		assert_true(TacticalMap.visible_dash_segment(path[i - 1], path[i], rect.grow(7.0), 0.0).is_empty())
 
 
 func test_bearings_and_readout_placement_near_the_chart_edges() -> void:

@@ -7,6 +7,7 @@ signal action_requested(id: String)
 
 var map: TacticalMap
 var display: DataDisplay
+var pause_timer: PauseTimer
 var restore_panes: Button
 var watch_clock: Button
 var buttons: Dictionary = {}
@@ -107,7 +108,7 @@ func _ready() -> void:
 	speed.custom_minimum_size.x = 62.0
 	speed.focus_mode = Control.FOCUS_NONE
 	speed.add_theme_font_size_override("font_size", 14)
-	speed.tooltip_text = "Choose time acceleration. Combat returns the watch to 1×."
+	speed.tooltip_text = "Choose time acceleration or set a pause timer. Combat returns the watch to 1×."
 	speed.pressed.connect(func() -> void: action_requested.emit("time_menu"))
 	row.add_child(speed)
 	buttons["time_menu"] = speed
@@ -185,7 +186,7 @@ func refresh() -> void:
 	buttons["weapon_control"].disabled = map.selected.is_empty()
 	# The asked rate, with what is delivered beside it while the battle cannot keep up.
 	buttons["time_menu"].text = "%s ▾" % SimClock.rate_text().replace("x", "×")
-	var speed_tip := "Choose time acceleration. Combat returns the watch to 1×."
+	var speed_tip := "Choose time acceleration or set a pause timer. Combat returns the watch to 1×."
 	if SimClock.rate_short():
 		speed_tip += "\nRunning at %d× of the %d× asked: the battle is too heavy for this speed." % [maxi(1, roundi(SimClock.achieved_rate())), int(SimClock.multiplier())]
 	buttons["time_menu"].tooltip_text = speed_tip + "  [%s]" % KeyCommands.scale_keys()
@@ -196,7 +197,8 @@ func refresh() -> void:
 	if int(SimClock.paused) != _pause_state:
 		_pause_state = int(SimClock.paused)
 		buttons["toggle_pause"].icon = UITheme.watch_light(SimClock.paused)
-	buttons["toggle_pause"].text = "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
+	var caption := "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
+	buttons["toggle_pause"].text = pause_timer.pause_caption(caption) if pause_timer != null else caption
 	_update_hint()
 
 
@@ -207,7 +209,9 @@ func _update_hint() -> void:
 		return
 	match map.interaction_mode:
 		TacticalMap.InteractionMode.RULER:
-			_prompt(map.ruler.hint(), [map.ruler.hint(true)], "Drag or click twice. Long ticks match the scale bar. Click to measure again. Right-click or Esc exits.")
+			var ruler := map.ruler
+			_prompt(ruler.hint(false, true), [ruler.hint(), ruler.hint(true)],
+				"Drag or click twice. Long ticks match the scale bar. Backspace removes a point. Click to start over. Right-click or Esc exits.")
 		TacticalMap.InteractionMode.PICK:
 			var prompt := map._pick_prompt
 			var label := map._pick_label
@@ -231,6 +235,10 @@ func _selection_hint() -> void:
 		_prompt("Click a platform to select it   •   Right-click for options   •   H for keys",
 			["Click a platform   •   H for keys", "Click to select  •  H for keys", "H for keys"])
 	elif count > 1:
+		var course := map.group_course_at_pointer()
+		if course != null:
+			_course_hint(course, Input.is_key_pressed(KEY_SHIFT))
+			return
 		_prompt("%d selected   •   Right-click a selected platform for orders" % count,
 			["%d selected   •   Right-click for orders" % count, "%d   •   Right-click for orders" % count, "%d  •  Right-click orders" % count, "%d selected  •  Orders" % count])
 	else:
@@ -243,6 +251,26 @@ func _selection_hint() -> void:
 		else:
 			var order := DataDisplay.orders_text(u)
 			_prompt("%s  |  %s" % [u.callsign, order], ["%s  |  %s" % [number, order], order, "%s  |  %s…" % [number, order.get_slice(" ", 0)], number])
+
+
+func _course_hint(course: CoursePreview, append: bool) -> void:
+	var notes := course.notes()
+	if notes.is_empty() and course.accepted == course.total:
+		var action := "order another leg" if append else "order a course"
+		var count := course.total
+		_prompt("%d selected   •   Right-click to %s   •   Shift adds a leg" % [count, action],
+			["%d selected   •   Right-click to %s" % [count, action], "%d   •   Right-click orders" % count])
+		return
+	var summary := course.title(append)
+	var brief := summary
+	if course.accepted > 0:
+		summary = "Right-click  ·  " + summary
+		brief = "%s %d/%d" % ["Add leg" if append else "Course", course.accepted, course.total]
+	if not notes.is_empty():
+		summary += "  ·  " + "  ·  ".join(notes)
+		_prompt(summary, [brief + "  ·  " + notes[0], brief], "Sea routes are checked when you give the order.")
+	else:
+		_prompt(summary, ["No course here"])
 
 
 func _prompt(full: String, shorter: Array, detail := "") -> void:
@@ -282,7 +310,7 @@ static func chart_items(chart: TacticalMap, expanded := false, views: ChartViews
 		CdsMenus.item("Frame selected platforms & target", {"kind": "palette", "id": "focus_selection"}),
 		CdsMenus.item("Find my fleet", {"kind": "palette", "id": "fit_fleet"}),
 		CdsMenus.item("Whole theatre", {"kind": "palette", "id": "fit_theatre"}),
-		CdsMenus.item("Measure distance and bearing  [Shift+B]", {"kind": "palette", "id": "chart_ruler"}, false, "Drag or click two points. Esc exits.", 1 if chart.interaction_mode == TacticalMap.InteractionMode.RULER else 0),
+		CdsMenus.item("Measure distance and bearing  [Shift+B]", {"kind": "palette", "id": "chart_ruler"}, false, "Drag or click two points. Shift-click to extend. Backspace removes a point. Esc exits.", 1 if chart.interaction_mode == TacticalMap.InteractionMode.RULER else 0),
 		CdsMenus.item("Place or edit chart mark  [Insert]", {"kind": "palette", "id": "chart_mark"}),
 		CdsMenus.sep(),
 		CdsMenus.item("Next priority contact  [N]", {"kind": "palette", "id": "next_contact"}),

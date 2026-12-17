@@ -102,6 +102,7 @@ Units are in nautical miles on a flat plane with y north; speeds in knots, beari
 | `scripts/ui/status_boards.gd` | the boards on A, hosting `orders_panel.gd`, `unit_panel.gd`, `contact_panel.gd`, `defence_board.gd` and the comms history |
 | `scripts/ui/cds_menus.gd`, `key_commands.gd`, `command_palette.gd`, `command_bar.gd` | right-click menus, the H board, Ctrl+K and the command strip |
 | `scripts/ui/fleet_operations.gd`, `fleet_roster.gd` | task-group readiness, selection, formation and defence orders; the roster and its search |
+| `scripts/ui/mission_reports.gd` | Progress from the commander's reports. Use `MissionReports.progress()` for live displays. `MissionObjective.progress()` alone may read unreported damage or positions. |
 | `scripts/ui/air_operations.gd`, `weapon_control.gd`, `briefing_panel.gd`, `after_action.gd` | in-mission dialogs |
 | `scripts/ui/scenario_menu.gd`, `scenario_editor.gd`, `platform_library.gd`, `saved_engagements.gd` | the front end: operations desk, editor, Reference and saves |
 | `scripts/ui/ui_theme.gd`, `jfc_style.gd`, `ui_icons.gd`, `interface_scale.gd` | the theme (built in code, no `.tres`) and the shared dialog header, bevels and lamps, icons, interface size |
@@ -144,10 +145,17 @@ godot --path . --resolution 1600x900 -- --cold-war-smoke                        
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --coastal-editor-only --seed=31 --capture --scenario-storage=res://work/ci-coastal-saves --output-dir=res://work/ci-coastal   # the coastal test fixture, from import to the chart
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --views-only --capture --seed=31 --output-dir=res://work/ci-views   # name, preview, recall and remove a view
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --air-watch-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-air-watch  # live queues, F3 schedule, search, flight pause, recovery and chart return
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --tasking-only --capture --seed=2 --ui-scale=125 --output-dir=res://work/ci-orders  # Marianas Relay, changes to USS Ohio's station, locate and revisit
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --comms-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-comms  # filter and hold COMMS through a landing, locate the report and return to live traffic
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --course-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-course  # two ships change course while a flight returns
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --ruler-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-ruler  # chain, undo and dismiss chart measurements
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --timer-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-timer   # set, cancel and run to a scheduled pause
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
-godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon from an aircraft and the contrast on both sides of a ship at night
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon, night hull contrast, lunar disc and reflected light
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --moon --output-dir=res://work/moon   # just the night sky frames
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # check the observer posts on four ships and both airfields
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --polar --output-dir=res://work/polar   # compare snowfall, drift ice and open water at one instant
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --splashes --output-dir=res://work/water   # check the spray, foam and return to clear water
@@ -180,12 +188,17 @@ godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=refe
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
-NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags  # cancel both chart drags, then recall a named coastline after a reload
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-air --air-watch  # compare the flight queues and chart after folding, arming a launch pause and clearing it through F3
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-orders --tasking  # --start-paused takes command before advancing to the change of orders
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-comms --radio-log  # search Northern Passage reports, hold, expand, restore the same chart
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags --pause-timer  # cancel both chart drags and restore a saved coast and timer
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-moon --moon  # check moonlight and both ways of restoring the 3D controls in WebGL
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-escort --escort  # board Roald Amundsen and compare the restored orbit with the opening view
 ```
 
-Append `--timings` to the `--fleet-scale-only` command to measure 200 individual simulation ticks after reloading the same fleet. The JSON report gives the median, 95th percentile and slowest tick in milliseconds, separately from save and load time. It excludes drawing. Compare the same seed, build type and machine.
+Append `--timings` to the `--fleet-scale-only` command to measure pointer movement, regional map updates and 200 individual simulation ticks. The regional samples time 64 CPU updates after reloading the paused fleet, first with one ship selected and then with the full friendly roster. They include preparing the dots and layers. Rendering and presentation to the screen are separate. The JSON report also gives the median, 95th percentile and slowest simulation tick in milliseconds, separately from save and load time. Compare the same seed, build type and machine.
 
 That flag also measures a 60-frame pointer sweep across the paused chart before the ship chooser opens. The `pointer_*` fields report full plot draws and the time spent dispatching input and issuing chart drawing commands. The measurements exclude GPU and 3D render time. To compare redraw counts at the same simulated display rate, put `--fixed-fps 60` before `--script` in the command.
 
@@ -198,10 +211,11 @@ The Python builders in `tools/scenarios/` write every scenario, the 1990 catalog
 ```sh
 pip install -r tools/scenarios/requirements.txt       # shapely and pyshp
 python3 tools/scenarios/rebuild_all.py                # regenerate data/ in dependency order
-python3 tools/scenarios/rebuild_all.py --check        # regenerate, then fail if git sees a change
+python3 tools/scenarios/rebuild_all.py --check        # rebuild and compare in a temporary copy
+python3 tools/scenarios/test_rebuild_all.py           # verify file isolation and failure handling
 ```
 
-`--check` is the test that `data/` is exactly what the builders write, and CI runs it first. Run it before committing any change under `data/` or `tools/scenarios/`. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
+`--check` runs the builders on a temporary copy of the scripts and data. It compares file contents byte for byte and checks Git for local changes under `data/`. A running game can continue reading the originals even if a builder stops halfway. CI runs this check first. Use the command without `--check` to regenerate the working files. The regional coastlines, sea floor and land heights come from `import_coastlines.py`, `import_bathymetry.py` and `import_relief.py` over the Natural Earth and GMTED2010 downloads named in `regions.py`; their output is committed, so playing and rebuilding scenarios need no network access. `operation_design.py` and `build_command_training.py` apply the recognition briefs in `recognition_brief.py`.
 
 After changing a surface or submarine mesh, run `python3 tools/art/bake_hull_shade.py <platform_id>` with Python, NumPy, SciPy, trimesh and Pillow. Reimport and commit its `assets/observer/shade/` sheet and import sidecar. Use `--check` to compare every ship with its current model.
 

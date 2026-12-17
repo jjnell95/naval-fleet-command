@@ -127,7 +127,45 @@ func test_the_key_list_fits_the_window_at_every_interface_size() -> void:
 			var screen := main.get_viewport_rect().size
 			var panel: Vector2 = main._key_help._panel.get_combined_minimum_size()
 			assert_true(panel.x <= screen.x - 24.0 and panel.y <= screen.y, "%d%%%s: the key list %s fits the window %s" % [percent, " classic" if classic else "", str(panel), str(screen)])
+			var board := main._key_help
+			assert_true(board._columns.get_combined_minimum_size().y <= board._scroll.size.y, "all shortcuts visible together at %d%%, classic %s" % [percent, classic])
 			main._key_help.close()
+	main.set_classic_keys(false, false)
+	_close(main)
+
+
+func test_key_list_scrolls_in_a_short_window_without_panning_the_chart() -> void:
+	var main := _open("northern_passage.json")
+	var root := main.get_window()
+	var board := main._key_help
+	var canvas := root.content_scale_size
+	# Canvas expansion normally keeps at least a 1600×900 reference frame.
+	# Force a shorter canvas to exercise the overflow path.
+	root.content_scale_size = Vector2i(1280, 720)
+	root.size = Vector2i(1280, 720)
+	InterfaceScale.apply(root, 125, false)
+	_settle(main)
+	var chart := main.map.chart_view()
+	for classic: bool in [false, true]:
+		main.set_classic_keys(classic, false)
+		board.open()
+		_settle(main)
+		var area := board._scroll
+		var bar := area.get_v_scroll_bar()
+		var screen := main.get_viewport_rect()
+		assert_true(_inside(board._panel.get_global_rect(), screen), "the full panel is on screen")
+		assert_true(bar.visible and area.size.y > 100.0 and board._columns.size.x <= area.size.x - bar.size.x, "the board scrolls vertically only")
+		var top := board._header.get_global_rect()
+		_key(main, KEY_END)
+		_settle(main)
+		assert_true(board.visible and area.scroll_vertical > 0 and is_equal_approx(bar.value + bar.page, bar.max_value), "End reaches the last row")
+		assert_eq(board._header.get_global_rect(), top, "the close button stays in reach")
+		_key(main, KEY_HOME)
+		assert_true(board.visible and area.scroll_vertical == 0, "Home returns to the top")
+		_key(main, KEY_ESCAPE)
+		assert_true(not board.visible)
+		assert_eq(main.map.chart_view(), chart)
+	root.content_scale_size = canvas
 	main.set_classic_keys(false, false)
 	_close(main)
 
@@ -303,8 +341,22 @@ func test_the_assessment_board_shows_effectiveness_losses_and_tasks_while_the_mi
 			first_task = o
 			break
 	assert_true(first_task != null and text.contains(first_task.text.left(30)), "each task is listed with its state")
-	# A ship of the other side sunk by the force, and one of the force's own lost.
+	# Neither unreported damage nor an unseen loss can update this board.
+	assert_true(text.contains("PROVISIONAL") and text.contains("Attrition pending"))
+	assert_true(text.contains("PROTECT AGAINST") and text.contains("3 of 3 still up"))
+	var unseen := _enemy_ship(main)
+	assert_true(not main._combat_observed(unseen, false))
+	unseen.health *= 0.1
+	unseen.alive = false
+	sim.weapon_manager.unit_destroyed.emit(unseen, sim.player_faction)
+	main.status_boards.render_assessment()
+	assert_eq(main.status_boards._assessment.get_parsed_text(), text)
+	assert_eq(main._kills.size(), 1, "the debrief still includes the loss")
+	# A ship on the plot sunk by the force, and one of the force's own lost.
 	var enemy := _enemy_ship(main)
+	var fix := SensorContact.make(enemy, enemy.position, 0.2, 1.0, 1.0, 12.0)
+	sim.track_manager.observe_contact(sim.player_faction, fix, SimClock.sim_time, 1.0)
+	assert_true(main._combat_observed(enemy, false))
 	enemy.alive = false
 	sim.weapon_manager.unit_destroyed.emit(enemy, sim.player_faction)
 	var own := _own(main, "Duncan")
@@ -314,6 +366,40 @@ func test_the_assessment_board_shows_effectiveness_losses_and_tasks_while_the_mi
 	text = main.status_boards._assessment.get_parsed_text()
 	assert_true(text.contains("ENEMY LOSSES  1"), "the enemy loss is counted: %s" % text)
 	assert_true(text.contains("OWN LOSSES  1") and text.contains(own.callsign), "the own loss is named")
+	assert_eq(main._kills.size(), 2)
+	assert_eq(main._reported_kills.size(), 1)
+	assert_true(text.contains(main._reported_kills[0]) and not text.contains(enemy.callsign))
+	var report := main._battle_assessment()
+	assert_eq(main.save_engagement("losses", "manual", "Losses"), "")
+	main._reported_kills = PackedStringArray()
+	main._reported_losses = PackedStringArray()
+	assert_eq(main.load_engagement(SaveGame.slot_path("losses")), "")
+	var restored := main._battle_assessment()
+	assert_eq(restored.kills, report.kills)
+	assert_eq(restored.losses, report.losses)
+	assert_eq(restored.assessment, report.assessment)
+	var legacy := main._capture_presentation()
+	legacy.erase("reported_kills")
+	legacy.erase("reported_losses")
+	main._restore_presentation(legacy)
+	assert_true(main._battle_assessment().kills.is_empty() and main._battle_assessment().losses.is_empty())
+	main.simulation.mission_manager.result = MissionManager.Result.VICTORY
+	assert_eq(main._battle_assessment().kills.size(), 2)
+	assert_eq(main._battle_assessment().losses.size(), 1)
+	assert_true(not main._battle_assessment().assessment.has("pending"))
+	_close(main)
+
+
+func test_reported_air_losses_are_named_on_the_running_board() -> void:
+	var main := _open("northern_passage.json")
+	for u: Unit in main.simulation.unit_manager.units:
+		if u.faction == main.simulation.player_faction and u.is_aircraft():
+			u.alive = false
+			main.simulation.aviation_manager.aircraft_lost.emit(u, "Out of fuel")
+			assert_eq(main._battle_assessment().losses, PackedStringArray([u.callsign]))
+			assert_eq(main._battle_assessment().assessment.air_loss_weight, MissionManager.AIR_LOSS_WEIGHT)
+			break
+	assert_eq(main._losses.size(), 1)
 	_close(main)
 
 
