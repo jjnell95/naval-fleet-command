@@ -4,16 +4,28 @@ extends RefCounted
 ## an observed contact, can supply an individual number.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
-enum Flag { UNITED_STATES, FRANCE, UNITED_KINGDOM }
+enum Flag { UNITED_STATES, FRANCE, UNITED_KINGDOM, NORWAY, RUSSIA }
 const PREFIXES := ["DDG", "CG", "LHD", "LSD", "LCS", "DD", "FFG", "LPD", "LHA", "CVN",
 		"WMSL", "WAGB", "ASR", "AGOR", "T-AO", "T-AOE", "LCC", "ESB", "T-AH", "T-EPF", "T-AKE"]
 
 
-static func number_from(callsign: String) -> String:
+static func number_from(callsign: String, model_id := "") -> String:
 	var open := callsign.rfind("(")
 	if open < 0 or not callsign.ends_with(")"):
 		return ""
 	var tail := callsign.substr(open + 1, callsign.length() - open - 2)
+	# Keep national pennant conventions local to the classes that use
+	# them. A class name or a contact never implies an individual number.
+	if model_id.begins_with("rnon_") or model_id.begins_with("rfn_"):
+		var norway := model_id.begins_with("rnon_")
+		if norway and not tail.begins_with("F"):
+			return ""
+		var pennant := tail
+		if norway:
+			pennant = tail.substr(2) if tail.begins_with("F ") or tail.begins_with("F-") else tail.substr(1)
+		if pennant.length() != 3 or not pennant.is_valid_int() or int(pennant) < 100:
+			return ""
+		return "F" + pennant if norway else pennant
 	if not tail.contains(" ") and tail.count("-") == 1:
 		tail = tail.replace("-", " ")
 	var parts := tail.split(" ", false)
@@ -46,7 +58,7 @@ static func paint(root: Node3D, model_id: String, entry: Dictionary) -> void:
 		return
 	clear_hull(root)
 	root.set_meta("painted_name", unit.callsign)
-	var number := number_from(unit.callsign)
+	var number := number_from(unit.callsign, model_id)
 	if number.is_empty():
 		return
 	if not root.has_meta("bow_numbers"):
@@ -67,7 +79,7 @@ static func paint(root: Node3D, model_id: String, entry: Dictionary) -> void:
 				marks.append(_number(root, point, normal, Vector3.UP.cross(normal).normalized(), 0.0038))
 		root.set_meta("bow_numbers", marks)
 	for panel: Label3D in root.get_meta("bow_numbers"):
-		if model_id in ["uscg_wmsl_legend", "usns_ah_mercy"]:
+		if model_id in ["uscg_wmsl_legend", "usns_ah_mercy", "rnon_ffg_fridtjof_nansen"]:
 			panel.modulate = Color("182839")
 			panel.outline_modulate = Color("e9e9df")
 		panel.text = number
@@ -116,6 +128,10 @@ static func ensign(root: Node3D, model_id: String, owned_focus: bool, wind: Vect
 			country = Flag.FRANCE
 		elif model_id.begins_with("rn_"):
 			country = Flag.UNITED_KINGDOM
+		elif model_id.begins_with("rnon_"):
+			country = Flag.NORWAY
+		elif model_id.begins_with("rfn_"):
+			country = Flag.RUSSIA
 		material.set_shader_parameter("country", country)
 		cloth.material_override = material
 		root.add_child(cloth)

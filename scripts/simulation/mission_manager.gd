@@ -97,7 +97,8 @@ var pace_par_s := 0.0
 var pace_points := 0.0
 var neutral_factions := PackedStringArray()
 ## Tasking updates received during this engagement, oldest first, as {"time_s", "text"}: the
-## briefing lists them under the original orders.
+## live briefing leads with the newest change. A located update keeps its
+## original reported position, which never follows the contact.
 var tasking_updates: Array = []
 ## Orders the player's side gave its own units that direct the force (COMMAND_ORDERS).
 var orders_given := 0
@@ -252,7 +253,7 @@ func objective(id: String) -> MissionObjective:
 ## victory tasks, `remove` any, `update` the text, area, timing, count or bonus status of one by
 ## id, and replace the `briefing`. `note` is the order that announced it, kept for the briefing.
 ## A saved engagement replays the updates it had received without announcing them again.
-func apply_update(update: Dictionary, now: float, note := "", announce := true) -> void:
+func apply_update(update: Dictionary, now: float, note := "", announce := true, point := Vector2.INF) -> Vector2:
 	for d in update.get("add", []):
 		victory_objectives.append(_scoped(MissionObjective.from_dict(d)))
 	for d in update.get("add_loss", []):
@@ -267,6 +268,10 @@ func apply_update(update: Dictionary, now: float, note := "", announce := true) 
 		var o := objective(id)
 		if o != null:
 			_revise(o, changes[id])
+			# A moved, charted station supplies a public position in a
+			# plain-language dispatch. A quoted report takes priority.
+			if not point.is_finite() and changes[id].has("center_nm") and o.kind in [MissionObjective.Kind.REACH_AREA, MissionObjective.Kind.HOLD_AREA]:
+				point = o.center
 	for id in update.get("complete", []):
 		var o := objective(str(id))
 		if o != null and victory_objectives.has(o) and not o.complete:
@@ -278,9 +283,13 @@ func apply_update(update: Dictionary, now: float, note := "", announce := true) 
 	if update.has("briefing"):
 		briefing = str(update["briefing"])
 	if note != "":
-		tasking_updates.append({"time_s": now, "text": note})
+		var dispatch := {"time_s": now, "text": note}
+		if point.is_finite():
+			dispatch["position"] = point
+		tasking_updates.append(dispatch)
 	if announce:
 		objectives_changed.emit()
+	return point if note != "" else Vector2.INF
 
 
 ## A revised station needs a fresh continuous hold under its new terms.
@@ -369,15 +378,23 @@ static func platform_points(spec: PlatformSpec, authored := 0) -> int:
 	return int(DOMAIN_POINTS.get(spec.domain, 100))
 
 
-## The balance sheet as it stands: task share, own force kept, enemy points taken, neutrals
-## harmed, and the percentage they make. The manager is the referee and reads the units at
-## truth; the screen sees only what this returns, after the mission ends.
+## The referee knows the full outcome, including losses no observer saw.
 func assessment() -> Dictionary:
+	return _score(false, PackedStringArray())
+
+
+## What is known while commanding. The same task, force and bonus rules
+## apply. Attrition, pace and all final adjustments wait for the debrief.
+func command_estimate(reported_losses: PackedStringArray) -> Dictionary:
+	return _score(true, reported_losses)
+
+
+func _score(live: bool, reported_losses: PackedStringArray) -> Dictionary:
 	var out := {"task_done": 0, "task_total": 0, "task": 0.0, "force": 0.0, "attrition": 0.0, "civilian": 0.0,
 		"friendly_points": 0, "friendly_lost": 0.0, "hostile_points": 0, "hostile_earned": 0.0, "neutral_hit": 0,
 		"bonus_done": 0, "bonus_total": 0, "bonus": 0.0, "percent": 0,
-		"orders_given": orders_given, "commanded": true, "civilian_incidents": civilian_incidents.duplicate(true),
-		"neutral_hits": civilian_incidents.size(), "own_fire_hits": own_fire_hits, "own_fire": 0.0,
+		"orders_given": orders_given, "commanded": true, "civilian_incidents": [],
+		"neutral_hits": 0, "own_fire_hits": 0, "own_fire": 0.0,
 		"ammunition_excess": 0.0, "economy": 0.0, "screen_short": 0.0, "screen": 0.0}
 	for o in victory_objectives:
 		if o.phase_only:
@@ -401,16 +418,14 @@ func assessment() -> Dictionary:
 	var force_cost := 0.0
 	if unit_manager != null:
 		for u in unit_manager.units:
+			if live and u.faction != player_faction:
+				continue
 			var pts := platform_points(u.spec, u.points)
 			if u.faction != player_faction and not neutral_factions.has(u.faction):
 				allowance[str(u.id)] = AMMUNITION_ALLOWANCE * pts
 			if pts <= 0:
 				continue
-			var harm := 1.0 - Damage.health_fraction(u) if u.alive or u.departed else 1.0
-			# An airframe still aboard a ship that has sunk went down with her, whether or not
-			# aviation's once-a-second sweep has marked it yet.
-			if u.alive and u.is_aircraft() and not u.in_flight() and u.home != null and not u.home.alive:
-				harm = 1.0
+			var harm := _damage_share(u, live, reported_losses)
 			if u.faction == player_faction:
 				# Grade only the loss since this opening. Keep raw platform
 				# totals, enemy attrition and the ammunition budget comparable.
@@ -429,6 +444,39 @@ func assessment() -> Dictionary:
 			else:
 				out["hostile_points"] += pts
 				out["hostile_earned"] += pts * harm
+	if live:
+		out["pending"] = "Pace" if pace_par_s > 0.0 else "Attrition"
+	else:
+		_final_adjustments(out, allowance)
+	out["force"] = FORCE_WEIGHT * clampf(1.0 - force_cost / available, 0.0, 1.0) if available > 0.0 else FORCE_WEIGHT
+	# A bonus taken on the way to a defeat bought nothing.
+	if out["bonus_total"] > 0 and result != Result.DEFEAT:
+		out["bonus"] = BONUS_WEIGHT * float(out["bonus_done"]) / float(out["bonus_total"])
+		if not out["commanded"]:
+			out["bonus"] = float(out["bonus"]) * UNCOMMANDED_TASK_SHARE
+	var earned := float(out["task"]) + float(out["force"]) + float(out["attrition"]) + float(out.get("pace", 0.0)) + float(out["bonus"])
+	var charged := float(out["civilian"]) + float(out["own_fire"]) + float(out["economy"]) + float(out["screen"])
+	out["percent"] = clampi(int(round(earned - charged)), 0, 100)
+	return out
+
+
+static func _damage_share(u: Unit, live: bool, reported_losses: PackedStringArray) -> float:
+	if live and not SubmarineComms.connected(u):
+		if u.callsign in reported_losses:
+			return 1.0
+		var health := float(u.comms_report.get("health", u.spec.health * u.opening_hull))
+		return 1.0 - clampf(health / maxf(u.spec.health, 1.0), 0.0, 1.0)
+	# An airframe still aboard a ship that has sunk went down with her, whether or not
+	# aviation's once-a-second sweep has marked it yet.
+	if u.alive and u.is_aircraft() and not u.in_flight() and u.home != null and not u.home.alive:
+		return 1.0
+	return 1.0 - Damage.health_fraction(u) if u.alive or u.departed else 1.0
+
+
+func _final_adjustments(out: Dictionary, allowance: Dictionary) -> void:
+	out["civilian_incidents"] = civilian_incidents.duplicate(true)
+	out["neutral_hits"] = civilian_incidents.size()
+	out["own_fire_hits"] = own_fire_hits
 	if orders_given == 0 and int(out["hostile_points"]) > 0:
 		out["commanded"] = false
 		out["task"] = float(out["task"]) * UNCOMMANDED_TASK_SHARE
@@ -442,20 +490,10 @@ func assessment() -> Dictionary:
 	if screen_s > 0.0:
 		out["screen_short"] = clampf(screen_short_s / screen_s, 0.0, 1.0)
 		out["screen"] = SCREEN_WEIGHT * float(out["screen_short"])
-	out["force"] = FORCE_WEIGHT * clampf(1.0 - force_cost / available, 0.0, 1.0) if available > 0.0 else FORCE_WEIGHT
 	if pace_par_s > 0.0:
 		out["pace"] = pace_points
 	else:
 		out["attrition"] = ATTRITION_WEIGHT * clampf(float(out["hostile_earned"]) / float(out["hostile_points"]), 0.0, 1.0) if out["hostile_points"] > 0 else ATTRITION_WEIGHT
-	# A bonus taken on the way to a defeat bought nothing.
-	if out["bonus_total"] > 0 and result != Result.DEFEAT:
-		out["bonus"] = BONUS_WEIGHT * float(out["bonus_done"]) / float(out["bonus_total"])
-		if not out["commanded"]:
-			out["bonus"] = float(out["bonus"]) * UNCOMMANDED_TASK_SHARE
-	var earned := float(out["task"]) + float(out["force"]) + float(out["attrition"]) + float(out.get("pace", 0.0)) + float(out["bonus"])
-	var charged := float(out["civilian"]) + float(out["own_fire"]) + float(out["economy"]) + float(out["screen"])
-	out["percent"] = clampi(int(round(earned - charged)), 0, 100)
-	return out
 
 
 func effectiveness() -> int:
@@ -470,7 +508,9 @@ static func assessment_text(a: Dictionary) -> String:
 	parts.append("Task %d/%d%s" % [int(round(float(a["task"]))), int(TASK_WEIGHT), "" if bool(a.get("commanded", true)) else " (no orders)"])
 	var air := " (air losses ×%d)" % int(a.air_loss_weight) if a.has("air_loss_weight") else ""
 	parts.append("Force %d/%d%s" % [int(round(float(a["force"]))), int(FORCE_WEIGHT), air])
-	if a.has("pace"):
+	if a.has("pending"):
+		parts.append("%s pending" % a.pending)
+	elif a.has("pace"):
 		parts.append("Pace %d/%d" % [roundi(float(a["pace"])), int(ATTRITION_WEIGHT)])
 	else:
 		parts.append("Attrition %d/%d" % [int(round(float(a["attrition"]))), int(ATTRITION_WEIGHT)])

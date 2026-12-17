@@ -163,3 +163,29 @@ func test_mission_stars_follow_difficulty() -> void:
 	assert_eq(ScenarioMenu.stars("Intermediate"), "★★")
 	assert_eq(ScenarioMenu.stars("Advanced"), "★★★")
 	assert_eq(ScenarioMenu.stars(""), "★★", "an unrated mission sits in the middle")
+
+
+func test_coloured_tree_status_cells_use_the_selection_colour_on_the_highlight() -> void:
+	var table := Tree.new()
+	table.columns = 3
+	table.hide_root = true
+	table.select_mode = Tree.SELECT_ROW
+	(Engine.get_main_loop() as SceneTree).root.add_child(table)
+	for redraw in 3:
+		table.clear()
+		var root := table.create_item()
+		var a := table.create_item(root)
+		var b := table.create_item(root)
+		var default_ink := a.get_custom_color(1)
+		UITheme.status_ink(a, 1, UITheme.INK_BLUE)
+		UITheme.status_ink(a, 2, UITheme.INK_RED)
+		UITheme.status_ink(b, 1, UITheme.INK_AMBER)
+		a.select(0)
+		assert_eq(a.get_custom_color(1), default_ink, "let the theme supply high-contrast selected text")
+		assert_eq(a.get_custom_color(2), default_ink)
+		assert_eq(b.get_custom_color(1), UITheme.INK_AMBER)
+		b.select(0)
+		assert_eq(a.get_custom_color(1), UITheme.INK_BLUE)
+		assert_eq(a.get_custom_color(2), UITheme.INK_RED)
+		assert_eq(b.get_custom_color(1), default_ink)
+	table.free()

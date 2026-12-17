@@ -299,7 +299,7 @@ func restore_camera_view(saved: Dictionary) -> void:
 	set_camera_mode(mode)
 	set_orbit(azimuth, pitch, zoom, is_same(saved.get("inspection_view"), true))
 	rig.restore_lenses(saved)
-	_focus = _pick_focus(simulation.unit_manager.get_faction_units(simulation.player_faction), true)
+	_focus = _pick_focus(true)
 	rig.restore_station(saved, _focus.get("key", ""))
 	_lift.choose(null)
 	_leave_deck()
@@ -319,9 +319,7 @@ func refocus() -> void:
 	if map == null or simulation == null:
 		rig.cut()
 		return
-	var um := simulation.unit_manager
-	var own_units: Array = um.get_faction_units(simulation.player_faction) if um != null else []
-	if String(_pick_focus(own_units, _hooked_anew()).get("key", "")) != String(_focus.get("key", "")):
+	if String(_pick_focus(_hooked_anew()).get("key", "")) != String(_focus.get("key", "")):
 		cancel_drag()
 		rig.cut()
 
@@ -554,10 +552,10 @@ func _process(delta: float) -> void:
 		_apply_quality(true)
 	var player := simulation.player_faction
 	var um := simulation.unit_manager
-	var own_units: Array = um.get_faction_units(player) if um != null else []
 	var hooked_anew := _hooked_anew()
-	var focus := _pick_focus(own_units, hooked_anew)
-	_hook_units = map.selected.duplicate()
+	var focus := _pick_focus(hooked_anew)
+	if _hook_units != map.selected:
+		_hook_units = map.selected.duplicate()
 	_hook_track = map.selected_track
 	_hook_inspection = map.inspection_track()
 	# The subject keeps its key when a live boat becomes a last report, even
@@ -717,19 +715,21 @@ func _update_sun(unix: float, chart: Dictionary) -> void:
 		LunarSky.direction(unix, frame), frame)
 
 
-## The subject for this frame: what is hooked (WorldPresentation.choose_focus), except that a
-## subject that has just been lost is watched until it has gone down, unless the player has
-## hooked something new since.
-func _pick_focus(own_units: Array, hooked_anew: bool) -> Dictionary:
+## Keep a sinking ship in view until it goes under or the player
+## chooses another subject. Most shots only need one ship or report.
+func _pick_focus(hooked_anew: bool) -> Dictionary:
 	if _followed_aircraft != null:
 		if _followed_aircraft.alive and (_followed_aircraft.in_flight() or _followed_aircraft.flight_state == Unit.FlightState.LAUNCHING):
-			return WorldPresentation.choose_focus([_followed_aircraft], null, own_units)
+			return WorldPresentation.choose_focus([_followed_aircraft], null, [])
 		_followed_aircraft = null
 	var inspected := map.inspection_track()
-	var focus := WorldPresentation.choose_focus([] if inspected != null else map.selected, inspected if inspected != null else map.selected_track, own_units)
+	var focus := WorldPresentation.choose_focus([] if inspected != null else map.selected, inspected if inspected != null else map.selected_track, [])
 	var lost: Unit = _focus.get("unit")
 	if not hooked_anew and lost != null and not lost.alive and not lost.departed and String(focus.get("key", "")) != String(_focus.get("key", "")) and _scene.has_record(_focus_key):
 		return _focus
+	# Only a wide shot of the force needs the whole fleet and air wing.
+	if focus.is_empty() and simulation.unit_manager != null:
+		return WorldPresentation.force_focus(simulation.unit_manager.get_faction_units(simulation.player_faction))
 	return focus
 
 
@@ -741,8 +741,12 @@ func _hooked_anew() -> bool:
 		return true
 	if map.selected_track != null and map.selected_track != _hook_track:
 		return true
+	if map.selected == _hook_units:
+		return false
+	# Reordering, or losing a member, is different from adding a new one.
+	var previous := FleetOverview.unit_set(_hook_units)
 	for u: Unit in map.selected:
-		if not _hook_units.has(u):
+		if not previous.has(u):
 			return true
 	return false
 

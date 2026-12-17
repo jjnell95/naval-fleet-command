@@ -4,8 +4,10 @@ extends TestCase
 
 class RecordingVoice extends CrewVoice:
 	var reported_events: Array[String] = []
-	func say(event: String, _speaker: Variant = null, _fields := {}) -> void:
+	var last_crew: Variant
+	func say(event: String, speaker: Variant = null, _fields := {}) -> void:
 		reported_events.append(event)
+		last_crew = speaker
 
 var _main: Main
 var _voice: RecordingVoice
@@ -108,6 +110,29 @@ func test_unreported_loss_has_no_live_position_effect_voice_or_slowdown() -> voi
 	_main._on_unit_destroyed(_boat, "RED")
 	_assert_no_live_reports()
 	assert_true(_main._losses.has(_boat.callsign), "loss remains in after-action accounting")
+	assert_true(_main._reported_losses.is_empty(), "the live assessment receives no such report")
+	_done()
+
+
+func test_a_local_picture_joins_the_plot_only_while_its_owner_can_report() -> void:
+	_setup()
+	var tm := _main.map.track_manager
+	var target := Unit.new()
+	target.spec = DataDB.platform("usn_ddg_burke_iii")
+	target.faction = "RED"
+	target.position = Vector2(110, 75)
+	_main.map.unit_manager.add_unit(target)
+	assert_true(not tm.has_local_pictures())
+	var observation := SensorContact.make(target, target.position, 0.3, 1.0, 1.0, 30.0, "sonar", _boat)
+	tm.observe_contact("BLUE", observation, 10.0, 1.0)
+	assert_true(tm.has_local_pictures())
+	assert_true(_main.map._visible_tracks().is_empty(), "the silent boat's private fix stays aboard")
+	_main.map.unit_manager.configure_submarine_comms("BLUE", false)
+	assert_eq(_main.map._visible_tracks().size(), 1)
+	assert_true(tm.get_tracks("BLUE").is_empty(), "the shared plot remains unchanged")
+	tm.clear()
+	assert_true(not tm.has_local_pictures())
+	assert_true(_main.map._visible_tracks().is_empty())
 	_done()
 
 
@@ -163,6 +188,34 @@ func test_shared_detection_still_reaches_commander_while_silent_boat_is_selected
 	assert_true(_main._unannounced.is_empty())
 	assert_true(WorldPresentation.weapon_visible(threat, "BLUE", _boat, _main.simulation.threat_manager, _main.simulation.unit_manager))
 	assert_eq(_main._nearest_own_unit(threat), escort, "the connected watch makes the report")
+	_done()
+
+
+func test_group_acknowledgement_comes_from_a_crew_that_took_the_order() -> void:
+	_setup()
+	var ship := Unit.new()
+	ship.spec = DataDB.platform("usn_ddg_burke_iii")
+	ship.faction = "BLUE"
+	ship.callsign = "Escort"
+	var flight := Unit.new()
+	flight.spec = DataDB.platform("usn_fighter_f35c")
+	flight.faction = "BLUE"
+	flight.callsign = "Returning flight"
+	flight.flight_state = Unit.FlightState.AIRBORNE
+	flight.returning = true
+	for u: Unit in [ship, flight]:
+		_main.map.unit_manager.add_unit(u)
+	_main.map.select_units([flight, _boat, ship])
+	_main._apply_order_to_selection(Order.move(Vector2(5, 8)))
+	assert_eq(_voice.last_crew, ship, "neither the returning flight nor a silent boat can acknowledge")
+	assert_true(_main.radio.latest_text.contains("1 queued") and _main.radio.latest_text.contains("1 refused"))
+	_voice.last_crew = null
+	_main._apply_unit_orders([[flight, Order.set_speed(280)], [ship, Order.set_speed(18)]])
+	assert_eq(_voice.last_crew, ship)
+	_main.map.select_units([flight, _boat])
+	_voice.last_crew = null
+	_main._apply_order_to_selection(Order.move(Vector2(8, 10)))
+	assert_true(_voice.last_crew == null, "a refusal and a queued order have no accepting crew")
 	_done()
 
 

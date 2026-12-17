@@ -43,6 +43,19 @@ var _grab_inside := false
 var _extent := 0.0  # eased toward wanted_extent_nm(), so zooming the chart does not jolt the pane
 var _terrain_generation := -1
 var _layer_view: Array = []
+# Friendly reports and horizon discs change on a step or an order. The
+# projection, hook, contacts, filters and view rectangle can change sooner.
+var _manager: UnitManager
+var _fleet: Array[Unit] = []
+var _fleet_stamp: Array = []
+var _refresh_in := 0.0
+var _projection := Transform2D.IDENTITY
+var _pane_size := Vector2.ZERO
+var _selection: Array[Unit] = []
+var _own_points := PackedVector2Array()
+var _own_colors := PackedColorArray()
+var _own_hooked := PackedByteArray()
+var _own_held := PackedByteArray()
 var _points := PackedVector2Array()
 var _colors := PackedColorArray()
 var _hooked := PackedByteArray()
@@ -120,15 +133,48 @@ func _process(delta: float) -> void:
 	if _press_position == Vector2.INF or _extent <= 0.0:
 		var wanted := wanted_extent_nm()
 		_extent = wanted if _extent <= 0.0 or wanted > _extent else lerpf(_extent, wanted, clampf(delta * 3.0, 0.0, 1.0))
-	var own: Array[Unit] = []
-	if map != null:
-		own = map._own_units()
-	_update_layers(own)
-	_update_dots(own)
+	var refresh := _refresh_fleet(delta)
+	_update_layers(_fleet, refresh)
+	_update_dots(_fleet, refresh)
 	Debug.time_add("regional", Time.get_ticks_usec() - t0)
 
 
-func _update_layers(own: Array[Unit]) -> void:
+func _invalidate_fleet(_unit: Unit = null, _order: Order = null) -> void:
+	_refresh_in = 0.0
+
+
+## No repeated fleet scans between ticks. Also resample on the chart's
+## idle cadence for edits in a paused exercise. A newly shown pane or a
+## briefing refresh (delta zero) always reads a fresh picture.
+func _refresh_fleet(delta: float) -> bool:
+	var manager := map.unit_manager if map != null else null
+	if _manager != manager:
+		if is_instance_valid(_manager):
+			_manager.unit_added.disconnect(_invalidate_fleet)
+			_manager.order_issued.disconnect(_invalidate_fleet)
+			_manager.submarine_comms_configured.disconnect(_invalidate_fleet)
+		_manager = manager
+		if _manager != null:
+			_manager.unit_added.connect(_invalidate_fleet)
+			_manager.order_issued.connect(_invalidate_fleet)
+			_manager.submarine_comms_configured.connect(_invalidate_fleet)
+		_invalidate_fleet()
+	var faction := map.player_faction if map != null else ""
+	var count := _manager.units.size() if _manager != null else 0
+	var stamp := [SimClock.sim_time, faction, count, show_radar_coverage, Terrain.generation]
+	_refresh_in -= delta
+	if delta > 0.0 and _refresh_in > 0.0 and _fleet_stamp == stamp:
+		return false
+	_refresh_in = TacticalMap.IDLE_REFRESH_S
+	_fleet_stamp = stamp
+	if map != null:
+		_fleet = map._own_units()
+	else:
+		_fleet = []
+	return true
+
+
+func _update_layers(own: Array[Unit], refresh := true) -> void:
 	if _floor == null:
 		return
 	var center := _chart_center()
@@ -138,7 +184,7 @@ func _update_layers(own: Array[Unit]) -> void:
 	var view := [size, center, scale_px, relief, sim, Terrain.generation, Bathymetry.generation]
 	var discs: Array[Vector3] = []
 	if show_radar_coverage:
-		discs = _radar_coverage_for(own)
+		discs = _radar_coverage_for(own) if refresh else _floor.coverage
 	if _layer_view == view and _floor.coverage == discs:
 		return
 	_layer_view = view
@@ -444,23 +490,46 @@ func _gui_input(event: InputEvent) -> void:
 func right_click(point: Vector2, append: bool) -> void:
 	if map == null:
 		return
-	if map.request_move(regional_to_world(point), append):
+	var target := regional_to_world(point)
+	if map.request_move(target, append):
 		return
-	advice.emit("Hook a platform before you send it from the regional display" if map.selected.is_empty() else "No hooked platform can be sent there")
+	if map._has_controllable_selection():
+		advice.emit(map._move_acceptance(target).title(append))
+	else:
+		advice.emit("Hook a platform before you send it from the regional display" if map.selected.is_empty() else "No hooked platform can be sent there")
 
 
 # --- Drawing ----------------------------------------------------------------------------
 
-## Compare the actual plotted picture each frame. Paused orders, a newly selected reporting
-## unit or a filter change can all change the overview without advancing the simulation clock.
-func _update_dots(own: Array[Unit]) -> void:
+func _project_fleet(own: Array[Unit], pane: Rect2, projection: Transform2D) -> void:
+	_projection = projection
+	_pane_size = pane.size
+	_selection.clear()
+	if map != null:
+		_selection.assign(map.selected)
+	var selected := FleetOverview.unit_set(_selection)
+	_own_points.clear()
+	_own_colors.clear()
+	_own_held.clear()
+	_own_hooked.clear()
+	for u: Unit in own:
+		var p := projection * SubmarineComms.reported_position(u)
+		if pane.has_point(p):
+			_own_points.append(p)
+			_own_colors.append(TacticalMap.COL_FRIENDLY)
+			_own_held.append(int(SubmarineComms.connected(u)))
+			_own_hooked.append(int(selected.has(u)))
+
+
+## Always re-read contacts. A report, a filter or the chosen track can
+## change between ticks without affecting the positions of the fleet.
+func _update_dots(own: Array[Unit], refresh := true) -> void:
 	var points := PackedVector2Array()
 	var colors := PackedColorArray()
 	var hooked := PackedByteArray()
 	var held := PackedByteArray()
 	var pane := Rect2(Vector2.ZERO, size)
 	var projection := _world_to_pane()
-	var selection := FleetOverview.unit_set(map.selected) if map != null else {}
 	var tracks: Array = _positioned_tracks() if map != null else []
 	for t: Track in tracks:
 		var p := projection * t.position
@@ -469,13 +538,12 @@ func _update_dots(own: Array[Unit]) -> void:
 			colors.append(map.track_color(t))
 			held.append(int(t.status == Track.Status.ACTIVE and not t.reported))
 			hooked.append(int(t == map.selected_track))
-	for u: Unit in own:
-		var p := projection * SubmarineComms.reported_position(u)
-		if pane.has_point(p):
-			points.append(p)
-			colors.append(TacticalMap.COL_FRIENDLY)
-			held.append(int(SubmarineComms.connected(u)))
-			hooked.append(int(selection.has(u)))
+	if refresh or projection != _projection or size != _pane_size or (map != null and map.selected != _selection):
+		_project_fleet(own, pane, projection)
+	points.append_array(_own_points)
+	colors.append_array(_own_colors)
+	held.append_array(_own_held)
+	hooked.append_array(_own_hooked)
 	var view := view_rect()
 	_preview(tracks, own)
 	if view.has_area():
