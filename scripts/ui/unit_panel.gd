@@ -454,7 +454,7 @@ func _refresh() -> void:
 				_mmss(u.spec.turnaround_time_s())])
 			for a in u.embarked:
 				var squadron := "" if a.squadron == "" else " [color=%s]%s[/color]" % [UITheme.HEX_DIM, a.squadron]
-				var fuel := "" if not a.in_flight() else "  [color=%s]%.0f%% fuel[/color]" % [UITheme.HEX_DIM, a.fuel_fraction() * 100.0]
+				var fuel := "" if not a.in_flight() else "  [color=%s]%d%% fuel[/color]" % [UITheme.HEX_DIM, a.fuel_percent()]
 				lines.append("  %s%s [color=%s]%s[/color] · %s%s" % [a.callsign, squadron, UITheme.HEX_DIM, a.spec.short_name, _flight_state_text(a), fuel])
 		lines.append(_h("SENSORS"))
 		if u.has_radar():

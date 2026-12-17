@@ -1418,7 +1418,7 @@ func _rebuild_deck(rows: Array[Unit]) -> void:
 			state.tooltip_text = "Up to %s per flight" % RescueFlight.passengers(a.spec.evacuation_seats) if a.spec.evacuation_seats > 0 else "No evacuation seats"
 		state.mouse_filter = Control.MOUSE_FILTER_PASS
 		state.add_theme_color_override("font_color", UITheme.INK_GREEN if ready else UITheme.INK_AMBER if a.returning else UITheme.INK)
-		(_deck.get_child(base_cell + 4) as Label).text = "%d%%" % int(a.fuel_fraction() * 100.0)
+		(_deck.get_child(base_cell + 4) as Label).text = "%d%%" % a.fuel_percent()
 
 
 ## A chart position as the chart's own readout writes it: latitude and longitude where the scenario
@@ -1579,10 +1579,13 @@ func _refresh_roster() -> void:
 		item.set_metadata(0, a)
 		item.set_text(0, "%s / %s" % [a.callsign, a.spec.short_name])
 		item.set_text(1, status_text(a))
-		item.set_text(2, "%d%%" % int(a.fuel_fraction() * 100.0))
+		item.set_text(2, "%d%%" % a.fuel_percent())
 		var destination := a.recovery_base if a.returning or a.recovery_base != null else a.home
 		item.set_text(3, destination.callsign if destination != null else "OFF MAP")
-		item.set_text(4, "%d:%02d" % [int(a.state_timer_s) / 60, int(a.state_timer_s) % 60] if a.state_timer_s > 0.0 else "")
+		if a.flight_state in [Unit.FlightState.LAUNCHING, Unit.FlightState.RECOVERING]:
+			var cycle := FlightSchedule.event_for(a, simulation.player_faction)
+			if cycle != null:
+				item.set_text(4, cycle.remaining())
 		item.set_tooltip_text(0, "%s\n%s\n%s" % [a.callsign, a.spec.display_name, a.squadron])
 		UITheme.status_ink(item, 1, UITheme.INK_GREEN if a.ready_to_launch() else UITheme.INK_AMBER if a.returning else UITheme.INK)
 		var m := simulation.air_mission_manager.mission_for(a)
@@ -1637,7 +1640,7 @@ func _refresh_recovery() -> void:
 	if motion == "":
 		motion = "%.0f m  ·  %.0f kn" % [a.altitude_m, a.speed_kn]
 	_aircraft_detail.text = "%s  /  %s  ·  %s  ·  Fuel %d%% (%.0f min at cruise)  ·  %s\n%s" % [
-		a.callsign, a.spec.display_name, status_text(a), int(a.fuel_fraction() * 100.0),
+		a.callsign, a.spec.display_name, status_text(a), a.fuel_percent(),
 		a.fuel_s / 60.0, motion, ", ".join(stores) if not stores.is_empty() else "No expendable weapons carried"]
 	if a.flight_state == Unit.FlightState.RECOVERING:
 		_destination.add_item(a.recovery_base.callsign if a.recovery_base != null else "Landing in progress")
@@ -1722,7 +1725,7 @@ func _refresh_missions() -> void:
 			var a: Unit = row["aircraft"]
 			child.set_text(0, "   " + (a.callsign if a != null else "(awaiting launch)"))
 			child.set_text(1, str(row["state"]))
-			child.set_text(2, "%d%%" % int(a.fuel_fraction() * 100.0) if a != null else "")
+			child.set_text(2, "%d%%" % a.fuel_percent() if a != null else "")
 			var state := str(row["state"])
 			UITheme.status_ink(child, 1, UITheme.INK_GREEN if state == AirMission.ON_STATION else UITheme.INK_AMBER if state in [AirMission.RETURNING, AirMission.REFUELLING, AirMission.QUEUED, AirMission.HOLDING] else UITheme.INK)
 		if m == _selected_mission:

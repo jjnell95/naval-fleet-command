@@ -256,7 +256,7 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 		if repairs != "":
 			rows.append(_kv("REPAIRS", repairs))
 	if u.is_aircraft():
-		var fuel := int(round(u.fuel_fraction() * 100.0))
+		var fuel := u.fuel_percent()
 		rows.append(_kv("%FUEL", str(fuel), ALERT if fuel <= 20 else VALUE))
 	rows.append(_kv("ORDERS", orders_text(u, weapon_manager, group_attacks)))
 	if u.awaiting_evacuation > 0 or u.people_evacuated > 0:
@@ -441,7 +441,7 @@ static func group_rows(units: Array, group_attacks: GroupAttackManager = null, c
 static func navigation_text(u: Unit) -> String:
 	var final := FlightSchedule.landing_readout(u)
 	if final != "":
-		return "%s  FUEL %.0f%%" % [final, u.fuel_fraction() * 100.0]
+		return "%s  FUEL %d%%" % [final, u.fuel_percent()]
 	return u.status_line()
 
 

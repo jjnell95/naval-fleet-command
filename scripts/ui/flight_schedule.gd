@@ -32,7 +32,7 @@ class Entry:
 		if hold != "":
 			return "HOLD"
 		if phase == Phase.RETURN or phase == Phase.FLYING:
-			return "Fuel %d%%" % roundi(aircraft.fuel_fraction() * 100.0)
+			return "Fuel %d%%" % aircraft.fuel_percent()
 		if phase == Phase.FINAL and seconds <= 0.0:
 			return "CLOSING"
 		return FlightSchedule.duration(seconds)
