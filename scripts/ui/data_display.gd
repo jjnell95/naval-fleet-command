@@ -231,12 +231,16 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 	if not u.alive:
 		rows.append(_kv("STATUS", "DESTROYED", ALERT))
 		return rows
-	# Course and speed share a line, which leaves the weapons grid one line more.
-	rows.append(_kv("COURSE", "%03d" % (int(round(u.heading_deg)) % 360)) + [["   SPEED: ", LABEL], ["%d KTS" % int(round(u.speed_kn)), VALUE]])
-	if u.is_aircraft() and u.in_flight():
-		rows.append(_kv("ALTITUDE", "%.1f KFT" % (u.altitude_m * 3.28084 / 1000.0)))
-	elif u.spec.max_depth_m > 0.0:
-		rows.append(_kv("DEPTH", _depth_readout(u, u.depth_m)))
+	var final := FlightSchedule.landing_readout(u)
+	if final != "":
+		rows.append(_kv("FINAL", final))
+	else:
+		# Course and speed share a line to leave room for the weapons grid.
+		rows.append(_kv("COURSE", "%03d" % (int(round(u.heading_deg)) % 360)) + [["   SPEED: ", LABEL], ["%d KTS" % int(round(u.speed_kn)), VALUE]])
+		if u.is_aircraft() and u.in_flight():
+			rows.append(_kv("ALTITUDE", "%.1f KFT" % (u.altitude_m * 3.28084 / 1000.0)))
+		elif u.spec.max_depth_m > 0.0:
+			rows.append(_kv("DEPTH", _depth_readout(u, u.depth_m)))
 	if SubmarinePower.fitted(u):
 		var charge := int(round(u.battery * 100.0))
 		rows.append(_kv("%BATTERY", str(charge), ALERT if u.battery <= SubmarinePower.LOW else VALUE) + [["   " + SubmarinePower.status(u), ALERT if SubmarinePower.on_diesels(u) or u.battery <= 0.0 else LABEL]])
@@ -252,7 +256,7 @@ static func unit_rows(u: Unit, weapon_manager: WeaponManager = null, number := "
 		if repairs != "":
 			rows.append(_kv("REPAIRS", repairs))
 	if u.is_aircraft():
-		var fuel := int(round(u.fuel_fraction() * 100.0))
+		var fuel := u.fuel_percent()
 		rows.append(_kv("%FUEL", str(fuel), ALERT if fuel <= 20 else VALUE))
 	rows.append(_kv("ORDERS", orders_text(u, weapon_manager, group_attacks)))
 	if u.awaiting_evacuation > 0 or u.people_evacuated > 0:
@@ -422,11 +426,23 @@ static func group_rows(units: Array, group_attacks: GroupAttackManager = null, c
 	for u: Unit in units:
 		if u == null or u.spec == null:
 			continue
+		var final := FlightSchedule.landing_readout(u)
+		if final != "":
+			rows.append([[u.callsign, VALUE], ["  " + final, WHITE]])
+			continue
 		var heading := Geo.format_bearing(SubmarineComms.reported_heading(u))
 		var speed := roundi(SubmarineComms.reported_speed(u))
 		var source := "LAST REPORT  " if not SubmarineComms.connected(u) else ""
 		rows.append([[u.callsign, VALUE], ["  %s%s  %d KTS" % [source, heading, speed], WHITE]])
 	return rows
+
+
+## The chart tooltip and the task group use the same friendly readout.
+static func navigation_text(u: Unit) -> String:
+	var final := FlightSchedule.landing_readout(u)
+	if final != "":
+		return "%s  FUEL %d%%" % [final, u.fuel_percent()]
+	return u.status_line()
 
 
 static func damage_percent(u: Unit) -> int:

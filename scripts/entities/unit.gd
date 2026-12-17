@@ -367,6 +367,12 @@ func fuel_fraction() -> float:
 	return clampf(fuel_s / maxf(spec.endurance_s, 1.0), 0.0, 1.0)
 
 
+## Report the same whole percentage on every display. Fuel decisions
+## continue to use unrounded quantities.
+func fuel_percent() -> int:
+	return roundi(fuel_fraction() * 100.0)
+
+
 ## Aircraft still in the hangar and fit to fly. An airframe in turnaround is deliberately not
 ## here: it is aboard, but it is not something you can launch.
 func stowed_aircraft() -> Array[Unit]:
@@ -1207,7 +1213,7 @@ func status_line() -> String:
 		base += "  DEP %.0f m" % depth_m
 		return base + "  BATT %d%%" % int(round(battery * 100.0)) if SubmarinePower.fitted(self) else base
 	if is_aircraft():
-		return base + "  ALT %.0f m  FUEL %.0f%%" % [altitude_m, fuel_fraction() * 100.0]
+		return base + "  ALT %.0f m  FUEL %d%%" % [altitude_m, fuel_percent()]
 	return base
 
 

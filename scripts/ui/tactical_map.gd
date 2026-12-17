@@ -1703,7 +1703,7 @@ static func own_hover_lines(u: Unit, now: float) -> PackedStringArray:
 		lines.append("Orders queue until the next check-in")
 	else:
 		lines.append("%s  ·  %s" % [Damage.condition_text(u), Damage.damage_report(u)])
-		lines.append(u.status_line())
+		lines.append(DataDisplay.navigation_text(u))
 	lines.append("Click to command · Right-click for orders")
 	return lines
 
@@ -3804,7 +3804,7 @@ func _draw_units() -> void:
 			_draw_threat_marks(u, sp)
 			continue
 		var extent := _draw_platform(sp, COL_FRIENDLY, MapSymbols.Frame.FRIENDLY, _unit_domain(u), u.spec.can_hover, u.spec.id, SubmarineComms.reported_heading(u))
-		if show_leaders:
+		if show_leaders and not FlightSchedule.over_landing_site(u):
 			MapSymbols.draw_leader(self, sp, SubmarineComms.reported_heading(u), MapSymbols.leader_px(SubmarineComms.reported_speed(u), ppn), COL_FRIENDLY, extent)
 		if picked:
 			MapSymbols.draw_brackets(self, sp, COL_SELECT, _bracket_box(extent))
