@@ -266,6 +266,37 @@ static func caption(text: String) -> Label:
 	return l
 
 
+## Custom TreeItem ink overrides even the white text on a navy highlight.
+## Keep status colours for unselected cells. Touch only the two rows that
+## changed, including when a list is rebuilt with a previous selection.
+static func status_ink(row: TreeItem, column: int, ink: Color) -> void:
+	var table := row.get_tree()
+	var update := _selection_ink.bind(table)
+	if not table.item_selected.is_connected(update):
+		table.item_selected.connect(update)
+		table.nothing_selected.connect(update)
+	var colors: Dictionary = row.get_meta(&"status_ink", {})
+	colors[column] = ink
+	row.set_meta(&"status_ink", colors)
+	if table.get_selected() == row:
+		_selection_ink(table)
+	else:
+		row.set_custom_color(column, ink)
+
+
+static func _selection_ink(table: Tree) -> void:
+	var previous: Variant = table.get_meta(&"ink_row", null) if table.has_meta(&"ink_row") else null
+	if is_instance_valid(previous):
+		var colors: Dictionary = previous.get_meta(&"status_ink", {})
+		for column: int in colors:
+			previous.set_custom_color(column, colors[column])
+	var current := table.get_selected()
+	table.set_meta(&"ink_row", current)
+	if current != null:
+		for column: int in current.get_meta(&"status_ink", {}):
+			current.clear_custom_color(column)
+
+
 ## The one dialog header: the title in the heavy italic face at the left, a single CLOSE button
 ## at the right, so every dialog names itself and closes the same way, with the same word, in the
 ## same place. `close_keys` goes in the button's tooltip ("Esc", "F7 / Esc"). The children are
