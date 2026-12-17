@@ -127,7 +127,45 @@ func test_the_key_list_fits_the_window_at_every_interface_size() -> void:
 			var screen := main.get_viewport_rect().size
 			var panel: Vector2 = main._key_help._panel.get_combined_minimum_size()
 			assert_true(panel.x <= screen.x - 24.0 and panel.y <= screen.y, "%d%%%s: the key list %s fits the window %s" % [percent, " classic" if classic else "", str(panel), str(screen)])
+			var board := main._key_help
+			assert_true(board._columns.get_combined_minimum_size().y <= board._scroll.size.y, "all shortcuts visible together at %d%%, classic %s" % [percent, classic])
 			main._key_help.close()
+	main.set_classic_keys(false, false)
+	_close(main)
+
+
+func test_key_list_scrolls_in_a_short_window_without_panning_the_chart() -> void:
+	var main := _open("northern_passage.json")
+	var root := main.get_window()
+	var board := main._key_help
+	var canvas := root.content_scale_size
+	# Canvas expansion normally keeps at least a 1600×900 reference frame.
+	# Force a shorter canvas to exercise the overflow path.
+	root.content_scale_size = Vector2i(1280, 720)
+	root.size = Vector2i(1280, 720)
+	InterfaceScale.apply(root, 125, false)
+	_settle(main)
+	var chart := main.map.chart_view()
+	for classic: bool in [false, true]:
+		main.set_classic_keys(classic, false)
+		board.open()
+		_settle(main)
+		var area := board._scroll
+		var bar := area.get_v_scroll_bar()
+		var screen := main.get_viewport_rect()
+		assert_true(_inside(board._panel.get_global_rect(), screen), "the full panel is on screen")
+		assert_true(bar.visible and area.size.y > 100.0 and board._columns.size.x <= area.size.x - bar.size.x, "the board scrolls vertically only")
+		var top := board._header.get_global_rect()
+		_key(main, KEY_END)
+		_settle(main)
+		assert_true(board.visible and area.scroll_vertical > 0 and is_equal_approx(bar.value + bar.page, bar.max_value), "End reaches the last row")
+		assert_eq(board._header.get_global_rect(), top, "the close button stays in reach")
+		_key(main, KEY_HOME)
+		assert_true(board.visible and area.scroll_vertical == 0, "Home returns to the top")
+		_key(main, KEY_ESCAPE)
+		assert_true(not board.visible)
+		assert_eq(main.map.chart_view(), chart)
+	root.content_scale_size = canvas
 	main.set_classic_keys(false, false)
 	_close(main)
 

@@ -1,7 +1,7 @@
 class_name KeyCommands
 extends Control
 ## H: every keyboard command on one grey board over the chart, the way the old games listed them.
-## The game pauses while it is up; any key or click puts it away. The table is also the one place
+## The game pauses while it is up. Esc or a click puts it away. The table is also the one place
 ## the command screen's bindings are written down, so the board cannot drift from the code in
 ## Main that it describes without a test noticing (tests/test_cds.gd).
 
@@ -72,11 +72,16 @@ const COMMANDS := [
 ## The board keeps this far in from the window's edges, and a description never runs wider than
 ## this, so on a wide screen the rows stay short enough to read across.
 const SCREEN_MARGIN := 48.0
+const HEADER_GAP := 8
 const COLUMN_GAP := 28.0
 const KEY_GAP := 16.0
 const MAX_DESCRIPTION := 560.0
 
 var _panel: PanelContainer
+var _header: HBoxContainer
+var _paging: Label
+var _scroll: ScrollContainer
+var _columns: HBoxContainer
 var _left: VBoxContainer
 var _right: VBoxContainer
 
@@ -96,18 +101,29 @@ func _ready() -> void:
 	add_child(center)
 	_panel = PanelContainer.new()
 	_panel.theme_type_variation = "JfcDialog"
+	_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	center.add_child(_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", HEADER_GAP)
 	_panel.add_child(box)
-	box.add_child(UITheme.dialog_header("Key commands", close, "any key or click"))
-	var columns := HBoxContainer.new()
-	columns.add_theme_constant_override("separation", int(COLUMN_GAP))
-	box.add_child(columns)
+	_header = UITheme.dialog_header("Key commands", close, "Esc or click")
+	box.add_child(_header)
+	_paging = Label.new()
+	_paging.text = "Page Up / Page Down"
+	_header.add_child(_paging)
+	_header.move_child(_paging, 1)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(_scroll)
+	_columns = HBoxContainer.new()
+	_columns.add_theme_constant_override("separation", int(COLUMN_GAP))
+	_scroll.add_child(_columns)
+	_columns.minimum_size_changed.connect(_fit_height)
 	_left = VBoxContainer.new()
 	_right = VBoxContainer.new()
-	columns.add_child(_left)
-	columns.add_child(_right)
+	_columns.add_child(_left)
+	_columns.add_child(_right)
 	_fill()
 	get_viewport().size_changed.connect(func() -> void:
 		if visible:
@@ -121,7 +137,20 @@ func _fill() -> void:
 			child.queue_free()
 	var sections := commands()
 	for i in sections.size():
-		_add_section(_left if i == 1 else _right, sections[i])
+		# Put time above chart. The Classic command list needs the extra room.
+		_add_section(_left if i < 2 else _right, sections[i])
+	_fit_height()
+
+
+## Keep the header and close button in place even when the descriptions wrap
+## across several lines. Recompute once the labels know their final widths.
+func _fit_height() -> void:
+	var frame := _panel.get_theme_stylebox("panel").get_minimum_size().y
+	var header := _header.get_combined_minimum_size().y + HEADER_GAP
+	var room := maxf(1.0, get_viewport_rect().size.y - frame - header - 24.0)
+	var needed := _columns.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = minf(room, needed)
+	_paging.visible = needed > room
 
 
 ## The Classic key layout's rows: [keys, what it does, the default row it takes the place of, or
@@ -230,6 +259,7 @@ func _add_section(parent: VBoxContainer, section: Array) -> void:
 		var keys := Label.new()
 		keys.text = str(row[0])
 		keys.theme_type_variation = "ValueLabel"
+		keys.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		grid.add_child(keys)
 		key_width = maxf(key_width, keys.get_theme_font("font").get_string_size(keys.text, HORIZONTAL_ALIGNMENT_LEFT, -1, keys.get_theme_font_size("font_size")).x)
 		var what := Label.new()
@@ -258,6 +288,7 @@ func _column_width() -> float:
 func open() -> void:
 	if _left != null:
 		_fill()
+		_scroll.scroll_vertical = 0
 	show()
 	grab_focus()
 
@@ -270,8 +301,18 @@ func close() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and _scroll.get_v_scroll_bar().visible:
+		var step := maxi(1, int(_scroll.size.y) - 44)
+		match key.keycode:
+			KEY_PAGEDOWN: _scroll.scroll_vertical += step
+			KEY_PAGEUP: _scroll.scroll_vertical -= step
+			KEY_HOME: _scroll.scroll_vertical = 0
+			KEY_END: _scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+			_: return
+		accept_event()
 	var mb := event as InputEventMouseButton
-	if mb != null and mb.pressed:
+	if mb != null and mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 		close()
 		accept_event()
 

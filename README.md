@@ -186,7 +186,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Ctrl+Shift+S / L | Quicksave / quickload |
 | Ctrl+Shift+O | Saved engagements and autosaves |
 | Ctrl+M | Sound on or off |
-| H | The key commands board |
+| H | Show the current key commands. In a short window use the wheel or Page Up and Page Down. Press Esc or click to close |
 
 **Menus.** Right-click menus carry the same commands and more.
 
