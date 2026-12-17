@@ -101,12 +101,27 @@ func rate_short() -> bool:
 	return not paused and _achieved < multiplier() * RATE_SHORTFALL
 
 
+## Presets use whole numbers. A saved time ladder can also contain
+## fractions. Keep the same step labels on the clock and its controls.
+static func speed_text(speed: float, mark := "×") -> String:
+	return String.num(speed, 6).trim_suffix(".0") + mark
+
+
+## Use tenths below real time and when rounding would hide a shortfall.
+## Keep the familiar whole-number readout at higher speeds.
+func achieved_text(mark := "×") -> String:
+	var whole := roundi(_achieved)
+	if _achieved < 1.0 or whole >= multiplier():
+		return String.num(_achieved, 1).trim_suffix(".0") + mark
+	return str(whole) + mark
+
+
 ## The rate for the screen: "60x", or "60x > 18x" while the simulation delivers less than asked.
-func rate_text() -> String:
-	var asked := "%dx" % int(multiplier())
+func rate_text(mark := "x") -> String:
+	var asked := speed_text(multiplier(), mark)
 	if not rate_short():
 		return asked
-	return "%s > %dx" % [asked, maxi(1, roundi(_achieved))]
+	return "%s > %s" % [asked, achieved_text(mark)]
 
 
 ## Synchronously advance the simulation (dev/test use). Emits ticks immediately.

@@ -111,6 +111,13 @@ static func _valid_header(info: Dictionary) -> bool:
 	return true
 
 
+## Identity of the saved generation. The list remembers it only after
+## checking the whole file. A confirmation can re-read just the prefix
+## and header to catch another writer replacing the selected slot.
+func generation() -> PackedByteArray:
+	return _expected if error == "" else PackedByteArray()
+
+
 func step() -> bool:
 	if _stream != null:
 		_verify(mini(BLOCK_BYTES, _remaining))

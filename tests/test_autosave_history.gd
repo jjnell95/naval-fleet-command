@@ -230,3 +230,22 @@ func test_bad_header_numbers_cannot_displace_a_readable_save_or_break_the_list()
 		assert_eq(SaveGame.EngagementFile.store_file(odd, body.data_array), "")
 		assert_true(SaveGame.read_header(odd).is_empty())
 		assert_true(not SaveGame.read(odd).error.is_empty()))
+
+
+func test_delete_confirmation_follows_the_visible_generation_during_recovery() -> void:
+	_with_slots(func() -> void:
+		var path := SaveGame.slot_path("quicksave")
+		_write("quicksave", "quick", 10)
+		assert_eq(DirAccess.rename_absolute(path, path + SaveGame.PREVIOUS), OK)
+		var recovery := SaveGame.list_saves()[0]
+		assert_eq(recovery["path"], path)
+		# A new file published while the older version is on screen
+		# must not be removed by a confirmation for its predecessor.
+		_write("quicksave", "quick", 11)
+		assert_true(SaveGame.remove(path, recovery["generation"]).contains("changed"))
+		assert_eq(SaveGame.read_header(path)["serial"], 11)
+		var current := SaveGame.list_saves()[0]
+		assert_eq(DirAccess.copy_absolute(path, path + SaveGame.PREVIOUS), OK)
+		assert_eq(SaveGame.remove(path, current["generation"]), "")
+		assert_true(not FileAccess.file_exists(path))
+		assert_true(not FileAccess.file_exists(path + SaveGame.PREVIOUS)))
