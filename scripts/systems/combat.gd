@@ -369,9 +369,38 @@ static func air_no_escape_range_nm(spec: WeaponSpec, track: Track, from: Vector2
 	var flight_s := reach / spec.speed_kn * 3600.0
 	var best := 0.0
 	var second := 0.0
+	# The escape is walked a second at a time, as _distance_opened_nm describes it, with the terms
+	# that do not change from one second to the next worked out once: a long-range round flies for
+	# minutes, and a fighter asks this of every air contact each cycle. The arithmetic for each
+	# second is the same, in the same order, so the answer is too.
+	var off_rad := deg_to_rad(off)
+	var held := speed * cos(off_rad)
+	var held_full := held * AIR_REACTION_S / 3600.0
+	var rate := deg_to_rad(turn_rate)
+	var turn_s := off_rad / rate
+	var per_s := speed / 3600.0
+	var sin_off := sin(off_rad)
+	var turned_full := per_s * (sin_off - sin(off_rad - rate * turn_s)) / rate
+	var to_top := (top - speed) / accel if accel > 0.0 and top > speed else 0.0
 	while true:
 		var t := minf(second, flight_s)
-		best = maxf(best, spec.speed_kn * t / 3600.0 - _distance_opened_nm(t, speed, off, turn_rate, accel, top))
+		var opened: float
+		if t <= AIR_REACTION_S:
+			opened = held * minf(t, AIR_REACTION_S) / 3600.0
+		else:
+			opened = held_full
+			var turning := minf(t - AIR_REACTION_S, turn_s)
+			if turning == turn_s:
+				opened += turned_full
+			else:
+				opened += per_s * (sin_off - sin(off_rad - rate * turning)) / rate
+			var running := t - AIR_REACTION_S - turning
+			if running > 0.0:
+				var climbing := minf(running, to_top)
+				opened += (speed * climbing + 0.5 * accel * climbing * climbing) / 3600.0
+				var at_top := speed + accel * climbing
+				opened += at_top * (running - climbing) / 3600.0
+		best = maxf(best, spec.speed_kn * t / 3600.0 - opened)
 		if t >= flight_s:
 			break
 		second += 1.0
@@ -379,7 +408,8 @@ static func air_no_escape_range_nm(spec: WeaponSpec, track: Track, from: Vector2
 
 
 ## Distance an aircraft opens from a shooter `t` seconds after a launch, by the escape described in
-## `air_no_escape_range_nm`: negative while it is still coming in.
+## `air_no_escape_range_nm`: negative while it is still coming in. That function walks the same
+## arithmetic inline, with the terms fixed for the shot worked out once; this is the plain form.
 static func _distance_opened_nm(t: float, speed_kn: float, off_deg: float, turn_rate_deg_s: float, accel_kn_s: float, top_kn: float) -> float:
 	var off := deg_to_rad(off_deg)
 	var react := minf(t, AIR_REACTION_S)

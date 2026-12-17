@@ -75,7 +75,10 @@ static func run_cycle(um: UnitManager, tm: ThreatManager, wm: WeaponManager) -> 
 			continue
 		if not pictures.has(u.faction):
 			pictures[u.faction] = acquired_threats(tm, u.faction)
-		for w: Weapon in pictures[u.faction].get(u, []):
+		var by_target: Dictionary = pictures[u.faction]
+		if not by_target.has(u):
+			continue  # nothing has locked on: the usual case, and no list to make for it
+		for w: Weapon in by_target[u]:
 			if w.phase == Weapon.Phase.DEAD:
 				continue
 			if w.acquired != u or not tm.visible_to(u, w) or w.is_interceptor():

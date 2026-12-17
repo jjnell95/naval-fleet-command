@@ -29,6 +29,9 @@ signal aircraft_tanking(aircraft: Unit, tanker: Unit)
 signal aircraft_departed(aircraft: Unit)
 
 const CYCLE_DT := 1.0
+## Flight states of an airframe physically aboard its base (besides STOWED, which _run_cycle takes
+## first): it shares the base's fate.
+const ABOARD_STATES := [Unit.FlightState.LAUNCHING, Unit.FlightState.TURNAROUND, Unit.FlightState.RESERVE]
 const RECOVERY_RANGE_NM := 2.5
 const BINGO_FRACTION := 0.28  # minimum fuel threshold; distant bases require an earlier return
 const LANDING_RESERVE_FRACTION := 0.12
@@ -399,10 +402,16 @@ func _run_cycle(dt: float, now: float) -> void:
 		if not sonobuoys[i].alive_at(now):
 			sonobuoys.remove_at(i)
 	for u in unit_manager.units:
-		if not u.is_aircraft() or not u.alive:
+		if not u.alive or not u.is_aircraft():
 			continue
 		# Airframes physically aboard share the fate of their base; those flying can divert.
-		if u.flight_state in [Unit.FlightState.STOWED, Unit.FlightState.LAUNCHING, Unit.FlightState.TURNAROUND, Unit.FlightState.RESERVE] and u.home != null and not u.home.alive:
+		var state := u.flight_state
+		if state == Unit.FlightState.STOWED:
+			# Most of a fleet's airframes, most of the time, with nothing else to step.
+			if u.home != null and not u.home.alive:
+				_lose_aircraft(u, "BASE LOST")
+			continue
+		if state in ABOARD_STATES and u.home != null and not u.home.alive:
 			_lose_aircraft(u, "BASE LOST")
 			continue
 		match u.flight_state:
@@ -858,8 +867,8 @@ func _step_tanking_receiver(a: Unit) -> bool:
 ## home; an aircraft cannot drain the last of someone else's tanks and strand them both.
 func _run_tanking(dt: float) -> void:
 	for a in unit_manager.units:
-		if not a.alive or not a.airborne() or a.tanking_on == null:
-			continue
+		if a.tanking_on == null or not a.alive or not a.airborne():
+			continue  # the cheapest test first: almost nothing is plugged in
 		var t: Unit = a.tanking_on
 		if not t.alive or not t.airborne() or t.returning or not t.is_tanker():
 			request_return(a)

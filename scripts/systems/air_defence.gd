@@ -153,7 +153,7 @@ static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, 
 	var launched := 0
 	var by_faction: Dictionary = {}
 	for u in unit_manager.units:
-		if not u.is_engageable() or (not sides.is_empty() and not sides.has(u.faction)):
+		if (not sides.is_empty() and not sides.has(u.faction)) or not u.is_engageable():
 			continue
 		if u.raid_clearance_until_s >= 0.0 and (now > u.raid_clearance_until_s or u.roe == Unit.Roe.HOLD or u.auto_air_defence):
 			u.raid_clearance_until_s = -1.0
