@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Locate on the radio line, December 2026
+
+- Click **Locate** beside a live radio report to centre the chart on the position sent with that report. Press **[** to return. The ship or group stays selected and the clock keeps its current setting.
+- Messages without a fix, including bearing-only calls, stay plain. Use **COMMS** to locate a report again once it has faded.
+
 ## Harrier deck landings, December 2026
 
 - Launch Harrier 101 or 102 from USS America in Carrier Qualification. Both are optional guests. The exercise still asks for one landing at sea and one ashore.

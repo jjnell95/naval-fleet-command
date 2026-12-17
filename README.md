@@ -110,6 +110,8 @@ The [four-pane command display](docs/command-view.jpg) puts the tactical chart a
 
 At **1×** with **Crew voice** enabled, listen for different replies to course, speed, patrol and launch orders. The pilot reports takeoff separately, then calls the return and landing. A revised tasking waits for the channel to clear. Urgent warnings can break in. With time accelerated, follow routine traffic in **COMMS**.
 
+Click **Locate** beside a live radio message to centre the chart on its reported position. Your group stays selected. Press **[** to go back. Once the message fades, the same fix is available in **COMMS**.
+
 Open **COMMS** to [search radio traffic](docs/2026-11-29-chart-navigation.md#read-the-radio-log). Scroll to hold a page while the watch continues. **Locate** centres the chart on the recorded position and keeps your selection. Click an underlined time to [replay the call](docs/2026-12-17-radio-replay.png) on the chart. **Esc** returns to the same page and clock setting. **Latest** returns to live reports with all filters cleared.
 
 When reports stop, the chart shows the age of the last report. Select a contact to check whether the plot is a last bearing, a last position or an estimate based on its previous movement.

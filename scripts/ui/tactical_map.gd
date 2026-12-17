@@ -692,8 +692,8 @@ func _normalize_interaction_state() -> void:
 ## latest at the bottom. "alert" severity reads red. With a speaker (an own Unit, or a Track as the
 ## plot holds it) the line reads "<callsign>: <text>" and the speaker's symbol is ringed in white
 ## while the line is up.
-func post_message(text: String, severity := "info", speaker = null) -> void:
-	_radio.post(text, severity, speaker, _anim)
+func post_message(text: String, severity := "info", speaker = null, fix := Vector2.INF, stamp := "") -> void:
+	_radio.post(text, severity, speaker, _anim, fix, stamp)
 	queue_redraw()
 
 
@@ -895,6 +895,7 @@ func reset_presentation() -> void:
 	_threat_cache_time = -1.0
 	_threat_cache_revision = -1
 	_radio.clear()
+	_radio_layout.clear()
 	_labels.clear()
 	_label_queue.clear()
 	_trails.clear()
@@ -1208,6 +1209,9 @@ func _get_tooltip(at: Vector2) -> String:
 		return tasking_notice.tooltip(at)
 	if _air_board_at(at):
 		return air_watch.tooltip(at)
+	var report := _radio_at(at)
+	if not report.is_empty():
+		return "Locate the position reported at %s. Keep selection. Press [ to go back." % report.stamp
 	if interaction_mode == InteractionMode.RULER:
 		return ""
 	var handle := station_handle_at(at, _hover_sample())
@@ -1271,6 +1275,14 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 	if _drag_mode == DragMode.NONE and _air_board_at(e.position) and not (e.alt_pressed and e.button_index == MOUSE_BUTTON_LEFT):
 		air_watch.handle(self, e)
 		return
+	# The labelled button owns either click. The rest of the message
+	# leaves the chart available for orders, zooming and drags.
+	if _drag_mode == DragMode.NONE and e.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and not (e.alt_pressed and e.button_index == MOUSE_BUTTON_LEFT):
+		var report := _radio_at(e.position)
+		if not report.is_empty():
+			if e.pressed:
+				center_on(report.fix)
+			return
 	if not e.pressed and _drag_button == e.button_index and e.position.distance_to(_drag_start) > DRAG_THRESHOLD_PX:
 		# The OS can coalesce away the last motion event. Never turn a drag into an order.
 		_drag_moved = true
@@ -1487,7 +1499,7 @@ static func default_contact_verb(t: Track) -> String:
 ## The cursor over the chart says what a right-click would do: a cross over a contact the hooked
 ## platforms would attack, a query over one they would investigate, the arrow otherwise.
 func hover_cursor_shape(screen_pos: Vector2) -> Control.CursorShape:
-	if _tasking_at(screen_pos):
+	if _tasking_at(screen_pos) or not _radio_at(screen_pos).is_empty():
 		return Control.CURSOR_POINTING_HAND
 	if _air_board_at(screen_pos):
 		return Control.CURSOR_POINTING_HAND if air_watch.target_at(screen_pos).has_area() else Control.CURSOR_ARROW
@@ -2207,7 +2219,7 @@ func select_track(t: Track, inspect := true) -> void:
 ## mode, no drag or menu open, and the same nearest symbol as a left click. The data display
 ## reads it when nothing is hooked.
 func hovered_track() -> Track:
-	if not _mouse_inside or _drag_mode != DragMode.NONE or menu_open or interaction_mode != InteractionMode.SELECT or _tasking_at(_mouse) or _air_board_at(_mouse):
+	if not _mouse_inside or _drag_mode != DragMode.NONE or menu_open or interaction_mode != InteractionMode.SELECT or _tasking_at(_mouse) or _air_board_at(_mouse) or not _radio_at(_mouse).is_empty():
 		return null
 	return _symbol_at(_mouse, false, _hover_sample()) as Track
 
@@ -2642,7 +2654,7 @@ func group_course_at_pointer() -> CoursePreview:
 		return null
 	if interaction_mode != InteractionMode.SELECT or _drag_mode != DragMode.NONE or overlay_covered or menu_open:
 		return null
-	if _tasking_at(_mouse) or _air_board_at(_mouse):
+	if _tasking_at(_mouse) or _air_board_at(_mouse) or not _radio_at(_mouse).is_empty():
 		return null
 	var sample := _hover_sample()
 	if _symbol_at(_mouse, true, sample) != null or not _waypoint_at(_mouse, sample).is_empty():
@@ -4273,6 +4285,8 @@ func _depth_readout(w: Vector2) -> String:
 const RADIO_SIDE_CLEAR_PX := 230.0
 ## The plate behind the radio rows: this much margin round the text, a deep sea blue wash.
 const RADIO_PLATE_PAD := Vector2(10.0, 3.0)
+const RADIO_LOCATE_W := 56.0
+const RADIO_LOCATE_H := 20.0
 ## Light enough that a symbol under the band keeps more than half its contrast with the sea, dark
 ## enough that the shadowed rows still read over a busy plot.
 const COL_RADIO_PLATE := Color(0.02, 0.05, 0.12, 0.45)
@@ -4303,6 +4317,15 @@ func radio_layout() -> Dictionary:
 	if lines.is_empty():
 		return {}
 	var font := _readout_font()
+	var column := 0.0
+	if interaction_mode == InteractionMode.SELECT:
+		for line: Dictionary in lines:
+			if line.fix.is_finite():
+				column = RADIO_LOCATE_W
+				break
+	var usable := maxf(240.0, size.x - 2.0 * RADIO_SIDE_CLEAR_PX) - column
+	var step := RADIO_LOCATE_H if column > 0.0 else READOUT_LINE_H
+	var reports: Array[Dictionary] = []
 	var baseline := size.y - RADIO_BOTTOM_PX - 3.0
 	var bottom := baseline + font.get_descent(READOUT_FONT_SIZE)
 	var widest := 0.0
@@ -4315,15 +4338,37 @@ func radio_layout() -> Dictionary:
 		var col := COL_RADIO_ALERT if e["severity"] == "alert" else (COL_RADIO_ADVICE if e["severity"] == RadioNet.ADVICE else COL_READOUT)
 		# A long signal wraps inside the middle of the chart: it used to run off both edges and
 		# over the position and scale readout in the corner.
-		var rows := wrap_radio_text(font, e["text"], READOUT_FONT_SIZE, maxf(size.x - 2.0 * RADIO_SIDE_CLEAR_PX, 240.0))
+		var rows := wrap_radio_text(font, e["text"], READOUT_FONT_SIZE, usable)
+		if column > 0.0 and e.fix.is_finite() and not rows.is_empty():
+			# All wrapped rows belong to one report. Buttons share a
+			# left edge, so a short call has the same target as a long one.
+			var h := step * rows.size()
+			var top_y := baseline + 5.0 - h
+			reports.append({"box": Rect2(0.0, top_y, column, h), "fix": e.fix, "t0": e.t0, "stamp": e.stamp})
 		for r in range(rows.size() - 1, -1, -1):
 			widest = maxf(widest, _text_width(rows[r], READOUT_FONT_SIZE))
 			out.append({"text": rows[r], "baseline": baseline, "color": Color(col, alpha * col.a), "tone": col, "t0": float(e["t0"])})
-			baseline -= READOUT_LINE_H
-	var top := baseline + READOUT_LINE_H - font.get_ascent(READOUT_FONT_SIZE)
+			baseline -= step
+	var top := baseline + step - font.get_ascent(READOUT_FONT_SIZE)
+	widest += column
 	var plate := Rect2(roundf((size.x - widest) * 0.5 - RADIO_PLATE_PAD.x), roundf(top - RADIO_PLATE_PAD.y), roundf(widest + 2.0 * RADIO_PLATE_PAD.x), 0.0)
 	plate.end.y = roundf(bottom + RADIO_PLATE_PAD.y)
-	return {"rows": out, "plate": plate, "alpha": strongest}
+	for report: Dictionary in reports:
+		report.box.position.x = plate.position.x + 3.0
+	return {"rows": out, "plate": plate, "alpha": strongest, "reports": reports, "column": column}
+
+
+## Hit the last drawn report. Never let a new arrival change the click
+## target before it is painted, or let a fully faded line keep the hit.
+func _radio_at(at: Vector2) -> Dictionary:
+	if overlay_covered or menu_open or interaction_mode != InteractionMode.SELECT or _radio_layout.is_empty():
+		return {}
+	if not _radio_layout.plate.has_point(at):
+		return {}
+	for report: Dictionary in _radio_layout.reports:
+		if report.box.has_point(at) and RadioLine.alpha_at(_anim - report.t0) > 0.0:
+			return report
+	return {}
 
 
 ## Laid out with the plot (the band it keeps clear), drawn with the marks: a line fades by the
@@ -4342,8 +4387,22 @@ func _draw_radio_line(ci: CanvasItem) -> void:
 		return
 	ci.draw_rect(_radio_layout["plate"], Color(COL_RADIO_PLATE, COL_RADIO_PLATE.a * strongest))
 	var rows: Array = _radio_layout["rows"]
+	# When there are buttons, keep even the shortest reply beside
+	# its button. Centre plain traffic across the chart as usual.
+	var linked: bool = _radio_layout.column > 0.0
+	var align := HORIZONTAL_ALIGNMENT_LEFT if linked else HORIZONTAL_ALIGNMENT_CENTER
+	var x: float = _radio_layout.plate.position.x + RADIO_PLATE_PAD.x + RADIO_LOCATE_W if linked else 0.0
 	for i in rows.size():
-		_shadow_text(Vector2(0.0, rows[i]["baseline"]), rows[i]["text"], READOUT_FONT_SIZE, colours[i], HORIZONTAL_ALIGNMENT_CENTER, size.x, ci)
+		_shadow_text(Vector2(x, rows[i]["baseline"]), rows[i]["text"], READOUT_FONT_SIZE, colours[i], align, size.x - x, ci)
+	for report: Dictionary in _radio_layout.reports:
+		var alpha := RadioLine.alpha_at(_anim - report.t0)
+		if alpha <= 0.0:
+			continue
+		var box: Rect2 = report.box
+		var tab := box.grow(-1.0)
+		ci.draw_rect(tab, Color(0.01, 0.12, 0.20, 0.90 * alpha))
+		ci.draw_rect(tab, Color(COL_FRIENDLY, 0.54 * alpha), false)
+		_shadow_text(Vector2(box.position.x, box.get_center().y + 4.0), "LOCATE", 11, Color(COL_FRIENDLY, alpha), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, ci)
 
 
 ## A white circle round each platform whose message is on the radio line: it is transmitting.
@@ -4453,6 +4512,10 @@ func _draw_hover_card() -> void:
 		return
 	if _air_board_at(_mouse):
 		_cursor.draw_rect(air_watch.target_at(_mouse), Color(COL_FRIENDLY, 0.15))
+		return
+	var report := _radio_at(_mouse)
+	if not report.is_empty():
+		_cursor.draw_rect(report.box, Color(COL_FRIENDLY, 0.18))
 		return
 	var sample := _hover_sample()
 	var group := _group_at(_mouse, sample)

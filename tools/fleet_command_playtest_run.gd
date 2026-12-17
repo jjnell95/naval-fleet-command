@@ -685,6 +685,20 @@ func _comms_location() -> void:
 	main.map.center_on(reported + Vector2(18, -11))
 	main.map.zoom_at_center(1.5)
 	var saved_view := main.map.chart_view()
+	# The live radio shortcut and the later COMMS row must agree
+	# even if the speaker has sailed on before we use either one.
+	await _frames()
+	var reports: Array = main.map._radio_layout.get("reports", [])
+	checks["Latest fix has a live LOCATE tab"] = not reports.is_empty() and reports[0].fix == reported
+	if checks["Latest fix has a live LOCATE tab"]:
+		var tab: Rect2 = reports[0].box
+		var given := main.simulation.mission_manager.orders_given
+		await _shot("live-report")
+		await _click(main.map.get_global_transform_with_canvas() * tab.get_center(), MOUSE_BUTTON_RIGHT)
+		checks["Live Locate centres the recorded position with the frigate still selected"] = main.map.world_to_screen(reported).distance_to(main.map.unobstructed_chart_rect().get_center()) < 1.0 and main.map.selected == [frigate]
+		checks["Live Locate sends no order and keeps scale and pause"] = main.simulation.mission_manager.orders_given == given and main.map.ppn == saved_view.ppn and SimClock.paused
+		await _key_in(main.get_viewport(), KEY_BRACKETLEFT)
+		checks["Previous view undoes the radio jump"] = main.map.chart_view() == saved_view
 	var previous_root := SaveGame.root_override
 	SaveGame.root_override = output_dir.path_join("engagements")
 	var path := SaveGame.slot_path("comms-location")
