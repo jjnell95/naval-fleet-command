@@ -880,3 +880,45 @@ func test_a_question_left_on_a_screen_that_closes_goes_with_it_and_keeps_the_wor
 	assert_true(ConfirmDiscard.asking(host) == null, "and it does not come back by itself")
 	assert_true(not thrown[0], "nothing was thrown away")
 	host.free()
+
+
+func test_delete_applies_only_to_the_save_named_in_the_question() -> void:
+	var main := _open_main()
+	var slot := SaveGame.slot_path("save-1")
+	var header := {"serial": 1, "kind": "manual", "label": "Before the raid"}
+	assert_eq(SaveGame.write(slot, header, {"simulation": {"time": 1}}), "")
+	main._toggle_saved_engagements()
+	main._saves._delete.pressed.emit()
+	assert_true(ConfirmDiscard.asking(main._saves) != null)
+	# A second session replaces the file while the question is open.
+	# Even the name and timestamp can agree with the displayed entry.
+	var replacement := {"simulation": {"time": 2}}
+	assert_eq(SaveGame.write(slot, header, replacement), "")
+	_answer(main._saves, true)
+	assert_eq(SaveGame.read(slot).get("payload"), replacement, "the newer file must survive the old question")
+	assert_true(main._saves._detail.text.contains("changed"), "explain why deletion was cancelled")
+	assert_true(not main._saves._delete.disabled, "the refreshed list can show the replacement")
+	if FileAccess.file_exists(slot):
+		main._saves._delete.pressed.emit()
+		_answer(main._saves, true)
+		assert_true(not FileAccess.file_exists(slot), "the new question can delete that version")
+	_close_main(main)
+
+
+func test_a_disappearing_save_does_not_delete_a_different_row() -> void:
+	var main := _open_main()
+	assert_eq(main.save_engagement("save-1", "manual", "Keep"), "")
+	assert_eq(main.save_engagement("save-2", "manual", "Missing"), "")
+	var path := SaveGame.slot_path("save-2")
+	main._toggle_saved_engagements()
+	for step in 8:
+		if not main._saves.is_processing():
+			break
+		main._saves._process(0.0)
+	assert_true(not main._saves.is_processing())
+	main._saves._delete.pressed.emit()
+	assert_eq(DirAccess.remove_absolute(path), OK)
+	_answer(main._saves, true)
+	assert_true(main._saves._detail.text.contains("no longer"), "tell the player the file went away")
+	assert_true(FileAccess.file_exists(SaveGame.slot_path("save-1")))
+	_close_main(main)

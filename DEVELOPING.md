@@ -2,6 +2,8 @@
 
 How the code is laid out, how to run and test it, and what to check before calling a change done. What the game is and how to play it is in [README.md](README.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
 
+The [December engineering review](plans/2026-12-17-engineering-review.md) records the save and replay findings, timings for large fleets and a release checklist.
+
 ## The one rule
 
 Simulation and presentation are separate, and the separation is load-bearing.
@@ -132,6 +134,8 @@ python3 tools/test_runner_self_check.py "$(command -v godot)"                   
 
 Each run creates a private library under `user://test-run-…` and redirects the default log, saves and settings with it. Tests with their own overrides should restore the previous values when done. The runner discovers every `tests/test_*.gd` file in name order, so a new test file needs no registration. Each file extends `TestCase` (`tests/test_case.gd`) and each `test_*` method is a test. The runner resets the static world state (terrain, sea floor, weather, light, jammers) before each file, so a file starts from open ocean in daylight; within a file, a test that loads a coast or sets the environment should clear it again. An engine error during a test fails it. The full suite takes several minutes. It ends with `N tests, 0 failed`.
 
+The two replay drivers call `tools/replay_run.py` to give each engine process its own output path. A missing or empty result, a script or engine error in the log or a nonzero exit fails that step. An older file in the output directory cannot satisfy it. Northern Passage also checks each requested policy, seed and verdict, including under optimized Python. The runner self-check includes these cases. Run `python3 -O tools/test_replay_verifiers.py` to check the drivers alone without starting the engine.
+
 ## Interface suites
 
 For a targeted run, `--only` takes comma-separated filenames from `tests/`. Repeating the flag combines the selections. Files run once each, in discovery order. A missing suite or empty selection stops the run before the first test and exits with code 2.
@@ -185,6 +189,10 @@ godot --path . --resolution 1600x900 -- --weapon-control-smoke --scenario-storag
 
 `--scenario-storage=res://work/<name>` gives a run its own custom-mission library, so it neither reads nor writes yours. Screenshots and results go under `work/`, which is not committed.
 
+The scenario sweep reads one machine-readable result from the game's `--dump` log. It checks the scenario ID, seed, AI control, landmass count, final grounding count and exact quarter-second time. A sample runs to 6,000 seconds even when a mission ends earlier. A campaign run needs a victory or defeat within 12 simulated hours. The report checks positions at the finish. Engine errors, missing or duplicate reports and timeouts fail the run. The current log stays in the results directory on timeout.
+
+Run `python3 -O tools/test_smoke_scenarios.py` for the controlled failure cases. The runner self-check includes them.
+
 Slower checks that CI does not run:
 
 ```sh
@@ -192,6 +200,7 @@ python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all s
 python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # twelve operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
+godot --headless --path . --script tools/measure_save_history.gd  # opening, checking and rotating 70 private saves
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
@@ -261,6 +270,16 @@ The observer keeps its process callback active. `world_pause.gd` can stop the 3D
 A base with a loaded transport can be given `"airlift_to": "East Field"` to let the computer commander dispatch to a friendly host by callsign. A human commander uses the Airlift tab in F3. The named destination is preselected. The order reserves space using the existing recovery queue. Dispatch is a one-way transfer and cargo is issued only when an aircraft enters the scenario.
 
 The editor's **Deliver supplies by air** task writes `supplies_delivered`. Set a positive whole `count` of crates and either a `faction` or the receiving hosts in `callsigns`. A task with `after` counts deliveries from unlock. The task uses the cumulative `cargo_received` at each base independently of the remaining `service_crates`. Both counters, the remaining cargo and the original destination ID survive a save.
+
+## Save history
+
+A load first checks the file, then validates the command screen in `scripts/ui/saved_presentation.gd` and the model in `SimSnapshot.Checked`. A malformed group, track number, clock or log fails before the current engagement changes or any recovery slot rotates. Missing presentation fields still use their legacy defaults. Optional overlays such as chart aids keep the entries they can draw and ignore unusable ones.
+
+Use `SaveGame.next_autosave_slot()` for automatic writes. It returns the next number after all existing numbered slots, including files that cannot be read. Pruning checks the header and checksum before counting a file against the history. Non-canonical numbers and headers tagged as manual or quick are excluded. Older automatic files can lack a kind. Manual saves start with the current millisecond and skip occupied slots, including interrupted writes. File listing and rotation both accept an interrupted replacement with only a `.previous` file.
+
+The file format lives in `scripts/core/engagement_file.gd`. Both loading and listing verify the checksum before decoding any Variant. `SaveGame.Listing` reads compressed data in 128 KiB blocks. The dialog checks one block when opening and aims for 4 ms per subsequent frame. A single block or OS delay can take longer. Closing the dialog releases the reader. Loading reopens and checks the selected file.
+
+The headless history benchmark creates 65 manual saves and five automatic saves in a private directory. Each includes a reproducible 512 KiB byte array. It reports nine runs after two warmups. The timer measures time spent inside the listed calls. Total time to display every row also depends on the frame rate. Compare runs on the same machine under similar load.
 
 ## Preferences
 
