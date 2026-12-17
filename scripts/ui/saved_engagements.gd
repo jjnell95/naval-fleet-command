@@ -6,7 +6,7 @@ extends PanelContainer
 
 signal load_requested(path: String)
 signal save_requested
-signal delete_requested(path: String)
+signal delete_requested(path: String, generation: PackedByteArray)
 signal closed
 
 const CHECK_BUDGET_US := 4000
@@ -87,8 +87,9 @@ func _ask_delete() -> void:
 	if h.is_empty():
 		return
 	var path := str(h["path"])
+	var generation: PackedByteArray = h["generation"]
 	var name := "%s, %s at %s" % [str(h.get("label", h.get("slot", "this save"))), str(h.get("scenario_name", "")), str(h.get("clock_text", ""))]
-	ConfirmDiscard.ask(self, "Delete saved engagement", "Delete %s? It cannot be brought back." % name, "Delete", func() -> void: delete_requested.emit(path), "Keep it")
+	ConfirmDiscard.ask(self, "Delete saved engagement", "Delete %s? It cannot be brought back." % name, "Delete", func() -> void: delete_requested.emit(path, generation), "Keep it")
 
 
 func _button(text: String, action: Callable) -> Button:

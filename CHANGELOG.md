@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Delete only the saved engagement you confirmed, December 2026
+
+- Check that the selected slot still contains the version shown when you pressed Delete. If another session replaced it, refresh the list and leave the newer file alone.
+- Explain a missing file or a failed deletion. When an older backup cannot be removed, keep the current version in place.
+
 ## Keep the contact plot responsive with a large fleet, December 2026
 
 - Use the ships and aircraft with local reports to assemble the commander's picture. Preserve fleet order when two reports describe the same contact. Recheck the link and voice communications each time.

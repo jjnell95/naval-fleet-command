@@ -1416,9 +1416,11 @@ func _build_screens() -> void:
 		var why := save_engagement(SaveGame.next_manual_slot(), "manual", "Saved %s" % SimClock.datetime_string())
 		_saves.refresh()
 		_saves.show_message("Saved." if why == "" else "Cannot save: " + why, why == ""))
-	_saves.delete_requested.connect(func(path: String) -> void:
-		SaveGame.remove(path)
-		_saves.refresh())
+	_saves.delete_requested.connect(func(path: String, generation: PackedByteArray) -> void:
+		var why := SaveGame.remove(path, generation)
+		_saves.refresh()
+		if why != "":
+			_saves.show_message("Cannot delete: " + why, false))
 	_saves.load_requested.connect(_request_load)
 	add_child(_saves)
 	_saves.hide()

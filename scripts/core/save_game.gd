@@ -199,12 +199,20 @@ static func read(path: String) -> Dictionary:
 
 
 ## Remove both generations so an interrupted replacement cannot resurrect a deleted slot.
-static func remove(path: String) -> void:
+static func remove(path: String, confirmed := PackedByteArray()) -> String:
 	path = path.trim_suffix(PREVIOUS)
-	if FileAccess.file_exists(path + PREVIOUS):
-		DirAccess.remove_absolute(path + PREVIOUS)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
+	if not FileAccess.file_exists(path) and not FileAccess.file_exists(path + PREVIOUS):
+		return "That save is no longer available."
+	if not confirmed.is_empty() and EngagementFile.new(path).generation() != confirmed:
+		return "That save changed. Check the refreshed list."
+	# If a backup is locked, leave the current file in place. Removing
+	# just the current file would bring the older generation back.
+	for version: String in [path + PREVIOUS, path]:
+		if FileAccess.file_exists(version):
+			var err := DirAccess.remove_absolute(version)
+			if err != OK:
+				return "Check write access to the save folder (%s)." % error_string(err)
+	return ""
 
 
 ## Return each slot once, including one whose last replacement was
@@ -251,6 +259,7 @@ class Listing:
 				if not header.is_empty():
 					header["path"] = path
 					header["slot"] = slot
+					header["generation"] = _reader.generation()
 					headers.append(header)
 				_reader = null
 				checked += 1
