@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep the contact plot responsive with a large fleet, December 2026
+
+- Use the ships and aircraft with local reports to assemble the commander's picture. Preserve fleet order when two reports describe the same contact. Recheck the link and voice communications each time.
+- Look up a shared contact once and skip searching the whole plot for missing contacts when the index covers it.
+
 ## Browse long save histories without waiting on every file, December 2026
 
 - Open Saved Engagements immediately. Show progress while checking the files, keep the dialog dismissible and enable Load and Delete when the complete list is ready.
