@@ -3,6 +3,8 @@ extends Node
 ## Owns all ground-truth Units and advances them on simulation ticks.
 
 signal unit_added(unit: Unit)
+## The commander's submarine reporting rules have taken effect, even while paused.
+signal submarine_comms_configured
 signal order_issued(unit: Unit, order: Order)
 signal investigation_ended(unit: Unit, track: Track, reason: String)
 ## An attack task finished on its own: "Target destroyed", "Contact lost", "Magazines empty",
@@ -215,6 +217,7 @@ func configure_submarine_comms(faction: String, enabled: bool) -> void:
 	for u in units:
 		if u.faction == faction and u.is_submarine():
 			_deliver_submarine_orders(u, SubmarineComms.configure(u, enabled, now_s))
+	submarine_comms_configured.emit()
 
 
 func _deliver_submarine_orders(u: Unit, orders: Array[Order]) -> void:

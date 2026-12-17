@@ -106,6 +106,11 @@ func get_tracks(faction: String) -> Array:
 	return _tracks.get(faction, [])
 
 
+## If no local observations have been filed, the networked plot is complete.
+func has_local_pictures() -> bool:
+	return not _local_keys.is_empty()
+
+
 ## Whether a unit keeps a picture of its own beside the shared plot: one that can be off the link
 ## while it is in the fight (a boat that dives, a ship or aircraft fitted with no datalink) needs
 ## what its own sensors hold when it gets there. Any other unit is on the link whenever it can

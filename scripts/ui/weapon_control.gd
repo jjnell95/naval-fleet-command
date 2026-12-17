@@ -241,7 +241,7 @@ func refresh() -> void:
 				state = "READY" if delay <= 0.0 else "QUEUE +%ds" % int(ceil(delay))
 			item.set_text(7, state)
 			item.set_tooltip_text(7, state + "\n" + WeaponPresentation.track_quality(target, SimClock.sim_time, spec, u, _commander_tracks(u)))
-			item.set_custom_color(7, Color("245a36") if check.ok else Color("8e3434"))
+			UITheme.status_ink(item, 7, Color("245a36") if check.ok else Color("8e3434"))
 			item.set_cell_mode(8, TreeItem.CELL_MODE_RANGE)
 			item.set_range_config(8, 0, 0 if disconnected else u.magazine_count(spec.id), 1)
 			item.set_editable(8, check.ok)

@@ -24,6 +24,7 @@ func _ready() -> void:
 	offset_top = -38.0
 	offset_bottom = -8.0
 	add_theme_constant_override("separation", 3)
+	_key("observer_controls", "Hide", 50, "Hide controls [Shift+H]. Press Esc or move to the top edge to show them.")
 	_key("previous_platform", "‹ Prev", 65, "Previous friendly platform [,]")
 	_key("next_platform", "Next ›", 65)
 	_key("find_friendly", "Find", 54, "Find a friendly platform [Shift+F]")

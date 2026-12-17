@@ -10,7 +10,7 @@ var weapon_manager: WeaponManager
 ## Fire and flooding aboard a ship: `fire`, `fire_out`, `flooding_controlled`, `lost`.
 signal casualty_event(unit: Unit, event: String)
 ## An operation event's message for the player's side (OperationDirector).
-signal operation_message(message: String)
+signal operation_message(message: String, reported_position: Vector2)
 ## The scenario's events: reinforcements, contact reports, tasking changes, enemy decisions.
 var director: OperationDirector
 ## Event id -> sim time it fired. The director's record, under the name the tests and tools use.
