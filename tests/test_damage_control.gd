@@ -249,3 +249,47 @@ func test_a_decoyed_missile_with_nothing_ahead_is_spent() -> void:
 		assert_eq(w.dead_reason, "DECOYED")
 	wm.free()
 	um.free()
+
+
+func test_nearby_help_matches_the_full_roster_at_cell_edges_and_the_range_limit() -> void:
+	var origin := _ship("BLUE", Vector2(-2.0, 4.0))
+	var west := _ship("BLUE", origin.position + Vector2.LEFT * Damage.ASSIST_RANGE_NM)
+	var north := _ship("BLUE", origin.position + Vector2.UP * Damage.ASSIST_RANGE_NM)
+	var extra := _ship("BLUE", origin.position + Vector2(.05, .1))
+	var aircraft := _ship("BLUE", origin.position)
+	aircraft.spec.domain = "air"
+	var units := [origin, aircraft, _ship("RED", origin.position), _ship("BLUE", origin.position + Vector2(1.0001, 0))]
+	for i in 96:
+		units.append(_ship("BLUE", Vector2(25 + i % 19, -10 + i / 9.0)))
+	var alone := Damage.damage_control(origin)
+	for count in 4:
+		if count > 0:
+			units.append([west, north, extra][count - 1])
+		var cells := Damage._group_helpers(units)
+		for ship: Unit in units:
+			var local := Damage._nearby(cells, ship.position)
+			assert_eq(Damage.damage_control(ship, local), Damage.damage_control(ship, units))
+		assert_near(Damage.damage_control(origin, units), alone + Damage.ASSIST_BONUS * mini(count, 2), .000001)
+
+
+func test_a_consort_lost_earlier_this_tick_cannot_help_the_next_casualty() -> void:
+	var units := []
+	for i in 100:
+		var distant := _ship("BLUE", Vector2(50 + 5 * i, 12))
+		if i < 3:
+			distant.flooding = .2
+		units.append(distant)
+	var lost := _ship("BLUE", Vector2(-2.1, -.1))
+	lost.flooding = .8
+	lost.health = .000001
+	var near := _ship("BLUE", Vector2(-1.9, .1))
+	near.flooding = .25
+	var alone := _ship("BLUE", near.position)
+	alone.flooding = near.flooding
+	units.append_array([lost, near])
+	Damage.tick([alone], SimClock.TICK_DT)
+	var events := Damage.tick(units, SimClock.TICK_DT)
+	assert_eq(_kinds(events), ["lost"])
+	assert_true(not lost.alive)
+	assert_eq(near.flooding, alone.flooding)
+	assert_eq(near.health, alone.health)
