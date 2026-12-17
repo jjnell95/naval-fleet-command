@@ -132,6 +132,8 @@ python3 tools/test_runner_self_check.py "$(command -v godot)"                   
 
 Each run creates a private library under `user://test-run-…` and redirects the default log, saves and settings with it. Tests with their own overrides should restore the previous values when done. The runner discovers every `tests/test_*.gd` file in name order, so a new test file needs no registration. Each file extends `TestCase` (`tests/test_case.gd`) and each `test_*` method is a test. The runner resets the static world state (terrain, sea floor, weather, light, jammers) before each file, so a file starts from open ocean in daylight; within a file, a test that loads a coast or sets the environment should clear it again. An engine error during a test fails it. The full suite takes several minutes. It ends with `N tests, 0 failed`.
 
+The replay drivers give each engine process its own output path. A missing or empty result, a script or engine error in the log or a nonzero exit fails that step. An older file in the output directory cannot satisfy it. Northern Passage also checks each requested policy, seed and verdict, including under optimized Python. The runner self-check includes these cases. Run `python3 -O tools/test_replay_verifiers.py` to check the drivers alone without starting the engine.
+
 ## Interface suites
 
 For a targeted run, `--only` takes comma-separated filenames from `tests/`. Repeating the flag combines the selections. Files run once each, in discovery order. A missing suite or empty selection stops the run before the first test and exits with code 2.
