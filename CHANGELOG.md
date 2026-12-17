@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Measuring a path on the chart, December 2026
+
+- Press **Shift+B**, drag or click twice, then **Shift-click** to measure around a headland or along a proposed route. The chart shows the last leg's length and true bearing alongside the total distance.
+- **Backspace** takes out the last point. **Esc** or right-click clears the ruler. Measuring never sends the selected ship an order.
+
 ## Unobstructed view, December 2026
 
 - In full-screen 3D, **Hide** or **Shift+H** clears the controls while you follow the action. Camera movement and pause still work.

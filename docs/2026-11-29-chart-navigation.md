@@ -22,13 +22,17 @@ Frame the area you want and press **Shift+Z** or choose **Chart → Saved views 
 
 ![Preview of the Convoy view in gold inside the current violet frame](2026-12-17-chart-views.png)
 
-## Measure between two points
+## Measure a path
 
 Choose **Chart → Measure distance and bearing** or press **Shift+B** on either keyboard layout. Drag from the first point to the second, or click once at each end. The arrow points toward the second mark. The gold label shows nautical miles and bearing clockwise from true north. Long ticks match the scale bar.
 
 Zoom with the wheel and pan with the middle button or **Alt-drag**. The points stay on the chart and the reading stays on the command strip. Start a fresh measurement by clicking again. **Esc** or **right-click** clears the temporary ruler without changing the selection or giving an order.
 
-![A two-point measurement on the North Cape chart](2026-12-14-chart-ruler.png)
+To measure around an island, set two points and then **Shift-click** at each turn. The gold label shows the distance and true bearing of the last leg and the total length of the path. It adds the lengths before rounding. The points stay where you put them, even if a ship moves away.
+
+Press **Backspace** to take out the last point. During a drag, the first **Backspace** cancels the unfinished leg. The ruler measures straight lines between your points. It does not check water depth or look for a navigable course.
+
+![Three measured legs on the North Cape chart with a total distance of 70.5 nautical miles](2026-12-17-ruler-legs.png)
 
 ## Work with a large fleet
 

@@ -594,6 +594,18 @@ func set_move_mode(enabled: bool) -> void:
 	interaction_mode_changed.emit(interaction_mode == InteractionMode.MOVE)
 
 
+## Consume Backspace during a drag without also undoing a fixed point.
+func undo_ruler_point() -> void:
+	if interaction_mode != InteractionMode.RULER:
+		return
+	if drag_pending():
+		cancel_drag()
+	else:
+		ruler.undo()
+		tool_step_changed.emit()
+	queue_redraw()
+
+
 func toggle_ruler() -> void:
 	var enable := interaction_mode != InteractionMode.RULER
 	set_move_mode(false)
@@ -1276,7 +1288,7 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 					ruler.press_nm = screen_to_world(e.position)
 				elif _drag_mode == DragMode.RULER:
 					if _chart_accepts_point(e.position):
-						ruler.place(screen_to_world(e.position), _drag_moved)
+						ruler.place(screen_to_world(e.position), _drag_moved, _shift_at_press or e.shift_pressed)
 						tool_step_changed.emit()
 					_end_drag()
 				return

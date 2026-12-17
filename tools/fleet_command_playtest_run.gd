@@ -66,6 +66,10 @@ func run(scene_tree: SceneTree) -> void:
 		await _shortcut_board()
 		_finish()
 		return
+	if OS.get_cmdline_user_args().has("--ruler-only"):
+		await _measure_chart()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--timer-only"):
 		await _pause_timer_trial(true)
 		_finish()
@@ -909,6 +913,20 @@ func _measure_chart() -> void:
 	var font := bar._hint.get_theme_font("font")
 	var width := font.get_string_size(bar._hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, bar._hint.get_theme_font_size("font_size")).x
 	checks["ruler reading and Escape fit together"] = width + well <= bar._hint.size.x and bar._hint.text.ends_with("[Esc]")
+	var bend := chart.screen_to_world(chart.size * Vector2(0.76, 0.60))
+	var last := chart.screen_to_world(chart.size * Vector2(0.49, 0.81))
+	await _chart_click(bend, MOUSE_BUTTON_LEFT, true)
+	await _chart_click(last, MOUSE_BUTTON_LEFT, true)
+	var distance := start.distance_to(end) + end.distance_to(bend) + bend.distance_to(last)
+	checks["three ruler legs retain the hook and report the unrounded sum"] = chart.ruler.leg_count() == 3 and is_equal_approx(chart.ruler.total_nm(), distance) and chart.selected == group
+	checks["the ruler strip names the last leg and the total"] = bar._hint.tooltip_text.contains(ChartRuler.reading(bend, last)) and bar._hint.text.contains("Total")
+	width = font.get_string_size(bar._hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, bar._hint.get_theme_font_size("font_size")).x
+	checks["the total fits at the selected scale"] = width + well <= bar._hint.size.x and bar._hint.text.ends_with("[Esc]")
+	await _shot("ruler-legs")
+	await _key_in(main.get_viewport(), KEY_BACKSPACE)
+	checks["remove just the last ruler leg"] = chart.ruler.leg_count() == 2 and chart.ruler.end_nm.is_equal_approx(bend)
+	await _key_in(main.get_viewport(), KEY_BACKSPACE)
+	checks["return to the original reading"] = chart.ruler.leg_count() == 1 and bar._hint.text.contains(ChartRuler.reading(start, end))
 	await _chart_click(end, MOUSE_BUTTON_RIGHT)
 	checks["put away the ruler without changing course or selection"] = chart.interaction_mode == TacticalMap.InteractionMode.SELECT and group == chart.selected and SimClock.paused
 	await _key_in(main.get_viewport(), KEY_B, false, true)

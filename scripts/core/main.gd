@@ -1924,7 +1924,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "deploy_radar_decoys", "label": "Deploy chaff / radar countermeasures", "description": "Use one RF pack on each capable selected platform. Timing, stores and seeker type matter.", "shortcut": "D", "enabled": controllable},
 		{"id": "evade", "label": "Evade detected inbound weapons", "description": "Temporary emergency maneuver, then resume the route or formation station.", "shortcut": "V", "enabled": movable},
 		{"id": "resume_plan", "label": "Resume route / station", "description": "End the emergency maneuver without erasing the standing plan.", "shortcut": "", "enabled": movable},
-		{"id": "chart_ruler", "label": "Chart ruler", "description": "Measure distance and bearing between two chart points. Drag or click twice. Esc exits.", "shortcut": "Shift+B", "enabled": true, "state": "on" if map.interaction_mode == TacticalMap.InteractionMode.RULER else "off"},
+		{"id": "chart_ruler", "label": "Chart ruler", "description": "Drag or click twice to measure. Shift-click adds a leg. Backspace removes the last point. Esc exits.", "shortcut": "Shift+B", "enabled": true, "state": "on" if map.interaction_mode == TacticalMap.InteractionMode.RULER else "off"},
 		{"id": "chart_mark", "label": "Place or edit chart mark", "description": "Click the chart to label a location, or click an existing flag to edit it.", "shortcut": "Insert", "enabled": true},
 		{"id": "swap_views", "label": "Swap chart and 3D view", "description": "Put the 3D view in the top area and the chart in the bottom-centre pane, or back.", "shortcut": "G", "enabled": true, "state": "3D on top" if _views_swapped else "chart on top"},
 		{"id": "chart_full", "label": "Expand chart or restore panes", "description": "Give the chart the whole desk with the command keys below. Press again to return to the previous split.", "shortcut": "Shift+G", "enabled": true, "state": "on" if _chart_full and not _world_full else "off"},
@@ -2566,6 +2566,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			_open_reference()
 		KEY_SPACE:
 			_toggle_pause()
+		KEY_BACKSPACE:
+			if not map.is_visible_in_tree() or map.interaction_mode != TacticalMap.InteractionMode.RULER or status_boards.visible:
+				return
+			map.undo_ruler_point()
 		KEY_ESCAPE:
 			if status_boards.visible:
 				status_boards.close_boards()

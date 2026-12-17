@@ -398,7 +398,7 @@ func _append_controls(out: PackedStringArray) -> void:
 		out.append("[b]Ctrl-click[/b] zooms in and [b]Ctrl-right-click[/b] zooms out. [b]Tab[/b] selects the next friendly platform.\n")
 	else:
 		out.append("[b]Ctrl-click[/b] lists nearby symbols. [b]Tab[/b] switches between NTDS and graphic symbols. [b]B[/b] draws a range circle.\n")
-	out.append("[b]Ctrl-drag[/b] frames a rectangle. [b]Shift+B[/b] measures distance and bearing. Drag or click two points. [b]Esc[/b] clears the ruler. [b]Shift+G[/b] expands the chart or restores the panes.")
+	out.append("[b]Ctrl-drag[/b] frames a rectangle. [b]Shift+B[/b] measures distance and bearing. Drag or click two points. [b]Shift-click[/b] adds a leg. [b]Backspace[/b] removes a point. [b]Esc[/b] clears the ruler. [b]Shift+G[/b] expands the chart or restores the panes.")
 	out.append("[b]Wheel / pinch[/b] zooms. Right-drag, middle-drag or the arrow keys pan. The regional map at the bottom left pans and zooms the chart too.\n[b]Home[/b] fits the force. [b]F[/b] follows the hooked platform or contact. [b]C[/b] centres the shooter-target problem.\n[b]N / Shift-N[/b] cycles priority contacts; [b].[/b] hooks the next own platform. [b]Shift-V / K / I[/b] velocity leaders, track numbers, tags.\n")
 	out.append(_section("3D VIEW"))
 	if not classic:

@@ -8,7 +8,7 @@ It is in the tradition of the late-1990s fleet-command games. The art and code a
 
 The main chart is north-up. The longer ticks along its edges are one scale bar apart, with five equal subdivisions. The upper-left compass shows the theatre and the sea state, wind and visibility supplied by the mission. **Ctrl+S** hides these instruments and the scale bar. The compact chart keeps just the bar and position readout. On charts with depth data, thin contours trace the seabed. The data panel shows a side view of a single selected friendly unit whenever it fits beside the text.
 
-Hover over a regional dot to see its chart number. Click it to center the report. Drag the violet frame to pan, press **Esc** to cancel or use **[** to return to the previous view. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Use **Shift+B** to measure a distance and true bearing without moving the selected ship. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
+Hover over a regional dot to see its chart number. Click it to center the report. Drag the violet frame to pan, press **Esc** to cancel or use **[** to return to the previous view. Press **Insert** or choose **Chart → Place or edit chart mark** to label a location. Use **Shift+B** to measure a distance and true bearing without moving the selected ship. **Shift-click** to add legs and read the total, or **Backspace** to undo a point. Chart framing, labels and the inspected contact are saved with the engagement. [Chart controls and verification](docs/2026-11-29-chart-navigation.md)
 
 **Shift+Z** saves a named view. Keep up to four per engagement. Hover over a letter on the regional map to preview the area, click it to return there or press **Z** to cycle through your [saved views](docs/2026-12-17-chart-views.png). Your ships stay selected. Right-click a letter to rename or remove it.
 
@@ -128,7 +128,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Alt-click | Choose one symbol or one ship in a group. Hold Shift to change an existing selection |
 | Ctrl-click | List nearby symbols in Normal, zoom in at the pointer in Classic |
 | Ctrl-drag | Zoom into a rectangle on either keyboard layout |
-| Shift+B | Measure between points. Drag or click twice. Esc or right-click puts the ruler away |
+| Shift+B | Drag or click twice to measure. Shift-click adds a leg. Backspace removes a point. Esc or right-click puts the ruler away |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
 | Shift+right-click | Contact menu: weapons, salvos, investigate, cancel fire |
 | Right-drag, arrows | Pan |

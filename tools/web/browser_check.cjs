@@ -6,7 +6,7 @@
 // delete it and reload again to see the deletion kept.
 // Usage (from the repository root):
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
-// Append --chart-drags for same-frame Escape and named view recall across a browser restart.
+// Append --chart-drags for same-frame Escape, multiple ruler legs and named view recall on reload.
 // Append --pause-timer to verify a countdown survives saving and reloading while paused.
 // Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
@@ -357,6 +357,26 @@ async function chartDrags(page, report, out) {
   await page.keyboard.press('[');
   const beforeSave = await coast('back');
   if (!beforeSave.equals(original)) report.errors.push('Back did not restore the first chart view');
+  // Both legs cross the same patch. Keep the cursor outside it for all
+  // four comparisons so a pointer change cannot stand in for a new leg.
+  await page.keyboard.press('Shift+b');
+  await frames(page);
+  await dragChart(page, 'left', 386, 392, 427, 57);
+  await page.mouse.up();
+  await page.mouse.move(1015, 203);
+  const single = await coast('ruler');
+  await page.keyboard.down('Shift');
+  await page.mouse.click(390, 487);
+  await page.keyboard.up('Shift');
+  await page.mouse.move(1015, 203);
+  const extended = await coast('ruler-extended');
+  await page.keyboard.press('Backspace');
+  const undone = await coast('ruler-back');
+  await page.keyboard.press('Escape');
+  const cleared = await coast('ruler-clear');
+  if (single.equals(original) || extended.equals(single) || !undone.equals(single) || !cleared.equals(original)) {
+    report.errors.push('Ruler did not extend, remove one point and clear over the original chart');
+  }
   // The bridge check below also proves that Escape did not drop the selection.
 }
 

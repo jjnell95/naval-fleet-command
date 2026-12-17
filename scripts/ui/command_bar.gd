@@ -209,7 +209,9 @@ func _update_hint() -> void:
 		return
 	match map.interaction_mode:
 		TacticalMap.InteractionMode.RULER:
-			_prompt(map.ruler.hint(), [map.ruler.hint(true)], "Drag or click twice. Long ticks match the scale bar. Click to measure again. Right-click or Esc exits.")
+			var ruler := map.ruler
+			_prompt(ruler.hint(false, true), [ruler.hint(), ruler.hint(true)],
+				"Drag or click twice. Long ticks match the scale bar. Backspace removes a point. Click to start over. Right-click or Esc exits.")
 		TacticalMap.InteractionMode.PICK:
 			var prompt := map._pick_prompt
 			var label := map._pick_label
@@ -284,7 +286,7 @@ static func chart_items(chart: TacticalMap, expanded := false, views: ChartViews
 		CdsMenus.item("Frame selected platforms & target", {"kind": "palette", "id": "focus_selection"}),
 		CdsMenus.item("Find my fleet", {"kind": "palette", "id": "fit_fleet"}),
 		CdsMenus.item("Whole theatre", {"kind": "palette", "id": "fit_theatre"}),
-		CdsMenus.item("Measure distance and bearing  [Shift+B]", {"kind": "palette", "id": "chart_ruler"}, false, "Drag or click two points. Esc exits.", 1 if chart.interaction_mode == TacticalMap.InteractionMode.RULER else 0),
+		CdsMenus.item("Measure distance and bearing  [Shift+B]", {"kind": "palette", "id": "chart_ruler"}, false, "Drag or click two points. Shift-click to extend. Backspace removes a point. Esc exits.", 1 if chart.interaction_mode == TacticalMap.InteractionMode.RULER else 0),
 		CdsMenus.item("Place or edit chart mark  [Insert]", {"kind": "palette", "id": "chart_mark"}),
 		CdsMenus.sep(),
 		CdsMenus.item("Next priority contact  [N]", {"kind": "palette", "id": "next_contact"}),
