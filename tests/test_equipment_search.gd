@@ -76,6 +76,23 @@ func test_match_identifiers_and_roles_only_within_the_selected_collection() -> v
 	lib.free()
 
 
+func test_era_filter_distinguishes_a_catalogue_title_from_a_shared_hull_name() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	for era in [2, 1]:
+		editor._palette_era.select(era)
+		for query in ["polar star", "wagb-10"]:
+			editor._palette_search.text = query
+			editor._fill_palette()
+			assert_eq(editor.palette_platform, "cw90_polar" if era == 2 else "uscg_wagb_polar_star", query)
+		editor._palette_search.text = "USCGC POLAR STAR (WAGB 10)"
+		editor._fill_palette()
+		assert_eq(editor.palette_platform, "" if era == 2 else "uscg_wagb_polar_star")
+		if era == 2:
+			assert_true(editor._palette_specs.is_empty() and not editor._preview.visible)
+	editor.free()
+
+
 func test_palettes_find_an_individual_ship_or_aircraft_and_keep_direct_ids() -> void:
 	var editor := ScenarioEditor.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)

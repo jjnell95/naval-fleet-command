@@ -717,7 +717,15 @@ func _fill_palette() -> void:
 	var best := -1
 	var names := {}
 	var era := _palette_era.selected if _palette_era != null else 0
-	for spec: PlatformSpec in DataDB.all_platforms():
+	var catalogue := DataDB.all_platforms()
+	# A pasted catalogue title names a particular fit. Resolve it before
+	# filtering so a shared hull name cannot select the other era's version.
+	if era != 0 and not query.is_empty():
+		var title := Search.key(query)
+		var exact := catalogue.filter(func(p: PlatformSpec) -> bool: return Search.key(p.display_name) == title)
+		if not exact.is_empty():
+			catalogue = exact
+	for spec: PlatformSpec in catalogue:
 		if era == 1 and spec.id.begins_with("cw90_"):
 			continue
 		if era == 2 and not spec.id.begins_with("cw90_"):
