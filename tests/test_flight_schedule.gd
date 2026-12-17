@@ -297,3 +297,432 @@ func test_every_aircraft_is_reachable_once_and_search_matches_beyond_the_first_p
 	assert_eq(s.selected().aircraft, last)
 	assert_eq(main._flight_pause.aircraft, last)
 	_close(main)
+
+
+func test_airborne_flight_stays_on_the_schedule_without_a_made_up_due_time() -> void:
+	var main := _open("northern_passage.json")
+	var ship := _own(main, "Truxtun")
+	var a := _own(main, "Seahawk")
+	var side := main.simulation.player_faction
+	main.map.select_units([ship])
+	assert_true(main.simulation.unit_manager.issue_order(ship, Order.launch_aircraft()))
+	main._open_flight_schedule()
+	var s := main._air_operations.schedule
+	assert_eq(s.selected().aircraft, a)
+	main._toggle_air_operations()
+	a.state_timer_s = 0.5
+	SimClock.advance(1.0)
+	assert_true(a.airborne())
+	main._open_flight_schedule()
+	assert_true(s.visible and s.selected() != null, "the aircraft should still be listed after launch")
+	if not s.visible or s.selected() == null:
+		_close(main)
+		return
+	var row := s.table.get_selected()
+	assert_eq(s.selected().aircraft, a)
+	assert_eq(row.get_text(3), "AIRBORNE")
+	assert_eq(row.get_text(4), "Fuel 100%")
+	assert_eq(row.get_text(5), "—")
+	assert_true(not s._follow.disabled and not s._locate.disabled)
+	assert_true(s._detail.text.contains("bingo") and s._detail.text.contains("28%"))
+	assert_eq(FlightSchedule.event_for(a, "RED"), null)
+	assert_true(not main._flight_pause.arm(a, "RED"))
+	assert_true(not s._pause.disabled)
+	s._pause.pressed.emit()
+	assert_eq(main._flight_pause.event, "return")
+	s._locate.pressed.emit()
+	assert_eq(main.map.selected, [ship])
+	assert_true(main.map.center_nm.is_equal_approx(a.position))
+	var rows := main.map.air_board_lines().filter(func(line: Dictionary) -> bool: return line.code == "AIRBORNE")
+	assert_eq(rows.size(), 1)
+	if not rows.is_empty():
+		assert_eq(rows[0].units, [a])
+	assert_eq(FlightSchedule.new([a], side).groups.size(), 0, "no per-aircraft clutter on the main plot")
+	main._flight_pause.cancel()
+	assert_true(main.map.air_board_lines().all(func(line: Dictionary) -> bool: return line.code != "AIRBORNE"))
+	_close(main)
+
+
+func test_fuel_watch_waits_for_the_real_return_report_and_can_then_watch_landing() -> void:
+	var main := _open("northern_passage.json")
+	var m := main.simulation.unit_manager
+	var a := _own(main, "Seahawk")
+	var pause := main._flight_pause
+	var side := main.simulation.player_faction
+	assert_true(m.issue_order(_own(main, "Truxtun"), Order.launch_aircraft()))
+	a.state_timer_s = 0.5
+	SimClock.advance(10.0)
+	assert_true(pause.arm(a, side))
+	if not pause.armed():
+		_close(main)
+		return
+	assert_eq(main.save_engagement("schedule", "manual", "At sea"), "")
+	pause.cancel()
+	assert_eq(main.load_engagement(SaveGame.slot_path("schedule")), "")
+	var live := _own(main, "Seahawk")
+	assert_true(live != a and pause.aircraft == live and pause.event == "return")
+	var aviation := main.simulation.aviation_manager
+	live.position = live.home.position + Vector2(4, 0)
+	live.fuel_s = aviation.return_fuel_required(live, live.home)
+	SimClock.set_paused(false)
+	SimClock.advance(0.75)
+	assert_true(not SimClock.paused and pause.armed() and not live.returning)
+	var budget := SimClock.frame_budget_usec
+	SimClock.frame_budget_usec = 0
+	main._set_time_scale(5)
+	SimClock._advance_frame(0.5)
+	SimClock.frame_budget_usec = budget
+	assert_eq(SimClock.sim_time, 11.0)
+	assert_true(live.returning and SimClock.paused and not pause.armed())
+	assert_true(pause.arm(live, side))
+	assert_eq(pause.event, FlightPause.LANDING)
+	SimClock.set_paused(false)
+	assert_true(main.simulation.unit_manager.issue_order(live, Order.return_to_base()))
+	assert_true(pause.armed() and not SimClock.paused, "the repeated order is not a landing")
+	_close(main)
+
+
+func _flight(main: Main, platform: String, callsign: String, home: Unit, fuel: float) -> Unit:
+	var a := Unit.new()
+	a.spec = DataDB.platform(platform)
+	a.faction = main.simulation.player_faction
+	a.home = home
+	a.callsign = callsign
+	a.health = a.spec.health
+	a.speed_kn = a.spec.cruise_speed_kn
+	a.altitude_m = a.spec.cruise_altitude_m
+	a.fuel_s = a.spec.endurance_s * fuel
+	a.flight_state = Unit.FlightState.AIRBORNE
+	main.simulation.unit_manager.add_unit(a)
+	return a
+
+
+func test_filter_and_watch_a_flight_with_no_field_on_the_chart_through_its_exit() -> void:
+	var main := _open("northern_passage.json")
+	var av := main.simulation.aviation_manager
+	var side := main.simulation.player_faction
+	var pause := main._flight_pause
+	var ship := _own(main, "Truxtun")
+	var helo := _own(main, "Seahawk")
+	assert_true(main.simulation.unit_manager.issue_order(ship, Order.launch_aircraft()))
+	var jet := _flight(main, "usn_fighter_f35c", "Navy 70", null, 0.81)
+	jet.position = av.map_center
+	main._open_flight_schedule()
+	var s := main._air_operations.schedule
+	assert_eq(s.count(), 2)
+	assert_eq(s.selected().aircraft, helo, "the launch clock comes first")
+	var index := s._bases.find(null) + 1
+	assert_true(index > 0 and not s._filter.disabled)
+	s._filter.select(index)
+	s._filter.item_selected.emit(index)
+	assert_eq(s._found.size(), 1)
+	assert_eq(s.selected().aircraft, jet)
+	assert_eq(s.table.get_selected().get_text(2), "No base on chart")
+	s._pause.pressed.emit()
+	main._toggle_air_operations()
+	SimClock.set_paused(false)
+	assert_true(main.simulation.unit_manager.issue_order(jet, Order.return_to_base()))
+	assert_true(jet.returning and jet.recovery_base == null and SimClock.paused and not pause.armed())
+	var entry := FlightSchedule.event_for(jet, side)
+	assert_eq(entry.label(), "EXITING")
+	assert_eq(FlightSchedulePanel.due(entry, av), "—")
+	assert_true(main.map.air_board_lines().any(func(row: Dictionary) -> bool: return row.code == "EXITING" and row.units == [jet]))
+	assert_true(pause.arm(jet, side))
+	assert_eq(pause.event, FlightPause.EXIT)
+	SimClock.set_paused(false)
+	pause.reported(jet, FlightPause.EXIT, side)
+	assert_true(pause.armed() and not SimClock.paused, "still on the chart")
+	jet.position = av.map_center + Vector2(av.map_extent_nm * 0.5 + AviationManager.OFF_MAP_MARGIN_NM + 1, 0)
+	SimClock.advance(1.0)
+	assert_true(jet.departed and not jet.alive and SimClock.paused and not pause.armed())
+	assert_eq(FlightSchedule.event_for(jet, side), null)
+	assert_eq(FlightPause.action_for(jet, side), "")
+	assert_true(main._air_operations.flight_history.any(func(row: Dictionary) -> bool: return row.aircraft_id == jet.id and row.event == "Left chart"))
+	_close(main)
+
+
+func test_going_to_a_tanker_defers_the_return_watch_and_hides_the_bingo_estimate() -> void:
+	var main := _open("northern_passage.json")
+	var side := main.simulation.player_faction
+	var av := main.simulation.aviation_manager
+	var jet := _flight(main, "usn_fighter_f35c", "Navy 70", null, 0.27)
+	var tanker := _flight(main, "usn_uav_mq25", "Navy 22", null, 1.0)
+	jet.position = av.map_center
+	tanker.position = jet.position + Vector2(2, 0)
+	tanker.tanker_offload_s = tanker.spec.tanker_offload_s
+	var pause := main._flight_pause
+	assert_true(pause.arm(jet, side))
+	SimClock.set_paused(false)
+	SimClock.advance(1.0)
+	assert_true(jet.tanking_on == tanker and not jet.returning and pause.armed())
+	var entry := FlightSchedule.event_for(jet, side)
+	assert_eq(entry.label(), "TANKING")
+	assert_true(entry.explanation(av).contains("Navy 22") and not entry.explanation(av).contains("bingo"))
+	tanker.alive = false
+	SimClock.set_paused(false)
+	SimClock.advance(1.0)
+	assert_true(SimClock.paused and jet.returning and not pause.armed())
+	_close(main)
+
+
+func test_a_thousand_airborne_flights_sort_by_fuel_and_add_only_one_watched_row() -> void:
+	var main := _open("northern_passage.json")
+	var ship := _own(main, "Truxtun")
+	var first: Unit
+	var last: Unit
+	for i in 1000:
+		var a := _flight(main, "usn_fighter_f35c", "Navy %04d" % (i + 1), null, 1.0 - float(i) / 1250.0)
+		if i == 0:
+			first = a
+		last = a
+	var unknown := _flight(main, "usn_fighter_f35c", "Unknown", ship, 0.03)
+	unknown.faction = "RED"
+	main._open_flight_schedule()
+	var s := main._air_operations.schedule
+	assert_eq(s.count(), 1000)
+	assert_eq(s.selected().aircraft, last)
+	assert_eq(s.table.get_root().get_child_count(), FlightSchedulePanel.PAGE_SIZE)
+	assert_eq(s._all.back().aircraft, first)
+	s._find.text = "Navy 0001"
+	s._find.text_changed.emit(s._find.text)
+	assert_eq(s.selected().aircraft, first)
+	s._pause.pressed.emit()
+	main._toggle_air_operations()
+	var board := main.map.air_board_lines()
+	assert_eq(board.size(), 1)
+	if not board.is_empty():
+		assert_eq(board[0].units, [first])
+	main._open_flight_schedule()
+	assert_eq(s.selected().aircraft, first)
+	assert_true(s._first > 900)
+	_close(main)
+
+
+func test_flight_shortcuts_keep_the_plotted_group_and_a_different_pending_watch() -> void:
+	var main := _open("northern_passage.json")
+	var ship := _own(main, "Truxtun")
+	var a := _own(main, "Seahawk")
+	var m := main.map
+	var other := _flight(main, "usn_fighter_f35c", "Navy 70", null, 0.49)
+	var pause := main._flight_pause
+	var side := main.simulation.player_faction
+	assert_true(main.simulation.unit_manager.issue_order(ship, Order.launch_aircraft()))
+	assert_true(pause.arm(other, side))
+	m.select_units([ship])
+	var initial := m.chart_view()
+	var watch := m.air_watch
+	watch.layout(m.air_board_lines(), Vector2(900, 392))
+	var launches := watch.rows.filter(func(row: Dictionary) -> bool: return row.code == "LAUNCH")
+	assert_eq(launches.size(), 1)
+	if launches.is_empty():
+		_close(main)
+		return
+	var point := (launches[0].rect as Rect2).get_center()
+	assert_true(watch.tooltip(point).contains(a.callsign))
+	var click := InputEventMouseButton.new()
+	click.position = point
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.shift_pressed = true
+	watch.handle(m, click)
+	var s := main._air_operations.schedule
+	assert_true(s.is_visible_in_tree() and s.selected().aircraft == a)
+	assert_eq(m.selected, [ship])
+	assert_eq(m.chart_view(), initial)
+	assert_eq(pause.aircraft, other)
+	_key(main, KEY_F3, true)
+	assert_true(main._air_operations.visible and not s.visible)
+	_key(main, KEY_F3, true)
+	assert_true(s.visible)
+	_key(main, KEY_ESCAPE)
+	assert_true(not main._air_operations.visible and SimClock.paused)
+	a.flight_state = Unit.FlightState.STOWED
+	watch.handle(m, click)
+	assert_true(not main._air_operations.visible, "a former launch row cannot open another flight")
+	m.select_units([other])
+	pause.cancel()
+	_key(main, KEY_F3, true)
+	assert_true(s.is_visible_in_tree() and s.selected().aircraft == other)
+	_key(main, KEY_ESCAPE)
+	main._run_palette_action("flight_schedule")
+	assert_true(s.is_visible_in_tree() and s.selected().aircraft == other)
+	assert_eq(m.selected, [other])
+	_close(main)
+
+
+func test_shortcut_on_an_air_mission_follows_its_lowest_reported_fuel() -> void:
+	var main := _open("northern_passage.json")
+	var ship := _own(main, "Truxtun")
+	var full := _flight(main, "usn_fighter_f35c", "Navy 71", null, 0.92)
+	var low := _flight(main, "usn_fighter_f35c", "Navy 72", null, 0.34)
+	var lost := _flight(main, "usn_fighter_f35c", "Navy 73", null, 0.08)
+	lost.alive = false
+	var patrol := AirMission.new()
+	patrol.base = ship
+	patrol.kind = AirMission.Kind.CAP
+	patrol.aircraft = [full, lost, low]
+	var row := AirWatch._mission_line(patrol, main.simulation.player_faction)
+	assert_eq(row.flight, low)
+	assert_eq(row.value, "fuel 34%")
+	assert_eq(row.units, [full, low], "normal selection keeps the mission's order")
+	assert_true(row.warn)
+	patrol.aircraft.clear()
+	_close(main)
+
+
+func _flight_action(main: Main, a: Unit, kind: String) -> Dictionary:
+	for item: Dictionary in main._orders_items(a):
+		var cmd: Dictionary = item.get("action", {})
+		if cmd.get("kind") == kind:
+			return cmd
+	return {}
+
+
+func test_flight_menu_acts_on_the_named_flight_and_rejects_stale_or_foreign_rows() -> void:
+	var main := _open("northern_passage.json")
+	var side := main.simulation.player_faction
+	var watch := main._flight_pause
+	var lead := _flight(main, "usn_fighter_f35c", "Navy 70", null, 0.68)
+	var wing := _flight(main, "usn_fighter_f35c", "Navy 71", null, 0.58)
+	var ship := _own(main, "Truxtun")
+	main.map.select_units([lead, wing])
+	var show := _flight_action(main, wing, "show_flight")
+	var set_watch := _flight_action(main, wing, "flight_pause")
+	assert_true(not show.is_empty() and not set_watch.is_empty())
+	main._run_cds_action(set_watch)
+	assert_true(watch.aircraft == wing and watch.event == FlightPause.RETURNING)
+	var clear := _flight_action(main, wing, "flight_pause")
+	main._run_cds_action(_flight_action(main, lead, "flight_pause"))
+	assert_eq(watch.aircraft, lead)
+	main._run_cds_action(clear)
+	assert_eq(watch.aircraft, lead, "the old menu cannot cancel a different watch")
+	main._run_cds_action(show)
+	assert_eq(main._air_operations.schedule.selected().aircraft, wing)
+	assert_eq(main.map.selected, [lead, wing])
+	assert_eq(watch.aircraft, lead)
+	main._toggle_air_operations()
+	main._run_cds_action(_flight_action(main, lead, "flight_pause"))
+	assert_true(not watch.armed())
+	assert_true(main.simulation.unit_manager.issue_order(wing, Order.return_to_base()))
+	main._run_cds_action(set_watch)
+	assert_true(not watch.armed(), "a return watch cannot become a landing or exit watch")
+	var leaving := _flight_action(main, wing, "flight_pause")
+	wing.faction = "RED"
+	main._run_cds_action(leaving)
+	main._run_cds_action(show)
+	assert_true(not watch.armed() and not main._air_operations.visible)
+	assert_true(CdsMenus.flight_items(wing, side, watch, false).is_empty())
+	assert_true(CdsMenus.flight_items(ship, side, watch, false).is_empty())
+	wing.faction = side
+	main.simulation.unit_manager.units.erase(wing)
+	main._run_cds_action(leaving)
+	assert_true(not watch.armed(), "an object from an earlier world cannot arm a pause")
+	assert_true(CdsMenus.flight_items(lead, side, watch, true).all(func(item: Dictionary) -> bool: return item.get("action", {}).get("kind") != "flight_pause"))
+	_close(main)
+
+
+func test_schedule_focus_returns_to_the_aircraft_that_called_then_respects_the_next_selection() -> void:
+	var main := _open("northern_passage.json")
+	var a := _own(main, "Seahawk")
+	var other := _flight(main, "usn_fighter_f35c", "Navy 74", null, 0.63)
+	var watch := main._flight_pause
+	assert_true(main.simulation.unit_manager.issue_order(_own(main, "Truxtun"), Order.launch_aircraft()))
+	assert_true(watch.arm(a, main.simulation.player_faction))
+	main._open_flight_schedule(other)
+	var s := main._air_operations.schedule
+	assert_eq(s.selected().aircraft, other)
+	assert_eq(watch.aircraft, a)
+	main._toggle_air_operations()
+	a.state_timer_s = 0.5
+	SimClock.set_paused(false)
+	SimClock.advance(1.0)
+	assert_true(SimClock.paused and a.airborne() and not watch.armed())
+	main._open_flight_schedule()
+	assert_eq(s.selected().aircraft, a)
+	s.table.get_root().get_child(0).select(0)
+	assert_eq(s.selected().aircraft, other)
+	main._toggle_air_operations()
+	main._open_flight_schedule()
+	assert_eq(s.selected().aircraft, other, "the report only takes focus once")
+	_close(main)
+
+
+func test_air_operations_offers_the_same_off_map_return_as_the_chart_and_honours_the_watch() -> void:
+	var main := _open("northern_passage.json")
+	var av := main.simulation.aviation_manager
+	var jet := _flight(main, "usn_fighter_f35c", "Navy 70", null, 0.81)
+	jet.position = av.map_center
+	main.map.select_units([jet])
+	assert_true(main._flight_pause.arm(jet, jet.faction))
+	SimClock.set_paused(false)
+	main._toggle_air_operations()
+	var ui := main._air_operations
+	assert_eq(ui._aircraft, jet)
+	assert_true(ui._destinations.is_empty() and ui._destination.disabled)
+	assert_true(ui._return.is_visible_in_tree() and not ui._return.disabled)
+	assert_eq(ui._return.text, "RETURN OFF MAP")
+	assert_true(ui._return.tooltip_text.contains("unavailable"))
+	ui._return.pressed.emit()
+	assert_true(jet.returning and jet.recovery_base == null and not jet.waypoints.is_empty())
+	assert_true(ui._receipt.text.contains("off-map base") and not ui._receipt.text.contains("rejected"))
+	assert_eq(ui._roster.get_selected().get_text(1), "EXITING")
+	assert_eq(ui._roster.get_selected().get_text(3), "OFF MAP")
+	assert_eq(ui._return.text, "EXITING")
+	assert_true(ui._return.disabled)
+	assert_true(not main._flight_pause.armed() and ui._clock_hint.text.contains("Resume from"))
+	main._toggle_air_operations()
+	assert_true(SimClock.paused, "closing F3 must preserve the pause on the actual RTB report")
+	assert_true(main._flight_pause.arm(jet, jet.faction))
+	jet.position = av.map_center + Vector2(av.map_extent_nm * 0.5 + AviationManager.OFF_MAP_MARGIN_NM + 1, 0)
+	SimClock.set_paused(false)
+	SimClock.advance(1.0)
+	assert_true(jet.departed and not jet.alive and not main._flight_pause.armed() and SimClock.paused)
+	_close(main)
+
+
+func test_no_off_map_order_without_a_chart_and_no_extra_pause_without_a_watch() -> void:
+	var main := _open("northern_passage.json")
+	var av := main.simulation.aviation_manager
+	var jet := _flight(main, "usn_fighter_f35c", "Navy 70", null, 0.81)
+	jet.position = av.map_center
+	var extent := av.map_extent_nm
+	av.map_extent_nm = 0.0
+	main.map.select_units([jet])
+	SimClock.set_paused(false)
+	main._toggle_air_operations()
+	var ui := main._air_operations
+	assert_true(ui._return.disabled and ui._return.text != "RETURN OFF MAP")
+	av.map_extent_nm = extent
+	ui.refresh()
+	assert_true(not ui._return.disabled)
+	ui._return.pressed.emit()
+	assert_true(jet.returning and ui._clock_hint.text.contains("Close resumes"))
+	main._toggle_air_operations()
+	assert_true(not SimClock.paused)
+	_close(main)
+
+
+func test_an_unbased_flight_can_divert_after_starting_its_off_map_return() -> void:
+	var main := _open("carrier_qualification.json")
+	var station := _own(main, "Bodo")
+	var jet := _flight(main, "usaf_fighter_f35a", "Lightning 70", null, 0.81)
+	station.components.flight_deck = 0.2
+	main.map.select_units([jet])
+	main._toggle_air_operations()
+	var ui := main._air_operations
+	assert_eq(ui._return.text, "RETURN OFF MAP")
+	ui._return.pressed.emit()
+	assert_true(jet.returning and jet.recovery_base == null)
+	main._toggle_air_operations()
+	assert_true(main._flight_pause.arm(jet, jet.faction))
+	assert_eq(main._flight_pause.event, FlightPause.EXIT)
+	station.components.flight_deck = 1.0
+	SimClock.advance(1.0)
+	assert_true(jet.returning and jet.recovery_base == station)
+	main._toggle_air_operations()
+	assert_true(not main._flight_pause.armed(), "diversion clears the obsolete watch on leaving the chart")
+	assert_eq(ui._return.text, "RETURN & LAND")
+	assert_true(not ui._return.disabled)
+	assert_eq(ui._roster.get_selected().get_text(3), station.callsign)
+	assert_eq(FlightPause.action_for(jet, jet.faction), FlightPause.LANDING)
+	_close(main)

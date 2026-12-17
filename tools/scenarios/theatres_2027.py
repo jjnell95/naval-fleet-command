@@ -406,30 +406,36 @@ def catalogue():
              ["pla_kj500_radar", "pla_air_esm"], {}, 300,
              cruise_speed_kn=260.0, cruise_altitude_m=8000.0, max_altitude_m=10000.0, endurance_s=28800.0, health=35.0,
              signature_factor=1.2, length_m=34.0, launch_requirement="runway", turn_rate_deg_s=3.0,
+             recognition_note="A broad fixed disc sits on two supports above the high wing. Two small upright fins cross the tailplane.",
              role="Airborne radar picture / raid direction")
     aircraft("pla_mpa_y8q", "Y-8Q maritime patrol aircraft (KQ-200)", "Y-8Q", "China", "maritime patrol aircraft",
              ["pla_y8q_radar", "pla_air_esm"], {"pla_yu7": 4}, 330,
              cruise_speed_kn=280.0, cruise_altitude_m=3000.0, max_altitude_m=9000.0, endurance_s=28800.0, health=35.0,
              signature_factor=1.1, length_m=34.0, launch_requirement="runway", turn_rate_deg_s=3.0,
              sonobuoy_count=50, sonobuoy_sensitivity_nm=17.0, sonobuoy_life_s=3600.0,
+             recognition_note="Four six-blade propellers sit on a high wing. Look under the nose for a rounded fairing and along the tail for a projecting boom.",
              role="Long-endurance ASW search / surface surveillance",
              service_note="Sonobuoys stand in for its acoustic processing and magnetic anomaly detector.")
     helicopter("pla_helo_z9c", "Z-9C shipboard helicopter", "Z-9C", "China",
                ["pla_klc1_radar", "pla_dipping_sonar"], {"pla_yu7": 1}, 150,
                length_m=13.7, endurance_s=9000.0, health=16.0, sonobuoy_count=4, sonobuoy_sensitivity_nm=14.0,
+               recognition_note="Look for a circular opening in the fin. The tail fan sits inside a rim, with small upright fins near the ends of the tailplane.",
                role="Shipboard ASW / over-the-horizon targeting",
                service_note="A light helicopter: one torpedo, a small dipping set and very few buoys.")
     helicopter("pla_helo_z20f", "Z-20F naval helicopter", "Z-20F", "China",
                ["pla_z20f_radar", "pla_dipping_sonar"], {"pla_yu7": 2}, 160,
                length_m=20.0, endurance_s=12600.0, health=20.0, sonobuoy_count=16, sonobuoy_sensitivity_nm=15.0,
+               recognition_note="Five main blades sweep above a wide cabin. A round drum under the belly and two short side wings distinguish this naval version.",
                role="Shipboard ASW / localization")
     helicopter("pla_aew_z18j", "Z-18J early-warning helicopter", "Z-18J", "China",
                ["pla_z18j_radar", "pla_air_esm"], {}, 145,
                length_m=23.0, endurance_s=14400.0, health=22.0, signature_factor=0.3, cruise_altitude_m=3000.0,
+               recognition_note="A raised fairing sits on the boom behind the cabin. Look for a broad folded panel beneath the rear ramp and a six-blade rotor.",
                role="Carrier early-warning picture", service_note="A retractable radar under a big helicopter: hours of radar picture, at helicopter altitude.")
     helicopter("pla_helo_z18f", "Z-18F ASW helicopter", "Z-18F", "China",
                ["pla_z20f_radar", "pla_dipping_sonar"], {"pla_yu7": 4}, 145,
                length_m=23.0, endurance_s=14400.0, health=22.0, signature_factor=0.3, sonobuoy_count=32, sonobuoy_sensitivity_nm=15.0,
+               recognition_note="The long cabin hangs below a six-blade rotor. A pale dome under the chin and two short wings distinguish it from the Z-18J.",
                role="Carrier ASW / buoy fields")
     platform("pla_aor_type903a", "Type 903A replenishment ship (Fuchi II)", "AOR Type 903A", "China", "replenishment ship",
              ["pla_nav_radar", "pla_esm"], {},
@@ -536,10 +542,12 @@ def catalogue():
              cruise_speed_kn=400.0, cruise_altitude_m=3000.0, max_altitude_m=13000.0, endurance_s=28800.0, health=35.0,
              signature_factor=1.0, length_m=38.0, launch_requirement="runway", turn_rate_deg_s=3.0,
              sonobuoy_count=70, sonobuoy_sensitivity_nm=18.0, sonobuoy_life_s=3600.0,
+             recognition_note="Four small jets hang under a low wing. A narrow boom extends aft below the capped fin. Look for the red discs on the cabin sides.",
              role="Long-endurance ASW search / surface surveillance")
     helicopter("jmsdf_helo_sh60k", "SH-60K patrol helicopter", "SH-60K", "Japan",
                ["jmsdf_hps104", "jmsdf_hqs104"], {"jmsdf_type97_torpedo": 2}, 145,
                length_m=19.8, endurance_s=10800.0, health=20.0, sonobuoy_count=16, sonobuoy_sensitivity_nm=15.0,
+               recognition_note="A red roundel sits on the tall cabin. Look for the shallow belly fairing, small nose bubble and two close-set wheels under the tail boom.",
                role="Shipboard ASW / localization")
     aircraft("jasdf_fighter_f35b", "F-35B Lightning II (Air Self-Defense Force)", "F-35B", "Japan", "fighter",
              ["an_apg_81", "an_asq_239"], {"aim120_family": 4, "aim9x_air": 2}, 1000,
@@ -632,6 +640,7 @@ def catalogue():
              ["irn_mohajer_eo"], {}, 110,
              cruise_speed_kn=90.0, cruise_altitude_m=4500.0, max_altitude_m=5500.0, endurance_s=43200.0, health=6.0,
              signature_factor=MOHAJER_RADAR_SIGNATURE, length_m=5.7, launch_requirement="runway", decoy_count=0, fire_control_channels=1,
+             recognition_note="Two slender booms run back to a rectangular tail. A three-blade pusher propeller turns between them.",
              role="Over-the-horizon spotting for the batteries and the boats")
     site("irn_battery_qader", "Qader / Noor coastal anti-ship battery", "Battery Qader", "Iran", "coastal missile battery",
          ["irn_coastal_radar", "irn_esm"], {"irn_qader": 8, "irn_noor": 8}, health=50.0, mast_height_m=80.0,

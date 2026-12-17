@@ -57,7 +57,7 @@ const COMMANDS := [
 		["Shift+E / Shift+R", "Weapon control / weapon ranges by role"],
 		["R / P / E", "Radar / active sonar / emission control"],
 		["A", "Status boards: orders, task group, track file, comms"],
-		["F3", "Air operations"],
+		["F3 / Shift+F3", "Air operations / flight schedule"],
 		["F1", "Briefing or final report and chart replay"],
 		["F7", "Reference for the selected platform or inspected contact"],
 		["Ctrl+K", "Actions"],
@@ -235,10 +235,7 @@ static func _classic_layout(sections: Array) -> Array:
 
 ## "1 - 3", "Time scale 1x, 2x, 4x (the ceiling)" for a short ladder; the Normal ladder as before.
 static func time_row(ladder: Array) -> Array:
-	var scales := PackedStringArray()
-	for v in ladder:
-		scales.append("%dx" % int(v))
-	var text := "Time scale " + ", ".join(scales)
+	var text := "Time scale " + GameOptions.ladder_text(ladder, "x")
 	if ladder.size() < SimClock.SPEEDS.size():
 		text += " (the ceiling)"
 	return ["1 - %d" % ladder.size() if ladder.size() > 1 else "1", text]

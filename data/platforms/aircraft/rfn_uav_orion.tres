@@ -29,6 +29,7 @@ launch_requirement = "runway"
 weapon_loadout = {"orion_guided_bomb": 3}
 decoy_count = 0
 fire_control_channels = 1
+recognition_note = "The nose rises above a long straight wing. A single propeller sits between the roots of the V-tail."
 role = "Medium-altitude armed ISR • maritime strike support"
 service_note = "Slow, long-legged and armed. It is not survivable against a fighter or a modern air-defence ship, and that is the point: it is cheap enough to send where a manned aircraft would not go."
 source_status = "M30: Kronshtadt Orion-E brochure lists a 250 kg payload and a representative three by 50 kg guided-bomb fit. The generic bomb here models that weight class, not a verified named-weapon integration. PUBLIC: platform identity, broad role and configuration family; see docs/REALISM.md. GAMEPLAY_ESTIMATE: speeds, endurance, sensor envelopes, loadouts, signatures and every combat parameter. Fictional scenario fit; not an operational capability claim."

@@ -2,9 +2,152 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep group orders in step with the pointer, December 2026
+
+- The command strip updates by the next frame when moving from open water onto a ship or back. Changing the selection also updates the available controls.
+- Keep the existing course preview while moving across the same type of water between regular updates. The game still checks the current orders and positions when you click.
+
+## Keep the current watch when a save has broken screen records, December 2026
+
+- Check the saved track numbers, groups, logs and clock before leaving the current engagement. A rejected load keeps the selection, pause state and recovery slots.
+- Restore usable chart marks, circles and corridors up to the same 64-item limit as the live chart. Continue numbering from the last valid label.
+
+## Check the engagement that actually ran, December 2026
+
+- The scenario sweep checks the loaded operation, seed, AI mode, terrain and exact finish time. It rejects incomplete runs and engine errors even after a successful process exit.
+- Keep the current log on timeout. Separate victories, defeats and samples that are still in progress.
+
+## Read the speed the game is delivering, December 2026
+
+- When a heavy battle drops below real time, the clock now shows the lower rate. A half-speed frame average reads 1× > 0.5×.
+- Keep fractional steps from saved time settings consistent in the briefing, options, menus, controls and clock. Preset speeds still use whole numbers.
+
+## Spend less time checking distant fleets, December 2026
+
+- Work out transmitter strength when a receiver can first use it. Reuse it within the same sensor update and discard it before the next one. Keep report order and the quarter-second clock unchanged.
+
+## Delete only the saved engagement you confirmed, December 2026
+
+- Check that the selected slot still contains the version shown when you pressed Delete. If another session replaced it, refresh the list and leave the newer file alone.
+- Explain a missing file or a failed deletion. When an older backup cannot be removed, keep the current version in place.
+
+## Keep the contact plot responsive with a large fleet, December 2026
+
+- Use the ships and aircraft with local reports to assemble the commander's picture. Preserve fleet order when two reports describe the same contact. Recheck the link and voice communications each time.
+- Look up a shared contact once and skip searching the whole plot for missing contacts when the index covers it.
+
+## Browse long save histories without waiting on every file, December 2026
+
+- Open Saved Engagements immediately. Show progress while checking the files, keep the dialog dismissible and enable Load and Delete when the complete list is ready.
+- If a save is in progress, wait for the new history without blocking the screen. Reject damaged files and preserve the selection order, newest first.
+
+## Keep automatic saves separate from player files, December 2026
+
+- Keep the last five readable automatic saves. Leave damaged entries and renamed backups in place, including manual saves with an `autosave-` prefix.
+- Choose the next slot from file names. Rotating automatic saves no longer reads every manual engagement twice.
+- **Save Now** always picks a free slot, even if the computer clock has moved backwards.
+- Refuse incomplete saves and engagements above the 256 MiB decompressed size limit before replacing a good file. Keep pending reports and labels as they were at the moment of capture.
+
+## Save gameplay options as one change, December 2026
+
+- Write a complete preference update in one operation. A stored campaign choice, interface size or display setting survives a gameplay change and recovery from an interrupted replacement.
+- Reject non-numeric or non-finite steps in a saved time ladder and use the Normal speeds. A bad step could stop the simulation clock when selected.
+
+## Keep browser options and autosaves, December 2026
+
+- A first browser visit now starts in Classic with crew voice on, matching the desktop. A returning player gets their stored gameplay, sound, keyboard, interface scale and observer choices.
+- The browser launcher passes a flag to load the artwork. The game used to mistake it for an automated test, disabling the player profile and autosaves. Actual test launches stay isolated.
+
+## Protect an engagement when saving fails, December 2026
+
+- A failed autosave before restart, quickload, loading from the list, or changing operation leaves the current engagement in place. Choose **Stay here** to keep it or **Leave unsaved** to proceed. The clock waits while you decide.
+- Failed periodic saves now give a chart warning. Closing the command screen finishes its pending write.
+
+## Locate on the radio line, December 2026
+
+- Click **Locate** beside a live radio report to centre the chart on the position sent with that report. Press **[** to return. The ship or group stays selected and the clock keeps its current setting.
+- Messages without a fix, including bearing-only calls, stay plain. Use **COMMS** to locate a report again once it has faded.
+
+## Harrier deck landings, December 2026
+
+- Launch Harrier 101 or 102 from USS America in Carrier Qualification. Both are optional guests. The exercise still asks for one landing at sea and one ashore.
+- Watch the new AV-8B+ roll off the deck with four swivelling nozzles. On return, it slows alongside, moves over an open spot and descends. The F-35B also finishes vertically on a modelled flight deck.
+- Two returning aircraft now keep separate landing spots on America, Wasp, Queen Elizabeth and Mistral. Changing the camera or landing a neighbour leaves the second aircraft in place.
+
+## Z-series flight decks, December 2026
+
+- Look through the Z-9C’s moving tail fan, count the five blades on the Z-20F or follow either six-bladed Z-18 on its way back to the carrier.
+- In F7, compare the folded panel behind the Z-18J cabin with the Z-18F's broad chin dome and short wings. Each entry has a new model, recognition views and spotting notes.
+
+## Shipboard helicopters, December 2026
+
+- Compare the SH-3H Sea King, SH-60K, Ka-27PL and Ka-31 in F7. New models have their own cabins, wheels, windows and blade counts. Both periods of the Ka-27 now appear at the same size.
+- The Ka-27 and Ka-31 have two rotors turning in opposite directions. Look underneath for the Ka-31’s folded panel. The Sea King’s main wheels retract into the floats and its tailwheel stays down.
+
+## Rescue from the chart, December 2026
+
+- Right-click a friendly ship with people waiting. The first command sends the quickest ready rescue flight. Check the crew, number of people and estimated round trip before choosing it.
+- **Rescue options** compares up to four alternatives. **Plan rescue in F3** opens the board on the waiting ship and the suggested crew without sending an order.
+- The menu excludes people already assigned a lift. If the crew or the number of people has changed when you click, the game asks you to choose again.
+
+## Broken Signal, December 2026
+
+- A fifth Training exercise pairs an Air Force HC-130J with an HH-60W at Andersen and a Navy MH-53E on USS America. Trace a broken distress call east of Guam. The next bearing changes from one draw to the next, and the nearer rescue helicopter changes with it.
+- **Locate** in a change of orders can take you to a newly assigned search circle or a friendly ship calling for rescue. The original report stays put if the ship moves.
+- A mission can give an objective to an individual aircraft in a named air wing. The editor checks the squadron or callsign, the starting number and the number of aircraft available.
+- A chart menu left open as an exercise ends now closes before the report appears.
+
+## Landing on the spot, December 2026
+
+- The observer shows vertical departures and arrivals on the same marked circle aboard America, Wasp, Mistral and Queen Elizabeth.
+- **Follow Flight** raises the camera over the ship’s island or deckhouse when it would block the view. It keeps your orbit angle as a helicopter turns over the pad. A normal orbit around a ship is unchanged.
+
+## Smoother takeoffs and landings, December 2026
+
+- Aircraft now roll down the launch lane and runway throughout each flight deck cycle. A suspended launch stays put until the deck reopens.
+- Helicopters descend onto moving decks between altitude reports. The observer also follows the final approach of friendly aircraft at sea and ashore. The simulation still decides when each flight takes off or lands.
+
+## Flight deck camera, December 2026
+
+- **Follow Flight** in F3 can pick out an individual aircraft on a busy deck. The camera keeps the airframe in view through departure and landing with a narrower field of view near the hull. Turning the wheel still changes zoom.
+- The chart selection and flight watch stay in place. After landing the observer returns to the selected ship or group.
+
+## Returning beyond the chart, December 2026
+
+- Select an airborne flight in F3 to see **Return off map** when it has no landing site. A flight sent off the chart remains on the schedule until it leaves. If a compatible destination opens first, the aircraft can divert.
+- F3 reports the accepted destination correctly. Closing Air Operations keeps time paused if your return order just triggered a flight watch.
+
+## Calls from the bridge and the flight deck, December 2026
+
+- The crew has 48 new radio clips. Listen for speed, course and patrol acknowledgements, revised tasking, launch preparations and the pilot’s airborne report. The landing call distinguishes a flight deck from a runway.
+- Flights joining a tanker, picking up survivors or delivering supplies report what happened. Return calls follow the actual destination after a diversion. The group return shortcut identifies the first aircraft that accepted the order.
+- A change of orders waiting on a busy channel survives routine acknowledgements. Urgent warnings retain priority. The clips play locally on desktop and in the browser.
+
+## Flight commands from the chart, December 2026
+
+- Shift-click a launch, approach or other flight row in **AIR** to open the displayed aircraft. On a mission row, this takes you to the airborne member with the least fuel. Your ships stay selected.
+- **Shift+F3** opens the schedule directly. A right-click on one of your aircraft lets you set or cancel a pause for that particular flight, including when it belongs to a selected group.
+- The next time you open the schedule after a flight pause, it shows the aircraft that called in. An explicit choice still takes priority.
+
+## Following a flight from launch to recovery, December 2026
+
+- The F3 schedule keeps aircraft on the list between takeoff and recovery. See fuel, mission, tanker rendezvous and off-chart returns. Select a flight to check its current bingo fuel level and estimated time to reach it.
+- **Pause on RTB call** stops the clock when the pilot starts the return, including a return you order yourself. A tanker rendezvous keeps the watch active. You can then watch for landing or departure from the chart.
+- The AIR panel on the chart shows the selected watch without listing every aircraft aloft. Saving and resuming keep the watch with the aircraft.
+
+## Patrol and early warning aircraft, December 2026
+
+- The Atlantique 2, Il-38N, Kawasaki P-1, KJ-500 and Y-8Q have new models and recognition pictures. F7 points out the differences in their noses, wings and tails.
+- The KJ-500 has a fixed disc above the wing. The four turboprop types show their own blade counts in the observer. All five aircraft retract their landing gear in flight.
+
+## Recognising uncrewed aircraft, December 2026
+
+- All eight drones have their own 3D models, updated recognition pictures and visual cues in F7. Look under the MQ-25’s port wing for the hose pod or compare the Fire Scout and Skeldar from above.
+- Nose and pusher propellers turn in the observer. The MQ-25, Triton and Orion lower their wheels on approach. The blur above a helicopter matches the number of blades on its model.
+
 ## Compare models in Reference, December 2026
 
-- Pin one platform in F7 and choose another. Aircraft appear side by side. Long hulls use stacked profiles. Both display the same angle and zoom.
+- Pin one platform in F7 and choose another. Aircraft sit side by side in 3D and Plan. Front and Profile give each aircraft the full width. Hulls stack in Profile. Both display the same angle and zoom.
 - Scale the pair by listed length or fit each model separately. Each has a metric scale bar. Stationary pairs redraw only when their framing changes.
 - Unpin to see the current platform’s full dossier. Closing F7, opening ordnance or inspecting a contact clears the comparison.
 

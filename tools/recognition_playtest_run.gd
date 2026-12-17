@@ -235,7 +235,12 @@ func _comparison() -> void:
 	await _shot("wings")
 	await _click_control(_button_named(library, "FRONT"))
 	checks["front view from either model"] = live._camera.global_basis.z.is_equal_approx(Vector3.RIGHT) and _same_pose(live, fixed) and _model_fits(live) and _model_fits(fixed)
+	checks["front view has both aircraft across the full pane"] = board._pair.vertical and live.size.x > board.size.x * 0.9 and fixed.size.x > board.size.x * 0.9
 	await _shot("front")
+	await _click_control(_button_named(library, "PROFILE"))
+	checks["aircraft profiles are stacked and share scale"] = board._pair.vertical and _model_fits(live) and _model_fits(fixed) and absf(_projection(fixed) - _projection(live)) <= 2.0
+	await _click_control(_button_named(library, "3D"))
+	checks["3D restores adjacent aircraft"] = not board._pair.vertical and _model_fits(live) and _model_fits(fixed)
 	await _click_control(library._spin_button)
 	await _frames()
 	checks["both rotate together"] = live._spin and _same_pose(live, fixed)

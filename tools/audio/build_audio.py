@@ -53,7 +53,7 @@ def save(path, x):
     sf.write(path, x, RATE, format="OGG", subtype="VORBIS")
 
 
-def voices(model_dir):
+def voices(model_dir, events=None):
     import onnxruntime as ort
     from kokoro_onnx import Kokoro
 
@@ -74,8 +74,14 @@ def voices(model_dir):
                                    sess_options=options, providers=["CPUExecutionProvider"])
     renderer = Renderer.from_session(session, str(model_dir / "voices-v1.0.bin"))
     table = json.loads((ROOT / "data/voice/phrases.json").read_text())
+    if events:
+        unknown = set(events).difference(table["events"])
+        if unknown:
+            raise ValueError("Unknown crew events: " + ", ".join(sorted(unknown)))
     for profile, voice in table["voices"].items():
         for event, variants in table["events"].items():
+            if events and event not in events:
+                continue
             for index, text in enumerate(variants):
                 raw, rate = renderer.create(text, voice=voice, speed=1.0, lang="en-us")
                 assert rate == RATE and len(raw) > RATE / 4
@@ -201,9 +207,12 @@ def receipt():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-dir", type=Path, default=ROOT / "work/audio-authoring")
-    parser.add_argument("--effects-only", action="store_true")
+    parts = parser.add_mutually_exclusive_group()
+    parts.add_argument("--effects-only", action="store_true")
+    parts.add_argument("--events", nargs="+", help="Rebuild only these crew events in both voices")
     args = parser.parse_args()
     if not args.effects_only:
-        voices(args.model_dir)
-    effects()
+        voices(args.model_dir, args.events)
+    if not args.events:
+        effects()
     receipt()

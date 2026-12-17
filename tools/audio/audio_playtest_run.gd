@@ -36,6 +36,14 @@ func run(tree: SceneTree) -> void:
 	checks["speech ducks the background"] = voice.speaking and fx._speech_active
 	checks["voice plays at its authored pitch"] = is_equal_approx(voice._player.pitch_scale, 1.0)
 	await tree.create_timer(2.2).timeout
+	voice.say("launch_ack")
+	await tree.process_frame
+	checks["flight preparation has a distinct clip"] = voice._player.playing and voice.spoken.back()["event"] == "launch_ack"
+	await tree.create_timer(2.6).timeout
+	voice.say("airborne")
+	await tree.process_frame
+	checks["wheels up plays after the launch order"] = voice._player.playing and voice.spoken.back()["event"] == "airborne"
+	await tree.create_timer(2.6).timeout
 	fx.play("launch")
 	voice.say("missile_away")
 	await tree.create_timer(2.6).timeout

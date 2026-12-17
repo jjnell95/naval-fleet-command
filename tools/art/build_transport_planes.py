@@ -41,7 +41,7 @@ def _propeller(m, x, y, z, radius, blades, phase, tip_colour, paddle=False):
                 24, 10, "spinner", "titanium")
 
 
-def _engine(m, x, y, z, length, radius, prop_radius, blades, phase, paint, tip_colour, paddle=False):
+def _engine(m, x, y, z, length, radius, prop_radius, blades, phase, paint, tip_colour, paddle=False, intake="rubber"):
     # Propeller shaft sits above the chin intake on the face of the nacelle.
     sections = [(x - length, .16 * radius, .22 * radius, z + .10 * radius),
                 (x - .85 * length, .53 * radius, .61 * radius, z),
@@ -51,7 +51,7 @@ def _engine(m, x, y, z, length, radius, prop_radius, blades, phase, paint, tip_c
                 (x, .71 * radius, .72 * radius, z - .18 * radius)]
     loft(m, sections, "turboprop_nacelle", paint, 24).translate((0, y, 0))
     m.ellipsoid(x - .01 * radius, y, z - .58 * radius, .09 * radius,
-                .56 * radius, .22 * radius, 20, 8, "intake", "rubber")
+                .56 * radius, .22 * radius, 20, 8, "intake", intake)
     _propeller(m, x + .13 * radius, y, z + .12 * radius, prop_radius, blades, phase, tip_colour, paddle)
 
 

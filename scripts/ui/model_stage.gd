@@ -7,6 +7,9 @@ signal framed()
 
 # In comparison mode the two panels share one gesture and rotation clock.
 var gesture_target: ModelStage
+# Keep the last chosen layout through drags. Rotating past a particular
+# angle must never move a plate out from under the player's pointer.
+var framing_preset := "three_quarter"
 var _fit_span := 0.0
 var _viewport: SubViewport
 var _container: SubViewportContainer
@@ -154,6 +157,7 @@ func _load_model() -> void:
 	queue_redraw()
 
 func reset_view() -> void:
+	framing_preset = "three_quarter"
 	_yaw = 0.5
 	_pitch = 0.38
 	_zoom = 13.5
@@ -161,6 +165,7 @@ func reset_view() -> void:
 	_camera_pose()
 
 func set_view(preset: String) -> void:
+	framing_preset = preset
 	set_spin(false)
 	match preset:
 		"profile":
@@ -224,6 +229,7 @@ func _camera_pose() -> void:
 
 
 func follow_view(stage: ModelStage) -> void:
+	framing_preset = stage.framing_preset
 	_yaw = stage._yaw
 	_pitch = stage._pitch
 	_zoom = stage._zoom

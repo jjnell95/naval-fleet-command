@@ -117,9 +117,9 @@ func test_all_authored_charts_have_valid_land_sea_positions_and_routes() -> void
 		assert_true(sc["terrain"].has("source"), sc["id"] + " names its geography source")
 		for l: Landmass in Terrain.landmasses:
 			assert_true(not Geometry2D.triangulate_polygon(l.points).is_empty(), sc["id"] + "/" + l.id + " triangulates")
-		var names := []
+		var names := {}
 		for ud in authored_units(sc, true):
-			names.append(ud["callsign"])
+			names[ud["callsign"]] = DataDB.platform(ud.platform)
 		for ud in authored_units(sc):
 			var spec := DataDB.platform(ud["platform"])
 			assert_true(spec != null, ud["platform"])
@@ -137,7 +137,11 @@ func test_all_authored_charts_have_valid_land_sea_positions_and_routes() -> void
 				assert_true(Terrain.first_land_contact(at, next) < 0, sc["id"] + ": " + ud["callsign"] + " patrol clears coast")
 				at = next
 		for obj in sc["objectives"]["victory"] + sc["objectives"]["loss"]:
-			for name in obj.get("callsigns", []): assert_true(name in names, name + " objective resolves")
+			for name in obj.get("callsigns", []):
+				assert_true(name in names, name + " objective resolves")
+				if obj.type == "aircraft_recovered":
+					var aircraft: PlatformSpec = names.get(name)
+					assert_true(aircraft != null and aircraft.domain == "air", name + " must be an aircraft")
 			if obj["type"] == "reach_area":
 				var p: Array = obj["center_nm"]
 				assert_true(not Terrain.is_land(Vector2(p[0], p[1])), sc["id"] + " objective in water")

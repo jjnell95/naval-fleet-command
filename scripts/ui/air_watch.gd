@@ -32,10 +32,13 @@ static func _line(code: String, summary: String, value: String, detail: String, 
 static func _mission_line(mission: AirMission, side: String) -> Dictionary:
 	var flying: Array[Unit] = []
 	var fuel := 1.0
+	var lowest: Unit
 	for a: Unit in mission.aircraft:
-		if a.faction == side and a.alive and a.in_flight():
+		if a.faction == side and a.alive and not a.departed and a.in_flight():
 			flying.append(a)
-			fuel = minf(fuel, a.fuel_fraction())
+			if lowest == null or a.fuel_fraction() < fuel:
+				fuel = a.fuel_fraction()
+				lowest = a
 	var base := mission.base
 	var deck := base.callsign.get_slice(" (", 0) if base != null and base.faction == side else ""
 	var task := mission.summary()
@@ -44,7 +47,9 @@ static func _mission_line(mission: AirMission, side: String) -> Dictionary:
 	if flying.is_empty() and base != null and base.alive and base.faction == side:
 		flying.append(base)
 	var code := "%s %d" % [mission.kind_name(), mission.id]
-	return _line(code, "%s · %s" % [deck, summary] if deck != "" else summary, state, task, flying, fuel < 0.35)
+	var row := _line(code, "%s · %s" % [deck, summary] if deck != "" else summary, state, task, flying, fuel < 0.35)
+	row["flight"] = lowest
+	return row
 
 
 static func _cycle_line(group: Array) -> Dictionary:
@@ -56,12 +61,14 @@ static func _cycle_line(group: Array) -> Dictionary:
 			units.append(member.aircraft)
 	else:
 		units.append(entry.base)
-	var who := entry.aircraft.callsign.trim_prefix(entry.base.callsign + " ")
+	var who := entry.flight_name()
 	if group.size() > 1:
 		who += " +%d" % (group.size() - 1)
-	var name := entry.base.callsign.get_slice(" (", 0)
+	var name := entry.base_name().get_slice(" (", 0)
 	var warn := held or (entry.aircraft.in_flight() and entry.aircraft.fuel_fraction() < 0.35)
-	return _line(entry.label(), "%s · %s" % [who, name], entry.remaining(), entry.explanation(), units, warn)
+	var row := _line(entry.label(), "%s · %s" % [who, name], entry.remaining(), entry.explanation(), units, warn)
+	row["flight"] = entry.aircraft
+	return row
 
 
 static func lines(manager: UnitManager, missions: AirMissionManager, side: String, pause: FlightPause = null) -> Array[Dictionary]:
@@ -72,12 +79,12 @@ static func lines(manager: UnitManager, missions: AirMissionManager, side: Strin
 	if manager == null:
 		return out
 	var schedule := FlightSchedule.new(manager.units, side)
-	# A reserve normally stays off the chart. Show a single countdown
-	# when the commander has chosen that aircraft's release as a pause.
-	if pause != null and pause.armed() and pause.aircraft.flight_state == Unit.FlightState.RESERVE:
-		var reserve := FlightSchedule.event_for(pause.aircraft, side)
-		if reserve != null:
-			out.append(_cycle_line([reserve]))
+	# Reserve and airborne rows are normally in F3. Keep just the
+	# individual flight the player asked to watch on the first page.
+	if pause != null and pause.armed():
+		var chosen := FlightSchedule.event_for(pause.aircraft, side)
+		if chosen != null and chosen.phase in [FlightSchedule.Phase.RESERVE, FlightSchedule.Phase.FLYING]:
+			out.push_front(_cycle_line([chosen]))
 	for group: Array in schedule.groups:
 		out.append(_cycle_line(group))
 	for base: Unit in schedule.alerts:
@@ -170,6 +177,9 @@ func tooltip(point: Vector2) -> String:
 		var first: Unit = row.units[0]
 		target = "aircraft" if first.is_aircraft() else "base"
 	var hint := "Click to select the %s. Right-click to locate without changing selection." % target if target != "" else "Open Air Operations with F3."
+	var flight: Unit = row.get("flight")
+	if flight != null:
+		hint += "\nShift-click to see %s in the flight schedule." % flight.callsign
 	return "%s\n%s\n%s" % [row.text, row.detail, hint]
 
 
@@ -196,8 +206,14 @@ func handle(chart: TacticalMap, event: InputEventMouseButton) -> void:
 		return
 	# Never hook an airframe that landed or was lost since the previous
 	# draw. A location jump preserves the group and its inspected report.
+	var row := row_at(point)
+	if left and event.shift_pressed:
+		var flight: Unit = row.get("flight")
+		if FlightSchedule.event_for(flight, chart.player_faction) != null:
+			chart.flight_schedule_requested.emit(flight)
+		return
 	var current: Array[Unit] = []
-	for u: Unit in row_at(point).get("units", []):
+	for u: Unit in row.get("units", []):
 		if u.faction == chart.player_faction and u.is_engageable():
 			current.append(u)
 	if current.is_empty():

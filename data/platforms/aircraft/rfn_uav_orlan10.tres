@@ -29,6 +29,7 @@ launch_requirement = "runway"
 weapon_loadout = {}
 decoy_count = 0
 fire_control_channels = 1
+recognition_note = "Look for a nose propeller, upturned outer wings and a single upright fin on a very slim tail."
 role = "Tactical ISR • emitter location"
 service_note = "A small catapult-launched drone flown to find out who is radiating. It carries nothing, it is barely visible, and it is how a shore command builds a picture without putting a maritime patrol aircraft over the water."
 source_status = "PUBLIC: platform identity, broad role and configuration family; see docs/REALISM.md. GAMEPLAY_ESTIMATE: speeds, endurance, sensor envelopes, loadouts, signatures and every combat parameter. Fictional scenario fit; not an operational capability claim."

@@ -29,6 +29,7 @@ launch_requirement = "helicopter"
 weapon_loadout = {}
 decoy_count = 0
 fire_control_channels = 1
+recognition_note = "A two-blade rotor spans the compact pod. Look below the rounded nose for a small ball fairing between the skids."
 role = "Corvette-launched unmanned ISR"
 service_note = "A small rotary drone flown from a corvette's flight deck. Passive optics only, and it exists so a ship with no helicopter still has something to look over the horizon with."
 source_status = "PUBLIC: platform identity, broad role and configuration family; see docs/REALISM.md. GAMEPLAY_ESTIMATE: speeds, endurance, sensor envelopes, loadouts, signatures and every combat parameter. Fictional scenario fit; not an operational capability claim."
