@@ -9,6 +9,7 @@ var _tm: TrackManager
 var _mm: MissionManager
 var _director: OperationDirector
 var _heard: Array = []
+var _positions: Array[Vector2] = []
 
 
 func _harness(units: Array, objectives: Dictionary, events: Array, seed := 7) -> OperationDirector:
@@ -23,7 +24,10 @@ func _harness(units: Array, objectives: Dictionary, events: Array, seed := 7) ->
 	_director.track_manager = _tm
 	_director.mission_manager = _mm
 	_heard = []
-	_director.message.connect(func(text: String) -> void: _heard.append(text))
+	_positions.clear()
+	_director.message.connect(func(text: String, point: Vector2) -> void:
+		_heard.append(text)
+		_positions.append(point))
 	var sc := {"player_faction": "BLUE", "map": {"anchor_lat": 68.0, "anchor_lon": 4.0}, "units": units,
 		"objectives": objectives, "events": events}
 	ScenarioLoader.populate(_um, sc)
@@ -193,6 +197,7 @@ func test_a_contact_report_is_a_datum_never_a_firing_solution() -> void:
 	# The message reads the reported position, in the chart's latitude and longitude.
 	assert_eq(_heard.size(), 1)
 	assert_true(_heard[0].contains(_director.chart_position(t.position)), _heard[0])
+	assert_eq(_positions, [t.position], "locate the reported fix")
 	assert_true(not _heard[0].contains(_director.chart_position(corvette.position)), "never the true position")
 	# A second report on a contact the plot already holds changes nothing.
 	assert_true(_tm.report_intel("BLUE", corvette, corvette.position, 1.0, 40.0, "Again") == null)
@@ -220,7 +225,8 @@ func test_tasking_changes_say_what_changed_and_a_bonus_never_blocks_the_win() ->
 	assert_eq(_mm.objective("deliver").text, "Deliver the cargo to the new box")
 	assert_true(_mm.objective("sink_corvette").optional)
 	assert_eq(_mm.briefing, "New orders.")
-	assert_eq(_mm.tasking_updates, [{"time_s": 600.0, "text": "TASKING UPDATE: the handover moves north; the corvette is a bonus target."}])
+	assert_eq(_positions, [Vector2(0, 25)])
+	assert_eq(_mm.tasking_updates, [{"time_s": 600.0, "text": "TASKING UPDATE: the handover moves north; the corvette is a bonus target.", "position": Vector2(0, 25)}])
 	_unit("Cargo").position = Vector2(0, 20)
 	_mm.record_order(_unit("Escort"), Order.move(Vector2(0, 25)))  # commanded, so the task is the commander's
 	_mm.tick(3600.0)
@@ -355,3 +361,25 @@ func test_a_moved_station_updates_the_computers_destination_without_overriding_p
 		assert_eq(ship.waypoints, plotted, "a human still has to respond to the update")
 		sim.free()
 		SimClock.set_paused(true)
+
+
+func test_locate_uses_the_first_quoted_fix_and_never_an_unmentioned_report() -> void:
+	var director := _harness(_convoy(), WATCH, [
+		{"id": "two", "at_s": 10, "objectives": {"briefing": "Revised patrol"},
+			"intel": [{"target": "Corvette", "error_nm": 6}, {"target": "Corvette", "error_nm": 12}],
+			"message": "Search {pos1} before {pos}."},
+		{"id": "without", "at_s": 30, "intel": [{"target": "Corvette", "error_nm": 4}],
+			"message": "Return to station.", "objectives": {}},
+	])
+	director.tick(10.0)
+	assert_eq(_positions.size(), 1)
+	assert_true(_positions[0].is_finite() and _positions[0] != _unit("Corvette").position)
+	assert_true(str(_heard[0]).begins_with("Search " + director.chart_position(_positions[0])))
+	var record: Dictionary = _mm.tasking_updates.back()
+	assert_eq(record.position, _positions[0])
+	_unit("Corvette").position += Vector2(40, 0)
+	director.tick(31.0)
+	assert_eq(_positions[1], Vector2.INF)
+	assert_true(not _mm.tasking_updates.back().has("position"))
+	assert_eq(record.position, _positions[0], "a dispatch never follows its subject")
+	_cleanup()

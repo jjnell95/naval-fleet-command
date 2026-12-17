@@ -1,6 +1,69 @@
 extends "res://tests/command_case.gd"
 
 
+func test_observer_handles_group_reordering_losses_and_reports_without_changing_the_hook() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var view := main._world_view
+	var m := main.map
+	var own := m._own_units()
+	m.select_units([own[0], own[1]])
+	view._process(0.016)
+	assert_eq(view._focus.unit, own[0])
+	assert_true(not view._hooked_anew())
+	m.select_units([own[1], own[0]])
+	assert_true(not view._hooked_anew(), "a new lead is still the same group")
+	view._process(0.016)
+	assert_eq(view._focus.unit, own[1])
+	m.select_units([own[0]])
+	assert_true(not view._hooked_anew(), "losing a member doesn't cancel a sinking shot")
+	view._process(0.016)
+	assert_eq(view._focus.unit, own[0])
+	m.select_units([own[0], own[1]])
+	assert_true(view._hooked_anew(), "adding a member is a fresh selection")
+	view._process(0.016)
+	var report := Track.new()
+	report.id = "T0327"
+	report.position = Vector2(9, 6)
+	m.select_track(report)
+	assert_true(view._hooked_anew())
+	view._process(0.016)
+	assert_eq(view._focus.track, report)
+	assert_eq(view._focus.position, report.position)
+	assert_eq(m.selected, [own[0], own[1]])
+	m.clear_selection()
+	view._process(0.016)
+	assert_eq(view._focus.key, "force")
+	assert_eq(view._focus.position, WorldPresentation.force_focus(own).position)
+	_close(main)
+
+
+func test_the_observer_keeps_a_sinking_subject_until_a_new_contact_is_selected() -> void:
+	var main := _open("northern_passage.json")
+	_window(main)
+	var m := main.map
+	var view := main._world_view
+	var own := m._own_units()
+	m.select_units([own[0], own[1]])
+	view._process(0.016)
+	var key := view._focus_key
+	assert_true(view._scene.has_record(key))
+	own[0].alive = false
+	m.select_units([own[1]])
+	SimClock.sim_time += SimClock.TICK_DT
+	view._process(0.016)
+	assert_true(view._scene.is_dying(key))
+	assert_eq(view._focus.unit, own[0], "pruning the group keeps the sinking subject")
+	var fix := Track.new()
+	fix.id = "T0328"
+	fix.position = Vector2(5, 6)
+	m.select_track(fix)
+	view._process(0.016)
+	assert_eq(view._focus.track, fix, "choosing a contact immediately leaves the sinking ship")
+	assert_eq(m.selected, [own[1]])
+	_close(main)
+
+
 func test_classic_tab_keeps_working_in_the_full_observer_and_only_cycles_when_the_view_has_input() -> void:
 	var main := _open("northern_passage.json")
 	_window(main)
