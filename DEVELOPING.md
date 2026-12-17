@@ -127,12 +127,14 @@ godot --path .                               # the operations desk
 ```sh
 godot --headless --path . --script tests/run_tests.gd                                  # the whole suite
 godot --headless --path . --script tests/run_tests.gd -- --only=test_attack.gd,test_cds.gd   # a few files
-python3 tools/test_runner_self_check.py "$(command -v godot)"                         # the runner catches immediate and deferred errors
+python3 tools/test_runner_self_check.py "$(command -v godot)"                         # check targeted runs and immediate and deferred errors
 ```
 
 Each run creates a private library under `user://test-run-…` and redirects the default log, saves and settings with it. Tests with their own overrides should restore the previous values when done. The runner discovers every `tests/test_*.gd` file in name order, so a new test file needs no registration. Each file extends `TestCase` (`tests/test_case.gd`) and each `test_*` method is a test. The runner resets the static world state (terrain, sea floor, weather, light, jammers) before each file, so a file starts from open ocean in daylight; within a file, a test that loads a coast or sets the environment should clear it again. An engine error during a test fails it. The full suite takes several minutes. It ends with `N tests, 0 failed`.
 
 ## Interface suites
+
+For a targeted run, `--only` takes comma-separated filenames from `tests/`. Repeating the flag combines the selections. Files run once each, in discovery order. A missing suite or empty selection stops the run before the first test and exits with code 2.
 
 `.github/workflows/tests.yml` runs on every pull request and on pushes to `main`. It first checks that the scenario data is what the builders write (`rebuild_all.py --check`, under Data builders), imports the project, runs `tools/test_runner_self_check.py` and the regression tests, and then these. The two Python scripts run headless; the rest drive the real game window with mouse and keyboard and need a display, so on a server wrap each in `xvfb-run -a -s "-screen 0 1280x720x24"` with the screen size matching `--resolution`. `$GODOT` is the path to the Godot binary.
 

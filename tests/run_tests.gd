@@ -29,11 +29,45 @@ static func reset_world() -> void:
 	SubmarinePower.events.clear()
 
 
+## Resolve the entire selection before starting a test. A valid name beside
+## a misspelling must not make a partial run look complete.
+static func select_suites(paths: Array[String], args: PackedStringArray) -> Array[String]:
+	var files := {}
+	for path in paths:
+		files[path.get_file()] = true
+	var wanted := {}
+	for arg: String in args:
+		if arg != "--only" and not arg.begins_with("--only="):
+			continue
+		var names := arg.trim_prefix("--only=")
+		if arg == "--only" or names.is_empty():
+			print("ERROR --only needs a suite name, for example --only=test_geo.gd")
+			return []
+		for item: String in names.split(","):
+			var name := item.strip_edges()
+			if not files.has(name):
+				print("ERROR Unknown test suite '%s' in %s. Use filenames from tests/." % [name, arg])
+				return []
+			wanted[name] = true
+	if wanted.is_empty():
+		return paths
+	return paths.filter(func(path: String) -> bool: return wanted.has(path.get_file()))
+
+
 func _initialize() -> void:
 	call_deferred("_run")
 
 
 func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var paths := discover()
+	if args.has("--self-test-runtime-error"):
+		paths = ["res://tests/fixtures/runtime_error.gd"]
+	paths = select_suites(paths, args)
+	if paths.is_empty():
+		print("ERROR No tests run")
+		quit(2)
+		return
 	# The library, saves and log must be private even when no command-line
 	# options were supplied. Never reuse a directory from a previous crash.
 	var scratch := "user://test-run-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]
@@ -52,14 +86,6 @@ func _run() -> void:
 		debug.log_events = false
 	var total := 0
 	var failed := 0
-	var paths := discover()
-	if OS.get_cmdline_user_args().has("--self-test-runtime-error"):
-		paths = ["res://tests/fixtures/runtime_error.gd"]
-	# `-- --only=test_attack.gd,test_cds.gd` runs a few files while working on them.
-	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--only="):
-			var wanted := arg.get_slice("=", 1).split(",", false)
-			paths = paths.filter(func(path: String) -> bool: return wanted.has(path.get_file()))
 	for path in paths:
 		reset_world()
 		var script: GDScript = load(path)
