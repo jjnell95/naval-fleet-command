@@ -30,6 +30,7 @@ AFT_ENGINES = {"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b"}
 
 # Number of tyres on the nose, then on each main assembly (sorted).
 WHEELS = {
+    "usmc_fighter_av8b": (1, 1, 1, 2),
     "fra_mpa_atlantic2": (2, 2, 2), "rfn_mpa_il38n": (2, 4, 4), "jmsdf_mpa_p1": (2, 4, 4),
     "pla_aew_kj500": (2, 4, 4), "pla_mpa_y8q": (2, 4, 4),
     "usn_uav_mq25": (2, 1, 1), "usn_uav_mq4c": (1, 2, 2), "rfn_uav_orion": (1, 1, 1),
@@ -49,6 +50,8 @@ ROTORS = {
     "cw90_ka27": ((3, 3), 0, 4), "rfn_helo_ka27": ((3, 3), 0, 4),
     "rfn_aew_ka31": ((3, 3), 0, 4), "cw90_sh3h": ((5,), 5, 5),
     "jmsdf_helo_sh60k": ((4,), 4, 4),
+    "pla_helo_z9c": ((4,), 11, 3), "pla_helo_z20f": ((5,), 4, 4),
+    "pla_aew_z18j": ((6,), 5, 4), "pla_helo_z18f": ((6,), 5, 4),
 }
 
 
@@ -65,9 +68,10 @@ def inspect_rotors(model, main, tail, wheels):
             yield "coaxial rotors need separate heights on the same shaft"
         if sum(k.startswith("MainRotorPivotCounter") for k in hubs) != 1:
             yield "one coaxial head must counter-rotate"
+    parts = model.named("blade") + model.named("fenestron blade")
     for k, count in zip(hubs + tails, (*main, tail)):
         origin = model.pivots[k]
-        blades = [p.verts - origin for p in model.named("blade") if p.pivot == k]
+        blades = [p.verts - origin for p in parts if p.pivot == k]
         if not blades:
             yield f"{k} is missing its blades"
             continue
@@ -233,6 +237,27 @@ def inspect_dome(model):
             yield "support fouls the rotating dome"
 
 
+def inspect_vector_ports(model):
+    """All four outlets must stay attached and clear the ground through the turn."""
+    axles = {k: v for k, v in model.pivots.items() if k.startswith("JetVectorPivot")}
+    if len(axles) != 2 or len(model.named("vector duct")) != 4:
+        yield "expected two pairs of turning nozzles"
+        return
+    ground = min(p.bounds()[0][2] for p in model.named("tyre"))
+    for key, origin in axles.items():
+        group = [p for p in model.parts if p.pivot == key]
+        for name, count in (("vector duct", 2), ("recess", 2), ("vane", 6)):
+            if sum(p.name == name for p in group) != count:
+                yield f"{key}: expected {count} moving parts named {name}"
+        outlets = [p for p in group if p.name == "vector duct"]
+        if {np.sign(p.verts[:, 1].mean()) for p in outlets} != {-1, 1}:
+            yield f"{key}: one nozzle needed on each side"
+        # A point cannot fall farther below the axle than its radial distance.
+        delta = np.vstack([p.verts for p in group]) - origin
+        if origin[2] - np.hypot(delta[:, 0], delta[:, 2]).max() <= ground:
+            yield f"{key}: swivel intersects the deck"
+
+
 def inspect_lettering(model):
     avoid = {"door", "door inset", "porthole", "window", "gear bay", "sponson", "crew door"}
     letters = model.named("service lettering")
@@ -255,6 +280,8 @@ def main():
             problems.extend(f"{key}: {item}" for item in inspect_props(model, *PATROL_PROPS[key]))
         if key == "pla_aew_kj500":
             problems.extend(f"{key}: {item}" for item in inspect_fixed_dome(model))
+        if key == "usmc_fighter_av8b":
+            problems.extend(f"{key}: {item}" for item in inspect_vector_ports(model))
         if key == "usaf_aew_e3":
             problems.extend(f"{key}: {item}" for item in inspect_dome(model))
         if key in AFT_ENGINES:

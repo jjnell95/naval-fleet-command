@@ -877,7 +877,7 @@
   {
     "id": "pla_aew_z18j",
     "kind": "platform",
-    "triangles": 1570
+    "triangles": 18494
   },
   {
     "id": "pla_aor_type903a",
@@ -947,17 +947,17 @@
   {
     "id": "pla_helo_z18f",
     "kind": "platform",
-    "triangles": 1626
+    "triangles": 17790
   },
   {
     "id": "pla_helo_z20f",
     "kind": "platform",
-    "triangles": 1008
+    "triangles": 14866
   },
   {
     "id": "pla_helo_z9c",
     "kind": "platform",
-    "triangles": 1366
+    "triangles": 13904
   },
   {
     "id": "pla_hhq10",
@@ -1527,7 +1527,7 @@
   {
     "id": "usmc_fighter_av8b",
     "kind": "platform",
-    "triangles": 5208
+    "triangles": 15348
   },
   {
     "id": "usmc_kc130j",

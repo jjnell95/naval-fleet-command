@@ -419,19 +419,23 @@ def catalogue():
     helicopter("pla_helo_z9c", "Z-9C shipboard helicopter", "Z-9C", "China",
                ["pla_klc1_radar", "pla_dipping_sonar"], {"pla_yu7": 1}, 150,
                length_m=13.7, endurance_s=9000.0, health=16.0, sonobuoy_count=4, sonobuoy_sensitivity_nm=14.0,
+               recognition_note="Look for a circular opening in the fin. The tail fan sits inside a rim, with small upright fins near the ends of the tailplane.",
                role="Shipboard ASW / over-the-horizon targeting",
                service_note="A light helicopter: one torpedo, a small dipping set and very few buoys.")
     helicopter("pla_helo_z20f", "Z-20F naval helicopter", "Z-20F", "China",
                ["pla_z20f_radar", "pla_dipping_sonar"], {"pla_yu7": 2}, 160,
                length_m=20.0, endurance_s=12600.0, health=20.0, sonobuoy_count=16, sonobuoy_sensitivity_nm=15.0,
+               recognition_note="Five main blades sweep above a wide cabin. A round drum under the belly and two short side wings distinguish this naval version.",
                role="Shipboard ASW / localization")
     helicopter("pla_aew_z18j", "Z-18J early-warning helicopter", "Z-18J", "China",
                ["pla_z18j_radar", "pla_air_esm"], {}, 145,
                length_m=23.0, endurance_s=14400.0, health=22.0, signature_factor=0.3, cruise_altitude_m=3000.0,
+               recognition_note="A raised fairing sits on the boom behind the cabin. Look for a broad folded panel beneath the rear ramp and a six-blade rotor.",
                role="Carrier early-warning picture", service_note="A retractable radar under a big helicopter: hours of radar picture, at helicopter altitude.")
     helicopter("pla_helo_z18f", "Z-18F ASW helicopter", "Z-18F", "China",
                ["pla_z20f_radar", "pla_dipping_sonar"], {"pla_yu7": 4}, 145,
                length_m=23.0, endurance_s=14400.0, health=22.0, signature_factor=0.3, sonobuoy_count=32, sonobuoy_sensitivity_nm=15.0,
+               recognition_note="The long cabin hangs below a six-blade rotor. A pale dome under the chin and two short wings distinguish it from the Z-18J.",
                role="Carrier ASW / buoy fields")
     platform("pla_aor_type903a", "Type 903A replenishment ship (Fuchi II)", "AOR Type 903A", "China", "replenishment ship",
              ["pla_nav_radar", "pla_esm"], {},

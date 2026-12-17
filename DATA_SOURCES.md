@@ -8,6 +8,18 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Harrier II Plus in Reference
+
+[BAE Systems’ AV-8B overview](https://www.baesystems.com/en/article/bae-systems-to-support-u-s--av-8b-harrier-fleet-to-2029) and the [Harrier II design description and photographs](https://en.wikipedia.org/wiki/McDonnell_Douglas_AV-8B_Harrier_II) informed the high wing, outrigger gear and two pairs of swivelling outlets. The original model wears US markings across the shared AV-8B+ entry.
+
+The landing path, angles and timing are visual estimates. The two aircraft aboard America in the fictional Norwegian exercise are a guest detachment. They do not imply a real 2027 deployment. Aircraft performance and recovery times are unchanged.
+
+## Z-series helicopters in Reference
+
+The [Harbin Z-9](https://en.wikipedia.org/wiki/Harbin_Z-9) family’s enclosed tail fan and the [Z-20](https://migflug.com/aircraft/z-20/) family’s five-blade main rotor give them different outlines. The Z-9C here uses the eleven-blade fan of the Z-9B family. The [Changhe Z-18](https://en.wikipedia.org/wiki/Changhe_Z-18) photographs and [variant descriptions](https://migflug.com/aircraft/changhe-z-18/) inform the cabin, chin and folded rear panel. For the game’s two Z-18 models the rotor layout and fixed tricycle gear are approximated from the related [Changhe Z-8](https://www.airforce-technology.com/projects/changhez8transport/).
+
+These are visual references. The artwork was built for the game. No change to aircraft performance, loadouts or detection.
+
 ## Shipboard helicopters in Reference
 
 The [National Naval Aviation Museum](https://www.history.navy.mil/content/history/museums/nnam/explore/collections/aircraft/s/sh-3a-sea-king.html) describes the Sea King’s boat hull and retractable wheels. [Hickory Aviation Museum](https://www.hickoryaviationmuseum.org/aircraft/sikorsky-sh-3h-sea-king/) lists the SH-3H fuselage and rotor dimensions. [This Day in Aviation](https://www.thisdayinaviation.com/tag/sikorsky-sh-3a-sea-king/) gives a 22.1 m overall size for the family. [Mitsubishi](https://www.mhi.com/business/products-services/space-defense/defense-aircraft/sh-60k-maritime-patrol-helicopter) gives the SH-60K dimensions with rotors turning. [SeaForces](https://www.seaforces.org/marint/Japan-Maritime-Self-Defense-Force/AIRCRAFT/Mitsubishi-SH-60K.htm) describes the expanded cabin.
