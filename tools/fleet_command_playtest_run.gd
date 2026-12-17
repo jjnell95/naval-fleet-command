@@ -1247,6 +1247,23 @@ func _air_watch_trial() -> void:
 	await _frames()
 	checks["the one watched flight stays on the chart"] = not operations.visible and not watch.rows.is_empty() and watch.rows[0].code == "AIRBORNE" and watch.rows[0].units == [helicopter] and m.selected == [america]
 	await _shot("flight-rtb-watch")
+	await _key_in(main.get_viewport(), KEY_F3, false, true)
+	await _type_in(schedule._find, "Seahawk")
+	checks["can follow the chosen aircraft"] = _fits(schedule._follow) and not schedule._follow.disabled and schedule.selected().aircraft == helicopter
+	if not checks["can follow the chosen aircraft"]:
+		return
+	await _click_control(schedule._follow)
+	var view := main._world_view
+	checks["follow keeps the ship selected and the watch armed"] = view._followed_aircraft == helicopter and m.selected == [america] and pause.aircraft == helicopter and not operations.visible
+	var saved := view.capture_camera_view()
+	view.set_orbit(53.0, 19.0, 0.66)
+	await _click_control(view._full_button)
+	await _frames()
+	checks["the follow lens holds the helicopter at liftoff"] = main._world_full and view._scene.camera.fov < WorldCamera.FOV_DEG and view._focus.get("unit") == helicopter
+	await _shot("flight-liftoff")
+	await _click_control(view._full_button)
+	checks["return to the same chart while following"] = not main._world_full and view._followed_aircraft == helicopter
+	view.restore_camera_view(saved)
 	checks["recall the airborne helicopter"] = helicopter.airborne() and manager.issue_order(helicopter, Order.return_to_base())
 	checks["returning clears the watch on the same clock tick"] = SimClock.paused and not pause.armed()
 	await _shot("flight-inbound")
@@ -1258,6 +1275,8 @@ func _air_watch_trial() -> void:
 			break
 		SimClock.advance(1.0)
 	checks["the flight recovers into turnaround"] = on_final and helicopter.flight_state == Unit.FlightState.TURNAROUND
+	await _frames()
+	checks["landing returns the observer to the selected ship"] = view._followed_aircraft == null and view._focus.get("unit") == america and m.selected == [america] and is_equal_approx(view._scene.camera.fov, WorldCamera.FOV_DEG)
 	await _shot("flight-turnaround")
 	checks["the servicing aircraft selects USS America"] = watch.rows.any(func(row: Dictionary) -> bool: return row.code == "SERVICE" and row.units == [america])
 	await _click(transform * watch.title.get_center())

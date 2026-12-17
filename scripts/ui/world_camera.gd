@@ -350,7 +350,7 @@ func frame_shot(delta: float, origin_nm: Vector2, subject: Dictionary, lookup: C
 				shot = _detached_shot(origin_nm, subject)
 			_:
 				shot = _tether_shot(delta, subject)
-	var factor := float(_lens.get(mode, 1.0))
+	var factor := float(shot.get("flight_lens", _lens.get(mode, 1.0)))
 	shot["fov"] = FOV_DEG if factor == 1.0 else rad_to_deg(2.0 * atan(tan(deg_to_rad(FOV_DEG * 0.5)) * factor))
 	shot["cut"] = _cut
 	_cut = false
@@ -372,6 +372,7 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 		want_pitch += (15.0 + bow * 19.0) * share * smoothstep(MIN_PITCH, 8.0, orbit_pitch) * (1.0 - smoothstep(14.0, 42.0, orbit_pitch))
 	var frame_span := framing_length(subject)
 	var span := float(subject.get("length", 150.0))
+	var following: bool = subject.get("follow_flight", false) == true and subject.has("airframe") and subject.has("own_deck")
 	var rate := 1.0 if _cut or not _valid else 1.0 - exp(-FOLLOW_RATE * delta)
 	_az = wrapf(_az + Geo.heading_delta(_az, want_az) * rate, 0.0, 360.0)
 	_pitch = lerpf(_pitch, want_pitch, minf(rate * 2.0, 1.0))
@@ -388,11 +389,15 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 		want_dist = span * zoom
 	elif subject.has("airframe"):
 		# Ease out of the wider shot as a flight leaves its own deck.
-		var free := 1.0 - smoothstep(span, span * 1.55, frame_span)
+		var free := 1.0 if following else 1.0 - smoothstep(span, span * 1.55, frame_span)
 		if free > 0.0:
 			var fit := outline_fit(subject.airframe, subject.attitude, direction, viewport_aspect, 0.80, span * 1.32)
 			shift = Vector3(fit.x, fit.y, fit.z) * free
 			want_dist = lerpf(want_dist, maxf(span * 0.62, fit.w * zoom), free)
+			if following:
+				# Leave enough context to read the pad or the takeoff run.
+				var deck_span := float(subject.own_deck.length)
+				want_dist *= 1.0 + 1.25 * smoothstep(span, maxf(deck_span, span + 1.0), frame_span)
 		if share > 0.0:
 			var pair := pickup_fit(subject, direction, viewport_aspect)
 			shift = shift.lerp(Vector3(pair.x, pair.y, pair.z), share)
@@ -404,7 +409,12 @@ func _tether_shot(delta: float, subject: Dictionary) -> Dictionary:
 	# Test clearance along the same orbit ray, including the framing shift.
 	target += shift
 	var distance := deck_clearance_distance(subject, direction, _dist, shift)
-	return {"eye": target + direction * distance, "look": target}
+	var shot := {"eye": target + direction * distance, "look": target}
+	# Preserve the chosen zoom by narrowing the lens when the hull
+	# keeps the eye farther away. Other tethers retain the whole ship.
+	if following and distance > _dist:
+		shot["flight_lens"] = clampf(_dist / distance, 0.04, 1.0)
+	return shot
 
 
 ## Keep the same fill and zoom when a hill forces the eye higher.

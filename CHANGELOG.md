@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Flight deck camera, December 2026
+
+- **Follow Flight** in F3 can pick out an individual aircraft on a busy deck. The camera keeps the airframe in view through departure and landing with a narrower field of view near the hull. Turning the wheel still changes zoom.
+- The chart selection and flight watch stay in place. After landing the observer returns to the selected ship or group.
+
 ## Returning beyond the chart, December 2026
 
 - Select an airborne flight in F3 to see **Return off map** when it has no landing site. A flight sent off the chart remains on the schedule until it leaves. If a compatible destination opens first, the aircraft can divert.

@@ -89,7 +89,7 @@ Select a submerged friendly boat such as [USS Ohio](docs/2026-12-14-ohio.png) an
 
 In missions with communication windows, the observer switches to the last report when the link drops. The crew log separates requests at the desk from orders the boat has acknowledged.
 
-Aircraft bank, pitch and lower their gear in the 3D view. Open **Air Operations** (**F3**) and choose **Follow Flight** to watch an aircraft while another unit stays selected on the chart.
+Aircraft bank, pitch and lower their gear in the 3D view. Open **Air Operations** (**F3**) and choose **Follow Flight** to watch an aircraft while another unit stays selected on the chart. When the aircraft is visible on deck, the camera follows it even if another flight is due out first. The observer keeps a [closer view near the ship](docs/2026-12-17-flight-liftoff.png) and returns to the chart selection after landing.
 
 ## The command loop
 

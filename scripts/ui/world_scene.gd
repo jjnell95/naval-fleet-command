@@ -1763,6 +1763,43 @@ func focus_frame(key: String, fit_model := false) -> Dictionary:
 	return frame
 
 
+## Follow Flight uses one specific visible airframe, even when another
+## aircraft is next to launch. Until we draw it, keep the ordinary host view.
+func follow_frame(key: String, flight: Unit, subject: Dictionary) -> Dictionary:
+	if flight == null or not flight.alive or flight.departed or subject.is_empty():
+		return subject
+	var rec: Dictionary = _records.get(key, {})
+	var entry: Dictionary = rec.get("entry", {})
+	if entry.get("kind") != "own":
+		return subject
+	if flight.in_flight() and entry.get("unit") == flight and subject.has("airframe"):
+		# The last metres of a landing use the displayed attitude of the
+		# moving deck. Turn with that model as it lines up over the pad.
+		if subject.has("own_deck"):
+			var nose: Vector3 = subject.attitude.x
+			subject["heading"] = rad_to_deg(atan2(nose.x, -nose.z))
+		subject["follow_flight"] = true
+		return subject
+	if flight.flight_state != Unit.FlightState.LAUNCHING or not _flight_deck.visible or not _flight_deck.parked.has(flight):
+		return subject
+	var base := _flight_deck.ship
+	if base == null or flight.home != base or entry.get("unit") != base or base.faction != flight.faction or not base.alive or base.departed:
+		return subject
+	var node: Node3D = _flight_deck.parked[flight].node
+	if not node.visible or not LightPoints.AIRFRAMES.has(flight.spec.id):
+		return subject
+	var pose := _flight_deck.transform * node.transform
+	var frame := {
+		"position": pose.origin, "attitude": pose.basis, "domain": "air",
+		"length": flight.spec.length_m, "heading": rad_to_deg(atan2(pose.basis.x.x, -pose.basis.x.z)),
+		"live": true, "follow_flight": true, "airframe": LightPoints.AIRFRAMES[flight.spec.id],
+		"detail": "%s  ·  Launching" % flight.callsign,
+	}
+	if entry.get("domain") == "surface":
+		frame["own_deck"] = {"position": (rec.root as Node3D).position, "length": float(entry.length_m), "height": float(rec.height_m)}
+	return frame
+
+
 ## Pick from the drawn models, including unlabelled hulls that can obscure a held contact.
 ## A direct hit wins over the small cursor allowance; overlapping hits resolve front to back.
 func pick_entry(screen: Vector2, display_scale := Vector2.ONE, aboard := "") -> Dictionary:
