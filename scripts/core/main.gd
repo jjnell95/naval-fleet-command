@@ -36,6 +36,7 @@ var voice: CrewVoice
 var _control_groups: Dictionary = {}
 var regional: RegionalMap
 var _view_editor: ChartViewEditor
+var _pause_timer := PauseTimer.new()
 
 var _library: PlatformLibrary
 var _report: AfterAction
@@ -218,6 +219,7 @@ func _ready() -> void:
 	_world_view.contact_menu_requested.connect(_on_world_contact_menu)
 	_view_frame.add_child(_world_view)
 	_world_view.watch.display = data_display
+	_world_view.watch.pause_timer = _pause_timer
 	_world_view.watch.action_requested.connect(_run_palette_action)
 	map.context_menu_requested.connect(_on_map_context)
 	contact_panel.track_manager = simulation.track_manager
@@ -245,6 +247,7 @@ func _ready() -> void:
 	command_bar.name = "CommandBar"
 	command_bar.map = map
 	command_bar.display = data_display
+	command_bar.pause_timer = _pause_timer
 	command_bar.action_requested.connect(_run_palette_action)
 	$Layout.add_child(command_bar)
 	$Layout.move_child(command_bar, 1)
@@ -607,6 +610,8 @@ func _refused(path: String, document: Dictionary = {}) -> bool:
 func _close_engagement_dialogs() -> void:
 	_control_groups.clear()
 	_view_editor.hide()
+	_pause_timer.hide()
+	_pause_timer.reset()
 	regional.views.restore({})
 	command_bar.groups.refresh(_control_groups, map)
 	if _mark_dialog != null:
@@ -902,6 +907,7 @@ func _capture_presentation() -> Dictionary:
 		"reveal_on_return": map.reveal_on_return,
 		"time_rate": SimClock.multiplier(),
 		"pause_at_station": _sailing.pause_at_station,
+		"pause_after": _pause_timer.remaining(),
 		"autosaved_at": _autosaved_at,
 		# The rules the engagement is fought under; a load continues under them (_install_engagement).
 		"options": engagement_options(),
@@ -976,6 +982,7 @@ func _restore_presentation(d: Dictionary) -> void:
 				index = i
 	SimClock.set_speed_index(index)
 	_sailing.pause_at_station = bool(d.get("pause_at_station", false))
+	_pause_timer.restore(d.get("pause_after"))
 	_autosaved_at = float(d.get("autosaved_at", SimClock.sim_time))
 	_command_guide.restore(d.get("command_guide", {}))
 	# Everything the restored picture holds was called before the save.
@@ -1314,13 +1321,15 @@ func _build_screens() -> void:
 	_saves.hide()
 	_build_mark_dialog()
 	_view_editor = ChartViewEditor.new()
-	_view_editor.theme = theme
 	_view_editor.notice.connect(radio.advise)
-	_view_editor.visibility_changed.connect(func() -> void:
-		if not _view_editor.visible:
-			_restore_modal_pause_if_clear()
-			call_deferred("_focus_map_if_clear"))
-	add_child(_view_editor)
+	_pause_timer.changed.connect(radio.advise)
+	for window: Window in [_view_editor, _pause_timer]:
+		window.theme = theme
+		window.visibility_changed.connect(func() -> void:
+			if not window.visible:
+				_restore_modal_pause_if_clear()
+				call_deferred("_focus_map_if_clear"))
+		add_child(window)
 
 
 func _build_mark_dialog() -> void:
@@ -1511,6 +1520,7 @@ func _has_visible_modal() -> bool:
 	return _air_picking \
 		or (_mark_dialog != null and _mark_dialog.visible) \
 		or (_view_editor != null and _view_editor.visible) \
+		or (_pause_timer != null and _pause_timer.visible) \
 		or (_menu != null and _menu.visible) \
 		or (_briefing != null and _briefing.visible) \
 		or (_editor != null and _editor.visible) \
@@ -1964,6 +1974,8 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "toggle_graticule", "label": "Graticule", "description": "Latitude and longitude lines on the chart.", "shortcut": "", "enabled": true, "state": _on_off(layers, "graticule")},
 		{"id": "toggle_key", "label": "Symbol key", "description": "The NTDS symbol key.", "shortcut": "F2", "enabled": true, "state": _on_off(layers, "key")},
 		{"id": "range_circle", "label": "Range circle", "description": "Draw a circle from the selected platform to the cursor. Choose again to fix it, then clear it.", "shortcut": "" if classic_keys else "B", "enabled": true},
+		{"id": "pause_timer", "label": "Set pause timer", "description": "Pause automatically after an interval of game time.", "shortcut": "Shift+T", "enabled": not _mission_over(), "state": PauseTimer.format_time(ceili(_pause_timer.remaining())) if _pause_timer.armed() else "off"},
+		{"id": "clear_pause_timer", "label": "Clear pause timer", "description": "Cancel the scheduled pause.", "enabled": _pause_timer.armed()},
 		{"id": "toggle_pause", "label": "Pause or resume time", "description": "Stop or resume simulation time without changing acceleration.", "shortcut": "P" if classic_keys else "Space", "enabled": true, "state": "paused" if SimClock.paused else "running"},
 		{"id": "debrief", "label": "Debrief", "description": "Review the after-action report and replay the chart once the mission ends.", "shortcut": "F1", "enabled": not _last_report.is_empty(), "reason": "The mission is still running."},
 		{"id": "briefing", "label": "Orders and briefing", "description": "Objectives, failure conditions, environment and controls.", "shortcut": "F1", "enabled": true},
@@ -2065,6 +2077,7 @@ func _run_palette_action(id: String) -> void:
 					if _world_full:
 						button = _world_view.watch.buttons.time_menu
 					items = CommandBar.time_items()
+					items.append_array(_pause_timer.menu_items(_mission_over()))
 				"options_menu":
 					items = CdsMenus.options_items(_cds_state())
 			_cds_menus.open(items, button.get_global_rect().position + Vector2(0, button.size.y))
@@ -2198,6 +2211,12 @@ func _run_palette_action(id: String) -> void:
 			regional.toggle_radar_coverage()
 		"range_circle":
 			map.toggle_range_circle()
+		"pause_timer":
+			if not _mission_over():
+				_begin_modal_pause(true)
+				_pause_timer.open_timer()
+		"clear_pause_timer":
+			_pause_timer.clear_timer()
 		"toggle_pause":
 			_toggle_pause()
 		"briefing":
@@ -2327,7 +2346,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	# time hotkeys cannot leak through and change a mission behind a modal.
 	if _command_palette.visible:
 		return
-	if _mark_dialog.visible or _view_editor.visible:
+	if _mark_dialog.visible or _view_editor.visible or _pause_timer.visible:
 		return
 	if _key_help.visible:
 		_key_help.close()
@@ -2464,6 +2483,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if k.shift_pressed:
 		match k.keycode:
+			KEY_T:
+				_run_palette_action("pause_timer")
 			KEY_Z:
 				_run_palette_action("save_chart_view")
 			KEY_B:
@@ -3444,6 +3465,7 @@ func _on_engagement_rejected(shooter: Unit, spec: WeaponSpec, reason: String) ->
 
 
 func _on_mission_ended(result: String, summary: String) -> void:
+	_pause_timer.reset()
 	_flush_round_reports(true)
 	if data_display != null:
 		data_display.close_details()
@@ -4229,6 +4251,7 @@ func _keep_contact_hooked() -> void:
 
 
 func _on_clock_tick(_dt: float) -> void:
+	_pause_timer.check_deadline()
 	_keep_contact_hooked()
 	_flush_round_reports()
 	_report_damage_control()

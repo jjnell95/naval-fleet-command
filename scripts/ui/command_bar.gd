@@ -7,6 +7,7 @@ signal action_requested(id: String)
 
 var map: TacticalMap
 var display: DataDisplay
+var pause_timer: PauseTimer
 var restore_panes: Button
 var watch_clock: Button
 var buttons: Dictionary = {}
@@ -107,7 +108,7 @@ func _ready() -> void:
 	speed.custom_minimum_size.x = 62.0
 	speed.focus_mode = Control.FOCUS_NONE
 	speed.add_theme_font_size_override("font_size", 14)
-	speed.tooltip_text = "Choose time acceleration. Combat returns the watch to 1×."
+	speed.tooltip_text = "Choose time acceleration or set a pause timer. Combat returns the watch to 1×."
 	speed.pressed.connect(func() -> void: action_requested.emit("time_menu"))
 	row.add_child(speed)
 	buttons["time_menu"] = speed
@@ -185,7 +186,7 @@ func refresh() -> void:
 	buttons["weapon_control"].disabled = map.selected.is_empty()
 	# The asked rate, with what is delivered beside it while the battle cannot keep up.
 	buttons["time_menu"].text = "%s ▾" % SimClock.rate_text().replace("x", "×")
-	var speed_tip := "Choose time acceleration. Combat returns the watch to 1×."
+	var speed_tip := "Choose time acceleration or set a pause timer. Combat returns the watch to 1×."
 	if SimClock.rate_short():
 		speed_tip += "\nRunning at %d× of the %d× asked: the battle is too heavy for this speed." % [maxi(1, roundi(SimClock.achieved_rate())), int(SimClock.multiplier())]
 	buttons["time_menu"].tooltip_text = speed_tip + "  [%s]" % KeyCommands.scale_keys()
@@ -196,7 +197,8 @@ func refresh() -> void:
 	if int(SimClock.paused) != _pause_state:
 		_pause_state = int(SimClock.paused)
 		buttons["toggle_pause"].icon = UITheme.watch_light(SimClock.paused)
-	buttons["toggle_pause"].text = "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
+	var caption := "RESUME  ▷" if SimClock.paused else "PAUSE  %s" % SimClock.rate_text().replace("x", "×")
+	buttons["toggle_pause"].text = pause_timer.pause_caption(caption) if pause_timer != null else caption
 	_update_hint()
 
 

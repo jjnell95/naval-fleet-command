@@ -7,6 +7,7 @@
 // Usage (from the repository root):
 //   NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs [docs] [out-dir]
 // Append --chart-drags for same-frame Escape and named view recall across a browser restart.
+// Append --pause-timer to verify a countdown survives saving and reloading while paused.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
 // Serves docs/ as GitHub Pages does (the page fetches its fonts from ../fonts) on a free local port
 // and opens /play/index.html; needs Playwright and a Chromium.
@@ -279,6 +280,14 @@ async function chartDrags(page, report, out) {
   // The bridge check below also proves that Escape did not drop the selection.
 }
 
+async function pauseKey(page, report, out, name) {
+  await frames(page);
+  const file = path.join(out, 'pause-' + name + '.png');
+  const image = await page.screenshot({ path: file, clip: { x: 1468, y: 593, width: 126, height: 22 } });
+  report.screenshots.push(file);
+  return image;
+}
+
 async function playAndSave(page, report, out) {
   report.save = { before: await savedFiles(page), after_save: [], after_reload: [], loaded: false };
   await page.click('canvas', { position: { x: 5, y: 5 } }).catch(() => {});
@@ -307,6 +316,19 @@ async function playAndSave(page, report, out) {
   await shot(page, report, out, 'browser-centered.png');
   const named = process.argv.slice(4).includes('--chart-drags');
   if (named) await chartDrags(page, report, out);
+  let timer;
+  if (process.argv.slice(4).includes('--pause-timer')) {
+    if (!named) await page.keyboard.press('Space');
+    const stopped = await pauseKey(page, report, out, 'idle');
+    await page.keyboard.press('Shift+t');
+    await frames(page);
+    await page.keyboard.type('07:35');
+    await frames(page);
+    await shot(page, report, out, 'browser-timer.png');
+    await page.keyboard.press('Enter');
+    timer = await pauseKey(page, report, out, 'countdown');
+    if (timer.equals(stopped)) report.errors.push('The timer did not change the pause key');
+  }
   // Resizing the observer redraws the coastline masks. Wait for real
   // frames on both sides of the transition, including on software WebGL.
   for (let i = 0; i < 2; i++) {
@@ -349,6 +371,11 @@ async function playAndSave(page, report, out) {
   report.save.restored_bridge = await bridgeView(page, report, out, 'browser-restored-bridge.png');
   await page.keyboard.press('F10');
   await frames(page);
+  if (timer) {
+    const loaded = await pauseKey(page, report, out, 'restored');
+    report.save.timer_restored = timer.equals(loaded);
+    if (!report.save.timer_restored) report.errors.push('The paused countdown changed after reload');
+  }
   if (named) {
     const beforeRecall = await coastPatch(page, report, out, 'loaded');
     // Render an independent reference by repeating the original gesture.

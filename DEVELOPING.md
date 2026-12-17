@@ -144,6 +144,7 @@ godot --path . --resolution 1600x900 -- --cold-war-smoke                        
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --seed=31 --capture   # also at 1920x1080
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --coastal-editor-only --seed=31 --capture --scenario-storage=res://work/ci-coastal-saves --output-dir=res://work/ci-coastal   # the coastal test fixture, from import to the chart
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --views-only --capture --seed=31 --output-dir=res://work/ci-views   # name, preview, recall and remove a view
+godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/fleet_command_playtest.gd -- --timer-only --capture --seed=31 --ui-scale=125 --output-dir=res://work/ci-timer   # set, cancel and run to a scheduled pause
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/deep_command_playtest.gd -- --seed=31 --capture
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --capture --output-dir=res://work/ci-recognition
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
@@ -180,7 +181,7 @@ godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=refe
 godot --headless --path . --script tools/autosave_frames.gd -- --autopilot --ff=1500 [--no-worker]   # the longest frame with and without an autosave
 godot --path . -- --scenario=... --run=5 --perf=8 --perf-autosave=3 --perf-hold-rate   # the frame budget at 60x, with an autosave forced three seconds into the sample
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs  # boot the browser build, save, reload, load, delete
-NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags  # cancel both chart drags, then recall a named coastline after a reload
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-drags --chart-drags --pause-timer  # cancel both chart drags and restore a saved coast and timer
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
 ```

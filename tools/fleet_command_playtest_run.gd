@@ -60,10 +60,15 @@ func run(scene_tree: SceneTree) -> void:
 	await _chart_click(frigate.position)
 	checks["own ship selected through chart input"] = main.map.selected == [frigate]
 	await _shot("command")
+	if OS.get_cmdline_user_args().has("--timer-only"):
+		await _pause_timer_trial(true)
+		_finish()
+		return
 	await _saved_views()
 	if OS.get_cmdline_user_args().has("--views-only"):
 		_finish()
 		return
+	await _pause_timer_trial(false)
 	await _command_panes()
 	if OS.get_cmdline_user_args().has("--command-panes-only"):
 		_finish()
@@ -525,6 +530,63 @@ func _key_in(viewport: Viewport, keycode: Key, ctrl := false, shift := false) ->
 		event.shift_pressed = shift
 		viewport.push_input(event, true)
 	await _frames()
+
+
+func _pause_timer_trial(play_out: bool) -> void:
+	var clock := main._pause_timer
+	var keys := main.command_bar.buttons
+	var viewport := main.get_viewport()
+	var start := SimClock.sim_time
+	await _click_control(keys.time_menu)
+	await _choose_action({"kind": "palette", "id": "pause_timer"})
+	checks["time menu opens the pause timer"] = clock.visible and SimClock.paused
+	if not clock.visible:
+		return
+	await _type_in(clock._duration, "1:60")
+	await _key_in(clock, KEY_ENTER)
+	checks["invalid seconds keep the dialog open"] = clock.visible and clock.get_ok_button().disabled
+	await _type_in(clock._duration, "07:35")
+	checks["typing resumes immediately after a rejected interval"] = clock._duration.text == "07:35" and not clock.get_ok_button().disabled
+	await _shot("pause-timer")
+	await _key_in(clock, KEY_ENTER)
+	checks["timer accepts an exact interval and leaves a paused game paused"] = clock.armed() and not clock.visible and SimClock.paused and clock.remaining() == 455
+	await _key_in(viewport, KEY_G, false, true)
+	await tree.create_timer(0.2).timeout
+	checks["expanded chart shows the countdown"] = main._chart_full and _fits(keys.toggle_pause) and keys.toggle_pause.text == "RESUME 07:35"
+	await _key_in(viewport, KEY_G, false, true)
+	await _key_in(viewport, KEY_F10)
+	var watch := main._world_view.watch
+	await _frames()
+	checks["observer shows the same countdown"] = main._world_full and _fits(watch) and watch.buttons.toggle_pause.text == "RESUME 07:35"
+	await _shot("observer-timer")
+	await _click_control(watch.buttons.time_menu)
+	await _choose_action({"kind": "palette", "id": "clear_pause_timer"})
+	checks["observer cancels without resuming"] = not clock.armed() and SimClock.paused and SimClock.sim_time == start
+	await _key_in(viewport, KEY_F10)
+	if not play_out:
+		return
+	# Pass the opening reports which automatically return the watch to 1×.
+	SimClock.advance(10.0)
+	start = SimClock.sim_time
+	await _key_in(viewport, KEY_T, false, true)
+	checks["Shift+T opens timer"] = clock.visible
+	if not clock.visible:
+		return
+	await _window_click(clock, clock._choices.get_child(1).get_global_rect().get_center())
+	checks["quick presets update entry"] = clock._duration.text == "01:00"
+	await _type_in(clock._duration, "0:02")
+	await _window_click(clock, clock.get_ok_button().get_global_rect().get_center())
+	await _click_control(keys.time_menu)
+	await _choose_action({"kind": "palette", "id": "speed_3"})
+	await _click_control(keys.toggle_pause)
+	var deadline := Time.get_ticks_msec() + 15000
+	while not SimClock.paused and Time.get_ticks_msec() < deadline:
+		await tree.process_frame
+	await tree.create_timer(0.2).timeout
+	checks["timer stops the compressed watch on time"] = SimClock.paused and SimClock.sim_time == start + 2.0 and not clock.armed()
+	checks["timer leaves the chosen rate in place"] = SimClock.multiplier() == 10
+	checks["time up remains visible until resuming"] = keys.toggle_pause.text == "RESUME 00:00"
+	await _shot("timer-stopped")
 
 
 func _saved_views() -> void:

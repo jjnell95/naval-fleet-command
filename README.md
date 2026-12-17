@@ -105,8 +105,13 @@ These are the default controls. Press **H** to see the bindings for the layout i
 | Keys | What it does |
 |---|---|
 | Space | Pause or resume |
+| Shift+T | Set, change or clear a pause timer |
 | 1–4 in Classic | 1×, 2×, 4× or 8× |
 | 1–6 in Normal | 1×, 2×, 5×, 10×, 30× or 60× |
+
+Choose **Set pause timer** from the speed menu or press **Shift+T** in either keyboard layout. Enter whole minutes or use minutes and seconds, such as `0:30` or `7:35`. The [timer](docs/2026-12-17-pause-timer.png) shows the time the watch will stop. Setting it leaves a paused game paused.
+
+The countdown appears on **Pause** or **Resume**, including in full-screen 3D. It uses game time and survives a save. Speed changes leave the deadline in place. At **00:00** the watch stops once. Resume when ready.
 
 **Chart**
 

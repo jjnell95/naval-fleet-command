@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Pause timer, December 2026
+
+- Set a one-time pause from the speed menu or with **Shift+T**. The timer follows the game clock across changes of speed, manual pauses and saves.
+- The pause button counts down in both chart layouts and in full-screen 3D. It reads **00:00** at the stop until you resume.
+
 ## Named chart views, December 2026
 
 - Keep up to four named views with an engagement. **Shift+Z** saves the current position and zoom. **Z** cycles through them. The regional map previews each area when you hover over its letter.

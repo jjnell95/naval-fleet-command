@@ -13,6 +13,7 @@ const COMMANDS := [
 	["TIME", [
 		["Space", "Pause or resume"],
 		["1 - 6", "Time scale 1x, 2x, 5x, 10x, 30x, 60x"],
+		["Shift+T", "Set or clear a pause timer in game time"],
 	]],
 	["CHART", [
 		["Shift+F", "Find friendly unit by name, class or #number"],

@@ -6,6 +6,7 @@ extends HBoxContainer
 signal action_requested(action: String)
 
 var display: DataDisplay
+var pause_timer: PauseTimer
 var buttons := {}
 var _elapsed := 0.0
 var _paused := -1
@@ -75,11 +76,12 @@ func refresh() -> void:
 	if _paused != int(SimClock.paused):
 		_paused = int(SimClock.paused)
 		pause.icon = UITheme.watch_light(SimClock.paused)
-		pause.text = "RESUME" if SimClock.paused else "PAUSE"
+	var caption := "RESUME" if SimClock.paused else "PAUSE"
+	pause.text = pause_timer.pause_caption(caption) if pause_timer != null else caption
 	buttons.time_menu.text = SimClock.rate_text().replace("x", "×") + " ▾"
 	var keys := KeyCommands.pause_key() + KeyCommands.scale_keys()
 	if _keys != keys:
 		_keys = keys
 		pause.tooltip_text = "Pause / resume [%s]" % KeyCommands.pause_key()
 		buttons.next_platform.tooltip_text = "Next friendly platform [%s]" % ("Tab" if KeyCommands.classic else ".")
-		buttons.time_menu.tooltip_text = "Choose time acceleration [%s]" % KeyCommands.scale_keys()
+		buttons.time_menu.tooltip_text = "Choose time acceleration [%s] or set a pause timer" % KeyCommands.scale_keys()
