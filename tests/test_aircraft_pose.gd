@@ -143,7 +143,7 @@ func test_a_hover_climb_holds_the_cabin_level_and_pauses_rotor_motion() -> void:
 
 func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 	var scene := _scene()
-	var extra_hinges := {"usaf_c5m": 2, "usaf_c17a": 2, "cw90_kc10a": 1, "cw90_sh3h": -1}
+	var extra_hinges := {"usaf_c5m": 2, "usaf_c17a": 2, "cw90_kc10a": 1, "cw90_sh3h": -1, "usmc_fighter_av8b": 1}
 	for id in ["cw90_f14a", "cw90_s3a", "cw90_e2c", "usn_aew_e2d", "fra_aew_e2c",
 			"usn_fighter_fa18e", "usn_fighter_fa18f", "usn_ea_ea18g",
 			"usn_fighter_f35c", "rn_fighter_f35b", "jasdf_fighter_f35b", "fra_fighter_rafale_m",
@@ -153,7 +153,7 @@ func test_hinged_legs_extend_for_recovery_and_retract_on_a_wave_off() -> void:
 			"cw90_c9a", "cw90_c9b", "usaf_c37a", "usn_c37b",
 			"cw90_c130h", "cw90_c141b", "cw90_kc10a", "cw90_hh3f", "usaf_lc130h", "uscg_c27j",
 			"usaf_aew_e3", "usaf_fighter_f15ex", "usaf_fighter_f35a",
-			"usn_uav_mq25", "usn_uav_mq4c", "rfn_uav_orion",
+			"usn_uav_mq25", "usn_uav_mq4c", "rfn_uav_orion", "usmc_fighter_av8b",
 			"fra_mpa_atlantic2", "rfn_mpa_il38n", "jmsdf_mpa_p1", "pla_aew_kj500", "pla_mpa_y8q",
 			"cw90_sh3h", "rfn_aew_ka31", "usaf_c5m", "usaf_c17a", "usaf_kc46a", "usaf_kc135r", "usaf_c130j30",
 			"uscg_hc130j", "usn_c40a", "usn_transport_c2a"]:

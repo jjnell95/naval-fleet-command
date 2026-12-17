@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Harrier deck landings, December 2026
+
+- Launch Harrier 101 or 102 from USS America in Carrier Qualification. Both are optional guests. The exercise still asks for one landing at sea and one ashore.
+- Watch the new AV-8B+ roll off the deck with four swivelling nozzles. On return, it slows alongside, moves over an open spot and descends. The F-35B also finishes vertically on a modelled flight deck.
+- Two returning aircraft now keep separate landing spots on America, Wasp, Queen Elizabeth and Mistral. Changing the camera or landing a neighbour leaves the second aircraft in place.
+
 ## Z-series flight decks, December 2026
 
 - Look through the Z-9C’s moving tail fan, count the five blades on the Z-20F or follow either six-bladed Z-18 on its way back to the carrier.

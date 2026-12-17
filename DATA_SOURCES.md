@@ -8,6 +8,12 @@ Concise source log for real platforms/weapons/sensors in `data/`. Research only 
 milestone needs. Uncertain performance values are tagged `GAMEPLAY_ESTIMATE` in data files and are
 tuning parameters, not claimed real-world measurements.
 
+## Harrier II Plus in Reference
+
+[BAE Systems’ AV-8B overview](https://www.baesystems.com/en/article/bae-systems-to-support-u-s--av-8b-harrier-fleet-to-2029) and the [Harrier II design description and photographs](https://en.wikipedia.org/wiki/McDonnell_Douglas_AV-8B_Harrier_II) informed the high wing, outrigger gear and two pairs of swivelling outlets. The original model wears US markings across the shared AV-8B+ entry.
+
+The landing path, angles and timing are visual estimates. The two aircraft aboard America in the fictional Norwegian exercise are a guest detachment. They do not imply a real 2027 deployment. Aircraft performance and recovery times are unchanged.
+
 ## Z-series helicopters in Reference
 
 The [Harbin Z-9](https://en.wikipedia.org/wiki/Harbin_Z-9) family’s enclosed tail fan and the [Z-20](https://migflug.com/aircraft/z-20/) family’s five-blade main rotor give them different outlines. The Z-9C here uses the eleven-blade fan of the Z-9B family. The [Changhe Z-18](https://en.wikipedia.org/wiki/Changhe_Z-18) photographs and [variant descriptions](https://migflug.com/aircraft/changhe-z-18/) inform the cabin, chin and folded rear panel. For the game’s two Z-18 models the rotor layout and fixed tricycle gear are approximated from the related [Changhe Z-8](https://www.airforce-technology.com/projects/changhez8transport/).

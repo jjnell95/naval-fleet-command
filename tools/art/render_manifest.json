@@ -3156,6 +3156,11 @@
   "domain": "air",
   "recognition_revision": "2026-12-14"
  },
+ "usmc_fighter_av8b": {
+  "kind": "platform",
+  "domain": "air",
+  "recognition_revision": "2026-12-17"
+ },
  "usmc_kc130j": {
   "kind": "platform",
   "domain": "air",
