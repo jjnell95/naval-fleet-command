@@ -26,6 +26,8 @@ var errors: Logger
 func run(scene_tree: SceneTree) -> void:
 	tree = scene_tree
 	await _run()
+	await preload("res://tests/audio_shutdown.gd").drain(tree)
+	_finish()
 
 func _option(prefix: String, fallback: String) -> String:
 	for arg in OS.get_cmdline_user_args():
@@ -71,7 +73,6 @@ func _run() -> void:
 		if u.is_aircraft(): helo = u
 	checks["expected controllable force present"] = host != null and frigate != null and cargo != null and helo != null
 	if not checks["expected controllable force present"]:
-		_finish()
 		return
 	var wm := main.simulation.weapon_manager
 	wm.round_fired.connect(func(u: Unit, _spec: WeaponSpec, _t: Track) -> void:
@@ -104,7 +105,6 @@ func _run() -> void:
 		checks["free-fire order warns about civilians"] = main.radio.journal.back().contains("Neutral sinkings")
 	else:
 		checks["known policy"] = false
-		_finish()
 		return
 	checks["opening commands preserve paused simulation time"] = clock.sim_time == 0
 	if capture:
@@ -160,7 +160,6 @@ func _run() -> void:
 		checks["real engagement captured"] = shot_taken
 		await _shot("debrief")
 		await _review_chart()
-	_finish()
 
 
 ## The report may replay a completed operation without running or grading it again.

@@ -326,7 +326,8 @@ def carrier_qualification():
            ["Open Air Operations (F3). On the Launch tab, choose Charles de Gaulle, select a Rafale M, set the quantity to 1 and press Launch.",
             "Choose Bodo training airfield and launch one F-16C the same way. Close Air Operations and resume time if paused.",
             "Once both are airborne, reopen F3. In Airborne & Recovery, select each aircraft, choose its original base under Land At and press Return & Land. Close the window and let time run until both land."],
-           setting_note="A fictional training exercise off Bodø, Norway. The chart places the exercise airfield inland.")
+           setting_note=("A fictional training exercise off Bodø, Norway. The chart places the exercise airfield inland. "
+                         "The two legacy Harriers are guest aircraft in this exercise."))
     s.unit("fra_cvn_charles_de_gaulle", "Charles de Gaulle (R 91)", "BLUE", s.xy(67.30, 12.20), 0, 0,
            air_wing=[{"platform": "fra_fighter_rafale_m", "count": 4, "callsign": "Marine", "first_modex": 11},
                      {"platform": "fra_aew_e2c", "count": 1, "callsign": "Hawkeye", "first_modex": 21},
@@ -334,7 +335,8 @@ def carrier_qualification():
                      {"platform": "fra_helo_panther", "count": 1, "callsign": "Panther", "first_modex": 41}])
     s.unit("usn_lha_america", "USS America (LHA 6)", "BLUE", s.xy(67.20, 12.05), 0, 0,
            air_wing=[{"platform": "rn_fighter_f35b", "count": 3, "callsign": "Lightning", "first_modex": 51},
-                     {"platform": "usn_helo_mh60r", "count": 2, "callsign": "Seahawk", "first_modex": 61}])
+                     {"platform": "usn_helo_mh60r", "count": 2, "callsign": "Seahawk", "first_modex": 61},
+                     {"platform": "usmc_fighter_av8b", "count": 2, "callsign": "Harrier", "first_modex": 101}])
     s.unit("ita_ddg_horizon", "Andrea Doria (D 553)", "BLUE", s.xy(67.35, 12.0), 0, 0)
     # The generalized coastline excludes the real airport's coastal apron. This fictional
     # exercise uses an explicitly schematic marker two miles inland, not a runway survey.
@@ -349,7 +351,8 @@ def carrier_qualification():
                   {"id": "field_recovery", "type": "aircraft_recovered", "faction": "BLUE", "facility": "airfield", "count": 1,
                    "text": "Launch and land one aircraft at a friendly airfield"}],
                  [protected(["Charles de Gaulle (R 91)", "USS America (LHA 6)"])])
-    s.forces("Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. You can launch aircraft from both flight decks and the airfield.")
+    s.forces("Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. "
+             "For a vertical landing, launch a Harrier from USS America and return it to the ship.")
     return s
 
 
