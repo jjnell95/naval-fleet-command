@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Protect an engagement when saving fails, December 2026
+
+- A failed autosave before restart, quickload, loading from the list, or changing operation leaves the current engagement in place. Choose **Stay here** to keep it or **Leave unsaved** to proceed. The clock waits while you decide.
+- Failed periodic saves now give a chart warning. Closing the command screen finishes its pending write.
+
 ## Locate on the radio line, December 2026
 
 - Click **Locate** beside a live radio report to centre the chart on the position sent with that report. Press **[** to return. The ship or group stays selected and the clock keeps its current setting.

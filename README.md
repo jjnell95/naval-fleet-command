@@ -235,7 +235,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 
 Two additional switches in **Options** start off in both presets. **Aircraft initiative** lets an idle flight act on an identified hostile in its own current picture. It leaves assigned flights, routes and returns alone. Cancel Fire pauses initiative for that sortie. **Automatic towed arrays** lets crews handle their arrays at low speed. A manual recovery keeps that array stowed until you order a new search or turn the option off and on. Turning the option off preserves searches you started yourself.
 
-**Saves.** The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back.
+**Saves.** The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back. If that write fails, the game keeps your current engagement unless you choose **Leave unsaved**. A failed periodic save shows a message on the chart. Check storage and use **Ctrl+Shift+S** to try a quicksave.
 
 ### Air Operations and the deck
 

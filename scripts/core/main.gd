@@ -62,7 +62,7 @@ var _mark_dialog: ConfirmationDialog
 var _mark_label: LineEdit
 var _mark_remove: Button
 var _mark_position := Vector2.ZERO
-## Simulated time of the last autosave in this engagement.
+## Simulated time of the last autosave attempt in this engagement.
 var _autosaved_at := 0.0
 ## Autosave in play only. Any run with command-line arguments (the test suites, the validation
 ## tools, the dev harness) leaves the player's saves alone, as it does their settings.
@@ -527,6 +527,12 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	# A staged browser save needs frames that will no longer arrive. Join a
+	# desktop job as well before the command screen and storage go away.
+	var job := SaveGame.writing()
+	if job != null and job.finished.is_connected(_autosave_finished):
+		job.finished.disconnect(_autosave_finished)
+		job.finish()
 	if _web_canvas != null:
 		_web_canvas.removeEventListener("keydown", _web_key_listener, true)
 		_web_key_listener = null
@@ -814,15 +820,23 @@ func quickload() -> void:
 	if not FileAccess.file_exists(path):
 		radio.advise("No quicksave yet. Ctrl+Shift+S saves the engagement.")
 		return
-	var why := load_engagement(path)
-	if why != "":
+	_request_load(path)
+
+
+func _request_load(path: String, leave_unsaved := false) -> void:
+	var why := load_engagement(path, leave_unsaved)
+	if why == "":
+		_saves.hide()
+	elif _saves.visible:
+		_saves.show_message("Cannot load: " + why, false)
+	else:
 		radio.advise("Cannot load: " + why)
 
 
 ## Replaces the running engagement with a saved one. The simulation refuses a damaged, foreign or
 ## newer save before anything changes; the screen then takes up the saved record: the journal,
 ## the after-action counters, the track numbers, the hooked platforms and the view.
-func load_engagement(path: String) -> String:
+func load_engagement(path: String, leave_unsaved := false) -> String:
 	var file := SaveGame.read(path)
 	if str(file.get("error", "")) != "":
 		return str(file["error"])
@@ -837,7 +851,13 @@ func load_engagement(path: String) -> String:
 	var kept := {}
 	if save_refusal() == "":
 		kept = {"simulation": simulation.capture_snapshot(), "presentation": _capture_presentation()}
-		_autosave_if_due(true, kept)
+		if not leave_unsaved:
+			var error := _autosave_if_due(true, kept)
+			if error != "":
+				# Reopen and check the chosen save on confirmation. A waiting dialog
+				# must not hold two full engagements or an out-of-date fallback.
+				_ask_to_leave_unsaved(error, _request_load.bind(path, true))
+				return "Autosave failed. " + error
 	var why := _install_engagement(payload)
 	if why == "":
 		var own_rules := " under its own gameplay options, %s," % options.label() if _options_from_engagement else ""
@@ -875,25 +895,54 @@ func _install_engagement(payload: Dictionary) -> String:
 	return ""
 
 
-## `leaving` saves now, paused or not, and has the file on disk before it returns, because the
-## engagement is about to be replaced. SaveGame.force_next_autosave makes the next check due in any
-## session, so a measuring run or a test can exercise it.
-func _autosave_if_due(leaving := false, kept := {}) -> void:
+## Periodic writes report failure when the job finishes. Every path replacing
+## a running engagement needs the result synchronously, even while paused.
+func _autosave_if_due(leaving := false, kept := {}) -> String:
 	var forced := SaveGame.force_next_autosave
 	if not forced and (not _autosave_enabled or _scripted_session):
-		return
+		return ""
 	if not forced and not leaving and (SimClock.paused or SimClock.sim_time - _autosaved_at < SaveGame.AUTOSAVE_INTERVAL_S):
-		return
+		return ""
 	if save_refusal() != "":
-		return
+		return ""
 	SaveGame.force_next_autosave = false
+	# Count attempts so a full disk cannot block every subsequent frame.
 	_autosaved_at = SimClock.sim_time
 	var label := "Autosave %s" % Geo.format_duration(SimClock.sim_time)
-	# A load already holds an exact fallback copy of the current engagement.
-	# Finish writing it before replacing the engagement or using that copy.
 	var why := save_engagement("", "auto", label) if kept.is_empty() else _write_engagement("", "auto", label, kept.simulation, kept.presentation)
-	if why == "" and leaving:
-		SaveGame.finish_writing()
+	if leaving:
+		return SaveGame.finish_writing() if why == "" else why
+	if why == "":
+		SaveGame.writing().finished.connect(_autosave_finished, CONNECT_ONE_SHOT)
+	else:
+		_autosave_finished(why)
+	return why
+
+
+func _autosave_finished(error: String) -> void:
+	if error != "":
+		radio.advise("Autosave failed. " + error + ". Try Ctrl+Shift+S to save again.")
+
+
+## A restart or failed quickload can open this question over a live chart.
+## The editor and desk already own a pause, which stays theirs on cancel.
+func _confirm_departure(title: String, question: String, accept: String, action: Callable, cancel: String) -> void:
+	var dialog := ConfirmDiscard.ask(self, title, question, accept, action, cancel)
+	if not _modal_pause_captured:
+		_begin_modal_pause(true)
+		dialog.hidden.connect(_restore_modal_pause_if_clear, CONNECT_ONE_SHOT)
+
+
+func _ask_to_leave_unsaved(error: String, action: Callable) -> void:
+	_confirm_departure("Autosave failed", "%s. Leave this engagement without saving? Progress since the last successful save will be lost." % error, "Leave unsaved", action, "Stay here")
+
+
+func _leave_engagement(action: Callable) -> void:
+	var error := _autosave_if_due(true)
+	if error == "":
+		action.call()
+	else:
+		_ask_to_leave_unsaved(error, action)
 
 
 ## What the screen itself has recorded that the simulation does not hold: the observed journal and
@@ -1063,9 +1112,23 @@ func _request_restart() -> void:
 	if save_refusal() != "":
 		restart_scenario()
 		return
-	ConfirmDiscard.ask(self, "Restart the operation", "Start %s again from the beginning? The engagement at %s is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time)], "Restart", func() -> void:
-		_autosave_if_due(true)
-		restart_scenario(), "Keep commanding")
+	_confirm_departure("Restart the operation", "Start %s again from the beginning? The engagement at %s is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time)], "Restart", _leave_engagement.bind(restart_scenario), "Keep commanding")
+
+
+## The desk and editor share the same check before replacing a live watch.
+func _request_operation(path: String, editing: bool) -> void:
+	if _refused(path):
+		return
+	var document := {} if editing else _menu.campaign_document(path)
+	var play := func() -> void:
+		if start_scenario(path, document):
+			_show_briefing()
+	if save_refusal() != "":
+		play.call()
+		return
+	var chosen := str(ScenarioLoader.load_file(path).get("name", "the chosen operation"))
+	var question := "%s is running at %s. Leave it and play %s? It is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time), chosen]
+	_confirm_departure("Abandon the engagement", question, "Abandon it", _leave_engagement.bind(play), "Keep editing" if editing else "Keep commanding")
 
 
 func restart_scenario() -> void:
@@ -1191,19 +1254,7 @@ func _build_screens() -> void:
 	_menu.name = "ScenarioMenu"
 	# Leaving a running engagement for another operation asks first, and autosaves it on the way
 	# out so Saved Engagements can still bring it back.
-	_menu.scenario_chosen.connect(func(path: String) -> void:
-		if _refused(path):
-			return
-		var document := _menu.campaign_document(path)
-		var leave := func() -> void:
-			_autosave_if_due(true)
-			if start_scenario(path, document):
-				_show_briefing()
-		if save_refusal() != "":
-			leave.call()
-			return
-		var chosen := str(ScenarioLoader.load_file(path).get("name", "the chosen operation"))
-		ConfirmDiscard.ask(self, "Abandon the engagement", "%s is running at %s. Leave it and open %s? It is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time), chosen], "Abandon it", leave, "Keep commanding"))
+	_menu.scenario_chosen.connect(_request_operation.bind(false))
 	_menu.dismissed.connect(_hide_screens)
 	_menu.editor_requested.connect(_show_editor)
 	_menu.edit_copy_requested.connect(_edit_copy)
@@ -1218,18 +1269,7 @@ func _build_screens() -> void:
 	_editor.name = "ScenarioEditor"
 	_editor.battle_plans_requested.connect(_open_planner)
 	# SAVE AND PLAY while an engagement runs asks as the desk does, and autosaves it first.
-	_editor.play_requested.connect(func(path: String) -> void:
-		if _refused(path):
-			return
-		var play := func() -> void:
-			_autosave_if_due(true)
-			if start_scenario(path):
-				_show_briefing()
-		if save_refusal() != "":
-			play.call()
-			return
-		var chosen := str(ScenarioLoader.load_file(path).get("name", "the edited mission"))
-		ConfirmDiscard.ask(self, "Abandon the engagement", "%s is running at %s. Leave it and play %s? It is autosaved first, so Saved Engagements can bring it back." % [simulation.scenario_name, Geo.format_duration(SimClock.sim_time), chosen], "Abandon it", play, "Keep editing"))
+	_editor.play_requested.connect(_request_operation.bind(true))
 	_editor.closed.connect(func() -> void:
 		_show_menu()
 		var saved := _editor.opened_path()
@@ -1376,12 +1416,7 @@ func _build_screens() -> void:
 	_saves.delete_requested.connect(func(path: String) -> void:
 		SaveGame.remove(path)
 		_saves.refresh())
-	_saves.load_requested.connect(func(path: String) -> void:
-		var why := load_engagement(path)
-		if why != "":
-			_saves.show_message("Cannot load: " + why, false)
-		else:
-			_saves.hide())
+	_saves.load_requested.connect(_request_load)
 	add_child(_saves)
 	_saves.hide()
 	_build_mark_dialog()
@@ -1594,6 +1629,7 @@ func _set_background_input_enabled(enabled: bool, keep_world_visible := false) -
 
 func _has_visible_modal() -> bool:
 	return _air_picking \
+		or ConfirmDiscard.asking(self) != null \
 		or (_mark_dialog != null and _mark_dialog.visible) \
 		or (_view_editor != null and _view_editor.visible) \
 		or (_pause_timer != null and _pause_timer.visible) \

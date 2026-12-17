@@ -310,3 +310,150 @@ func test_quickload_autosaves_the_engagement_it_replaces() -> void:
 	if autos.size() == 1:
 		assert_eq(float(autos[0]["sim_time"]), left_at, "at the moment it was left")
 	_close_main(main)
+
+
+# A directory in the slot's place lets the temporary file finish normally,
+# then refuses the final rename. The test uses only the scratch save tree.
+func _block_next_slot() -> String:
+	var path := SaveGame.slot_path(SaveGame.next_autosave_slot())
+	assert_eq(DirAccess.make_dir_recursive_absolute(path), OK)
+	return path
+
+
+func test_a_failed_periodic_write_is_reported_on_desktop_and_browser() -> void:
+	var main := _open_main()
+	var block := _block_next_slot()
+	for threaded in [false, true]:
+		if threaded and not OS.has_feature("threads"):
+			continue
+		SaveGame.use_worker = threaded
+		main.radio.last_advice = ""
+		_play(4)
+		_due_autosave(main)
+		assert_true(SaveGame.finish_writing() != "", "the slot cannot be replaced")
+		assert_true(main.radio.last_advice.contains("Autosave failed"), "the player knows the last ten minutes are unsaved")
+		assert_true(_autosaves().is_empty())
+		main._autosave_if_due()
+		assert_true(SaveGame.writing() == null, "do not retry a disk write every frame")
+	assert_eq(DirAccess.remove_absolute(block), OK)
+	_due_autosave(main)
+	assert_eq(SaveGame.finish_writing(), "")
+	assert_eq(_autosaves().size(), 1)
+	_close_main(main)
+
+
+func test_a_failed_restart_save_keeps_command_until_the_player_explicitly_discards_it() -> void:
+	var main := _open_main()
+	main._autosave_enabled = true
+	var block := _block_next_slot()
+	_play(10)
+	SimClock.set_paused(true)
+	main._request_restart()
+	_answer(main, true)
+	var dialog := ConfirmDiscard.asking(main)
+	assert_true(dialog != null and dialog.question().contains("without saving"))
+	assert_eq(SimClock.sim_time, 10.0, "the operation has not restarted")
+	_answer(main, false)
+	assert_eq(SimClock.sim_time, 10.0)
+	assert_eq(main.save_refusal(), "")
+	main._request_restart()
+	_answer(main, true)
+	_answer(main, true)
+	assert_eq(SimClock.sim_time, 0.0, "an explicit discard can still restart")
+	assert_true(_autosaves().is_empty())
+	assert_eq(DirAccess.remove_absolute(block), OK)
+	_close_main(main)
+
+
+func test_a_failed_autosave_before_loading_preserves_both_engagements() -> void:
+	var main := _open_main()
+	main._autosave_enabled = true
+	_play(5)
+	main.quicksave()
+	var path := SaveGame.slot_path(SaveGame.QUICKSAVE)
+	var block := _block_next_slot()
+	_play(10)
+	SimClock.set_paused(true)
+	main.quickload()
+	assert_eq(SimClock.sim_time, 15.0)
+	assert_true(ConfirmDiscard.asking(main) != null, "a failed write must not replace the running watch")
+	_answer(main, false)
+	assert_eq(SimClock.sim_time, 15.0)
+	assert_eq(SaveGame.read_header(path)["sim_time"], 5.0)
+	main._toggle_saved_engagements()
+	main._saves.load_requested.emit(path)
+	assert_true(main._saves.visible)
+	assert_eq(SimClock.sim_time, 15.0)
+	_answer(main, true)
+	assert_eq(SimClock.sim_time, 5.0, "load anyway")
+	assert_true(not main._saves.visible and SimClock.paused)
+	assert_eq(DirAccess.remove_absolute(block), OK)
+	_close_main(main)
+
+
+func test_a_failed_autosave_before_switching_operations_keeps_the_current_one() -> void:
+	for editing in [false, true]:
+		var main := _open_main()
+		main._autosave_enabled = true
+		var block := _block_next_slot()
+		_play(8)
+		SimClock.set_paused(true)
+		var before := main.simulation.scenario_path
+		var next := "res://data/scenarios/pacific_02_taiwan_strait.json"
+		if editing:
+			main._show_editor()
+			main._editor.play_requested.emit(next)
+		else:
+			main._menu.scenario_chosen.emit(next)
+		_answer(main, true)
+		assert_true(ConfirmDiscard.asking(main) != null)
+		assert_eq(main.simulation.scenario_path, before)
+		assert_eq(SimClock.sim_time, 8.0)
+		_answer(main, false)
+		assert_eq(DirAccess.remove_absolute(block), OK)
+		if editing:
+			main._editor.play_requested.emit(next)
+		else:
+			main._menu.scenario_chosen.emit(next)
+		_answer(main, true)
+		assert_eq(main.simulation.scenario_path, next, "after the slot is writable again")
+		assert_eq(_autosaves().size(), 1)
+		_close_main(main)
+
+
+func test_closing_the_command_screen_finishes_its_pending_autosave() -> void:
+	for threaded in [false, true]:
+		if threaded and not OS.has_feature("threads"):
+			continue
+		var main := _open_main()
+		SaveGame.use_worker = threaded
+		_play(3)
+		_due_autosave(main)
+		var writing := SaveGame.writing()
+		assert_true(writing != null)
+		if writing != null:
+			writing.step()
+		_root().remove_child(main)
+		assert_true(SaveGame.writing() == null, "the owner drains its pending write before exiting")
+		assert_eq(_autosaves().size(), 1)
+		_close_main(main)
+
+
+func test_choosing_whether_to_discard_unsaved_progress_holds_the_clock() -> void:
+	var main := _open_main()
+	main._autosave_enabled = true
+	var block := _block_next_slot()
+	_play(8)
+	main._request_restart()
+	assert_true(SimClock.paused and not main.map.keyboard_navigation_enabled)
+	_answer(main, true)
+	assert_true(SimClock.paused and not main.map.keyboard_navigation_enabled, "no ticks behind a storage warning")
+	_answer(main, false)
+	assert_true(not SimClock.paused and main.map.keyboard_navigation_enabled, "cancel restores the running watch")
+	SimClock.set_paused(true)
+	main._request_restart()
+	_answer(main, true)
+	_answer(main, false)
+	assert_true(SimClock.paused and main.map.keyboard_navigation_enabled, "cancel respects an existing pause")
+	assert_eq(DirAccess.remove_absolute(block), OK)
+	_close_main(main)

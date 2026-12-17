@@ -71,6 +71,8 @@ static func _store(path: String, body: PackedByteArray) -> String:
 	prefix.append(FILE_FORMAT)
 	prefix.append_array(_digest(body))
 	var err := StagedFile.write(path, body, prefix)
+	if err == FAILED:
+		return "Check free space and write access to the save folder"
 	return "" if err == OK else "Cannot finish the save (%s)" % error_string(err)
 
 
