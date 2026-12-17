@@ -2,6 +2,41 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Changed orders on the chart, December 2026
+
+- New orders stay under the compass until you review them with **F1** or dismiss the notice. Saving keeps the read state.
+- Choose **Locate** or right-click the notice to see a revised station or a reported position. `[` returns to the earlier view. Your group stays selected.
+- F1 retains dated locations for earlier orders. COMMS can locate the first position named in an incoming report. It stays where it was reported even if the contact moves.
+
+## A provisional assessment, December 2026
+
+- **A → Assessment** shows points earned for tasks, bonuses and the condition of your force. Changing the health of an undetected ship no longer changes the running score.
+- The board lists losses confirmed on the watch and remembers them across saves. Older saves keep their full debrief record and collect new reports from the time you resume.
+- The final grade, campaign results and aircraft loss weighting are unchanged.
+
+## Mission status during the watch, December 2026
+
+- **F1** shows changed orders with the time in UTC, then the conditions for success and defeat. Scroll down for earlier orders and the original plan.
+- Current tasks take priority over locked and optional work. Group arrivals show the count inside and the distance left for the next ship.
+- The briefing, task readout and station displays no longer reveal opposing positions, health, strength or hold times. A silent submarine’s last report is marked as such.
+
+## Northern Passage escorts, December 2026
+
+- The Fridtjof Nansen, Admiral Gorshkov and Steregushchiy have distinct silhouettes, boat bays, bridge glazing, hangars and marked flight decks. The identification cards use the new models.
+- On a friendly escort, choose **On deck** to see the bridge, flight deck, wake or aircraft. Hull numbers come from the ship’s own callsign. Norwegian and Russian ensigns move with the wind.
+
+## Review the radio log, December 2026
+
+- Search recent reports by callsign or text, filter for warnings and alerts or recorded positions, and expand the board for a longer read.
+- Scroll or choose **Hold log** to read without pausing the game. New reports are counted while you read. Alerts hidden by a hold or filter light the COMMS lamp.
+- The COMMS label and lamp both open the log. A wheel or middle click over a lamp no longer opens a board or changes the selection.
+
+## A flight schedule for the fleet, December 2026
+
+- Open **F3 → Schedule** to find a flight, base, aircraft type or mission. Follow a departure in 3D or locate the aircraft or its deck without changing your command group.
+- Choose a flight to pause at its actual launch, landing or release from turnaround or reserve. The pause follows a delay or diversion and survives saving and reloading. It runs independently of **Shift+T**.
+- The list keeps aircraft numbers in view even when a generated squadron name includes the ship. The selected row stays readable in Air Operations, Sailing Orders and Weapon Control.
+
 ## Air activity at a glance, December 2026
 
 - The AIR display now includes individual launches, inbound flights, final approach and turnaround alongside patrols and alert orders. A closed deck shows a hold and its cause.

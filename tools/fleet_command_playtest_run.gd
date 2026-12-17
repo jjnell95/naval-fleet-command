@@ -32,6 +32,10 @@ func _start_scene(scene_tree: SceneTree) -> void:
 
 func run(scene_tree: SceneTree) -> void:
 	await _start_scene(scene_tree)
+	if OS.get_cmdline_user_args().has("--tasking-only"):
+		await _tasking_trial()
+		_finish()
+		return
 	if OS.get_cmdline_user_args().has("--coastal-editor-only"):
 		await _coastal_editor()
 		_finish()
@@ -64,6 +68,11 @@ func run(scene_tree: SceneTree) -> void:
 		tree.root.content_scale_size = Vector2i(1280, 720)
 		await _frames()
 		await _shortcut_board()
+		_finish()
+		return
+	if OS.get_cmdline_user_args().has("--comms-only"):
+		await _comms_location()
+		await _read_live_comms()
 		_finish()
 		return
 	if OS.get_cmdline_user_args().has("--air-watch-only"):
@@ -426,6 +435,61 @@ func _play_harbor_watch() -> void:
 	await _shot("coastal-editor-chart")
 
 
+func _tasking_trial() -> void:
+	main._apply_options(GameOptions.normal(), false, false)
+	main.simulation.seed_override = 2
+	main.start_scenario("res://data/scenarios/lifeline_01_marianas.json")
+	main._on_briefing_start(true)
+	await _frames()
+	var group: Array[Unit] = []
+	for u: Unit in main.simulation.unit_manager.units:
+		if u.callsign == "USS Ohio":
+			group.push_front(u)
+		elif u.callsign == "USS Blue Ridge":
+			group.append(u)
+	var map := main.map
+	map.select_units(group)
+	var mm := main.simulation.mission_manager
+	var note := map.tasking_notice
+	# Race control moves the relay gate between the fourth minute
+	# and 06:40. Advance through the real event on quarter-second ticks.
+	var old := mm.objective("relay").center
+	SimClock.advance(401.0)
+	await _frames()
+	var gate := mm.objective("relay").center
+	var sent := mm.orders_given
+	checks["Marianas race control moved the gate"] = gate != old and note.point == gate and note.seen == 0
+	checks["notice fits the chart and clears the compass"] = note.box.has_area() and Rect2(Vector2.ZERO, map.size).encloses(note.box) and not note.box.intersects(ChartInstruments.STAMP)
+	checks["new location and dismissal are separate"] = note.locate.has_area() and not note.dismiss.intersects(note.locate)
+	await _shot("changed-orders")
+	var before := map.chart_view()
+	await _click(map.global_position + note.box.get_center(), MOUSE_BUTTON_RIGHT)
+	checks["right-click locates the new gate without clearing the notice"] = map.world_to_screen(gate).distance_to(map.unobstructed_chart_rect().get_center()) < 1.0 and note.box.has_area()
+	await _shot("located-gate")
+	await _key_in(main.get_viewport(), KEY_BRACKETLEFT)
+	checks["back restores the earlier chart view"] = before == map.chart_view()
+	await _click(map.global_position + note.locate.get_center())
+	checks["Locate reaches the same position"] = map.world_to_screen(gate).distance_to(map.unobstructed_chart_rect().get_center()) < 1.0
+	await _click(map.global_position + note.box.get_center())
+	await _frames()
+	var briefing := main._briefing
+	checks["orders open to the current date and gate"] = briefing.visible and briefing._body.get_parsed_text().contains(mm.tasking_updates.back().text) and note.seen == 1
+	await _shot("orders-briefing")
+	await _key_in(main.get_viewport(), KEY_F1)
+	await _frames()
+	checks["F1 returns to a clear chart"] = not briefing.visible and not note.box.has_area()
+	checks["reading orders preserves the group, clock and issued orders"] = group.size() == 2 and group == map.selected and mm.orders_given == sent and SimClock.paused and SimClock.sim_time == 401.0
+	await _shot("orders-read")
+	await _key_in(main.get_viewport(), KEY_BRACKETLEFT)
+	await _key_in(main.get_viewport(), KEY_F1)
+	await _frames()
+	var body := briefing._body
+	await _click(body.global_position + Vector2(28, body.get_line_offset(1) + 10))
+	await _frames()
+	checks["the dated order locates the gate after the notice clears"] = not briefing.visible and map.world_to_screen(gate).distance_to(map.unobstructed_chart_rect().get_center()) < 1.0
+	checks["locating an old report preserves the watch and hook"] = SimClock.paused and group == map.selected and mm.orders_given == sent
+
+
 func _find_intro_units() -> void:
 	for unit: Unit in main.simulation.unit_manager.get_faction_units("BLUE"):
 		if unit.spec.id == "usn_ddg_arleigh_burke_iia": host = unit
@@ -469,6 +533,93 @@ func _comms_location() -> void:
 	host.position = reported
 	main.map.restore_chart_view(original_view)
 	main.status_boards.close_boards()
+
+
+func _read_live_comms() -> void:
+	var boards := main.status_boards
+	var log := boards.comms
+	var m := main.map
+	var manager := main.simulation.unit_manager
+	var data := main.data_display
+	var lamp := data.get_global_transform_with_canvas() * data._lamp_rect.get_center()
+	main.radio.clear()
+	checks["launch on a real deck"] = manager.issue_order(host, Order.launch_aircraft())
+	SimClock.advance(ceilf(helo.state_timer_s) + 1.0)
+	checks["recall the launched helicopter"] = helo.airborne() and manager.issue_order(helo, Order.return_to_base())
+	for second in 360:
+		if helo.flight_state == Unit.FlightState.TURNAROUND:
+			break
+		SimClock.advance(1.0)
+	checks["landing was the last radio speaker"] = helo.flight_state == Unit.FlightState.TURNAROUND and main.radio.last_speaker == helo
+	m.select_units([frigate])
+	main.set_classic_keys(true, false)
+	m.grab_focus()
+	await _key_in(main.get_viewport(), KEY_SPACE)
+	checks["Classic Space finds the ship that recovered the helicopter"] = m.selected == [host] and SimClock.paused
+	main.set_classic_keys(false, false)
+	m.select_units([frigate, host])
+	var group := m.selected.duplicate()
+	var zoom := m.ppn
+	var old_view := m.chart_view()
+	checks["there is room for a separate COMMS target"] = data._comms_rect.size.x > data._lamp_rect.size.x + 40 and not data._comms_rect.intersects(data._scale_rect.grow(3.0))
+	await _click(lamp, MOUSE_BUTTON_WHEEL_DOWN)
+	checks["a wheel over the lamp leaves the board closed"] = not boards.visible
+	await _click(data.get_global_transform_with_canvas() * data._comms_rect.get_center())
+	checks["the whole log and filters fit"] = boards.showing_comms() and _fits(boards) and _fits(log._find) and _fits(log._latest)
+	await _shot("radio-traffic")
+	var short := boards.get_global_rect()
+	checks["the compact page leaves chart space"] = short.position.y >= m.get_global_rect().position.y + m.size.y * 0.30
+	await _click_control(log._expand)
+	checks["expand keeps traffic in view"] = log.expanded() and boards.size.y > short.size.y and _fits(boards)
+	await _shot("radio-expanded")
+	await _click_control(log._expand)
+	checks["compact restores the same footprint"] = not log.expanded() and boards.get_global_rect() == short
+	await _click_control(log._find)
+	await _type_in(log._find, "seahawk")
+	facts["radio_filter"] = [log._find.text, log._count.text, log.view.get_parsed_text()]
+	checks["log search only finds the flight"] = log.view.get_parsed_text().contains(helo.callsign) and not log.view.get_parsed_text().contains("Merchant")
+	checks["search leaves the clock and ships untouched"] = SimClock.paused and m.selected == group and m.chart_view() == old_view
+	await _click_control(log._located)
+	var text := log.view.get_parsed_text()
+	checks["only located reports survive"] = text.begins_with("Locate") and text.count("Locate") >= 2
+	await _shot("radio-search")
+	await _click_control(log._hold)
+	checks["explicit hold set"] = log._hold.button_pressed and not log._find.has_focus()
+	SimClock.set_paused(false)
+	var start := SimClock.sim_time
+	SimClock._advance_frame(SimClock.TICK_DT)
+	main.radio.flash("Communications check", "warn", host)
+	await _frames()
+	await _frames()
+	checks["held log still with time moving"] = not SimClock.paused and log.view.get_parsed_text() == text and log._incoming > 0
+	checks["unseen warning lights the lamp"] = main.data_display.unread_alerts > 0 and log._latest.text.contains("UNREAD")
+	facts["held_since"] = start
+	await _shot("radio-held")
+	SimClock.set_paused(true)
+	await _click(lamp)
+	checks["lamp clears filters and shows missed report"] = boards.showing_comms() and log._find.text == "" and not log._hold.button_pressed and not log._located.button_pressed and log.view.get_parsed_text().contains("Communications check") and main.data_display.unread_alerts == 0
+	await _click_control(log._alerts)
+	checks["alerts only"] = log.view.get_parsed_text().contains("Communications check") and not log.view.get_parsed_text().contains("Recovered aboard")
+	await _click_control(log._latest)
+	for i in 50:
+		main.radio.flash("Radio check %02d" % i, "info", host)
+	await _frames()
+	var area := log.view.get_global_rect()
+	await _click(area.get_center(), MOUSE_BUTTON_WHEEL_DOWN)
+	var scroll := log.view.get_v_scroll_bar().value
+	checks["scroll down holds the visible page"] = scroll > 0 and log._hold.button_pressed
+	var lines := log.view.get_parsed_text()
+	main.radio.flash("Radio check complete", "info", host)
+	await _frames()
+	checks["scroll position survives more traffic"] = lines == log.view.get_parsed_text() and scroll == log.view.get_v_scroll_bar().value
+	await _click_control(log._hold)
+	checks["resume to newest"] = log.view.get_parsed_text().contains("Radio check complete") and log.view.get_v_scroll_bar().value == 0 and not log._hold.button_pressed
+	await _click_control(log._find)
+	await _type_in(log._find, "Recovered")
+	var rect := log.view.get_theme_stylebox("normal").get_offset()
+	await _click(log.view.get_global_transform_with_canvas() * (rect + Vector2(12, log.view.get_line_height(0) * 0.5)))
+	checks["locate from search keeps group and zoom"] = not boards.visible and m.selected == group and m.ppn == zoom
+	checks["clock ticked while log was held"] = SimClock.sim_time > start
 
 
 func _chart_marks() -> void:
@@ -947,6 +1098,44 @@ func _air_watch_trial() -> void:
 		return
 	var transform := m.get_global_transform_with_canvas()
 	var original_view := m.chart_view()
+	await _click(transform * watch.title.get_center())
+	var operations := main._air_operations
+	var schedule := operations.schedule
+	var pause := main._flight_pause
+	checks["the schedule opens with four queued departures"] = _fits(schedule) and schedule.count() >= 4 and _fits(schedule.table)
+	if not _fits(schedule):
+		return
+	await _shot("flight-schedule")
+	var choice := schedule.selected().aircraft
+	checks["the first departure has focus"] = schedule.table.has_focus() and _fits(schedule._pause) and not schedule._pause.disabled
+	await _key_in(main.get_viewport(), KEY_END)
+	checks["End reaches the last slot"] = schedule.table.get_selected() == schedule.table.get_root().get_child(-1)
+	await _key_in(main.get_viewport(), KEY_HOME)
+	checks["Home returns to the first slot"] = schedule.selected().aircraft == choice
+	await _key_in(main.get_viewport(), KEY_DOWN)
+	checks["down picks the next deck slot"] = schedule.selected().aircraft != choice
+	choice = schedule.selected().aircraft
+	await _click_control(schedule._pause)
+	checks["arm that flight by mouse"] = pause.aircraft == choice and pause.event == FlightPause.DEPARTURE and not schedule._clear.disabled
+	facts["departure_delay"] = choice.state_timer_s
+	await _shot("scheduled-pause")
+	await _click_control(schedule._find)
+	var before := schedule._find.get_global_rect()
+	checks["search field has keyboard focus"] = schedule._find.has_focus()
+	await _type_in(schedule._find, "Seahawk")
+	facts["search"] = [schedule._find.text, schedule._found.size(), schedule.selected().aircraft.callsign if schedule.selected() != null else ""]
+	checks["one flight left and the other pause remains"] = schedule._found.size() == 1 and schedule.selected().aircraft == helicopter and pause.aircraft == choice
+	checks["search field stays put"] = before == schedule._find.get_global_rect()
+	await _key_in(main.get_viewport(), KEY_A, true)
+	await _key_in(main.get_viewport(), KEY_BACKSPACE)
+	checks["clearing search restores all departures"] = schedule._found.size() == schedule.count()
+	await _click_control(operations._switch_schedule)
+	checks["back to the same plan"] = not schedule.visible and operations._base == america and _fits(operations._launch)
+	await _click_control(operations._switch_schedule)
+	checks["back to the same departure"] = _fits(schedule) and schedule.selected().aircraft == choice and pause.aircraft == choice
+	await _key_in(main.get_viewport(), KEY_ESCAPE)
+	checks["pause remains set when the dialog closes"] = not operations.visible and pause.aircraft == choice and m.selected == selection
+	await _shot("flight-watch-set")
 	await _click(transform * target, MOUSE_BUTTON_RIGHT)
 	checks["right-click centres the air station and keeps the ships"] = m.selected == selection and m.center_nm.is_equal_approx(field.position) and america.waypoints == original
 	m.revisit_chart_view()
@@ -964,6 +1153,7 @@ func _air_watch_trial() -> void:
 	m.select_units([america])
 	m.revisit_chart_view()
 	SimClock.advance(ceilf(helicopter.state_timer_s) + 2.0)
+	checks["the watched aircraft has departed"] = choice.in_flight() and not pause.armed()
 	checks["recall the airborne helicopter"] = helicopter.airborne() and manager.issue_order(helicopter, Order.return_to_base())
 	await _shot("flight-inbound")
 	var on_final := false
@@ -978,6 +1168,11 @@ func _air_watch_trial() -> void:
 	checks["the servicing aircraft selects USS America"] = watch.rows.any(func(row: Dictionary) -> bool: return row.code == "SERVICE" and row.units == [america])
 	await _click(transform * watch.title.get_center())
 	checks["the title opens F3"] = main._air_operations.visible
+	checks["F3 shows the servicing helicopter"] = _fits(schedule) and schedule.selected().aircraft == helicopter
+	await _click_control(schedule._pause)
+	checks["set a readiness pause"] = pause.aircraft == helicopter and pause.event == FlightPause.READY and not schedule._clear.disabled
+	await _click_control(schedule._clear)
+	checks["cancel the pause"] = not pause.armed() and schedule._clear.disabled and not schedule._pause.disabled
 	await _key_in(main.get_viewport(), KEY_ESCAPE)
 	checks["return to the same paused chart"] = not main._air_operations.visible and m.selected == [america] and SimClock.paused
 

@@ -21,6 +21,7 @@ var pages := 1
 var folded := false
 var count := 0
 var warnings := 0
+var flight_pause: FlightPause
 
 
 static func _line(code: String, summary: String, value: String, detail: String, units: Array, warn: bool) -> Dictionary:
@@ -55,7 +56,7 @@ static func _cycle_line(group: Array) -> Dictionary:
 			units.append(member.aircraft)
 	else:
 		units.append(entry.base)
-	var who := entry.aircraft.callsign
+	var who := entry.aircraft.callsign.trim_prefix(entry.base.callsign + " ")
 	if group.size() > 1:
 		who += " +%d" % (group.size() - 1)
 	var name := entry.base.callsign.get_slice(" (", 0)
@@ -63,7 +64,7 @@ static func _cycle_line(group: Array) -> Dictionary:
 	return _line(entry.label(), "%s · %s" % [who, name], entry.remaining(), entry.explanation(), units, warn)
 
 
-static func lines(manager: UnitManager, missions: AirMissionManager, side: String) -> Array[Dictionary]:
+static func lines(manager: UnitManager, missions: AirMissionManager, side: String, pause: FlightPause = null) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if missions != null:
 		for m: AirMission in missions.active_missions(side):
@@ -71,6 +72,12 @@ static func lines(manager: UnitManager, missions: AirMissionManager, side: Strin
 	if manager == null:
 		return out
 	var schedule := FlightSchedule.new(manager.units, side)
+	# A reserve normally stays off the chart. Show a single countdown
+	# when the commander has chosen that aircraft's release as a pause.
+	if pause != null and pause.armed() and pause.aircraft.flight_state == Unit.FlightState.RESERVE:
+		var reserve := FlightSchedule.event_for(pause.aircraft, side)
+		if reserve != null:
+			out.append(_cycle_line([reserve]))
 	for group: Array in schedule.groups:
 		out.append(_cycle_line(group))
 	for base: Unit in schedule.alerts:
@@ -147,7 +154,10 @@ func target_at(point: Vector2) -> Rect2:
 
 func tooltip(point: Vector2) -> String:
 	if title.has_point(point):
-		return "Open Air Operations [F3]"
+		var hint := "Open Air Operations [F3] · Flight schedule"
+		if flight_pause != null and flight_pause.armed():
+			hint += "\nFlight pause · " + flight_pause.caption()
+		return hint
 	if fold_button.has_point(point):
 		return "Expand the air display" if folded else "Fold the air display"
 	if previous.has_point(point) or next.has_point(point):
@@ -211,14 +221,17 @@ func draw(chart: TacticalMap) -> void:
 	var baseline := box.position + Vector2(9, 16)
 	chart.draw_rect(title.grow(-1), Color(ChartInstruments.EDGE, 0.20), false, 1.0)
 	chart._shadow_text(baseline, "AIR  %d" % count, 12, ChartInstruments.INK, HORIZONTAL_ALIGNMENT_LEFT, 57)
-	chart._shadow_text(baseline + Vector2(57, 0), "F3", 10, TacticalMap.COL_FRIENDLY)
+	var armed := flight_pause != null and flight_pause.armed()
+	chart._shadow_text(baseline + Vector2(57, 0), "F3", 10, UITheme.COL_AMBER if armed else TacticalMap.COL_FRIENDLY)
 	if warnings > 0:
 		chart._shadow_text(baseline + Vector2(86, 0), "!%d" % warnings, 11, UITheme.COL_AMBER, HORIZONTAL_ALIGNMENT_LEFT, 35)
 	if not folded:
 		var left := 130 if warnings > 0 else 94
 		var right := previous.position.x if pages > 1 else fold_button.position.x
 		var room := right - baseline.x - left - 5.0
-		if room >= 214.0:
+		if armed:
+			chart._shadow_text(baseline + Vector2(left, 0), "Pause · " + flight_pause.caption(), 10, UITheme.COL_AMBER, HORIZONTAL_ALIGNMENT_LEFT, room)
+		elif room >= 214.0:
 			chart._shadow_text(baseline + Vector2(left, 0), "Click selects  ·  Right-click locates", 10, ChartInstruments.STEP_INK, HORIZONTAL_ALIGNMENT_LEFT, room)
 		if pages > 1:
 			chart._shadow_text(Vector2(previous.end.x, baseline.y), "%d / %d" % [page + 1, pages], 11, ChartInstruments.INK, HORIZONTAL_ALIGNMENT_CENTER, 58)

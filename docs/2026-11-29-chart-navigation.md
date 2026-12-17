@@ -72,10 +72,49 @@ The right column tells you what to expect next. An air mission shows the lowest 
 | INBOUND | Lowest fuel among aircraft returning to that destination |
 | FINAL | Time left in the approach cycle. **CLOSING** means the aircraft still needs to reach the deck. |
 | SERVICE | Time until the next aircraft finishes turnaround |
+| RESERVE | Time left for the reserve aircraft you chose for a flight pause |
 | ALERT | Number of fighters ordered on alert. Their availability can change. |
 | HOLD | A flight restriction is in force. Point at the row to see the reason. |
 
 Use the arrows or roll the wheel over the panel to change pages. Click **−** to fold it away and **+** to expand it. Click **AIR** or press **F3** to open Air Operations. The panel steps aside when you pick chart points, measure or plot a course.
+
+## Find a flight and pause on its report
+
+Press **F3** and choose **Schedule**, or click **AIR** on the chart to open the schedule directly when there is work in progress. **Back to plan** returns to the launch board. Time stays stopped while Air Operations is open.
+
+![Two Rafales, a shore-based F-16C and a Seahawk in departure order, with a pause on Marine 12](2026-12-17-flight-schedule.png)
+
+Choose a deck or field, or type part of the aircraft name, callsign, base, activity or mission. Search covers the whole list. Press **Enter** in the search field to return to the rows. **Home** and **End** jump to the first and last matching flights. On lists over 48 entries use **Page Up**, **Page Down** or the page buttons. The up and down arrows cross page boundaries.
+
+Select a row and use **Show on chart** or press **Enter** to see the flight or its deck. **Follow flight** puts the 3D camera on a departing or airborne aircraft. Both leave your chart selection in place.
+
+The **Cycle** column shows the time remaining for deck work, or fuel for a flight on its way back. The due time for a launch or release assumes the deck keeps working. **+1d** means tomorrow. A return or final approach has no promised touchdown time.
+
+Choose **Pause at launch**, **Pause at landing** or **Pause when ready**. Resume the game after closing F3 if you were already paused. A closed deck or a diversion can delay the event. The clock stops only when that airframe reports. A cancelled event or lost aircraft clears the pause.
+
+You can watch one flight at a time. Switch to another row and choose **Move pause to this flight**, or cancel from the schedule or the speed menu. Saving an engagement keeps the flight pause and the separate **Shift+T** interval timer.
+
+## Respond to changed orders
+
+When headquarters changes your assignment, the clock returns to real time and **New orders** appears beneath the compass. The number counts unread changes. The time is the time of the latest dispatch.
+
+![Race control gives USS Ohio a new relay gate](2026-12-17-changed-orders.png)
+
+- **Click the message** or press **F1** to pause and review the changes. The latest order comes first. Older dispatches follow the current tasks and loss conditions.
+- Choose **Locate** or **right-click the notice** to center the chart on the reported position or revised station. Zoom, selection and orders stay as you left them. Press `[` to go back.
+- **×** dismisses the notice without pausing. You can still choose **Locate** beside a dated order in **F1**. This returns you to the chart at the clock state you had before opening the briefing.
+
+The location belongs to the message. It can be an approximate position. If the report mentions several positions, Locate uses the first one. A later sighting does not move the earlier report. Messages without a reported location have no Locate link.
+
+## Read the radio log
+
+Click **COMMS** or its lamp to open the 120 most recent reports, newest first. With the chart expanded, click the clock. Search by callsign or any part of the message. **Alerts** includes warnings. **Located** limits the list to reports with a recorded position. You can use both filters together.
+
+![Reports of a helicopter launch and landing in Northern Passage](2026-12-17-radio-log.png)
+
+Choose **Locate** to centre the chart on the position at the time of the report. Your selection and chart scale stay the same. The ship or aircraft may have moved since then.
+
+Scroll down or choose **Hold log** to keep the page still while new traffic arrives. The game clock keeps running. **Expand** shows more lines. **Resume log** keeps the current filters and returns to live traffic. The lamp counts warnings and alerts that a filter or hold has hidden. Click the unread count or **Latest** to clear the filters and see the newest reports.
 
 ## Arrange the command screen
 
