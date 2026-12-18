@@ -70,6 +70,43 @@ var sonar_pairs_weighed := 0
 var lookout_pairs_weighed := 0
 
 
+## A ship or submarine carries its antennas at a fixed height. Keep the
+## figures for those sets in installation order. An aircraft's altitude and
+## a land site's elevation are live inputs, so they are read on each look.
+class Antennas:
+	var radars: Array[SensorSpec] = []
+	var air_reach := PackedFloat64Array()
+	var surface_reach := PackedFloat64Array()
+	var radar_roots := PackedFloat64Array()
+	var highest_radar := 0.0
+	var classify_rate := 0.0
+	var receivers: Array[SensorSpec] = []
+	var gains := PackedFloat64Array()
+	var esm_roots := PackedFloat64Array()
+	var highest_esm := 0.0
+	var lines := PackedFloat64Array()
+
+	func _init(u: Unit) -> void:
+		for s in u.sensors:
+			if s.kind == "radar":
+				var height := Detection.observer_height_m(u, s)
+				# Radar uses the set's own antenna for a negative height.
+				var root := sqrt(maxf(height if height >= 0.0 else s.antenna_height_m, 0.0))
+				radars.append(s)
+				air_reach.append(s.range_air_nm)
+				surface_reach.append(s.range_surface_nm)
+				radar_roots.append(root)
+				highest_radar = maxf(highest_radar, root)
+				classify_rate = maxf(classify_rate, s.classify_rate)
+			elif s.kind == "esm":
+				var root := sqrt(maxf(Detection.observer_height_m(u, s), 0.0))
+				receivers.append(s)
+				gains.append(s.esm_gain)
+				esm_roots.append(root)
+				highest_esm = maxf(highest_esm, root)
+				lines.append(Detection.nominal_esm_range_nm(u, s))
+
+
 ## What never changes about a unit once it is on the roster, by roster index: whether it is an
 ## aircraft or a shore site, the sets it carries and the heights and signature its spec gives it.
 ## The roster only ever grows, and a unit's spec and sets are fixed when it is loaded, so this is
@@ -84,6 +121,7 @@ class RosterFits:
 	var mast := PackedFloat64Array()  # maxf(spec.mast_height_m, 1.0), Detection.mast_or_altitude_m afloat
 	var antenna := PackedFloat64Array()  # the tallest radar antenna, from 0: Detection.emitter_height_m's start
 	var signature := PackedFloat64Array()  # spec.signature_factor
+	var fixed_sets: Array[Antennas] = []
 	## The units fitted with a jammer, the only ones Detection.refresh_jammers can find jamming.
 	var jammers: Array[Unit] = []
 
@@ -96,6 +134,7 @@ class RosterFits:
 		mast.resize(size)
 		antenna.resize(size)
 		signature.resize(size)
+		fixed_sets.resize(size)
 		for i in size:
 			var u := list[i]
 			air[i] = 1 if u.is_aircraft() else 0
@@ -108,6 +147,8 @@ class RosterFits:
 				if s.kind == "radar":
 					best = maxf(best, s.antenna_height_m)
 			antenna[i] = best
+			if air[i] == 0 and land[i] == 0:
+				fixed_sets[i] = Antennas.new(u)
 			if u.has_jammer():
 				jammers.append(u)
 
@@ -142,8 +183,6 @@ class CycleFacts:
 	# charts where there is a terrain query. Embarked aircraft share the
 	# actor index space but seldom need a row of their own.
 	var masks: Array[PackedByteArray] = []
-	var max_mast_root := 0.0
-	var max_emitter_root := 0.0
 	var max_noise_root := 0.0
 	var any_ping := false
 	var pending_samples := 0
@@ -221,8 +260,6 @@ class CycleFacts:
 		var fit_mast := fits.mast
 		var fit_antenna := fits.antenna
 		var fit_signature := fits.signature
-		var top_mast := 0.0
-		var top_emitter := 0.0
 		var top_noise := 0.0
 		var pending := 0
 		var pinged := false
@@ -251,7 +288,6 @@ class CycleFacts:
 			heights[i] = height
 			var root := sqrt(maxf(height, 0.0))
 			height_roots[i] = root
-			top_mast = maxf(top_mast, root)
 			# Detection.radar_signature_of, asked outright only at periscope depth.
 			var echo := 0.0
 			if air or not (sunk or depth > 0.5):
@@ -275,7 +311,6 @@ class CycleFacts:
 					antenna = maxf(antenna, 5.0)
 				var antenna_root := sqrt(maxf(antenna, 0.0))
 				antenna_roots[i] = antenna_root
-				top_emitter = maxf(top_emitter, antenna_root)
 			if sunk:
 				sunk_list[i] = 1
 			if u.active_sonar_on and u.active_sonar_emitting():
@@ -302,8 +337,6 @@ class CycleFacts:
 		noise_root = noise_roots
 		pinging = pings
 		floor_asked = asked
-		max_mast_root = top_mast
-		max_emitter_root = top_emitter
 		max_noise_root = top_noise
 		pending_samples = pending
 		any_ping = pinged
@@ -315,8 +348,8 @@ class CycleFacts:
 					list_for.append(i)
 					if emitting[i]:
 						emitting_for.append(i)
-			others[faction] = OrderedPointBlocks.new(position, list_for)
-			emitters[faction] = OrderedPointBlocks.new(position, emitting_for)
+			others[faction] = OrderedPointBlocks.new(position, list_for, mast_root)
+			emitters[faction] = OrderedPointBlocks.new(position, emitting_for, emitter_root)
 
 
 	func sample_floor(i: int) -> void:
@@ -459,11 +492,14 @@ func _run(now: float, cycle: float, observers: Variant, closes: bool) -> void:
 			_work[i] = track_manager.picture_filings - filed
 			continue
 		var at := Time.get_ticks_usec()
-		_radar_pass_indexed(facts, i, now)
+		var fit := fits.fixed_sets[i]
+		if fit == null:
+			fit = Antennas.new(observer)
+		_radar_pass_indexed(facts, i, now, fit)
 		var mid := Time.get_ticks_usec()
 		_sonar_pass_indexed(facts, i, cz_outer, now)
 		var late := Time.get_ticks_usec()
-		_esm_pass_indexed(facts, i, now)
+		_esm_pass_indexed(facts, i, now, fit)
 		var seen := Time.get_ticks_usec()
 		_visual_pass_indexed(facts, i, now)
 		spent[0] += mid - at
@@ -493,32 +529,25 @@ func _run(now: float, cycle: float, observers: Variant, closes: bool) -> void:
 ## radar_sensor_for, in the same order, so every range, quality and credited set is bit for bit
 ## what the reference computes. A pair is let go as soon as it is out of unjammed reach, because a
 ## jammer only ever shortens it.
-func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
+func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) -> void:
 	var observer := facts.units[oi]
 	if not facts.emitting[oi]:
 		return
-	var rate := Detection.classify_rate(observer)
+	var rate := fit.classify_rate
 	var efficiency := observer.sensor_efficiency()
-	var sets: Array[SensorSpec] = []
-	var air_reach := PackedFloat64Array()
-	var surface_reach := PackedFloat64Array()
-	var height_root := PackedFloat64Array()
-	var highest_root := 0.0
-	for s in observer.sensors:
-		if s.kind == "radar":
-			sets.append(s)
-			air_reach.append(s.range_air_nm)
-			surface_reach.append(s.range_surface_nm)
-			# The radar range functions take a height below zero to mean the antenna's own.
-			var height := Detection.observer_height_m(observer, s)
-			height_root.append(sqrt(maxf(height if height >= 0.0 else s.antenna_height_m, 0.0)))
-			highest_root = maxf(highest_root, height_root[-1])
+	var sets := fit.radars
+	var air_reach := fit.air_reach
+	var surface_reach := fit.surface_reach
+	var height_root := fit.radar_roots
+	var highest_root := fit.highest_radar
 	var from := facts.position[oi]
-	var cap := Detection.HORIZON_K * (highest_root + facts.max_mast_root) * efficiency
+	var horizon := Detection.HORIZON_K * efficiency
+	# A distant high aircraft can be within the horizon without bringing
+	# every ship and submarine below it into the same search.
 	var signatures := facts.signature
 	var roots := facts.mast_root
 	var positions := facts.position
-	for ti: int in facts.others[observer.faction].query(from, cap):
+	for ti: int in facts.others[observer.faction].query(from, highest_root * horizon, horizon):
 		var signature := signatures[ti]
 		if signature <= 0.0:
 			continue
@@ -571,8 +600,9 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 	var observer := facts.units[oi]
 	if not observer.has_sonar():
 		return
-	var rate := Detection.sonar_classify_rate(observer)
-	var active_ceiling := Detection.best_active_sonar_nm(observer)
+	# Read readiness once per set for all three bounds and the classification rate.
+	var rate := 0.0
+	var active_ceiling := 0.0
 	# Each set's direct-path figure less the target's noise, and its share of an active
 	# transmission heard: Detection.passive_sonar_range_nm and active_sonar_detection_nm before the
 	# baffles and the water.
@@ -588,7 +618,12 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 			continue
 		if s.cz_capable:
 			zones = true
-		if s.passive_sensitivity_nm <= 0.0 or not Detection.sonar_sensor_ready(observer, s):
+		if not Detection.sonar_sensor_ready(observer, s):
+			continue
+		rate = maxf(rate, s.classify_rate)
+		if facts.pinging[oi]:
+			active_ceiling = maxf(active_ceiling, s.active_range_nm)
+		if s.passive_sensitivity_nm <= 0.0:
 			continue
 		var self_noise := Detection.self_noise_factor(observer, s)
 		passive_k = maxf(passive_k, s.passive_sensitivity_nm * self_noise * efficiency * environment)
@@ -597,6 +632,7 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 			baffled_set = s
 		else:
 			all_round = true
+	active_ceiling *= efficiency
 	emission_k *= environment * efficiency
 	var listens := all_round or baffled_set != null
 	var cz_reach := cz_outer if zones else 0.0
@@ -765,30 +801,22 @@ func _report_cz(observer: Unit, target: Unit, _d: float, zone: Dictionary, senso
 ##
 ## The pass works on the cycle's figures: Detection.best_esm's arithmetic in its order, with each
 ## emitter's power and antenna height taken at most once per slice.
-func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
+func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) -> void:
 	var observer := facts.units[oi]
-	var sets: Array[SensorSpec] = []
-	var gains := PackedFloat64Array()
-	var height_root := PackedFloat64Array()
-	var lines := PackedFloat64Array()  # each set's nominal reach, the length of the line it reports
-	for s in observer.sensors:
-		if s.kind == "esm":
-			sets.append(s)
-			gains.append(s.esm_gain)
-			height_root.append(sqrt(maxf(Detection.observer_height_m(observer, s), 0.0)))
-			lines.append(Detection.nominal_esm_range_nm(observer, s))
-	if sets.is_empty() or observer.submerged():
+	var sets := fit.receivers
+	if sets.is_empty() or facts.submerged[oi]:
 		return
+	var gains := fit.gains
+	var height_root := fit.esm_roots
+	var lines := fit.lines
 	var key := _bearing_key(observer, "esm")
 	var efficiency := observer.sensor_efficiency()
-	var highest_root := 0.0
-	for root in height_root:
-		highest_root = maxf(highest_root, root)
+	var highest_root := fit.highest_esm
 	var from := facts.position[oi]
-	var cap := Detection.HORIZON_K * (highest_root + facts.max_emitter_root) * efficiency
+	var horizon := Detection.HORIZON_K * efficiency
 	var positions := facts.position
 	var emitter_roots := facts.emitter_root
-	for ti: int in facts.emitters[observer.faction].query(from, cap):
+	for ti: int in facts.emitters[observer.faction].query(from, highest_root * horizon, horizon):
 		# No set hears past the line of sight from its own height to the emitter's.
 		var d := from.distance_to(positions[ti])
 		if d > Detection.HORIZON_K * (highest_root + emitter_roots[ti]) * efficiency:

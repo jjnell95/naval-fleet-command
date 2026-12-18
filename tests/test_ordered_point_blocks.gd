@@ -69,3 +69,41 @@ func test_wide_fleet_keeps_the_same_saved_state_as_the_unbatched_loop() -> void:
 			assert_true(bytes == expected, "all saved fields and random streams match across the two runs")
 	sim.unit_manager.clear()
 	sim.free()
+
+
+func test_one_high_aircraft_does_not_extend_the_horizon_of_the_whole_fleet() -> void:
+	var points := PackedVector2Array()
+	var roots := PackedFloat64Array()
+	var ids := PackedInt32Array()
+	for i in 120:
+		points.append(Vector2(100, 0))
+		roots.append(4.0)
+		ids.append(i)
+	# The aircraft lies exactly on the horizon of an antenna at 25 metres.
+	roots[30] = 45.0
+	points[100] = Vector2(18, 0)
+	ids.append(30)
+	var blocks := OrderedPointBlocks.new(points, ids, roots)
+	var nearby := blocks.query(Vector2.ZERO, 10.0, 2.0)
+	assert_eq(nearby, ids.slice(24, 48) + ids.slice(96))
+	assert_eq(blocks.query(Vector2.ZERO, 10.0), PackedInt32Array(), "a fixed radius ignores heights")
+	assert_eq(blocks.query(Vector2.ZERO, INF), ids)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 891
+	for i in points.size():
+		points[i] = Vector2(rng.randf_range(-100, 100), rng.randf_range(-300, 300))
+		roots[i] = sqrt(rng.randf_range(0, 10000) if i % 25 == 0 else 25.0)
+	blocks = OrderedPointBlocks.new(points, ids, roots)
+	for k in 100:
+		var center := Vector2(rng.randf_range(-200, 200), rng.randf_range(-300, 300))
+		var factor := rng.randf_range(0.2, 2.25)
+		var observer := rng.randf_range(1.0, 100.0)
+		var full := PackedInt32Array()
+		var filtered := PackedInt32Array()
+		for i in ids:
+			if points[i].distance_to(center) <= (observer + roots[i]) * factor:
+				full.append(i)
+		for i in blocks.query(center, observer * factor, factor):
+			if points[i].distance_to(center) <= (observer + roots[i]) * factor:
+				filtered.append(i)
+		assert_eq(filtered, full)

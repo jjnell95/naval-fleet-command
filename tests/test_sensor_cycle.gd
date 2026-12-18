@@ -419,7 +419,7 @@ func test_transmitter_power_is_measured_only_within_the_listeners_horizon() -> v
 	var slice := SensorManager.CycleFacts.new(um.units)
 	assert_true(slice.emitting[a] and slice.emitting[b])
 	assert_true(slice.power[a] < 0.0 and slice.power[b] < 0.0, "no receiver has looked yet")
-	sm._esm_pass_indexed(slice, oi, 1.0)
+	sm._esm_pass_indexed(slice, oi, 1.0, SensorManager.Antennas.new(listener))
 	assert_true(slice.power[a] > 0.0)
 	assert_eq(slice.power[a], Detection.emitted_radar_power(near))
 	assert_true(slice.power[b] < 0.0, "outside the horizon")
@@ -427,7 +427,7 @@ func test_transmitter_power_is_measured_only_within_the_listeners_horizon() -> v
 	near.radar_on = false
 	far.position = Vector2(-6, 0)
 	slice = SensorManager.CycleFacts.new(um.units)
-	sm._esm_pass_indexed(slice, oi, 2.0)
+	sm._esm_pass_indexed(slice, oi, 2.0, SensorManager.Antennas.new(listener))
 	assert_true(slice.power[a] < 0.0, "no stale value from the previous slice")
 	assert_eq(slice.power[b], Detection.emitted_radar_power(far))
 	sm.free()
