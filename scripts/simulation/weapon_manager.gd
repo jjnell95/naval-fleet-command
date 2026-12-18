@@ -105,12 +105,12 @@ func launch(shooter: Unit, spec: WeaponSpec, track: Track, salvo: int, now: floa
 		return false
 	var rounds := clampi(salvo, 1, shooter.magazine_count(spec.id))
 	shooter.consume_magazine(spec.id, rounds)
-	var launch_at := now + ready_in_s(shooter, spec, now)
+	# Set up the entire salvo before the first firing report. Its listeners
+	# can check commitments, cancel the rest or ask for another target.
+	var launch_at := now + float(check.ready_in_s)
+	var immediate := launch_at <= now
 	for i in rounds:
-		if i == 0 and launch_at <= now:
-			_fire_round(shooter, spec, track, group_id)
-			_mark_launched(shooter, spec, now)
-		else:
+		if i > 0 or not immediate:
 			_pending.append({"shooter": shooter, "spec": spec, "track": track, "time": launch_at, "group": group_id})
 			_pending_dirty = true
 		launch_at += launch_spacing(shooter, spec)
@@ -118,7 +118,11 @@ func launch(shooter: Unit, spec: WeaponSpec, track: Track, salvo: int, now: floa
 		var held: Dictionary = _channel_cache.get(shooter, {})
 		held[track] = true
 		_channel_cache[shooter] = held
-	revision += 1
+	if immediate:
+		_mark_launched(shooter, spec, now)
+		_fire_round(shooter, spec, track, group_id)
+	else:
+		revision += 1
 	weapon_launched.emit(shooter, spec, track, rounds)
 	return true
 
@@ -409,7 +413,12 @@ func defeat_weapon(threat: Weapon, reason: String, by_unit: Unit = null) -> void
 func tick(dt: float, now: float) -> void:
 	now_s = now
 	_sort_pending()
+	var initial_revision := revision
 	for p: Dictionary in _pending.duplicate():
+		# A firing or cancellation listener may already have withdrawn this
+		# reservation. A replacement with identical details is a new order.
+		if revision != initial_revision and not _pending.any(func(q: Dictionary) -> bool: return is_same(p, q)):
+			continue
 		var check := engagement_check(p.shooter, p.spec, p.track, now, true)
 		if not check.ok:
 			_pending.erase(p)
@@ -420,8 +429,8 @@ func tick(dt: float, now: float) -> void:
 			queued_round_dropped.emit(p.shooter, p.spec, p.track, int(p.get("group", -1)), p.shooter.alive, str(check.reason))
 		elif now >= float(p.time) and now >= _ready_time(p.shooter, p.spec):
 			_pending.erase(p)
-			_fire_round(p.shooter, p.spec, p.track, int(p.get("group", -1)))
 			_mark_launched(p.shooter, p.spec, now)
+			_fire_round(p.shooter, p.spec, p.track, int(p.get("group", -1)))
 	for i in range(in_flight.size() - 1, -1, -1):
 		_step(in_flight[i], dt)
 		if in_flight[i].phase == Weapon.Phase.DEAD:

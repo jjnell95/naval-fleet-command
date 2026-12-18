@@ -307,3 +307,50 @@ func test_autocancel_drops_the_queued_guidance_reservation_before_the_notificati
 	assert_eq(wm.channel_targets(ship).size(), 1)
 	wm.end_channel_batch()
 	wm.free()
+
+
+func test_the_first_firing_report_sees_the_whole_salvo_and_its_channel() -> void:
+	Terrain.clear()
+	var ship := _ship()
+	var sam := DataDB.weapon("cw90_sm1mr")
+	var track := _track()
+	track.id = "T1001"
+	var wm := WeaponManager.new()
+	var brain := AIController.new()
+	brain.faction = "BLUE"
+	brain.weapon_manager = wm
+	brain._in_decision_cycle = true
+	wm.begin_channel_batch()
+	assert_eq(brain._rounds_already_committed(track), 0)
+	var reports := []
+	wm.round_fired.connect(func(_u: Unit, _spec: WeaponSpec, _t: Track) -> void:
+		reports.append([brain._rounds_already_committed(track), wm.channel_targets(ship).has(track),
+			wm.ready_in_s(ship, sam, 0.0) > 0.0, wm.cancel_salvo(ship)]))
+	assert_true(wm.launch(ship, sam, track, 3, 0.0))
+	assert_eq(reports, [[3, true, true, 2]])
+	assert_eq(brain._rounds_already_committed(track), 1)
+	assert_eq(wm.channel_targets(ship).size(), 1)
+	wm.end_channel_batch()
+	brain.free()
+	wm.free()
+
+
+func test_withdrawing_the_rest_of_an_invalid_salvo_refunds_each_round_once() -> void:
+	Terrain.clear()
+	var ship := _ship()
+	var sam := DataDB.weapon("cw90_sm1mr")
+	var track := _track()
+	var wm := WeaponManager.new()
+	var before := ship.magazine_count(sam.id)
+	assert_true(wm.launch(ship, sam, track, 3, 0.0))
+	var reasons := []
+	wm.queued_round_dropped.connect(func(_u: Unit, _s: WeaponSpec, _t: Track, _g: int, _returned: bool, reason: String) -> void:
+		reasons.append(reason)
+		if reasons.size() == 1:
+			wm.cancel_salvo(ship))
+	track.status = Track.Status.LOST
+	wm.tick(0.0, 0.25)
+	assert_eq(reasons.size(), 2)
+	assert_eq(ship.magazine_count(sam.id), before - 1)
+	assert_eq(wm.committed_rounds(ship, sam), 1)
+	wm.free()
