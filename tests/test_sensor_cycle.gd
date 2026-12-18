@@ -4,8 +4,8 @@ extends TestCase
 ## same random draws. Each test runs one world twice, once down each path, and compares every
 ## field of every track in every picture (positions, error ellipses, classification, contributors,
 ## ages, history), the random stream, and in the battles the whole saved engagement, with the
-## optimised run saved and restored half way: nothing it works out outlives a cycle, so a restored
-## engagement must carry on exactly as an uninterrupted one.
+## optimised run saved and restored half way. Cached installation details are rebuilt after a
+## restore. A restored engagement must carry on exactly as an uninterrupted one.
 
 const HORMUZ := "res://data/scenarios/gulf_01_hormuz.json"
 const TARTUS := "res://data/scenarios/med_01_tartus.json"
@@ -431,6 +431,74 @@ func test_transmitter_power_is_measured_only_within_the_listeners_horizon() -> v
 	assert_true(slice.power[a] < 0.0, "no stale value from the previous slice")
 	assert_eq(slice.power[b], Detection.emitted_radar_power(far))
 	sm.free()
+	tm.free()
+	um.free()
+	Terrain.clear()
+
+
+func test_an_airborne_receivers_horizon_follows_each_change_of_height() -> void:
+	var world := _world()
+	var um: UnitManager = world[0]
+	var tm: TrackManager = world[1]
+	var sm: SensorManager = world[2]
+	var plane := _named(um, "Hawkeye")
+	plane.flight_state = Unit.FlightState.AIRBORNE
+	var i := um.units.find(plane)
+	var previous: SensorManager.Antennas
+	var now := 0.0
+	for height: float in [60.0, 60.0, 9000.0, 9000.0, 30.0]:
+		plane.altitude_m = height
+		now += 1.0
+		sm.run_cycle(now)
+		var fit := sm._roster_fits().antenna_sets[i]
+		assert_near(fit.highest_radar, sqrt(height), 0.00001)
+		assert_eq(fit.lines, SensorManager.Antennas.new(plane).lines)
+		if previous != null:
+			assert_eq(is_same(fit, previous), previous.altitude_m == height)
+		previous = fit
+	sm.free()
+	tm.free()
+	um.free()
+	Terrain.clear()
+
+
+class RetainingPlot extends TrackManager:
+	var first: SensorContact
+	var observed: Array[Unit] = []
+	var bearings: Array[float] = []
+	var plotted: Array[Vector2] = []
+
+	func observe_contact(_faction: String, c: SensorContact, _now: float, _dt: float) -> void:
+		if first == null:
+			first = c
+		observed.append(c.target)
+		bearings.append(c.error_axis_deg)
+		plotted.append(c.position)
+
+
+func test_two_intercepts_do_not_overwrite_a_report_the_plot_retained() -> void:
+	var world := _world()
+	var um: UnitManager = world[0]
+	var tm: TrackManager = world[1]
+	var sm: SensorManager = world[2]
+	var listener := _named(um, "Burke")
+	var first := _named(um, "Nanchang")
+	var second := _named(um, "Eye")
+	first.position = Vector2(-3, 0)
+	second.position = Vector2(0, 6)
+	for u in um.units:
+		u.radar_on = u == first or u == second
+	var plot := RetainingPlot.new()
+	sm.track_manager = plot
+	var slice := SensorManager.CycleFacts.new(um.units)
+	sm._esm_pass_indexed(slice, um.units.find(listener), 1.0, SensorManager.Antennas.new(listener))
+	assert_eq(plot.observed, [first, second])
+	assert_eq(plot.first.target, first)
+	assert_eq(plot.first.error_axis_deg, plot.bearings[0])
+	assert_eq(plot.first.position, plot.plotted[0])
+	assert_true(plot.plotted[0] != plot.plotted[1])
+	sm.free()
+	plot.free()
 	tm.free()
 	um.free()
 	Terrain.clear()

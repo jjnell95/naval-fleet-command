@@ -70,10 +70,11 @@ var sonar_pairs_weighed := 0
 var lookout_pairs_weighed := 0
 
 
-## A ship or submarine carries its antennas at a fixed height. Keep the
-## figures for those sets in installation order. An aircraft's altitude and
-## a land site's elevation are live inputs, so they are read on each look.
+## Keep each platform's sets in installation order. A ship or submarine
+## carries them at a fixed height. An aircraft can share its previous ranges
+## only at the same altitude. Read a land site's elevation on each look.
 class Antennas:
+	var altitude_m := 0.0
 	var radars: Array[SensorSpec] = []
 	var air_reach := PackedFloat64Array()
 	var surface_reach := PackedFloat64Array()
@@ -87,6 +88,7 @@ class Antennas:
 	var lines := PackedFloat64Array()
 
 	func _init(u: Unit) -> void:
+		altitude_m = u.altitude_m
 		for s in u.sensors:
 			if s.kind == "radar":
 				var height := Detection.observer_height_m(u, s)
@@ -121,7 +123,7 @@ class RosterFits:
 	var mast := PackedFloat64Array()  # maxf(spec.mast_height_m, 1.0), Detection.mast_or_altitude_m afloat
 	var antenna := PackedFloat64Array()  # the tallest radar antenna, from 0: Detection.emitter_height_m's start
 	var signature := PackedFloat64Array()  # spec.signature_factor
-	var fixed_sets: Array[Antennas] = []
+	var antenna_sets: Array[Antennas] = []
 	## The units fitted with a jammer, the only ones Detection.refresh_jammers can find jamming.
 	var jammers: Array[Unit] = []
 
@@ -134,7 +136,7 @@ class RosterFits:
 		mast.resize(size)
 		antenna.resize(size)
 		signature.resize(size)
-		fixed_sets.resize(size)
+		antenna_sets.resize(size)
 		for i in size:
 			var u := list[i]
 			air[i] = 1 if u.is_aircraft() else 0
@@ -148,7 +150,7 @@ class RosterFits:
 					best = maxf(best, s.antenna_height_m)
 			antenna[i] = best
 			if air[i] == 0 and land[i] == 0:
-				fixed_sets[i] = Antennas.new(u)
+				antenna_sets[i] = Antennas.new(u)
 			if u.has_jammer():
 				jammers.append(u)
 
@@ -492,9 +494,13 @@ func _run(now: float, cycle: float, observers: Variant, closes: bool) -> void:
 			_work[i] = track_manager.picture_filings - filed
 			continue
 		var at := Time.get_ticks_usec()
-		var fit := fits.fixed_sets[i]
-		if fit == null:
+		var fit := fits.antenna_sets[i]
+		# Any aircraft here is off the deck. Its altitude sets the
+		# height of every antenna, including during recovery.
+		if fit == null or (fits.air[i] == 1 and observer.altitude_m != fit.altitude_m):
 			fit = Antennas.new(observer)
+			if fits.air[i] == 1:
+				fits.antenna_sets[i] = fit
 		_radar_pass_indexed(facts, i, now, fit)
 		var mid := Time.get_ticks_usec()
 		_sonar_pass_indexed(facts, i, cz_outer, now)
@@ -816,6 +822,10 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) ->
 	var horizon := Detection.HORIZON_K * efficiency
 	var positions := facts.position
 	var emitter_roots := facts.emitter_root
+	# Consecutive bearings on the same receiver share its details. Keep
+	# the scratch report local to this observer and this one pass.
+	var report: SensorContact
+	var receiver := -1
 	for ti: int in facts.emitters[observer.faction].query(from, highest_root * horizon, horizon):
 		# No set hears past the line of sight from its own height to the emitter's.
 		var d := from.distance_to(positions[ti])
@@ -843,22 +853,34 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) ->
 			continue
 		if facts.masked(oi, ti):
 			continue  # the horizon this set already respects is not the only thing in the way
-		_report_esm(observer, facts.units[ti], d, reach, sets[best], now, lines[best], key)
+		# TrackManager normally copies the fields synchronously. If a
+		# consumer kept the report itself, that observation must stay intact.
+		if best != receiver or report.get_reference_count() > 1 or report.bearing_origin != observer.position:
+			report = null
+			receiver = best
+		report = _report_esm(observer, facts.units[ti], d, reach, sets[best], now, lines[best], key, report)
 
 
 ## The line is as long as the set's nominal reach against a ship's search radar. The reach against
 ## this emitter is not used for it: that follows the emitter's own height, which an intercept does
 ## not measure.
 ## `line`, when given, is Detection.nominal_esm_range_nm for the set and `key` the listener's ESM
-## bearing key: both are the same for every intercept the listener makes in a cycle.
-func _report_esm(observer: Unit, emitter: Unit, d: float, reach: float, sensor: SensorSpec, now: float, line := -1.0, key := "") -> void:
+## bearing key. A scratch report may be supplied for the same set and origin.
+## The emitter, bearing, plotted position and quality are new on every look.
+func _report_esm(observer: Unit, emitter: Unit, d: float, reach: float, sensor: SensorSpec, now: float, line := -1.0, key := "", report: SensorContact = null) -> SensorContact:
 	var bearing := Geo.bearing_deg(observer.position, emitter.position) + rng.randfn(0.0, sensor.bearing_accuracy_deg)
-	var length := line if line >= 0.0 else Detection.nominal_esm_range_nm(observer, sensor)
-	var c := _bearing_contact(emitter, observer, bearing, sensor.bearing_accuracy_deg, length, "esm", sensor, key)
-	c.bearing_range_limit_nm = maxf(c.bearing_range_limit_nm, ESM_SOLUTION_LIMIT_NM)
-	c.quality = clampf(1.0 - d / reach, 0.0, 1.0)
-	c.classify_rate = sensor.classify_rate * ESM_CLASSIFY_BONUS
-	track_manager.observe_contact(observer.faction, c, now, SENSOR_DT)
+	if report == null:
+		var length := line if line >= 0.0 else Detection.nominal_esm_range_nm(observer, sensor)
+		report = _bearing_contact(emitter, observer, bearing, sensor.bearing_accuracy_deg, length, "esm", sensor, key)
+		report.bearing_range_limit_nm = maxf(report.bearing_range_limit_nm, ESM_SOLUTION_LIMIT_NM)
+		report.classify_rate = sensor.classify_rate * ESM_CLASSIFY_BONUS
+	else:
+		report.target = emitter
+		report.position = observer.position + Geo.heading_to_vector(bearing) * report.range_nm
+		report.error_axis_deg = bearing
+	report.quality = clampf(1.0 - d / reach, 0.0, 1.0)
+	track_manager.observe_contact(observer.faction, report, now, SENSOR_DT)
+	return report
 
 
 ## The lookout pass on the cycle's figures: the other sides' units only, and none further than the
