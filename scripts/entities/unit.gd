@@ -21,6 +21,7 @@ enum Emcon { FREE, SILENT }
 enum Roe { HOLD, TIGHT, FREE }
 
 const COMPONENTS := ["propulsion", "sensors", "weapons"]
+const INTACT_SYSTEMS := {"propulsion": 1.0, "sensors": 1.0, "weapons": 1.0}
 const DECK_COMPONENTS := ["propulsion", "sensors", "weapons", "flight_deck"]
 ## Weapon choice. A shot inside this fraction of a weapon's reach, and beyond this multiple of its
 ## minimum range, is one it makes with margin. A surface contact whose reported class is no
@@ -168,7 +169,7 @@ var comms_initiative_report := ""
 var emcon: Emcon = Emcon.FREE
 var roe: Roe = Roe.FREE
 ## Battle damage beyond the hull pool. Each runs 1.0 down to 0.0 and degrades what it governs.
-var components: Dictionary = {"propulsion": 1.0, "sensors": 1.0, "weapons": 1.0}
+var components: Dictionary = INTACT_SYSTEMS.duplicate()
 ## Standing repair order, either "balanced" or a subsystem in COMPONENTS.
 var repair_priority := "balanced"
 ## Casualties still being fought, each 0..1. See Damage. A ship can survive a hit and still be lost
@@ -454,7 +455,7 @@ func component(name: String) -> float:
 
 ## A damaged plant still turns the screws, just not as fast, and water aboard slows her further.
 func effective_max_speed() -> float:
-	return spec.max_speed_kn * (0.35 + 0.65 * component("propulsion")) * (1.0 - Damage.FLOOD_SPEED_LOSS * flooding)
+	return spec.max_speed_kn * (0.35 + 0.65 * float(components.get("propulsion", 1.0))) * (1.0 - Damage.FLOOD_SPEED_LOSS * flooding)
 
 
 ## Damaged arrays and antennas shorten every sensor aboard.

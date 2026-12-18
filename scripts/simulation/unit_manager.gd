@@ -168,10 +168,13 @@ func tick(dt: float, now := -1.0) -> void:
 		# platform back to what it was doing.
 		if u.plan_kept and u.attack_track == null and u.investigation_track == null:
 			_finish_task(u, u.task_generation, u.attack_result if u.attack_result != "" else u.investigation_result)
+		# A consort's stationing and movement use the same current plant condition.
+		var top_speed := -1.0
 		if u.formation_leader != null:
-			Formation.step(u)
+			top_speed = u.effective_max_speed()
+			Formation.step(u, top_speed)
 		var was_blocked := u.coast_blocked
-		Movement.step(u, dt)
+		Movement.step(u, dt, top_speed)
 		if u.coast_blocked and not was_blocked:
 			_report_blocked_by_coast(u)
 		# Detach before the next sensor cycle can update the shared picture after diving.
