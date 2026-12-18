@@ -107,37 +107,46 @@ static func unit_entries(unit_manager: UnitManager, track_manager: TrackManager,
 			keep_units[int(k.substr(2))] = true
 		elif k.begins_with("t:"):
 			keep_tracks[k.substr(2)] = true
-	var own: Array[Unit] = []
-	for u: Unit in unit_manager.units:
-		if u.faction == player_faction and u.is_engageable():
-			own.append(u)
 	var tracks := CommanderPicture.tracks(track_manager, unit_manager, player_faction)
 	# A held contact a lookout can also see is drawn as the sighted unit, so keeping the contact
 	# keeps the unit it holds. Association is all `truth` is read for.
 	for t: Track in tracks:
 		if keep_tracks.has(t.id) and t.truth != null:
 			keep_units[t.truth.id] = true
-	# Only a lookout within the weather's visibility of the considered area can see into it.
-	var lookouts: Array[Unit] = own
-	if bounded and is_finite(max_range_nm):
-		var reach := max_range_nm + visibility_nm(env)
-		lookouts = own.filter(func(o: Unit) -> bool: return o.position.distance_to(centre_nm) <= reach)
+	# One pass over the roster, which at fleet scale is thousands long, finds our own units (and
+	# of those the lookouts and the candidates) and the others worth looking at: those near enough
+	# to show, or kept, and engageable. Only a lookout within the weather's visibility of the
+	# considered area can see into it.
+	var reach := max_range_nm + visibility_nm(env) if bounded and is_finite(max_range_nm) else INF
+	var own: Array[Unit] = []
+	var lookouts: Array[Unit] = []
+	var others: Array[Unit] = []
+	var others_near: Array[bool] = []
 	# Candidates in the order the entries are listed: [kind, Unit or Track, distance squared, kept].
 	var candidates: Array = []
-	for u in own:
-		var p := SubmarineComms.reported_position(u)
-		var keep := keep_units.has(u.id)
-		if not bounded or keep or p.distance_to(centre_nm) <= max_range_nm:
-			candidates.append(["own", u, p.distance_squared_to(centre_nm) if bounded else 0.0, keep])
+	for u: Unit in unit_manager.units:
+		if u.faction == player_faction:
+			if not u.is_engageable():
+				continue
+			own.append(u)
+			if is_inf(reach) or u.position.distance_to(centre_nm) <= reach:
+				lookouts.append(u)
+			# Without communications rules the reported position is the unit's own: no lookup needed.
+			var p := SubmarineComms.reported_position(u) if u.comms_enabled else u.position
+			var keep := keep_units.has(u.id)
+			if not bounded or keep or p.distance_to(centre_nm) <= max_range_nm:
+				candidates.append(["own", u, p.distance_squared_to(centre_nm) if bounded else 0.0, keep])
+			continue
+		var near := not bounded or u.position.distance_to(centre_nm) <= max_range_nm
+		if (near or keep_units.has(u.id)) and u.is_engageable():
+			others.append(u)
+			others_near.append(near)
 	var sighted: Dictionary = {}
 	var looked_at: Dictionary = {}
-	for u: Unit in unit_manager.units:
-		if u.faction == player_faction or not u.is_engageable():
-			continue
+	for i in others.size():
+		var u := others[i]
+		var near := others_near[i]
 		var keep := keep_units.has(u.id)
-		var near := not bounded or u.position.distance_to(centre_nm) <= max_range_nm
-		if not near and not keep:
-			continue
 		looked_at[u] = true
 		if in_visual_range(lookouts if near else own, u, env):
 			candidates.append(["visual", u, u.position.distance_squared_to(centre_nm) if bounded else 0.0, keep])

@@ -1358,7 +1358,9 @@ func _apply_trails(rec: Dictionary, e: Dictionary, base: Vector3, heading: float
 			stern = base + (forward * aft + forward.cross(Vector3.UP) * across) * (rec.root as Node3D).scale.x
 		stern.y = 0.0
 		var wash: Vector2 = rec.get("wash", Vector2.ZERO) if e.domain == "surface" else Vector2.ZERO
+		var t0 := Time.get_ticks_usec()
 		_build_wake(rec, stern, -forward, beam, spread, life, churn, wash)
+		Debug.time_add("world/wakes", Time.get_ticks_usec() - t0)
 	elif rec["wake"] != null:
 		(rec["wake"] as MeshInstance3D).visible = false
 		# A stopped or no longer observed hull must not trail a line back to
@@ -1447,48 +1449,66 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 		rec.erase("paused_wake")
 	var im := mi.mesh as ImmediateMesh
 	im.clear_surfaces()
-	var points: Array[Vector3] = [stern]
-	var times: Array[float] = [sim_now]
+	# Packed arrays and the origin subtracted here rather than through WorldPresentation.to_world
+	# (the same Vector2 arithmetic, so the same metres): every moving hull in view rebuilds its
+	# strip every frame, and at fleet scale that is a few dozen strips a frame.
+	var points := PackedVector3Array([stern])
+	var times := PackedFloat64Array([sim_now])
+	var last := stern
 	for i in range(trail.size() - 1, -1, -1):
 		var s: Vector3 = trail[i]
-		var w := WorldPresentation.to_world(Vector2(s.x, s.y), origin_nm, 0.0)
-		if w.distance_to(points[-1]) < 1.0 or (points.size() == 1 and (w - stern).dot(astern) < 1.0):
+		var d := (Vector2(s.x, s.y) - origin_nm) * WorldPresentation.NM_TO_M
+		var w := Vector3(d.x, 0.0, -d.y)
+		if w.distance_to(last) < 1.0 or (points.size() == 1 and (w - stern).dot(astern) < 1.0):
 			continue  # too close, or a sample still under the hull, ahead of the stern
 		points.append(w)
 		times.append(s.z)
-	if points.size() < 2:
+		last = w
+	var count := points.size()
+	if count < 2:
 		mi.visible = false
 		return
 	# Laid flat and lifted onto the swell by the wake shader, so near the eye no stretch between
 	# two vertices may be long enough to cut through a crest.
-	var dense: Array[Vector3] = [points[0]]
-	var dense_t: Array[float] = [times[0]]
-	for i in range(1, points.size()):
+	var dense := PackedVector3Array([points[0]])
+	var dense_t := PackedFloat64Array([times[0]])
+	for i in range(1, count):
 		var a := points[i - 1]
 		var b := points[i]
 		var steps := 1
 		if minf(Vector2(a.x - eye.x, a.z - eye.z).length(), Vector2(b.x - eye.x, b.z - eye.z).length()) < WAKE_DETAIL_M:
 			steps = clampi(ceili(a.distance_to(b) / WAKE_SEGMENT_M), 1, 48)
+		if steps == 1:
+			# The whole stretch at once: the same interpolation as below, at its end.
+			dense.append(a.lerp(b, 1.0))
+			dense_t.append(lerpf(times[i - 1], times[i], 1.0))
+			continue
 		for k in range(1, steps + 1):
 			var f := float(k) / float(steps)
 			dense.append(a.lerp(b, f))
 			dense_t.append(lerpf(times[i - 1], times[i], f))
 	points = dense
 	times = dense_t
-	var dists: Array[float] = [0.0]
-	for i in range(1, points.size()):
-		dists.append(dists[i - 1] + points[i].distance_to(points[i - 1]))
-	var total: float = dists[-1]
+	count = points.size()
+	var dists := PackedFloat64Array()
+	dists.resize(count)
+	dists[0] = 0.0
+	for i in range(1, count):
+		dists[i] = dists[i - 1] + points[i].distance_to(points[i - 1])
+	var total: float = dists[count - 1]
 	if total < 2.0:
 		mi.visible = false
 		return
 	mi.visible = true
 	var shade := 0.45 + 0.55 * daylight
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for j in points.size():
+	# The mesh keeps the last normal and colour set for the vertices that follow, so the one
+	# normal is set once and each colour once for its pair of vertices.
+	im.surface_set_normal(Vector3.UP)
+	for j in count:
 		var p := points[j]
 		var ahead := points[maxi(j - 1, 0)]
-		var behind := points[mini(j + 1, points.size() - 1)]
+		var behind := points[mini(j + 1, count - 1)]
 		var dir := (behind - ahead)
 		dir.y = 0.0
 		dir = dir.normalized() if dir.length_squared() > 1e-6 else Vector3.FORWARD
@@ -1496,20 +1516,15 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 		var d := dists[j]
 		var hw := beam * 0.6 + d * spread
 		var fade := pow(1.0 - d / total, 1.3) * clampf(1.0 - (sim_now - times[j]) / life, 0.0, 1.0)
-		var y := 0.0
 		# Two bow waves need two channels of wash. Carry their offset and
 		# half-width in beams, keeping the one shared material and strip.
-		var c := Color(wash.x, wash.y, shade, fade * churn * 0.92)
-		im.surface_set_color(c)
+		im.surface_set_color(Color(wash.x, wash.y, shade, fade * churn * 0.92))
 		im.surface_set_uv(Vector2(0.0, d))
 		im.surface_set_uv2(Vector2(-hw, beam))
-		im.surface_set_normal(Vector3.UP)
-		im.surface_add_vertex(Vector3(p.x - side.x * hw, y, p.z - side.z * hw))
-		im.surface_set_color(c)
+		im.surface_add_vertex(Vector3(p.x - side.x * hw, 0.0, p.z - side.z * hw))
 		im.surface_set_uv(Vector2(1.0, d))
 		im.surface_set_uv2(Vector2(hw, beam))
-		im.surface_set_normal(Vector3.UP)
-		im.surface_add_vertex(Vector3(p.x + side.x * hw, y, p.z + side.z * hw))
+		im.surface_add_vertex(Vector3(p.x + side.x * hw, 0.0, p.z + side.z * hw))
 	im.surface_end()
 
 
