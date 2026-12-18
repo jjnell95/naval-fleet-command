@@ -739,3 +739,75 @@ func test_an_incoming_report_during_a_decision_reaches_the_next_ship() -> void:
 	assert_true(h.threats.visible_to(next, inbound))
 	assert_eq(h.ai.state_name(next), "DEFEND", "the next ship has seen a missile coming at her")
 	h.free_all()
+
+
+func test_large_picture_search_keeps_plot_order_and_rechecks_positions_mid_decision() -> void:
+	var red := _ship("RED", Vector2.ZERO, 100.0, _asm())
+	var h := _harness([red])
+	var first := _ship("BLUE", Vector2(4, 0))
+	var earlier := _make_track(h, "RED", first, first.position)
+	for i in 97:
+		var ship := _ship("BLUE", Vector2(0, i + 20))
+		_make_track(h, "RED", ship, ship.position)
+	var second := _ship("BLUE", Vector2(-4, 0))
+	var later := _make_track(h, "RED", second, second.position)
+	h.ai._in_decision_cycle = true
+	var held: Array = h.ai._picture_for(red)[2]
+	assert_eq(held.size(), 99)
+	assert_true(not h.ai._cycle_searches.is_empty())
+	red.position = Vector2(-2, 0)
+	assert_eq(h.ai._nearest(red, held), later)
+	red.position = Vector2.ZERO
+	assert_eq(h.ai._nearest(red, held), earlier, "equal ranges favour the earlier report even after a different choice")
+	var report := SensorContact.make(second, Vector2(-1, 0), 0.1, 1.0, 1.0, 1.0)
+	report.placed = true
+	h.tm.observe_contact("RED", report, 100.0, 1.0)
+	assert_eq(later.position, Vector2(-1, 0))
+	assert_eq(h.ai._nearest(red, held), later, "a new fix during an order invalidates the previous search")
+	assert_eq(h.ai._nearest(red, h.ai._picture_for(red)[2]), later, "the next decision uses the new fix")
+	h.free_all()
+
+
+func test_a_ready_patrol_still_launches_before_an_earlier_scout_and_tanker() -> void:
+	var host := _ship("RED", Vector2.ZERO)
+	host.spec.aircraft_capacity = 5
+	host.spec.launch_spots = 4
+	for id in ["scout", "tanker", "patrol", "other", "patrol"]:
+		var a := _asw_aircraft()
+		a.spec.id = id
+		a.callsign = "%s-%d" % [id, host.embarked.size()]
+		a.flight_state = Unit.FlightState.STOWED
+		if id == "scout":
+			a.weapons.clear()
+			a.sensors.append(_radar())
+		elif id == "tanker":
+			a.spec.tanker_offload_s = 200.0
+		else:
+			a.patrol_route.append(Vector2(5, 5))
+		host.embarked.append(a)
+	var h := _harness([host])
+	h.ai.tick(100.0)
+	var launches := _orders_of(h, Order.Type.LAUNCH_AIRCRAFT)
+	assert_eq(launches.size(), 1)
+	if launches.size() == 1:
+		var order: Order = launches[0].order
+		assert_eq(order.aircraft_id, "patrol-2")
+		assert_eq(order.aircraft_count, 2, "only the ready patrol's own type joins its flight")
+	h.free_all()
+
+
+func test_large_picture_search_matches_a_full_scan_from_different_bearings() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2817
+	var reports := []
+	for i in 173:
+		var track := Track.new()
+		track.position = Vector2(rng.randf_range(-250, 500), rng.randf_range(-300, 120))
+		reports.append(track)
+	var search := AIController.ContactSearch.new(reports)
+	var captain := _ship("RED", Vector2.ZERO)
+	var h := _harness([captain])
+	for i in 100:
+		captain.position = Vector2(rng.randf_range(-600, 600), rng.randf_range(-500, 500))
+		assert_eq(search.nearest(captain.position), h.ai._nearest(captain, reports))
+	h.free_all()

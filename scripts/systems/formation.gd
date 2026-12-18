@@ -24,13 +24,27 @@ const PATTERNS := {
 }
 
 
+## Consecutive escorts often follow the same heading. Only the two
+## direction vectors depend on heading alone. Read the guide's speed
+## and position again for every escort.
+class GuideAxes:
+	var course := NAN
+	var ahead: Vector2
+	var starboard: Vector2
+
+
 ## Where this unit should be, given where its leader is and which way the leader is pointing.
 static func station_for(u: Unit, guide_direction := Vector2.ZERO) -> Vector2:
+	var relative := u.formation_axis_deg < 0.0
+	var axis := u.formation_leader.heading_deg if relative else u.formation_axis_deg
+	var ahead := guide_direction if relative and guide_direction != Vector2.ZERO else Geo.heading_to_vector(axis)
+	return _station(u, ahead, Geo.heading_to_vector(axis + 90.0))
+
+
+static func _station(u: Unit, ahead: Vector2, starboard: Vector2) -> Vector2:
 	var leader := u.formation_leader
-	var axis := leader.heading_deg if u.formation_axis_deg < 0.0 else u.formation_axis_deg
-	var ahead := guide_direction if u.formation_axis_deg < 0.0 and guide_direction != Vector2.ZERO else Geo.heading_to_vector(axis)
-	var starboard := Geo.heading_to_vector(axis + 90.0)
-	var station := leader.position + ahead * u.formation_offset.y + starboard * u.formation_offset.x
+	var offset := u.formation_offset
+	var station := leader.position + ahead * offset.y + starboard * offset.x
 	if Terrain.is_empty() or not u.needs_sea_room():
 		return station
 	# A screen station reaches seven miles abeam, so it falls ashore as soon as the group closes a
@@ -43,12 +57,20 @@ static func station_for(u: Unit, guide_direction := Vector2.ZERO) -> Vector2:
 ## plus a closing velocity toward the station: all she has until about a mile out, then in
 ## proportion to the gap, so the error decays in a couple of minutes without overshoot. Chasing
 ## the station point itself, as a pursuit does, leaves her forever astern of a moving station.
-static func step(u: Unit, top := -1.0) -> void:
-	if not u.in_formation() or u.evasion_remaining_s > 0:
-		return
+static func step(u: Unit, top := -1.0, axes: GuideAxes = null) -> void:
 	var leader := u.formation_leader
-	var ahead := Geo.heading_to_vector(leader.heading_deg)
-	var to_station := station_for(u, ahead) - u.position
+	if leader == null or leader == u or not leader.alive or u.evasion_remaining_s > 0:
+		return
+	if axes == null:
+		axes = GuideAxes.new()
+	var course := leader.heading_deg
+	if axes.course != course:
+		axes.course = course
+		axes.ahead = Geo.heading_to_vector(course)
+		axes.starboard = Geo.heading_to_vector(course + 90.0)
+	var ahead := axes.ahead
+	var station := _station(u, ahead, axes.starboard) if u.formation_axis_deg < 0.0 else station_for(u)
+	var to_station := station - u.position
 	var gap := to_station.length()
 	u.waypoints.clear()
 	if top < 0.0:
@@ -177,17 +199,16 @@ static func update_speed_caps(units: Array) -> void:
 	var orphan_groups: Dictionary = {}
 	# Consorts away on a task keep their station on the lost guide; they follow the succession too.
 	var absent_members: Dictionary = {}
-	var members: Array[Unit] = []
+	var has_consorts := false
 	for u: Unit in units:
-		# Every hull drops last tick's cap, a former guide included. Only active members and absent
-		# consorts can need another pass. Written out rather than asked of the unit: this visits
-		# every unit on the active roster each tick.
+		# Clear every previous cap before applying any new one. A consort
+		# can precede its guide in the roster.
 		u.formation_speed_cap_kn = INF
-		var leader := u.formation_leader
-		if (leader == null and (u.station_kind != "formation" or u.station_leader == null)) or not u.alive:
+		if not u.alive:
 			continue
+		var leader := u.formation_leader
 		if leader != null:
-			members.append(u)
+			has_consorts = true
 		if leader != null and not leader.alive:
 			if not orphan_groups.has(leader):
 				orphan_groups[leader] = []
@@ -234,9 +255,13 @@ static func update_speed_caps(units: Array) -> void:
 			guide.station_speed_kn = old.station_speed_kn
 		for i in range(1, group.size()):
 			(group[i] as Unit).station_leader = guide
-	for u: Unit in members:
-		if u.in_formation() and u.evasion_remaining_s <= 0:
-			var leader := u.formation_leader
+	if not has_consorts:
+		return
+	# Use the existing roster again. Most hulls in a fleet are consorts,
+	# so copying them into a second list costs more than skipping the rest.
+	for u: Unit in units:
+		var leader := u.formation_leader
+		if leader != null and leader != u and u.alive and leader.alive and u.evasion_remaining_s <= 0:
 			var cap := stationing_cap(u)
 			# Most groups are one level deep. Reserve cycle checks for
 			# nested formations instead of allocating a set for every ship.

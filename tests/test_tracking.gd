@@ -297,3 +297,96 @@ func test_snapshot_preserves_the_partial_ten_second_solution_update_cycle() -> v
 	assert_eq(uninterrupted, continued, "cached estimate, phase and next recomputation survive an actual reflective snapshot")
 	tm.free()
 	resumed.free()
+
+
+func test_a_resolved_contact_does_not_lend_geometry_or_sources_to_the_next_bearing() -> void:
+	var tm := TrackManager.new()
+	var ranged := _target()
+	var other := _target()
+	var at := Vector2(0, 8)
+	var a := _geometry_report(ranged, Vector2.ZERO, at, "a")
+	var b := _geometry_report(ranged, Vector2(8, 0), at, "b")
+	b.source = "esm"
+	b.sensor_name = "Receiver"
+	var line := _geometry_report(other, Vector2(3, 7), Vector2(12, -2), "listener")
+	line.sensor_id = "sonar"
+	line.sensor_name = "Listening array"
+	var observed := b.position
+	tm.track_added.connect(func(side: String, track: Track) -> void:
+		if track.truth == ranged:
+			# Filing the next reports from a signal must also be safe.
+			tm.observe_contact(side, b, 10.0, 1.0)
+			tm.observe_contact(side, line, 10.0, 1.0))
+	tm.observe_contact("BLUE", a, 10.0, 1.0)
+	var first := tm.find_track("BLUE", ranged)
+	assert_true(not first.is_bearing_only())
+	assert_eq(b.position, observed, "the receiver's original measurement remains intact")
+	var next := tm.find_track("BLUE", other)
+	assert_true(next.is_bearing_only())
+	assert_eq(next.tma_quality, 0.0)
+	assert_eq(next.position, line.position)
+	assert_eq(next.error_major_nm, line.error_major_nm)
+	assert_eq(next.error_minor_nm, line.error_minor_nm)
+	assert_eq(next.error_axis_deg, line.error_axis_deg)
+	assert_eq(next.source, "sonar_passive")
+	assert_eq(next.source_sensor, line.sensor_name)
+	assert_eq(next.source_sensor_id, line.sensor_id)
+	assert_true(first.position.distance_to(at) < 0.01)
+	assert_eq(first.source_sensor, "Receiver")
+	tm.free()
+
+
+func test_a_repeated_fix_keeps_its_evidence_without_moving_the_cycle_plot() -> void:
+	var tm := TrackManager.new()
+	tm.cycle_at = 10.0
+	var target := _target()
+	var at := Vector2(0, 8)
+	var a := _geometry_report(target, Vector2.ZERO, at, "a")
+	var b := _geometry_report(target, Vector2(8, 0), at, "b")
+	tm.observe_contact("BLUE", a, 10.0, 1.0)
+	tm.observe_contact("BLUE", b, 10.0, 1.0)
+	var t := tm.find_track("BLUE", target)
+	assert_true(not t.is_bearing_only())
+	var saved_fix := var_to_bytes(t.bearing_solution_cache)
+	var position := t.position
+	var major := t.error_major_nm
+	var worked := tm.bearing_solutions_worked
+	a.quality = 1.0
+	tm.observe_contact("BLUE", a, 10.25, 1.0)
+	assert_eq(t.position, position)
+	assert_eq(t.error_major_nm, major)
+	assert_eq(t.solution_seen, 10.25, "the solution still stands")
+	assert_eq(t.last_seen_time, 10.25)
+	assert_eq(t.signature_time_s, 1.5, "only the strongest observation contributes")
+	assert_eq(t.observation_time_s, 1.5)
+	assert_eq(t.bearing_history[0]["n"], 2)
+	assert_eq(tm.bearing_solutions_worked, worked)
+	assert_eq(var_to_bytes(t.bearing_solution_cache), saved_fix, "the stored report never ages in place")
+	# At the next cycle the raw quality would still hold the range.
+	# Its age puts it below the threshold and b cannot displace holder a.
+	t.bearing_solution_cache["quality"] = Track.RANGE_HELD_QUALITY + 0.5 * TrackManager.TMA_DECAY_PER_S
+	tm.cycle_at = 11.0
+	tm.observe_contact("BLUE", b, 11.0, 1.0)
+	assert_eq(t.range_time, 10.0)
+	assert_eq(t.bearing_holder, "a")
+	assert_eq(t._cycle_has_plot, false)
+	assert_eq(t.last_seen_time, 11.0)
+	tm.free()
+
+
+func test_near_parallel_fleet_bearings_need_an_independent_crossing() -> void:
+	var history := []
+	var target := _target()
+	var at := Vector2(10, 70)
+	for i in 100:
+		var line := _geometry_report(target, Vector2(i * 0.05, 0.0), at, "listener:%d" % i)
+		BearingSolution.add(history, line, 10.0)
+	assert_true(BearingSolution.estimate(history, 10.0, 1200.0).is_empty(), "the lines are too nearly parallel")
+	var crossing := _geometry_report(target, Vector2(35, 0), at, "outer")
+	BearingSolution.add(history, crossing, 10.0)
+	var before := var_to_bytes(history)
+	var fix := BearingSolution.estimate(history, 10.0, 1200.0)
+	assert_true(not fix.is_empty(), "an extra listener across north opens the angle")
+	if not fix.is_empty():
+		assert_true((fix["position"] as Vector2).distance_to(at) < 0.01)
+	assert_eq(var_to_bytes(history), before, "the solution reads the history in place")

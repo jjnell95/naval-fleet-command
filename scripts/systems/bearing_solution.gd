@@ -136,16 +136,16 @@ static func estimate(history: Array, now: float, speed_limit_kn := -1.0) -> Dict
 	# a hundred miles off would leap about by more than the contact can move.
 	# Samples are filed in the order they were started, so nothing before the first one started
 	# more than two sample intervals ago can still be current.
-	var current := PackedInt32Array()
+	var current: Array[Dictionary] = []
 	for i in range(history.size() - 1, -1, -1):
 		var report: Dictionary = history[i]
 		var time := float(report["time"])
 		if now - float(report.get("sample_start", time)) > SAMPLE_INTERVAL_S * 2.0:
 			break
 		if now - time <= 2.0:
-			current.append(i)
+			current.append(report)
 	current.reverse()
-	var crossed := _crossed_fix_of(history, current)
+	var crossed := _crossed_fix_of(current)
 	if not crossed.is_empty():
 		return crossed
 	var limit := speed_limit_kn if speed_limit_kn >= 0.0 else float(history[-1].get("speed_limit", SHIP_SPEED_LIMIT_KN))
@@ -194,39 +194,40 @@ static func _observer_spread(reports: Array) -> float:
 	return spread
 
 
-## A fix from lines taken together: the history's current reports, picked out by index, each line
+## A fix from lines taken together: references to the history's current reports, each line
 ## as smoothed, crossed where at least two listeners apart see it at a useful angle. It is reworked
 ## for every look at something that may be an aircraft, so it reads the reports where they stand
 ## rather than copying each one, and solves its two unknowns with the same operations, in the same
 ## order, as _fit(reports, newest time, false) and _inverse: the same answer to the last bit.
-static func _crossed_fix_of(history: Array, current: PackedInt32Array) -> Dictionary:
+static func _crossed_fix_of(current: Array[Dictionary]) -> Dictionary:
 	var count := current.size()
 	if count < 2:
 		return {}
-	var keys: Array = []
 	var origins := PackedVector2Array()
 	var bearings := PackedFloat64Array()
-	var limits := PackedFloat64Array()
-	var sigmas := PackedFloat64Array()
-	keys.resize(count)
 	origins.resize(count)
 	bearings.resize(count)
-	limits.resize(count)
-	sigmas.resize(count)
+	var lo := INF
+	var hi := -INF
 	for k in count:
-		var report: Dictionary = history[current[k]]
-		keys[k] = report["key"]
+		var report := current[k]
 		origins[k] = report["origin"]
 		var smooth: Variant = report.get("smooth")
-		bearings[k] = float(smooth if smooth != null else report["bearing"])
-		limits[k] = float(report["limit"])
-		sigmas[k] = float(report["sigma"])
+		var line := float(smooth if smooth != null else report["bearing"])
+		bearings[k] = line
+		lo = minf(lo, line)
+		hi = maxf(hi, line)
+	# A distant target can put a whole fleet on nearly parallel lines.
+	# abs(sin(x)) <= abs(x), so none of these pairs can cross well enough.
+	# A group straddling north still gets the full angular test.
+	if deg_to_rad(hi - lo) < MIN_CROSSING_SINE:
+		return {}
 	var good_geometry := false
 	for i in count:
 		for j in range(i + 1, count):
-			if keys[i] == keys[j] or origins[i].distance_to(origins[j]) < MIN_BASELINE_NM:
+			if absf(sin(deg_to_rad(bearings[i] - bearings[j]))) < MIN_CROSSING_SINE:
 				continue
-			if absf(sin(deg_to_rad(bearings[i] - bearings[j]))) >= MIN_CROSSING_SINE:
+			if current[i]["key"] != current[j]["key"] and origins[i].distance_to(origins[j]) >= MIN_BASELINE_NM:
 				good_geometry = true
 				break
 		if good_geometry:
@@ -315,7 +316,7 @@ static func _crossed_fix_of(history: Array, current: PackedInt32Array) -> Dictio
 	s1 += i10 * r0
 	s1 += i11 * r1
 	var position := Vector2(s0, s1)
-	var newest: Dictionary = history[current[count - 1]]
+	var newest: Dictionary = current[-1]
 	var fastest := float(newest.get("speed_limit", SHIP_SPEED_LIMIT_KN))
 	if not position.is_finite() or 0.0 > fastest:
 		return {}
@@ -326,10 +327,11 @@ static func _crossed_fix_of(history: Array, current: PackedInt32Array) -> Dictio
 		var delta: Vector2 = position - origins[k]
 		var dir := directions[k]
 		var along: float = delta.dot(dir)
-		if along <= 0.1 or along > limits[k] * 1.5:
+		var report := current[k]
+		if along <= 0.1 or along > float(report["limit"]) * 1.5:
 			return {}
 		mean_range += along
-		variance += pow(maxf(along * tan(deg_to_rad(sigmas[k])), 0.01), 2.0)
+		variance += pow(maxf(along * tan(deg_to_rad(float(report["sigma"]))), 0.01), 2.0)
 		residual += pow(delta.cross(dir), 2.0)
 	mean_range /= count
 	variance = maxf(variance / count, residual / maxf(count - 2, 1)) * 1.0

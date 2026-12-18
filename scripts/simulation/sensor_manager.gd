@@ -187,7 +187,8 @@ class CycleFacts:
 	var masks: Array[PackedByteArray] = []
 	var max_noise_root := 0.0
 	var any_ping := false
-	var pending_samples := 0
+	## Noisy units still due a bottom sample, grouped by their side.
+	var pending_samples: Dictionary[String, Dictionary] = {}
 	var terrain := false
 	var submerged := PackedByteArray()
 	## Each convergence zone's range and half-width in turn, as Acoustics.zones gives them, read
@@ -263,7 +264,6 @@ class CycleFacts:
 		var fit_antenna := fits.antenna
 		var fit_signature := fits.signature
 		var top_noise := 0.0
-		var pending := 0
 		var pinged := false
 		for i: int in (n if indices == null else indices):
 			var u := list[i]
@@ -326,7 +326,9 @@ class CycleFacts:
 				noise_roots[i] = noise
 				top_noise = maxf(top_noise, noise)
 				if noise > 0.0 and not current:
-					pending += 1
+					if not pending_samples.has(u.faction):
+						pending_samples[u.faction] = {}
+					pending_samples[u.faction][i] = true
 		position = at_list
 		mast = heights
 		mast_root = height_roots
@@ -340,7 +342,6 @@ class CycleFacts:
 		pinging = pings
 		floor_asked = asked
 		max_noise_root = top_noise
-		pending_samples = pending
 		any_ping = pinged
 		for faction in factions:
 			var list_for := PackedInt32Array()
@@ -354,13 +355,52 @@ class CycleFacts:
 			emitters[faction] = OrderedPointBlocks.new(position, emitting_for, emitter_root)
 
 
+	## Out-of-range pairs can still refresh the saved sea floor under either
+	## unit. If the listener needs a sample, the first audible target matters.
+	## Otherwise only unsampled targets need to join the normal range search.
+	func sonar_candidates(oi: int, cap: float, listens: bool, hull: SensorSpec = null) -> PackedInt32Array:
+		var observer := units[oi]
+		var targets := others[observer.faction]
+		var nearby := targets.query(position[oi], cap)
+		if not listens or (pending_samples.is_empty() and floor_asked[oi] != 0):
+			return nearby
+		var all_targets := targets.query(position[oi], INF)
+		if nearby.size() == all_targets.size():
+			return nearby
+		if floor_asked[oi] == 0:
+			# One unbaffled path is enough to refresh the listener's sample.
+			# The full scan below usually stops on its first target.
+			for ti: int in all_targets:
+				if noise_root[ti] > 0.0 and (hull == null or not Detection.baffled(observer, hull, position[ti])):
+					_include(nearby, ti)
+					break
+		for faction in pending_samples:
+			if faction == observer.faction:
+				continue
+			for ti: int in pending_samples[faction]:
+				_include(nearby, ti)
+		return nearby
+
+
+	## Preserve the order of plots and random draws, even when a unit both
+	## needs a floor sample and lies inside a retained block.
+	static func _include(nearby: PackedInt32Array, ti: int) -> void:
+		var at := nearby.bsearch(ti)
+		if at == nearby.size() or nearby[at] != ti:
+			nearby.insert(at, ti)
+
+
 	func sample_floor(i: int) -> void:
 		if floor_asked[i] != 0:
 			return
 		Acoustics.bottom_m(units[i])
 		floor_asked[i] = 1
 		if noise_root[i] > 0.0:
-			pending_samples -= 1
+			var faction := units[i].faction
+			var pending := pending_samples[faction]
+			pending.erase(i)
+			if pending.is_empty():
+				pending_samples.erase(faction)
 
 	## Detection.terrain_masks for this ordered pair, walked at most once a cycle.
 	func masked(observer: int, target: int) -> bool:
@@ -643,20 +683,17 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 	var listens := all_round or baffled_set != null
 	var cz_reach := cz_outer if zones else 0.0
 	var from := facts.position[oi]
-	# Reuse the same upper bounds as the exact pass. If a rejected pair
-	# could still alter a saved sample, keep the full ordered scan.
+	# Outside these upper bounds only the saved sea floor can change.
 	var cap := maxf(cz_reach, maxf(active_ceiling, passive_k * facts.max_noise_root))
 	if facts.any_ping:
 		cap = maxf(cap, emission_k)
-	if listens and (facts.pending_samples > 0 or facts.floor_asked[oi] == 0):
-		cap = INF
 	# Most pairs are let go below without weighing anything, so the figures they read are held here.
 	var flying := facts.in_flight
 	var pinging := facts.pinging
 	var positions := facts.position
 	var noise_roots := facts.noise_root
 	var bands := facts.zone_bands
-	for ti: int in facts.others[observer.faction].query(from, cap):
+	for ti: int in facts.sonar_candidates(oi, cap, listens, null if all_round else baffled_set):
 		# Every engageable aircraft is in flight, so this is Unit.is_aircraft.
 		var airborne := flying[ti] == 1
 		var pings := pinging[ti] == 1

@@ -162,6 +162,63 @@ func _cleanup(h: Array) -> void:
 	h[0].free()
 
 
+func test_distant_bottom_samples_join_the_nearby_scan_once_in_roster_order() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	listener.sensors.append(_sonar(20.0, 0.0))
+	var h := _sonar_harness(listener, _unit(_ship_spec(), "RED", Vector2(0, 500)))
+	var um: UnitManager = h[0]
+	var sm: SensorManager = h[2]
+	var block := OrderedPointBlocks.BLOCK
+	for i in range(2, 3 * block + 1):
+		var y := 500.0 if i <= block else (4.0 if i <= 2 * block else -500.0)
+		um.add_unit(_unit(_ship_spec(), "RED", Vector2(0, y)))
+	um.units[3 * block].faction = "NEUTRAL"
+	um.add_unit(_unit(_ship_spec(), "BLUE", Vector2(700, 0)))
+	for u in um.units:
+		Acoustics.bottom_m(u)
+	# Both ends of the roster have a distant sample due. A nearby
+	# ship and a consort that must never enter the search do too.
+	for i: int in [1, block + 2, 3 * block, 3 * block + 1]:
+		um.units[i].position.x += 1.0
+	var facts := SensorManager.CycleFacts.new(um.units)
+	var nearby := PackedInt32Array(range(block + 1, 2 * block + 1))
+	assert_eq(facts.sonar_candidates(0, 20.0, false), nearby)
+	var expected := PackedInt32Array([1]) + nearby + PackedInt32Array([3 * block])
+	assert_eq(facts.sonar_candidates(0, 20.0, true), expected)
+	sm._sonar_pass_indexed(facts, 0, 0.0, 1.0)
+	assert_true(Acoustics.sample_current(um.units[1]), "out of range but the path was sampled")
+	assert_true(Acoustics.sample_current(um.units[block + 2]), "nearby path sampled")
+	assert_true(not Acoustics.sample_current(um.units[3 * block]), "the hull set is deaf astern")
+	assert_true(not Acoustics.sample_current(um.units[-1]), "no look at a friendly ship")
+	listener.heading_deg = 180.0
+	sm._sonar_pass_indexed(facts, 0, 0.0, 2.0)
+	assert_true(Acoustics.sample_current(um.units[3 * block]), "the turn cleared the baffles")
+	assert_eq(facts.sonar_candidates(0, 20.0, true), nearby)
+	_cleanup(h)
+
+
+func test_a_listener_due_a_bottom_sample_still_checks_distant_sources() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	listener.sensors.append(_sonar(20.0, 0.0))
+	var h := _sonar_harness(listener, _unit(_ship_spec(), "RED", Vector2(500, 0)))
+	var um: UnitManager = h[0]
+	var sm: SensorManager = h[2]
+	um.units[1].position = Vector2(500, -2000)
+	for i in OrderedPointBlocks.THRESHOLD:
+		um.add_unit(_unit(_ship_spec(), "RED", Vector2(500, i)))
+	for u in um.units:
+		Acoustics.bottom_m(u)
+	listener.position.x += 1.0
+	var facts := SensorManager.CycleFacts.new(um.units)
+	assert_eq(facts.sonar_candidates(0, 20.0, true, listener.sensors[0]), PackedInt32Array([2]), "skip the target in the baffles")
+	assert_true(facts.sonar_candidates(0, 20.0, false).is_empty())
+	sm._sonar_pass_indexed(facts, 0, 0.0, 1.0)
+	assert_true(Acoustics.sample_current(listener))
+	assert_true(facts.sonar_candidates(0, 20.0, true).is_empty())
+	assert_eq(sm.sonar_pairs_weighed, 0)
+	_cleanup(h)
+
+
 func test_passive_contact_is_a_long_thin_ellipse_along_the_bearing() -> void:
 	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO, 4.0)
 	listener.sensors.append(_sonar(40.0, 0.0))

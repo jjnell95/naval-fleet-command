@@ -22,6 +22,7 @@ func run(tree: SceneTree) -> int:
 	var span := float(_args.get("span", "600"))
 	var every := float(_args.get("every", "60"))
 	var digests := not _args.has("no-digest")
+	var trace := _args.has("trace-steps")
 	var sim: Simulation
 	if from > 0.0:
 		var save := "res://work/bench/%s-s%d-t%d.nfcsave" % [scenario.get_file().get_basename(), seed_value, int(from)]
@@ -48,7 +49,13 @@ func run(tree: SceneTree) -> int:
 		Debug.timings.clear()
 		var at := Time.get_ticks_usec()
 		SimClock.advance(TICK)
-		ticks.append(float(Time.get_ticks_usec() - at) / 1000.0)
+		var elapsed := Time.get_ticks_usec() - at
+		ticks.append(float(elapsed) / 1000.0)
+		if trace:
+			# A path's maximum need not coincide with the slowest step.
+			# Keep each measurement together, outside the timed section.
+			print("[bench] step ", JSON.stringify({"time_s": SimClock.sim_time,
+				"elapsed_us": elapsed, "paths_us": Debug.timings}))
 		for k: String in Debug.timings:
 			totals[k] = float(totals.get(k, 0.0)) + float(Debug.timings[k]) / 1000.0
 			maxes[k] = maxf(float(maxes.get(k, 0.0)), float(Debug.timings[k]) / 1000.0)
