@@ -11,16 +11,32 @@ signal paused_changed(paused: bool)
 const SPEEDS: Array[float] = [1.0, 2.0, 5.0, 10.0, 30.0, 60.0]
 const TICK_DT := 0.25
 const MAX_TICKS_PER_FRAME := 480
-## GAMEPLAY_ESTIMATE: the wall time one frame may spend stepping the simulation before it lets the
-## chart draw. When the battle is too heavy for the chosen speed, a frame stops here and drops the
-## rest of its backlog, so the clock runs slower than asked instead of the screen freezing: late in
-## the Taiwan Strait a 60x frame otherwise steps up to 240 ticks of about 15 ms each and holds the
-## screen, and every order, for three seconds and more. 50 ms plus a frame's drawing keeps the
-## chart at roughly 12-20 frames a second and an order on screen in about a tenth of a second, the
-## usual limit for a response to feel immediate. It costs only the drawing time of the extra
-## frames (about a sixth of the throughput with 10 ms frames) and only while the simulation cannot
-## keep up; a light battle does not reach it. At least one tick always runs, however slow.
+## GAMEPLAY_ESTIMATE: the most wall time one frame may spend stepping the simulation before it lets
+## the chart draw. When the battle is too heavy for the chosen speed, a frame stops short of it and
+## drops all but one tick of its backlog, so the clock runs slower than asked instead of the screen
+## freezing: late in the Taiwan Strait a 60x frame otherwise steps up to 240 ticks of about 15 ms
+## each and holds the screen, and every order, for three seconds and more. At least one tick always
+## runs, however slow. Within this ceiling the budget adapts to the frame (`frame_target_usec`).
 const FRAME_BUDGET_USEC := 50000
+## GAMEPLAY_ESTIMATE: the frame interval the adaptive budget aims at while the simulation cannot keep
+## up: 33 ms, thirty frames a second, about the slowest a moving chart still reads as smooth, and an
+## order on screen well within the tenth of a second a response needs to feel immediate. The budget
+## is this less what the rest of the frame took to process, so a busy screen leaves the clock less
+## time and a quiet one more, and the frames stay even instead of swinging with the stepping. Late
+## in the Taiwan Strait at 60x (frames timed without drawing, the harness's --perf-no-draw) a flat
+## 50 ms gave 14 frames a second at 13x; this gives 36 at 10x, with the slowest tenth of frames at
+## 41 ms instead of 85. At 1,000 hulls one tick already overruns any budget, so it changes little
+## there; a light battle never reaches it. 0 for `frame_target_usec` restores the flat ceiling.
+const FRAME_TARGET_USEC := 33333
+## The least the adaptive budget leaves the clock, however long the rest of the frame takes, so
+## cheap ticks still go several to a frame under a heavy screen.
+const FRAME_BUDGET_FLOOR_USEC := 10000
+## How quickly the estimates of a tick's cost and of the rest of the frame's follow a change, per
+## sample: enough smoothing to ride over one odd frame, quick enough to follow a battle as it grows.
+const COST_SMOOTHING := 0.2
+## How far short of a whole tick a cut-short frame leaves its backlog (seconds of simulation): the
+## next frame then always starts the owed tick, but a frame of no time at all does not.
+const CARRY_SHORT_S := 1e-6
 ## How long the achieved rate takes to follow a change (seconds of wall time): long enough to read
 ## steadily through the tick quantisation at 1x, short enough to show a heavy moment as it comes.
 const RATE_SMOOTHING_S := 1.5
@@ -31,8 +47,11 @@ var sim_time := 0.0  # seconds since scenario start
 var start_unix_time := 0
 var speed_index := 0  # into speeds(), not SPEEDS
 var paused := true
-## The budget in force; 0 turns it off (tests and tools/measure_sensor_cycle.gd compare the two).
+## The budget's ceiling in force; 0 turns the budget off (tests and tools/measure_sensor_cycle.gd
+## compare the two).
 var frame_budget_usec := FRAME_BUDGET_USEC
+## The frame interval the budget adapts to; 0 leaves the flat ceiling (the harness's --clock-target).
+var frame_target_usec := FRAME_TARGET_USEC
 var _accum := 0.0
 var _last_wall_usec := 0
 ## Presentation only, never read by a tick: the engine frame (Engine.get_process_frames()) in which
@@ -44,9 +63,20 @@ var last_frame_ticks := 0
 ## Simulation seconds actually stepped per wall second, smoothed. It is the asked rate until a frame
 ## has to drop backlog it had no time for. Presentation only: no tick reads it.
 var _achieved := 1.0
+## Presentation only, never read by a tick, and never saved: the wall time one tick has been taking
+## (microseconds, smoothed), so a frame does not start a tick it has no time left to finish, and the
+## time the rest of the frame took to process after the clock stepped, before the renderer drew.
+var _tick_usec := 0.0
+var _present_usec := 0.0
+var _step_end_usec := 0
 ## The time scales the player may choose from, slowest first; always starts at real time. Only
 ## how fast the fixed ticks are emitted depends on it, never what they compute.
 var _speeds: Array[float] = SPEEDS.duplicate()
+
+
+func _ready() -> void:
+	# The renderer's pre-draw closes the frame's processing: the screen's _process and _draw are done.
+	RenderingServer.frame_pre_draw.connect(_on_frame_pre_draw)
 
 
 func _process(delta: float) -> void:
@@ -62,6 +92,27 @@ func _process_wall_frame(engine_delta: float, now_usec: int) -> void:
 	_last_wall_usec = now_usec
 	# OS suspension must not enqueue minutes of catch-up. Ordinary frame stalls remain real time.
 	_advance_frame(minf(elapsed, 1.0))
+	_step_end_usec = Time.get_ticks_usec()
+
+
+## The rest of this frame's processing, and the renderer's own CPU setup of the last one: what the
+## screen costs a frame whatever the clock does. A wait for the display's refresh is not in it, so a
+## frame that idled is not read as a busy one.
+func _on_frame_pre_draw() -> void:
+	if _step_end_usec <= 0:
+		return
+	var cost := float(Time.get_ticks_usec() - _step_end_usec) + RenderingServer.get_frame_setup_time_cpu() * 1000.0
+	_step_end_usec = 0
+	_present_usec += (cost - _present_usec) * COST_SMOOTHING
+
+
+## The wall time this frame may spend stepping: the target interval less the rest of the frame,
+## between the floor and the ceiling; the flat ceiling with no target; 0 with the budget off.
+func frame_budget() -> int:
+	if frame_budget_usec <= 0 or frame_target_usec <= 0:
+		return frame_budget_usec
+	var floor_usec := mini(FRAME_BUDGET_FLOOR_USEC, frame_budget_usec)
+	return clampi(frame_target_usec - int(_present_usec), floor_usec, frame_budget_usec)
 
 
 func _advance_frame(delta: float) -> void:
@@ -71,23 +122,42 @@ func _advance_frame(delta: float) -> void:
 	_accum += delta * multiplier()
 	var n := 0
 	var over_budget := false
+	var budget := frame_budget()
 	while not paused and _accum >= TICK_DT - 1e-9 and n < MAX_TICKS_PER_FRAME:
-		if n > 0 and frame_budget_usec > 0 and Time.get_ticks_usec() - t0 >= frame_budget_usec:
+		# Stop before a tick that would run past the budget, not after it: a frame that overshoots
+		# by most of a tick is as long as one that took a tick more, and it is the long ones that judder.
+		var started := Time.get_ticks_usec()
+		if n > 0 and budget > 0 and float(started - t0) + _tick_usec > budget:
 			over_budget = true
 			break
 		_accum -= TICK_DT
 		sim_time += TICK_DT
 		n += 1
 		tick.emit(TICK_DT)
+		_note_tick_cost(Time.get_ticks_usec() - started)
 	if n > 0:
 		last_tick_frame = Engine.get_process_frames()
 		last_frame_ticks = n
 	var dropped := 0.0
 	if n >= MAX_TICKS_PER_FRAME or over_budget:
-		dropped = _accum
-		_accum = 0.0  # drop backlog instead of spiralling
+		# Drop the backlog instead of spiralling, all but the one tick the next frame will start
+		# with: a frame the budget cut short of a tick it owed hands that tick on rather than losing
+		# it, so a battle that only just outruns the budget loses whole ticks, not every remainder.
+		# What each tick computes and their order are unchanged; only which frame runs them moves.
+		var kept := minf(_accum, TICK_DT - CARRY_SHORT_S)
+		dropped = _accum - kept
+		_accum = kept
 	_note_rate(delta, delta * multiplier() - dropped)
 	Debug.time_add("sim", Time.get_ticks_usec() - t0)
+
+
+## Folds one tick's wall time into the estimate the budget plans with. The first one is taken
+## whole, so the first busy frame does not plan with nothing.
+func _note_tick_cost(usec: int) -> void:
+	if _tick_usec <= 0.0:
+		_tick_usec = float(usec)
+	else:
+		_tick_usec += (float(usec) - _tick_usec) * COST_SMOOTHING
 
 
 ## Folds one frame into the achieved rate: the simulation time the frame was owed, less what it

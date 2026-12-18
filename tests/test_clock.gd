@@ -195,3 +195,85 @@ func test_fractional_time_steps_keep_their_saved_labels() -> void:
 	assert_eq(clock.rate_text(), "1.5x")
 	assert_eq(GameOptions.ladder_text(ladder), "1×, 1.5×, 2.25×")
 	clock.free()
+
+
+func test_a_frame_does_not_start_a_tick_it_has_no_time_to_finish() -> void:
+	var clock := ClockScript.new()
+	clock.frame_target_usec = 0
+	clock.frame_budget_usec = 35000
+	clock.set_speed_index(5)
+	clock.set_paused(false)
+	var ticks := [0]
+	clock.tick.connect(func(_dt: float) -> void:
+		ticks[0] += 1
+		OS.delay_usec(10000))
+	clock._process(1.0)
+	# Checking only after the budget is spent would start a fourth 10 ms tick at 30 ms and end at 40.
+	assert_true(ticks[0] >= 1 and ticks[0] <= 3, "%d ticks of 10 ms in a 35 ms budget" % ticks[0])
+	assert_near(clock.sim_time, ticks[0] * ClockScript.TICK_DT, 0.001, "time moved only by the ticks that ran")
+	clock.free()
+
+
+func test_the_budget_adapts_to_what_the_rest_of_the_frame_costs() -> void:
+	var clock := ClockScript.new()
+	assert_eq(clock.frame_target_usec, ClockScript.FRAME_TARGET_USEC, "adaptive by default")
+	clock._present_usec = 0.0
+	assert_eq(clock.frame_budget(), mini(ClockScript.FRAME_TARGET_USEC, ClockScript.FRAME_BUDGET_USEC), "a quiet screen leaves the clock the whole target")
+	clock._present_usec = 20000.0
+	assert_eq(clock.frame_budget(), ClockScript.FRAME_TARGET_USEC - 20000, "a busy screen leaves it the rest")
+	clock._present_usec = 60000.0
+	assert_eq(clock.frame_budget(), ClockScript.FRAME_BUDGET_FLOOR_USEC, "never below the floor")
+	clock.frame_target_usec = 200000
+	clock._present_usec = 0.0
+	assert_eq(clock.frame_budget(), ClockScript.FRAME_BUDGET_USEC, "never above the ceiling")
+	clock.frame_budget_usec = 1
+	assert_eq(clock.frame_budget(), 1, "a ceiling below the floor wins")
+	clock.frame_target_usec = 0
+	clock.frame_budget_usec = 40000
+	assert_eq(clock.frame_budget(), 40000, "no target is the flat ceiling")
+	clock.frame_budget_usec = 0
+	clock.frame_target_usec = ClockScript.FRAME_TARGET_USEC
+	assert_eq(clock.frame_budget(), 0, "the budget off is off whatever the target")
+	clock.free()
+
+
+func test_an_adaptive_budget_steps_the_same_ticks_as_an_unbudgeted_clock() -> void:
+	# Pacing decides only how many ticks a frame runs and what backlog it drops, never what a tick
+	# computes: every tick is the fixed step, in order, and the clock time is their sum.
+	var clock := ClockScript.new()
+	clock.set_speed_index(5)
+	clock.set_paused(false)
+	clock._present_usec = 25000.0
+	var times: Array[float] = []
+	clock.tick.connect(func(dt: float) -> void:
+		assert_eq(dt, ClockScript.TICK_DT)
+		times.append(clock.sim_time)
+		OS.delay_usec(3000))
+	for frame in 5:
+		clock._process(0.1)
+	assert_true(times.size() >= 5, "at least a tick a frame")
+	assert_true(times.size() < 120, "the budget held the frames to part of what 60x asks")
+	for i in times.size():
+		assert_near(times[i], (i + 1) * ClockScript.TICK_DT, 0.0001)
+	assert_true(clock.rate_short(), "and the readout says the clock is short")
+	clock.free()
+
+
+func test_the_frame_pacing_report_counts_late_frames_and_tick_frames() -> void:
+	var times := PackedFloat32Array([16.7, 16.7, 40.0, 16.7, 16.7, 60.0, 16.7])
+	var ticks := PackedInt32Array([0, 0, 1, 0, 0, 2, 0])
+	var p := DevHarness.frame_pacing(times, ticks)
+	assert_eq(p.count, 7)
+	assert_eq(p.over_16, 2, "16.7 ms frames are on time")
+	assert_eq(p.over_33, 2)
+	assert_eq(p.over_50, 1)
+	assert_near(p.p50, 16.7, 0.01)
+	assert_near(p.worst, 60.0, 0.01)
+	assert_eq(p.tick_frames, 2)
+	assert_near(p.ticks_per_tick_frame, 1.5, 0.001)
+	assert_near(p.tick_frame_mean, 50.0, 0.01)
+	assert_near(p.plain_frame_mean, 16.7, 0.01)
+	assert_true(p.jitter > 10.0, "long frames among short ones are judder")
+	var steady := DevHarness.frame_pacing(PackedFloat32Array([16.7, 16.7, 16.7, 16.7]), PackedInt32Array())
+	assert_near(steady.jitter, 0.0, 0.001, "even frames have no judder")
+	assert_near(steady.latency_mean, 16.7 * 1.5, 0.01, "input waits half a frame, then one more")
