@@ -179,38 +179,38 @@ class Reservations:
 		return not ChartLabels._clear(cells, rects, owners, area, _OWNER_CAPTION)
 
 
-static func _cells(r: Rect2) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	var x0 := floori(r.position.x / CELL_PX)
-	var x1 := floori(r.end.x / CELL_PX)
-	var y0 := floori(r.position.y / CELL_PX)
-	var y1 := floori(r.end.y / CELL_PX)
-	for y in range(y0, y1 + 1):
-		for x in range(x0, x1 + 1):
-			out.append(Vector2i(x, y))
-	return out
-
-
+## A rect is filed under every CELL_PX cell it touches. The cells are walked in place rather than
+## listed first: a busy plot places a few hundred labels, each trying several boxes.
 static func _insert(grid: Dictionary, rects: Array[Rect2], owners: PackedInt32Array, r: Rect2, owner: int) -> void:
 	var id := rects.size()
 	rects.append(r)
 	owners.append(owner)
-	for cell in _cells(r):
-		if not grid.has(cell):
-			grid[cell] = PackedInt32Array()
-		var entries: PackedInt32Array = grid[cell]
-		entries.append(id)
-		grid[cell] = entries
+	var x0 := floori(r.position.x / CELL_PX)
+	var x1 := floori(r.end.x / CELL_PX)
+	for y in range(floori(r.position.y / CELL_PX), floori(r.end.y / CELL_PX) + 1):
+		for x in range(x0, x1 + 1):
+			var cell := Vector2i(x, y)
+			var entries: Variant = grid.get(cell)
+			if entries == null:
+				grid[cell] = PackedInt32Array([id])
+			else:
+				var packed: PackedInt32Array = entries
+				packed.append(id)
+				grid[cell] = packed
 
 
 ## True when nothing in the grid but the label's own symbol intersects `r`.
 static func _clear(grid: Dictionary, rects: Array[Rect2], owners: PackedInt32Array, r: Rect2, self_index: int) -> bool:
-	for cell in _cells(r):
-		if not grid.has(cell):
-			continue
-		for id in grid[cell]:
-			if owners[id] == self_index:
+	var x0 := floori(r.position.x / CELL_PX)
+	var x1 := floori(r.end.x / CELL_PX)
+	for y in range(floori(r.position.y / CELL_PX), floori(r.end.y / CELL_PX) + 1):
+		for x in range(x0, x1 + 1):
+			var entries: Variant = grid.get(Vector2i(x, y))
+			if entries == null:
 				continue
-			if rects[id].intersects(r):
-				return false
+			for id: int in entries:
+				if owners[id] == self_index:
+					continue
+				if rects[id].intersects(r):
+					return false
 	return true

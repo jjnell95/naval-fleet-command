@@ -321,6 +321,45 @@ var _cursor: Control
 var _threat_ring_points := PackedVector2Array()
 var _marks_shown := false
 var _own_cache: Array[Unit] = []
+## The own units on the plot and what the plot draws of each, as of one simulation step (see
+## `_plot_fleet`): parallel to `_fleet_units`, the reported position, heading and speed, whether
+## the unit is in touch, its symbol's domain and whether it is over its deck.
+var _fleet_key: Array = []
+var _fleet_read_at := -INF
+var _fleet_builds := 0
+var _fleet_epoch := 0
+var _fleet_units: Array[Unit] = []
+var _fleet_at := PackedVector2Array()
+var _fleet_heading := PackedFloat64Array()
+var _fleet_speed := PackedFloat64Array()
+var _fleet_connected := PackedByteArray()
+var _fleet_on_deck := PackedByteArray()
+var _fleet_domain := PackedStringArray()
+## The fleet's badges for one fleet and scale (see `_plot_groups`).
+var _groups_key: Array = []
+var _groups: Dictionary = {}
+var _group_members: Dictionary = {}
+## The orders given through the shown roster, counted for the caches above (see `_watch_orders`).
+var _order_source: UnitManager
+var _order_count := 0
+## Per own unit, its key in the label grid; and each own track number's printed text.
+var _unit_label_keys: Dictionary = {}  # Unit -> "u:<id>"
+var _number_texts: Dictionary = {}  # own track number -> "0042"
+## Trail dot inks by trail length, one per dot, so a trail does not build a colour per dot.
+var _trail_inks: Array = []
+## The label font's line metrics at the two label sizes, read once per font.
+var _label_metrics_font: Font
+var _number_ascent := 0.0
+var _number_descent := 0.0
+var _tag_ascent := 0.0
+var _tag_descent := 0.0
+## The air board's lines as the plot last read them (see `_plot_air_board_lines`).
+var _air_board_lines: Array[Dictionary] = []
+var _air_board_key: Array = []
+var _air_board_read_at := -INF
+## The last two engine frames the clock stepped the simulation on (see `step_redraw_waits`).
+var _step_frame := -1
+var _step_frame_before := -1
 var _hover := ChartHover.new()
 var _own_in_draw := false
 var show_range_grid := false
@@ -701,9 +740,10 @@ func post_message(text: String, severity := "info", speaker = null, fix := Vecto
 func _process(delta: float) -> void:
 	_anim += delta
 	_own_in_draw = false  # in case a draw was cut short
+	_note_steps()
 	if is_visible_in_tree():
 		if show_coverage and unit_manager != null:
-			coverage_discs = SensorCoverage.discs(_own_units())
+			coverage_discs = SensorCoverage.discs(_plot_fleet())
 		elif not coverage_discs.is_empty():
 			coverage_discs = []
 	if selected_track != null and not _visible_tracks().has(selected_track):
@@ -727,10 +767,31 @@ func _process(delta: float) -> void:
 		_clear_range_circle()
 	_expire_effects()
 	var plot_due := plot_redraw_due()
+	if plot_due and step_redraw_waits() and center_nm == _drawn_center and ppn == _drawn_ppn:
+		# The plot moved with this frame's step: draw it on the next frame, so the step's cost and
+		# the redraw's do not land on one frame. Navigation still redraws at once.
+		plot_due = false
 	if plot_due:
 		queue_redraw()
 	if _marks != null and (plot_due or marks_redraw_due()):
 		_marks.queue_redraw()
+
+
+## True on a frame in which the clock stepped the simulation when it had not stepped on the frame
+## before: a display that follows the steps redraws on the next frame instead (where no step is
+## due), so the step and the redraw do not stack. When the clock steps on consecutive frames there
+## is no quiet frame to move to and the display keeps up at once, so it is never more than one
+## frame behind the simulation.
+func step_redraw_waits() -> bool:
+	_note_steps()
+	return SimClock.ticked_this_frame() and _step_frame_before != Engine.get_process_frames() - 1
+
+
+## Notes which engine frames the clock stepped on, for `step_redraw_waits`.
+func _note_steps() -> void:
+	if SimClock.last_tick_frame != _step_frame:
+		_step_frame_before = _step_frame
+		_step_frame = SimClock.last_tick_frame
 
 
 ## Plotted positions change on simulation ticks. Between ticks Godot retains the last draw; keep
@@ -901,6 +962,17 @@ func reset_presentation() -> void:
 	_label_queue.clear()
 	_trails.clear()
 	_own_numbers.clear()
+	_unit_label_keys.clear()
+	# Let go of the last mission's units at once rather than at the next draw.
+	_fleet_epoch += 1
+	_fleet_key = []
+	_fleet_read_at = -INF
+	_fleet_units = []
+	_groups_key = []
+	_groups = {}
+	_group_members = {}
+	_air_board_key = []
+	_air_board_lines = []
 	_wrecks.clear()
 	_own_alive.clear()
 	_wreck_sample_time = -INF
@@ -1722,6 +1794,83 @@ func _own_units() -> Array[Unit]:
 	return unit_manager.get_engageable_units(player_faction)
 
 
+## `_own_units` for the plot and the regional display: the same list, built once per simulation
+## step instead of once per draw. Who is on the board, and where each unit last reported from,
+## change when the clock steps the simulation, an order is given (a launch while paused) or a
+## mission is loaded (which resets the presentation, see `reset_presentation`); a pan or a zoom
+## redraws a big fleet from this. A unit added between steps changes the roster's size and is
+## picked up at once; any other edit made while paused is picked up at the idle rate, as the
+## plot's idle redraw always did, because the list is read again once it is that old. Nothing
+## here is written back to a unit. Never mutate the returned array.
+func _plot_fleet() -> Array[Unit]:
+	if unit_manager == null:
+		if not _fleet_key.is_empty():
+			_fleet_key = []
+			_fleet_units = []
+		return _fleet_units
+	_watch_orders()
+	var key := [unit_manager.get_instance_id(), player_faction, SimClock.sim_time, unit_manager.units.size(), _fleet_epoch, _order_count]
+	if key == _fleet_key and _anim - _fleet_read_at < IDLE_REFRESH_S and _anim >= _fleet_read_at:
+		return _fleet_units
+	_fleet_key = key
+	_fleet_read_at = _anim
+	_fleet_builds += 1
+	_fleet_units = unit_manager.get_engageable_units(player_faction)
+	var n := _fleet_units.size()
+	_fleet_at.resize(n)
+	_fleet_heading.resize(n)
+	_fleet_speed.resize(n)
+	_fleet_connected.resize(n)
+	_fleet_on_deck.resize(n)
+	_fleet_domain.resize(n)
+	for i in n:
+		var u := _fleet_units[i]
+		# What SubmarineComms.reported_* return, asking whether the unit is in touch once, not four
+		# times: in touch, the report is the unit itself.
+		var linked := SubmarineComms.connected(u)
+		if linked:
+			_fleet_at[i] = u.position
+			_fleet_heading[i] = u.heading_deg
+			_fleet_speed[i] = u.speed_kn
+		else:
+			_fleet_at[i] = SubmarineComms.reported_position(u)
+			_fleet_heading[i] = SubmarineComms.reported_heading(u)
+			_fleet_speed[i] = SubmarineComms.reported_speed(u)
+		_fleet_connected[i] = int(linked)
+		_fleet_on_deck[i] = int(u.flight_state == Unit.FlightState.RECOVERING and FlightSchedule.over_landing_site(u))
+		_fleet_domain[i] = _unit_domain(u)
+	return _fleet_units
+
+
+## The fleet's badges (FleetOverview.own) and their members for the plot. Kept while the fleet
+## (`_plot_fleet`, which counts the orders given: an order can form or break a group between
+## steps) and the scale are unchanged.
+func _plot_groups() -> Dictionary:
+	var key := [_fleet_builds, ppn]
+	if key != _groups_key:
+		_groups_key = key
+		_groups = FleetOverview.own(_fleet_units, ppn)
+		_group_members = FleetOverview.members(_groups)
+	return _groups
+
+
+## Counts the orders given through the roster the chart shows, for the plot's caches. Listening
+## changes nothing in the simulation: the count is the chart's own.
+func _watch_orders() -> void:
+	if _order_source == unit_manager:
+		return
+	if is_instance_valid(_order_source) and _order_source.order_issued.is_connected(_count_order):
+		_order_source.order_issued.disconnect(_count_order)
+	_order_source = unit_manager
+	if unit_manager != null:
+		unit_manager.order_issued.connect(_count_order)
+	_order_count += 1
+
+
+func _count_order(_unit: Unit, _order: Order) -> void:
+	_order_count += 1
+
+
 func _visible_tracks() -> Array:
 	# The force plot, whatever is hooked: a commander with a merchant or a deep boat under the
 	# cursor still has every contact his ships report.
@@ -2320,7 +2469,7 @@ func _refresh_threats() -> void:
 func _draw() -> void:
 	var t0 := Time.get_ticks_usec()
 	_begin_plot_draw()
-	_own_cache = _own_units()
+	_own_cache = _plot_fleet()
 	_own_in_draw = true
 	_refresh_threats()
 	var t1 := Time.get_ticks_usec()
@@ -2369,7 +2518,7 @@ func _draw() -> void:
 	_draw_range_circle()
 	var label_start := Time.get_ticks_usec()
 	if show_air_board and not overlay_covered and interaction_mode == InteractionMode.SELECT:
-		air_watch.layout(air_board_lines(), size)
+		air_watch.layout(_plot_air_board_lines(), size)
 	else:
 		air_watch.clear()
 	tasking_notice.layout(self)
@@ -3534,23 +3683,36 @@ static func _bracket_box(extent: float) -> float:
 func _queue_label(key: String, sp: Vector2, extent: float, number: String, tag: String, alpha: float, priority: bool) -> void:
 	var number_text := number if show_track_numbers else ""
 	var tag_text := tag if show_tags else ""
-	var font := _readout_font()
+	_read_label_metrics()
 	var width := 0.0
 	var ascent := 0.0
 	var height := 0.0
 	if number_text != "":
 		width = _text_width(number_text, TRACK_NUMBER_FONT_SIZE)
-		ascent = font.get_ascent(TRACK_NUMBER_FONT_SIZE)
-		height = ascent + font.get_descent(TRACK_NUMBER_FONT_SIZE)
+		ascent = _number_ascent
+		height = ascent + _number_descent
 	if tag_text != "":
 		width = maxf(width, _text_width(tag_text, TAG_FONT_SIZE))
 		if number_text == "":
-			ascent = font.get_ascent(TAG_FONT_SIZE)
-			height = ascent + font.get_descent(TAG_FONT_SIZE)
+			ascent = _tag_ascent
+			height = ascent + _tag_descent
 		else:
 			height += TRACK_NUMBER_FONT_SIZE + 1.0
 	var hook := roundf(_bracket_box(extent) * 0.5) + MapSymbols.STROKE * 0.5 if priority else 0.0
 	_label_queue.append({"key": key, "at": sp, "extent": extent, "size": Vector2(width, height), "ascent": ascent, "priority": priority, "number": number_text, "tag": tag_text, "alpha": alpha, "hook": hook})
+
+
+## The label face's ascent and descent at the number and tag sizes, read once per font: a busy
+## plot queues a label for every symbol on it.
+func _read_label_metrics() -> void:
+	var font := _readout_font()
+	if font == _label_metrics_font:
+		return
+	_label_metrics_font = font
+	_number_ascent = font.get_ascent(TRACK_NUMBER_FONT_SIZE)
+	_number_descent = font.get_descent(TRACK_NUMBER_FONT_SIZE)
+	_tag_ascent = font.get_ascent(TAG_FONT_SIZE)
+	_tag_descent = font.get_descent(TAG_FONT_SIZE)
 
 
 ## Collect captions before drawing so geographic names and range labels cannot obscure
@@ -3616,14 +3778,27 @@ func _merge_coincident_labels(queue: Array) -> Array:
 		var cell := Vector2i((at / COINCIDENT_PX).floor())
 		var head := -1
 		if l.number != "":
+			# The first label heading a spot within reach, in cell order. Most cells are empty.
 			for dy in range(-1, 2):
 				for dx in range(-1, 2):
-					for i: int in heads.get(cell + Vector2i(dx, dy), []):
-						if head < 0 and (out[i].at as Vector2).distance_to(at) <= COINCIDENT_PX:
+					var bucket: Variant = heads.get(cell + Vector2i(dx, dy))
+					if bucket == null:
+						continue
+					for i: int in bucket:
+						if (out[i].at as Vector2).distance_to(at) <= COINCIDENT_PX:
 							head = i
+							break
+					if head >= 0:
+						break
+				if head >= 0:
+					break
 		if head < 0:
 			if l.number != "":
-				heads[cell] = heads.get(cell, []) + [out.size()]
+				var bucket: Variant = heads.get(cell)
+				if bucket == null:
+					heads[cell] = [out.size()]
+				else:
+					(bucket as Array).append(out.size())
 				members[out.size()] = PackedStringArray([l.number])
 			out.append(l)
 			continue
@@ -3762,24 +3937,37 @@ func _draw_units() -> void:
 		var wreck: Dictionary = _wrecks[u]
 		MapSymbols.draw_ntds(self, world_to_screen(wreck["pos"]).round(), COL_DESTROYED_OWN, MapSymbols.Frame.FRIENDLY, wreck["domain"], wreck["rotary"])
 	var view := Rect2(Vector2.ZERO, size).grow(64.0)
-	var units := _own_units()
+	# A 2 px trail dot this far outside the chart has no pixel on it (the chart clips its drawing).
+	var dot_bounds := Rect2(Vector2.ZERO, size).grow(4.0)
+	var units := _own_units()  # this draw's `_plot_fleet`, which the arrays below follow
 	var selection := FleetOverview.unit_set(selected)
-	var groups := FleetOverview.own(units, ppn)
+	var groups := _plot_groups()
 	_hover.groups = groups
-	var members := FleetOverview.members(groups)
+	var members := _group_members
 	if _drag_mode == DragMode.BOX:
 		_box_preview.capture(self, units, groups, members)
-	for u in units:
-		var sp := world_to_screen(SubmarineComms.reported_position(u))
+	# The rounds inbound on each own unit, in the order the threat picture lists them.
+	var inbound := {}
+	for entry: Dictionary in _threats:
+		var on: Variant = inbound.get(entry["target"])
+		if on == null:
+			inbound[entry["target"]] = [entry]
+		else:
+			(on as Array).append(entry)
+	for i in units.size():
+		var u := units[i]
+		var sp := world_to_screen(_fleet_at[i])
 		_hover.add(u, sp)
-		if show_trails and _trails.has(u) and (not members.has(u) or groups.has(u)):
-			var arr: PackedVector2Array = _trails[u]
-			for i in arr.size():
-				var dot := world_to_screen(arr[i])
-				if dot.distance_to(sp) > MapSymbols.RADIUS + 2.0:
-					_draw_dot(dot, Color(COL_FRIENDLY, 0.1 + 0.4 * float(i + 1) / float(arr.size())))
+		if show_trails and (not members.has(u) or groups.has(u)):
+			var arr: PackedVector2Array = _trails.get(u, PackedVector2Array())
+			var inks := _trail_ink(arr.size())
+			for k in arr.size():
+				var dot := world_to_screen(arr[k])
+				if dot.distance_to(sp) > MapSymbols.RADIUS + 2.0 and dot_bounds.has_point(dot):
+					_draw_dot(dot, inks[k])
 		var picked := selection.has(u)
-		if show_routes:
+		var connected := _fleet_connected[i] == 1
+		if show_routes and connected and not u.waypoints.is_empty():
 			_draw_route(u, sp, picked)
 		if u.station_kind == "formation" and u.station_leader != null and u.station_leader.alive and not members.has(u):
 			var preview := u == _drag_escort and _drag_moved
@@ -3792,6 +3980,7 @@ func _draw_units() -> void:
 		if not view.has_point(sp):
 			continue
 		sp = sp.round()
+		var burning := connected and (u.fire > 0.0 or u.flooding > 0.0)
 		if members.has(u):
 			if groups.has(u):
 				var group: Array = groups[u]
@@ -3799,27 +3988,62 @@ func _draw_units() -> void:
 				var hooked := count > 0
 				FleetOverview.draw_badge(self, sp, group.size(), COL_FRIENDLY, _font, count)
 				# Reserve the whole badge in the label grid even when no name is shown.
-				_queue_label("u:%d" % u.id, sp, 15.0, track_number_text(u) if hooked else "", u.callsign if hooked else "", 1.0, hooked)
-			_draw_casualty_ticks(u, sp, MapSymbols.RADIUS)
-			_draw_threat_marks(u, sp)
+				_queue_label(_unit_label_key(u), sp, 15.0, _unit_number(u) if hooked else "", u.callsign if hooked else "", 1.0, hooked)
+			if burning:
+				_draw_casualty_ticks(u, sp, MapSymbols.RADIUS)
+			if inbound.has(u):
+				_draw_threat_marks(sp, inbound[u])
 			continue
-		var extent := _draw_platform(sp, COL_FRIENDLY, MapSymbols.Frame.FRIENDLY, _unit_domain(u), u.spec.can_hover, u.spec.id, SubmarineComms.reported_heading(u))
-		if show_leaders and not FlightSchedule.over_landing_site(u):
-			MapSymbols.draw_leader(self, sp, SubmarineComms.reported_heading(u), MapSymbols.leader_px(SubmarineComms.reported_speed(u), ppn), COL_FRIENDLY, extent)
+		var heading := _fleet_heading[i]
+		var extent := _draw_platform(sp, COL_FRIENDLY, MapSymbols.Frame.FRIENDLY, _fleet_domain[i], u.spec.can_hover, u.spec.id, heading)
+		if show_leaders and _fleet_on_deck[i] == 0:
+			MapSymbols.draw_leader(self, sp, heading, MapSymbols.leader_px(_fleet_speed[i], ppn), COL_FRIENDLY, extent)
 		if picked:
 			MapSymbols.draw_brackets(self, sp, COL_SELECT, _bracket_box(extent))
-		_draw_casualty_ticks(u, sp, extent)
-		_draw_threat_marks(u, sp)
+		if burning:
+			_draw_casualty_ticks(u, sp, extent)
+		if inbound.has(u):
+			_draw_threat_marks(sp, inbound[u])
 		var label := u.callsign
-		var number := track_number_text(u)
-		if u.comms_enabled and not SubmarineComms.connected(u):
+		var number := _unit_number(u)
+		if u.comms_enabled and not connected:
 			label += " · LAST REPORT"
 		elif u.awaiting_rescue > 0 or u.rescue_ship != null:
 			if show_track_numbers:
 				number += rescue_annotation(u)
 			else:
 				label += rescue_annotation(u)
-		_queue_label("u:%d" % u.id, sp, extent, number, label, 1.0, picked)
+		_queue_label(_unit_label_key(u), sp, extent, number, label, 1.0, picked)
+
+
+## The inks of a trail of `count` dots, oldest first: fading from 10% to 50%.
+func _trail_ink(count: int) -> PackedColorArray:
+	while _trail_inks.size() <= count:
+		var n := _trail_inks.size()
+		var inks := PackedColorArray()
+		for i in n:
+			inks.append(Color(COL_FRIENDLY, 0.1 + 0.4 * float(i + 1) / float(n)))
+		_trail_inks.append(inks)
+	return _trail_inks[count]
+
+
+## An own unit's key in the label grid ("u:<id>").
+func _unit_label_key(u: Unit) -> String:
+	var key: Variant = _unit_label_keys.get(u)
+	if key == null:
+		key = "u:%d" % u.id
+		_unit_label_keys[u] = key
+	return key
+
+
+## `track_number_text` for an own unit, with each number's text formatted once.
+func _unit_number(u: Unit) -> String:
+	var n := own_track_number(u)
+	var text: Variant = _number_texts.get(n)
+	if text == null:
+		text = MapSymbols.own_track_number(n)
+		_number_texts[n] = text
+	return text
 
 
 ## A route as PIM legs: thin white lines from the symbol's edge through small white + waypoints.
@@ -3933,11 +4157,10 @@ func _draw_casualty_ticks(u: Unit, sp: Vector2, extent: float) -> void:
 		draw_line(Vector2(x, sp.y - 7.0), Vector2(x, sp.y - 1.0), COL_HOSTILE, 2.0)
 
 
-## Rounds detected inbound on this ship: a pulsing ring, a line back to the round and its time to go.
-func _draw_threat_marks(u: Unit, sp: Vector2) -> void:
-	for entry: Dictionary in _threats:
-		if entry["target"] != u:
-			continue
+## Rounds detected inbound on one ship (its `entries` in the threat picture): a pulsing ring, a
+## line back to the round and its time to go.
+func _draw_threat_marks(sp: Vector2, entries: Array) -> void:
+	for entry: Dictionary in entries:
 		var w: Weapon = entry["weapon"]
 		_threat_ring_points.append(sp)
 		var wp := world_to_screen(w.position)
@@ -4431,6 +4654,20 @@ func _draw_speaker_rings() -> void:
 ## The live air display uses only the player's mission and deck activity.
 func air_board_lines() -> Array[Dictionary]:
 	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction, air_watch.flight_pause)
+
+
+## `air_board_lines` for a plot draw. Reading the board means a pass over every airframe in the
+## battle, so a run of navigation redraws (a pan or a zoom, a redraw every frame) reuses it while
+## the step, the roster and the orders are unchanged and it is younger than the idle refresh. An
+## idle or step redraw reads it afresh, as before.
+func _plot_air_board_lines() -> Array[Dictionary]:
+	var pause := air_watch.flight_pause
+	var key := [_fleet_builds, simulation, pause.armed() if pause != null else false, pause.aircraft if pause != null else null, pause.event if pause != null else ""]
+	if key != _air_board_key or _anim - _air_board_read_at >= IDLE_REFRESH_S or _anim < _air_board_read_at:
+		_air_board_key = key
+		_air_board_read_at = _anim
+		_air_board_lines = air_board_lines()
+	return _air_board_lines
 
 
 func _tasking_at(point: Vector2) -> bool:

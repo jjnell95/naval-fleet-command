@@ -25,6 +25,9 @@ const MAX_COVERAGE := 16
 ## so the magenta rectangle always sits inside it: the regional display is the wider picture.
 const THEATRE_MARGIN := 1.8
 const VIEW_MARGIN := 1.15
+## How far a dot at the edge of the pane's shorter side may still have to ease when the pane stops
+## easing its scale (one at the end of the longer side, proportionally further: still well under a pixel).
+const SETTLE_PX := 0.05
 const MIN_EXTENT_NM := 1.0  # harbour exercises can occupy only a few nautical miles
 const MAX_EXTENT_NM := 2400.0
 
@@ -49,6 +52,11 @@ var _manager: UnitManager
 var _fleet: Array[Unit] = []
 var _fleet_stamp: Array = []
 var _refresh_in := 0.0
+## A step, an order or a new unit changed the fleet since the last refresh (`_invalidate_fleet`);
+## an idle resample with none of these keeps the horizon discs it has.
+var _fleet_changed := true
+## This frame's refresh waits for the frame after a step (see `_refresh_fleet`).
+var _step_waits := false
 var _projection := Transform2D.IDENTITY
 var _pane_size := Vector2.ZERO
 var _selection: Array[Unit] = []
@@ -67,6 +75,16 @@ var _marked := Vector2.INF
 var _caption: Label
 var views: ChartViews
 var _saved_box := Rect2()
+## The dots and the hover mark, on their own canvas item above this pane's frame and wash: moving
+## the frame (every pan of the chart) then redraws four rectangles, not every dot of a big fleet.
+var _dots: _DotLayer
+
+
+class _DotLayer extends Control:
+	var pane: RegionalMap
+
+	func _draw() -> void:
+		pane._draw_dots(self)
 
 
 func _ready() -> void:
@@ -83,6 +101,12 @@ func _ready() -> void:
 		layer.saturation = SATURATION
 		add_child(layer)
 		layer.set_process(false)  # the overview updates both rasters when their inputs change
+	_dots = _DotLayer.new()
+	_dots.name = "RegionalDots"
+	_dots.pane = self
+	_dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dots.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_dots)
 	_caption = Label.new()
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_caption.clip_text = true
@@ -133,19 +157,34 @@ func _process(delta: float) -> void:
 	if _press_position == Vector2.INF or _extent <= 0.0:
 		var wanted := wanted_extent_nm()
 		_extent = wanted if _extent <= 0.0 or wanted > _extent else lerpf(_extent, wanted, clampf(delta * 3.0, 0.0, 1.0))
+		# The easing only approaches its end: once the rest of it would move a dot at the edge of the
+		# pane's shorter side by less than SETTLE_PX, it is over. Otherwise every zoom of the chart re-plots and redraws
+		# every dot each frame for several seconds after the last visible change.
+		if _extent != wanted and absf(_extent - wanted) * minf(size.x, size.y) < 2.0 * SETTLE_PX * wanted:
+			_extent = wanted
 	var refresh := _refresh_fleet(delta)
-	_update_layers(_fleet, refresh)
-	_update_dots(_fleet, refresh)
+	if _step_waits:
+		_update_frame()  # the chart's frame still follows navigation at once
+	else:
+		# Horizon discs change on a step or an order, not on the idle resample.
+		var rescan := refresh and _fleet_changed
+		_fleet_changed = _fleet_changed and not refresh
+		_update_layers(_fleet, rescan)
+		_update_dots(_fleet, refresh)
 	Debug.time_add("regional", Time.get_ticks_usec() - t0)
 
 
 func _invalidate_fleet(_unit: Unit = null, _order: Order = null) -> void:
 	_refresh_in = 0.0
+	_fleet_changed = true
 
 
 ## No repeated fleet scans between ticks. Also resample on the chart's
-## idle cadence for edits in a paused exercise. A newly shown pane or a
-## briefing refresh (delta zero) always reads a fresh picture.
+## idle cadence for edits in a paused exercise; the horizon discs, which only
+## a step or an order changes, are kept then. A refresh for a step alone waits
+## for the frame after it, like the chart's plot (TacticalMap.step_redraw_waits).
+## A newly shown pane or a briefing refresh (delta zero) always reads a fresh
+## picture.
 func _refresh_fleet(delta: float) -> bool:
 	var manager := map.unit_manager if map != null else null
 	if _manager != manager:
@@ -163,12 +202,25 @@ func _refresh_fleet(delta: float) -> bool:
 	var count := _manager.units.size() if _manager != null else 0
 	var stamp := [SimClock.sim_time, faction, count, show_radar_coverage, Terrain.generation]
 	_refresh_in -= delta
+	_step_waits = false
 	if delta > 0.0 and _refresh_in > 0.0 and _fleet_stamp == stamp:
 		return false
+	# A step alone (the pane's scale, the hook and the orders unchanged) waits for the frame after
+	# it, as the chart's plot does; dots and contacts then move together on that frame.
+	if delta > 0.0 and map != null and not _fleet_changed and _fleet_stamp.size() == stamp.size() \
+			and _fleet_stamp.slice(1) == stamp.slice(1) and _world_to_pane() == _projection and size == _pane_size \
+			and map.selected == _selection and map.step_redraw_waits():
+		_step_waits = true
+		return false
+	# For a step alone the chart's per-step roster is the same list. The idle resample, which
+	# picks up an edit made while paused, and a forced refresh ask the roster again.
+	var step_only: bool = delta > 0.0 and not _fleet_changed and _fleet_stamp.size() == stamp.size() \
+			and _fleet_stamp[0] != stamp[0] and _fleet_stamp.slice(1) == stamp.slice(1)
 	_refresh_in = TacticalMap.IDLE_REFRESH_S
+	_fleet_changed = _fleet_changed or _fleet_stamp != stamp or delta <= 0.0
 	_fleet_stamp = stamp
 	if map != null:
-		_fleet = map._own_units()
+		_fleet = map._plot_fleet() if step_only else map._own_units()
 	else:
 		_fleet = []
 	return true
@@ -300,7 +352,8 @@ func radar_coverage() -> Array[Vector3]:
 func _radar_coverage_for(own: Array[Unit]) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	for u: Unit in own:
-		if not u.alive or not SubmarineComms.connected(u) or not u.radar_emitting():
+		# Whether the radar is on is the cheapest test, so it comes before the calls.
+		if not u.alive or not u.radar_on or not SubmarineComms.connected(u) or not u.radar_emitting():
 			continue
 		var r := Detection.nominal_radar_ring_nm(u)
 		if r > 0.0:
@@ -352,7 +405,7 @@ func _leave() -> void:
 func _mark(dot: Vector2, text: String) -> void:
 	if dot != _marked:
 		_marked = dot
-		queue_redraw()
+		_redraw_dots()
 	if _caption == null:
 		return
 	_caption.visible = dot.is_finite() and size.x >= 92 and size.y >= 55
@@ -544,25 +597,37 @@ func _update_dots(own: Array[Unit], refresh := true) -> void:
 	colors.append_array(_own_colors)
 	held.append_array(_own_held)
 	hooked.append_array(_own_hooked)
-	var view := view_rect()
 	_preview(tracks, own)
-	if view.has_area():
-		view = Rect2(view.position.round(), view.end.round() - view.position.round())
-	else:
-		view = Rect2()
-	if points == _points and colors == _colors and hooked == _hooked and held == _held and view == _view_box:
+	_update_frame()
+	if points == _points and colors == _colors and hooked == _hooked and held == _held:
 		return
 	_points = points
 	_colors = colors
 	_hooked = hooked
 	_held = held
-	_view_box = view
-	queue_redraw()
+	_redraw_dots()
+
+
+## The chart's frame on whole pixels. It is this pane's own drawing, under the dots.
+func _update_frame() -> void:
+	var view := view_rect()
+	if view.has_area():
+		view = Rect2(view.position.round(), view.end.round() - view.position.round())
+	else:
+		view = Rect2()
+	if view != _view_box:
+		_view_box = view
+		queue_redraw()
+
+
+func _redraw_dots() -> void:
+	if _dots != null:
+		_dots.queue_redraw()
 
 
 func _draw() -> void:
 	var t0 := Time.get_ticks_usec()
-	# Keep the footprint brighter than its surroundings. Draw the dots last
+	# Keep the footprint brighter than its surroundings. The dot layer draws the dots over this
 	# at full strength, including ships outside the current detailed view.
 	if _view_box.has_area():
 		var pane := Rect2(Vector2.ZERO, size)
@@ -597,16 +662,22 @@ func _draw() -> void:
 		var corners := [a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)]
 		for i in 4:
 			draw_dashed_line(corners[i], corners[(i + 1) % 4], Color("eff7ffbc"), 1.0, 4.0)
+	Debug.time_add("regional", Time.get_ticks_usec() - t0)
+
+
+## The dots, at full strength over the frame and its wash, and the hover mark over them.
+func _draw_dots(on: CanvasItem) -> void:
+	var t0 := Time.get_ticks_usec()
 	for i in _points.size():
 		if _held[i]:
-			draw_circle(_points[i], DOT_RADIUS, _colors[i])
+			on.draw_circle(_points[i], DOT_RADIUS, _colors[i])
 		else:
-			draw_circle(_points[i], DOT_RADIUS + 0.5, Color(_colors[i], 0.75), false, 1.0, true)
+			on.draw_circle(_points[i], DOT_RADIUS + 0.5, Color(_colors[i], 0.75), false, 1.0, true)
 		if _hooked[i]:
-			draw_arc(_points[i], DOT_RADIUS + 2.5, 0.0, TAU, 16, COL_HOOK, 1.0, true)
+			on.draw_arc(_points[i], DOT_RADIUS + 2.5, 0.0, TAU, 16, COL_HOOK, 1.0, true)
 	if _marked.is_finite():
 		var point := _marked.round()
 		for direction: Vector2 in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]:
-			draw_line(point + direction * 6.0, point + direction * 11.0, COL_VIEW_EDGE, 3.0)
-			draw_line(point + direction * 6.0, point + direction * 11.0, COL_MARK, 1.0)
+			on.draw_line(point + direction * 6.0, point + direction * 11.0, COL_VIEW_EDGE, 3.0)
+			on.draw_line(point + direction * 6.0, point + direction * 11.0, COL_MARK, 1.0)
 	Debug.time_add("regional", Time.get_ticks_usec() - t0)
