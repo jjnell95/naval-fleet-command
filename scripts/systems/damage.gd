@@ -66,7 +66,8 @@ static func tick(units: Array, dt: float) -> Array:
 	var casualties := 0
 	var cells := {}
 	for u: Unit in units:
-		if not repairing(u):
+		# repairing(), written out: most of a large order of battle is airframes and sound hulls.
+		if not u.alive or u.is_aircraft():
 			continue
 		if u.fire > 0.0 or u.flooding > 0.0:
 			# A scan costs less than an index for a small roster
@@ -80,6 +81,8 @@ static func tick(units: Array, dt: float) -> Array:
 			_fight_casualties(u, nearby, dt, events)
 			if not u.alive:
 				continue
+		elif not _systems_below_cap(u):
+			continue
 		if u.fire > 0.0 or u.flooding > 0.0:
 			continue  # every hand is on the fire or the pumps; systems wait
 		_repair_systems(u, dt)
@@ -215,8 +218,16 @@ static func repairing(u: Unit) -> bool:
 		return false
 	if u.fire > 0.0 or u.flooding > 0.0:
 		return true
-	for name in u.repairable_systems():
-		if u.component(name) < REPAIR_CAP:
+	return _systems_below_cap(u)
+
+
+## Whether any system aboard is below the at-sea repair limit. Asked of every hull every tick,
+## most of them sound, so the conditions are read straight from the components dictionary, as
+## Unit.component reads them, rather than through a call apiece.
+static func _systems_below_cap(u: Unit) -> bool:
+	var components := u.components
+	for name: String in u.repairable_systems():
+		if float(components.get(name, 1.0)) < REPAIR_CAP:
 			return true
 	return false
 
