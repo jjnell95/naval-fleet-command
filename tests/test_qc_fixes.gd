@@ -283,3 +283,27 @@ func test_cancelling_queued_rounds_releases_only_their_guidance_channels_in_a_ba
 	wm.end_channel_batch()
 	assert_eq(held, wm.channel_targets(ship))
 	wm.free()
+
+
+func test_autocancel_drops_the_queued_guidance_reservation_before_the_notification() -> void:
+	Terrain.clear()
+	var ship := _ship()
+	ship.spec = ship.spec.duplicate()
+	ship.spec.fire_control_channels = 2
+	var wm := WeaponManager.new()
+	var sam := DataDB.weapon("cw90_sm1mr")
+	var first := _track()
+	var second := _track("air", Vector2(0, 12))
+	wm.begin_channel_batch()
+	assert_true(wm.launch(ship, sam, first, 1, 0))
+	assert_true(wm.launch(ship, sam, second, 1, 0))
+	assert_eq(wm.channel_targets(ship).size(), 2)
+	var counts := []
+	wm.queued_round_dropped.connect(func(_ship: Unit, _weapon: WeaponSpec, _t: Track, _group: int, _returned: bool, _reason: String) -> void:
+		counts.append(wm.channel_targets(ship).size()))
+	second.status = Track.Status.LOST
+	wm.tick(0.0, 0.25)
+	assert_eq(counts, [1])
+	assert_eq(wm.channel_targets(ship).size(), 1)
+	wm.end_channel_batch()
+	wm.free()

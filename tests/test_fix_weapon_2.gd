@@ -876,3 +876,18 @@ func test_an_isolated_ships_raid_timer_does_not_follow_someone_elses_picture() -
 	assert_eq(ship.raid_clearance_until_s, expiry)
 	assert_true(not unseen.intercept_cleared.has(ship.id))
 	_cleanup(h)
+
+
+func test_a_seeker_lock_from_final_approach_expires_when_the_flight_lands() -> void:
+	var plane := _ship("BLUE", Vector2.ZERO)
+	plane.spec.domain = "air"
+	plane.flight_state = Unit.FlightState.RECOVERING
+	var h := _harness([plane])
+	var sam := _sam("air", 12.0, 1.0)
+	sam.target_types = PackedStringArray(["air"])
+	var missile := _incoming(h[2], sam, Vector2(0, 5), plane)
+	h[1].mark_detected("BLUE", missile, 1.0)
+	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", missile), plane)
+	plane.flight_state = Unit.FlightState.TURNAROUND
+	assert_true(AirDefence.inbound_threats(h[0], h[1], "BLUE").is_empty())
+	_cleanup(h)

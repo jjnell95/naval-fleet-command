@@ -235,6 +235,14 @@ func engagement_check(shooter: Unit, spec: WeaponSpec, track: Track, now: float,
 	return check
 
 
+## A cancellation or loss can free a channel, unless a different round still
+## needs it. Refresh before notifying listeners that may order a replacement.
+func _release_commitments() -> void:
+	revision += 1
+	if _channel_batch:
+		_channel_cache = _all_channel_targets()
+
+
 ## Unfired rounds stay aboard. A cancel, hold order or invalid solution refunds only reservations.
 func cancel_salvo(shooter: Unit, track: Track = null) -> int:
 	var count := 0
@@ -250,9 +258,7 @@ func cancel_salvo(shooter: Unit, track: Track = null) -> int:
 			retained.append(p)
 	_pending = retained
 	if count > 0:
-		revision += 1
-		if _channel_batch:
-			_channel_cache = _all_channel_targets()
+		_release_commitments()
 	for p: Dictionary in dropped:
 		queued_round_dropped.emit(p.shooter, p.spec, p.track, int(p.get("group", -1)), shooter.alive, "CANCELLED")
 	return count
@@ -292,9 +298,7 @@ func cancel_group(group_id: int, shooter: Unit = null, key := "", reason := "CAN
 			retained.append(p)
 	_pending = retained
 	if not dropped.is_empty():
-		revision += 1
-		if _channel_batch:
-			_channel_cache = _all_channel_targets()
+		_release_commitments()
 	for p: Dictionary in dropped:
 		queued_round_dropped.emit(p.shooter, p.spec, p.track, group_id, p.shooter.alive, reason)
 	return dropped.size()
@@ -398,9 +402,7 @@ func defeat_weapon(threat: Weapon, reason: String, by_unit: Unit = null) -> void
 		return
 	threat.phase = Weapon.Phase.DEAD
 	threat.dead_reason = reason
-	if _channel_batch:
-		_channel_cache = _all_channel_targets()
-	revision += 1
+	_release_commitments()
 	weapon_defeated.emit(threat, reason, by_unit)
 
 
@@ -411,7 +413,7 @@ func tick(dt: float, now: float) -> void:
 		var check := engagement_check(p.shooter, p.spec, p.track, now, true)
 		if not check.ok:
 			_pending.erase(p)
-			revision += 1
+			_release_commitments()
 			if p.shooter.alive:
 				p.shooter.magazines[p.spec.id] = p.shooter.magazine_count(p.spec.id) + 1
 			engagement_rejected.emit(p.shooter, p.spec, "QUEUED ROUND CANCELLED: " + str(check.reason))
@@ -425,7 +427,7 @@ func tick(dt: float, now: float) -> void:
 		if in_flight[i].phase == Weapon.Phase.DEAD:
 			var resolved := in_flight[i]
 			in_flight.remove_at(i)
-			revision += 1
+			_release_commitments()
 			weapon_resolved.emit(resolved)
 
 

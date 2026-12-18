@@ -715,3 +715,27 @@ func test_withdrawn_reservations_are_not_committed_for_the_rest_of_a_decision() 
 	h.ai.tick(100.0)
 	assert_eq(reads, [3, 1])
 	h.free_all()
+
+
+func test_an_incoming_report_during_a_decision_reaches_the_next_ship() -> void:
+	var lead := _ship("RED", Vector2.ZERO, 100.0, _asm())
+	var next := _ship("RED", Vector2(1, 0), 100.0, _asm())
+	var blue := _ship("BLUE", Vector2(0, 8))
+	var h := _harness([lead, next, blue])
+	_make_track(h, "RED", blue, blue.position)
+	var inbound := Weapon.new()
+	inbound.id = 701
+	inbound.spec = _asm()
+	inbound.faction = "BLUE"
+	inbound.position = Vector2(1, 6)
+	inbound.acquired = next
+	inbound.heading_deg = 180.0
+	inbound.phase = Weapon.Phase.TERMINAL
+	h.wm.in_flight.append(inbound)
+	h.um.order_issued.connect(func(u: Unit, order: Order) -> void:
+		if u == lead and order.type == Order.Type.ENGAGE:
+			h.threats.mark_detected("RED", inbound, 100.0, next))
+	h.ai.tick(100.0)
+	assert_true(h.threats.visible_to(next, inbound))
+	assert_eq(h.ai.state_name(next), "DEFEND", "the next ship has seen a missile coming at her")
+	h.free_all()

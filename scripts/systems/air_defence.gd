@@ -75,7 +75,7 @@ static func within_reach(u: Unit, w: Weapon) -> bool:
 static func threatened_unit(unit_manager: UnitManager, faction: String, w: Weapon, candidates: Array = [], velocities: Dictionary = {}) -> Unit:
 	if w.faction == faction or w.phase == Weapon.Phase.DEAD or w.is_interceptor():
 		return null
-	if w.acquired != null and w.acquired.alive and w.acquired.faction == faction:
+	if w.acquired != null and w.acquired.is_engageable() and w.acquired.faction == faction:
 		return w.acquired
 	var best: Unit = null
 	var best_cpa := maxf(CPA_THREAT_NM, w.spec.acquisition_radius_nm())

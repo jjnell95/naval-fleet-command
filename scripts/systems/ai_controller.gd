@@ -130,6 +130,7 @@ func describe(u: Unit) -> String:
 
 
 var _cycle_inbound: Array = []
+var _threat_revision := -1
 var _cycle_committed: Dictionary = {}
 var _commitment_revision := -1
 var _picture_revision := -1
@@ -151,17 +152,10 @@ func _ready() -> void:
 func tick(now: float) -> void:
 	if not enabled or unit_manager == null:
 		return
-	# Victim geometry is the same for every ship in this decision cycle. Observer visibility
-	# remains a per-unit check, including any emissions changes made by preceding orders.
-	_cycle_inbound = AirDefence.inbound_threats(unit_manager, threat_manager, faction) if threat_manager != null else []
+	_threat_revision = -1
 	_commitment_revision = -1
-	_cycle_torpedoes.clear()
 	if weapon_manager != null and not weapon_manager.weapon_impact.is_connected(_on_impact):
 		weapon_manager.weapon_impact.connect(_on_impact)
-	if threat_manager != null:
-		for w: Weapon in threat_manager.get_threats(faction):
-			if w.spec.is_torpedo() and not w.is_interceptor():
-				_cycle_torpedoes.append(w)
 	_in_decision_cycle = true
 	# The commander decides what each plan is after before any captain decides what to do.
 	if not plans.is_empty():
@@ -175,6 +169,18 @@ func tick(now: float) -> void:
 	_cycle_torpedoes.clear()
 	_cycle_pictures.clear()
 	_cycle_domains.clear()
+
+
+## Reuse the geometry until a refreshed report changes the threat picture.
+## An order handler may do that before the next captain makes a decision.
+## Visibility on the link is always checked for the individual observer.
+func _refresh_threats() -> void:
+	_threat_revision = threat_manager.revision
+	_cycle_inbound = AirDefence.inbound_threats(unit_manager, threat_manager, faction)
+	_cycle_torpedoes.clear()
+	for w: Weapon in threat_manager.get_threats(faction):
+		if w.spec.is_torpedo() and not w.is_interceptor():
+			_cycle_torpedoes.append(w)
 
 
 ## A round has struck this side's ship, or fallen close aboard: the crew knows it is being shot at
@@ -242,6 +248,8 @@ func _update_unit(u: Unit, now: float) -> void:
 		b["last_contact_time"] = now
 		b["last_contact_domain"] = last_mine.domain
 
+	if _in_decision_cycle and threat_manager != null and _threat_revision != threat_manager.revision:
+		_refresh_threats()
 	_note_torpedo_datum(u, b, now)
 	_manage_battery(u, all_hostiles, all_unknowns)
 	if u.spec.aircraft_capacity > 0 and air_mission_manager != null:
@@ -563,6 +571,8 @@ func _inbound_on(u: Unit) -> Array:
 	if threat_manager == null:
 		return []
 	var out: Array = []
+	if _in_decision_cycle and _threat_revision != threat_manager.revision:
+		_refresh_threats()
 	var picture := _cycle_inbound if _in_decision_cycle else AirDefence.inbound_threats(unit_manager, threat_manager, faction, u)
 	for entry: Dictionary in picture:
 		if entry["target"] == u and threat_manager.visible_to(u, entry["weapon"]):
