@@ -66,18 +66,18 @@ const MANAGER_FIELDS := {
 ## development switch between two cycles that produce the same tracks, not engagement state, and
 ## its two counters measure work. TrackManager.cycle_at is set by the sensor cycle before each of
 ## its slices from the SensorManager's own saved cycle time, and SensorManager._fits is read from
-## the units' specs and fitted sets whenever the unit list changes; so are the roster's sides, aircraft
-## and screening ships that WeaponManager, AviationManager and MissionManager list. The AIController's
+## the units' specs and fitted sets whenever the unit list changes. The tick roster, faction
+## list and screening ships are all derived from the restored units. The AIController's
 ## _cycle_ fields live only within one decision cycle. An older save that still carries the
 ## removed _last_heading and _manoeuvre is restored without them, as restore skips names a manager
 ## does not have.
 const MANAGER_TRANSIENT := {
-	"UnitManager": ["units", "weapon_manager"],
+	"UnitManager": ["units", "weapon_manager", "_tick_roster"],
 	"TrackManager": ["neutral_factions", "recognition_affiliations", "picture_filings", "picture_revision", "bearing_solutions_worked", "cycle_at"],
 	"SensorManager": ["unit_manager", "track_manager", "threat_manager", "weapon_manager", "aviation_manager", "rng", "reference_path", "sonar_pairs_weighed", "lookout_pairs_weighed", "_fits"],
 	"ThreatManager": ["revision"],
 	"WeaponManager": ["unit_manager", "track_manager", "rng", "revision", "_channel_batch", "_channel_cache", "_factions", "_factions_roster", "_factions_roster_size", "_factions_roster_last"],
-	"AviationManager": ["unit_manager", "sonobuoys", "map_center", "map_extent_nm", "_aircraft", "_aircraft_roster_size", "_aircraft_roster_last"],
+	"AviationManager": ["unit_manager", "sonobuoys", "map_center", "map_extent_nm"],
 	"AirMissionManager": ["unit_manager", "aviation_manager", "track_manager", "threat_manager", "missions"],
 	# The group attack records are saved on their own, below; their rounds' tags are on the
 	# queued shots and the weapons themselves.
@@ -460,7 +460,6 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 		var u := Unit.new()
 		u.id = int(d["id"])
 		refs.units_by_id[u.id] = u
-		um.units.append(u)
 	for _d in snap["tracks"]:
 		refs.tracks_by_ref.append(Track.new())
 	for d: Dictionary in snap["weapons"]:
@@ -476,6 +475,7 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 	for d: Dictionary in snap["units"]:
 		var u: Unit = refs.units_by_id[int(d["id"])]
 		_fill(u, d, refs, UNIT_SKIP)
+		um.register_unit(u)
 		u.bottom_generation = Bathymetry.generation if bool(d.get("bottom_cache_valid", false)) else -1
 	for i in snap["tracks"].size():
 		var track: Track = refs.tracks_by_ref[i]

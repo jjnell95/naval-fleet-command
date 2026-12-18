@@ -365,7 +365,7 @@ func _step(dt: float) -> void:
 	_update_light()
 	_tick_operation_events(SimClock.sim_time)
 	unit_manager.tick(dt, SimClock.sim_time)
-	for e: Dictionary in Damage.tick(unit_manager.units, dt):
+	for e: Dictionary in Damage.tick(unit_manager.tick_roster().active, dt):
 		var u: Unit = e["unit"]
 		casualty_event.emit(u, e["event"])
 		if e["event"] == "lost":
@@ -428,7 +428,7 @@ func _step(dt: float) -> void:
 ## The computer already manages its own aircraft and arrays. Player assistance
 ## uses the same order path and saved cadence, without taking over navigation.
 func _crew_choices() -> void:
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if not u.alive or u.faction != player_faction:
 			continue
 		if u.auto_array and not u.array_manual_hold and u.array_phase == TowedArray.Phase.STOWED:
@@ -473,7 +473,7 @@ static func _crossed_half_second(before: float, after: float) -> bool:
 ## Every side with ships in the engagement but the player's, in the order their units are listed.
 func _other_sides() -> Array:
 	var out: Array = []
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().active:
 		if u.faction != player_faction and not out.has(u.faction) and u.is_engageable():
 			out.append(u.faction)
 	return out

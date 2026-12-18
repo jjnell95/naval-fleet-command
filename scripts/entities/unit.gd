@@ -3,6 +3,10 @@ extends RefCounted
 ## Ground-truth simulation entity. Not a Node: owned by UnitManager, rendered by TacticalMap.
 ## Enemy units are never shown to the player directly; they are perceived via Tracks.
 
+## A change that can put a parked aircraft back on the tick roster, or take it off.
+## This includes losing the deck while its aircraft are still aboard.
+signal deployment_changed
+
 const PERISCOPE_DEPTH_M := 20.0
 const HOVER_SPEED_KN := 12.0  # at or below this a helicopter counts as stopped
 const HOVER_ALTITUDE_M := 200.0
@@ -113,7 +117,11 @@ var task_generation := -1
 ## The same count for the commander's orders alone: a crew order (an air mission's) does not move
 ## it, so a mission can tell when the commander has taken an airframe in hand.
 var player_order_generation := 0
-var alive := true
+var alive := true:
+	set(value):
+		if alive != value:
+			alive = value
+			deployment_changed.emit()
 ## Left the chart for a base off the map. Not alive for the simulation, but not lost either.
 var departed := false
 ## A scenario's own value for this unit on the effectiveness balance sheet; 0 means the
@@ -240,12 +248,21 @@ var ai_role := ""
 
 ## Aviation. An aircraft exists from scenario load but sits in its hangar until launched, so the
 ## player can see what is available without those airframes being on the board.
-var flight_state: FlightState = FlightState.STOWED
+var flight_state: FlightState = FlightState.STOWED:
+	set(value):
+		var changed := (flight_state == FlightState.STOWED) != (value == FlightState.STOWED)
+		flight_state = value
+		if changed:
+			deployment_changed.emit()
 var altitude_m := 0.0
 var ordered_altitude_m := 0.0
 var fuel_s := 0.0
 var home_callsign := ""
-var home: Unit
+var home: Unit:
+	set(value):
+		home = value
+		if flight_state == FlightState.STOWED:
+			deployment_changed.emit()
 ## Chosen landing destination, reserved while returning; home changes only after touchdown.
 var recovery_base: Unit
 var state_timer_s := 0.0

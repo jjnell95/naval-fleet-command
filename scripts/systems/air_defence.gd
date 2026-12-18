@@ -80,7 +80,7 @@ static func threatened_unit(unit_manager: UnitManager, faction: String, w: Weapo
 	var best: Unit = null
 	var best_cpa := maxf(CPA_THREAT_NM, w.spec.acquisition_radius_nm())
 	var weapon_velocity := Geo.heading_to_vector(w.heading_deg) * w.speed_nm_per_s()
-	for u: Unit in (unit_manager.units if candidates.is_empty() else candidates):
+	for u: Unit in (unit_manager.tick_roster().active if candidates.is_empty() else candidates):
 		if not u.alive or u.faction != faction or not u.is_engageable():
 			continue
 		if not WeaponManager.can_target(w.spec, u):
@@ -102,7 +102,7 @@ static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatMan
 	var out: Array = []
 	var candidates: Array[Unit] = []
 	var velocities := {}
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if u.faction == faction and u.is_engageable():
 			candidates.append(u)
 			velocities[u] = Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn)
@@ -156,7 +156,7 @@ static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, 
 	weapon_manager.begin_channel_batch()
 	var launched := 0
 	var by_faction: Dictionary = {}
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().active:
 		if (not sides.is_empty() and not sides.has(u.faction)) or not u.is_engageable():
 			continue
 		if u.raid_clearance_until_s >= 0.0 and (now > u.raid_clearance_until_s or u.roe == Unit.Roe.HOLD or u.auto_air_defence):
@@ -278,7 +278,7 @@ static func _quiet_sky(unit_manager: UnitManager, threat_manager: ThreatManager,
 static func _quiet_cycle(unit_manager: UnitManager, now: float, sides: Array) -> bool:
 	var lit: Array[Unit] = []
 	var lit_faction := ""
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().active:
 		if u.raid_clearance_until_s < 0.0 and u.radar_lit_for_defence_s < 0.0:
 			continue
 		if (not sides.is_empty() and not sides.has(u.faction)) or not u.is_engageable():
@@ -368,7 +368,7 @@ static func engage_hostile_aircraft(unit_manager: UnitManager, track_manager: Tr
 		return 0
 	var fired := 0
 	weapon_manager.begin_channel_batch()
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if not factions.has(u.faction) or not u.is_engageable() or u.is_aircraft():
 			continue
 		if u.roe != Unit.Roe.FREE or not u.auto_air_defence or not u.can_fire():
@@ -422,7 +422,7 @@ const MERGE_HEIGHT_SEPARATION_M := 1000.0
 ## (a helicopter low over the sea under a drone at height) is no merge.
 static func own_aircraft_in_basket(unit_manager: UnitManager, shooter: Unit, spec: WeaponSpec, t: Track) -> bool:
 	var reach := spec.acquisition_radius_nm() + maxf(t.position_error_nm, 0.0)
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().aircraft:
 		if u == shooter or not u.alive or u.faction != shooter.faction or not u.in_flight() or u.position.distance_to(t.position) > reach:
 			continue
 		if t.altitude_m >= 0.0 and absf(u.altitude_m - t.altitude_m) > MERGE_HEIGHT_SEPARATION_M:
@@ -465,7 +465,7 @@ static func _carry_raid_clearances(force: Array, inbound: Array, threat_manager:
 static func awaiting_clearance(unit_manager: UnitManager, threat_manager: ThreatManager, faction: String) -> Array[Weapon]:
 	var out: Array[Weapon] = []
 	var manual: Array[Unit] = []
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if u.faction == faction and u.is_engageable() and not u.auto_air_defence and intercept_rejection(u) == "":
 			manual.append(u)
 	if manual.is_empty():

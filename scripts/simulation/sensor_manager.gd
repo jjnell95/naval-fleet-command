@@ -161,7 +161,7 @@ class CycleFacts:
 	var floor_asked := PackedByteArray()
 
 	## `fits`, when given, is RosterFits for this list; without it the fits are read afresh.
-	func _init(list: Array[Unit], fits: RosterFits = null) -> void:
+	func _init(list: Array[Unit], fits: RosterFits = null, indices: Variant = null) -> void:
 		units = list
 		if fits == null or not fits.matches(list):
 			fits = RosterFits.new(list)
@@ -226,7 +226,7 @@ class CycleFacts:
 		var top_noise := 0.0
 		var pending := 0
 		var pinged := false
-		for i in n:
+		for i: int in (n if indices == null else indices):
 			var u := list[i]
 			var air := fit_air[i] == 1
 			if not u.alive or (air and u.flight_state != Unit.FlightState.AIRBORNE and u.flight_state != Unit.FlightState.RECOVERING):
@@ -370,7 +370,7 @@ func run_slice(now: float) -> void:
 
 ## A whole cycle at once: every observer in unit order, then the buoys, the plots and the rounds.
 func run_cycle(now: float) -> void:
-	_run(now, now, range(unit_manager.units.size()), true)
+	_run(now, now, unit_manager.tick_roster().indices, true)
 
 
 ## Deals the cycle's observers to its slices, the heaviest first, each to the slice with the least
@@ -383,7 +383,7 @@ func _deal() -> void:
 	var weights := PackedInt32Array()
 	var work := {}
 	var total := 0
-	for i in listed.size():
+	for i in unit_manager.tick_roster().indices:
 		if fits.engageable(listed[i], i):
 			var filed := int(_work.get(i, 0))
 			work[i] = filed
@@ -444,7 +444,7 @@ func _run(now: float, cycle: float, observers: Variant, closes: bool) -> void:
 	Detection.begin_jamming_batch()
 	var spent := [0, 0, 0, 0]  # radar, sonar, ESM and lookout time, in microseconds
 	var reference: GDScript = load(REFERENCE_PASSES) if reference_path else null
-	var facts: CycleFacts = null if reference != null or observers.is_empty() else CycleFacts.new(unit_manager.units, fits)
+	var facts: CycleFacts = null if reference != null or observers.is_empty() else CycleFacts.new(unit_manager.units, fits, unit_manager.tick_roster().indices)
 	var cz_outer := _cz_outer_nm()
 	Debug.time_add("sensors/setup", Time.get_ticks_usec() - setup)
 	for i: int in observers:
@@ -902,7 +902,7 @@ func _buoy_pass(now: float) -> void:
 	for b in aviation_manager.sonobuoys:
 		if not b.alive_at(now):
 			continue
-		for target in unit_manager.units:
+		for target in unit_manager.tick_roster().active:
 			if target.faction == b.faction or not target.is_engageable() or target.is_aircraft():
 				continue
 			var reach := b.reach_against(target)
@@ -1017,7 +1017,7 @@ func _detect_weapons(now: float) -> void:
 		group_noise.append(sqrt(maxf(spec.acoustic_signature, 0.01)))
 		torpedoes = torpedoes or group_torpedoes[group]
 	var water := Detection.sonar_environment_factor()
-	for observer in unit_manager.units:
+	for observer in unit_manager.tick_roster().active:
 		if not observer.is_engageable():
 			continue
 		var radar_up := observer.radar_emitting()

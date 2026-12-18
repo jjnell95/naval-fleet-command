@@ -179,7 +179,7 @@ static func update_speed_caps(units: Array) -> void:
 	for u: Unit in units:
 		# Every hull drops last tick's cap, a former guide included. Only active members and absent
 		# consorts can need another pass. Written out rather than asked of the unit: this visits
-		# every airframe in every hangar each tick.
+		# every unit on the active roster each tick.
 		u.formation_speed_cap_kn = INF
 		var leader := u.formation_leader
 		if (leader == null and (u.station_kind != "formation" or u.station_leader == null)) or not u.alive:

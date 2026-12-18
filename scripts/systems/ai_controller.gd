@@ -166,8 +166,9 @@ func tick(now: float) -> void:
 	# The commander decides what each plan is after before any captain decides what to do.
 	if not plans.is_empty():
 		_plan_cycle(now)
-	for u in unit_manager.get_faction_units(faction):
-		_update_unit(u, now)
+	for u in unit_manager.tick_roster().active:
+		if u.faction == faction and u.alive:
+			_update_unit(u, now)
 	_in_decision_cycle = false
 	_cycle_inbound.clear()
 	_cycle_committed = {}

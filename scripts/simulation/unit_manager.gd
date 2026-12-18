@@ -69,7 +69,34 @@ const NO_SEA_ROUTE_TO_FIRE := "No sea route to a firing position"
 const SCREEN_HELD := "Out of reach from her screen station"
 const SCREEN_HELD_PHASE := "Holding station · contact out of reach"
 
+## A view of the full roster in the original order. Keep the original indices too:
+## sensor slices, saves and seeded draws must still refer to exactly the same units.
+## Replacing the view leaves any loop already using the previous one intact.
+class TickRoster:
+	var active: Array[Unit] = []
+	var indices := PackedInt32Array()
+	var aircraft: Array[Unit] = []
+	var parked: Array[Unit] = []
+
+	func _init(list: Array[Unit]) -> void:
+		for i in list.size():
+			var u := list[i]
+			if u.is_aircraft():
+				# Keep a lost deck's wing on the aviation cycle for its loss reports.
+				# A plane listed before its host rides the deck before the host moves.
+				if u.flight_state == Unit.FlightState.STOWED and u.alive and u.home != null \
+						and u.home.alive and u.home.id > 0 and u.home.id <= i \
+						and list[u.home.id - 1] == u.home and u.idle_on_deck() \
+						and u.station_kind != "formation" and is_inf(u.formation_speed_cap_kn):
+					parked.append(u)
+					continue
+				aircraft.append(u)
+			active.append(u)
+			indices.append(i)
+
+
 var units: Array[Unit] = []
+var _tick_roster: TickRoster
 ## The attack task fires through here. Simulation sets it; a unit manager without one can still
 ## steer an attack but never shoots.
 var weapon_manager: WeaponManager:
@@ -92,21 +119,38 @@ var _next_id := 1
 func add_unit(u: Unit) -> void:
 	u.id = _next_id
 	_next_id += 1
-	units.append(u)
+	register_unit(u)
 	unit_added.emit(u)
+
+
+## Also called after restoring the saved fields, without assigning a new id or
+## announcing a reinforcement. A change only dirties the view, never rebuilds it
+## once per arriving aircraft.
+func register_unit(u: Unit) -> void:
+	units.append(u)
+	u.deployment_changed.connect(_invalidate_roster)
+	_invalidate_roster()
+
+
+func _invalidate_roster() -> void:
+	_tick_roster = null
+
+
+func tick_roster() -> TickRoster:
+	if _tick_roster == null:
+		_tick_roster = TickRoster.new(units)
+	return _tick_roster
 
 
 ## `now` is the simulation clock; a caller without one (the tests) lets the manager keep its own.
 func tick(dt: float, now := -1.0) -> void:
 	now_s = now if now >= 0.0 else now_s + dt
-	Formation.update_speed_caps(units)
-	# Most of a large order of battle is airframes in hangars and ships with no task, no station and
-	# no submarine communications; each step below is taken only by a unit it can apply to, so they
-	# pay for none of it. Each guard is the condition the step itself would return on.
-	for u in units:
+	var roster := tick_roster()
+	Formation.update_speed_caps(roster.active)
+	for u in roster.active:
 		if not u.alive:
 			continue
-		if u.idle_on_deck():
+		if u.spec.domain == "air" and u.idle_on_deck():
 			u.ride_deck()
 			continue
 		var comms := u.comms_enabled and SubmarineComms.restricted(u)
@@ -134,6 +178,10 @@ func tick(dt: float, now := -1.0) -> void:
 		if comms:
 			_handoff_submarine_tasks(u)
 			SubmarineComms.observe_navigation(u, now_s)
+	# A moving deck is the sole source of a parked plane's pose. No task, timer,
+	# formation, damage, sensor or AI work is due for these airframes.
+	for a in roster.parked:
+		a.ride_deck()
 
 
 ## A task received over the link continues on the boat's own sensor picture once it dives.
@@ -1144,7 +1192,10 @@ func get_engageable_units(faction: String) -> Array[Unit]:
 func clear() -> void:
 	# Units are RefCounted. A carrier owns its air wing, and each airframe owns a
 	# reference to its carrier; dropping the array alone leaks both on every restart.
+	_invalidate_roster()
 	for u in units:
+		if u.deployment_changed.is_connected(_invalidate_roster):
+			u.deployment_changed.disconnect(_invalidate_roster)
 		u.clear_investigation()
 		u.clear_attack()
 		u.home = null

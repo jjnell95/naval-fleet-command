@@ -10,7 +10,7 @@ extends RefCounted
 
 ## One defence cycle for every boat that is out of touch.
 static func run_cycle(um: UnitManager, tm: ThreatManager) -> void:
-	for u: Unit in um.units:
+	for u: Unit in um.tick_roster().active:
 		if not u.alive or not SubmarineComms.restricted(u) or SubmarineComms.connected(u) or not u.is_engageable():
 			continue
 		var torpedo := _torpedo_heard(u, tm)

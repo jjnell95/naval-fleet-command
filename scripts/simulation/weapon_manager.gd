@@ -910,7 +910,7 @@ func _try_acquire(w: Weapon, previous: Vector2) -> Vector2:
 	var middle := (previous + w.position) * 0.5
 	var reach := radius + previous.distance_to(w.position) * 0.5 + SEEKER_PREFILTER_MARGIN_NM
 	var reach_squared := reach * reach
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().active:
 		if middle.distance_squared_to(u.position) > reach_squared:
 			continue
 		if u == w.shooter or not seeker_sees(w, u):
@@ -1018,7 +1018,7 @@ func seduce(w: Weapon, from: Unit) -> Unit:
 	var best: Unit = null
 	if w.seductions <= MAX_SEDUCTIONS and rng.randf() < SEDUCED_REACQUIRE_P:
 		var best_d := w.spec.acquisition_radius_nm()
-		for u in unit_manager.units:
+		for u in unit_manager.tick_roster().active:
 			if u == from or u == w.shooter or u.faction == w.faction or not can_target(w.spec, u):
 				continue
 			var d := w.position.distance_to(u.position)
@@ -1265,7 +1265,7 @@ func guidance_available(shooter: Unit, spec: WeaponSpec, threat: Weapon) -> bool
 func network_guide(shooter: Unit, spec: WeaponSpec, threat: Weapon) -> Unit:
 	if not _networked_shooter(shooter, spec):
 		return null
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if _networked_consort(shooter, u) and interceptor_support_available(u, spec, threat):
 			return u
 	return null
@@ -1279,7 +1279,7 @@ func track_guidance_available(shooter: Unit, spec: WeaponSpec, track: Track) -> 
 func network_track_guide(shooter: Unit, spec: WeaponSpec, track: Track) -> Unit:
 	if track == null or not _networked_shooter(shooter, spec):
 		return null
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if _networked_consort(shooter, u) and track.visible_to(u) and track_support_available(u, spec, track):
 			return u
 	return null
