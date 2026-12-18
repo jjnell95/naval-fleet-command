@@ -414,22 +414,20 @@ func _ready() -> void:
 		_labels.clear()
 		queue_redraw())
 	interaction_mode_changed.connect(func(_moving: bool) -> void: queue_redraw())
-	# The shaded chart: sea floor first, then the scenario's land, both behind this item's own drawing.
+	# Keep the shaded chart behind the live plot, below the grid and marks.
+	var background := preload("res://scripts/ui/chart_background.gd").new()
+	background.name = "ChartBackground"
+	add_child(background)
+	move_child(background, 0)
 	_floor = ChartFloor.new()
-	_floor.name = "ChartFloor"
 	_floor.map = self
-	add_child(_floor)
-	move_child(_floor, 0)
+	background.add_layer(_floor)
 	_land = ChartLand.new()
-	_land.name = "ChartLand"
 	_land.map = self
-	add_child(_land)
-	move_child(_land, 1)
+	background.add_layer(_land)
 	_coast_layer = ChartCoast.new()
-	_coast_layer.name = "ChartCoast"
 	_coast_layer.map = self
-	add_child(_coast_layer)
-	move_child(_coast_layer, 2)
+	background.add_layer(_coast_layer)
 	# The grid stays below the coordinate plate. Symbols sit above both
 	# layers, below the cursor card. Only the map handles pointer input.
 	_grid = _add_chart_layer("ChartGrid", true, _draw_grid_layer)

@@ -124,7 +124,7 @@ static func unit_entries(unit_manager: UnitManager, track_manager: TrackManager,
 	var others_near: Array[bool] = []
 	# Candidates in the order the entries are listed: [kind, Unit or Track, distance squared, kept].
 	var candidates: Array = []
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if u.faction == player_faction:
 			if not u.is_engageable():
 				continue

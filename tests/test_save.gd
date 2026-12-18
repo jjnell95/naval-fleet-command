@@ -813,3 +813,23 @@ func test_older_save_without_dipping_fields_defaults_to_stowed() -> void:
 		assert_eq(u.dip_phase, DippingSonar.Phase.STOWED)
 		assert_near(u.dip_timer_s, 0.0)
 	_free()
+
+
+func test_parked_aircraft_wake_after_restoring_over_a_warm_roster() -> void:
+	_fresh(CARRIER_WATCH, CONTINUATION_SEED)
+	var um := _sim.unit_manager
+	var old := um.tick_roster()
+	assert_true(not old.parked.is_empty())
+	var snapshot := _sim.capture_snapshot()
+	assert_eq(_sim.restore_snapshot(snapshot), "")
+	var fleet := um.tick_roster()
+	assert_eq(fleet.indices, old.indices)
+	assert_true(not old.parked.has(fleet.parked[0]))
+	var a := fleet.parked[0]
+	a.flight_state = Unit.FlightState.LAUNCHING
+	assert_true(um.tick_roster().aircraft.has(a))
+	a.flight_state = Unit.FlightState.STOWED
+	assert_true(um.tick_roster().parked.has(a))
+	a.home.alive = false
+	assert_true(um.tick_roster().aircraft.has(a), "the next aviation cycle must resolve the loss")
+	_free()

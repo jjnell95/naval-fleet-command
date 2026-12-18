@@ -47,6 +47,10 @@ func test_a_thousand_hulls_have_distinct_stations_and_selectable_task_groups() -
 	var um := UnitManager.new()
 	ScenarioLoader.populate(um, sc)
 	assert_true(um.units.size() > 1190, "the embarked aircraft are additional actors")
+	var roster := um.tick_roster()
+	assert_eq(roster.active.size(), 1000, "only the hulls need a full tick at the start")
+	assert_eq(roster.parked.size(), um.units.size() - 1000)
+	assert_eq(roster.aircraft.size(), 0)
 	for side: String in ["BLUE", "RED"]:
 		var groups := FleetOperations.groups_for(um, side)
 		var carriers := 0

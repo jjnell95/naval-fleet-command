@@ -3,6 +3,10 @@ extends RefCounted
 ## Ground-truth simulation entity. Not a Node: owned by UnitManager, rendered by TacticalMap.
 ## Enemy units are never shown to the player directly; they are perceived via Tracks.
 
+## A change that can put a parked aircraft back on the tick roster, or take it off.
+## This includes losing the deck while its aircraft are still aboard.
+signal deployment_changed
+
 const PERISCOPE_DEPTH_M := 20.0
 const HOVER_SPEED_KN := 12.0  # at or below this a helicopter counts as stopped
 const HOVER_ALTITUDE_M := 200.0
@@ -17,6 +21,7 @@ enum Emcon { FREE, SILENT }
 enum Roe { HOLD, TIGHT, FREE }
 
 const COMPONENTS := ["propulsion", "sensors", "weapons"]
+const INTACT_SYSTEMS := {"propulsion": 1.0, "sensors": 1.0, "weapons": 1.0}
 const DECK_COMPONENTS := ["propulsion", "sensors", "weapons", "flight_deck"]
 ## Weapon choice. A shot inside this fraction of a weapon's reach, and beyond this multiple of its
 ## minimum range, is one it makes with margin. A surface contact whose reported class is no
@@ -113,7 +118,11 @@ var task_generation := -1
 ## The same count for the commander's orders alone: a crew order (an air mission's) does not move
 ## it, so a mission can tell when the commander has taken an airframe in hand.
 var player_order_generation := 0
-var alive := true
+var alive := true:
+	set(value):
+		if alive != value:
+			alive = value
+			deployment_changed.emit()
 ## Left the chart for a base off the map. Not alive for the simulation, but not lost either.
 var departed := false
 ## A scenario's own value for this unit on the effectiveness balance sheet; 0 means the
@@ -160,7 +169,7 @@ var comms_initiative_report := ""
 var emcon: Emcon = Emcon.FREE
 var roe: Roe = Roe.FREE
 ## Battle damage beyond the hull pool. Each runs 1.0 down to 0.0 and degrades what it governs.
-var components: Dictionary = {"propulsion": 1.0, "sensors": 1.0, "weapons": 1.0}
+var components: Dictionary = INTACT_SYSTEMS.duplicate()
 ## Standing repair order, either "balanced" or a subsystem in COMPONENTS.
 var repair_priority := "balanced"
 ## Casualties still being fought, each 0..1. See Damage. A ship can survive a hit and still be lost
@@ -240,12 +249,21 @@ var ai_role := ""
 
 ## Aviation. An aircraft exists from scenario load but sits in its hangar until launched, so the
 ## player can see what is available without those airframes being on the board.
-var flight_state: FlightState = FlightState.STOWED
+var flight_state: FlightState = FlightState.STOWED:
+	set(value):
+		var changed := (flight_state == FlightState.STOWED) != (value == FlightState.STOWED)
+		flight_state = value
+		if changed:
+			deployment_changed.emit()
 var altitude_m := 0.0
 var ordered_altitude_m := 0.0
 var fuel_s := 0.0
 var home_callsign := ""
-var home: Unit
+var home: Unit:
+	set(value):
+		home = value
+		if flight_state == FlightState.STOWED:
+			deployment_changed.emit()
 ## Chosen landing destination, reserved while returning; home changes only after touchdown.
 var recovery_base: Unit
 var state_timer_s := 0.0
@@ -437,7 +455,7 @@ func component(name: String) -> float:
 
 ## A damaged plant still turns the screws, just not as fast, and water aboard slows her further.
 func effective_max_speed() -> float:
-	return spec.max_speed_kn * (0.35 + 0.65 * component("propulsion")) * (1.0 - Damage.FLOOD_SPEED_LOSS * flooding)
+	return spec.max_speed_kn * (0.35 + 0.65 * float(components.get("propulsion", 1.0))) * (1.0 - Damage.FLOOD_SPEED_LOSS * flooding)
 
 
 ## Damaged arrays and antennas shorten every sensor aboard.

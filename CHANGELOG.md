@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Keep fleet orders current and lighten large battles, December 2026
+
+- Recheck reports, firing permissions and available guidance channels when orders change during the same decision. Cancelling a queued salvo returns each unfired round once. A ship out of contact cannot extend a raid clearance on a report it never received.
+- Let idle aircraft ride their deck without running the rest of the simulation for each one. Launches, deck losses and the last seconds of a running timer still count. Large formations also spend less time checking sensors, speed and repairs.
+- Reuse the chart background until the view changes. The reduced 3D setting also lightens the wide lower pane. Plot symbols, camera controls and text stay at display resolution.
+
 ## Keep sonar displays from changing a battle, December 2026
 
 - Read the depth under an array without changing the simulation’s last sample when opening a panel, drawing sonar rings or watching a helicopter lower its sonar.

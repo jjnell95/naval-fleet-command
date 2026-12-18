@@ -80,7 +80,7 @@ static func run_cycle(um: UnitManager, tm: ThreatManager, wm: WeaponManager) -> 
 	if not any_lock:
 		return
 	var pictures := {}
-	for u in um.units:
+	for u in um.tick_roster().active:
 		if not u.is_engageable():
 			continue
 		if not pictures.has(u.faction):

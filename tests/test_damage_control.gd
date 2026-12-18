@@ -293,3 +293,17 @@ func test_a_consort_lost_earlier_this_tick_cannot_help_the_next_casualty() -> vo
 	assert_true(not lost.alive)
 	assert_eq(near.flooding, alone.flooding)
 	assert_eq(near.health, alone.health)
+
+
+func test_a_sound_hull_can_still_need_repairs_between_ticks() -> void:
+	var deck := _ship()
+	deck.spec.aircraft_capacity = 1
+	var other := _ship()
+	Damage.tick([deck, other], 0.25)
+	deck.components["flight_deck"] = 0.1
+	deck.components["propulsion"] = 0.2
+	Damage.tick([deck, other], 0.25)
+	assert_true(deck.component("flight_deck") > 0.1)
+	assert_true(deck.component("propulsion") > 0.2)
+	assert_eq(other.component("propulsion"), 1.0)
+	assert_eq(other.components, Unit.INTACT_SYSTEMS)

@@ -38,7 +38,7 @@ static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, 
 		return 0  # nothing in the water
 	var pictures := {}
 	var running := {}
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().active:
 		if not u.is_engageable() or u.in_flight():
 			continue
 		if not pictures.has(u.faction):
@@ -98,7 +98,7 @@ static func _warn(unit_manager: UnitManager, threat_manager: ThreatManager, weap
 			torpedoes.append(w)
 	if torpedoes.is_empty():
 		return false
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if not u.is_engageable() or u.in_flight() or not fitted(u):
 			continue
 		for w: Weapon in torpedoes:

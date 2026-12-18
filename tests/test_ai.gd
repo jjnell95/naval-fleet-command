@@ -683,3 +683,59 @@ func test_buoy_only_helicopter_search_does_not_invent_a_dipping_set() -> void:
 	assert_true(not a.waypoints.is_empty(), "after its drop it continues to the next station")
 	assert_true(a.ordered_speed_kn > Unit.HOVER_SPEED_KN, "hover capability alone must not trigger a sonar dip")
 	h.free_all()
+
+
+func test_a_designation_during_a_decision_changes_the_next_ships_picture() -> void:
+	var lead := _ship("RED", Vector2.ZERO, 100.0, _asm())
+	var next := _ship("RED", Vector2(1, 0), 100.0, _asm())
+	var blue := _ship("BLUE", Vector2(0, 8))
+	var h := _harness([lead, next, blue])
+	var track := _make_track(h, "RED", blue, blue.position)
+	h.um.order_issued.connect(func(u: Unit, order: Order) -> void:
+		if u == lead and order.type == Order.Type.ENGAGE:
+			h.tm.designate("RED", track, "NEUTRAL"))
+	h.ai.tick(100.0)
+	assert_eq(track.identity, "NEUTRAL")
+	assert_true(not h.ai._bb[next].has("last_contact_domain"), "the next ship must not pursue a neutral contact")
+	h.free_all()
+
+
+func test_withdrawn_reservations_are_not_committed_for_the_rest_of_a_decision() -> void:
+	var ship := _ship("RED", Vector2.ZERO, 100.0, _asm())
+	var blue := _ship("BLUE", Vector2(0, 8))
+	var h := _harness([ship, blue])
+	var track := _make_track(h, "RED", blue, blue.position)
+	var reads := []
+	h.um.order_issued.connect(func(u: Unit, order: Order) -> void:
+		if order.type == Order.Type.ENGAGE:
+			h.wm.launch(u, u.weapons[0], track, 3, 100.0)
+			reads.append(h.ai._rounds_already_committed(track))
+			h.wm.cancel_salvo(u)
+			reads.append(h.ai._rounds_already_committed(track)))
+	h.ai.tick(100.0)
+	assert_eq(reads, [3, 1])
+	h.free_all()
+
+
+func test_an_incoming_report_during_a_decision_reaches_the_next_ship() -> void:
+	var lead := _ship("RED", Vector2.ZERO, 100.0, _asm())
+	var next := _ship("RED", Vector2(1, 0), 100.0, _asm())
+	var blue := _ship("BLUE", Vector2(0, 8))
+	var h := _harness([lead, next, blue])
+	_make_track(h, "RED", blue, blue.position)
+	var inbound := Weapon.new()
+	inbound.id = 701
+	inbound.spec = _asm()
+	inbound.faction = "BLUE"
+	inbound.position = Vector2(1, 6)
+	inbound.acquired = next
+	inbound.heading_deg = 180.0
+	inbound.phase = Weapon.Phase.TERMINAL
+	h.wm.in_flight.append(inbound)
+	h.um.order_issued.connect(func(u: Unit, order: Order) -> void:
+		if u == lead and order.type == Order.Type.ENGAGE:
+			h.threats.mark_detected("RED", inbound, 100.0, next))
+	h.ai.tick(100.0)
+	assert_true(h.threats.visible_to(next, inbound))
+	assert_eq(h.ai.state_name(next), "DEFEND", "the next ship has seen a missile coming at her")
+	h.free_all()

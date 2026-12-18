@@ -130,7 +130,10 @@ func describe(u: Unit) -> String:
 
 
 var _cycle_inbound: Array = []
+var _threat_revision := -1
 var _cycle_committed: Dictionary = {}
+var _commitment_revision := -1
+var _picture_revision := -1
 var _cycle_torpedoes: Array[Weapon] = []
 var _in_decision_cycle := false
 ## The side's picture as sorted for its units this decision cycle (_picture_for): by which of the
@@ -149,33 +152,18 @@ func _ready() -> void:
 func tick(now: float) -> void:
 	if not enabled or unit_manager == null:
 		return
-	# Victim geometry is the same for every ship in this decision cycle. Observer visibility
-	# remains a per-unit check, including any emissions changes made by preceding orders.
-	_cycle_inbound = AirDefence.inbound_threats(unit_manager, threat_manager, faction) if threat_manager != null else []
-	_cycle_committed = {}
-	_cycle_torpedoes.clear()
-	_cycle_pictures.clear()
-	_cycle_domains.clear()
+	_threat_revision = -1
+	_commitment_revision = -1
 	if weapon_manager != null and not weapon_manager.weapon_impact.is_connected(_on_impact):
 		weapon_manager.weapon_impact.connect(_on_impact)
-	if weapon_manager != null:
-		# Flying and queued rounds alike, by track id. A salvo ordered during this cycle is counted
-		# in full the moment it is accepted, so the next ship in the loop sees all of it.
-		_cycle_committed = weapon_manager.rounds_committed_by_track_id(faction)
-		weapon_manager.weapon_launched.connect(_on_cycle_salvo)
-	if threat_manager != null:
-		for w: Weapon in threat_manager.get_threats(faction):
-			if w.spec.is_torpedo() and not w.is_interceptor():
-				_cycle_torpedoes.append(w)
 	_in_decision_cycle = true
 	# The commander decides what each plan is after before any captain decides what to do.
 	if not plans.is_empty():
 		_plan_cycle(now)
-	for u in unit_manager.get_faction_units(faction):
-		_update_unit(u, now)
+	for u in unit_manager.tick_roster().active:
+		if u.faction == faction and u.alive:
+			_update_unit(u, now)
 	_in_decision_cycle = false
-	if weapon_manager != null:
-		weapon_manager.weapon_launched.disconnect(_on_cycle_salvo)
 	_cycle_inbound.clear()
 	_cycle_committed = {}
 	_cycle_torpedoes.clear()
@@ -183,10 +171,16 @@ func tick(now: float) -> void:
 	_cycle_domains.clear()
 
 
-## A salvo accepted during the decision cycle: the round that left and the ones queued behind it.
-func _on_cycle_salvo(shooter: Unit, _spec: WeaponSpec, track: Track, rounds: int) -> void:
-	if shooter.faction == faction and track != null:
-		_cycle_committed[track.id] = int(_cycle_committed.get(track.id, 0)) + rounds
+## Reuse the geometry until a refreshed report changes the threat picture.
+## An order handler may do that before the next captain makes a decision.
+## Visibility on the link is always checked for the individual observer.
+func _refresh_threats() -> void:
+	_threat_revision = threat_manager.revision
+	_cycle_inbound = AirDefence.inbound_threats(unit_manager, threat_manager, faction)
+	_cycle_torpedoes.clear()
+	for w: Weapon in threat_manager.get_threats(faction):
+		if w.spec.is_torpedo() and not w.is_interceptor():
+			_cycle_torpedoes.append(w)
 
 
 ## A round has struck this side's ship, or fallen close aboard: the crew knows it is being shot at
@@ -254,6 +248,8 @@ func _update_unit(u: Unit, now: float) -> void:
 		b["last_contact_time"] = now
 		b["last_contact_domain"] = last_mine.domain
 
+	if _in_decision_cycle and threat_manager != null and _threat_revision != threat_manager.revision:
+		_refresh_threats()
 	_note_torpedo_datum(u, b, now)
 	_manage_battery(u, all_hostiles, all_unknowns)
 	if u.spec.aircraft_capacity > 0 and air_mission_manager != null:
@@ -304,17 +300,17 @@ func _update_unit(u: Unit, now: float) -> void:
 ## water], each in the picture's order. A hostile the side has seen go down is nothing to close on,
 ## shadow or shoot at, and a contact identified as neutral is left alone.
 ##
-## Every unit on the data link reads the same picture, and nothing in a decision cycle changes the
-## plot (sensors and the weapons' arrivals do that, in their own steps), so in a cycle the answer
-## for one unit is the answer for every other unit that can work the same domains. A fleet holds
-## hundreds of contacts and a thousand hulls; sorting the picture once per kind of unit rather than
-## once per unit is most of what the commander's decision cycle used to cost. The units that share
-## an answer share its lists too: nothing in the decision cycle adds to, removes from or reorders
-## them, so they are read only, and copying them for each of a thousand hulls was a cost of its own.
+## Units on the data link share read-only lists for each combination of workable domains.
+## A new order can change the plot inside a decision, so check its revision before reuse.
+## Units off the link always read their own local reports.
 func _picture_for(u: Unit) -> Array:
 	var picture := track_manager.tracks_for(u)
 	if not _in_decision_cycle or not is_same(picture, track_manager.get_tracks(faction)):
 		return _read_picture(u, picture)
+	if _picture_revision != track_manager.picture_revision:
+		_cycle_domains.clear()
+		_cycle_pictures.clear()
+		_picture_revision = track_manager.picture_revision
 	if _cycle_domains.is_empty() and not picture.is_empty():
 		for t: Track in picture:
 			if not _cycle_domains.has(t.domain):
@@ -575,6 +571,8 @@ func _inbound_on(u: Unit) -> Array:
 	if threat_manager == null:
 		return []
 	var out: Array = []
+	if _in_decision_cycle and _threat_revision != threat_manager.revision:
+		_refresh_threats()
 	var picture := _cycle_inbound if _in_decision_cycle else AirDefence.inbound_threats(unit_manager, threat_manager, faction, u)
 	for entry: Dictionary in picture:
 		if entry["target"] == u and threat_manager.visible_to(u, entry["weapon"]):
@@ -641,11 +639,16 @@ func _strike_rounds_left(u: Unit, hostiles: Array) -> int:
 
 ## Rounds this side already has flying or queued at the contact, whoever fired them.
 func _rounds_already_committed(t: Track) -> int:
-	if _in_decision_cycle:
-		return int(_cycle_committed.get(t.id, 0))
 	if weapon_manager == null:
 		return 0
-	return int(weapon_manager.rounds_committed_by_track_id(faction).get(t.id, 0))
+	if not _in_decision_cycle:
+		return int(weapon_manager.rounds_committed_by_track_id(faction).get(t.id, 0))
+	# Count queued and flying rounds together. A launch, cancellation or resolution
+	# can change the count between two decisions, even inside an order handler.
+	if _commitment_revision != weapon_manager.revision:
+		_cycle_committed = weapon_manager.rounds_committed_by_track_id(faction)
+		_commitment_revision = weapon_manager.revision
+	return int(_cycle_committed.get(t.id, 0))
 
 
 ## Returns {track, weapon, salvo}, or an empty Dictionary when there is no shot worth taking.

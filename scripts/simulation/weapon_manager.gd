@@ -61,7 +61,15 @@ const ARM_MEMORY_PK := 0.4
 const ARM_MEMORY_NM := 0.25
 const ARM_SENSOR_LOSS := 0.75
 
-var unit_manager: UnitManager
+var unit_manager: UnitManager:
+	set(value):
+		# The commander can issue orders as soon as a save opens, before the first tick.
+		if is_instance_valid(unit_manager) and unit_manager.order_issued.is_connected(_on_order_issued):
+			unit_manager.order_issued.disconnect(_on_order_issued)
+		unit_manager = value
+		if unit_manager != null:
+			unit_manager.order_issued.connect(_on_order_issued)
+
 ## The plot this engagement is fought on. Wiring it also makes it the plot launch discipline is
 ## checked against by callers that reach Combat directly.
 var track_manager: TrackManager:
@@ -70,7 +78,7 @@ var track_manager: TrackManager:
 		Combat.picture_source = value
 var rng := RandomNumberGenerator.new()
 var in_flight: Array[Weapon] = []
-var revision := 0  # presentation invalidation for launches/cancellations while paused
+var revision := 0  # invalidate AI commitments and presentation on launches, cancellations and losses
 
 var _channel_batch := false
 var _channel_cache: Dictionary = {}
@@ -97,12 +105,12 @@ func launch(shooter: Unit, spec: WeaponSpec, track: Track, salvo: int, now: floa
 		return false
 	var rounds := clampi(salvo, 1, shooter.magazine_count(spec.id))
 	shooter.consume_magazine(spec.id, rounds)
-	var launch_at := now + ready_in_s(shooter, spec, now)
+	# Set up the entire salvo before the first firing report. Its listeners
+	# can check commitments, cancel the rest or ask for another target.
+	var launch_at := now + float(check.ready_in_s)
+	var immediate := launch_at <= now
 	for i in rounds:
-		if i == 0 and launch_at <= now:
-			_fire_round(shooter, spec, track, group_id)
-			_mark_launched(shooter, spec, now)
-		else:
+		if i > 0 or not immediate:
 			_pending.append({"shooter": shooter, "spec": spec, "track": track, "time": launch_at, "group": group_id})
 			_pending_dirty = true
 		launch_at += launch_spacing(shooter, spec)
@@ -110,7 +118,11 @@ func launch(shooter: Unit, spec: WeaponSpec, track: Track, salvo: int, now: floa
 		var held: Dictionary = _channel_cache.get(shooter, {})
 		held[track] = true
 		_channel_cache[shooter] = held
-	revision += 1
+	if immediate:
+		_mark_launched(shooter, spec, now)
+		_fire_round(shooter, spec, track, group_id)
+	else:
+		revision += 1
 	weapon_launched.emit(shooter, spec, track, rounds)
 	return true
 
@@ -227,6 +239,14 @@ func engagement_check(shooter: Unit, spec: WeaponSpec, track: Track, now: float,
 	return check
 
 
+## A cancellation or loss can free a channel, unless a different round still
+## needs it. Refresh before notifying listeners that may order a replacement.
+func _release_commitments() -> void:
+	revision += 1
+	if _channel_batch:
+		_channel_cache = _all_channel_targets()
+
+
 ## Unfired rounds stay aboard. A cancel, hold order or invalid solution refunds only reservations.
 func cancel_salvo(shooter: Unit, track: Track = null) -> int:
 	var count := 0
@@ -242,7 +262,7 @@ func cancel_salvo(shooter: Unit, track: Track = null) -> int:
 			retained.append(p)
 	_pending = retained
 	if count > 0:
-		revision += 1
+		_release_commitments()
 	for p: Dictionary in dropped:
 		queued_round_dropped.emit(p.shooter, p.spec, p.track, int(p.get("group", -1)), shooter.alive, "CANCELLED")
 	return count
@@ -282,7 +302,7 @@ func cancel_group(group_id: int, shooter: Unit = null, key := "", reason := "CAN
 			retained.append(p)
 	_pending = retained
 	if not dropped.is_empty():
-		revision += 1
+		_release_commitments()
 	for p: Dictionary in dropped:
 		queued_round_dropped.emit(p.shooter, p.spec, p.track, group_id, p.shooter.alive, reason)
 	return dropped.size()
@@ -386,34 +406,37 @@ func defeat_weapon(threat: Weapon, reason: String, by_unit: Unit = null) -> void
 		return
 	threat.phase = Weapon.Phase.DEAD
 	threat.dead_reason = reason
-	revision += 1
+	_release_commitments()
 	weapon_defeated.emit(threat, reason, by_unit)
 
 
 func tick(dt: float, now: float) -> void:
 	now_s = now
-	if unit_manager != null and not unit_manager.order_issued.is_connected(_on_order_issued):
-		unit_manager.order_issued.connect(_on_order_issued)
 	_sort_pending()
+	var initial_revision := revision
 	for p: Dictionary in _pending.duplicate():
+		# A firing or cancellation listener may already have withdrawn this
+		# reservation. A replacement with identical details is a new order.
+		if revision != initial_revision and not _pending.any(func(q: Dictionary) -> bool: return is_same(p, q)):
+			continue
 		var check := engagement_check(p.shooter, p.spec, p.track, now, true)
 		if not check.ok:
 			_pending.erase(p)
-			revision += 1
+			_release_commitments()
 			if p.shooter.alive:
 				p.shooter.magazines[p.spec.id] = p.shooter.magazine_count(p.spec.id) + 1
 			engagement_rejected.emit(p.shooter, p.spec, "QUEUED ROUND CANCELLED: " + str(check.reason))
 			queued_round_dropped.emit(p.shooter, p.spec, p.track, int(p.get("group", -1)), p.shooter.alive, str(check.reason))
 		elif now >= float(p.time) and now >= _ready_time(p.shooter, p.spec):
 			_pending.erase(p)
-			_fire_round(p.shooter, p.spec, p.track, int(p.get("group", -1)))
 			_mark_launched(p.shooter, p.spec, now)
+			_fire_round(p.shooter, p.spec, p.track, int(p.get("group", -1)))
 	for i in range(in_flight.size() - 1, -1, -1):
 		_step(in_flight[i], dt)
 		if in_flight[i].phase == Weapon.Phase.DEAD:
 			var resolved := in_flight[i]
 			in_flight.remove_at(i)
-			revision += 1
+			_release_commitments()
 			weapon_resolved.emit(resolved)
 
 
@@ -422,6 +445,12 @@ func tick(dt: float, now: float) -> void:
 func _on_order_issued(u: Unit, order: Order) -> void:
 	if order.origin != "crew" and order.type in [Order.Type.ACTIVATE_RADAR, Order.Type.SILENCE_RADAR, Order.Type.SET_EMCON]:
 		u.radar_lit_for_defence_s = -1.0
+	# Withdraw permission immediately, including for a round temporarily off the plot.
+	# Otherwise a hold lifted before the next defence cycle leaves the old order live.
+	if (order.type == Order.Type.SET_ROE and u.roe == Unit.Roe.HOLD) or (order.type == Order.Type.SET_AIR_DEFENCE_MODE and u.auto_air_defence):
+		u.raid_clearance_until_s = -1.0
+		for w in in_flight:
+			w.intercept_cleared.erase(u.id)
 
 
 func clear() -> void:
@@ -892,7 +921,7 @@ func _try_acquire(w: Weapon, previous: Vector2) -> Vector2:
 	var middle := (previous + w.position) * 0.5
 	var reach := radius + previous.distance_to(w.position) * 0.5 + SEEKER_PREFILTER_MARGIN_NM
 	var reach_squared := reach * reach
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().active:
 		if middle.distance_squared_to(u.position) > reach_squared:
 			continue
 		if u == w.shooter or not seeker_sees(w, u):
@@ -1000,7 +1029,7 @@ func seduce(w: Weapon, from: Unit) -> Unit:
 	var best: Unit = null
 	if w.seductions <= MAX_SEDUCTIONS and rng.randf() < SEDUCED_REACQUIRE_P:
 		var best_d := w.spec.acquisition_radius_nm()
-		for u in unit_manager.units:
+		for u in unit_manager.tick_roster().active:
 			if u == from or u == w.shooter or u.faction == w.faction or not can_target(w.spec, u):
 				continue
 			var d := w.position.distance_to(u.position)
@@ -1195,7 +1224,8 @@ func _all_channel_targets() -> Dictionary:
 
 func channel_loads() -> Dictionary:
 	var loads := {}
-	var all := _channel_cache if _channel_batch else _all_channel_targets()
+	# A dead target may not have been queried through channel_targets again yet.
+	var all := _all_channel_targets()
 	for shooter in all:
 		loads[shooter] = all[shooter].size()
 	return loads
@@ -1246,7 +1276,7 @@ func guidance_available(shooter: Unit, spec: WeaponSpec, threat: Weapon) -> bool
 func network_guide(shooter: Unit, spec: WeaponSpec, threat: Weapon) -> Unit:
 	if not _networked_shooter(shooter, spec):
 		return null
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if _networked_consort(shooter, u) and interceptor_support_available(u, spec, threat):
 			return u
 	return null
@@ -1260,7 +1290,7 @@ func track_guidance_available(shooter: Unit, spec: WeaponSpec, track: Track) -> 
 func network_track_guide(shooter: Unit, spec: WeaponSpec, track: Track) -> Unit:
 	if track == null or not _networked_shooter(shooter, spec):
 		return null
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if _networked_consort(shooter, u) and track.visible_to(u) and track_support_available(u, spec, track):
 			return u
 	return null

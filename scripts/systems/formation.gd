@@ -25,13 +25,13 @@ const PATTERNS := {
 
 
 ## Where this unit should be, given where its leader is and which way the leader is pointing.
-static func station_for(u: Unit) -> Vector2:
+static func station_for(u: Unit, guide_direction := Vector2.ZERO) -> Vector2:
 	var leader := u.formation_leader
 	var axis := leader.heading_deg if u.formation_axis_deg < 0.0 else u.formation_axis_deg
-	var ahead := Geo.heading_to_vector(axis)
+	var ahead := guide_direction if u.formation_axis_deg < 0.0 and guide_direction != Vector2.ZERO else Geo.heading_to_vector(axis)
 	var starboard := Geo.heading_to_vector(axis + 90.0)
 	var station := leader.position + ahead * u.formation_offset.y + starboard * u.formation_offset.x
-	if not u.needs_sea_room():
+	if Terrain.is_empty() or not u.needs_sea_room():
 		return station
 	# A screen station reaches seven miles abeam, so it falls ashore as soon as the group closes a
 	# coast. A consort holding a degraded station is worth more than one steaming at a beach.
@@ -43,15 +43,16 @@ static func station_for(u: Unit) -> Vector2:
 ## plus a closing velocity toward the station: all she has until about a mile out, then in
 ## proportion to the gap, so the error decays in a couple of minutes without overshoot. Chasing
 ## the station point itself, as a pursuit does, leaves her forever astern of a moving station.
-static func step(u: Unit) -> void:
+static func step(u: Unit, top := -1.0) -> void:
 	if not u.in_formation() or u.evasion_remaining_s > 0:
 		return
 	var leader := u.formation_leader
-	var to_station := station_for(u) - u.position
+	var ahead := Geo.heading_to_vector(leader.heading_deg)
+	var to_station := station_for(u, ahead) - u.position
 	var gap := to_station.length()
 	u.waypoints.clear()
-	var top := u.effective_max_speed()
-	var ahead := Geo.heading_to_vector(leader.heading_deg)
+	if top < 0.0:
+		top = u.effective_max_speed()
 	var guide_v := ahead * leader.speed_kn
 	var want := guide_v
 	if gap > 1e-6:
@@ -79,7 +80,8 @@ static func step(u: Unit) -> void:
 ## The fastest the guide may go and leave this consort enough in hand to keep her station.
 static func stationing_cap(u: Unit) -> float:
 	var top := u.effective_max_speed()
-	return minf(maxf(top - STATIONING_RESERVE_KN, top * 0.8), TowedArray.speed_limit(u))
+	var cap := maxf(top - STATIONING_RESERVE_KN, top * 0.8)
+	return cap if u.array_phase == TowedArray.Phase.STOWED else minf(cap, TowedArray.speed_limit(u))
 
 
 ## The first unit remains the commander's guide. Role screens rank eligible consorts by fitted
@@ -179,7 +181,7 @@ static func update_speed_caps(units: Array) -> void:
 	for u: Unit in units:
 		# Every hull drops last tick's cap, a former guide included. Only active members and absent
 		# consorts can need another pass. Written out rather than asked of the unit: this visits
-		# every airframe in every hangar each tick.
+		# every unit on the active roster each tick.
 		u.formation_speed_cap_kn = INF
 		var leader := u.formation_leader
 		if (leader == null and (u.station_kind != "formation" or u.station_leader == null)) or not u.alive:

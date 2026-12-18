@@ -75,12 +75,12 @@ static func within_reach(u: Unit, w: Weapon) -> bool:
 static func threatened_unit(unit_manager: UnitManager, faction: String, w: Weapon, candidates: Array = [], velocities: Dictionary = {}) -> Unit:
 	if w.faction == faction or w.phase == Weapon.Phase.DEAD or w.is_interceptor():
 		return null
-	if w.acquired != null and w.acquired.alive and w.acquired.faction == faction:
+	if w.acquired != null and w.acquired.is_engageable() and w.acquired.faction == faction:
 		return w.acquired
 	var best: Unit = null
 	var best_cpa := maxf(CPA_THREAT_NM, w.spec.acquisition_radius_nm())
 	var weapon_velocity := Geo.heading_to_vector(w.heading_deg) * w.speed_nm_per_s()
-	for u: Unit in (unit_manager.units if candidates.is_empty() else candidates):
+	for u: Unit in (unit_manager.tick_roster().active if candidates.is_empty() else candidates):
 		if not u.alive or u.faction != faction or not u.is_engageable():
 			continue
 		if not WeaponManager.can_target(w.spec, u):
@@ -102,7 +102,7 @@ static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatMan
 	var out: Array = []
 	var candidates: Array[Unit] = []
 	var velocities := {}
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if u.faction == faction and u.is_engageable():
 			candidates.append(u)
 			velocities[u] = Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn)
@@ -156,7 +156,7 @@ static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, 
 	weapon_manager.begin_channel_batch()
 	var launched := 0
 	var by_faction: Dictionary = {}
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().active:
 		if (not sides.is_empty() and not sides.has(u.faction)) or not u.is_engageable():
 			continue
 		if u.raid_clearance_until_s >= 0.0 and (now > u.raid_clearance_until_s or u.roe == Unit.Roe.HOLD or u.auto_air_defence):
@@ -278,7 +278,7 @@ static func _quiet_sky(unit_manager: UnitManager, threat_manager: ThreatManager,
 static func _quiet_cycle(unit_manager: UnitManager, now: float, sides: Array) -> bool:
 	var lit: Array[Unit] = []
 	var lit_faction := ""
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().active:
 		if u.raid_clearance_until_s < 0.0 and u.radar_lit_for_defence_s < 0.0:
 			continue
 		if (not sides.is_empty() and not sides.has(u.faction)) or not u.is_engageable():
@@ -368,7 +368,7 @@ static func engage_hostile_aircraft(unit_manager: UnitManager, track_manager: Tr
 		return 0
 	var fired := 0
 	weapon_manager.begin_channel_batch()
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if not factions.has(u.faction) or not u.is_engageable() or u.is_aircraft():
 			continue
 		if u.roe != Unit.Roe.FREE or not u.auto_air_defence or not u.can_fire():
@@ -422,8 +422,8 @@ const MERGE_HEIGHT_SEPARATION_M := 1000.0
 ## (a helicopter low over the sea under a drone at height) is no merge.
 static func own_aircraft_in_basket(unit_manager: UnitManager, shooter: Unit, spec: WeaponSpec, t: Track) -> bool:
 	var reach := spec.acquisition_radius_nm() + maxf(t.position_error_nm, 0.0)
-	for u: Unit in unit_manager.units:
-		if u == shooter or u.faction != shooter.faction or not u.in_flight() or u.position.distance_to(t.position) > reach:
+	for u: Unit in unit_manager.tick_roster().aircraft:
+		if u == shooter or not u.alive or u.faction != shooter.faction or not u.in_flight() or u.position.distance_to(t.position) > reach:
 			continue
 		if t.altitude_m >= 0.0 and absf(u.altitude_m - t.altitude_m) > MERGE_HEIGHT_SEPARATION_M:
 			continue
@@ -450,9 +450,11 @@ static func _carry_raid_clearances(force: Array, inbound: Array, threat_manager:
 				(entry["weapon"] as Weapon).intercept_cleared.erase(u.id)
 		if u.raid_clearance_until_s < 0.0:
 			continue
-		u.raid_clearance_until_s = now + RAID_QUIET_S
 		for entry: Dictionary in inbound:
 			var w: Weapon = entry["weapon"]
+			if not threat_manager.visible_to(u, w):
+				continue
+			u.raid_clearance_until_s = now + RAID_QUIET_S
 			if not w.intercept_cleared.has(u.id) and threat_rejection(u, w, threat_manager) == "":
 				w.intercept_cleared.append(u.id)
 
@@ -463,19 +465,27 @@ static func _carry_raid_clearances(force: Array, inbound: Array, threat_manager:
 static func awaiting_clearance(unit_manager: UnitManager, threat_manager: ThreatManager, faction: String) -> Array[Weapon]:
 	var out: Array[Weapon] = []
 	var manual: Array[Unit] = []
-	for u: Unit in unit_manager.units:
+	for u: Unit in unit_manager.tick_roster().active:
 		if u.faction == faction and u.is_engageable() and not u.auto_air_defence and intercept_rejection(u) == "":
 			manual.append(u)
 	if manual.is_empty():
 		return out
 	for entry: Dictionary in inbound_threats(unit_manager, threat_manager, faction):
 		var w: Weapon = entry["weapon"]
-		if (entry["target"] as Unit).is_aircraft() or not w.intercept_cleared.is_empty():
+		if (entry["target"] as Unit).is_aircraft():
 			continue
+		# A clearance held only by a lost, out-of-ammunition or disconnected ship
+		# cannot answer this round for a consort that still has it on the plot.
+		var waiting := false
 		for u: Unit in manual:
-			if _waits_for_orders(u, w) and threat_manager.visible_to(u, w):
-				out.append(w)
+			if not threat_manager.visible_to(u, w) or not _waits_for_orders(u, w):
+				continue
+			if w.intercept_cleared.has(u.id):
+				waiting = false
 				break
+			waiting = true
+		if waiting:
+			out.append(w)
 	return out
 
 
@@ -683,8 +693,9 @@ static func _ship_plan(u: Unit, w: Weapon, tti: float, layers: Array, ballistic_
 	var shot := {}
 	var last_chance := {}
 	var point_later := {}
+	# Layers are sorted once per raid. An earlier shot may have emptied one already.
 	for spec: WeaponSpec in layers:
-		if not _can_intercept(spec, w) or not engages_guided(u, w, spec):
+		if u.magazine_count(spec.id) <= 0 or not _can_intercept(spec, w) or not engages_guided(u, w, spec):
 			continue
 		if d < spec.min_range_nm or _kept_for_ballistic(u, spec, w, layers, ballistic_held):
 			continue
@@ -734,7 +745,7 @@ static func _kept_for_ballistic(u: Unit, spec: WeaponSpec, w: Weapon, layers: Ar
 	if not ballistic_held and u.magazine_count(spec.id) > BALLISTIC_RESERVE_ROUNDS:
 		return false
 	for other: WeaponSpec in layers:
-		if other != spec and not other.target_types.has("ballistic") and _can_intercept(other, w):
+		if other != spec and not other.target_types.has("ballistic") and u.magazine_count(other.id) > 0 and _can_intercept(other, w):
 			return true
 	return false
 

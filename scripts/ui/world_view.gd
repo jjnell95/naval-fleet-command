@@ -540,9 +540,10 @@ func set_quality(mode: String, persist := true) -> void:
 
 
 func _apply_quality(live: bool) -> void:
-	# Avoid losing the shapes of small aircraft in the lower pane. Only a larger
-	# observer has pixels to spare. HUD, rain and menus remain at canvas resolution.
-	_container.stretch_shrink = 2 if quality.reduced and size.x >= 640.0 and size.y >= 360.0 else 1
+	# The standard wide lower pane can shrink too. Keep at least 320 by 120
+	# pixels for aircraft. HUD, rain and menus remain at canvas resolution.
+	_container.stretch_shrink = 2 if quality.reduced and size.x >= 640.0 and size.y >= 240.0 else 1
+	_scene.land.set_reduced(quality.reduced)
 	_viewport.msaa_3d = Viewport.MSAA_DISABLED if quality.reduced else Viewport.MSAA_4X
 	_scene.subject_detail = live and not quality.reduced
 	_scene.set_shadows(live and not quality.reduced and size.x >= SHADOW_MIN_WIDTH_PX)

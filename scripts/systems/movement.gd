@@ -161,7 +161,7 @@ static func enter_hold(u: Unit, center: Vector2, along_deg := NAN) -> void:
 ## Every unit that is not parked comes through here every tick, so the spec and what it says about
 ## the platform are read once into locals rather than through the Unit helpers each time: the same
 ## tests as is_aircraft, needs_sea_room and must_keep_flying, at a fraction of the cost.
-static func step(u: Unit, dt: float) -> void:
+static func step(u: Unit, dt: float, top_speed := -1.0) -> void:
 	var spec := u.spec
 	var domain := spec.domain
 	var air := domain == "air"
@@ -233,7 +233,8 @@ static func step(u: Unit, dt: float) -> void:
 	var max_turn := turn_rate_now(u) * dt if off_course != 0.0 else 0.0
 	u.heading_deg = fposmod(u.heading_deg + clampf(off_course, -max_turn, max_turn), 360.0)
 
-	var top_speed := u.effective_max_speed()
+	if top_speed < 0.0:
+		top_speed = u.effective_max_speed()
 	var target_speed := clampf(u.ordered_speed_kn, 0.0, top_speed)
 	if fixed_wing:
 		# A wing stops flying long before it stops moving: no order holds a jet below this.

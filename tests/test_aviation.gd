@@ -1028,3 +1028,82 @@ func test_a_closed_flight_deck_suspends_departures_and_diverts_an_approach() -> 
 	Damage.tick([home], 1200)
 	assert_true(home.component("flight_deck") > 0.0 and AviationManager.deck_can_recover(home))
 	h.free_all()
+
+
+func test_parked_airframes_only_ride_the_deck_until_departure_or_base_loss() -> void:
+	var ship := _unit(_ship_spec(2), "BLUE", Vector2(2, 3), 15.0)
+	var first := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+	var second := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+	_embark(ship, first)
+	_embark(ship, second)
+	var h := _harness([ship, first, second])
+	var before := h.um.tick_roster()
+	assert_eq(before.active, [ship])
+	assert_eq(before.parked, [first, second])
+	for i in 4:
+		h.um.tick(DT)
+		assert_eq(second.position, ship.position)
+		assert_true(is_same(before, h.um.tick_roster()))
+	assert_eq(h.av.launch(ship, second.callsign), second)
+	assert_eq(h.um.tick_roster().active, [ship, second])
+	assert_eq(h.um.tick_roster().indices, PackedInt32Array([0, 2]))
+	assert_eq(h.um.tick_roster().aircraft, [second])
+	second.state_timer_s = AviationManager.CYCLE_DT
+	h.av.tick(AviationManager.CYCLE_DT, 2.0)
+	assert_true(second.airborne())
+	var losses := []
+	h.av.aircraft_lost.connect(func(a: Unit, reason: String) -> void: losses.append([a, reason]))
+	ship.alive = false
+	h.av.tick(AviationManager.CYCLE_DT, 3.0)
+	assert_eq(losses, [[first, "BASE LOST"]])
+	assert_true(second.alive)
+	assert_eq(h.um.units, [ship, first, second], "roster order and ids survive")
+	h.free_all()
+
+
+func test_the_tick_roster_rebuilds_for_a_new_wing_and_handles_a_plane_before_its_home() -> void:
+	var h := _harness([])
+	for pass_index in 2:
+		var ship := _unit(_ship_spec(2), "BLUE", Vector2(2, 3), 15.0)
+		var early := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+		var late := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+		_embark(ship, early)
+		_embark(ship, late)
+		h.um.add_unit(early)
+		h.um.add_unit(ship)
+		h.um.add_unit(late)
+		assert_eq(h.um.tick_roster().parked, [late])
+		var start := ship.position
+		h.um.tick(DT)
+		assert_eq(early.position, start)
+		assert_eq(late.position, ship.position)
+		var reserve := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+		reserve.home = ship
+		reserve.flight_state = Unit.FlightState.RESERVE
+		reserve.state_timer_s = AviationManager.CYCLE_DT
+		h.um.add_unit(reserve)
+		assert_eq(h.um.tick_roster().indices, PackedInt32Array([0, 1, 3]))
+		h.av.tick(AviationManager.CYCLE_DT, 1.0)
+		assert_eq(h.um.tick_roster().parked, [late, reserve])
+		h.um.clear()
+	h.free_all()
+
+
+func test_a_parked_aircraft_finishes_its_last_timer_then_leaves_the_active_list() -> void:
+	var ship := _unit(_ship_spec(), "BLUE", Vector2(2, 3), 15.0)
+	var a := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+	_embark(ship, a)
+	a.countermeasure_reload_s = 2.0 * DT
+	var h := _harness([ship, a])
+	h.um.tick(DT)
+	assert_eq(a.countermeasure_reload_s, DT)
+	assert_eq(h.um.tick_roster().active, [ship, a])
+	h.um.tick(DT)
+	assert_eq(a.countermeasure_reload_s, 0.0)
+	assert_eq(h.um.tick_roster().active, [ship])
+	assert_eq(a.position, ship.position)
+	assert_eq(h.um.get_faction_units("BLUE"), [ship, a])
+	assert_eq(h.um.get_engageable_units("BLUE"), [ship])
+	a.flight_state = Unit.FlightState.AIRBORNE
+	assert_eq(h.um.get_engageable_units("BLUE"), [ship, a])
+	h.free_all()

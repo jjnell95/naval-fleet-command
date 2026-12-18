@@ -81,7 +81,9 @@ static func tick(units: Array, dt: float) -> Array:
 			_fight_casualties(u, nearby, dt, events)
 			if not u.alive:
 				continue
-		elif not _systems_below_cap(u):
+		# Compare the live state directly. A previously untouched ship can
+		# suffer a system failure without losing any hull points.
+		elif u.components == Unit.INTACT_SYSTEMS or not _systems_below_cap(u):
 			continue
 		if u.fire > 0.0 or u.flooding > 0.0:
 			continue  # every hand is on the fire or the pumps; systems wait
