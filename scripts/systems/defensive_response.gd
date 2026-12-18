@@ -69,6 +69,16 @@ static func try_active(u: Unit, w: Weapon, wm: WeaponManager) -> bool:
 
 
 static func run_cycle(um: UnitManager, tm: ThreatManager, wm: WeaponManager) -> void:
+	# Most seconds of most battles no seeker has locked anything. Asking each side's picture first
+	# (it is all the cycle reads, and reading it changes nothing) spares walking every unit for no
+	# answer; with a lock anywhere the cycle runs as it always has.
+	var any_lock := false
+	for faction: String in wm.roster_factions(um):
+		if not acquired_threats(tm, faction).is_empty():
+			any_lock = true
+			break
+	if not any_lock:
+		return
 	var pictures := {}
 	for u in um.units:
 		if not u.is_engageable():

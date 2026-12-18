@@ -83,6 +83,13 @@ var map_extent_nm := 0.0
 
 var _accum := 0.0
 var _next_buoy_id := 1
+## The roster's aircraft, in roster order: the only units the cycle steps or refuels. A unit's type
+## is fixed for its life and the roster is only ever added to or emptied, so the list stays right
+## until the roster's size or last unit changes (an emptied roster refilled to the same size ends on
+## a new unit). Not saved: it is rebuilt from the roster on demand.
+var _aircraft: Array[Unit] = []
+var _aircraft_roster_size := -1
+var _aircraft_roster_last: Unit = null
 
 
 func clear() -> void:
@@ -291,6 +298,11 @@ static func recovery_rejection_reason(a: Unit, base: Unit, allow_wait := false) 
 	if not allow_wait and deck_closure(base) != "":
 		return deck_closure(base)
 	var occupied := base.expected_aircraft
+	# Each airframe aboard or inbound adds at most one, so a deck with room for every one of them
+	# has room: the count is needed only where it could reach the capacity. Every airborne
+	# airframe asks this of its base each cycle, and a field holds a whole wing.
+	if occupied + base.embarked.size() + base.inbound_aircraft.size() < base.spec.aircraft_capacity:
+		return ""
 	for other in base.embarked:
 		if other != a and other.alive and (other.recovery_base == null or other.recovery_base == base):
 			occupied += 1
@@ -401,8 +413,8 @@ func _run_cycle(dt: float, now: float) -> void:
 	for i in range(sonobuoys.size() - 1, -1, -1):
 		if not sonobuoys[i].alive_at(now):
 			sonobuoys.remove_at(i)
-	for u in unit_manager.units:
-		if not u.alive or not u.is_aircraft():
+	for u in _roster_aircraft():
+		if not u.alive:
 			continue
 		# Airframes physically aboard share the fate of their base; those flying can divert.
 		var state := u.flight_state
@@ -429,6 +441,21 @@ func _run_cycle(dt: float, now: float) -> void:
 			Unit.FlightState.TURNAROUND:
 				_step_turnaround(u, dt)
 	_run_tanking(dt)
+
+
+## The roster's aircraft (_aircraft), rebuilt when the roster has changed. A large battle's roster
+## is mostly ships and airframes in hangars; the cycle passes over the ships without asking each.
+func _roster_aircraft() -> Array[Unit]:
+	var units := unit_manager.units
+	var last: Unit = units[-1] if not units.is_empty() else null
+	if units.size() != _aircraft_roster_size or last != _aircraft_roster_last:
+		_aircraft.clear()
+		for u: Unit in units:
+			if u.is_aircraft():
+				_aircraft.append(u)
+		_aircraft_roster_size = units.size()
+		_aircraft_roster_last = last
+	return _aircraft
 
 
 func _step_launch(a: Unit, dt: float) -> void:
@@ -866,7 +893,8 @@ func _step_tanking_receiver(a: Unit) -> bool:
 ## Moves fuel from tankers to whoever is plugged in. A tanker keeps a reserve for its own trip
 ## home; an aircraft cannot drain the last of someone else's tanks and strand them both.
 func _run_tanking(dt: float) -> void:
-	for a in unit_manager.units:
+	# Only an airborne aircraft can be plugged in.
+	for a in _roster_aircraft():
 		if a.tanking_on == null or not a.alive or not a.airborne():
 			continue  # the cheapest test first: almost nothing is plugged in
 		var t: Unit = a.tanking_on

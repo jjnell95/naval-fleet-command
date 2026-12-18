@@ -308,8 +308,9 @@ func _update_unit(u: Unit, now: float) -> void:
 ## plot (sensors and the weapons' arrivals do that, in their own steps), so in a cycle the answer
 ## for one unit is the answer for every other unit that can work the same domains. A fleet holds
 ## hundreds of contacts and a thousand hulls; sorting the picture once per kind of unit rather than
-## once per unit is most of what the commander's decision cycle used to cost. Each unit gets its
-## own copy of the lists.
+## once per unit is most of what the commander's decision cycle used to cost. The units that share
+## an answer share its lists too: nothing in the decision cycle adds to, removes from or reorders
+## them, so they are read only, and copying them for each of a thousand hulls was a cost of its own.
 func _picture_for(u: Unit) -> Array:
 	var picture := track_manager.tracks_for(u)
 	if not _in_decision_cycle or not is_same(picture, track_manager.get_tracks(faction)):
@@ -326,7 +327,7 @@ func _picture_for(u: Unit) -> Array:
 	if read.is_empty():
 		read = _read_picture(u, picture)
 		_cycle_pictures[key] = read
-	return [(read[0] as Array).duplicate(), (read[1] as Array).duplicate(), (read[2] as Array).duplicate(), (read[3] as Array).duplicate(), read[4], (read[5] as Array).duplicate()]
+	return read
 
 
 ## Sorts a picture for _picture_for. Whether the unit can work a contact depends only on the
