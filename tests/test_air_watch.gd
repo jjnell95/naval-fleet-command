@@ -209,3 +209,61 @@ func test_right_click_locates_a_real_launch_without_replacing_a_group_or_moving_
 	m.set_move_mode(true)
 	assert_true(not m._air_board_at(p))
 	_close(main)
+
+
+func test_paged_deck_cycles_match_the_full_board_after_resizing_and_reloading() -> void:
+	var chart := TacticalMap.new()
+	var manager := UnitManager.new()
+	chart.unit_manager = manager
+	var watch := chart.air_watch
+	for i in AirWatch.MAX_ROWS + 3:
+		var deck := _base()
+		deck.callsign = "Deck %02d" % i
+		if i == AirWatch.MAX_ROWS:
+			deck.fire = AviationManager.DECK_FIRE_LIMIT
+		manager.add_unit(deck)
+		manager.add_unit(_aircraft(deck, "Launch %02d" % i, Unit.FlightState.LAUNCHING, 45))
+	var host := _base()
+	host.ready_alert = 2
+	manager.add_unit(host)
+	var spare := _aircraft(host, "Reserve Twelve", Unit.FlightState.STOWED, 0)
+	manager.add_unit(spare)
+	var returning := _aircraft(host, "Inbound Seven", Unit.FlightState.AIRBORNE, 0)
+	returning.returning = true
+	returning.recovery_base = host
+	returning.fuel_s = 0.1 * returning.spec.endurance_s
+	manager.add_unit(returning)
+
+	var full := chart.air_board_lines()
+	var deferred := chart._plot_air_board_lines()
+	assert_eq(full.size(), AirWatch.MAX_ROWS + 5, "one launch per deck, one return and one alert")
+	assert_true(not deferred[0].has("text"), "defer text until a group is on the visible page")
+	var reference := AirWatch.new()
+	for extent: Vector2 in [Vector2(900, 300), Vector2(1600, 900)]:
+		reference.layout(full, extent)
+		for page in reference.pages:
+			reference.page = page
+			watch.page = page
+			reference.layout(full, extent)
+			watch.layout(deferred, extent)
+			assert_eq(watch.warnings, 2, "off-page low fuel and deck closure both count")
+			assert_eq(watch.pages, reference.pages)
+			assert_eq(watch.rows, reference.rows, "same text, targets and geometry on every page")
+			assert_true(watch.rows.size() <= AirWatch.MAX_ROWS)
+	watch.folded = true
+	watch.layout(deferred, Vector2(900, 300))
+	assert_true(watch.rows.is_empty() and watch.warnings == 2)
+
+	spare.flight_state = Unit.FlightState.LAUNCHING
+	spare.state_timer_s = 3.5
+	chart.reset_presentation()
+	watch.page = 1
+	watch.layout(chart._plot_air_board_lines(), Vector2(1600, 900))
+	assert_eq(watch.count, full.size() + 1)
+	assert_true(watch.rows.any(func(row: Dictionary) -> bool:
+		return row.get("flight") == spare and row.summary.contains("Reserve Twelve") and row.units == [host] and row.value == "00:04"))
+	spare.flight_state = Unit.FlightState.STOWED
+	assert_eq(chart.air_board_lines(), full)
+	manager.clear()
+	chart.free()
+	manager.free()

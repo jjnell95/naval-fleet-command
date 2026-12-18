@@ -4650,11 +4650,11 @@ func _draw_speaker_rings() -> void:
 
 
 ## The live air display uses only the player's mission and deck activity.
-func air_board_lines() -> Array[Dictionary]:
-	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction, air_watch.flight_pause)
+func air_board_lines(defer_cycles := false) -> Array[Dictionary]:
+	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction, air_watch.flight_pause, defer_cycles)
 
 
-## `air_board_lines` for a plot draw. Reading the board means a pass over every airframe in the
+## `air_board_lines` for a plot draw. Reading the board means a pass over every active unit in the
 ## battle, so a run of navigation redraws (a pan or a zoom, a redraw every frame) reuses it while
 ## the step, the roster and the orders are unchanged and it is younger than the idle refresh. An
 ## idle or step redraw reads it afresh, as before.
@@ -4664,7 +4664,7 @@ func _plot_air_board_lines() -> Array[Dictionary]:
 	if key != _air_board_key or _anim - _air_board_read_at >= IDLE_REFRESH_S or _anim < _air_board_read_at:
 		_air_board_key = key
 		_air_board_read_at = _anim
-		_air_board_lines = air_board_lines()
+		_air_board_lines = air_board_lines(true)
 	return _air_board_lines
 
 

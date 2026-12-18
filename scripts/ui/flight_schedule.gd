@@ -183,6 +183,8 @@ func _init(units: Array[Unit], side: String, include_reserve := false) -> void:
 		var group: Array = phases[entry.phase]
 		group.append(entry)
 	for group: Array in groups:
+		if group.size() < 2:
+			continue
 		group.sort_custom(func(a: Entry, b: Entry) -> bool:
 			if a.priority() == b.priority():
 				return a.aircraft.id < b.aircraft.id
