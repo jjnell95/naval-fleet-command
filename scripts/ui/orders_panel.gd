@@ -46,6 +46,9 @@ var _units: Array = []
 var _target: Track = null
 var _weapon_ids: PackedStringArray = []
 var _refresh_accum := 0.0
+## The severity ink each button was last given ("" for its own), so the refresh only touches a
+## button's theme when the ink changes: every override set or removed relays the button out.
+var _inks: Dictionary = {}
 var _subrow: HBoxContainer
 var _cmdrow: HBoxContainer
 var _depth_buttons: Array[Button] = []
@@ -382,11 +385,7 @@ func _sync_quick_actions() -> void:
 	# The posture sits on grey chrome, so it takes the inks made for grey: weapons free is the
 	# button's own ink, tight or mixed the dark amber, hold the dark red.
 	var severity := "warn" if roe_mixed or roe == Unit.Roe.TIGHT else ("alert" if roe == Unit.Roe.HOLD else "")
-	for key in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		if severity == "":
-			_roe_btn.remove_theme_color_override(key)
-		else:
-			_roe_btn.add_theme_color_override(key, Color(StatusBoards.SEVERITY_COLORS[severity]))
+	_ink(_roe_btn, severity)
 	_roe_btn.disabled = not _controllable
 	_engagement_tab_btn.disabled = not _controllable
 	_engagement_tab_btn.text = ("ENGAGE " + _target.id) if _target != null else "ENGAGE"
@@ -441,11 +440,20 @@ func _sync_defence() -> void:
 ## A MIXED selection state reads amber without tinting the whole button: the dark amber made for
 ## grey chrome, as the bright one is for the navy data surface.
 func _mark_mixed(button: Button, mixed: bool) -> void:
+	_ink(button, "warn" if mixed else "")
+
+
+## Gives a button's text a severity ink, or its own ink back for "", when that is not what it
+## already has.
+func _ink(button: Button, severity: String) -> void:
+	if _inks.has(button) and _inks[button] == severity:
+		return
+	_inks[button] = severity
 	for key in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
-		if mixed:
-			button.add_theme_color_override(key, Color(StatusBoards.SEVERITY_COLORS["warn"]))
-		else:
+		if severity == "":
 			button.remove_theme_color_override(key)
+		else:
+			button.add_theme_color_override(key, Color(StatusBoards.SEVERITY_COLORS[severity]))
 
 
 ## Only one primary action at a time: the dock's ENGAGE shortcut steps back once the engagement
@@ -486,6 +494,12 @@ func open_engagement(take_focus := false) -> void:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/orders", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	_refresh_accum += delta
 	if _refresh_accum >= 0.3:
 		_refresh_accum = 0.0

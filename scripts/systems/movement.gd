@@ -61,14 +61,18 @@ const MIN_FLYING_FRACTION := 0.6  # GAMEPLAY_ESTIMATE
 ## Turn rate actually available now, in degrees a second: the catalogue rate, scaled down at low
 ## speed, and for a hull held to a turning circle proportional to its length.
 static func turn_rate_now(u: Unit) -> float:
+	# The spec is read once: this runs for every hull that is turning, every tick.
+	var spec := u.spec
+	var submarine := spec.domain == "subsurface"
+	var afloat := submarine or spec.domain == "surface"
 	var way := u.speed_kn
-	if u.coast_blocked_s > 0.0 and u.needs_sea_room():
+	if u.coast_blocked_s > 0.0 and afloat:
 		way = maxf(way, COAST_TWIST_KN)
-	var rate := u.spec.turn_rate_deg_s * clampf(way / FULL_TURN_SPEED_KN, 0.0, 1.0)
-	if u.needs_sea_room() and u.spec.length_m > 0:
+	var rate := spec.turn_rate_deg_s * clampf(way / FULL_TURN_SPEED_KN, 0.0, 1.0)
+	if afloat and spec.length_m > 0:
 		# GAMEPLAY_ESTIMATE: a displacement hull needs a turning circle proportional to
 		# its length. The catalogue rate is a ceiling, not a pivot rate at every speed.
-		var radius_m := u.spec.length_m * (1.5 if u.is_submarine() else 2.5)
+		var radius_m := spec.length_m * (1.5 if submarine else 2.5)
 		rate = minf(rate, rad_to_deg(way * 1852.0 / 3600.0 / radius_m))
 	return rate
 
@@ -154,26 +158,32 @@ static func enter_hold(u: Unit, center: Vector2, along_deg := NAN) -> void:
 	u.hold_point = center
 
 
+## Every unit that is not parked comes through here every tick, so the spec and what it says about
+## the platform are read once into locals rather than through the Unit helpers each time: the same
+## tests as is_aircraft, needs_sea_room and must_keep_flying, at a fraction of the cost.
 static func step(u: Unit, dt: float) -> void:
-	if u.is_aircraft() and u.flight_state != Unit.FlightState.AIRBORNE:
+	var spec := u.spec
+	var domain := spec.domain
+	var air := domain == "air"
+	if air and u.flight_state != Unit.FlightState.AIRBORNE:
 		# AviationManager owns the final approach to a moving deck.
 		if u.flight_state != Unit.FlightState.RECOVERING:
 			u.ride_deck()
 		return
 	if u.rescue_ship != null and RescueFlight.approach(u, dt):
-		_step_altitude(u, dt)
+		_step_altitude(u, spec, dt)
 		return
 	if u.dip_phase != DippingSonar.Phase.STOWED and DippingSonar.step_motion(u, dt):
 		return
 	if u.array_phase != TowedArray.Phase.STOWED:
 		TowedArray.step(u, dt)
-	var powered := SubmarinePower.fitted(u)
+	var powered := domain == "subsurface" and SubmarinePower.fitted(u)
 	if powered:
 		SubmarinePower.step(u, dt)
 	var evading := u.evasion_remaining_s > 0.0
 	var desired := u.evasion_course_deg if evading else u.ordered_heading_deg
-	var afloat := u.needs_sea_room()
-	var fixed_wing := must_keep_flying(u)
+	var afloat := domain == "surface" or domain == "subsurface"
+	var fixed_wing := air and not spec.can_hover and u.flight_state == Unit.FlightState.AIRBORNE
 	if afloat and not u.waypoints.is_empty():
 		_drop_stranded_waypoints(u)
 	var approach_limit_kn := INF
@@ -205,12 +215,12 @@ static func step(u: Unit, dt: float) -> void:
 		elif final_stop:
 			# Brake into a stop without changing the ordered transit speed. Appending
 			# another leg during the approach brings the unit back up to speed.
-			approach_limit_kn = sqrt(2.0 * u.spec.accel_kn_s * distance * 3600.0)
+			approach_limit_kn = sqrt(2.0 * spec.accel_kn_s * distance * 3600.0)
 		if not u.waypoints.is_empty():
 			desired = Geo.bearing_deg(u.position, u.waypoints[0])
 			u.ordered_heading_deg = desired
 
-	if not evading and fixed_wing and u.waypoints.is_empty() and u.ordered_speed_kn < u.spec.flight_speed("patrol") * 0.5:
+	if not evading and fixed_wing and u.waypoints.is_empty() and u.ordered_speed_kn < spec.flight_speed("patrol") * 0.5:
 		# Ordered to stop, or left with no speed by anything else: a fixed-wing aircraft holds.
 		enter_hold(u, u.position)
 		desired = Geo.bearing_deg(u.position, u.waypoints[0])
@@ -227,7 +237,7 @@ static func step(u: Unit, dt: float) -> void:
 	var target_speed := clampf(u.ordered_speed_kn, 0.0, top_speed)
 	if fixed_wing:
 		# A wing stops flying long before it stops moving: no order holds a jet below this.
-		target_speed = maxf(target_speed, minf(u.spec.flight_speed("patrol") * MIN_FLYING_FRACTION, top_speed))
+		target_speed = maxf(target_speed, minf(spec.flight_speed("patrol") * MIN_FLYING_FRACTION, top_speed))
 	if evading:
 		target_speed = top_speed
 	else:
@@ -237,7 +247,7 @@ static func step(u: Unit, dt: float) -> void:
 		target_speed = minf(target_speed, TowedArray.speed_limit(u))
 	if powered:
 		target_speed = minf(target_speed, SubmarinePower.speed_limit(u))
-	var max_dv := u.spec.accel_kn_s * dt
+	var max_dv := spec.accel_kn_s * dt
 	u.speed_kn += clampf(target_speed - u.speed_kn, -max_dv, max_dv)
 
 	var advance := Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn) * dt
@@ -248,8 +258,15 @@ static func step(u: Unit, dt: float) -> void:
 		_step_in_sea_room(u, advance, target_speed, absf(off_course) > COAST_TURNING_DEG, dt)
 	else:
 		u.position += advance
-	_step_depth(u, dt)
-	_step_altitude(u, dt)
+	# Most of what moves neither dives nor flies; each step is called only for what can.
+	if spec.depth_rate_m_s > 0.0:
+		_step_depth(u, spec, dt)
+	else:
+		u.depth_m = 0.0
+	if spec.altitude_rate_m_s > 0.0:
+		_step_altitude(u, spec, dt)
+	else:
+		u.altitude_m = 0.0
 
 
 ## A new destination can be closer than the braking distance. If coasting to a stop on
@@ -332,22 +349,26 @@ const TERRAIN_LOOKAHEAD_S := 120.0
 
 
 ## Aircraft climb and descend at a fixed rate. Anything that cannot fly stays on the surface.
-static func _step_altitude(u: Unit, dt: float) -> void:
-	if u.spec.altitude_rate_m_s <= 0.0:
+static func _step_altitude(u: Unit, spec: PlatformSpec, dt: float) -> void:
+	if spec.altitude_rate_m_s <= 0.0:
 		u.altitude_m = 0.0
 		return
 	if not u.airborne():
 		u.altitude_m = 0.0
 		return
-	var target := clampf(u.ordered_altitude_m, 0.0, u.spec.max_altitude_m)
-	var ground := terrain_under(u)
-	if ground > 0.0:
-		var clearance := TERRAIN_CLEARANCE_ROTARY_M if u.spec.can_hover else TERRAIN_CLEARANCE_FIXED_WING_M
-		target = maxf(target, minf(ground + clearance, u.spec.max_altitude_m))
-	var step := u.spec.altitude_rate_m_s * dt
+	var target := clampf(u.ordered_altitude_m, 0.0, spec.max_altitude_m)
+	var clearance := TERRAIN_CLEARANCE_ROTARY_M if spec.can_hover else TERRAIN_CLEARANCE_FIXED_WING_M
+	# Ordered higher than the tallest ground on the chart by her clearance, no hill along her track
+	# can lift her, so the walk is not taken. The metre covers the single-precision heights in the
+	# raster, so the answer is always the walk's answer.
+	if target < minf(Terrain.highest_ground_m() + clearance + 1.0, spec.max_altitude_m):
+		var ground := terrain_under(u)
+		if ground > 0.0:
+			target = maxf(target, minf(ground + clearance, spec.max_altitude_m))
+	var step := spec.altitude_rate_m_s * dt
 	u.altitude_m += clampf(target - u.altitude_m, -step, step)
 	# Never below the ground itself, should the rate not have carried her over a crest in time.
-	u.altitude_m = maxf(u.altitude_m, minf(Terrain.elevation_at(u.position), u.spec.max_altitude_m))
+	u.altitude_m = maxf(u.altitude_m, minf(Terrain.elevation_at(u.position), spec.max_altitude_m))
 
 
 ## The highest ground under an aircraft and anywhere along the next stretch of its track, every
@@ -363,12 +384,12 @@ static func terrain_under(u: Unit) -> float:
 
 ## Boats change depth at a fixed rate. Anything that cannot submerge simply stays at zero. The
 ## floor is a hard limit whatever the order says: a boat that runs onto the shelf comes up with it.
-static func _step_depth(u: Unit, dt: float) -> void:
-	if u.spec.depth_rate_m_s <= 0.0:
+static func _step_depth(u: Unit, spec: PlatformSpec, dt: float) -> void:
+	if spec.depth_rate_m_s <= 0.0:
 		u.depth_m = 0.0
 		return
 	var target := clampf(u.ordered_depth_m, 0.0, Acoustics.max_operating_depth_m(u))
-	var step := u.spec.depth_rate_m_s * dt
+	var step := spec.depth_rate_m_s * dt
 	u.depth_m += clampf(target - u.depth_m, -step, step)
 	var floor_m := Acoustics.bottom_m(u)
 	if floor_m >= 0.0:

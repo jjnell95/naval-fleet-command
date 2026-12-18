@@ -133,6 +133,10 @@ var _cycle_inbound: Array = []
 var _cycle_committed: Dictionary = {}
 var _cycle_torpedoes: Array[Weapon] = []
 var _in_decision_cycle := false
+## The side's picture as sorted for its units this decision cycle (_picture_for): by which of the
+## picture's domains a unit can work, a bit each in the order of _cycle_domains.
+var _cycle_pictures: Dictionary = {}
+var _cycle_domains: Array[String] = []
 
 
 ## Connected as soon as the controller is in the tree, so a round that lands before its first
@@ -150,6 +154,8 @@ func tick(now: float) -> void:
 	_cycle_inbound = AirDefence.inbound_threats(unit_manager, threat_manager, faction) if threat_manager != null else []
 	_cycle_committed = {}
 	_cycle_torpedoes.clear()
+	_cycle_pictures.clear()
+	_cycle_domains.clear()
 	if weapon_manager != null and not weapon_manager.weapon_impact.is_connected(_on_impact):
 		weapon_manager.weapon_impact.connect(_on_impact)
 	if weapon_manager != null:
@@ -173,6 +179,8 @@ func tick(now: float) -> void:
 	_cycle_inbound.clear()
 	_cycle_committed = {}
 	_cycle_torpedoes.clear()
+	_cycle_pictures.clear()
+	_cycle_domains.clear()
 
 
 ## A salvo accepted during the decision cycle: the round that left and the ones queued behind it.
@@ -233,31 +241,18 @@ func _update_unit(u: Unit, now: float) -> void:
 	if u.is_aircraft() and air_mission_manager != null and air_mission_manager.mission_for(u) != null:
 		return  # flying a mission: the mission steers it, under the same ROE and fuel rules
 	var b := _board(u)
-	var hostiles_scan: Array = []
-	var hostiles: Array = hostiles_scan
-	var unknowns: Array = []
 	# The faction's whole picture drives launch decisions: a shore station carries no weapons of
 	# its own, so filtering by what it could shoot would leave it with nothing to react to.
-	var all_hostiles: Array = []
-	var all_unknowns: Array = []
-	for t: Track in track_manager.tracks_for(u):
-		if t.status == Track.Status.LOST:
-			continue
-		# A hostile the side has seen go down is nothing to close on, shadow or shoot at.
-		if t.identity == "HOSTILE" and t.confirmed_destroyed:
-			continue
-		var mine := u.can_engage_domain(t.domain) or (t.domain == "subsurface" and TowedArray.capable(u))
-		if t.identity == "HOSTILE":
-			all_hostiles.append(t)
-			if mine:
-				hostiles.append(t)
-				b["last_contact"] = t.position
-				b["last_contact_time"] = now
-				b["last_contact_domain"] = t.domain
-		elif t.identity == "UNKNOWN" and t.status == Track.Status.ACTIVE:
-			all_unknowns.append(t)  # a contact identified as neutral is left alone
-			if mine:
-				unknowns.append(t)
+	var read := _picture_for(u)
+	var all_hostiles: Array = read[0]
+	var all_unknowns: Array = read[1]
+	var hostiles: Array = read[2]
+	var unknowns: Array = read[3]
+	var last_mine: Track = read[4]
+	if last_mine != null:
+		b["last_contact"] = last_mine.position
+		b["last_contact_time"] = now
+		b["last_contact_domain"] = last_mine.domain
 
 	_note_torpedo_datum(u, b, now)
 	_manage_battery(u, all_hostiles, all_unknowns)
@@ -273,7 +268,7 @@ func _update_unit(u: Unit, now: float) -> void:
 	# a plan, decides exactly as it always has.
 	var task: Dictionary = _plan_task(u) if not plans.is_empty() else {}
 	if task.is_empty():
-		_consider_launch(u, b, all_hostiles, all_unknowns, now)
+		_consider_launch(u, b, all_hostiles, read[5], now)
 	else:
 		_plan_launch(u, b, task, all_hostiles, now)
 	# A ship breaking out and an installation ashore keep their own judgement: the plan is about
@@ -302,6 +297,82 @@ func _update_unit(u: Unit, now: float) -> void:
 		_act(u, b, hostiles, unknowns, inbound, now)
 	else:
 		_act_plan(u, b, hostiles, unknowns, inbound, now, task)
+
+
+## What the unit makes of its picture: [every hostile, every unknown still held, the hostiles it
+## can work, the unknowns it can work, the last hostile it can work or null, the unknowns under the
+## water], each in the picture's order. A hostile the side has seen go down is nothing to close on,
+## shadow or shoot at, and a contact identified as neutral is left alone.
+##
+## Every unit on the data link reads the same picture, and nothing in a decision cycle changes the
+## plot (sensors and the weapons' arrivals do that, in their own steps), so in a cycle the answer
+## for one unit is the answer for every other unit that can work the same domains. A fleet holds
+## hundreds of contacts and a thousand hulls; sorting the picture once per kind of unit rather than
+## once per unit is most of what the commander's decision cycle used to cost. The units that share
+## an answer share its lists too: nothing in the decision cycle adds to, removes from or reorders
+## them, so they are read only, and copying them for each of a thousand hulls was a cost of its own.
+func _picture_for(u: Unit) -> Array:
+	var picture := track_manager.tracks_for(u)
+	if not _in_decision_cycle or not is_same(picture, track_manager.get_tracks(faction)):
+		return _read_picture(u, picture)
+	if _cycle_domains.is_empty() and not picture.is_empty():
+		for t: Track in picture:
+			if not _cycle_domains.has(t.domain):
+				_cycle_domains.append(t.domain)
+	var key := 0
+	for i in _cycle_domains.size():
+		if _works_domain(u, _cycle_domains[i]):
+			key |= 1 << i
+	var read: Array = _cycle_pictures.get(key, [])
+	if read.is_empty():
+		read = _read_picture(u, picture)
+		_cycle_pictures[key] = read
+	return read
+
+
+## Sorts a picture for _picture_for. Whether the unit can work a contact depends only on the
+## contact's domain, so it is asked once per domain rather than once per track.
+func _read_picture(u: Unit, picture: Array) -> Array:
+	var all_hostiles: Array = []
+	var all_unknowns: Array = []
+	var hostiles: Array = []
+	var unknowns: Array = []
+	var mine_by_domain: Dictionary = {}
+	var last_mine: Track = null
+	var unknowns_under: Array = []
+	for t: Track in picture:
+		if t.status == Track.Status.LOST:
+			continue
+		if t.identity == "HOSTILE" and t.confirmed_destroyed:
+			continue
+		var hostile := t.identity == "HOSTILE"
+		if not hostile and (t.identity != "UNKNOWN" or t.status != Track.Status.ACTIVE):
+			continue
+		var domain := t.domain
+		var mine: bool
+		if mine_by_domain.has(domain):
+			mine = mine_by_domain[domain]
+		else:
+			mine = _works_domain(u, domain)
+			mine_by_domain[domain] = mine
+		if hostile:
+			all_hostiles.append(t)
+			if mine:
+				hostiles.append(t)
+				last_mine = t
+		else:
+			all_unknowns.append(t)
+			if mine:
+				unknowns.append(t)
+			if domain == "subsurface":
+				unknowns_under.append(t)
+	return [all_hostiles, all_unknowns, hostiles, unknowns, last_mine, unknowns_under]
+
+
+## Whether the unit can do anything about a contact in this domain: shoot at it, or, for a
+## submarine contact, work it with a towed array.
+static func _works_domain(u: Unit, domain: String) -> bool:
+	return u.can_engage_domain(domain) or (domain == "subsurface" and TowedArray.capable(u))
 
 
 ## Rescue is an authored assignment. The computer has the same ready
@@ -370,18 +441,37 @@ func _dispatch_airlift(base: Unit) -> void:
 ## Respect deck order, reservations and time just as for a player command.
 func _restock_empty_aircraft(base: Unit) -> void:
 	var seen := {}
-	for a in base.stowed_aircraft():
-		if seen.has(a.spec.id):
+	# The ready airframes in deck order (Unit.stowed_aircraft) without building the list, and plain
+	# loops rather than lambdas: every deck asks this every cycle, and nearly every airframe aboard
+	# is still armed.
+	for a in base.embarked:
+		if not a.ready_to_launch() or seen.has(a.spec.id):
 			continue
 		seen[a.spec.id] = true
-		if a.sortie_loadout.is_empty() or a.magazines.values().any(func(n: int) -> bool: return n > 0):
+		if a.sortie_loadout.is_empty() or _any_rounds(a.magazines):
 			continue
-		if not SortieFit.original(a).keys().any(func(id: String) -> bool: return int(base.aviation_stores.get(id, 0)) > 0):
+		if not _any_in_stock(SortieFit.original(a), base.aviation_stores):
 			continue
 		for role: String in SortieFit.ROLES:
 			if SortieFit.preview(base, a.spec.id, 1, role, air_mission_manager).reason == "":
 				unit_manager.issue_order(base, Order.prepare_aircraft(a.spec.id, 1, role))
 				return
+
+
+## Whether a magazine (weapon id to rounds) holds any round.
+static func _any_rounds(magazine: Dictionary) -> bool:
+	for id in magazine:
+		if int(magazine[id]) > 0:
+			return true
+	return false
+
+
+## Whether the stores hold a round of any weapon in the fit.
+static func _any_in_stock(fit: Dictionary, stores: Dictionary) -> bool:
+	for id in fit:
+		if int(stores.get(id, 0)) > 0:
+			return true
+	return false
 
 
 ## What a deck puts up, and when. Four separate reasons, in the order a duty officer would work
@@ -390,6 +480,8 @@ func _restock_empty_aircraft(base: Unit) -> void:
 ##   * early warning and surveillance go up before anything is wrong, which is the point of them;
 ##   * a tanker follows receivers into the air, because give is useless on the deck;
 ##   * armed airframes go when there is something to prosecute, as a section rather than singly.
+## Of the unknown contacts only one under the water is anything to launch at, so `unknowns` need
+## hold no others (_picture_for keeps that list).
 func _consider_launch(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, now: float) -> void:
 	if u.spec.aircraft_capacity <= 0:
 		return
@@ -429,19 +521,26 @@ func _consider_launch(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, 
 
 	# Something to prosecute. A submarine contact gets whatever can hunt it; anything else gets a
 	# section sized to the deck, because a single aircraft against a defended ship is a gift.
-	for t: Track in hostiles + unknowns:
-		if t.domain != "subsurface" and t.identity != "HOSTILE":
-			continue
-		var wanted := 1 if t.domain == "subsurface" else mini(spots, PACKAGE_MAX)
-		var pick := ""
-		for a: Unit in ready:
-			if a.can_engage_domain(t.domain):
-				pick = a.callsign
-				break
-		if pick == "":
-			continue
-		_send(u, b, pick, wanted, now)
-		return
+	# Which airframe goes depends only on the contact's domain, so each domain's is found once.
+	var pick_by_domain: Dictionary = {}
+	for list: Array in [hostiles, unknowns]:
+		for t: Track in list:
+			if t.domain != "subsurface" and t.identity != "HOSTILE":
+				continue
+			var pick := ""
+			if pick_by_domain.has(t.domain):
+				pick = pick_by_domain[t.domain]
+			else:
+				for a: Unit in ready:
+					if a.can_engage_domain(t.domain):
+						pick = a.callsign
+						break
+				pick_by_domain[t.domain] = pick
+			if pick == "":
+				continue
+			var wanted := 1 if t.domain == "subsurface" else mini(spots, PACKAGE_MAX)
+			_send(u, b, pick, wanted, now)
+			return
 
 
 func _send(u: Unit, b: Dictionary, callsign: String, count: int, now: float) -> void:
@@ -566,6 +665,11 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 	var engaged: Dictionary = b["engaged"]
 	var best: Dictionary = {}
 	var best_range := INF
+	# Against an aircraft the weapons that suit, and their order, depend on nothing but what the
+	# unit carries (Unit.weapons_for_track), which no choice here changes; a fighter facing a
+	# raid asks once rather than once per bandit.
+	var air_weapons: Array[WeaponSpec] = []
+	var air_weapons_read := false
 	for t: Track in hostiles:
 		var bucket := 0
 		if plan != null:
@@ -578,7 +682,10 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 			continue  # never shoot at a stale track, nor at one the side has already seen go down
 		if t.classification < Track.Classification.CLASS_KNOWN:
 			continue  # not confirmed hostile yet
-		if now - float(engaged.get(t.id, -10000.0)) < float(b.get("cooldown_%s" % t.id, ENGAGE_COOLDOWN_S)):
+		# A cooldown is written only with the salvo it follows, so a contact never shot at has none
+		# to look up (and its default, ENGAGE_COOLDOWN_S, is long past): the name is built only for
+		# one that has been.
+		if engaged.has(t.id) and now - float(engaged[t.id]) < float(b.get("cooldown_%s" % t.id, ENGAGE_COOLDOWN_S)):
 			continue  # a salvo is already on its way; assess before spending more
 		var cap := MAX_ROUNDS_IN_FLIGHT_PER_TRACK
 		if t.domain == "air":
@@ -594,7 +701,15 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 		var committed := _rounds_already_committed(t)
 		if committed >= cap:
 			continue
-		for spec: WeaponSpec in u.weapons_for_track(t):
+		var suited: Array[WeaponSpec]
+		if t.domain == "air":
+			if not air_weapons_read:
+				air_weapons = u.weapons_for_track(t)
+				air_weapons_read = true
+			suited = air_weapons
+		else:
+			suited = u.weapons_for_track(t)
+		for spec: WeaponSpec in suited:
 			# A boat breaking out does not announce itself. A missile launch fixes its position for
 			# everyone listening, so it keeps its missiles and holds its torpedoes for whatever is
 			# close enough to be in its way.
@@ -602,6 +717,10 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 			if quiet_transit and not spec.is_torpedo():
 				continue
 			if _offensive_rounds(u, spec) <= 0 or refused.has(spec.id):
+				continue
+			# Out of reach is by far the commonest refusal, and Combat.check_engagement never passes
+			# a contact further off than this; it is seen here without building the whole check.
+			if u.position.distance_to(t.position) > Combat.effective_range_nm(u, spec):
 				continue
 			var check := Combat.check_engagement(u, spec, t)
 			if not check["ok"]:
@@ -754,8 +873,11 @@ func _air_shot_range(u: Unit, t: Track) -> float:
 ## waiting to see what the last pair did, it cranks. Turning tail inside its own envelope, as a
 ## strike aircraft does from a ship, hands the shot to the other side. A missile actually coming at
 ## it is DEFEND's business, not this.
-func _fight_air(u: Unit, b: Dictionary, t: Track, range_nm: float, now: float) -> void:
-	var shot := _air_shot_range(u, t)
+## `shot` is its own no-escape range against the contact (_air_shot_range) when the caller has
+## already worked it out, which is costly; negative to have it worked out here.
+func _fight_air(u: Unit, b: Dictionary, t: Track, range_nm: float, now: float, shot := -1.0) -> void:
+	if shot < 0.0:
+		shot = _air_shot_range(u, t)
 	if _own_rounds_at(u, t) == 0 and range_nm > shot * AIR_COMMIT_FRACTION:
 		_move_to(u, b, _standoff_point(u, t.position, shot * AIR_COMMIT_FRACTION), now)
 		unit_manager.issue_order(u, Order.set_speed(u.spec.flight_speed("dash")))
@@ -1032,8 +1154,9 @@ func _do_close(u: Unit, b: Dictionary, targets: Array, standoff_nm: float, now: 
 		# A strike aircraft holds outside the envelope of what it is shooting at. Flying overhead
 		# to look at the ship it just fired a two-hundred-mile missile at is how a wing is spent.
 		_manage_altitude(u, false)
-		if t.domain == "air" and _air_shot_range(u, t) > 0.0:
-			_fight_air(u, b, t, range_nm, now)
+		var shot := _air_shot_range(u, t) if t.domain == "air" else 0.0
+		if shot > 0.0:
+			_fight_air(u, b, t, range_nm, now, shot)
 			return
 		standoff_nm = maxf(standoff_nm, _air_defence_hold_nm(u, t))
 		if range_nm <= standoff_nm:
@@ -2042,9 +2165,11 @@ func _anti_radiation_inbound(u: Unit) -> bool:
 	return false
 
 
+## A surface-to-air missile aboard with rounds left (one of Unit.defensive_weapons), found without
+## building and sorting that list.
 func _can_shoot_missiles(u: Unit) -> bool:
-	for w: WeaponSpec in u.defensive_weapons():
-		if w.type == "sam":
+	for w: WeaponSpec in u.weapons:
+		if w.type == "sam" and u.magazine_count(w.id) > 0:
 			return true
 	return false
 

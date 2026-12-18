@@ -16,6 +16,8 @@ extends RefCounted
 ##   --start-paused             take command paused, including before a scripted advance
 ##   --fastforward=S             advance S seconds of simulation immediately
 ##   --stop-at-result            end a fast-forward at the exact mission result tick
+##   --load=PATH                 restore a saved engagement after the scenario starts (for example
+##                               the late Taiwan Strait save tools/sim_bench.gd leaves in work/bench)
 ##   --autoplay=S                crude stand-in player: engage, advance, repeat, for S seconds
 ##   --combat / --defence        scripted engagement sequences from Milestones 3 and 4
 ##   --defence-once / --engage-once   fire one salvo and stop with rounds still in the air
@@ -80,6 +82,18 @@ extends RefCounted
 ##   --perf-hold-rate            keep the clock at the rate --run set through the --perf sample: an
 ##                               engagement event drops it to real time, and the sample would then
 ##                               measure 1x; each drop is undone at the next frame and counted
+##   --perf-no-draw              draw no viewport through the --perf sample, so a frame costs only
+##                               its scripts and engine processing: under a software renderer this
+##                               is the nearest stand-in for a machine whose GPU keeps up, and the
+##                               only way to see how ticks space the frames
+##   --perf-fps=N                cap the frame rate at N through the --perf sample (Engine.max_fps),
+##                               a stand-in for a display's refresh when no viewport is drawn
+##   --clock-budget=MS           the clock's per-frame stepping budget for this run (0 turns it off)
+##   --clock-target=MS           the frame interval the clock's adaptive budget aims at (0 turns
+##                               the adaptive budget off, leaving the flat --clock-budget)
+
+## How far past a refresh interval a frame must run to count as having missed it (ms).
+const LATE_MS := 1.0
 
 var main: Main
 
@@ -165,6 +179,11 @@ func handle_flags() -> void:
 		else:
 			SimClock.advance(fast_forward)
 		print("[Dev] fast-forwarded %.2f s" % (SimClock.sim_time - started))
+	for a in args:
+		if a.begins_with("--load="):
+			var path := a.get_slice("=", 1)
+			var why := main.load_engagement(ProjectSettings.globalize_path(path) if path.begins_with("res://") or path.begins_with("user://") else path, true)
+			print("[Dev] loaded %s at %s" % [path, SimClock.datetime_string()] if why == "" else "[Dev] cannot load %s: %s" % [path, why])
 	for a in args:
 		if a.begins_with("--silence="):
 			var names := a.get_slice("=", 1).split(",")
@@ -316,6 +335,11 @@ func handle_flags() -> void:
 	if args.has("--cds-menu"):
 		_cds_menu_after_layout()
 	for a in args:
+		if a.begins_with("--clock-budget="):
+			SimClock.frame_budget_usec = int(float(a.get_slice("=", 1)) * 1000.0)
+		elif a.begins_with("--clock-target="):
+			SimClock.frame_target_usec = int(float(a.get_slice("=", 1)) * 1000.0)
+	for a in args:
 		if a == "--run" or a.begins_with("--run="):
 			SimClock.set_speed_index(int(a.get_slice("=", 1)) if a.contains("=") else 0)
 			SimClock.set_paused(false)
@@ -335,7 +359,7 @@ func handle_flags() -> void:
 		_engage_after(engage_after)
 	var perf := arg(args, "--perf=", 0.0)
 	if perf > 0.0:
-		await _perf(perf, arg(args, "--perf-autosave=", -1.0), args.has("--perf-hold-rate"))
+		await _perf(perf, arg(args, "--perf-autosave=", -1.0), args.has("--perf-hold-rate"), args.has("--perf-no-draw"), int(arg(args, "--perf-fps=", 0.0)))
 		if shot == "":
 			main.get_tree().quit()
 			return
@@ -368,38 +392,65 @@ func forced_autosave_result() -> String:
 ## The frame budget: after a second for the screen to settle, every frame for `seconds` is timed,
 ## with the script time the profiled paths report (Debug.time_add) and the renderer's counts.
 ## Frame times under a software renderer say little; the script times and draw calls carry over.
-func _perf(seconds: float, autosave_at := -1.0, hold_rate := false) -> void:
+## `no_draw` draws no viewport through the sample, so the frame times are the processing alone, and
+## `fps_cap` holds them to a display's rate: together they show how the clock's ticks space the frames.
+func _perf(seconds: float, autosave_at := -1.0, hold_rate := false, no_draw := false, fps_cap := 0) -> void:
 	await main.get_tree().create_timer(1.0).timeout
 	var held_index := SimClock.speed_index
 	var drops := 0
 	var autosave_forced := false
 	if autosave_at >= 0.0:
 		prepare_forced_autosave("user://dev-perf-saves")
+	var max_fps_before := Engine.max_fps
+	if fps_cap > 0:
+		Engine.max_fps = fps_cap
+	# The renderer keeps its frame loop, so the frame's pre-draw and post-draw still come, but no
+	# viewport is drawn: the root's and every SubViewport's are switched off for the sample.
+	var stopped: Array[RID] = []
+	if no_draw:
+		stopped.append(main.get_tree().root.get_viewport_rid())
+		for v in main.get_tree().root.find_children("*", "SubViewport", true, false):
+			stopped.append((v as SubViewport).get_viewport_rid())
+		for rid in stopped:
+			RenderingServer.viewport_set_active(rid, false)
+	# The processing part of each frame: from the tree's process_frame to the renderer's pre-draw.
+	var pre_draw := [0]
+	var on_pre_draw := func() -> void: pre_draw[0] = Time.get_ticks_usec()
+	RenderingServer.frame_pre_draw.connect(on_pre_draw)
 	Debug.timings.clear()
 	Debug.profiling = true
 	var frames := 0
-	var worst_ms := 0.0
 	var process_ms := 0.0
-	var samples := PackedFloat32Array()
+	var intervals := PackedFloat32Array()
+	var updates := PackedFloat32Array()
+	var frame_ticks := PackedInt32Array()
 	var path_ms: Dictionary = {}
 	var path_worst: Dictionary = {}
 	var t_start := Time.get_ticks_usec()
 	var previous_frame := t_start
+	var update_start := 0
+	var seen_tick_frame := SimClock.last_tick_frame
 	var sim_start := SimClock.sim_time
 	while Time.get_ticks_usec() - t_start < seconds * 1.0e6:
 		if autosave_at >= 0.0 and not autosave_forced and Time.get_ticks_usec() - t_start >= autosave_at * 1.0e6:
 			SaveGame.force_next_autosave = true
 			autosave_forced = true
 		await main.get_tree().process_frame
+		# process_frame comes before any node processes, so everything since the last one, the
+		# clock's ticks included, belongs to the frame that just ended.
+		var frame_time := Time.get_ticks_usec()
 		if hold_rate and SimClock.speed_index != held_index:
 			SimClock.set_speed_index(held_index)
 			drops += 1
-		var frame_time := Time.get_ticks_usec()
-		var dt := float(frame_time - previous_frame) / 1000.0
+		intervals.append(float(frame_time - previous_frame) / 1000.0)
+		if update_start > 0 and pre_draw[0] > update_start:
+			updates.append(float(pre_draw[0] - update_start) / 1000.0)
+		update_start = frame_time
 		previous_frame = frame_time
+		var ticked := SimClock.last_tick_frame != seen_tick_frame
+		seen_tick_frame = SimClock.last_tick_frame
+		frame_ticks.append(SimClock.last_frame_ticks if ticked else 0)
 		frames += 1
-		worst_ms = maxf(worst_ms, dt)
-		samples.append(dt)
 		process_ms += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 		for path in Debug.timings:
 			var ms := float(Debug.timings[path]) / 1000.0
@@ -407,15 +458,20 @@ func _perf(seconds: float, autosave_at := -1.0, hold_rate := false) -> void:
 			path_worst[path] = maxf(float(path_worst.get(path, 0.0)), ms)
 		Debug.timings.clear()
 	Debug.profiling = false
+	RenderingServer.frame_pre_draw.disconnect(on_pre_draw)
+	for rid in stopped:
+		RenderingServer.viewport_set_active(rid, true)
+	Engine.max_fps = max_fps_before
 	var elapsed := float(Time.get_ticks_usec() - t_start) / 1.0e6
-	samples.sort()
-	var p95 := samples[mini(int(floor(samples.size() * 0.95)), samples.size() - 1)] if frames > 0 else 0.0
-	var total := 0.0
-	for s in samples:
-		total += s
+	var pacing := frame_pacing(intervals, frame_ticks)
 	print("[Perf] %s at %s, %d units, clock %s" % [main.simulation.scenario_name, main.get_viewport_rect().size, main.simulation.unit_manager.units.size(), "paused" if SimClock.paused else SimClock.speed_text(SimClock.multiplier(), "x")])
-	print("[Perf] %d frames in %.1f s: %.1f fps, frame avg %.1f ms, p95 %.1f ms, worst %.1f ms; main-loop process step avg %.2f ms (scripts and engine together, not script time alone; the paths below are script time)" % [frames, elapsed, frames / maxf(elapsed, 0.001), total / maxf(frames, 1), p95, worst_ms, process_ms / maxf(frames, 1)])
-	print("[Perf] simulated %.3f s per wall second; the clock reads %s" % [(SimClock.sim_time - sim_start) / maxf(elapsed, 0.001), SimClock.rate_text()])
+	if no_draw or fps_cap > 0:
+		print("[Perf] %s%s" % ["viewports not drawn in the sample (frames are processing only)" if no_draw else "renderer running", ", frame rate capped at %d" % fps_cap if fps_cap > 0 else ""])
+	print("[Perf] %d frames in %.1f s: %.1f fps, frame avg %.1f ms, p95 %.1f ms, worst %.1f ms; main-loop process step avg %.2f ms (scripts and engine together, not script time alone; the paths below are script time)" % [frames, elapsed, frames / maxf(elapsed, 0.001), pacing.mean, pacing.p95, pacing.worst, process_ms / maxf(frames, 1)])
+	print("[Perf] " + pacing_text("frames", pacing))
+	if updates.size() > 0:
+		print("[Perf] " + pacing_text("processing before draw", frame_pacing(updates, PackedInt32Array())))
+	print("[Perf] simulated %.3f s per wall second; the clock reads %s; clock budget %s" % [(SimClock.sim_time - sim_start) / maxf(elapsed, 0.001), SimClock.rate_text(), _budget_text()])
 	if hold_rate:
 		print("[Perf] the clock was held at %s; it dropped to real time %d times in the sample and was put back the next frame" % [SimClock.speed_text(SimClock.speeds()[held_index], "x"), drops])
 	if autosave_forced:
@@ -425,6 +481,7 @@ func _perf(seconds: float, autosave_at := -1.0, hold_rate := false) -> void:
 	paths.sort()
 	for path in paths:
 		print("[Perf]   %-9s avg %6.2f ms  worst %6.2f ms" % [path, float(path_ms[path]) / maxf(frames, 1), float(path_worst[path])])
+	print("[Perf] physics step at most %.2f ms in the last second (the game has no physics bodies; the engine still steps once per 1/60 s)" % (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0))
 	print("[Perf] draw calls %d, objects %d, primitives %d; texture memory %.1f MB, buffers %.1f MB, static %.1f MB; nodes %d, orphans %d" % [
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
 		int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
@@ -435,6 +492,109 @@ func _perf(seconds: float, autosave_at := -1.0, hold_rate := false) -> void:
 		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
 
+
+
+## The clock's stepping budget as the --perf report states it.
+static func _budget_text() -> String:
+	if SimClock.frame_budget_usec <= 0:
+		return "off"
+	var cap := "%.0f ms" % (SimClock.frame_budget_usec / 1000.0)
+	if SimClock.frame_target_usec <= 0:
+		return cap
+	return "adaptive to a %.1f ms frame, at most %s" % [SimClock.frame_target_usec / 1000.0, cap]
+
+
+## Statistics that show judder rather than average speed, from frame times (ms) in the order they
+## ran. `ticks` (the clock's ticks in each frame, or empty) splits the frames that stepped the
+## simulation from the ones that only drew. The input latency is an estimate for input arriving at
+## a random moment: it waits out the rest of the frame it lands in, then the next frame shows it.
+static func frame_pacing(times: PackedFloat32Array, ticks: PackedInt32Array) -> Dictionary:
+	var out := {"count": times.size(), "mean": 0.0, "p50": 0.0, "p90": 0.0, "p95": 0.0, "p99": 0.0, "worst": 0.0,
+		"over_16": 0, "over_33": 0, "over_50": 0, "jitter": 0.0, "latency_mean": 0.0, "latency_worst": 0.0,
+		"tick_frames": 0, "tick_frame_mean": 0.0, "plain_frame_mean": 0.0, "ticks_per_tick_frame": 0.0, "tick_gap_sd": 0.0}
+	var n := times.size()
+	if n == 0:
+		return out
+	var sorted := times.duplicate()
+	sorted.sort()
+	var total := 0.0
+	# A frame counts as over a refresh interval only by more than LATE_MS, so the cap's own
+	# overshoot (a 60 fps cap lands frames at 16.8 ms) does not read as a missed refresh.
+	for t in times:
+		total += t
+		if t > 1000.0 / 60.0 + LATE_MS:
+			out.over_16 += 1
+		if t > 1000.0 / 30.0 + LATE_MS:
+			out.over_33 += 1
+		if t > 50.0 + LATE_MS:
+			out.over_50 += 1
+	out.mean = total / n
+	for q: String in ["p50", "p90", "p95", "p99"]:
+		out[q] = sorted[mini(int(floor(n * float(q.substr(1)) / 100.0)), n - 1)]
+	out.worst = sorted[n - 1]
+	# The spread of the change from one frame to the next: steady frames score 0 at any rate.
+	if n > 2:
+		var diffs := PackedFloat32Array()
+		var dsum := 0.0
+		for i in range(1, n):
+			diffs.append(times[i] - times[i - 1])
+			dsum += times[i] - times[i - 1]
+		var dmean := dsum / diffs.size()
+		var var_sum := 0.0
+		for d in diffs:
+			var_sum += (d - dmean) * (d - dmean)
+		out.jitter = sqrt(var_sum / diffs.size())
+	var weighted := 0.0
+	for i in range(n - 1):
+		weighted += times[i] * times[i] * 0.5 + times[i] * times[i + 1]
+		out.latency_worst = maxf(out.latency_worst, times[i] + times[i + 1])
+	if n > 1:
+		out.latency_mean = weighted / maxf(total - times[n - 1], 0.001)
+	if ticks.size() == n:
+		var tick_sum := 0.0
+		var plain_sum := 0.0
+		var tick_count := 0
+		var gaps := PackedFloat32Array()
+		var since := -1.0
+		for i in n:
+			if since >= 0.0:
+				since += times[i]
+			if ticks[i] > 0:
+				out.tick_frames += 1
+				tick_sum += times[i]
+				tick_count += ticks[i]
+				if since >= 0.0:
+					gaps.append(since)
+				since = 0.0
+			else:
+				plain_sum += times[i]
+		if out.tick_frames > 0:
+			out.tick_frame_mean = tick_sum / out.tick_frames
+			out.ticks_per_tick_frame = float(tick_count) / out.tick_frames
+		if n > out.tick_frames:
+			out.plain_frame_mean = plain_sum / (n - out.tick_frames)
+		if gaps.size() > 1:
+			var gsum := 0.0
+			for g in gaps:
+				gsum += g
+			var gmean := gsum / gaps.size()
+			var gvar := 0.0
+			for g in gaps:
+				gvar += (g - gmean) * (g - gmean)
+			out.tick_gap_sd = sqrt(gvar / gaps.size())
+	return out
+
+
+## One report line from frame_pacing().
+static func pacing_text(label: String, p: Dictionary) -> String:
+	var text := "%s: p50 %.1f, p90 %.1f, p99 %.1f, worst %.1f ms; over 16.7 ms %d, over 33.3 ms %d, over 50 ms %d of %d; frame-to-frame change sd %.1f ms" % [
+		label, p.p50, p.p90, p.p99, p.worst, p.over_16, p.over_33, p.over_50, p.count, p.jitter]
+	if p.latency_mean > 0.0:
+		text += "; input to next frame est. avg %.1f, worst %.1f ms" % [p.latency_mean, p.latency_worst]
+	if p.tick_frames > 0:
+		text += "; %d frames stepped (%.1f ticks each, avg %.1f ms) vs %.1f ms for the rest; tick-to-tick gap sd %.1f ms" % [
+			p.tick_frames, p.ticks_per_tick_frame, p.tick_frame_mean, p.plain_frame_mean, p.tick_gap_sd]
+	return text
 
 
 ## Opens the right-click CDS menu at the chart's centre once the chart has its size.

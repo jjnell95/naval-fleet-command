@@ -109,7 +109,7 @@ func tick(dt: float, now := -1.0) -> void:
 		if u.idle_on_deck():
 			u.ride_deck()
 			continue
-		var comms := SubmarineComms.restricted(u)
+		var comms := u.comms_enabled and SubmarineComms.restricted(u)
 		if comms:
 			_deliver_submarine_orders(u, SubmarineComms.step(u, now_s))
 		if u.evasion_remaining_s != 0.0 or u.countermeasure_remaining_s != 0.0 or u.countermeasure_reload_s != 0.0:

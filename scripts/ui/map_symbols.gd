@@ -44,6 +44,7 @@ const GRAPHIC_PREP_BUDGET_USEC := 4000
 const GRAPHIC_CACHE_MAX := 512
 
 static var _class_platforms: Dictionary = {}
+static var _unit_strokes: Dictionary = {}  # Frame -> {domain -> PackedVector2Array} at scale 1
 static var _graphics: Dictionary = {}  # "platform@px" -> Texture2D or null
 static var _prep_frame := -1
 static var _prep_usec := 0
@@ -174,9 +175,15 @@ static func draw_ntds(ci: CanvasItem, pos: Vector2, color: Color, frame: Frame, 
 		ci.draw_line(pos + Vector2(-x, -x), pos + Vector2(x, x), color, w, true)
 		ci.draw_line(pos + Vector2(-x, x), pos + Vector2(x, -x), color, w, true)
 		return
-	var stroke := frame_stroke(frame, domain, scale)
-	for i in stroke.size():
-		stroke[i] += pos
+	var stroke: PackedVector2Array
+	if scale == 1.0:
+		# The chart draws hundreds of frames a draw at full size: each shape's stroke is made once
+		# and moved into place (a translation adds exactly what the loop below adds).
+		stroke = Transform2D(Vector2.RIGHT, Vector2.DOWN, pos) * _unit_stroke(frame, domain)
+	else:
+		stroke = frame_stroke(frame, domain, scale)
+		for i in stroke.size():
+			stroke[i] += pos
 	# A narrow keyline leaves the middle hollow and separates the frame
 	# from shallow water, route lines and bright terrain at the shoreline.
 	ci.draw_polyline(stroke, Color(0.01, 0.04, 0.10, color.a * 0.84), w + 2.4, true)
@@ -227,6 +234,18 @@ static func frame_stroke(frame: Frame, domain: String, scale := 1.0) -> PackedVe
 		for i in pts.size():
 			pts[i] *= scale
 	return pts
+
+
+## `frame_stroke` at full size, made once per frame and domain. Shared: never modify it.
+static func _unit_stroke(frame: Frame, domain: String) -> PackedVector2Array:
+	var by_domain: Dictionary = _unit_strokes.get(frame, {})
+	if by_domain.is_empty():
+		_unit_strokes[frame] = by_domain
+	var stroke: Variant = by_domain.get(domain)
+	if stroke == null:
+		stroke = frame_stroke(frame, domain)
+		by_domain[domain] = stroke
+	return stroke
 
 
 ## The top of an air frame, for the helicopter bar.

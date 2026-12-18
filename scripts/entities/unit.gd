@@ -322,7 +322,7 @@ func _off_deck() -> bool:
 ## positioned by AviationManager instead. Finish any residual timers,
 ## orders or formation work before taking the shorter path.
 func idle_on_deck() -> bool:
-	return is_aircraft() and not _off_deck() \
+	return flight_state != FlightState.AIRBORNE and flight_state != FlightState.RECOVERING and is_aircraft() \
 		and evasion_remaining_s == 0.0 and countermeasure_remaining_s == 0.0 and countermeasure_reload_s == 0.0 \
 		and investigation_track == null and attack_track == null and not plan_kept and formation_leader == null
 
@@ -1194,13 +1194,6 @@ const MIN_ALTITUDE_FIXED_WING_M := 30.0
 
 func min_altitude_m() -> float:
 	return MIN_ALTITUDE_ROTARY_M if spec.can_hover else MIN_ALTITUDE_FIXED_WING_M
-
-
-## Every hull must drop last tick's cap, including a former guide.
-## Only active members and absent consorts can need another pass.
-func reset_formation_cap() -> bool:
-	formation_speed_cap_kn = INF
-	return alive and (formation_leader != null or (station_kind == "formation" and station_leader != null))
 
 
 func in_formation() -> bool:
