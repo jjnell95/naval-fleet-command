@@ -306,6 +306,31 @@ godot --headless --path . -- --scenario=res://data/scenarios/northern_passage.js
 
 The ones used most: `--scenario=`, `--seed=` (pins every generator), `--fastforward=S`, `--autopilot` (the AI commands the player's side too), `--no-ai`, `--preset=classic`, `--pick=CALLSIGN`, `--run[=N]`, `--hold=S --screenshot=PATH`, `--dump`, `--perf=S`, `--perf-autosave=S`, `--perf-hold-rate` (keeps the clock at the `--run` rate through the sample when an engagement event would drop it to real time), `--classic-keys`, `--debug` (the truth overlay), `--open-menu[=SHELF]`, `--boards[=N]`, `--world-view=full|swap` and `--world-camera=NAME`. Screenshots need a window and open on the selected scenario. Use `--open-menu` for the desk. Headless runs use `--dump`. A driven run plays under Normal rules unless `--preset=classic` is given, and never reads or saves the player's own options.
 
+### Measure Taiwan Strait in Chromium
+
+Use the same late save for every sample. Run from the repository root with Godot 4.7.2, Node.js 20 or later, Playwright and a Chromium installation. Set `CHROMIUM` to the executable if you use a system browser.
+
+```sh
+godot --headless --script tools/sim_bench.gd -- --seed=31 --from=2400 --span=1
+node tools/web/measure_taiwan.cjs
+```
+
+The tool serves the checked-in `docs/play` packs on loopback and supplies the save and benchmark arguments in memory. It opens a new 1600 × 900 window per speed. After warmup it records 25 wall seconds at 10× and 60× with both sides under AI control. The harness restores the requested rate after automatic slowdowns. Each JSON line records the actual simulated seconds per wall second, FPS, 95th percentile frame interval, draw calls, rate resets, renderer, game pack and save hashes. Keep the window visible. Use `--seconds=60` for a longer sample.
+
+Default renderer selection follows Chromium. Use `--renderer=swiftshader` to measure software WebGL, or `--renderer=gl` to try desktop OpenGL in this temporary browser with Chromium’s GPU blocklist disabled. Check the reported renderer. Both can be software. `--headless` runs Chromium without a window. `--no-draw` keeps the browser game loop running with the viewports disabled, so its frame count measures processing only.
+
+For the native comparison use the same save and speed indices 3 and 5. The first command below measures game processing with a 60 FPS cap. The separate fleet benchmark measures the cost of a quarter-second simulation step.
+
+```sh
+for rate in 3 5; do
+  godot --headless --resolution 1600x900 -- \
+    --scenario=res://data/scenarios/pacific_02_taiwan_strait.json --autopilot --seed=31 \
+    --load="$PWD/work/bench/pacific_02_taiwan_strait-s31-t2400.nfcsave" \
+    --run="$rate" --perf=25 --perf-hold-rate --perf-no-draw --perf-fps=60
+done
+godot --headless --script tools/sim_bench.gd -- --fleet=1000 --span=120 --no-digest --path-max
+```
+
 ## The browser build
 
 `docs/play/` is the browser build that GitHub Pages serves from `main:/docs`, so merging to `main` publishes it. The engine runtime there (`index.js`, `index.wasm` and the audio worklets) is the official Godot 4.7.2 web build and does not change with the game; the exported data and artwork have separate packs.
