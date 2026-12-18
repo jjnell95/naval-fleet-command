@@ -91,6 +91,33 @@ func test_pointer_respects_filters_and_expired_reports_before_the_next_draw() ->
 	_close(main)
 
 
+func test_buoy_hover_matches_the_live_friendly_listeners_in_the_world_view() -> void:
+	var main := _open("training_asw.json")
+	_window(main)
+	var m := main.map
+	var a := main.simulation.unit_manager.units[0]
+	var before := a.order_generation
+	assert_true(main.simulation.unit_manager.issue_order(a, Order.deploy_sonobuoy()))
+	assert_eq(a.order_generation, before)
+	var b := m.aviation_manager.sonobuoys[0]
+	var at := m.world_to_screen(b.position)
+	var text := " ".join(m.buoy_hover_lines(at))
+	assert_true(text.contains("%d m" % roundi(b.hydrophone_depth_m)) and text.contains("30:00 remaining"), text)
+	assert_eq(m._symbol_at(at), a, "dropping a buoy does not steal the aircraft selection")
+	var overlap := " ".join(m._friendly_hover_lines(a, at))
+	assert_true(overlap.contains(a.callsign) and overlap.contains(text), overlap)
+	assert_true(m.buoy_hover_lines(at + Vector2(20, 0)).is_empty())
+	b.faction = "RED"
+	assert_true(m.buoy_hover_lines(at).is_empty())
+	assert_true(not " ".join(m._friendly_hover_lines(a, at)).contains(text))
+	b.faction = "BLUE"
+	b.expires_at = SimClock.sim_time
+	assert_true(m.buoy_hover_lines(at).is_empty(), "the deck cycle has not run yet")
+	assert_true(not " ".join(m._friendly_hover_lines(a, at)).contains(text))
+	assert_true(WorldPresentation.buoy_entries(m.aviation_manager, "BLUE", SimClock.sim_time).is_empty())
+	_close(main)
+
+
 func test_coordinates_and_cards_pass_pointer_input_through_and_only_light_gestures_skip_the_plot() -> void:
 	var main := _open("northern_passage.json")
 	_window(main)

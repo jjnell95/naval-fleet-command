@@ -332,6 +332,21 @@ func test_decoys_never_seduce_a_wake_homing_torpedo_or_get_spent_on_one() -> voi
 			return
 
 
+func test_another_decoy_cannot_restore_a_ship_the_torpedo_lost_in_the_noise() -> void:
+	var first := _decoy_ship(_decoy_hull(true, 0), Vector2(0.0, 0.2), 1)
+	var second := _decoy_ship(_decoy_hull(true, 0), Vector2.ZERO, 2)
+	var wm := _harness([first, second])
+	var tm := ThreatManager.new()
+	for seed_value in range(1, 11):
+		wm.rng.seed = seed_value
+		var torp := _homing_on(wm, tm, DataDB.weapon("mk48_adcap"), second, Vector2(0.0, -1.0))
+		torp.seductions = 1
+		torp.decoy_fooled[first.id] = true
+		assert_true(wm.seduce(torp, second) == null, "the first ship is still masked")
+	tm.free()
+	_cleanup(wm)
+
+
 ## Decoys break an acoustic torpedo's lock; they do not delete it. It circles where it lost the
 ## ship, and either stays fooled and ends as decoyed, credited to the ship, or comes round on her
 ## again. Across many seeds both happen, and the re-attacks are the smaller share.

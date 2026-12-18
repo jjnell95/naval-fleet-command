@@ -134,6 +134,8 @@ static func status(u: Unit) -> String:
 		Phase.POSITIONING: return "Sonar: establishing hover"
 		Phase.LOWERING: return "Sonar: lowering · %ds" % ceili(u.dip_timer_s)
 		Phase.LISTENING:
-			return "Sonar: %s%s" % ["pinging" if u.active_sonar_on else "listening", " · %ds" % ceili(u.dip_timer_s) if u.dip_listen_s > 0.0 else " · holding"]
+			if not listening(u):
+				return "Sonar: unavailable"
+			return "Sonar: %s%s" % ["pinging" if u.active_sonar_emitting(true) else "listening", " · %ds" % ceili(u.dip_timer_s) if u.dip_listen_s > 0.0 else " · holding"]
 		Phase.RAISING: return "Sonar: raising · %ds" % ceili(u.dip_timer_s)
 	return "Sonar: stowed"

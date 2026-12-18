@@ -257,6 +257,7 @@ func test_buoys_are_set_under_the_layer_when_the_water_allows() -> void:
 	_water(3000.0, 80.0)
 	assert_eq(Acoustics.buoy_depth_m(3000.0), 120.0, "the shallowest setting that clears the layer")
 	assert_eq(Acoustics.buoy_depth_m(60.0), 27.0, "shallow water gets the shallow setting")
+	assert_true(Acoustics.buoy_depth_m(20.0) < 20.0, "the hydrophone stops short of the seabed")
 	_water(3000.0, 0.0)
 	assert_eq(Acoustics.buoy_depth_m(3000.0), 300.0, "no layer: as deep as it goes")
 	_reset()

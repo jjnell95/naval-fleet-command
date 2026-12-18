@@ -15,6 +15,35 @@ const SONAR := 2.0  # under water only: lit with a sea-green tint
 const MAX_DISCS := 48
 
 
+## Direct-path estimates for a target on the same side of the layer, with a noisy ship
+## as the passive reference. Only the listener's end of the path is known. A quieter
+## target, a layer crossing or a shallower floor at the far end can reduce the range.
+## Keep the AI's nominal search radius separate from these local conditions.
+class SonarRanges:
+	var passive_nm := 0.0
+	var active_nm := 0.0  # available if ordered, even when currently passive
+	var passive_astern_nm := 0.0
+	var active_astern_nm := 0.0
+
+	func _init(u: Unit) -> void:
+		if not u.is_engageable():
+			return
+		var floor_m := Acoustics.bottom_m(u, true)
+		var efficiency := u.sensor_efficiency()
+		var listening := efficiency * Detection.sonar_environment_factor() * Acoustics.shallow_factor(floor_m, Acoustics.SHALLOW_PASSIVE_FLOOR)
+		var ping := efficiency * Acoustics.shallow_factor(floor_m, Acoustics.SHALLOW_ACTIVE_FLOOR)
+		for s in u.sensors:
+			if s.kind != "sonar" or not Detection.sonar_sensor_ready(u, s, true):
+				continue
+			var passive := s.passive_sensitivity_nm * Detection.self_noise_factor(u, s) * listening
+			var active := s.active_range_nm * ping
+			passive_nm = maxf(passive_nm, passive)
+			active_nm = maxf(active_nm, active)
+			if not Detection.has_baffles(u, s):
+				passive_astern_nm = maxf(passive_astern_nm, passive)
+				active_astern_nm = maxf(active_astern_nm, active)
+
+
 ## Discs, Vector4(centre x, centre y, radius nm, kind), for every sensor the faction has working.
 ## Each unit contributes at most one disc of each kind. A boat that has not checked in is left out:
 ## the commander does not know where it is listening from.
@@ -40,7 +69,10 @@ static func discs(units: Array) -> Array[Vector4]:
 			reach *= efficiency
 			if reach > r + 1.0:
 				air.append(Vector4(at.x, at.y, reach, RADAR_AIR))
-		var listening := maxf(Detection.nominal_passive_ring_nm(u), Detection.best_active_sonar_nm(u, true))
+		if not u.has_sonar():
+			continue
+		var ranges := SonarRanges.new(u)
+		var listening := maxf(ranges.passive_nm, ranges.active_nm if u.active_sonar_on else 0.0)
 		if listening > 0.0:
 			sonar.append(Vector4(at.x, at.y, listening, SONAR))
 	var out: Array[Vector4] = []

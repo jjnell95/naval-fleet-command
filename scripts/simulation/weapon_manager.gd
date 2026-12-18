@@ -12,6 +12,8 @@ signal interceptor_launched(shooter: Unit, spec: WeaponSpec, threat: Weapon, rou
 signal weapon_defeated(threat: Weapon, reason: String, by_unit: Unit)
 ## Every completed flight, including ordinary impacts, losses of guidance and exhausted range.
 signal weapon_resolved(weapon: Weapon)
+## The same shot is now a new underwater threat. Air detections end at splashdown.
+signal payload_delivered(weapon: Weapon)
 ## A round pulled off its target by decoys that found another ship in its seeker basket.
 signal weapon_seduced(threat: Weapon, from_unit: Unit, to_unit: Unit)
 ## Decoys broke a torpedo's lock on `from_unit` and it is searching again. It ends as DECOYED,
@@ -554,12 +556,15 @@ func _step(w: Weapon, dt: float) -> void:
 		goal = w.aim_point
 		revision += 1
 
+	# A delivered torpedo swims straight out before the first scan. If it
+	# finds nothing, it turns back to search around the drop point.
+	var running_out := w.delivery_spec != null and w.distance_flown_nm < w.spec.run_to_enable_nm
 	if w.phase == Weapon.Phase.CRUISE and w.circle_search_s >= 0.0:
 		# A turn to starboard, then one to port, and so on: a figure of eight about the aim point,
 		# so the search reaches as far on either side of it.
 		var turn_sign := 1.0 if int(w.circle_search_s / CIRCLE_PERIOD_S) % 2 == 0 else -1.0
 		w.heading_deg = fposmod(w.heading_deg + turn_sign * minf(360.0 / CIRCLE_PERIOD_S, w.spec.turn_rate_deg_s) * dt, 360.0)
-	else:
+	elif not running_out:
 		var desired := Geo.bearing_deg(w.position, goal)
 		if w.phase == Weapon.Phase.CRUISE:
 			desired += _snake_offset_deg(w, goal)
@@ -724,7 +729,9 @@ func _step_delivery(w: Weapon, dt: float) -> void:
 		w.spec = payload
 		w.distance_flown_nm = 0.0
 		w.time_alive_s = 0.0
-		w.aim_point = w.position + Geo.heading_to_vector(w.heading_deg) * payload.max_range_nm
+		# Keep the entry point as the centre of the payload's search.
+		revision += 1
+		payload_delivered.emit(w)
 	else:
 		w.position = w.position.move_toward(w.aim_point, travel)
 		w.distance_flown_nm += travel
@@ -765,6 +772,12 @@ func _step_interceptor(w: Weapon, dt: float) -> void:
 	if threat.phase == Weapon.Phase.DEAD:
 		w.phase = Weapon.Phase.DEAD
 		w.dead_reason = "THREAT ALREADY DEFEATED"
+		return
+	# A SAM may coast through a guidance gap but cannot strike a rocket's
+	# payload after it has entered the water.
+	if threat.delivery_spec != null and not w.spec.target_types.has("torpedo"):
+		w.phase = Weapon.Phase.DEAD
+		w.dead_reason = "GUIDANCE LOST"
 		return
 	# A round is steered while the threat is inside its envelope and something is guiding it. A
 	# break in the illuminator's line of sight on the way out costs nothing: the round flies its
@@ -952,7 +965,7 @@ func _try_acquire(w: Weapon, previous: Vector2) -> Vector2:
 		w.emitter_silent = false
 	if best == null:
 		if at_aim:
-			if w.spec.is_torpedo() and w.delivery_spec == null:
+			if w.spec.is_torpedo():
 				_start_circle(w)
 			elif searches_on(w):
 				# An aircraft that turned after the last update is somewhere ahead: the round holds
@@ -1030,7 +1043,7 @@ func seduce(w: Weapon, from: Unit) -> Unit:
 	if w.seductions <= MAX_SEDUCTIONS and rng.randf() < SEDUCED_REACQUIRE_P:
 		var best_d := w.spec.acquisition_radius_nm()
 		for u in unit_manager.tick_roster().active:
-			if u == from or u == w.shooter or u.faction == w.faction or not can_target(w.spec, u):
+			if u == from or u == w.shooter or not seeker_sees(w, u):
 				continue
 			var d := w.position.distance_to(u.position)
 			if d > best_d:

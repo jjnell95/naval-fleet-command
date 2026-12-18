@@ -16,9 +16,9 @@ func _unit(weapon: WeaponSpec, rounds := 8) -> Unit:
 	return u
 
 
-func _fixture() -> Dictionary:
+func _fixture(weapon_id := "tomahawk_block_v") -> Dictionary:
 	Terrain.clear()
-	var spec := DataDB.weapon("tomahawk_block_v")
+	var spec := DataDB.weapon(weapon_id)
 	var u := _unit(spec)
 	var t := Track.new()
 	t.id = "T1981"
@@ -278,5 +278,54 @@ func test_disconnected_submarine_board_does_not_expose_private_contacts_or_ammun
 	assert_true(not row.is_editable(8))
 	board.set_salvo(f.unit, f.spec, 2)
 	assert_true(board._plan.is_empty(), "a live firing solution must wait for a check-in")
+	board.free()
+	_clean(f)
+
+
+func test_torpedo_board_reports_traffic_along_the_run_and_can_engage_a_moving_ship() -> void:
+	var f := _fixture("mk48_adcap")
+	var target := _unit(null)
+	target.faction = "RED"
+	target.position = Vector2(0, 8)
+	target.speed_kn = 12.0
+	target.heading_deg = 90.0
+	f.simulation.unit_manager.add_unit(target)
+	f.track.truth = target
+	f.track.position = target.position
+	f.track.has_kinematics = true
+	f.track.speed_kn = target.speed_kn
+	f.track.course_deg = target.heading_deg
+	f.track.position_error_nm = 0.0
+	var civilian := Track.new()
+	civilian.id = "CIV42"
+	civilian.owner_faction = "BLUE"
+	civilian.identity = "NEUTRAL"
+	civilian.domain = "surface"
+	civilian.position = Vector2(0.5, 2)
+	civilian.position_error_nm = 0.0
+	f.simulation.track_manager._tracks["BLUE"].append(civilian)
+	var board := _board(f)
+	var item := board._items[0] as TreeItem
+	assert_eq(item.get_text(7), "NEUTRAL IN THE LINE OF FIRE")
+	assert_true(item.get_tooltip_text(7).contains(civilian.id), "identify the traffic even far short of the target")
+	civilian.position = Vector2(50, 50)
+	board.refresh()
+	board.unit_orders_requested.connect(func(pairs: Array) -> void:
+		for pair: Array in pairs:
+			pair[1].execution_accepted = f.simulation.unit_manager.issue_order(pair[0], pair[1]))
+	board.set_salvo(f.unit, f.spec, 1)
+	board._commit_plan()
+	var wm: WeaponManager = f.simulation.weapon_manager
+	wm.rng.seed = 1
+	assert_eq(wm.in_flight.size(), 1)
+	assert_eq(f.unit.magazine_count(f.spec.id), 7)
+	for i in range(1, 2801):
+		target.position += Geo.heading_to_vector(target.heading_deg) * Geo.knots_to_nm_per_s(target.speed_kn) * 0.25
+		f.track.position = target.position
+		wm.tick(0.25, i * 0.25)
+		if wm.in_flight.is_empty():
+			break
+	assert_true(wm.in_flight.is_empty())
+	assert_eq(target.health, 100.0 - f.spec.damage)
 	board.free()
 	_clean(f)

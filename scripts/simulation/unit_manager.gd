@@ -419,7 +419,7 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			# station and the order generation as they were.
 			return u.airborne() and (order.recovery_base == null or AviationManager.recovery_rejection_reason(u, order.recovery_base) == "")
 		Order.Type.DEPLOY_SONOBUOY:
-			return u.airborne() and u.sonobuoys > 0 and u.spec.sonobuoy_sensitivity_nm > 0.0 and not Terrain.is_land(u.position)
+			return AviationManager.sonobuoy_rejection(u) == ""
 		Order.Type.SET_EMCON:
 			return u.is_engageable() and (u.has_radar() or u.has_sonar() or u.has_jammer())
 		Order.Type.FORM_UP:

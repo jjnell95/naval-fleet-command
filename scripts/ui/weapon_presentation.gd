@@ -61,7 +61,10 @@ static func track_quality(track: Track, now: float, spec: WeaponSpec = null, sho
 ## This is an advisory, not perfect identification inside the real weapon's seeker.
 static func protected_contacts_at_risk(shooter: Unit, spec: WeaponSpec, target: Track, held_tracks: Array) -> Array[Track]:
 	var risks: Array[Track] = []
-	if shooter == null or spec == null or target == null or spec.seeker_range_nm <= 0.0:
+	if shooter == null or spec == null or target == null:
+		return risks
+	var seeker := DataDB.weapon(spec.delivery_payload_id) if spec.delivery_payload_id != "" else spec
+	if seeker == null or seeker.seeker_range_nm <= 0.0:
 		return risks
 	var reported := SubmarineComms.reported_position(shooter)
 	var aim := Combat.intercept_point(reported, spec.speed_kn, target.position, target.course_deg, target.speed_kn, target.has_kinematics)
@@ -71,14 +74,20 @@ static func protected_contacts_at_risk(shooter: Unit, spec: WeaponSpec, target: 
 	var length := path.length()
 	if length <= 0.001:
 		return risks
-	var radius := spec.acquisition_radius_nm()
-	var search_from := reported + path.normalized() * maxf(length - radius, 0.0)
-	# Along this final leg a forward seeker can find traffic ahead or to either side of the
-	# intended plot. Expanding by reported uncertainty errs toward a useful warning.
+	var radius := seeker.acquisition_radius_nm()
+	var search_from: Vector2
+	if spec.delivery_payload_id != "":
+		# The first all-around scan is beyond the drop. The payload then
+		# searches back to the datum. The rocket's airborne leg is clear.
+		search_from = aim + path.normalized() * seeker.run_to_enable_nm
+	elif spec.is_torpedo():
+		search_from = reported + path.limit_length(spec.run_to_enable_nm)
+	else:
+		search_from = reported + path.normalized() * maxf(length - radius, 0.0)
 	for contact: Track in held_tracks:
 		if contact == target or contact.status == Track.Status.LOST or not contact.visible_to(shooter):
 			continue
-		if contact.identity not in ["NEUTRAL", "FRIENDLY"] or not Combat.suits_track(spec, contact):
+		if contact.identity not in ["NEUTRAL", "FRIENDLY"] or not Combat.suits_track(seeker, contact):
 			continue
 		var uncertainty := maxf(contact.position_error_nm, 0.0) + maxf(target.position_error_nm, 0.0)
 		var risk_radius := radius + uncertainty
@@ -94,4 +103,4 @@ static func protected_contact_warning(shooter: Unit, spec: WeaponSpec, target: T
 	var ids: PackedStringArray = []
 	for contact: Track in risks:
 		ids.append(contact.id)
-	return "TRAFFIC RISK: %s reported in terminal search area. Confirm geometry before firing." % ", ".join(ids)
+	return "TRAFFIC RISK · %s reported in the weapon search area. Confirm geometry before firing." % ", ".join(ids)

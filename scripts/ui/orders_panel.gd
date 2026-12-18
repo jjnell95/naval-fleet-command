@@ -287,7 +287,7 @@ func _ready() -> void:
 
 
 func update_key_hints() -> void:
-	_sonar_toggle.tooltip_text = "Toggle active sonar for each selected platform that carries one." + ("" if KeyCommands.classic else "  [P]")
+	_sonar_toggle.tooltip_text = "Toggle active sonar. A pending ping needs a deployed set. Use Orders → Sensors for dipping sonar or ASW search." + ("" if KeyCommands.classic else "  [P]")
 	_emcon_toggle.tooltip_text = "Emission control. Silent shuts down radar, active sonar and jammers.  [%s]" % ("Shift+C" if KeyCommands.classic else "E")
 
 
@@ -367,6 +367,8 @@ func _sync_quick_actions() -> void:
 	_sonar_toggle.disabled = not _controllable or sonar < 0
 	_sonar_toggle.set_pressed_no_signal(sonar == 1)
 	_sonar_toggle.text = "SONAR %s" % ("ACTIVE" if sonar == 1 else ("MIXED" if sonar == 2 else "PASSIVE"))
+	if sonar == 1 and _units.size() == 1 and SubmarineComms.connected(_units[0]) and not _units[0].active_sonar_emitting(true):
+		_sonar_toggle.text = "PING PENDING"
 	_mark_mixed(_sonar_toggle, sonar == 2)
 	var emcon := _selection_state("emcon")
 	_emcon_toggle.disabled = not _controllable
@@ -574,7 +576,6 @@ func _refresh_row_visibility() -> void:
 	var is_air := false
 	var can_launch := false
 	var has_air_wing := false
-	var has_buoys := false
 	for u: Unit in _units:
 		if u.spec.max_depth_m > 0.0:
 			can_dive = true
@@ -582,8 +583,6 @@ func _refresh_row_visibility() -> void:
 			has_sonar = true
 		if u.is_aircraft():
 			is_air = true
-			if u.sonobuoys > 0:
-				has_buoys = true
 		if u.spec.aircraft_capacity > 0:
 			has_air_wing = true
 			if not u.stowed_aircraft().is_empty():
@@ -600,7 +599,11 @@ func _refresh_row_visibility() -> void:
 	_launch_btn.visible = can_launch
 	_air_ops_btn.visible = has_air_wing and not can_launch
 	_rtb_btn.visible = is_air
-	_buoy_btn.visible = has_buoys
+	var buoy := CdsMenus.buoy_item(_units) if is_air else {}
+	_buoy_btn.visible = not buoy.is_empty()
+	if _buoy_btn.visible:
+		_buoy_btn.disabled = not _controllable or buoy.disabled
+		_buoy_btn.tooltip_text = buoy.tooltip
 	_sonar_label.visible = has_sonar
 	for b in _sonar_buttons:
 		b.visible = has_sonar

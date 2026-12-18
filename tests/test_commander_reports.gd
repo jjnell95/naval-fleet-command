@@ -293,3 +293,69 @@ func test_comms_keeps_the_reported_fix_after_the_track_expires_and_guards_privat
 	assert_true(not boards._messages[0].has("position"), "a foreign unit's true position is never clickable")
 	boards.free()
 	_done()
+
+
+func test_rocket_splashdown_calls_the_torpedo_once_but_counts_one_inbound_round() -> void:
+	for reported in [true, false]:
+		_setup()
+		var w := _torpedo()
+		w.spec = DataDB.weapon("rgm_139_vla")
+		var tm := _main.simulation.threat_manager
+		tm.threat_detected.connect(_main._on_threat_detected)
+		if reported:
+			_boat.depth_m = SubmarineComms.DEPTH_M
+		tm.mark_detected("BLUE", w, 0.0, _boat)
+		tm.forget(w)
+		w.delivery_spec = w.spec
+		w.spec = DataDB.weapon(w.delivery_spec.delivery_payload_id)
+		_boat.depth_m = SubmarineComms.DEPTH_M
+		tm.mark_detected("BLUE", w, 20.0, _boat)
+		_main._announce_unannounced_threats()
+		assert_eq(_voice.reported_events, ["inbound_missile", "torpedo_inbound"] if reported else ["torpedo_inbound"])
+		assert_eq(_main._stats["hostile_rounds"], 1)
+		_done()
+
+
+func test_save_between_rocket_alarm_and_payload_keeps_one_inbound_round() -> void:
+	var scales := SimClock.speeds()
+	var rate := SimClock.speed_index
+	var main: Main = preload("res://scenes/main/Main.tscn").instantiate()
+	(Engine.get_main_loop() as SceneTree).root.add_child(main)
+	main.start_scenario("res://data/scenarios/cold_war_01_convoy.json")
+	main._on_briefing_start(true)
+	var w := Weapon.new()
+	w.id = 42
+	w.spec = DataDB.weapon("rgm_139_vla")
+	w.faction = "RED"
+	main._announce_threat(w)
+	var remote := Weapon.new()
+	remote.id = w.id + 1
+	remote.spec = DataDB.weapon("cw90_mk46")
+	remote.faction = "RED"
+	main._unannounced.append(remote)
+	var screen: Dictionary = bytes_to_var(var_to_bytes(main._capture_presentation()))
+	assert_eq(Main.SavedPresentation.validate(screen), "")
+	main._on_own_round_resolved(w)
+	assert_true(main._reported_rockets.is_empty())
+	var restored := Weapon.new()
+	restored.id = remote.id
+	restored.spec = remote.spec
+	restored.faction = remote.faction
+	main.simulation.weapon_manager.in_flight.append(restored)
+	main._restore_presentation(screen)
+	assert_eq(main._unannounced, [restored], "deferred call uses the restored weapon instance")
+	w.delivery_spec = w.spec
+	w.spec = DataDB.weapon(w.delivery_spec.delivery_payload_id)
+	main._announce_threat(w)
+	assert_eq(main._stats.hostile_rounds, 1)
+	screen.reported_rockets = ["bad ID"]
+	assert_true(not Main.SavedPresentation.validate(screen).is_empty())
+	screen.erase("reported_rockets")
+	screen.erase("pending_threats")
+	main._restore_presentation(screen)
+	assert_true(main._unannounced.is_empty())
+	assert_true(main._reported_rockets.is_empty())
+	main.free()
+	SimClock.set_speeds(scales)
+	SimClock.set_speed_index(rate)
+	SimClock.set_paused(true)

@@ -19,6 +19,7 @@ const CAVITATION_SHALLOW_FRACTION := 0.35  # speed fraction where a shallow boat
 const CAVITATION_DEEP_FRACTION := 0.75
 const CAVITATION_DEPTH_M := 200.0  # depth at which the deep threshold applies
 const SELF_NOISE_EXPONENT := 1.5
+const PING_INTERCEPT_GAIN := 1.8
 const RADAR_PERISCOPE_SIGNATURE := 0.05  # a raised mast is a very small radar target
 
 ## Environment. Sea state is the one weather variable that touches every sensor at once: a rough
@@ -452,16 +453,32 @@ static func nominal_passive_ring_nm(observer: Unit) -> float:
 
 ## An active transmitter is itself a loud noise in the water, heard well beyond its own reach.
 static func active_sonar_detection_nm(listener: Unit, emitter: Unit) -> float:
+	return ping_reach_nm(listener, ping_receiver(listener, emitter))
+
+
+## Which array heard the transmission. A helicopter has no machinery noise in the water
+## to select a set by, and a ship's machinery and ping need not carry to the same set.
+static func ping_receiver(listener: Unit, emitter: Unit) -> SensorSpec:
 	if not emitter.active_sonar_emitting():
-		return 0.0
+		return null
 	var best := 0.0
+	var receiver: SensorSpec
 	for s in listener.sensors:
 		if s.kind == "sonar" and s.passive_sensitivity_nm > 0.0:
 			if not sonar_sensor_ready(listener, s) or baffled(listener, s, emitter.position):
 				continue  # a dipping set hears nothing until it is in the water; a hull set nothing astern
-			best = maxf(best, s.passive_sensitivity_nm * 1.8 * self_noise_factor(listener, s))
+			var gain := s.passive_sensitivity_nm * PING_INTERCEPT_GAIN * self_noise_factor(listener, s)
+			if gain > best:
+				receiver = s
+				best = gain
+	return receiver
+
+
+static func ping_reach_nm(listener: Unit, receiver: SensorSpec) -> float:
+	if receiver == null:
+		return 0.0
 	# The same sea and the same damaged arrays as any other sound the listener works with.
-	return best * sonar_environment_factor() * listener.sensor_efficiency()
+	return receiver.passive_sensitivity_nm * PING_INTERCEPT_GAIN * self_noise_factor(listener, receiver) * sonar_environment_factor() * listener.sensor_efficiency()
 
 
 ## Best classification rate among the observer's sonars.

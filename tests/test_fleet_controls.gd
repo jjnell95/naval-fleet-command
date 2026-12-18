@@ -65,6 +65,54 @@ func test_classic_palette_does_not_advertise_reassigned_keys() -> void:
 	_close(main)
 
 
+func test_sonar_hotkey_and_button_distinguish_selected_from_transmitting() -> void:
+	var main := _open("training_asw.json")
+	var helo := _own(main, "Seahawk")
+	main.set_classic_keys(false, false)
+	main.map.select_units([helo])
+	main.map.grab_focus()
+	_key(main, KEY_P)
+	assert_true(helo.active_sonar_on and not helo.active_sonar_emitting())
+	assert_true(main.radio.latest_text.contains("Deploy dipping sonar"))
+	assert_true(not main._consume_sonar_cue(), "silent until the dome is in the water")
+	main.orders_panel._sync_quick_actions()
+	assert_eq(main.orders_panel._sonar_toggle.text, "PING PENDING")
+	main._apply_order_to_selection(Order.deploy_dipping_sonar())
+	for i in 400:
+		Movement.step(helo, 0.25)
+		if DippingSonar.listening(helo):
+			break
+	main.orders_panel._sync_quick_actions()
+	assert_eq(main.orders_panel._sonar_toggle.text, "SONAR ACTIVE")
+	assert_true(main._consume_sonar_cue(), "first transmission on deployment")
+	assert_true(not main._consume_sonar_cue(), "one cue for a held active order")
+	main.orders_panel._sonar_toggle.pressed.emit()
+	assert_true(main.radio.latest_text.contains("Listening"))
+	main.orders_panel._sonar_toggle.pressed.emit()
+	assert_true(main.radio.latest_text.contains("Pinging"))
+	assert_true(not main._consume_sonar_cue(), "an immediate ping has no deferred cue")
+	main._pending_sonar_cues[helo] = true
+	main.map.clear_selection()
+	assert_true(not main._consume_sonar_cue(), "unhooked platforms stay silent")
+	var boat := Unit.new()
+	boat.spec = DataDB.platform("rfn_ssk_kilo")
+	boat.sensors.append(DataDB.sensor("mgk_400em"))
+	boat.active_sonar_on = true
+	boat.faction = "RED"
+	assert_true(boat.active_sonar_emitting())
+	main.map.selected.append(boat)
+	main._pending_sonar_cues[boat] = true
+	assert_true(not main._consume_sonar_cue(), "no enemy cue even with a stale selection")
+	boat.faction = main.simulation.player_faction
+	boat.comms_enabled = true
+	boat.depth_m = 90.0
+	main._pending_sonar_cues[boat] = true
+	assert_true(not main._consume_sonar_cue(), "an out-of-contact boat gives no cue")
+	assert_true(main._pending_sonar_cues.is_empty(), "no missed cue leaks into a later check-in")
+	main.map.clear_selection()
+	_close(main)
+
+
 func test_recall_skips_unavailable_and_duplicate_slots_without_replacing_the_selection() -> void:
 	var main := _open("northern_passage.json")
 	var units := main.map._own_units()

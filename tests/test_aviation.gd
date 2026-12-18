@@ -359,6 +359,33 @@ func test_a_dipping_set_only_works_after_deployment() -> void:
 	assert_true(Detection.best_passive_sonar(helo, boat)["range_nm"] > 3.0, "and then it hears the boat")
 
 
+func test_buoy_orders_and_automatic_spacing_use_live_friendly_drops_over_water() -> void:
+	var a := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+	a.sonobuoys = 1
+	var h := _harness([a])
+	var order := Order.deploy_sonobuoy()
+	assert_true(not UnitManager.can_accept_order(a, order))
+	a.flight_state = Unit.FlightState.AIRBORNE
+	Terrain.load_from({"terrain": {"land": [{"points_nm": [[-2, -2], [2, -2], [2, 2], [-2, 2]]}]}})
+	assert_true(CdsMenus.buoy_item([a]).disabled)
+	assert_true(not h.um.issue_order(a, order))
+	assert_eq(h.av.deploy_sonobuoy(a, 1.25), null)
+	assert_eq(a.sonobuoys, 1)
+	Terrain.clear()
+	var wing := _unit(_helo_spec(), "BLUE", Vector2.ONE)
+	wing.flight_state = Unit.FlightState.AIRBORNE
+	assert_true(not CdsMenus.buoy_item([wing, a]).disabled)
+	assert_true(UnitManager.can_accept_order(a, order))
+	var b := h.av.deploy_sonobuoy(a, 1.25)
+	assert_eq(a.sonobuoys, 0)
+	assert_true(CdsMenus.buoy_item([a]).disabled)
+	assert_true(h.av.buoy_near(wing, 4.0, b.expires_at - DT))
+	assert_true(not h.av.buoy_near(wing, 4.0, b.expires_at))
+	wing.faction = "RED"
+	assert_true(not h.av.buoy_near(wing, 4.0, 2.0))
+	h.free_all()
+
+
 func test_one_buoy_gives_a_bearing_and_crossed_buoys_give_a_position() -> void:
 	var boat := _unit(_boat_spec(), "RED", Vector2.ZERO, 6.0)
 	boat.depth_m = 90.0

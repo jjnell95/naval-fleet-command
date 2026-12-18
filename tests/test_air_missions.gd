@@ -395,6 +395,28 @@ func test_asw_search_lays_a_sonobuoy_pattern_in_its_area() -> void:
 	_done()
 
 
+func test_asw_investigation_keeps_laying_listeners_inside_the_search_area() -> void:
+	_load(CARRIER_WATCH)
+	var cv := _unit(IKE)
+	var area := cv.position + Vector2(25, 10)
+	assert_true(_sim.unit_manager.issue_order(cv, Order.air_mission(AirMission.Kind.ASW, "cw90_s3a", 1, area, 8.0)))
+	var m := _mission()
+	var contact := _plot(area, "0123", 0.0)
+	contact.domain = "subsurface"
+	_advance(900.0)
+	var a := m.aircraft[0]
+	assert_eq(a.investigation_track, contact)
+	var buoys := _sim.aviation_manager.sonobuoys
+	assert_true(buoys.size() >= 2, "a buoy-only aircraft needs separated bearings while investigating")
+	assert_eq(a.spec.sonobuoy_count - a.sonobuoys, buoys.size())
+	for i in buoys.size():
+		assert_true(buoys[i].position.distance_to(area) <= m.radius_nm)
+		for j in i:
+			assert_true(buoys[i].position.distance_to(buoys[j].position) >= AirMissionManager.BUOY_SPACING_NM)
+			assert_true(buoys[i].expires_at - buoys[j].expires_at >= AirMissionManager.BUOY_INTERVAL_S)
+	_done()
+
+
 func test_queued_launches_wait_for_an_aircraft_landing_on_the_deck() -> void:
 	_load(CARRIER_QUAL)
 	var cdg := _unit("Charles de Gaulle (R 91)")

@@ -582,13 +582,44 @@ static func sensors_text(u: Unit) -> String:
 	if u.has_radar():
 		parts.append("Radar %s" % ("on" if u.radar_emitting() else "off"))
 	if u.has_sonar():
-		parts.append(DippingSonar.status(u) if DippingSonar.capable(u) else "Sonar %s" % ("active" if u.active_sonar_on else "passive"))
-		if TowedArray.capable(u): parts.append(TowedArray.status(u))
+		if DippingSonar.capable(u):
+			parts.append(DippingSonar.status(u))
+		else:
+			if u.active_sonar_emitting(true):
+				parts.append("Sonar active")
+			elif Detection.nominal_passive_ring_nm(u) > 0.0:
+				parts.append("Sonar passive")
+			if TowedArray.capable(u):
+				parts.append(TowedArray.status(u))
 	if u.emcon == Unit.Emcon.SILENT:
 		parts.append("EMCON silent")
 	if u.jamming():
 		parts.append("Jamming")
 	return "  ".join(parts)
+
+
+## A posture change alone never puts a dipping or towed sonar in the water.
+static func sonar_order_status(u: Unit) -> String:
+	if u.active_sonar_emitting(true):
+		return "Pinging · active sonar gives range and may reveal us"
+	var selected := "Active selected" if u.active_sonar_on else "Passive selected"
+	if DippingSonar.capable(u) and not DippingSonar.listening(u):
+		if u.dip_phase == DippingSonar.Phase.STOWED:
+			var reason := DippingSonar.rejection(u)
+			if reason != "":
+				return selected + " · " + reason
+			return selected + " · Orders → Sensors → Deploy dipping sonar"
+		return selected + " · " + DippingSonar.status(u)
+	if TowedArray.capable(u) and Detection.nominal_passive_ring_nm(u) <= 0.0:
+		if u.array_phase == TowedArray.Phase.STOWED:
+			var reason := TowedArray.rejection(u, true)
+			if reason != "":
+				return selected + " · " + reason
+			return selected + " · Orders → Sensors → ASW search"
+		return selected + " · " + TowedArray.status(u)
+	if u.active_sonar_on:
+		return "Active selected · no transmitter ready"
+	return "Listening · passive sonar gives a bearing"
 
 
 static func track_rows(t: Track, ref: Unit, now: float) -> Array:

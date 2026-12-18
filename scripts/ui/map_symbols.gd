@@ -12,7 +12,7 @@ class_name MapSymbols
 ##
 ## A land installation is an X in the identity colour; a helicopter is its air frame with a short
 ## bar over it. Weapons in flight are small filled arrowheads (torpedoes a filled dot), sonobuoys a
-## 3 px dot. Graphic symbols (the platform's plan view tinted toward the identity colour) are the
+## ringed dot. Graphic symbols (the platform's plan view tinted toward the identity colour) are the
 ## alternative the chart's symbol mode cycles to.
 
 enum Frame { FRIENDLY, HOSTILE, UNKNOWN, NEUTRAL, ALLIED }
@@ -384,8 +384,9 @@ static func draw_weapon(ci: CanvasItem, pos: Vector2, heading_deg: float, color:
 	ci.draw_polyline(head, color, 1.0, true)
 
 
-## A sonobuoy: a 3 px dot.
+## A ring keeps the listener distinct from a torpedo or a history dot.
 static func draw_buoy(ci: CanvasItem, pos: Vector2, color: Color) -> void:
+	ci.draw_circle(pos, 4.0, color, false, 1.0, true)
 	ci.draw_circle(pos, 1.5, color, true, -1.0, true)
 
 

@@ -122,6 +122,13 @@ static func status(u: Unit) -> String:
 	match u.array_phase:
 		Phase.STREAMING:
 			return "Array: slowing to %d kn" % int(QUIET_SPEED_KN) if u.speed_kn > QUIET_SPEED_KN + 0.1 else "Array: streaming · %ds" % ceili(u.array_timer_s)
-		Phase.LISTENING: return "Array: %s · quiet search" % ("pinging" if u.active_sonar_on else "listening")
+		Phase.LISTENING:
+			var listening := false
+			for s in u.sensors:
+				if requires_deployment(u, s) and sensor_ready(u, s, true):
+					if u.active_sonar_on and s.active_range_nm > 0.0:
+						return "Array: pinging · quiet search"
+					listening = true
+			return "Array: listening · quiet search" if listening else "Array: unavailable"
 		Phase.RECOVERING: return "Array: recovering · %ds" % ceili(u.array_timer_s)
 	return "Array: stowed"

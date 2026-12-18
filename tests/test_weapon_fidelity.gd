@@ -198,6 +198,24 @@ func _armed(spec: WeaponSpec, domain: String, faction := "BLUE") -> Unit:
 	return u
 
 
+func test_asroc_traffic_advisory_covers_the_first_scan_and_the_return_to_the_drop() -> void:
+	var rocket: WeaponSpec = DataDB.weapon("rgm_139_vla").duplicate()
+	var shooter := _armed(rocket, "surface")
+	var datum := _track(Vector2(0, 8))
+	var ahead := _track(Vector2(0, 9.8), "NEUTRAL")
+	var behind := _track(Vector2(0, 6.6), "NEUTRAL")
+	var en_route := _track(Vector2(0, 4), "NEUTRAL")
+	var beyond := _track(Vector2(0, 10.2), "NEUTRAL")
+	for contact: Track in [datum, ahead, behind, en_route, beyond]:
+		contact.domain = "subsurface"
+	var held := [ahead, behind, en_route, beyond]
+	var risks := WeaponPresentation.protected_contacts_at_risk(shooter, rocket, datum, held)
+	assert_eq(risks, [ahead, behind], "the Mk 54 scans 1.5 nm around its 0.5 nm run-out and back to the drop")
+	rocket.seeker_range_nm = 0.2
+	rocket.run_to_enable_nm = 0.0
+	assert_eq(WeaponPresentation.protected_contacts_at_risk(shooter, rocket, datum, held), risks, "only the payload searches")
+
+
 func test_rocket_delivered_torpedo_searches_around_its_water_entry() -> void:
 	# The payload swims on along the rocket's line before its seeker comes on. A boat on or
 	# just short of the held datum is then astern of it, and must still be found.

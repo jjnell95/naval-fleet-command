@@ -638,7 +638,7 @@ func _should_withdraw(u: Unit, hostiles: Array) -> bool:
 func _strike_rounds_left(u: Unit, hostiles: Array) -> int:
 	var total := 0
 	for w in u.weapons:
-		if w.type not in ["asm", "torpedo", "sam"]:
+		if w.type not in ["asm", "torpedo", "asw_rocket", "sam"]:
 			continue
 		for t: Track in hostiles:
 			if Combat.suits_track(w, t):
@@ -1256,24 +1256,28 @@ func _do_air_search(u: Unit, b: Dictionary, now: float) -> void:
 
 ## Search stores are laid over the patrol area, with enough separation to add coverage.
 func _lay_search_buoy(u: Unit, b: Dictionary, now: float) -> void:
-	if u.sonobuoys <= 0 or Terrain.is_land(u.position):
+	var elapsed := now - float(b.get("last_buoy", -10000.0))
+	if u.sonobuoys <= 0 or elapsed <= BUOY_INTERVAL_S:
 		return
-	if now - float(b.get("last_buoy", -10000.0)) <= BUOY_INTERVAL_S:
-		return
-	var previous: Vector2 = b.get("last_buoy_position", Vector2.INF)
-	if previous != Vector2.INF and u.position.distance_to(previous) < BUOY_SPACING_NM:
-		return
-	b["last_buoy"] = now
-	b["last_buoy_position"] = u.position
-	unit_manager.issue_order(u, Order.deploy_sonobuoy())
+	# Check the live field, including other aircraft and all previous legs of this patrol.
+	var aviation := air_mission_manager.aviation_manager if air_mission_manager != null else null
+	if aviation != null:
+		if aviation.buoy_near(u, BUOY_SPACING_NM, now):
+			return
+	elif elapsed < u.spec.sonobuoy_life_s and b.has("last_buoy_position"):
+		# A standalone controller can still keep clear of its own last drop.
+		if u.position.distance_to(b["last_buoy_position"]) < BUOY_SPACING_NM:
+			return
+	if unit_manager.issue_order(u, Order.deploy_sonobuoy()):
+		b["last_buoy"] = now
+		b["last_buoy_position"] = u.position
 
 
 ## An aircraft closes right over the contact, then either stops to dip or lays a buoy field.
 func _prosecute(u: Unit, b: Dictionary, t: Track, range_nm: float, now: float) -> void:
 	var over_water := not Terrain.is_land(u.position)
-	if over_water and u.sonobuoys > 0 and range_nm <= BUOY_DROP_RANGE_NM and now - float(b.get("last_buoy", -10000.0)) > BUOY_INTERVAL_S:
-		b["last_buoy"] = now
-		unit_manager.issue_order(u, Order.deploy_sonobuoy())
+	if over_water and range_nm <= BUOY_DROP_RANGE_NM:
+		_lay_search_buoy(u, b, now)
 	if over_water and DippingSonar.capable(u) and range_nm <= DIP_STANDOFF_NM:
 		if u.dip_phase == DippingSonar.Phase.STOWED:
 			unit_manager.issue_order(u, Order.deploy_dipping_sonar(DIP_DURATION_S))

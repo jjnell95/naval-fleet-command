@@ -233,6 +233,98 @@ func test_asroc_flies_then_hands_off_to_an_independent_torpedo() -> void:
 	wm.tick(1, 14)
 	assert_eq(w.aim_point, goal, "waterborne payload does not receive magic track steering")
 	assert_eq(wm.committed_rounds(u, rocket, t), 1, "the board still accounts for the delivered payload")
+	for now in range(15, 301):
+		wm.tick(1, now)
+		if w.phase == Weapon.Phase.DEAD:
+			break
+	assert_eq(w.dead_reason, "NO ACQUISITION", "a search with no returns is bounded")
+	assert_true(w.position.distance_to(Vector2(0, 2)) < 0.5, "the torpedo stays near the drop")
+	_clean(wm)
+
+
+func test_rocket_delivery_needs_a_new_underwater_detection_and_can_hit() -> void:
+	Terrain.clear()
+	var sim := Simulation.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(sim)
+	var rocket := DataDB.weapon("rgm_139_vla")
+	var ship := _unit([rocket])
+	var boat := _unit([])
+	boat.faction = "RED"
+	boat.spec.domain = "subsurface"
+	boat.depth_m = 120.0
+	boat.spec.torpedo_decoy_count = 1
+	boat.position = Vector2(0, 3)
+	sim.unit_manager.add_unit(ship)
+	sim.unit_manager.add_unit(boat)
+	var t := _track()
+	t.domain = "subsurface"
+	t.position = boat.position
+	var wm := sim.weapon_manager
+	wm.rng.seed = 1
+	assert_true(wm.launch(ship, rocket, t, 1, 0))
+	var w: Weapon = wm.in_flight[0]
+	var calls := []
+	sim.threat_manager.threat_detected.connect(func(_side: String, threat: Weapon) -> void: calls.append(threat.threat_class()))
+	sim.threat_manager.mark_detected("RED", w, 0.0)
+	for i in range(1, 81):
+		wm.tick(0.25, i * 0.25)
+	assert_true(w.spec.is_torpedo())
+	assert_true(not sim.threat_manager.is_detected("RED", w), "radar did not hear the torpedo")
+	TorpedoDefence.run_cycle(sim.unit_manager, sim.threat_manager, wm, 20.0)
+	assert_eq(calls, ["missile", "torpedo"], "the warning set reports a new threat underwater")
+	for i in range(81, 601):
+		wm.tick(0.25, i * 0.25)
+		if w.phase == Weapon.Phase.DEAD:
+			break
+	assert_eq(w.dead_reason, "HIT")
+	assert_eq(boat.health, 100.0 - w.spec.damage, "only the payload damages the submerged boat")
+	sim.free()
+
+
+func test_an_airborne_interceptor_cannot_coast_into_a_delivered_torpedo() -> void:
+	var ship := _unit([])
+	var wm := _manager(ship)
+	wm.rng.seed = 1
+	var payload := Weapon.new()
+	payload.delivery_spec = DataDB.weapon("rgm_139_vla")
+	payload.spec = DataDB.weapon(payload.delivery_spec.delivery_payload_id)
+	payload.faction = "RED"
+	payload.aim_point = Vector2(0, 1)
+	var sam := Weapon.new()
+	sam.shooter = ship
+	sam.spec = DataDB.weapon("sm6_family")
+	sam.intercept_target = payload
+	sam.phase = Weapon.Phase.TERMINAL
+	sam.position = Vector2(0, -0.1)
+	wm.in_flight.append_array([payload, sam])
+	wm.tick(0.25, 0.25)
+	assert_eq(payload.phase, Weapon.Phase.CRUISE, "the missile passed overhead")
+	assert_eq(sam.dead_reason, "GUIDANCE LOST")
+	_clean(wm)
+
+
+func test_delivered_torpedo_searches_back_around_the_drop_point() -> void:
+	var rocket := DataDB.weapon("rgm_139_vla")
+	var ship := _unit([rocket])
+	var wm := _manager(ship)
+	var t := _track()
+	t.domain = "subsurface"
+	t.position = Vector2(0, 5)
+	# Within the 1.5 nm basket, but behind the 0.5 nm run-out at the first scan.
+	var boat := _unit([])
+	boat.faction = "RED"
+	boat.spec.domain = "subsurface"
+	boat.depth_m = 120.0
+	boat.position = Vector2(0, 3.7)
+	wm.unit_manager.add_unit(boat)
+	assert_true(wm.launch(ship, rocket, t, 1, 0))
+	var w: Weapon = wm.in_flight[0]
+	for i in range(1, 801):
+		wm.tick(0.25, i * 0.25)
+		if w.acquired != null:
+			break
+	assert_eq(w.acquired, boat, "an empty first scan sends it back to the drop point")
+	assert_true(w.distance_flown_nm > w.spec.run_to_enable_nm)
 	_clean(wm)
 
 

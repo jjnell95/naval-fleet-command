@@ -511,6 +511,19 @@ func test_armed_torpedo_only_submarine_prosecutes_its_local_contact() -> void:
 	h.free_all()
 
 
+func test_escort_with_rocket_delivered_torpedoes_prosecutes_a_submarine() -> void:
+	var rocket := DataDB.weapon("rgm_139_vla")
+	var ship := _ship("RED", Vector2.ZERO, 100, rocket)
+	var sub := _boat("BLUE", Vector2(0, 5))
+	var h := _harness([ship, sub])
+	var track := _make_track(h, ship.faction, sub, sub.position)
+	assert_true(Combat.check_engagement(ship, rocket, track).ok)
+	h.ai.tick(100.0)
+	assert_eq(h.ai.state_name(ship), "ENGAGE", "the launcher still holds anti-submarine weapons")
+	assert_eq(_orders_of(h, Order.Type.ENGAGE).size(), 1)
+	h.free_all()
+
+
 func test_submarine_with_empty_asw_magazine_withdraws_despite_surface_missiles() -> void:
 	var boat := _boat("RED", Vector2.ZERO)
 	var torpedo := _asw_torpedo()
@@ -609,6 +622,23 @@ func test_routed_asw_patrol_saves_buoys_for_station_and_spaces_its_field() -> vo
 	assert_eq(_orders_of(h, Order.Type.DEPLOY_SONOBUOY).size(), 2, "a separated station after the interval extends the field")
 	h.ai.tick(1003.0 + 2.0 * AIController.BUOY_INTERVAL_S)
 	assert_eq(_orders_of(h, Order.Type.DEPLOY_SONOBUOY).size(), 2, "remaining at that station must not repeatedly lay buoys")
+	h.free_all()
+
+
+func test_prosecution_and_search_share_drop_spacing_until_the_buoy_expires() -> void:
+	var a := _asw_aircraft()
+	var target := _boat("BLUE", Vector2(0, 1))
+	var h := _harness([a, target])
+	var t := _make_track(h, "RED", target, target.position)
+	var b := h.ai._board(a)
+	h.ai._prosecute(a, b, t, 1.0, 100.0)
+	h.ai.air_mission_manager = AirMissionManager.new()
+	h.ai._prosecute(a, b, t, 1.0, 300.0)
+	h.ai._lay_search_buoy(a, b, 500.0)
+	assert_eq(_orders_of(h, Order.Type.DEPLOY_SONOBUOY).size(), 1, "do not spend another buoy on the same station")
+	h.ai._lay_search_buoy(a, b, 100.0 + a.spec.sonobuoy_life_s)
+	assert_eq(_orders_of(h, Order.Type.DEPLOY_SONOBUOY).size(), 2)
+	h.ai.air_mission_manager.free()
 	h.free_all()
 
 

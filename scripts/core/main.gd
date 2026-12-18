@@ -77,6 +77,7 @@ var _background_focus_modes: Dictionary = {}
 var _library_previous_focus: Control
 var _library_returns_to_menu := false
 var _objective_accum := 0.0
+var _pending_sonar_cues: Dictionary[Unit, bool] = {}
 ## G swaps the chart and the 3D view between the top area and the bottom-centre pane; F10 gives
 ## the 3D view the whole window.
 var _views_swapped := false
@@ -121,6 +122,8 @@ var _cancelled_rounds: Dictionary = {}  # "shooter|weapon|reason" -> {shooter, s
 ## Inbound rounds the side has detected but the commander's picture does not hold yet (seen only by
 ## a consort off the link). Each is announced once, when it reaches the picture.
 var _unannounced: Array[Weapon] = []
+## Reported delivery rockets still in flight or searching underwater, keyed by the persistent round ID.
+var _reported_rockets: Array[int] = []
 ## When gunfire on the force was last called; a shoot is called once, not round by round.
 const GUNFIRE_CALL_INTERVAL_S := 60.0
 var _gunfire_called_at := -INF
@@ -544,6 +547,8 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _pending_sonar_cues.is_empty() and _consume_sonar_cue() and _command_taken and not _menu.visible:
+		SoundFx.play("ping", 0.5)
 	_objective_accum += delta
 	if _objective_accum < 0.5:
 		return
@@ -727,6 +732,8 @@ func _reset_command_screen(restoring := false) -> void:
 	_civilian_incidents = PackedStringArray()
 	_foundered.clear()
 	_unannounced.clear()
+	_reported_rockets.clear()
+	_pending_sonar_cues.clear()
 	_gunfire_called_at = -INF
 	_dc_reported.clear()
 	_contacts_called.clear()
@@ -962,6 +969,10 @@ func _capture_presentation() -> Dictionary:
 	var foundered := []
 	for u: Unit in _foundered:
 		foundered.append(u.id)
+	var pending := []
+	for w in _unannounced:
+		if w.phase != Weapon.Phase.DEAD:
+			pending.append(w.id)
 	var selected := []
 	for u: Unit in map.selected:
 		selected.append(u.id)
@@ -976,6 +987,8 @@ func _capture_presentation() -> Dictionary:
 		"unread_alerts": data_display.unread_alerts,
 		"orders_seen": map.tasking_notice.seen,
 		"stats": _stats.duplicate(),
+		"reported_rockets": _reported_rockets.duplicate(),
+		"pending_threats": pending,
 		"losses": _losses,
 		"kills": _kills,
 		"reported_kills": _reported_kills,
@@ -1025,6 +1038,17 @@ func _restore_presentation(d: Dictionary) -> void:
 	var unread: Variant = d.get("unread_alerts", 0)
 	data_display.unread_alerts = maxi(0, int(unread)) if unread is int or unread is float else 0
 	_stats = EMPTY_STATS.merged(d.get("stats", {}), true)
+	_reported_rockets.assign(d.get("reported_rockets", []))
+	# A quiet boat may be the only listener so far. Detection fires only
+	# once, so keep the call pending across a save until the link returns.
+	_unannounced.clear()
+	var rounds := {}
+	for w in simulation.weapon_manager.in_flight:
+		rounds[w.id] = w
+	for id in d.get("pending_threats", []):
+		if rounds.has(id):
+			_unannounced.append(rounds[id])
+			rounds.erase(id)
 	_losses = PackedStringArray(d.get("losses", []))
 	_kills = PackedStringArray(d.get("kills", []))
 	# Older saves have no record of which events were witnessed.
@@ -3252,6 +3276,8 @@ func _on_threat_detected(faction: String, w: Weapon) -> void:
 		if not _unannounced.has(w):
 			_unannounced.append(w)
 		return
+	if w.delivery_spec != null:
+		_unannounced.erase(w)  # a pending call for the rocket is superseded by the torpedo
 	_announce_threat(w)
 
 
@@ -3277,7 +3303,11 @@ static func _inbound_label(w: Weapon, missile: String) -> String:
 
 
 func _announce_threat(w: Weapon) -> void:
-	_stats["hostile_rounds"] += 1
+	# A rocket sighting and a later torpedo warning are two calls for one round.
+	if w.spec.delivery_payload_id != "":
+		_reported_rockets.append(w.id)
+	if w.delivery_spec == null or not _reported_rockets.has(w.id):
+		_stats["hostile_rounds"] += 1
 	if w.threat_class() == "shell":
 		# A gun fires many rounds a minute: the first of a shoot is called, without the missile
 		# alarm, and the rest of it is not.
@@ -3431,6 +3461,8 @@ const ROUND_LOSS_WORDS := {
 
 
 func _on_own_round_resolved(w: Weapon) -> void:
+	if w != null and not _reported_rockets.is_empty():
+		_reported_rockets.erase(w.id)
 	if w == null or w.faction != simulation.player_faction or w.is_interceptor():
 		return
 	if not ROUND_LOSS_WORDS.has(w.dead_reason) or w.spec.is_gun():
@@ -4049,6 +4081,7 @@ func _apply_order_to_selection(order: Order) -> void:
 	var deployed: Array[Unit] = []
 	var accepted_receipt := ""
 	var acknowledged_by: Unit
+	var pinging := 0
 	var detour: Unit
 	# At a raster coastline beyond the simulation's polygon box an aircraft
 	# can take the leg, but that mustn't send its accompanying ships inland.
@@ -4065,6 +4098,12 @@ func _apply_order_to_selection(order: Order) -> void:
 				elif _receives_report(u):
 					if acknowledged_by == null:
 						acknowledged_by = u
+					if order.type in [Order.Type.ACTIVE_SONAR, Order.Type.PASSIVE_SONAR, Order.Type.DEPLOY_DIPPING_SONAR, Order.Type.ASW_SEARCH]:
+						_pending_sonar_cues.erase(u)
+						if u.active_sonar_on and not u.active_sonar_emitting(true):
+							_pending_sonar_cues[u] = true
+						elif order.type == Order.Type.ACTIVE_SONAR:
+							pinging += 1
 					if order.type == Order.Type.MOVE and not order.append and detour == null and u.needs_sea_room() and u.waypoints.size() > 1:
 						detour = u
 				if order.type == Order.Type.DEPLOY_COUNTERMEASURES:
@@ -4088,6 +4127,14 @@ func _apply_order_to_selection(order: Order) -> void:
 		if accepted > 0:
 			var away := int(_stats.get("launched", 0)) - interceptors_before
 			receipt = _order_acknowledgement(order) + (" · %d interceptor%s away" % [away, "" if away == 1 else "s"] if away > 0 else " · cleared to fire as it closes")
+	# The hotkey, button and menu all report the same wet sets. A queued order is silent.
+	if order.type in [Order.Type.ACTIVE_SONAR, Order.Type.PASSIVE_SONAR] and acknowledged_by != null:
+		if pinging > 0:
+			SoundFx.play("ping", 0.5)
+		if accepted == 1:
+			receipt = DataDisplay.sonar_order_status(acknowledged_by)
+		elif order.type == Order.Type.ACTIVE_SONAR:
+			receipt = "Active sonar selected · %d pinging" % pinging
 	if queued > 0:
 		receipt = "Queued for submarine check-in · %d orders" % queued if queued == accepted else "%d orders sent · %d queued for submarine check-in" % [accepted - queued, queued]
 	_report_orders(order, accepted, refused, receipt, "%s: %s" % [refused_by, refusal.to_lower()] if refusal != "" else "", acknowledged_by)
@@ -4169,7 +4216,7 @@ static func _refusal_reason(u: Unit, order: Order) -> String:
 		Order.Type.SET_ALTITUDE:
 			return "Not airborne"
 		Order.Type.DEPLOY_SONOBUOY:
-			return "No sonobuoys to drop here"
+			return AviationManager.sonobuoy_rejection(u)
 		Order.Type.SET_EMCON:
 			return "Nothing aboard radiates"
 		Order.Type.FORM_UP:
@@ -4383,6 +4430,8 @@ static func _order_acknowledgement(order: Order) -> String:
 			return "All stop, aye"
 		Order.Type.RETURN_TO_BASE:
 			return "Returning to %s" % (order.recovery_base.callsign if order.recovery_base != null else "base")
+		Order.Type.DEPLOY_SONOBUOY:
+			return "Sonobuoy listening · Hover over the ring for depth and time remaining"
 		Order.Type.INTERCEPT:
 			return "Engaging inbound #%d" % order.threat.id if order.threat != null else "Engaging inbound weapons"
 	return order.describe().capitalize() + ", aye"
@@ -4401,26 +4450,22 @@ func _toggle_radar_on_selection() -> void:
 		return
 	var silencing := active == capable
 	_apply_order_to_selection(Order.silence_radar() if silencing else Order.activate_radar())
-	_report_sensor_change("Radar", silencing)
+	_report_radar_change(silencing)
 
 
 ## Says what a sensor switch did to the picture, in words the chart's shading also shows: what
 ## coverage the hooked platforms gave up or added, and what still covers the force. Reads only the
 ## commander's own units.
-func _report_sensor_change(sensor: String, switched_off: bool) -> void:
+func _report_radar_change(switched_off: bool) -> void:
 	var own: Array = map.selected.filter(func(u: Unit) -> bool: return u.faction == simulation.player_faction)
 	if own.is_empty():
 		return
 	var still := SensorCoverage.discs(map._own_units())
 	var radars := still.filter(func(d: Vector4) -> bool: return d.w == SensorCoverage.RADAR_SURFACE).size()
-	if sensor == "Radar" and switched_off:
+	if switched_off:
 		radio.advise("Radar silent on %d platform%s · %d radar%s still lighting the chart · contacts only they held go stale in a minute; ESM still hears emitters" % [own.size(), "" if own.size() == 1 else "s", radars, "" if radars == 1 else "s"])
-	elif sensor == "Radar":
-		radio.advise("Radar radiating on %d platform%s · %d radar%s lighting the chart · your emissions can now be heard by enemy ESM" % [own.size(), "" if own.size() == 1 else "s", radars, "" if radars == 1 else "s"])
-	elif switched_off:
-		radio.advise("Sonar passive: listening only, nothing transmitted")
 	else:
-		radio.advise("Sonar active: firm ranges inside the inner ring, and every submarine nearby hears the ping")
+		radio.advise("Radar radiating on %d platform%s · %d radar%s lighting the chart · your emissions can now be heard by enemy ESM" % [own.size(), "" if own.size() == 1 else "s", radars, "" if radars == 1 else "s"])
 
 
 ## Formation orders are per-unit, so they cannot go through the broadcast path.
@@ -4495,6 +4540,19 @@ func _toggle_emcon_on_selection() -> void:
 	_apply_order_to_selection(Order.set_emcon(state != 1))
 
 
+## Active can be ordered before the dome is wet. Sound its first transmission only
+## while the commander is still following that platform. Group starts share a cue.
+func _consume_sonar_cue() -> bool:
+	var heard := false
+	for u: Unit in _pending_sonar_cues.keys():
+		if u.faction != simulation.player_faction or not _receives_report(u) or not u.is_engageable() or not u.active_sonar_on or not map.selected.has(u):
+			_pending_sonar_cues.erase(u)
+		elif u.active_sonar_emitting(true):
+			_pending_sonar_cues.erase(u)
+			heard = true
+	return heard
+
+
 func _toggle_sonar_on_selection() -> void:
 	var capable := 0
 	var active := 0
@@ -4508,11 +4566,6 @@ func _toggle_sonar_on_selection() -> void:
 		return
 	var quieting := active == capable
 	_apply_order_to_selection(Order.passive_sonar() if quieting else Order.active_sonar())
-	_report_sensor_change("Sonar", quieting)
-	for u in map.selected:
-		if u.active_sonar_on and _receives_report(u):
-			SoundFx.play("ping", 0.5)
-			break
 
 
 ## These callbacks receive the commander's known contact, including its last plot after loss.

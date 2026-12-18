@@ -673,7 +673,7 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 			continue
 		var self_noise := Detection.self_noise_factor(observer, s)
 		passive_k = maxf(passive_k, s.passive_sensitivity_nm * self_noise * efficiency * environment)
-		emission_k = maxf(emission_k, s.passive_sensitivity_nm * 1.8 * self_noise)
+		emission_k = maxf(emission_k, s.passive_sensitivity_nm * Detection.PING_INTERCEPT_GAIN * self_noise)
 		if Detection.has_baffles(observer, s):
 			baffled_set = s
 		else:
@@ -724,16 +724,19 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 			if r > reach:
 				reach = r
 				sensor = s
-		var emission := Detection.active_sonar_detection_nm(observer, target) if pings else 0.0
-		if emission > reach:
-			reach = emission
-			if sensor == null:
-				sensor = _first_sonar(observer)
+		if pings:
+			var receiver := Detection.ping_receiver(observer, target)
+			var emission := Detection.ping_reach_nm(observer, receiver)
+			if emission > reach:
+				reach = emission
+				sensor = receiver
+		# Zero means no echo, including a stowed set directly over a boat.
+		var in_active_reach := active_reach > 0.0 and d <= active_reach
 		var in_passive_reach := sensor != null and reach > 0.0 and d <= reach
-		if d <= active_reach or in_passive_reach:
+		if in_active_reach or in_passive_reach:
 			if Detection.acoustic_path_blocked(observer, target):
 				continue  # sound does not go through rock, pinging or listening
-			if d <= active_reach:
+			if in_active_reach:
 				_report_active(observer, target, d, active_reach, rate, now)
 			else:
 				_report_passive(observer, target, d, reach, sensor, rate, now)
@@ -768,13 +771,6 @@ func _try_convergence_zone(observer: Unit, target: Unit, d: float, rate: float, 
 			return
 		_report_cz(observer, target, d, zone, s, rate, now)
 		return
-
-
-func _first_sonar(u: Unit) -> SensorSpec:
-	for s in u.sensors:
-		if s.kind == "sonar":
-			return s
-	return null
 
 
 func _report_active(observer: Unit, target: Unit, d: float, reach: float, rate: float, now: float) -> void:

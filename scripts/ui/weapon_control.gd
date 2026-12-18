@@ -235,6 +235,8 @@ func refresh() -> void:
 			# The near figure is the range a shot is refused inside: for a torpedo, beyond its enable run.
 			item.set_text(5, "%.1f - %s" % [Combat.minimum_range_nm(spec), Geo.format_nm(Combat.effective_range_nm(u, spec))])
 			item.set_text(6, "%ds" % int(check.get("flight_time_s", 0.0)) if check.has("flight_time_s") else "--")
+			if spec.delivery_payload_id != "" and check.has("flight_time_s"):
+				item.set_tooltip_text(6, "Time to splashdown. The torpedo then searches underwater.")
 			var state: String = str(check.reason)
 			if check.ok:
 				var delay := wm.ready_in_s(u, spec, SimClock.sim_time)
@@ -472,7 +474,7 @@ func _refresh_traffic() -> void:
 				if not ids.has(contact.id):
 					ids.append(contact.id)
 	_traffic.visible = not ids.is_empty()
-	_traffic.text = "TRAFFIC RISK · %s: protected reports overlap the terminal search area. Confirm geometry before firing." % ", ".join(ids)
+	_traffic.text = "TRAFFIC RISK · %s in the weapon search area. Confirm geometry before firing." % ", ".join(ids)
 	_traffic.tooltip_text = _traffic.text
 
 

@@ -196,6 +196,21 @@ static func _shape_problem(snap: Dictionary) -> String:
 	for node in snap["managers"].values():
 		if typeof(node) != TYPE_DICTIONARY:
 			return "managers"
+	# The buoy id keys bearing histories and chart markers. Reusing one merges two listeners.
+	var next_buoy: Variant = snap["managers"].get("AviationManager", {}).get("_next_buoy_id", 1)
+	if typeof(next_buoy) != TYPE_INT or next_buoy < 1:
+		return "next sonobuoy id"
+	var buoy_ids := {}
+	for b: Dictionary in snap.get("sonobuoys", []):
+		var id: Variant = b.get("id")
+		if typeof(id) != TYPE_INT or id < 1 or id >= next_buoy or buoy_ids.has(id):
+			return "sonobuoy id"
+		buoy_ids[id] = true
+		var position: Variant = b.get("position")
+		if not position is Vector2 or not position.is_finite() or not _valid_elapsed(b.get("expires_at")):
+			return "sonobuoy position or expiry"
+		if typeof(b.get("faction")) != TYPE_STRING or not _finite(b.get("sensitivity_nm")) or not _finite(b.get("bottom_m", -1.0)) or not _finite(b.get("hydrophone_depth_m", 27.0)):
+			return "sonobuoy settings"
 	var queues := _queue_problem(snap["managers"])
 	if queues != "":
 		return queues

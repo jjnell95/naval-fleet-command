@@ -316,6 +316,33 @@ func test_continuation_through_group_attacks_matches_the_uninterrupted_battle() 
 	_free()
 
 
+func test_air_patrol_reloads_the_buoy_field_and_continues_with_the_same_drops() -> void:
+	_fresh("res://data/scenarios/training_asw.json", 31)
+	# An empty patrol leg keeps the crew laying the field instead of pursuing the exercise boat.
+	_unit("Exercise Submarine").position = Vector2(-25, 0)
+	var a := _unit("Seahawk Practice")
+	a.patrol_route = [a.position, Vector2(20, 0)]
+	_sim.ai_plays_player = true
+	_sim._build_ai(false)
+	SimClock.advance(2.25)
+	var saved := _write_and_read(SimSnapshot.capture(_sim))
+	assert_eq(saved.sonobuoys.size(), 1)
+	var controller: AIController = _sim.ai_controllers["BLUE"]
+	assert_true(controller._board(a).has("last_buoy_position"))
+	SimClock.advance(260.0)
+	assert_true(_sim.aviation_manager.sonobuoys.size() >= 2, "the saved patrol extends the field")
+	var expected := _bytes()
+	assert_eq(_sim.restore_snapshot(saved), "")
+	SimClock.advance(260.0)
+	assert_true(_bytes() == expected, "same ids, settings, AI orders and deployment times")
+	for key in ["position", "expires_at", "id"]:
+		var broken := saved.duplicate(true)
+		broken.sonobuoys[0][key] = {"position": Vector2.INF, "expires_at": NAN, "id": saved.managers.AviationManager._next_buoy_id}[key]
+		assert_true(_sim.restore_snapshot(broken).contains("sonobuoy"), key)
+		assert_true(_bytes() == expected, "a damaged listener leaves the running patrol intact")
+	_free()
+
+
 func test_restore_into_the_same_simulation_is_an_identity() -> void:
 	_fresh(PASSAGE, 31)
 	SimClock.advance(612.75)  # off the one- and two-second cycle boundaries
