@@ -155,6 +155,7 @@ func test_cycle_channel_cache_matches_allocations_and_updates_after_each_shot() 
 	assert_true(not wm.channel_available(ship, b), "first shot reserves cycle channel")
 	assert_eq(wm.channel_loads().get(ship), 1)
 	a.phase = Weapon.Phase.DEAD
+	assert_true(wm.channel_loads().is_empty())
 	assert_true(wm.channel_available(ship, b), "defeated threat releases channel")
 	wm.end_channel_batch()
 	assert_eq(wm.channel_targets(ship).size(), 0)
@@ -244,7 +245,6 @@ func test_ai_cycle_commit_counts_update_when_launches_fire_and_queued_rounds_lea
 	brain.weapon_manager = wm
 	brain.faction = "BLUE"
 	brain._in_decision_cycle = true
-	wm.weapon_launched.connect(brain._on_cycle_salvo)
 	var ship := _ship("usn_cg_ticonderoga")
 	var t := _track()
 	t.id = "T9001"
@@ -254,9 +254,32 @@ func test_ai_cycle_commit_counts_update_when_launches_fire_and_queued_rounds_lea
 	wm.tick(0, 8)
 	assert_eq(wm.in_flight.size(), 2)
 	assert_eq(brain._rounds_already_committed(t), 2, "the queued round leaving for the air is not counted twice")
-	wm.weapon_launched.disconnect(brain._on_cycle_salvo)
 	brain._in_decision_cycle = false
 	assert_eq(brain._rounds_already_committed(t), 2, "the next decision reads the same commitment")
 	assert_eq(int(wm.rounds_committed_by_track_id("RED").get(t.id, 0)), 0, "another side's T-number is its own")
 	brain.free()
+	wm.free()
+
+
+func test_cancelling_queued_rounds_releases_only_their_guidance_channels_in_a_batch() -> void:
+	Terrain.clear()
+	var ship := _ship()
+	ship.spec = ship.spec.duplicate()
+	ship.spec.fire_control_channels = 2
+	var wm := WeaponManager.new()
+	var sam := DataDB.weapon("cw90_sm1mr")
+	var first := _track()
+	var second := _track("air", Vector2(0, 12))
+	wm.begin_channel_batch()
+	assert_true(wm.launch(ship, sam, first, 2, 0))
+	assert_true(wm.launch(ship, sam, second, 1, 0, 42))
+	assert_eq(wm.channel_loads().get(ship), 2)
+	assert_eq(wm.cancel_salvo(ship, first), 1)
+	assert_eq(wm.channel_loads().get(ship), 2, "first target still has a round in flight")
+	assert_eq(wm.cancel_group(42), 1)
+	assert_eq(wm.channel_loads().get(ship), 1)
+	assert_true(wm.channel_available(ship, _track()), "a new target may take the released channel")
+	var held := wm.channel_targets(ship).duplicate()
+	wm.end_channel_batch()
+	assert_eq(held, wm.channel_targets(ship))
 	wm.free()

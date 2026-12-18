@@ -61,7 +61,15 @@ const ARM_MEMORY_PK := 0.4
 const ARM_MEMORY_NM := 0.25
 const ARM_SENSOR_LOSS := 0.75
 
-var unit_manager: UnitManager
+var unit_manager: UnitManager:
+	set(value):
+		# The commander can issue orders as soon as a save opens, before the first tick.
+		if is_instance_valid(unit_manager) and unit_manager.order_issued.is_connected(_on_order_issued):
+			unit_manager.order_issued.disconnect(_on_order_issued)
+		unit_manager = value
+		if unit_manager != null:
+			unit_manager.order_issued.connect(_on_order_issued)
+
 ## The plot this engagement is fought on. Wiring it also makes it the plot launch discipline is
 ## checked against by callers that reach Combat directly.
 var track_manager: TrackManager:
@@ -70,7 +78,7 @@ var track_manager: TrackManager:
 		Combat.picture_source = value
 var rng := RandomNumberGenerator.new()
 var in_flight: Array[Weapon] = []
-var revision := 0  # presentation invalidation for launches/cancellations while paused
+var revision := 0  # invalidate AI commitments and presentation on launches, cancellations and losses
 
 var _channel_batch := false
 var _channel_cache: Dictionary = {}
@@ -243,6 +251,8 @@ func cancel_salvo(shooter: Unit, track: Track = null) -> int:
 	_pending = retained
 	if count > 0:
 		revision += 1
+		if _channel_batch:
+			_channel_cache = _all_channel_targets()
 	for p: Dictionary in dropped:
 		queued_round_dropped.emit(p.shooter, p.spec, p.track, int(p.get("group", -1)), shooter.alive, "CANCELLED")
 	return count
@@ -283,6 +293,8 @@ func cancel_group(group_id: int, shooter: Unit = null, key := "", reason := "CAN
 	_pending = retained
 	if not dropped.is_empty():
 		revision += 1
+		if _channel_batch:
+			_channel_cache = _all_channel_targets()
 	for p: Dictionary in dropped:
 		queued_round_dropped.emit(p.shooter, p.spec, p.track, group_id, p.shooter.alive, reason)
 	return dropped.size()
@@ -386,14 +398,14 @@ func defeat_weapon(threat: Weapon, reason: String, by_unit: Unit = null) -> void
 		return
 	threat.phase = Weapon.Phase.DEAD
 	threat.dead_reason = reason
+	if _channel_batch:
+		_channel_cache = _all_channel_targets()
 	revision += 1
 	weapon_defeated.emit(threat, reason, by_unit)
 
 
 func tick(dt: float, now: float) -> void:
 	now_s = now
-	if unit_manager != null and not unit_manager.order_issued.is_connected(_on_order_issued):
-		unit_manager.order_issued.connect(_on_order_issued)
 	_sort_pending()
 	for p: Dictionary in _pending.duplicate():
 		var check := engagement_check(p.shooter, p.spec, p.track, now, true)
@@ -422,6 +434,12 @@ func tick(dt: float, now: float) -> void:
 func _on_order_issued(u: Unit, order: Order) -> void:
 	if order.origin != "crew" and order.type in [Order.Type.ACTIVATE_RADAR, Order.Type.SILENCE_RADAR, Order.Type.SET_EMCON]:
 		u.radar_lit_for_defence_s = -1.0
+	# Withdraw permission immediately, including for a round temporarily off the plot.
+	# Otherwise a hold lifted before the next defence cycle leaves the old order live.
+	if (order.type == Order.Type.SET_ROE and u.roe == Unit.Roe.HOLD) or (order.type == Order.Type.SET_AIR_DEFENCE_MODE and u.auto_air_defence):
+		u.raid_clearance_until_s = -1.0
+		for w in in_flight:
+			w.intercept_cleared.erase(u.id)
 
 
 func clear() -> void:
@@ -1195,7 +1213,8 @@ func _all_channel_targets() -> Dictionary:
 
 func channel_loads() -> Dictionary:
 	var loads := {}
-	var all := _channel_cache if _channel_batch else _all_channel_targets()
+	# A dead target may not have been queried through channel_targets again yet.
+	var all := _all_channel_targets()
 	for shooter in all:
 		loads[shooter] = all[shooter].size()
 	return loads

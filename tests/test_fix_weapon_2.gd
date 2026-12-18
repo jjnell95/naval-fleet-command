@@ -787,3 +787,92 @@ func test_a_round_searching_on_still_takes_the_next_ship_of_the_group() -> void:
 	_tick(h[2], 300.0)
 	assert_true(consort.health < 100.0, "the rest of the group, close past the wreck, is still found")
 	_cleanup(h)
+
+
+func test_spending_the_last_point_round_does_not_hold_up_the_area_layer() -> void:
+	var point := _sam("point", 10.0, 1.0)
+	var area := _sam("area", 60.0, 1.0)
+	var ship := _ship("BLUE", Vector2.ZERO, [point, area], 1)
+	ship.spec.fire_control_channels = 4
+	var h := _harness([ship])
+	var first := _incoming(h[2], _asm(), Vector2(0, 5), ship, 900)
+	var second := _incoming(h[2], _asm(), Vector2(0, 30), ship, 901)
+	h[1].mark_detected("BLUE", first, 1.0, ship)
+	h[1].mark_detected("BLUE", second, 1.0, ship)
+	AirDefence.run_cycle(h[0], h[1], h[2], 1.0)
+	assert_eq(_sams_up(h[2], first), 1)
+	assert_eq(ship.magazine_count("point"), 0)
+	assert_eq(_sams_up(h[2], second), 1, "the second threat cannot wait for an empty launcher")
+	_cleanup(h)
+
+
+func test_hold_even_between_defence_cycles_withdraws_manual_clearances() -> void:
+	var set := _cleared_for_raid()
+	var ship: Unit = set[0]
+	var h: Array = set[1]
+	var first: Weapon = set[2]
+	h[1].begin_cycle()  # the round has gone below the horizon
+	assert_true(h[0].issue_order(ship, Order.set_roe(Unit.Roe.HOLD)))
+	assert_true(h[0].issue_order(ship, Order.set_roe(Unit.Roe.FREE)))
+	assert_true(not ship.cleared_for_raid(1.0))
+	assert_true(not first.intercept_cleared.has(ship.id), "reacquiring the round cannot restore an old clearance")
+	_cleanup(h)
+
+
+func test_radar_order_before_first_tick_takes_precedence_over_crew_timer() -> void:
+	var ship := _ship("BLUE", Vector2.ZERO)
+	var h := _harness([ship])
+	ship.radar_lit_for_defence_s = 5.0
+	assert_true(h[0].issue_order(ship, Order.set_emcon(false)))
+	AirDefence.run_cycle(h[0], h[1], h[2], 50.0)
+	assert_true(ship.radar_on, "a radar order given while paused after load must stand")
+	_cleanup(h)
+
+
+func test_a_destroyed_aircraft_no_longer_blocks_a_shot_into_a_merge() -> void:
+	var c := _air_raid(90.0)
+	var h: Array = c[0]
+	var escort := Unit.new()
+	escort.spec = (c[3] as Unit).spec
+	escort.faction = "BLUE"
+	escort.position = c[2].position
+	escort.flight_state = Unit.FlightState.RECOVERING
+	h[0].add_unit(escort)
+	assert_eq(AirDefence.engage_hostile_aircraft(h[0], c[1], h[2], 1.0, ["BLUE"]), 0)
+	escort.alive = false
+	assert_eq(AirDefence.engage_hostile_aircraft(h[0], c[1], h[2], 2.0, ["BLUE"]), 1)
+	c[1].free()
+	_cleanup(h)
+
+
+func test_a_lost_escort_cannot_keep_a_round_off_the_manual_defence_board() -> void:
+	var first := _ship("BLUE", Vector2.ZERO, [_sam("area", 60.0, 1.0)])
+	var second := _ship("BLUE", Vector2(1, 0), [_sam("area", 60.0, 1.0)])
+	var h := _harness([first, second])
+	_manual(first, h)
+	_manual(second, h)
+	var round := _incoming(h[2], _asm(), Vector2(0, 70), second)
+	h[1].mark_detected("BLUE", round, 1.0, second)
+	h[1].mark_detected("BLUE", round, 1.0, first)
+	assert_eq(AirDefence.order_intercept(first, round, h[0], h[1], h[2], 1.0).cleared, 1)
+	assert_true(AirDefence.awaiting_clearance(h[0], h[1], "BLUE").is_empty())
+	first.alive = false
+	assert_eq(AirDefence.awaiting_clearance(h[0], h[1], "BLUE"), [round])
+	_cleanup(h)
+
+
+func test_an_isolated_ships_raid_timer_does_not_follow_someone_elses_picture() -> void:
+	var set := _cleared_for_raid()
+	var ship: Unit = set[0]
+	var h: Array = set[1]
+	ship.spec.has_datalink = false
+	var other := _ship("BLUE", Vector2(4, 0))
+	h[0].add_unit(other)
+	h[1].begin_cycle()
+	var unseen := _incoming(h[2], _asm(), Vector2(4, 50), other, 901)
+	h[1].mark_detected("BLUE", unseen, 10.0, other)
+	var expiry := ship.raid_clearance_until_s
+	AirDefence.run_cycle(h[0], h[1], h[2], 10.0)
+	assert_eq(ship.raid_clearance_until_s, expiry)
+	assert_true(not unseen.intercept_cleared.has(ship.id))
+	_cleanup(h)

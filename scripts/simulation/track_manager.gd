@@ -87,6 +87,8 @@ var _next_number: Dictionary = {}  # faction -> int
 ## bearings, for tests and the measuring tools.
 var picture_filings := 0
 var bearing_solutions_worked := 0
+## Invalidate the AI's sorted view even if a signal handler changes the plot mid-decision.
+var picture_revision := 0
 ## When the sensor cycle being filed began. SensorManager spreads a cycle over the ticks of its
 ## second and sets this before each slice, so the reports of one cycle are merged as one look
 ## however many ticks they come in over; NAN, or a time outside that second, makes every report
@@ -207,6 +209,7 @@ func report_intel(faction: String, target: Unit, reported_pos: Vector2, error_nm
 	if target == null or find_track(faction, target) != null:
 		return null
 	var t := _new_track(faction, faction, target, reported_pos, now)
+	picture_revision += 1
 	t.reported = true
 	t.networked = true
 	t.last_seen_time = now
@@ -249,6 +252,7 @@ func _new_track(key: String, faction: String, target: Unit, position: Vector2, n
 
 func _observe_picture(key: String, faction: String, c: SensorContact, now: float, dt: float, shared: bool) -> void:
 	picture_filings += 1
+	picture_revision += 1
 	var cycle := _cycle_for(now)
 	var target := c.target
 	var t := find_track(key, target)
@@ -525,6 +529,7 @@ func _range_carried(t: Track) -> bool:
 
 
 func tick(now: float, dt: float) -> void:
+	picture_revision += 1
 	var cycle := _cycle_for(now)
 	for faction in _tracks.keys():
 		var list: Array = _tracks[faction]
@@ -599,6 +604,7 @@ static func assessed_health(t: Track, hint_id := "") -> float:
 ## Record a loss only on pictures with a current fix. A stale plot, bearing or unverified
 ## intelligence report continues to age like any other unwitnessed contact.
 func record_kill(target: Unit) -> void:
+	picture_revision += 1
 	for key in _by_target:
 		var index: Dictionary = _by_target[key]
 		var t: Track = index.get(target)
@@ -774,6 +780,7 @@ func designate(faction: String, t: Track, identity: String) -> bool:
 	t.identity_designated = identity != "UNKNOWN"
 	t.identity_evidence = DESIGNATION_EVIDENCE if identity != "UNKNOWN" else ""
 	if changed:
+		picture_revision += 1
 		track_classified.emit(faction, t)
 	return true
 
@@ -792,6 +799,7 @@ func observe_hostile_launch(observer: Unit, weapon: Weapon, now: float) -> void:
 		var t := find_track(key, weapon.shooter)
 		if t != null and t.identity != "HOSTILE":
 			t.identity = "HOSTILE"
+			picture_revision += 1
 			t.identity_evidence = "Observed hostile launch"
 			t.identity_designated = false
 			if t.networked:
@@ -881,6 +889,7 @@ func _next_id(faction: String) -> int:
 
 
 func clear() -> void:
+	picture_revision += 1
 	_by_target.clear()
 	_tracks.clear()
 	_local_keys.clear()

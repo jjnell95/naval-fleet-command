@@ -423,7 +423,7 @@ const MERGE_HEIGHT_SEPARATION_M := 1000.0
 static func own_aircraft_in_basket(unit_manager: UnitManager, shooter: Unit, spec: WeaponSpec, t: Track) -> bool:
 	var reach := spec.acquisition_radius_nm() + maxf(t.position_error_nm, 0.0)
 	for u: Unit in unit_manager.units:
-		if u == shooter or u.faction != shooter.faction or not u.in_flight() or u.position.distance_to(t.position) > reach:
+		if u == shooter or not u.alive or u.faction != shooter.faction or not u.in_flight() or u.position.distance_to(t.position) > reach:
 			continue
 		if t.altitude_m >= 0.0 and absf(u.altitude_m - t.altitude_m) > MERGE_HEIGHT_SEPARATION_M:
 			continue
@@ -450,9 +450,11 @@ static func _carry_raid_clearances(force: Array, inbound: Array, threat_manager:
 				(entry["weapon"] as Weapon).intercept_cleared.erase(u.id)
 		if u.raid_clearance_until_s < 0.0:
 			continue
-		u.raid_clearance_until_s = now + RAID_QUIET_S
 		for entry: Dictionary in inbound:
 			var w: Weapon = entry["weapon"]
+			if not threat_manager.visible_to(u, w):
+				continue
+			u.raid_clearance_until_s = now + RAID_QUIET_S
 			if not w.intercept_cleared.has(u.id) and threat_rejection(u, w, threat_manager) == "":
 				w.intercept_cleared.append(u.id)
 
@@ -470,12 +472,20 @@ static func awaiting_clearance(unit_manager: UnitManager, threat_manager: Threat
 		return out
 	for entry: Dictionary in inbound_threats(unit_manager, threat_manager, faction):
 		var w: Weapon = entry["weapon"]
-		if (entry["target"] as Unit).is_aircraft() or not w.intercept_cleared.is_empty():
+		if (entry["target"] as Unit).is_aircraft():
 			continue
+		# A clearance held only by a lost, out-of-ammunition or disconnected ship
+		# cannot answer this round for a consort that still has it on the plot.
+		var waiting := false
 		for u: Unit in manual:
-			if _waits_for_orders(u, w) and threat_manager.visible_to(u, w):
-				out.append(w)
+			if not threat_manager.visible_to(u, w) or not _waits_for_orders(u, w):
+				continue
+			if w.intercept_cleared.has(u.id):
+				waiting = false
 				break
+			waiting = true
+		if waiting:
+			out.append(w)
 	return out
 
 
@@ -683,8 +693,9 @@ static func _ship_plan(u: Unit, w: Weapon, tti: float, layers: Array, ballistic_
 	var shot := {}
 	var last_chance := {}
 	var point_later := {}
+	# Layers are sorted once per raid. An earlier shot may have emptied one already.
 	for spec: WeaponSpec in layers:
-		if not _can_intercept(spec, w) or not engages_guided(u, w, spec):
+		if u.magazine_count(spec.id) <= 0 or not _can_intercept(spec, w) or not engages_guided(u, w, spec):
 			continue
 		if d < spec.min_range_nm or _kept_for_ballistic(u, spec, w, layers, ballistic_held):
 			continue
@@ -734,7 +745,7 @@ static func _kept_for_ballistic(u: Unit, spec: WeaponSpec, w: Weapon, layers: Ar
 	if not ballistic_held and u.magazine_count(spec.id) > BALLISTIC_RESERVE_ROUNDS:
 		return false
 	for other: WeaponSpec in layers:
-		if other != spec and not other.target_types.has("ballistic") and _can_intercept(other, w):
+		if other != spec and not other.target_types.has("ballistic") and u.magazine_count(other.id) > 0 and _can_intercept(other, w):
 			return true
 	return false
 
