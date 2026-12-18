@@ -56,6 +56,7 @@ var _hh := 0
 var _present := false
 
 static var _grid: ArrayMesh
+static var _reduced_grid: ArrayMesh
 static var _height_textures: Dictionary = {}
 static var _depth_textures: Dictionary = {}
 static var _height_data: Dictionary = {}
@@ -403,17 +404,30 @@ func height_at(p: Vector2, inland_m := INF) -> float:
 
 # --- Grid ----------------------------------------------------------------------------------
 
-## One square grid, (MESH_CELLS + 1)^2 vertices over the whole window, spaced finely at the
-## centre and coarsely at the edge. Flat: the shader lifts it.
-static func grid_mesh() -> ArrayMesh:
-	if _grid != null:
-		return _grid
-	var n := MESH_CELLS + 1
+## Both grids use the same coast masks and the same extent. Only the
+## resolution of the 3D relief changes in the reduced observer.
+func set_reduced(reduced: bool) -> void:
+	_mesh.mesh = grid_mesh(reduced)
+
+
+static func grid_mesh(reduced := false) -> ArrayMesh:
+	if reduced:
+		if _reduced_grid == null:
+			_reduced_grid = _build_grid(MESH_CELLS >> 1)
+		return _reduced_grid
+	if _grid == null:
+		_grid = _build_grid(MESH_CELLS)
+	return _grid
+
+
+## Spaced finely at the centre and coarsely at the edge. Flat until the shader lifts it.
+static func _build_grid(cells: int) -> ArrayMesh:
+	var n := cells + 1
 	var half := MESH_HALF_NM * WorldPresentation.NM_TO_M
 	var coords := PackedFloat32Array()
 	coords.resize(n)
 	for i in n:
-		var t := 2.0 * float(i) / float(MESH_CELLS) - 1.0
+		var t := 2.0 * float(i) / float(cells) - 1.0
 		coords[i] = signf(t) * pow(absf(t), MESH_POWER) * half
 	var vertices := PackedVector3Array()
 	vertices.resize(n * n)
@@ -424,10 +438,10 @@ static func grid_mesh() -> ArrayMesh:
 			vertices[j * n + i] = Vector3(coords[i], 0.0, coords[j])
 			normals[j * n + i] = Vector3.UP
 	var indices := PackedInt32Array()
-	indices.resize(MESH_CELLS * MESH_CELLS * 6)
+	indices.resize(cells * cells * 6)
 	var k := 0
-	for j in MESH_CELLS:
-		for i in MESH_CELLS:
+	for j in cells:
+		for i in cells:
 			var a := j * n + i
 			indices[k] = a
 			indices[k + 1] = a + 1
@@ -444,6 +458,5 @@ static func grid_mesh() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.custom_aabb = AABB(Vector3(-half, -50.0, -half), Vector3(half * 2.0, 7000.0, half * 2.0))
-	_grid = mesh
 	return mesh
 

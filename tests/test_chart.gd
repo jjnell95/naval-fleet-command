@@ -250,6 +250,34 @@ func test_paused_tactical_rasters_can_clear_and_restore_coverage() -> void:
 	manager.free()
 
 
+func test_the_cached_chart_follows_the_live_plot_at_fractional_scales() -> void:
+	var map := TacticalMap.new()
+	map.size = Vector2(1280, 465)
+	map.scale = Vector2(1.25, 1.25)
+	(Engine.get_main_loop() as SceneTree).root.add_child(map)
+	var target := map._floor.get_viewport() as SubViewport
+	assert_true(target != null)
+	for extent: Vector2 in [Vector2(1280, 465), Vector2(960, 539)]:
+		map.size = extent
+		var pixels := map.get_viewport().get_stretch_transform() * map.get_global_transform_with_canvas()
+		assert_eq(target.size, Vector2i((pixels * extent).round()))
+		for layer: Control in [map._floor, map._land, map._coast_layer]:
+			assert_eq(layer.size, map.size)
+			assert_eq(layer.get_viewport(), target)
+			assert_eq(target.canvas_transform * layer.size, pixels * map.size)
+			target.render_target_update_mode = SubViewport.UPDATE_DISABLED
+			layer.draw.emit()
+			assert_eq(target.render_target_update_mode, SubViewport.UPDATE_ONCE)
+	var pane := Control.new()
+	pane.size = Vector2(720, 268)
+	(Engine.get_main_loop() as SceneTree).root.add_child(pane)
+	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map.reparent(pane, false)
+	assert_eq(map._floor.size, pane.size, "a swap must refit after the viewport is back in the tree")
+	assert_eq(target.size, Vector2i((map.get_viewport().get_stretch_transform() * (map.scale * pane.size)).round()))
+	pane.free()
+
+
 # --- Regional map -----------------------------------------------------------------------
 
 func test_regional_dots_follow_chart_filters_and_friendly_position_reports() -> void:

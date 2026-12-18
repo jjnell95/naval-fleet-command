@@ -73,6 +73,12 @@ func test_small_pane_keeps_every_pixel_and_rechecks_when_expanded() -> void:
 	var main := _main()
 	var view := main._world_view
 	main._run_palette_action("observer_quality_performance")
+	view.size = Vector2(710, 270)
+	assert_eq(view._container.stretch_shrink, 2)
+	var reduced := WorldLand.grid_mesh(true)
+	assert_eq(view._scene.land._mesh.mesh, reduced)
+	assert_true(reduced.surface_get_array_len(0) < WorldLand.grid_mesh().surface_get_array_len(0))
+	assert_eq(reduced.get_aabb(), WorldLand.grid_mesh().get_aabb())
 	view.size = Vector2(440, 225)
 	assert_eq(view._container.stretch_shrink, 1)
 	assert_eq(view._viewport.msaa_3d, Viewport.MSAA_DISABLED)
@@ -80,6 +86,8 @@ func test_small_pane_keeps_every_pixel_and_rechecks_when_expanded() -> void:
 	assert_eq(view._container.stretch_shrink, 2)
 	view.size = Vector2(1200, 214)
 	assert_eq(view._container.stretch_shrink, 1)
+	view.set_quality(ObserverQuality.FULL, false)
+	assert_eq(view._scene.land._mesh.mesh, WorldLand.grid_mesh())
 	_cleanup(main)
 
 
