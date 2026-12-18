@@ -57,8 +57,11 @@ var simulation: Simulation
 var rig := WorldCamera.new()
 ## The font for the camera label; the screen shell may hand in its own data face.
 var label_font: Font
-## True while a modal screen covers the pane: nothing renders, nothing is processed.
+## True while a modal screen covers the pane: nothing renders, nothing is processed (but for the
+## one frame `prewarm` draws behind the pre-mission briefing).
 var suspended := false
+## True for the one frame `prewarm` draws while the pane is still hidden.
+var _prewarming := false
 var _large_observer := false
 ## Dev only: seconds added to the clock for the sun, to look at dusk or night on demand.
 var sun_offset_s := 0.0
@@ -481,8 +484,33 @@ func _live() -> bool:
 	return is_visible_in_tree() and not suspended and size.x >= 2.0 and size.y >= 2.0
 
 
+## Draws the opening picture once while the pane is still behind the pre-mission briefing, so
+## its models are instanced and the renderer has compiled their finishes and the sea's and sky's
+## shaders before command is taken. Left to the first frame of play, all of that lands at once
+## (over half a second on a software renderer). The pane goes back to sleep once it is drawn.
+func prewarm() -> void:
+	# A headless run draws nothing, so it has nothing to compile.
+	if DisplayServer.get_name() == "headless":
+		return
+	if _live() or _prewarming or map == null or simulation == null or not is_visible_in_tree() or size.x < 2.0 or size.y < 2.0:
+		return
+	if _viewport == null:
+		_build_observer()
+	_prewarming = true
+	_scene.set_running(true)
+	_apply_quality(true)
+	_process(0.0)
+	RenderingServer.frame_post_draw.connect(_end_prewarm, CONNECT_ONE_SHOT)
+
+
+func _end_prewarm() -> void:
+	_prewarming = false
+	_sync_visibility()
+
+
 ## Allocate the terrain, sky and render targets when the pane is first shown. The operations
-## desk and briefing keep the camera controls available without constructing the 3D world.
+## desk keeps the camera controls available without constructing the 3D world; the pre-mission
+## briefing has it built once behind the orders (see `prewarm`).
 func _build_observer() -> void:
 	_container = SubViewportContainer.new()
 	_container.name = "ViewportContainer"
@@ -546,11 +574,11 @@ func _sync_visibility() -> void:
 # --- Per frame -----------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	if map == null or simulation == null or not _live():
+	if map == null or simulation == null or not (_live() or _prewarming):
 		SoundFx.clear_observer()
 		return
 	var t0 := Time.get_ticks_usec()
-	if quality.sample(delta, SimClock.paused):
+	if not _prewarming and quality.sample(delta, SimClock.paused):
 		_apply_quality(true)
 	var player := simulation.player_faction
 	var um := simulation.unit_manager

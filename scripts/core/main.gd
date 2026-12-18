@@ -1572,6 +1572,10 @@ func _show_briefing() -> void:
 	_briefing._guide.set_pressed_no_signal(_command_guide.enabled)
 	_briefing.show()
 	_briefing.call_deferred("focus_default")
+	# While the commander reads the orders, the 3D pane behind them draws the opening picture
+	# once, so taking command does not stall on loading its models and compiling its shaders.
+	if not _command_taken and _world_view != null:
+		_world_view.call_deferred("prewarm")
 
 
 func _hide_screens(restore_pause := true) -> void:
