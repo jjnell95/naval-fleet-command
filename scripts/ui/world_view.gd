@@ -591,6 +591,7 @@ func _process(delta: float) -> void:
 	var threat_revision := simulation.threat_manager.revision if simulation.threat_manager != null else -1
 	var datalink := reference != null and reference.datalink_connected()
 	if SimClock.sim_time != _entries_time or reference != _entries_reference or weapon_revision != _entries_weapon_revision or threat_revision != _entries_threat_revision or datalink != _entries_datalink or focus_changed or hooked_anew or action_serial != _entries_action_serial or Debug.enabled:
+		var t_entries := Time.get_ticks_usec()
 		_pause_frames.clear()
 		_entries_time = SimClock.sim_time
 		_entries_reference = reference
@@ -621,13 +622,16 @@ func _process(delta: float) -> void:
 			_scene.settle()
 		_cull_centre = _origin_nm
 		_entries = WorldPresentation.cull(entries, _origin_nm, _focus_key, WorldPresentation.MAX_RANGE_NM, WorldPresentation.MAX_ENTITIES, subject_key)
+		Debug.time_add("world/entries", Time.get_ticks_usec() - t_entries)
 	_scene.origin_nm = _origin_nm
 	var chart: Dictionary = simulation.scenario.get("map", {})
 	var unix := float(SimClock.start_unix_time if SimClock.start_unix_time > 0 else _default_unix) + SimClock.sim_time + sun_offset_s
 	_update_sun(unix, chart)
 	var under := _scene.dive.key != ""
 	_scene.allow_dive = _dive_enabled and rig.mode == CAM_TETHER
+	var t_scene := Time.get_ticks_usec()
 	_scene.update(delta, _entries, subject_key if subject_key != "" else _focus_key)
+	Debug.time_add("world/scene", Time.get_ticks_usec() - t_scene)
 	# The surface and underwater orbits have different home ranges.
 	if under != (_scene.dive.key != ""):
 		rig.cut()
@@ -645,8 +649,10 @@ func _process(delta: float) -> void:
 		_crossing.tween_callback(_waterline.hide)
 	for e: Dictionary in _scene.take_events():
 		_witnessed(e["kind"], e["at"], e.get("key", ""), e)
+	var t_camera := Time.get_ticks_usec()
 	_update_camera(delta)
 	_update_subject_label()
+	Debug.time_add("world/camera", Time.get_ticks_usec() - t_camera)
 	_rain.visible = _scene.dive.key == "" and _scene.rain_intensity > 0.0 and _scene.camera.position.y < _scene.cloud_base_m
 	if _rain.visible:
 		_rain_material.set_shader_parameter("weather_time", _scene.weather_time)

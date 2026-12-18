@@ -20,6 +20,12 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(_delta)
+	Debug.time_add("ui/readiness", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(_delta: float) -> void:
 	refresh()
 
 

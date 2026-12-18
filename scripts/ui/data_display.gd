@@ -120,6 +120,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/data", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	_blink += delta
 	_accum += delta
 	if _accum >= REFRESH_S:

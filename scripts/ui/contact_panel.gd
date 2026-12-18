@@ -219,6 +219,12 @@ func _on_item_activated(index: int) -> void:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/contacts", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	_accum += delta
 	if _accum >= REFRESH_S:
 		_accum = 0.0

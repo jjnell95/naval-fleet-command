@@ -283,6 +283,12 @@ func _gesture(event: InputEvent) -> void:
 		accept_event()
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/model_stage", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	if not is_visible_in_tree() or _model == null:
 		return
 	# During a search with no results only the pinned panel is visible.

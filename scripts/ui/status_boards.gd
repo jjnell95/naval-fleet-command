@@ -196,6 +196,12 @@ func _announce_comms() -> void:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/boards", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	if not showing_assessment():
 		return
 	_assessment_accum += delta

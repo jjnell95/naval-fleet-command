@@ -59,6 +59,12 @@ func _sync() -> void:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/observer", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	_elapsed += delta
 	if _elapsed >= 0.15:
 		_elapsed = 0.0
