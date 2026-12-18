@@ -319,7 +319,11 @@ The tool serves the checked-in `docs/play` packs on loopback and supplies the sa
 
 Default renderer selection follows Chromium. Use `--renderer=swiftshader` to measure software WebGL, or `--renderer=gl` to try desktop OpenGL in this temporary browser with Chromium’s GPU blocklist disabled. Check the reported renderer. Both can be software. `--headless` runs Chromium without a window. `--no-draw` keeps the browser game loop running with the viewports disabled, so its frame count measures processing only.
 
-For the native comparison use the same save and speed indices 3 and 5. The first command below measures game processing with a 60 FPS cap. The separate fleet benchmark measures the cost of a quarter-second simulation step.
+For a comparison with an older checkout, copy the same `.nfcsave` into its `work/bench/` directory. Run Node from the older checkout with the absolute path to the new `measure_taiwan.cjs`. The script reads the game and save from the current working directory. Check that the two outputs have the same `saveHash`, `renderer` and `viewport` and that `gamePack` identifies the intended build.
+
+For the native comparison use the same save and speed indices 3 and 5. The loop measures processing with a 60 FPS cap. The dummy display can report a square viewport. For a matching window, replace `--headless` in the loop with `--audio-driver Dummy --disable-vsync` and keep `--perf-no-draw`.
+
+The last three commands time quarter-second simulation steps over fixed intervals. The 1,000-hull mission uses fleet layout seed 83 and simulation seed 31. To compare versions, keep the same starting saves, alternate the runs and stop other benchmarks first. To check for changed battle outcomes, repeat with `--every=60` in place of `--no-digest` and compare the `[bench] digest` lines.
 
 ```sh
 for rate in 3 5; do
@@ -328,8 +332,22 @@ for rate in 3 5; do
     --load="$PWD/work/bench/pacific_02_taiwan_strait-s31-t2400.nfcsave" \
     --run="$rate" --perf=25 --perf-hold-rate --perf-no-draw --perf-fps=60
 done
+godot --headless --script tools/sim_bench.gd -- --from=2400 --span=600 --no-digest --path-max
 godot --headless --script tools/sim_bench.gd -- --fleet=1000 --span=120 --no-digest --path-max
+godot --headless --script tools/sim_bench.gd -- --fleet=1000 --from=360 --span=120 --no-digest --path-max
 ```
+
+The fleet benchmark also writes the generated mission to `work/bench/fleet1000.json`. To measure the game loop from its opening, use the same clock settings as in Taiwan Strait.
+
+```sh
+for rate in 3 5; do
+  godot --headless --resolution 1600x900 -- \
+    --scenario=res://work/bench/fleet1000.json --autopilot --seed=31 \
+    --run="$rate" --perf=25 --perf-hold-rate --perf-no-draw --perf-fps=60
+done
+```
+
+See [the December measurements and review](plans/2026-12-18-fleet-performance.md) for the test conditions and results.
 
 ## The browser build
 
