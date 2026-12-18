@@ -95,6 +95,11 @@ var picture_revision := 0
 ## a cycle of its own, as for a caller filing one directly.
 var cycle_at := NAN
 const CYCLE_S := 1.0  # SensorManager.SENSOR_DT
+## Only the geometry of a bearing needs a working copy. It is consumed
+## between signals and never exposed as an observation. The platform
+## and sensor details always come from the listener's original report.
+var _bearing_geometry := SensorContact.new()
+const _EMPTY := {}
 
 
 func _cycle_for(now: float) -> float:
@@ -162,9 +167,10 @@ func find_for(u: Unit, target: Unit) -> Track:
 
 
 func find_track(faction: String, target: Unit) -> Track:
-	var index: Dictionary = _by_target.get(faction, {})
-	if index.has(target):
-		return index[target]
+	var index: Dictionary = _by_target.get(faction, _EMPTY)
+	var match_track: Track = index.get(target)
+	if match_track != null:
+		return match_track
 	# A complete index also answers misses. A hand-built or legacy plot
 	# can still supply tracks without indexing them first.
 	var picture := get_tracks(faction)
@@ -172,6 +178,8 @@ func find_track(faction: String, target: Unit) -> Track:
 		return null
 	for t: Track in picture:
 		if t.truth == target:
+			if not _by_target.has(faction):
+				index = {}
 			index[target] = t
 			_by_target[faction] = index
 			return t
@@ -285,8 +293,9 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 			_reset_kinematics(t)
 	# Sensor order must not change classification speed, or multiply elapsed time.
 	var gain := dt * (0.5 + c.quality) * maxf(c.classify_rate, 0.1)
-	t.observation_time_s += maxf(gain - t._cycle_observation_gain, 0.0)
-	t._cycle_observation_gain = maxf(t._cycle_observation_gain, gain)
+	if gain > t._cycle_observation_gain:
+		t.observation_time_s += gain - t._cycle_observation_gain
+		t._cycle_observation_gain = gain
 	if c.observer != null:
 		t.contributors[c.observer] = now
 		if shared and not c.bearing_only and not keeps_own_picture(c.observer):
@@ -300,7 +309,7 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 	if c.source == "esm":
 		t.last_esm_time = now
 	_update_classification(faction, t, c, gain)
-	var report := {}
+	var report := _EMPTY
 	if c.bearing_only and c.bearing_key != "":
 		report = BearingSolution.add(t.bearing_history, c, now, t._bearing_latest)
 		if not t.bearing_observers.has(c.bearing_key):
@@ -312,12 +321,9 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 		return
 	var raw := c
 	if c.bearing_only:
-		c = _bearing_plot(t, c, report, _bearing_solution(t, c, now), now, dt, is_new)
-		if (c.placed or is_new) and raw.bearing_key != "":
-			if t.bearing_holder != raw.bearing_key and now - t.bearing_holder_time <= HOLDER_SILENT_S:
-				return
-			t.bearing_holder = raw.bearing_key
-			t.bearing_holder_time = now
+		c = _bearing_plot(t, c, report, now, dt, is_new)
+		if c == null:
+			return
 	var error := maxf(c.error_major_nm, c.error_minor_nm)
 	var firm := not c.bearing_only
 	# A bare line's ellipse is only the set's nominal reach, not a measure of where the contact is,
@@ -374,12 +380,12 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 	t.error_minor_nm = c.error_minor_nm
 	t.error_axis_deg = c.error_axis_deg
 	t.position_error_nm = maxf(t.error_major_nm, c.error_minor_nm)
-	t.source = c.source
-	t.source_platform = c.observer.spec.short_name if c.observer != null and c.observer.spec != null else ""
-	t.source_sensor = c.sensor_name
-	t.source_sensor_id = c.sensor_id
-	if c.observer != null:
-		t.contributors[c.observer] = now
+	t.source = raw.source
+	t.source_platform = raw.observer.spec.short_name if raw.observer != null and raw.observer.spec != null else ""
+	t.source_sensor = raw.sensor_name
+	t.source_sensor_id = raw.sensor_id
+	if raw.observer != null:
+		t.contributors[raw.observer] = now
 	t.networked = shared
 	t.status = Track.Status.ACTIVE
 	t.last_seen_time = now
@@ -407,7 +413,7 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 		local_track_added.emit(raw.observer, t)
 
 
-## The range solution the crew currently has from this track's bearings, aged to `now`; empty when
+## The raw range solution the crew has from this track's bearings, empty when
 ## they have none. A crew reworks its TMA every ten seconds, and at once when another listener
 ## joins. Something that may be an aircraft is fixed only by lines taken together, so its fix is
 ## reworked as the lines come in and never carried forward on a course it does not have: at the
@@ -416,11 +422,11 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 ## for each of them made the picture's cost grow with the square of the listeners.
 func _bearing_solution(t: Track, c: SensorContact, now: float) -> Dictionary:
 	if c.bearing_key == "":
-		return {}
+		return _EMPTY
 	var limit := _speed_limit_kn(t, c)
 	var fast := limit > BearingSolution.SHIP_SPEED_LIMIT_KN
 	if fast and t.bearing_observers.size() < 2:
-		return {}  # one listener never crosses its own line
+		return _EMPTY  # one listener never crosses its own line
 	var due := now - t.bearing_solution_at >= BearingSolution.SAMPLE_INTERVAL_S
 	if fast:
 		t.bearing_lines_since_solution += 1
@@ -430,19 +436,7 @@ func _bearing_solution(t: Track, c: SensorContact, now: float) -> Dictionary:
 		t.bearing_lines_since_solution = 0
 		t.bearing_solution_cache = BearingSolution.estimate(t.bearing_history, now, limit)
 		t.bearing_solution_at = now
-	var cached := t.bearing_solution_cache
-	if cached.is_empty():
-		return {}
-	# Only what the plot reads, aged: the cached solution itself stays as the crew worked it.
-	var age := maxf(now - t.bearing_solution_at, 0.0)
-	var position: Vector2 = cached["position"]
-	position += (cached.get("velocity", Vector2.ZERO) as Vector2) * age
-	# However good the geometry, the answer is as old as the lines that made it: the plotted
-	# line trails the newest look by a few seconds and the solution may be older still. A
-	# ship moves nothing in that time; an aircraft moves miles.
-	var growth := t.error_growth_nm_per_s()
-	return {"position": position, "major": maxf(float(cached["major"]) + growth * age, growth * (age + LINE_LAG_S)),
-		"minor": cached["minor"], "axis": cached["axis"], "quality": maxf(float(cached["quality"]) - TMA_DECAY_PER_S * age, 0.0)}
+	return t.bearing_solution_cache
 
 
 ## The fastest the plot believes this contact can go: nothing for a fixed site, a ship's speed for
@@ -462,16 +456,44 @@ func _speed_limit_kn(t: Track, c: SensorContact) -> float:
 ## Without one, a range the track already holds is dead-reckoned and slid onto the new line with
 ## its ellipse growing, until it is too old or too loose to call a range; after that, and for a
 ## contact that never had one, the plot is only the line, carried at whatever range it last had.
-func _bearing_plot(t: Track, raw: SensorContact, report: Dictionary, solution: Dictionary, now: float, dt: float, fresh: bool) -> SensorContact:
+func _bearing_plot(t: Track, raw: SensorContact, report: Dictionary, now: float, dt: float, fresh: bool) -> SensorContact:
 	var held := t._cycle_range_held
+	var solution := _bearing_solution(t, raw, now)
+	var c := _bearing_geometry
+	c.bearing_only = true
+	c.placed = false
 	if not solution.is_empty():
-		var quality := float(solution["quality"])
-		if held and quality >= Track.RANGE_HELD_QUALITY:
-			return _resolved_contact(raw, solution)
-		if not held and quality >= RANGE_ACCEPT_QUALITY and _solution_stands(t, now, quality):
-			return _resolved_contact(raw, solution)
-	var c := _line_contact(raw)
+		# Age only what the plot uses. The cached fix stays as the crew worked it.
+		var age := maxf(now - t.bearing_solution_at, 0.0)
+		var quality := maxf(float(solution["quality"]) - TMA_DECAY_PER_S * age, 0.0)
+		var usable := held and quality >= Track.RANGE_HELD_QUALITY
+		if not held and quality >= RANGE_ACCEPT_QUALITY:
+			usable = _solution_stands(t, now, quality)
+		if usable:
+			# Age can only widen the ellipse. A range already beaten
+			# in this cycle needs neither projection nor blending.
+			if t._cycle_has_plot and t._cycle_rank >= 1 and float(solution["major"]) >= t._cycle_error:
+				return null
+			var growth := t.error_growth_nm_per_s()
+			c.error_major_nm = maxf(float(solution["major"]) + growth * age, growth * (age + LINE_LAG_S))
+			c.error_minor_nm = solution["minor"]
+			c.error_axis_deg = solution["axis"]
+			c.solution_quality = quality
+			c.position = solution["position"] + (solution.get("velocity", Vector2.ZERO) as Vector2) * age
+			return c
+	# Every listener's report counts toward the solution. Without a fix
+	# only the holder's line can move the plot.
+	if raw.bearing_key != "":
+		if t.bearing_holder != raw.bearing_key and now - t.bearing_holder_time <= HOLDER_SILENT_S:
+			return null
+		t.bearing_holder = raw.bearing_key
+		t.bearing_holder_time = now
+	c.error_minor_nm = raw.error_minor_nm
+	c.error_axis_deg = raw.error_axis_deg
+	c.solution_quality = 0.0
 	if fresh:
+		c.position = raw.position
+		c.error_major_nm = raw.error_major_nm
 		return c
 	c.placed = true
 	var start := t._cycle_start_position
@@ -640,56 +662,22 @@ func _release_number(t: Track) -> void:
 		_dropped_ids[identity_key] = {"id": t.id, "position": t.position, "error": t.position_error_nm, "known": known}
 
 
-func _resolved_contact(raw: SensorContact, solution: Dictionary) -> SensorContact:
-	if solution.is_empty():
-		return raw
-	var c := _line_contact(raw)
-	c.position = solution["position"]
-	c.error_major_nm = solution["major"]
-	c.error_minor_nm = solution["minor"]
-	c.error_axis_deg = solution["axis"]
-	c.solution_quality = solution["quality"]
-	return c
-
-
-## The bare line as the plot takes it: the report's own position and ellipse, with no solution.
-func _line_contact(raw: SensorContact) -> SensorContact:
-	var c := SensorContact.new()
-	c.target = raw.target
-	c.observer = raw.observer
-	c.source = raw.source
-	c.sensor_id = raw.sensor_id
-	c.sensor_name = raw.sensor_name
-	c.quality = raw.quality
-	c.classify_rate = raw.classify_rate
-	c.range_nm = raw.range_nm
-	c.altitude_m = raw.altitude_m
-	c.visual_identification = raw.visual_identification
-	c.position = raw.position
-	c.error_major_nm = raw.error_major_nm
-	c.error_minor_nm = raw.error_minor_nm
-	c.error_axis_deg = raw.error_axis_deg
-	c.bearing_only = true
-	c.solution_quality = 0.0
-	return c
-
-
 func _update_classification(faction: String, t: Track, c: SensorContact, gain: float) -> void:
 	var previous_class := t.classification
 	var previous_identity := t.identity
-	if t.observation_time_s >= Track.CLASS_TIMES_S[1]:
-		t.classification = maxi(t.classification, Track.Classification.SURFACE) as Track.Classification
-		t.domain = c.target.spec.domain
-	elif not c.bearing_only:
-		# A measured plot says at once what kind of thing it is, which is all a weapon needs to
-		# know to be laid on it. A bearing says nothing of the kind until it has been listened to.
-		t.classification = maxi(t.classification, Track.Classification.SURFACE) as Track.Classification
-		t.domain = _plot_domain(c)
+	# A measured plot gives a domain at once. A bearing has to be listened
+	# to for a while. Later reports need not promote the same class again.
+	var recognised := t.observation_time_s >= Track.CLASS_TIMES_S[1]
+	if recognised or not c.bearing_only:
+		if t.classification < Track.Classification.SURFACE:
+			t.classification = Track.Classification.SURFACE
+		t.domain = c.target.spec.domain if recognised else _plot_domain(c)
 	# Emission/acoustic signature libraries give a probable class, not a hull name or proof of
 	# intent. A generic radar range/velocity plot cannot identify an exact platform by waiting.
 	if _SIGNATURE_SOURCE.has(c.source):
-		t.signature_time_s += maxf(gain - t._cycle_signature_gain, 0.0)
-		t._cycle_signature_gain = maxf(gain, t._cycle_signature_gain)
+		if gain > t._cycle_signature_gain:
+			t.signature_time_s += gain - t._cycle_signature_gain
+			t._cycle_signature_gain = gain
 		if t.signature_time_s >= Track.CLASS_TIMES_S[2] and t.classification < Track.Classification.IDENTIFIED:
 			# A signature can establish affiliation even when a lookout already confirmed the class.
 			if t.classification < Track.Classification.CLASS_KNOWN or t.class_is_probable:
@@ -700,8 +688,8 @@ func _update_classification(faction: String, t: Track, c: SensorContact, gain: f
 				t.class_evidence = "Emitter library match" if c.source == "esm" else "Acoustic library match"
 			# The brief is read only for a contact whose identity it could still settle: this runs for
 			# every intercept of a class already matched.
-			if t.identity == "UNKNOWN" and not t.identity_designated:
-				var brief: Dictionary = recognition_affiliations.get(faction, {})
+			if t.identity == "UNKNOWN" and not t.identity_designated and recognition_affiliations.has(faction):
+				var brief: Dictionary = recognition_affiliations[faction]
 				var affiliation := String(brief.get(c.target.spec.id, ""))
 				if affiliation in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:
 					t.identity = affiliation

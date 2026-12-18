@@ -158,6 +158,7 @@ func tick(dt: float, now := -1.0) -> void:
 	now_s = now if now >= 0.0 else now_s + dt
 	var roster := tick_roster()
 	Formation.update_speed_caps(roster.active)
+	var axes := Formation.GuideAxes.new()
 	for u in roster.active:
 		if not u.alive:
 			continue
@@ -183,7 +184,7 @@ func tick(dt: float, now := -1.0) -> void:
 		var top_speed := -1.0
 		if u.formation_leader != null:
 			top_speed = u.effective_max_speed()
-			Formation.step(u, top_speed)
+			Formation.step(u, top_speed, axes)
 		var was_blocked := u.coast_blocked
 		Movement.step(u, dt, top_speed)
 		if u.coast_blocked and not was_blocked:
@@ -418,7 +419,7 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			# station and the order generation as they were.
 			return u.airborne() and (order.recovery_base == null or AviationManager.recovery_rejection_reason(u, order.recovery_base) == "")
 		Order.Type.DEPLOY_SONOBUOY:
-			return u.airborne() and u.sonobuoys > 0 and u.spec.sonobuoy_sensitivity_nm > 0.0 and not Terrain.is_land(u.position)
+			return AviationManager.sonobuoy_rejection(u) == ""
 		Order.Type.SET_EMCON:
 			return u.is_engageable() and (u.has_radar() or u.has_sonar() or u.has_jammer())
 		Order.Type.FORM_UP:

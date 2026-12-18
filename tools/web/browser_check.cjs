@@ -15,6 +15,7 @@
 // Use --tasking alone to follow revised orders and return to the same chart.
 // Use --player-session alone to check stored options and automatic saves with the shipped loader.
 // Use --radio-log alone to read held traffic and reopen a call after a browser restart.
+// Use --dive alone to follow a connected submarine, surface, and dive again.
 // Use --escort alone to go aboard a friendly frigate and return to the same orbit.
 // Use --moon alone for the night sky and hide/show checks with a shifted presentation clock.
 // Use --return-visit alone to verify pack reuse in a fresh Chromium profile with a disk cache.
@@ -29,6 +30,7 @@ const path = require('node:path');
 const airWing = process.argv.slice(4).includes('--air-wing');
 const builder = process.argv.slice(4).includes('--fleet-builder');
 const returning = process.argv.slice(4).includes('--return-visit');
+const dive = process.argv.slice(4).includes('--dive');
 const escort = process.argv.slice(4).includes('--escort');
 const moon = process.argv.slice(4).includes('--moon');
 const airborne = process.argv.slice(4).includes('--airborne');
@@ -52,13 +54,16 @@ const server = http.createServer((req, res) => {
     served.push(req.url);
   }
   res.writeHead(200, headers);
-  if ((moon || airWatch || radioLog || rescue || tasking || escort) && file === path.join(root, 'play', 'index.html') &&
+  if ((moon || airWatch || radioLog || rescue || tasking || escort || dive) && file === path.join(root, 'play', 'index.html') &&
       !req.url.endsWith('?resume=1')) {
     // Use the development harness over the unmodified release packs. Only the
     // test server supplies the arguments. Northern Passage runs to t=90 to
     // collect radio traffic. Race control moves the gate by t=400.
     // The sky, escort and air checks stay at t=0.
-    const args = escort ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
+    const args = dive ? ['--web-art', '--scenario=res://data/scenarios/aegis_bastion.json',
+      '--seed=31', '--pick=USS North Dakota (SSN 784)', '--no-ai', '--fastforward=0',
+      '--world-view=full', '--world-quality=full'] :
+      escort ? ['--web-art', '--scenario=res://data/scenarios/northern_passage.json',
       '--seed=2', '--pick=HNoMS Roald Amundsen (F 311)', '--no-ai', '--fastforward=0',
       '--world-view=full', '--world-azimuth=-168', '--world-pitch=13.2',
       '--world-zoom=0.68', '--world-quality=full'] :
@@ -166,8 +171,8 @@ if (report.started) {
       if (report.initial_packs.length !== report.packs.length || served.length) {
         report.errors.push('Expected one network request per pack across both visits');
       }
-    } else if (escort) {
-      await checkEscort(page, report, out);
+    } else if (escort || dive) {
+      await checkViewToggle(page, report, out, dive);
     } else if (rescue) {
       await checkRescue(page, report, out);
     } else if (tasking) {
@@ -201,7 +206,7 @@ const saved = report.save && report.save.after_save.length > 0 &&
   report.save.after_reload.some(name => report.save.after_save.includes(name)) &&
   report.save.loaded && Array.isArray(report.save.after_delete) && report.save.after_delete.length === 0;
 const verified = playerSession ? report.player_session : airWing ? report.wing_reloaded : returning ? report.repeated_packs?.length === 0 :
-  escort ? report.escort_restored : rescue ? report.pickup_booked : tasking ? report.tasking_reviewed :
+  dive ? report.dive_restored : escort ? report.escort_restored : rescue ? report.pickup_booked : tasking ? report.tasking_reviewed :
   radioLog ? report.radio_log_restored : airWatch ? report.flight_queues_restored : moon ? !!report.moon : builder ? report.fleet_reloaded : saved;
 process.exit(report.started && verified && !report.errors.length && !report.console_errors.length ? 0 : 1);
 })();
@@ -329,20 +334,21 @@ async function waitForEngine(page) {
 
 // Compare the actual lines on a stopped clock. The input, caret and
 // lamp can blink independently and are outside the comparison area.
-async function checkEscort(page, report, out) {
+async function checkViewToggle(page, report, out, dive) {
+  const prefix = dive ? 'dive' : 'escort';
   async function view(label) {
     await page.mouse.move(478, 310);
     await frames(page);
-    await shot(page, report, out, 'escort-' + label + '.png');
+    await shot(page, report, out, prefix + '-' + label + '.png');
     return page.screenshot({ clip: { x: 310, y: 175, width: 1000, height: 596 } });
   }
   const orbit = await view('orbit');
-  await page.mouse.click(1325, 18);  // On deck
-  const bridge = await view('bridge');
-  await page.mouse.click(1325, 18);  // Orbit
+  await page.mouse.click(1325, 18);  // On deck or Surface
+  const alternate = await view(dive ? 'surface' : 'bridge');
+  await page.mouse.click(1325, 18);  // Orbit or Dive
   const restored = await view('return');
-  report.escort_restored = !orbit.equals(bridge) && restored.equals(orbit);
-  if (!report.escort_restored) report.errors.push('Expected a bridge view and the same orbit on return');
+  report[prefix + '_restored'] = !orbit.equals(alternate) && restored.equals(orbit);
+  if (!report[prefix + '_restored']) report.errors.push('Expected a different view and the same orbit on return');
 }
 
 async function checkRescue(page, report, out) {

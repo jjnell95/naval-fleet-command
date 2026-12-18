@@ -71,7 +71,9 @@ Follow a friendly aircraft in **Tether** to see the change from [a helicopter ju
 
 Select one of your submarines and choose **Full** in the 3D pane to watch the boat under water. In the **Tether** camera the view follows a connected boat beneath the waves. Drag to orbit and scroll to zoom. Select **Surface** to watch from above the water, and **Dive** to go back under.
 
-![USS North Dakota running at 140 metres under shafts of sunlight in the full-screen 3D view, in North Cape: Ballistic Missile Defence](docs/2026-12-12-underwater-view.png)
+Watch the light move across the hull on the way down. At [140 metres in North Cape](docs/2026-12-18-north-dakota.png), the surface pattern fades. Slow to a stop and the wash behind the stern disappears.
+
+![Virginia descending through 19 metres in the underwater observer](docs/2026-12-18-submarine-dive.png)
 
 In **Tether**, open [**Angle**](docs/2026-12-14-camera-angles.png) for a side, bow, stern or overhead view. On a submerged boat, **High view** stops below the surface. Switch to another ship to see it from the same side. **Previous angle** restores your view and zoom while keeping the current selection. **Reset camera** restores the starting view.
 
@@ -214,6 +216,10 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 - **An inbound weapon:** engage it with interceptors, evade, or open the defence commands.
 - **The chart with nothing hooked:** symbols and symbol controls, **Filters** (hostile, allied, neutral and unknown contacts, routes, range grid), **Chart marks** (a labelled mark, a range circle fixed on the point, a corridor between two points; they are saved with the engagement), map layers, sound (crew voice, ambient sea and machinery), **Gameplay** (the presets, each option, **Classic keys** and the interface size), the **Battle assessment** board, and every screen.
 - **The 3D view:** a right-click opens the hooked platform's orders, or a contact's attack and investigate menu when it is on a contact.
+
+**Listening for submarines.** Select an aircraft carrying sonobuoys over water. Choose **BUOY** or **Orders → Sensors → Drop sonobuoy**. Hover over a buoy ring to see its listening depth and time remaining. A single passive report gives a bearing. Separated listeners can give you a position when the bearings cross.
+
+**Using active sonar.** The **SONAR** button or **P** with the default keys changes the setting. **PING PENDING** means the unit has yet to transmit. For a helicopter, choose **Orders → Sensors → Deploy dipping sonar**. For a ship with a stowed tow, choose **ASW search** in the same menu. **F4** shows estimated reach and blind sectors. A quiet target or a temperature layer can shorten the range. A ping can give you a range and reveal your position to other listeners.
 
 **3D quality.** In **Options → 3D quality**, **Automatic** starts at full detail. It lightens the 3D workload after sustained slow frames, restores detail for inspection on pause and returns to the previous setting on resume. **Full detail** keeps smooth edges and shadows in large views. Even in the small pane, the selected ship or submarine shows soft shading where surfaces meet. **Performance** skips the extra lighting and edge smoothing. It halves the width and height of the 3D render target in large views. Small panes keep every pixel. The chart, text and controls stay sharp. The setting is saved on this device and applies across missions.
 

@@ -44,7 +44,7 @@ static func attitude(rec: Dictionary, depth: float, now: float, speed_kn: float,
 
 
 ## Offset the regular orbit to show the sail, profile and bow. At the default
-## pitch the eye sits a little below the hull, looking up into the surface light.
+## pitch the bow sits in the foreground, with the control surfaces visible aft.
 static func frame(shot: Dictionary, subject: Dictionary, origin_nm: Vector2, aspect := 4.0 / 3.0, aligned := false) -> void:
 	var target: Vector3 = subject["position"]
 	var ray: Vector3 = shot["eye"] - target
@@ -52,8 +52,8 @@ static func frame(shot: Dictionary, subject: Dictionary, origin_nm: Vector2, asp
 	var pitch := asin(clampf(ray.normalized().y, -1.0, 1.0))
 	var along := Vector3(ray.x, 0.0, ray.z).normalized()
 	if not aligned:
-		pitch -= 0.185
-		along = along.rotated(Vector3.UP, deg_to_rad(-78.0))
+		pitch -= 0.050
+		along = along.rotated(Vector3.UP, deg_to_rad(-99.0))
 	pitch = clampf(pitch, LOW_ANGLE, HIGH_ANGLE)
 	var zoom := ray.length() / maxf(1.0, length_m)
 	# Recenter perspective as the player zooms in. Beyond the first two
@@ -131,7 +131,7 @@ func _build(cam: Camera3D) -> void:
 	field.use_custom_data = true
 	field.mesh = QuadMesh.new()
 	field.mesh.size = Vector2.ONE
-	# The first 320 instances are transient bubbles shed during a dive.
+	# First 320 shed air in a dive, the next 640 trace the propulsor wash.
 	field.instance_count = 3000
 	field.custom_aabb = AABB(Vector3.ONE * -180.0, Vector3.ONE * 360.0)
 	var rng := RandomNumberGenerator.new()
@@ -208,8 +208,10 @@ func place(shot: Dictionary, clock: float, origin: Vector2, subject: Dictionary)
 		_water_material.set_shader_parameter("lamp_axis", axis)
 	var bubbles := smoothstep(0.006, 0.08, -_hull.rotation.z) * smoothstep(-72.0, -12.0, _hull.position.y)
 	_snow_material.set_shader_parameter("bubbles", bubbles)
-	_snow_material.set_shader_parameter("hull_origin", _hull.position)
-	_snow_material.set_shader_parameter("hull_axis", _hull.basis.x.normalized() * length_m)
+	var axis_m := _hull.basis.x.normalized() * length_m
+	for mat: ShaderMaterial in [_snow_material, _water_material]:
+		mat.set_shader_parameter("hull_origin", _hull.position)
+		mat.set_shader_parameter("hull_axis", axis_m)
 	_snow_material.set_shader_parameter("speed_mps", float(subject["speed_mps"]))
 	_water_material.set_shader_parameter("bottom_m", maxf(0.0, float(shot["bottom"])))
 	_water_material.set_shader_parameter("chart_offset", origin)

@@ -201,6 +201,25 @@ func test_evasion_preserves_formation_and_station_keeping_resumes() -> void:
 	member.formation_leader = null
 
 
+func test_formation_directions_follow_the_guide_but_respect_a_fixed_station() -> void:
+	Terrain.clear()
+	var axes := Formation.GuideAxes.new()
+	for heading in [30.0, 30.0, 275.25, 30.0]:
+		var guide := _ship()
+		guide.heading_deg = heading
+		for axis in [-1.0, 90.0]:
+			guide.position += Vector2(3, 4)
+			guide.speed_kn += 2.0
+			var escort := _ship()
+			escort.formation_leader = guide
+			escort.formation_axis_deg = axis
+			escort.formation_offset = Vector2(4, 6)
+			escort.position = Formation.station_for(escort)
+			Formation.step(escort, -1.0, axes)
+			assert_near(escort.ordered_heading_deg, guide.heading_deg, 0.001, "an escort on station steers with its guide")
+			assert_near(escort.ordered_speed_kn, guide.speed_kn, 0.001)
+
+
 func test_large_patterns_never_reuse_stations() -> void:
 	for pattern: String in ["screen", "column", "abreast", "wedge", "dispersed"]:
 		var positions: Dictionary = {}

@@ -371,11 +371,27 @@ static func waiting_base(a: Unit) -> Unit:
 	return null
 
 
-func deploy_sonobuoy(a: Unit, now: float) -> Sonobuoy:
-	if not a.airborne() or a.sonobuoys <= 0 or a.spec.sonobuoy_sensitivity_nm <= 0.0:
-		return null
+static func sonobuoy_rejection(a: Unit) -> String:
+	if a == null or not a.alive or not a.airborne():
+		return "Select an airborne aircraft"
+	if a.sonobuoys <= 0 or a.spec.sonobuoy_sensitivity_nm <= 0.0 or a.spec.sonobuoy_life_s <= 0.0:
+		return "No sonobuoys aboard"
 	if Terrain.is_land(a.position):
-		return null  # a hydrophone in a field hears nothing, and the buoy is not spent
+		return "Fly over water to drop a sonobuoy"
+	return ""
+
+
+## Search crews leave room for a second bearing. A manual drop is always the commander's call.
+func buoy_near(a: Unit, spacing_nm: float, now: float) -> bool:
+	for b in sonobuoys:
+		if b.faction == a.faction and b.alive_at(now) and b.position.distance_to(a.position) < spacing_nm:
+			return true
+	return false
+
+
+func deploy_sonobuoy(a: Unit, now: float) -> Sonobuoy:
+	if sonobuoy_rejection(a) != "":
+		return null
 	a.sonobuoys -= 1
 	var b := Sonobuoy.new()
 	b.id = _next_buoy_id

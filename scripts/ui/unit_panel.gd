@@ -301,13 +301,6 @@ func _mmss(seconds: float) -> String:
 	return "%d:%02d" % [s / 60, s % 60]
 
 
-func _first_active_range(u: Unit) -> float:
-	for s in u.sensors:
-		if s.kind == "sonar":
-			return s.active_range_nm
-	return 0.0
-
-
 ## A status chip. Non-breaking spaces keep a chip on one line when the row wraps.
 func _chip(text: String, hex: String) -> String:
 	return "[bgcolor=%s][color=%s]\u00a0%s\u00a0[/color][/bgcolor]" % [UITheme.HEX_CHIP, hex, text.replace(" ", "\u00a0")]
@@ -373,7 +366,7 @@ func _refresh() -> void:
 			lines.append(SubmarineComms.detail(u, SimClock.sim_time).replace("[", "[lb]"))
 		var cond := Damage.condition_text(u)
 		chips.append(_chip(cond, UITheme.HEX_GREEN if cond == "OPERATIONAL" else (UITheme.HEX_AMBER if cond == "LIGHT DAMAGE" else UITheme.HEX_RED)))
-		var emitting := u.radar_emitting() or u.active_sonar_on
+		var emitting := u.radar_emitting() or u.active_sonar_emitting(true)
 		chips.append(_chip("RADIATING" if emitting else ("EMCON SILENT" if u.emcon == Unit.Emcon.SILENT else "NOT RADIATING"), UITheme.HEX_ACCENT if emitting else UITheme.HEX_DIM))
 		var roe_text: String = ["WPNS HOLD", "WPNS TIGHT", "WPNS FREE"][u.roe]
 		chips.append(_chip(roe_text, [UITheme.HEX_RED, UITheme.HEX_AMBER, UITheme.HEX_GREEN][u.roe]))
@@ -442,7 +435,7 @@ func _refresh() -> void:
 		if not u.waypoints.is_empty():
 			var wp: Vector2 = u.waypoints[0]
 			lines.append(_kv("NEXT", "BRG %s  RNG %.1f nm  (%d wpts)" % [Geo.format_bearing(Geo.bearing_deg(u.position, wp)), Geo.distance_nm(u.position, wp), u.waypoints.size()]))
-		if u.has_sonar():
+		if u.has_sonar() and u.needs_sea_room():
 			lines.append(_kv("NOISE", "%.2f%s" % [Detection.acoustic_noise(u), "  [color=%s]CAVITATING[/color]" % UITheme.HEX_RED if Detection.is_cavitating(u) else ""]))
 		if u.spec.aircraft_capacity > 0 and not u.embarked.is_empty():
 			var turning := u.turnaround_aircraft().size()
@@ -476,13 +469,24 @@ func _refresh() -> void:
 		if u.has_sonar():
 			for s in u.sensors:
 				if s.kind == "sonar":
+					var ready := u.is_engageable() and Detection.sonar_sensor_ready(u, s, true)
+					var pinging := ready and u.active_sonar_on and s.active_range_nm > 0.0
+					var status := "PINGING" if pinging else "PASSIVE"
+					if s.requires_hover:
+						status = DippingSonar.status(u)
+					elif TowedArray.requires_deployment(u, s) and not ready:
+						status = TowedArray.status(u)
 					var where := ""
-					if not u.is_submarine() and s.array_depth_m > 0.0 and (not s.requires_hover or DippingSonar.listening(u)):
+					if ready and not u.is_submarine() and s.array_depth_m > 0.0:
 						var d := Acoustics.sensor_depth_m(u, s, true)
 						var under := Acoustics.layer_present_at(Acoustics.bottom_m(u, true)) and not Acoustics.is_above_layer(d)
 						where = "  [color=%s]%s %d m%s[/color]" % [UITheme.HEX_DIM, "DIPPED" if s.requires_hover else "STREAMED", int(d), " · under layer" if under else ""]
-					lines.append("  %s  [color=%s]%s[/color]%s" % [s.display_name, UITheme.HEX_GREEN if u.active_sonar_on else UITheme.HEX_DIM, DippingSonar.status(u) if s.requires_hover else ("PINGING" if u.active_sonar_on else "PASSIVE"), where])
-			lines.append("  [color=%s]~%.0f nm passive · %.0f nm active · sea state %d[/color]" % [UITheme.HEX_DIM, Detection.nominal_passive_ring_nm(u), Detection.best_active_sonar_nm(u, true) if u.active_sonar_on else _first_active_range(u), Detection.sea_state])
+					lines.append("  %s  [color=%s]%s[/color]%s" % [s.display_name, UITheme.HEX_GREEN if pinging else UITheme.HEX_DIM, status, where])
+			var rings := SensorCoverage.SonarRanges.new(u)
+			if rings.passive_nm > 0.0 or rings.active_nm > 0.0:
+				lines.append("  [color=%s]~%.1f nm passive vs loud ship · %.1f nm active%s · sea state %d[/color]" % [UITheme.HEX_DIM, rings.passive_nm, rings.active_nm, "" if u.active_sonar_on else " (off)", Detection.sea_state])
+			else:
+				lines.append("  [color=%s]%s[/color]" % [UITheme.HEX_DIM, DataDisplay.sonar_order_status(u)])
 		if u.weapons.is_empty():
 			lines.append(_h("MAGAZINES"))
 			lines.append("  none")

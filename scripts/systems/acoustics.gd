@@ -138,7 +138,8 @@ static func deploy_depth_m(max_depth: float, floor_m: float) -> float:
 ## Hydrophone depth for a buoy dropped here: the shallowest setting that gets under the layer,
 ## or the deepest the water allows when there is no layer to get under.
 static func buoy_depth_m(floor_m: float) -> float:
-	var deepest_ok := BUOY_DEPTHS_M[0]
+	# In shoals even the shallow setting may put the hydrophone in the seabed.
+	var deepest_ok := maxf(floor_m - ARRAY_CLEARANCE_M, 0.0)
 	for d in BUOY_DEPTHS_M:
 		if floor_m < 0.0 or d <= floor_m - ARRAY_CLEARANCE_M:
 			deepest_ok = d

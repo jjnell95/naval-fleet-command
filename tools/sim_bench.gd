@@ -7,7 +7,7 @@ extends SceneTree
 ## Both sides are flown by the AI from the start of the scenario (or from a save made at --from,
 ## kept under work/bench/ and reused, so a long opening is played once). Every --every simulated
 ## seconds it prints a digest of the full simulation state (SimSnapshot.capture); an optimisation
-## must leave every digest unchanged. It then prints the tick's wall time (mean, median, p95, max)
+## must leave every digest unchanged. It then prints the tick's wall time (mean, median, p95, p99, max)
 ## and the mean of each profiler path per tick, sim/* and sensors/*.
 ##
 ## Flags, after a bare `--`:
@@ -17,6 +17,8 @@ extends SceneTree
 ##   --from=S               start from a save at S simulated seconds (default 0: from the start)
 ##   --span=S               simulated seconds stepped (default 600)
 ##   --every=S              digest interval in simulated seconds (default 60)
+##   --trace-steps         print each step and its profiler paths in microseconds as JSON
+##   --path-max            also show the maximum time spent on each path
 ##   --fresh                rebuild the save at --from
 ##   --no-digest            skip the digests (timing only; capture costs a little)
 

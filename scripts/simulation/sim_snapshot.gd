@@ -73,7 +73,7 @@ const MANAGER_FIELDS := {
 ## does not have.
 const MANAGER_TRANSIENT := {
 	"UnitManager": ["units", "weapon_manager", "_tick_roster"],
-	"TrackManager": ["neutral_factions", "recognition_affiliations", "picture_filings", "picture_revision", "bearing_solutions_worked", "cycle_at"],
+	"TrackManager": ["neutral_factions", "recognition_affiliations", "picture_filings", "picture_revision", "bearing_solutions_worked", "cycle_at", "_bearing_geometry"],
 	"SensorManager": ["unit_manager", "track_manager", "threat_manager", "weapon_manager", "aviation_manager", "rng", "reference_path", "sonar_pairs_weighed", "lookout_pairs_weighed", "_fits"],
 	"ThreatManager": ["revision"],
 	"WeaponManager": ["unit_manager", "track_manager", "rng", "revision", "_channel_batch", "_channel_cache", "_factions", "_factions_roster", "_factions_roster_size", "_factions_roster_last"],
@@ -90,7 +90,7 @@ const MANAGER_TRANSIENT := {
 	"OperationDirector": ["unit_manager", "track_manager", "mission_manager", "player_faction", "anchor", "rng", "_conditions", "_vetoes"],
 	# `plans` is rebuilt from the embedded scenario when the controller is, then each plan is filled
 	# from its saved record (capture, restore): plans are records, not plain manager data.
-	"AIController": ["faction", "unit_manager", "track_manager", "threat_manager", "weapon_manager", "air_mission_manager", "plans", "_cycle_inbound", "_threat_revision", "_cycle_committed", "_commitment_revision", "_picture_revision", "_cycle_torpedoes", "_in_decision_cycle", "_cycle_pictures", "_cycle_domains"],
+	"AIController": ["faction", "unit_manager", "track_manager", "threat_manager", "weapon_manager", "air_mission_manager", "plans", "_cycle_inbound", "_threat_revision", "_cycle_committed", "_commitment_revision", "_picture_revision", "_cycle_torpedoes", "_in_decision_cycle", "_cycle_pictures", "_cycle_searches", "_cycle_domains"],
 }
 ## A mission objective's progress (MissionObjective.progress_state, which adds the parts of an
 ## any/all condition); the rest of it is rebuilt from the embedded scenario.

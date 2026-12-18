@@ -38,6 +38,20 @@ func test_straight_east() -> void:
 	assert_near(u.position.x, 10.0, 1e-3, "20 kn for 30 min = 10 nm east")
 
 
+func test_open_water_clears_the_coast_timer_and_releases_a_hull_under_way() -> void:
+	Terrain.clear()
+	var u := _make(0.0)
+	u.spec.domain = "surface"
+	u.coast_blocked_s = Movement.COAST_BLOCKED_S
+	u.coast_blocked = true
+	Movement.step(u, DT)
+	assert_eq(u.coast_blocked_s, 0.0)
+	assert_true(u.coast_blocked, "a stopped ship retains its report")
+	u.ordered_speed_kn = 10.0
+	_run(u, 5.0)
+	assert_true(u.speed_kn >= 1.0 and not u.coast_blocked, "making way clears the report")
+
+
 func test_turn_rate() -> void:
 	var u := _make(10.0, 0.0)
 	u.apply_order(Order.set_course(90.0))

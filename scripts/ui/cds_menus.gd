@@ -117,6 +117,19 @@ static func order_action(o: Order) -> Dictionary:
 	return {"kind": "order", "order": o}
 
 
+## The dock and the Orders menu offer the same drop, even when only part of a flight can do it.
+static func buoy_item(units: Array) -> Dictionary:
+	var reason := ""
+	for u: Unit in units:
+		if not u.is_aircraft() or (u.spec.sonobuoy_count <= 0 and u.sonobuoys <= 0):
+			continue
+		reason = AviationManager.sonobuoy_rejection(u)
+		if reason == "":
+			return item("Drop sonobuoy", order_action(Order.deploy_sonobuoy()), false,
+				"Drop a passive listener here. Cross bearings from separated buoys to estimate a position.")
+	return item("Drop sonobuoy", {}, true, reason) if reason != "" else {}
+
+
 ## The Orders menu for the hooked own units. `target` is the hooked contact, if any.
 static func orders_items(units: Array, target: Track, controllable: bool, movable: bool, weapon_manager: WeaponManager = null) -> Array:
 	var items: Array = []
@@ -128,7 +141,6 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 	var diving: Array = []
 	var any_radar := false
 	var any_sonar := false
-	var any_buoys := false
 	var any_deck := false
 	var any_route := false
 	for u: Unit in units:
@@ -141,7 +153,6 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 			diving.append(u)
 		any_radar = any_radar or u.has_radar()
 		any_sonar = any_sonar or u.has_sonar()
-		any_buoys = any_buoys or (u.airborne() and u.sonobuoys > 0)
 		any_deck = any_deck or u.spec.aircraft_capacity > 0 or u.is_aircraft()
 		any_route = any_route or not u.waypoints.is_empty()
 	var why := "" if controllable else "These platforms are not under your command."
@@ -229,8 +240,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 		var recover_ready := array_units.any(func(u: Unit) -> bool: return UnitManager.can_accept_order(u, Order.recover_towed_array()))
 		sensors.append(item("ASW search", order_action(Order.asw_search()), not search_ready, "Stream the towed array and slow to listen while keeping this route."))
 		sensors.append(item("Recover towed array", order_action(Order.recover_towed_array()), not recover_ready, "Recover the array before resuming the latest navigation order."))
-	if any_buoys:
-		sensors.append(item("Drop sonobuoy", order_action(Order.deploy_sonobuoy())))
+	var buoy := buoy_item(units)
+	if not buoy.is_empty():
+		sensors.append(buoy)
 	if not sensors.is_empty():
 		items.append(submenu("Sensors", sensors, not controllable, why))
 	items.append(submenu("EMCON", [

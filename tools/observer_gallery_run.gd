@@ -36,6 +36,8 @@ func run(scene_tree: SceneTree) -> void:
 	Detection.sea_state = 3
 	if OS.get_cmdline_user_args().has("--clip"):
 		await _clip()
+	elif OS.get_cmdline_user_args().has("--dive"):
+		await _dive_watch()
 	elif OS.get_cmdline_user_args().has("--angles"):
 		await _named_angles()
 	elif OS.get_cmdline_user_args().has("--submerged"):
@@ -546,6 +548,46 @@ func _brightness(frame: Image, patch: Rect2i) -> float:
 		for x in range(patch.position.x, patch.end.x):
 			total += frame.get_pixel(x, y).get_luminance()
 	return 255.0 * total / float(patch.get_area())
+
+
+## Use exactly the same time and camera to compare rest with headway.
+## Only pixels astern should gain a wake. Both the seabed and the distant
+## water should stay put while the clock is stopped.
+func _dive_watch() -> void:
+	view.set_quality(ObserverQuality.FULL, false)
+	var sub := _platform("usn_ssn_virginia", "Virginia", Vector2.ZERO)
+	sub.depth_m = 18.0
+	sub.speed_kn = 0.0
+	await _frame("stopped", sub, 215.0, 9.0, 1.0)
+	var still := tree.root.get_texture().get_image()
+	sub.speed_kn = 15.0
+	await _frame("underway", sub, 215.0, 9.0, 1.0)
+	var moving := tree.root.get_texture().get_image()
+	var aft := 0
+	var forward := 0
+	var size := still.get_size()
+	for y in range(size.y / 4, size.y * 3 / 4):
+		for x in range(size.x / 4):
+			if absf(moving.get_pixel(x, y).g - still.get_pixel(x, y).g) > 0.035:
+				forward += 1
+			var right := size.x - x - 1
+			if absf(moving.get_pixel(right, y).g - still.get_pixel(right, y).g) > 0.035:
+				aft += 1
+	print("[Observer] Wake changed %d pixels aft, %d forward" % [aft, forward])
+	_check(aft > forward + 10, "headway adds wash astern")
+	SimClock.sim_time += 1.0
+	sub.depth_m += 1.25
+	await _frame("descent", sub, 226.0, 6.5, 0.93)
+	Bathymetry.load_for({"environment": {"bottom_m": 38.0}})
+	SimClock.sim_time += 10.0
+	sub.depth_m = 27.0
+	await _frame("over-sand", sub, 197.0, 30.0, 0.96)
+	Bathymetry.clear()
+	SimClock.sim_time += 90.0
+	sub.depth_m = 126.0
+	await _frame("at-depth", sub, 212.0, 19.0, 0.97)
+	view.sun_offset_s = -36000.0
+	await _frame("night-dive", sub, 212.0, 19.0, 0.97)
 
 
 func _stills() -> void:

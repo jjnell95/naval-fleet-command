@@ -165,6 +165,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recogni
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --compare-only --capture --ui-scale=125 --output-dir=res://work/ci-compare  # linked angles, scale, independent framing, empty search and release
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --lookup-only --capture --ui-scale=125 --output-dir=res://work/ci-lookup  # keyboard search, ship register, ordnance, focus and return
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --dive --output-dir=res://work/dive   # check the wake against a stopped boat, then inspect descent, seabed, depth and night
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon, night hull contrast, lunar disc and reflected light
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --moon --output-dir=res://work/moon   # just the night sky frames
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # check the observer posts on four ships and both airfields
@@ -216,12 +217,15 @@ NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs wor
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-moon --moon  # check moonlight and both ways of restoring the 3D controls in WebGL
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-dive --dive  # surface with USS North Dakota and restore the underwater view in WebGL
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-escort --escort  # board Roald Amundsen and compare the restored orbit with the opening view
 ```
 
 Append `--timings` to the `--fleet-scale-only` command to measure pointer movement, regional map updates and 200 individual simulation ticks. The regional samples time 64 CPU updates after reloading the paused fleet, first with one ship selected and then with the full friendly roster. They include preparing the dots and layers. Rendering and presentation to the screen are separate. The JSON report also gives the median, 95th percentile and slowest simulation tick in milliseconds, separately from save and load time. Compare the same seed, build type and machine.
 
 That flag also measures a 60-frame pointer sweep across the paused chart before the ship chooser opens. The `pointer_*` fields report full plot draws and the time spent dispatching input and issuing chart drawing commands. The measurements exclude GPU and 3D render time. To compare redraw counts at the same simulated display rate, put `--fixed-fps 60` before `--script` in the command.
+
+To check underwater framing at 140 m, compare [USS North Dakota in the earlier observer](docs/2026-12-12-underwater-view.png) with [the new WebGL capture](docs/2026-12-18-north-dakota.png). The browser check with `--dive` freezes the mission clock, switches to the surface and returns underwater. It compares the central viewport so the clock and controls stay outside the test. For the wake and seabed checks, run the native observer gallery with `--dive`.
 
 `tools/measure_sensor_cycle.gd` times the shipped sensor cycle against the original pair-by-pair passes in `tools/measure_sensor_cycle_reference.gd`, which `SensorManager` runs instead of its own while its development switch `reference_path` is on. `tests/test_sensor_cycle.gd` uses the same switch to check that both make the same reports in the same order. `tools/autosave_frames.gd` (with `tools/autosave_frames_run.gd`) forces an autosave on the command screen through `SaveGame.force_next_autosave` and prints the longest frame beside the longest without one; `--no-worker` writes it a stage a frame, as the browser build does. The sound mix has its own playback check, `tools/audio/audio_playtest.gd`, described with the audio build in `assets/audio/README.md`; `tools/web/audio_check.cjs` checks sound in the browser build.
 
@@ -335,6 +339,10 @@ done
 godot --headless --script tools/sim_bench.gd -- --from=2400 --span=600 --no-digest --path-max
 godot --headless --script tools/sim_bench.gd -- --fleet=1000 --span=120 --no-digest --path-max
 godot --headless --script tools/sim_bench.gd -- --fleet=1000 --from=360 --span=120 --no-digest --path-max
+# Include step timings for diagnosis in a separate run. Each [bench] step line
+# gives the mission time and JSON timings in microseconds. The simulation
+# timer excludes printing, but logging can affect scheduling between steps.
+godot --headless --script tools/sim_bench.gd -- --fleet=1000 --span=120 --trace-steps
 ```
 
 The fleet benchmark also writes the generated mission to `work/bench/fleet1000.json`. To measure the game loop from its opening, use the same clock settings as in Taiwan Strait.

@@ -1022,6 +1022,10 @@ func _track_airframe(m: AirMission, a: Unit) -> void:
 		return
 	if a.investigation_track != null:
 		task["state"] = AirMission.INVESTIGATING
+		# A patrol aircraft called off its circuit to identify a submarine still needs
+		# listeners. Otherwise a buoy-only aircraft can circle the plot until bingo.
+		if m.kind == AirMission.Kind.ASW and a.investigation_track.domain == "subsurface" and a.evasion_remaining_s <= 0.0:
+			_lay_search_buoy(m, a, task)
 		return
 	if m.kind == AirMission.Kind.STRIKE:
 		_step_strike(m, a, task)
@@ -1681,13 +1685,16 @@ func _asw_look(m: AirMission, a: Unit, task: Dictionary) -> void:
 		if _crew(a, Order.deploy_dipping_sonar(DIP_S)):
 			task["dip_cycle"] = true
 			return
+	_lay_search_buoy(m, a, task)
+
+
+func _lay_search_buoy(m: AirMission, a: Unit, task: Dictionary) -> void:
 	if a.sonobuoys <= 0 or a.spec.sonobuoy_sensitivity_nm <= 0.0:
 		return
-	if a.position.distance_to(m.station) > m.radius_nm or now_s - float(task["buoy_at"]) < BUOY_INTERVAL_S:
+	if a.position.distance_to(m.station) > m.radius_nm or now_s - float(task.get("buoy_at", -INF)) < BUOY_INTERVAL_S:
 		return
-	for b: Sonobuoy in aviation_manager.sonobuoys:
-		if b.faction == a.faction and b.position.distance_to(a.position) < BUOY_SPACING_NM:
-			return
+	if aviation_manager.buoy_near(a, BUOY_SPACING_NM, now_s):
+		return
 	if _crew(a, Order.deploy_sonobuoy()):
 		task["buoy_at"] = now_s
 

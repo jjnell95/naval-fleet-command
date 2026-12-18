@@ -80,8 +80,7 @@ static func turn_rate_now(u: Unit) -> float:
 ## A waypoint inside either of the two circles the unit would trace at full rudder can never be
 ## reached by turning toward it: the unit would orbit it for good. A point merely close astern
 ## is outside both circles and is reached by coming round.
-static func _passing_inside_turn(u: Unit, wp: Vector2) -> bool:
-	var rate := turn_rate_now(u)
+static func _passing_inside_turn(u: Unit, wp: Vector2, rate: float) -> bool:
 	if rate <= 0.0:
 		return false
 	var radius_nm := Geo.knots_to_nm_per_s(u.speed_kn) / deg_to_rad(rate)
@@ -93,10 +92,9 @@ static func _passing_inside_turn(u: Unit, wp: Vector2) -> bool:
 ## Stand on for a tactical diameter, from where the point lies outside both circles, then
 ## come round to it. A fixed-wing aircraft holds through its final point instead, and a hull
 ## with no sea room ahead counts the point as passed.
-static func _open_out(u: Unit, wp: Vector2) -> bool:
+static func _open_out(u: Unit, rate: float) -> bool:
 	if must_keep_flying(u):
 		return false
-	var rate := turn_rate_now(u)
 	if rate <= 0.0:
 		return false
 	var diameter := 2.0 * Geo.knots_to_nm_per_s(u.speed_kn) / deg_to_rad(rate)
@@ -183,20 +181,25 @@ static func step(u: Unit, dt: float, top_speed := -1.0) -> void:
 	var evading := u.evasion_remaining_s > 0.0
 	var desired := u.evasion_course_deg if evading else u.ordered_heading_deg
 	var afloat := domain == "surface" or domain == "subsurface"
-	var fixed_wing := air and not spec.can_hover and u.flight_state == Unit.FlightState.AIRBORNE
-	if afloat and not u.waypoints.is_empty():
+	var fixed_wing := air and not spec.can_hover
+	var coast := afloat and not Terrain.is_empty()
+	if coast and not u.waypoints.is_empty():
 		_drop_stranded_waypoints(u)
+	var turn_rate := -1.0
 	var approach_limit_kn := INF
 	if not evading and not u.waypoints.is_empty():
 		var wp: Vector2 = u.waypoints[0]
 		var arrive := maxf(ARRIVAL_MIN_NM, Geo.knots_to_nm_per_s(u.speed_kn) * dt * 2.0)
 		var distance := u.position.distance_to(wp)
-		var inside_turn := distance > arrive and _passing_inside_turn(u, wp)
+		var inside_turn := false
+		if distance > arrive:
+			turn_rate = turn_rate_now(u)
+			inside_turn = _passing_inside_turn(u, wp, turn_rate)
 		# Visit the intermediate points of a transit route as well as its destination.
 		# Patrols, holds and temporary tasks manage their own turns and moving goals.
 		var transit := not u.patrol_active and not u.plan_kept and not u.returning and u.tanking_on == null and not fixed_wing
 		var final_stop := transit and u.waypoints.size() == 1
-		if inside_turn and not u.patrol_active and (transit or u.waypoints.size() == 1) and _open_out(u, wp):
+		if inside_turn and not u.patrol_active and (transit or u.waypoints.size() == 1) and _open_out(u, turn_rate):
 			pass  # the point is kept, and the leg out from it now leads
 		elif inside_turn or (distance <= arrive and (not final_stop or _can_stop_here(u, wp, arrive))):
 			u.waypoints.pop_front()
@@ -226,12 +229,20 @@ static func step(u: Unit, dt: float, top_speed := -1.0) -> void:
 		desired = Geo.bearing_deg(u.position, u.waypoints[0])
 	if not evading and u.baffle_clear_interval_s > BAFFLE_CLEAR_S:
 		desired += _baffle_clearing_offset(u, dt)
-	var off_course := Geo.heading_delta(u.heading_deg, desired)
-	if afloat and absf(off_course) > SEA_ROOM_TURN_DEG and not Terrain.is_empty() and turn_meets_land(u, off_course) and not turn_meets_land(u, off_course - signf(off_course) * 360.0):
+	var heading := u.heading_deg
+	var off_course := Geo.heading_delta(heading, desired)
+	if coast and absf(off_course) > SEA_ROOM_TURN_DEG and turn_meets_land(u, off_course) and not turn_meets_land(u, off_course - signf(off_course) * 360.0):
 		# The short way round would put her on the shore: she comes round the other way.
 		off_course -= signf(off_course) * 360.0
-	var max_turn := turn_rate_now(u) * dt if off_course != 0.0 else 0.0
-	u.heading_deg = fposmod(u.heading_deg + clampf(off_course, -max_turn, max_turn), 360.0)
+	# Until acceleration below, the turn rate used for the waypoint
+	# still applies to the helm.
+	var max_turn := 0.0
+	if off_course != 0.0:
+		if turn_rate < 0.0:
+			turn_rate = turn_rate_now(u)
+		max_turn = turn_rate * dt
+	heading = fposmod(heading + clampf(off_course, -max_turn, max_turn), 360.0)
+	u.heading_deg = heading
 
 	if top_speed < 0.0:
 		top_speed = u.effective_max_speed()
@@ -249,14 +260,24 @@ static func step(u: Unit, dt: float, top_speed := -1.0) -> void:
 	if powered:
 		target_speed = minf(target_speed, SubmarinePower.speed_limit(u))
 	var max_dv := spec.accel_kn_s * dt
-	u.speed_kn += clampf(target_speed - u.speed_kn, -max_dv, max_dv)
+	var speed := u.speed_kn
+	speed += clampf(target_speed - speed, -max_dv, max_dv)
+	u.speed_kn = speed
 
-	var advance := Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn) * dt
+	var advance := Geo.heading_to_vector(heading) * Geo.knots_to_nm_per_s(speed) * dt
 	if afloat:
 		# The one guarantee that holds however the heading was chosen: by an order, by station
 		# keeping, by a turn-away under fire. The step is projected along the shore rather than
 		# refused outright, so a ship pressed onto a coast follows it instead of grinding at it.
-		_step_in_sea_room(u, advance, target_speed, absf(off_course) > COAST_TURNING_DEG, dt)
+		var wanted := u.position + advance
+		var reached := Terrain.constrain_step(u.position, wanted) if coast else wanted
+		if reached == wanted:
+			u.position = reached
+			u.coast_blocked_s = 0.0
+			if speed >= 1.0:
+				u.coast_blocked = false
+		else:
+			_follow_coast(u, reached, target_speed, absf(off_course) > COAST_TURNING_DEG, dt)
 	else:
 		u.position += advance
 	# Most of what moves neither dives nor flies; each step is called only for what can.
@@ -280,22 +301,13 @@ static func _can_stop_here(u: Unit, point: Vector2, tolerance_nm: float) -> bool
 	return stop.distance_to(point) <= tolerance_nm
 
 
-## One step of a hull that has to stay in the water. In open water it goes where it was heading.
 ## Against a coast the step is taken along the shore, and the hull's read-out follows what it
 ## actually did: its speed is the way it made, and meeting the shore at a slant it is turned along
 ## it, so a ship following a beach shows the course and speed she is making and one stopped by it
 ## shows none. Held without headway for COAST_BLOCKED_S on the heading she was told to steer, she
 ## stops and gives up the leg; the mark is left for UnitManager to report once. While she is still
 ## `coming_round` to that heading she is being worked off the shore, not blocked by it.
-static func _step_in_sea_room(u: Unit, advance: Vector2, target_speed: float, coming_round: bool, dt: float) -> void:
-	var wanted := u.position + advance
-	var reached := Terrain.constrain_step(u.position, wanted)
-	if reached == wanted:
-		u.position = reached
-		u.coast_blocked_s = 0.0
-		if u.speed_kn >= 1.0:
-			u.coast_blocked = false
-		return
+static func _follow_coast(u: Unit, reached: Vector2, target_speed: float, coming_round: bool, dt: float) -> void:
 	var made := u.position.distance_to(reached)
 	var headway := made >= Geo.knots_to_nm_per_s(target_speed) * dt * COAST_HEADWAY_FRACTION
 	# Sliding along the shore with way on, she is laid along it. Held without headway she is not:
@@ -329,8 +341,6 @@ static func _step_in_sea_room(u: Unit, advance: Vector2, target_speed: float, co
 ## beach for the rest of the scenario. Aircraft keep theirs: they overfly, and a land-based one is
 ## recovering to a field that is ashore on purpose.
 static func _drop_stranded_waypoints(u: Unit) -> void:
-	if Terrain.is_empty() or u.waypoints.is_empty():
-		return
 	var dropped := false
 	while not u.waypoints.is_empty() and Terrain.is_land(u.waypoints[0]):
 		u.waypoints.pop_front()

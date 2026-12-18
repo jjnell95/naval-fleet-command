@@ -3300,22 +3300,14 @@ func _draw_sensor_rings() -> void:
 		var esm := Detection.nominal_esm_ring_nm(u)
 		if esm > 0.0:
 			_draw_dashed_circle(sp, esm * ppn, COL_ESM_RING, 160)
-		var sonar := Detection.nominal_passive_ring_nm(u)
-		if sonar > 0.0 and Detection.deaf_astern(u):
-			# The baffles: a hull sonar hears nothing in the arc astern, so the ring is open there.
+		if u.has_sonar():
+			var rings := SensorCoverage.SonarRanges.new(u)
 			var astern := deg_to_rad(SubmarineComms.reported_heading(u) + 180.0 - 90.0)
-			var half := deg_to_rad(Detection.BAFFLE_HALF_ANGLE_DEG)
-			draw_arc(sp, sonar * ppn, astern + half, astern + TAU - half, _arc_segments(sonar * ppn), COL_SONAR_RING, 1.0, true)
-			for edge: float in [astern - half, astern + half]:
-				draw_line(sp, sp + Vector2(cos(edge), sin(edge)) * sonar * ppn, Color(COL_SONAR_RING, COL_SONAR_RING.a * 0.6), 1.0, true)
-			_ring_label(sp, sonar * ppn, "baffles astern")
-		elif sonar > 0.0:
-			draw_arc(sp, sonar * ppn, 0.0, TAU, _arc_segments(sonar * ppn), COL_SONAR_RING, 1.0, true)
-		if Acoustics.cz_available(u):
-			_draw_convergence_zones(sp)
-		var active := Detection.best_active_sonar_nm(u, true)
-		if active > 0.0:
-			draw_arc(sp, active * ppn, 0.0, TAU, _arc_segments(active * ppn), COL_SONAR_ACTIVE, 1.0, true)
+			_draw_sonar_ring(sp, astern, rings.passive_nm, rings.passive_astern_nm, false)
+			if u.active_sonar_on:
+				_draw_sonar_ring(sp, astern, rings.active_nm, rings.active_astern_nm, true)
+			if Acoustics.cz_available(u):
+				_draw_convergence_zones(sp)
 		if u.has_jammer():
 			for s in u.sensors:
 				if s.kind == "jammer":
@@ -3336,6 +3328,29 @@ func _draw_sensor_rings() -> void:
 		else:
 			_draw_dashed_circle(sp, r * ppn, COL_RING_SILENT, 128)
 			_ring_label(sp, r * ppn, "Radar silent")
+
+
+## A passive tow can hear a contact behind the hull without being able to ping it.
+## Each mode gets only the stern coverage of the deployed sets supporting that mode.
+func _draw_sonar_ring(sp: Vector2, astern: float, reach: float, aft_reach: float, active: bool) -> void:
+	if reach <= 0.0:
+		return
+	var col := COL_SONAR_ACTIVE if active else COL_SONAR_RING
+	var radius := reach * ppn
+	var aft_radius := aft_reach * ppn
+	var caption := "Active sonar" if active else "Passive · loud ship"
+	if aft_radius < radius:
+		var half := deg_to_rad(Detection.BAFFLE_HALF_ANGLE_DEG)
+		draw_arc(sp, radius, astern + half, astern + TAU - half, _arc_segments(radius), col, 1.0, true)
+		if aft_radius > 0.0:
+			draw_arc(sp, aft_radius, astern - half, astern + half, _arc_segments(aft_radius), col, 1.0, true)
+		for edge: float in [astern - half, astern + half]:
+			var direction := Vector2(cos(edge), sin(edge))
+			draw_line(sp + direction * aft_radius, sp + direction * radius, Color(col, col.a * 0.6), 1.0, true)
+		caption += " · baffles astern"
+	else:
+		draw_arc(sp, radius, 0.0, TAU, _arc_segments(radius), col, 1.0, true)
+	_ring_label(sp, radius, caption)
 
 
 ## Convergence-zone annuli: where sound from a loud source comes back to the surface in deep
@@ -3504,13 +3519,34 @@ func _draw_weapon_ring() -> void:
 			_queue_caption(ap + Vector2(10, -8), "%s %ds%s" % [solution_label, int(check.flight_time_s), warning], 11, col)
 
 
-## Own sonobuoys: 3 px dots.
+## A drop can expire between deck cycles, before AviationManager removes it.
 func _draw_sonobuoys() -> void:
 	if aviation_manager == null:
 		return
 	for b: Sonobuoy in aviation_manager.sonobuoys:
-		if b.faction == player_faction:
+		if b.faction == player_faction and b.alive_at(SimClock.sim_time):
 			MapSymbols.draw_buoy(self, world_to_screen(b.position), COL_BUOY)
+
+
+## No target queries on hover. A listener knows its own settings, not what is in reach.
+func buoy_hover_lines(at: Vector2) -> PackedStringArray:
+	var closest: Sonobuoy
+	var distance := 4.0 + SYMBOL_PICK_MARGIN_PX
+	if aviation_manager != null:
+		for b in aviation_manager.sonobuoys:
+			if b.faction != player_faction or not b.alive_at(SimClock.sim_time):
+				continue
+			var d := world_to_screen(b.position).distance_to(at)
+			if d <= distance:
+				closest = b
+				distance = d
+	if closest == null:
+		return PackedStringArray()
+	return PackedStringArray([
+		"Sonobuoy · Listening at %d m" % roundi(closest.hydrophone_depth_m),
+		"%s remaining" % FlightSchedule.duration(closest.expires_at - SimClock.sim_time),
+		"Cross bearings to estimate a position",
+	])
 
 
 func _draw_truth() -> void:
@@ -4650,11 +4686,11 @@ func _draw_speaker_rings() -> void:
 
 
 ## The live air display uses only the player's mission and deck activity.
-func air_board_lines() -> Array[Dictionary]:
-	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction, air_watch.flight_pause)
+func air_board_lines(defer_cycles := false) -> Array[Dictionary]:
+	return AirWatch.lines(unit_manager, simulation.air_mission_manager if simulation != null else null, player_faction, air_watch.flight_pause, defer_cycles)
 
 
-## `air_board_lines` for a plot draw. Reading the board means a pass over every airframe in the
+## `air_board_lines` for a plot draw. Reading the board means a pass over every active unit in the
 ## battle, so a run of navigation redraws (a pan or a zoom, a redraw every frame) reuses it while
 ## the step, the roster and the orders are unchanged and it is younger than the idle refresh. An
 ## idle or step redraw reads it afresh, as before.
@@ -4664,7 +4700,7 @@ func _plot_air_board_lines() -> Array[Dictionary]:
 	if key != _air_board_key or _anim - _air_board_read_at >= IDLE_REFRESH_S or _anim < _air_board_read_at:
 		_air_board_key = key
 		_air_board_read_at = _anim
-		_air_board_lines = air_board_lines()
+		_air_board_lines = air_board_lines(true)
 	return _air_board_lines
 
 
@@ -4744,6 +4780,18 @@ func _draw_cursor() -> void:
 	Debug.time_add("chart/cursor", Time.get_ticks_usec() - t0)
 
 
+## A fresh drop may be hidden by its helicopter for the entire hover. The aircraft
+## still owns the click and its card also describes the listener underneath.
+func _friendly_hover_lines(u: Unit, at: Vector2) -> PackedStringArray:
+	var lines := own_hover_lines(u, SimClock.sim_time)
+	if u.is_aircraft() and aviation_manager != null and not aviation_manager.sonobuoys.is_empty():
+		var buoy := buoy_hover_lines(at)
+		if buoy.is_empty():
+			buoy = buoy_hover_lines(world_to_screen(u.position))
+		lines.append_array(buoy)
+	return lines
+
+
 func _draw_hover_card() -> void:
 	if _tasking_at(_mouse):
 		var notice := tasking_notice
@@ -4764,7 +4812,7 @@ func _draw_hover_card() -> void:
 		return
 	var symbol := _symbol_at(_mouse, false, sample)
 	if symbol is Unit:
-		var own := own_hover_lines(symbol, SimClock.sim_time)
+		var own := _friendly_hover_lines(symbol, _mouse)
 		_append_stack_hint(own)
 		_draw_card(own)
 		return
@@ -4792,6 +4840,10 @@ func _draw_hover_card() -> void:
 		return
 	var lines := PackedStringArray()
 	if t == null:
+		lines = buoy_hover_lines(_mouse)
+		if not lines.is_empty():
+			_draw_card(lines, COL_BUOY)
+			return
 		var lw := screen_to_world(_mouse)
 		var l := Terrain.land_at(lw) if not Terrain.is_empty() else null
 		if l == null:

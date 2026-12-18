@@ -129,6 +129,8 @@ func describe(u: Unit) -> String:
 	return text
 
 
+const EMPTY_PICTURE := [[], [], [], [], null, []]
+
 var _cycle_inbound: Array = []
 var _threat_revision := -1
 var _cycle_committed: Dictionary = {}
@@ -139,6 +141,7 @@ var _in_decision_cycle := false
 ## The side's picture as sorted for its units this decision cycle (_picture_for): by which of the
 ## picture's domains a unit can work, a bit each in the order of _cycle_domains.
 var _cycle_pictures: Dictionary = {}
+var _cycle_searches: Array[ContactSearch] = []
 var _cycle_domains: Array[String] = []
 
 
@@ -169,6 +172,7 @@ func tick(now: float) -> void:
 	_cycle_torpedoes.clear()
 	_cycle_pictures.clear()
 	_cycle_domains.clear()
+	_cycle_searches.clear()
 
 
 ## Reuse the geometry until a refreshed report changes the threat picture.
@@ -228,12 +232,11 @@ func _board(u: Unit) -> Dictionary:
 
 
 func _update_unit(u: Unit, now: float) -> void:
-	if u.is_aircraft() and not u.airborne():
-		return  # in the hangar or on the deck cycle; the aviation layer owns it
-	if u.is_aircraft() and (u.returning or u.tanking_on != null or u.rescue_ship != null):
-		return  # heading home or to the tanker on its own; leave it alone
-	if u.is_aircraft() and air_mission_manager != null and air_mission_manager.mission_for(u) != null:
-		return  # flying a mission: the mission steers it, under the same ROE and fuel rules
+	if u.is_aircraft():
+		if not u.airborne() or u.returning or u.tanking_on != null or u.rescue_ship != null:
+			return  # the aviation layer owns it
+		if air_mission_manager != null and air_mission_manager.mission_for(u) != null:
+			return  # flying a mission: the mission steers it, under the same ROE and fuel rules
 	var b := _board(u)
 	# The faction's whole picture drives launch decisions: a shore station carries no weapons of
 	# its own, so filtering by what it could shoot would leave it with nothing to react to.
@@ -305,13 +308,16 @@ func _update_unit(u: Unit, now: float) -> void:
 ## Units off the link always read their own local reports.
 func _picture_for(u: Unit) -> Array:
 	var picture := track_manager.tracks_for(u)
+	if picture.is_empty():
+		return EMPTY_PICTURE
 	if not _in_decision_cycle or not is_same(picture, track_manager.get_tracks(faction)):
 		return _read_picture(u, picture)
 	if _picture_revision != track_manager.picture_revision:
 		_cycle_domains.clear()
+		_cycle_searches.clear()
 		_cycle_pictures.clear()
 		_picture_revision = track_manager.picture_revision
-	if _cycle_domains.is_empty() and not picture.is_empty():
+	if _cycle_domains.is_empty():
 		for t: Track in picture:
 			if not _cycle_domains.has(t.domain):
 				_cycle_domains.append(t.domain)
@@ -323,6 +329,10 @@ func _picture_for(u: Unit) -> Array:
 	if read.is_empty():
 		read = _read_picture(u, picture)
 		_cycle_pictures[key] = read
+		# Index only shared lists. Off-link and one-off reads use the ordinary scan.
+		for tracks: Array in [read[2], read[3]]:
+			if tracks.size() >= ContactSearch.THRESHOLD:
+				_cycle_searches.append(ContactSearch.new(tracks))
 	return read
 
 
@@ -436,6 +446,8 @@ func _dispatch_airlift(base: Unit) -> void:
 ## is available, try Standard first and then affordable roles in menu order.
 ## Respect deck order, reservations and time just as for a player command.
 func _restock_empty_aircraft(base: Unit) -> void:
+	if base.aviation_stores.is_empty():
+		return
 	var seen := {}
 	# The ready airframes in deck order (Unit.stowed_aircraft) without building the list, and plain
 	# loops rather than lambdas: every deck asks this every cycle, and nearly every airframe aboard
@@ -479,41 +491,45 @@ static func _any_in_stock(fit: Dictionary, stores: Dictionary) -> bool:
 ## Of the unknown contacts only one under the water is anything to launch at, so `unknowns` need
 ## hold no others (_picture_for keeps that list).
 func _consider_launch(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, now: float) -> void:
-	if u.spec.aircraft_capacity <= 0:
-		return
-	var ready := u.stowed_aircraft()
-	if ready.is_empty():
+	if u.spec.aircraft_capacity <= 0 or u.embarked.is_empty():
 		return
 	var spots := maxi(u.spec.launch_capacity(), 1)
 	if now - float(b.get("last_launch", -10000.0)) < LAUNCH_INTERVAL_S / float(spots):
 		return
 
-	for a: Unit in ready:
-		if a.patrol_route.is_empty():
+	# Find the first candidate for each standing duty in a single deck walk.
+	# A patrol goes as a flight, ahead of even an early warning aircraft.
+	var patrol: Unit
+	var scout: Unit
+	var tanker: Unit
+	var same := 0
+	for a in u.embarked:
+		if not a.ready_to_launch():
 			continue
-		# A raid or a barrier is flown by a formation. Send as many of that type as the deck can
-		# work at once, rather than trickling them out one at a time down the same route.
-		var same := 0
-		for other: Unit in ready:
-			if other.spec.id == a.spec.id and not other.patrol_route.is_empty():
+		if not a.patrol_route.is_empty():
+			if patrol == null:
+				patrol = a
+			if a.spec.id == patrol.spec.id:
 				same += 1
-		_send(u, b, a.callsign, mini(mini(same, spots), PACKAGE_MAX), now)
+		elif scout == null and a.is_sensor_aircraft():
+			scout = a
+		if tanker == null and a.spec.tanker_offload_s > 0.0:
+			tanker = a
+	if patrol != null:
+		_send(u, b, patrol.callsign, mini(mini(same, spots), PACKAGE_MAX), now)
 		return
-
-	# Eyes first. An early warning aircraft that is still in the hangar when the raid arrives was
-	# never worth carrying, so one goes up as a matter of course and is replaced as it comes back.
-	for a: Unit in ready:
-		if a.is_sensor_aircraft() and not _has_airborne(u, func(x: Unit) -> bool: return x.is_sensor_aircraft()):
-			_send(u, b, a.callsign, 1, now)
-			return
-
-	# Give follows the receivers. A tanker on the deck does nothing for an aircraft at bingo.
-	var receivers := _has_airborne(u, func(x: Unit) -> bool: return x.spec.can_refuel)
-	if receivers:
-		for a: Unit in ready:
-			if a.spec.tanker_offload_s > 0.0 and not _has_airborne(u, func(x: Unit) -> bool: return x.is_tanker()):
-				_send(u, b, a.callsign, 1, now)
-				return
+	if scout != null and not _has_airborne(u, func(x: Unit) -> bool: return x.is_sensor_aircraft()):
+		_send(u, b, scout.callsign, 1, now)
+		return
+	if tanker != null and _has_airborne(u, func(x: Unit) -> bool: return x.spec.can_refuel) \
+			and not _has_airborne(u, func(x: Unit) -> bool: return x.is_tanker()):
+		_send(u, b, tanker.callsign, 1, now)
+		return
+	if hostiles.is_empty() and unknowns.is_empty():
+		return
+	var ready := u.stowed_aircraft()
+	if ready.is_empty():
+		return
 
 	# Something to prosecute. A submarine contact gets whatever can hunt it; anything else gets a
 	# section sized to the deck, because a single aircraft against a defended ship is a gift.
@@ -588,17 +604,15 @@ func _choose_state(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, inb
 	if u.ai_posture == "breakout":
 		if _torpedo_among(inbound):
 			return State.DEFEND
-		if not _pick_engagement(u, b, hostiles, now).is_empty():
+		if not hostiles.is_empty() and not _pick_engagement(u, b, hostiles, now).is_empty():
 			return State.ENGAGE
 		return State.PATROL
 	if _should_withdraw(u, hostiles):
 		return State.WITHDRAW
 	if not inbound.is_empty():
 		return State.DEFEND
-	if not _pick_engagement(u, b, hostiles, now).is_empty():
-		return State.ENGAGE
 	if not hostiles.is_empty():
-		return State.SHADOW
+		return State.SHADOW if _pick_engagement(u, b, hostiles, now).is_empty() else State.ENGAGE
 	if not unknowns.is_empty():
 		return State.INVESTIGATE
 	if b["last_contact"] != Vector2.INF and now - float(b["last_contact_time"]) < CONTACT_MEMORY_S:
@@ -624,7 +638,7 @@ func _should_withdraw(u: Unit, hostiles: Array) -> bool:
 func _strike_rounds_left(u: Unit, hostiles: Array) -> int:
 	var total := 0
 	for w in u.weapons:
-		if w.type not in ["asm", "torpedo", "sam"]:
+		if w.type not in ["asm", "torpedo", "asw_rocket", "sam"]:
 			continue
 		for t: Track in hostiles:
 			if Combat.suits_track(w, t):
@@ -966,9 +980,7 @@ enum DepthIntent { HIDE, TRACK, MISSILE_SHOT }
 func _manage_depth(u: Unit, intent: DepthIntent) -> void:
 	# A scientific craft keeps its assigned sampling depth during transit
 	# and on station. The next cast is a separate order from the director.
-	if MissionObjective.research_craft(u.spec):
-		return
-	if not u.is_submarine():
+	if not u.is_submarine() or MissionObjective.research_craft(u.spec):
 		return
 	if u.snorkel_on:
 		# Charging. Only a boat that has to hide gives the charge up, and only if it has the
@@ -1244,24 +1256,28 @@ func _do_air_search(u: Unit, b: Dictionary, now: float) -> void:
 
 ## Search stores are laid over the patrol area, with enough separation to add coverage.
 func _lay_search_buoy(u: Unit, b: Dictionary, now: float) -> void:
-	if u.sonobuoys <= 0 or Terrain.is_land(u.position):
+	var elapsed := now - float(b.get("last_buoy", -10000.0))
+	if u.sonobuoys <= 0 or elapsed <= BUOY_INTERVAL_S:
 		return
-	if now - float(b.get("last_buoy", -10000.0)) <= BUOY_INTERVAL_S:
-		return
-	var previous: Vector2 = b.get("last_buoy_position", Vector2.INF)
-	if previous != Vector2.INF and u.position.distance_to(previous) < BUOY_SPACING_NM:
-		return
-	b["last_buoy"] = now
-	b["last_buoy_position"] = u.position
-	unit_manager.issue_order(u, Order.deploy_sonobuoy())
+	# Check the live field, including other aircraft and all previous legs of this patrol.
+	var aviation := air_mission_manager.aviation_manager if air_mission_manager != null else null
+	if aviation != null:
+		if aviation.buoy_near(u, BUOY_SPACING_NM, now):
+			return
+	elif elapsed < u.spec.sonobuoy_life_s and b.has("last_buoy_position"):
+		# A standalone controller can still keep clear of its own last drop.
+		if u.position.distance_to(b["last_buoy_position"]) < BUOY_SPACING_NM:
+			return
+	if unit_manager.issue_order(u, Order.deploy_sonobuoy()):
+		b["last_buoy"] = now
+		b["last_buoy_position"] = u.position
 
 
 ## An aircraft closes right over the contact, then either stops to dip or lays a buoy field.
 func _prosecute(u: Unit, b: Dictionary, t: Track, range_nm: float, now: float) -> void:
 	var over_water := not Terrain.is_land(u.position)
-	if over_water and u.sonobuoys > 0 and range_nm <= BUOY_DROP_RANGE_NM and now - float(b.get("last_buoy", -10000.0)) > BUOY_INTERVAL_S:
-		b["last_buoy"] = now
-		unit_manager.issue_order(u, Order.deploy_sonobuoy())
+	if over_water and range_nm <= BUOY_DROP_RANGE_NM:
+		_lay_search_buoy(u, b, now)
 	if over_water and DippingSonar.capable(u) and range_nm <= DIP_STANDOFF_NM:
 		if u.dip_phase == DippingSonar.Phase.STOWED:
 			unit_manager.issue_order(u, Order.deploy_dipping_sonar(DIP_DURATION_S))
@@ -1307,8 +1323,10 @@ func _work_ship_array(u: Unit, b: Dictionary, datum: Vector2, now: float) -> boo
 
 
 func _do_patrol(u: Unit, b: Dictionary, now: float) -> void:
-	_manage_depth(u, DepthIntent.HIDE)
-	_manage_altitude(u, false)
+	if u.is_submarine():
+		_manage_depth(u, DepthIntent.HIDE)
+	elif u.is_aircraft():
+		_manage_altitude(u, false)
 	# Breakout fixes the route, not the sensor state. Silencing an already active radar here
 	# left a sprinting ship unable to firm up ESM bearings or defend itself, even after firing.
 	# An authored silent transit stays silent until its own picture provides a reason to radiate.
@@ -1689,7 +1707,7 @@ func _plan_task(u: Unit) -> Dictionary:
 ## A deck the plan owns launches for the plan. Scouts go up through _launch_scouts; armed
 ## airframes go only at what the plan is after, never at whatever contact happens to be held.
 func _plan_launch(u: Unit, b: Dictionary, task: Dictionary, hostiles: Array, now: float) -> void:
-	if u.spec.aircraft_capacity <= 0:
+	if u.spec.aircraft_capacity <= 0 or u.embarked.is_empty():
 		return
 	var ready := u.stowed_aircraft()
 	if ready.is_empty():
@@ -2069,11 +2087,69 @@ func _orbit(u: Unit, b: Dictionary, centre: Vector2, radius_nm: float, now: floa
 
 # --- Order plumbing ----------------------------------------------------------------------
 
+## Large plots are searched by most of the fleet. Group nearby reports for one
+## decision cycle and reject whole groups outside the current nearest distance.
+## Distances use the same precision as the ordinary scan. Original plot order
+## still breaks ties, even when the last ship's choice makes a good first guess.
+class ContactSearch:
+	const BLOCK := 12
+	const THRESHOLD := BLOCK * 4
+	var tracks: Array
+	var points := PackedVector2Array()
+	var order := PackedInt32Array()
+	var lo := PackedVector2Array()
+	var hi := PackedVector2Array()
+	var last := 0
+
+	func _init(list: Array) -> void:
+		tracks = list
+		# Sort by easting without changing the reports or their plot order.
+		var indices := range(list.size())
+		for t: Track in list:
+			if not t.position.is_finite():
+				return
+			points.append(t.position)
+		indices.sort_custom(func(a: int, b: int) -> bool: return points[a].x < points[b].x)
+		order = PackedInt32Array(indices)
+		for i in range(0, order.size(), BLOCK):
+			var low := points[order[i]]
+			var high := low
+			for j in range(i + 1, mini(order.size(), i + BLOCK)):
+				var point := points[order[j]]
+				low = low.min(point)
+				high = high.max(point)
+			lo.append(low)
+			hi.append(high)
+
+	func nearest(at: Vector2) -> Track:
+		var best := last
+		var distance := at.distance_to(points[best])
+		for i in lo.size():
+			if at.distance_to(at.clamp(lo[i], hi[i])) > distance:
+				continue
+			for j in range(i * BLOCK, mini(order.size(), (i + 1) * BLOCK)):
+				var index := order[j]
+				var d := at.distance_to(points[index])
+				if d < distance or (d == distance and index < best):
+					distance = d
+					best = index
+		last = best
+		return tracks[best]
+
+
 func _nearest(u: Unit, tracks: Array) -> Track:
+	# An order can refresh an existing track between reading the lists and
+	# choosing the nearest. In that case use the live positions immediately.
+	if _in_decision_cycle and tracks.size() >= ContactSearch.THRESHOLD \
+			and _picture_revision == track_manager.picture_revision and u.position.is_finite():
+		for search in _cycle_searches:
+			if is_same(search.tracks, tracks) and not search.order.is_empty():
+				return search.nearest(u.position)
+	var at := u.position
 	var best: Track = tracks[0]
-	var best_d := u.position.distance_to(best.position)
+	var best_d := at.distance_to(best.position)
 	for t: Track in tracks:
-		var d := u.position.distance_to(t.position)
+		var d := at.distance_to(t.position)
 		if d < best_d:
 			best = t
 			best_d = d

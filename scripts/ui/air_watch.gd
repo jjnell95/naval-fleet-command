@@ -52,10 +52,13 @@ static func _mission_line(mission: AirMission, side: String) -> Dictionary:
 	return row
 
 
+static func _cycle_warning(entry: FlightSchedule.Entry) -> bool:
+	return entry.hold != "" or (entry.aircraft.in_flight() and entry.aircraft.fuel_fraction() < 0.35)
+
+
 static func _cycle_line(group: Array) -> Dictionary:
 	var entry: FlightSchedule.Entry = group[0]
 	var units: Array[Unit] = []
-	var held := entry.hold != ""
 	if entry.aircraft.in_flight():
 		for member: FlightSchedule.Entry in group:
 			units.append(member.aircraft)
@@ -65,28 +68,36 @@ static func _cycle_line(group: Array) -> Dictionary:
 	if group.size() > 1:
 		who += " +%d" % (group.size() - 1)
 	var name := entry.base_name().get_slice(" (", 0)
-	var warn := held or (entry.aircraft.in_flight() and entry.aircraft.fuel_fraction() < 0.35)
+	var warn := _cycle_warning(entry)
 	var row := _line(entry.label(), "%s · %s" % [who, name], entry.remaining(), entry.explanation(), units, warn)
 	row["flight"] = entry.aircraft
 	return row
 
 
-static func lines(manager: UnitManager, missions: AirMissionManager, side: String, pause: FlightPause = null) -> Array[Dictionary]:
+static func lines(manager: UnitManager, missions: AirMissionManager, side: String, pause: FlightPause = null, defer_cycles := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if missions != null:
 		for m: AirMission in missions.active_missions(side):
 			out.append(_mission_line(m, side))
 	if manager == null:
 		return out
-	var schedule := FlightSchedule.new(manager.units, side)
+	# The active roster keeps every deck and aircraft with a flight
+	# cycle in order. Parked aircraft have no row on the board.
+	var schedule := FlightSchedule.new(manager.tick_roster().active, side)
 	# Reserve and airborne rows are normally in F3. Keep just the
 	# individual flight the player asked to watch on the first page.
 	if pause != null and pause.armed():
 		var chosen := FlightSchedule.event_for(pause.aircraft, side)
 		if chosen != null and chosen.phase in [FlightSchedule.Phase.RESERVE, FlightSchedule.Phase.FLYING]:
 			out.push_front(_cycle_line([chosen]))
+	# In a large fleet hundreds of decks can launch at once. The chart
+	# needs the warning total for every page, but row text and selection
+	# targets only for visible flights. Other callers get complete lines.
 	for group: Array in schedule.groups:
-		out.append(_cycle_line(group))
+		if defer_cycles and schedule.groups.size() > MAX_ROWS:
+			out.append({"cycle": group, "warn": _cycle_warning(group[0])})
+		else:
+			out.append(_cycle_line(group))
 	for base: Unit in schedule.alerts:
 		# Alert size is the requested number, not a count of ready aircraft.
 		var hold := AviationManager.launch_suspension(base)
@@ -138,7 +149,8 @@ func layout(lines_in: Array[Dictionary], extent: Vector2) -> void:
 		next = Rect2(box.end.x - BUTTON_W * 2, box.position.y, BUTTON_W, HEADER_H)
 		previous = Rect2(next.position.x - BUTTON_W - 58, box.position.y, BUTTON_W, HEADER_H)
 	for i in visible_rows:
-		var row := lines_in[first + i].duplicate()
+		var line := lines_in[first + i]
+		var row := _cycle_line(line.cycle) if line.has("cycle") else line.duplicate()
 		row.rect = Rect2(box.position + Vector2(0, HEADER_H + i * ROW_H), Vector2(width, ROW_H))
 		rows.append(row)
 

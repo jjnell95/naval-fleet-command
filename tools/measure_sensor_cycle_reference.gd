@@ -60,17 +60,18 @@ static func _sonar_pass(sm: SensorManager, observer: Unit, cz_outer: float, now:
 		var reach: float = passive["range_nm"]
 		var sensor: SensorSpec = passive["sensor"]
 		# An active transmitter is a loud noise in its own right, heard well past its own reach.
-		var emission := Detection.active_sonar_detection_nm(observer, target)
+		var receiver := Detection.ping_receiver(observer, target)
+		var emission := Detection.ping_reach_nm(observer, receiver)
 		if emission > reach:
 			reach = emission
-			if sensor == null:
-				sensor = sm._first_sonar(observer)
+			sensor = receiver
+		var in_active_reach := active_reach > 0.0 and d <= active_reach
 		var in_passive_reach := sensor != null and reach > 0.0 and d <= reach
-		if d > active_reach and not in_passive_reach and d > cz_outer:
+		if not in_active_reach and not in_passive_reach and d > cz_outer:
 			continue
 		if Detection.acoustic_path_blocked(observer, target):
 			continue  # sound does not go through rock, pinging or listening
-		if d <= active_reach:
+		if in_active_reach:
 			sm._report_active(observer, target, d, active_reach, rate, now)
 			continue
 		if in_passive_reach:

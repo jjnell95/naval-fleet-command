@@ -162,6 +162,63 @@ func _cleanup(h: Array) -> void:
 	h[0].free()
 
 
+func test_distant_bottom_samples_join_the_nearby_scan_once_in_roster_order() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	listener.sensors.append(_sonar(20.0, 0.0))
+	var h := _sonar_harness(listener, _unit(_ship_spec(), "RED", Vector2(0, 500)))
+	var um: UnitManager = h[0]
+	var sm: SensorManager = h[2]
+	var block := OrderedPointBlocks.BLOCK
+	for i in range(2, 3 * block + 1):
+		var y := 500.0 if i <= block else (4.0 if i <= 2 * block else -500.0)
+		um.add_unit(_unit(_ship_spec(), "RED", Vector2(0, y)))
+	um.units[3 * block].faction = "NEUTRAL"
+	um.add_unit(_unit(_ship_spec(), "BLUE", Vector2(700, 0)))
+	for u in um.units:
+		Acoustics.bottom_m(u)
+	# Both ends of the roster have a distant sample due. A nearby
+	# ship and a consort that must never enter the search do too.
+	for i: int in [1, block + 2, 3 * block, 3 * block + 1]:
+		um.units[i].position.x += 1.0
+	var facts := SensorManager.CycleFacts.new(um.units)
+	var nearby := PackedInt32Array(range(block + 1, 2 * block + 1))
+	assert_eq(facts.sonar_candidates(0, 20.0, false), nearby)
+	var expected := PackedInt32Array([1]) + nearby + PackedInt32Array([3 * block])
+	assert_eq(facts.sonar_candidates(0, 20.0, true), expected)
+	sm._sonar_pass_indexed(facts, 0, 0.0, 1.0)
+	assert_true(Acoustics.sample_current(um.units[1]), "out of range but the path was sampled")
+	assert_true(Acoustics.sample_current(um.units[block + 2]), "nearby path sampled")
+	assert_true(not Acoustics.sample_current(um.units[3 * block]), "the hull set is deaf astern")
+	assert_true(not Acoustics.sample_current(um.units[-1]), "no look at a friendly ship")
+	listener.heading_deg = 180.0
+	sm._sonar_pass_indexed(facts, 0, 0.0, 2.0)
+	assert_true(Acoustics.sample_current(um.units[3 * block]), "the turn cleared the baffles")
+	assert_eq(facts.sonar_candidates(0, 20.0, true), nearby)
+	_cleanup(h)
+
+
+func test_a_listener_due_a_bottom_sample_still_checks_distant_sources() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	listener.sensors.append(_sonar(20.0, 0.0))
+	var h := _sonar_harness(listener, _unit(_ship_spec(), "RED", Vector2(500, 0)))
+	var um: UnitManager = h[0]
+	var sm: SensorManager = h[2]
+	um.units[1].position = Vector2(500, -2000)
+	for i in OrderedPointBlocks.THRESHOLD:
+		um.add_unit(_unit(_ship_spec(), "RED", Vector2(500, i)))
+	for u in um.units:
+		Acoustics.bottom_m(u)
+	listener.position.x += 1.0
+	var facts := SensorManager.CycleFacts.new(um.units)
+	assert_eq(facts.sonar_candidates(0, 20.0, true, listener.sensors[0]), PackedInt32Array([2]), "skip the target in the baffles")
+	assert_true(facts.sonar_candidates(0, 20.0, false).is_empty())
+	sm._sonar_pass_indexed(facts, 0, 0.0, 1.0)
+	assert_true(Acoustics.sample_current(listener))
+	assert_true(facts.sonar_candidates(0, 20.0, true).is_empty())
+	assert_eq(sm.sonar_pairs_weighed, 0)
+	_cleanup(h)
+
+
 func test_passive_contact_is_a_long_thin_ellipse_along_the_bearing() -> void:
 	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO, 4.0)
 	listener.sensors.append(_sonar(40.0, 0.0))
@@ -216,6 +273,120 @@ func test_pinging_is_heard_much_further_than_it_reaches() -> void:
 	assert_true(heard > 12.0, "the transmission carries beyond the sonar's own reach")
 	emitter.active_sonar_on = false
 	assert_near(Detection.active_sonar_detection_nm(listener, emitter), 0.0, 1e-6, "silent once it stops")
+
+
+func test_passive_ship_directly_over_a_boat_gets_no_active_fix() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	listener.sensors.append(_sonar(40.0))
+	var target := _unit(_boat_spec(0.05), "RED", Vector2.ZERO, 6.0, 90.0)
+	var h := _sonar_harness(listener, target)
+	_run_cycles(h, 1.0)
+	var t: Track = h[1].find_for(listener, target)
+	assert_true(t != null and t.is_bearing_only(), "only sound, never a ping without transmitting")
+	if t != null: assert_eq(t.source, "sonar_passive")
+	_cleanup(h)
+
+
+func _seahawk(at: Vector2, faction: String) -> Unit:
+	var helo := _unit(DataDB.platform("usn_helo_mh60r"), faction, at)
+	helo.flight_state = Unit.FlightState.AIRBORNE
+	helo.altitude_m = DippingSonar.HOVER_M
+	helo.sensors.append(DataDB.sensor("an_aqs_22"))
+	helo.apply_order(Order.active_sonar())
+	return helo
+
+
+func test_stowed_dipping_sonar_has_no_fix_even_immediately_over_target() -> void:
+	var listener := _seahawk(Vector2.ZERO, "BLUE")
+	var target := _unit(_boat_spec(0.05), "RED", Vector2.ZERO, 6.0, 90.0)
+	var h := _sonar_harness(listener, target)
+	_run_cycles(h, 1.0)
+	var t: Track = h[1].find_for(listener, target)
+	assert_true(t == null, "an unlowered set cannot hear")
+	assert_true(DataDisplay.sonar_order_status(listener).contains("Deploy dipping sonar"))
+	assert_true(SensorCoverage.discs([listener]).is_empty())
+	assert_true(h[0].issue_order(listener, Order.deploy_dipping_sonar()))
+	Movement.step(listener, DT)
+	assert_true(DataDisplay.sonar_order_status(listener).contains("lowering"))
+	Movement.step(listener, DippingSonar.LOWER_S)
+	assert_true(DataDisplay.sonar_order_status(listener).contains("Pinging"))
+	h[2].run_cycle(33.0)
+	t = h[1].find_for(listener, target)
+	assert_true(t != null and t.source == "sonar_active", "a deployed set does give a fix")
+	_cleanup(h)
+
+
+func test_helicopter_ping_is_reported_by_the_working_sensor() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	var hull := _sonar(12.0)
+	var tow := _sonar(20.0)
+	tow.array_depth_m = 150.0
+	tow.id = "tow"
+	listener.sensors.append(hull)
+	listener.sensors.append(tow)
+	listener.array_phase = TowedArray.Phase.LISTENING
+	var target := _seahawk(Vector2(0, -30), "RED")
+	target.dip_phase = DippingSonar.Phase.LISTENING
+	var h := _sonar_harness(listener, target)
+	_run_cycles(h, 1.0)
+	var t: Track = h[1].find_for(listener, target)
+	assert_true(t != null)
+	if t != null: assert_eq(t.source_sensor_id, tow.id, "hull cannot hear astern or beyond 21.6 nm")
+	_cleanup(h)
+
+
+func test_stowed_ship_array_shows_how_to_deploy_instead_of_claiming_to_ping() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	listener.sensors.append(DataDB.sensor("captas_4"))
+	listener.apply_order(Order.active_sonar())
+	var panel := UnitPanel.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(panel)
+	panel.set_units([listener])
+	assert_true(panel._body.text.contains("stowed"))
+	assert_true(panel._body.text.contains("ASW search"))
+	assert_true(not panel._body.text.contains("STREAMED"))
+	assert_true(not panel._body.text.contains("PINGING"))
+	assert_true(not DataDisplay.sensors_text(listener).contains("Sonar active"))
+	listener.apply_order(Order.asw_search())
+	Movement.step(listener, TowedArray.STREAM_S)
+	panel.set_units([listener])
+	assert_true(panel._body.text.contains("STREAMED") and panel._body.text.contains("PINGING"))
+	panel.free()
+
+
+func test_passive_tow_covers_astern_but_cannot_extend_hull_pings() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	listener.sensors.append(_sonar(12.0, 10.0))
+	var tow := _sonar(40.0, 0.0)
+	tow.array_depth_m = 150.0
+	listener.sensors.append(tow)
+	listener.array_phase = TowedArray.Phase.LISTENING
+	listener.apply_order(Order.active_sonar())
+	var rings := SensorCoverage.SonarRanges.new(listener)
+	assert_near(rings.passive_astern_nm, 40.0)
+	assert_near(rings.active_astern_nm, 0.0)
+	assert_near(rings.active_nm, 10.0)
+	assert_true(TowedArray.status(listener).contains("listening"))
+	tow.active_range_nm = 8.0
+	rings = SensorCoverage.SonarRanges.new(listener)
+	assert_near(rings.active_astern_nm, 8.0)
+	assert_true(TowedArray.status(listener).contains("pinging"))
+
+
+func test_sonar_chart_accounts_for_damage_rough_seas_and_local_shallows() -> void:
+	var listener := _unit(_ship_spec(), "BLUE", Vector2.ZERO)
+	listener.sensors.append(_sonar(40.0, 10.0))
+	listener.components["sensors"] = 0.5
+	listener.bottom_generation = Bathymetry.generation
+	listener.bottom_sampled_at = listener.position
+	listener.bottom_depth_m = Acoustics.SHOAL_DEPTH_M
+	var calm := Detection.sea_state
+	Detection.sea_state = 5
+	var rings := SensorCoverage.SonarRanges.new(listener)
+	assert_near(rings.passive_nm, 40.0 * listener.sensor_efficiency() * Detection.sonar_environment_factor() * Acoustics.SHALLOW_PASSIVE_FLOOR)
+	assert_near(rings.active_nm, 10.0 * listener.sensor_efficiency() * Acoustics.SHALLOW_ACTIVE_FLOOR)
+	assert_near(SensorCoverage.discs([listener])[0].z, rings.passive_nm)
+	Detection.sea_state = calm
 
 
 # --- Depth -------------------------------------------------------------------------------
