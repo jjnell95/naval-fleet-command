@@ -165,6 +165,7 @@ godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recogni
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --compare-only --capture --ui-scale=125 --output-dir=res://work/ci-compare  # linked angles, scale, independent framing, empty search and release
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/recognition_playtest.gd -- --lookup-only --capture --ui-scale=125 --output-dir=res://work/ci-lookup  # keyboard search, ship register, ordnance, focus and return
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --output-dir=res://work/observer   # add --clip for an eight-second PNG sequence at 24 fps
+godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --dive --output-dir=res://work/dive   # check the wake against a stopped boat, then inspect descent, seabed, depth and night
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --horizon --output-dir=res://work/sky   # check the horizon, night hull contrast, lunar disc and reflected light
 godot --audio-driver Dummy --path . --resolution 1280x720 --script tools/observer_gallery.gd -- --moon --output-dir=res://work/moon   # just the night sky frames
 godot --audio-driver Dummy --path . --resolution 1600x900 --script tools/observer_gallery.gd -- --aboard --output-dir=res://work/aboard   # check the observer posts on four ships and both airfields
@@ -216,6 +217,7 @@ NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs wor
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-fleet --fleet-builder  # search, assign a class and save 1,000 hulls
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-return --return-visit  # test a second visit with a disk cache
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-moon --moon  # check moonlight and both ways of restoring the 3D controls in WebGL
+NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-dive --dive  # surface with USS North Dakota and restore the underwater view in WebGL
 NODE_PATH=/opt/node-tools/node_modules node tools/web/browser_check.cjs docs work/browser-escort --escort  # board Roald Amundsen and compare the restored orbit with the opening view
 ```
 
@@ -335,6 +337,10 @@ done
 godot --headless --script tools/sim_bench.gd -- --from=2400 --span=600 --no-digest --path-max
 godot --headless --script tools/sim_bench.gd -- --fleet=1000 --span=120 --no-digest --path-max
 godot --headless --script tools/sim_bench.gd -- --fleet=1000 --from=360 --span=120 --no-digest --path-max
+# Include step timings for diagnosis in a separate run. Each [bench] step line
+# gives the mission time and JSON timings in microseconds. The simulation
+# timer excludes printing, but logging can affect scheduling between steps.
+godot --headless --script tools/sim_bench.gd -- --fleet=1000 --span=120 --trace-steps
 ```
 
 The fleet benchmark also writes the generated mission to `work/bench/fleet1000.json`. To measure the game loop from its opening, use the same clock settings as in Taiwan Strait.

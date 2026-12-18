@@ -2,6 +2,14 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Submarine searches and large fleets, December 2026
+
+- Keep search aircraft laying separated sonobuoys while they investigate submarine contacts. Hover over a live buoy to see its depth and remaining life. Crews can replace expired buoys.
+- Distinguish active sonar orders from actual transmissions. Show how to deploy a stowed set, indicate blind sectors and account for local conditions on the sonar rings. A stowed set can no longer produce a false range directly above a submarine.
+- Let escorts use their rocket-delivered torpedoes. After splashdown the payload searches around the drop point, can trigger its own torpedo warning and can no longer be hit by a coasting surface-to-air missile. The firing board checks for friendly and neutral traffic along the search path.
+- Follow a dive through shifting sunlight with a shadow on the seabed, bubbles from the sail and wash that varies with speed and depth.
+- Reduce repeated work in large formations, sensor sweeps, bearing estimates and AI decisions. Air Watch keeps counting warnings across all pages while formatting only the visible rows.
+
 ## Keep fleet orders current and lighten large battles, December 2026
 
 - Recheck reports, firing permissions and available guidance channels when orders change during the same decision. Cancelling a queued salvo returns each unfired round once. A ship out of contact cannot extend a raid clearance on a report it never received.
