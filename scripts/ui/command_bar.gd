@@ -173,6 +173,12 @@ func _fit_icons() -> void:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/command_bar", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	_refresh += delta
 	if _selection_dirty or _refresh >= 0.15:
 		_refresh = 0.0

@@ -57,6 +57,12 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(_delta)
+	Debug.time_add("ui/crew_voice", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(_delta: float) -> void:
 	if not enabled or (muted.is_valid() and bool(muted.call())):
 		if speaking or not _pending.is_empty() or not _final_pending.is_empty():
 			stop()

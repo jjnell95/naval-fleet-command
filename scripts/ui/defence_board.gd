@@ -23,6 +23,12 @@ func _sync_visibility() -> void:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/defence", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	_timer += delta
 	if _timer > 0.2:
 		_timer = 0

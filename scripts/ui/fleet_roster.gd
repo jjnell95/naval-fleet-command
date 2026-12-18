@@ -203,6 +203,12 @@ func _matches(card: Listing) -> bool:
 
 
 func _process(delta: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	_process_frame(delta)
+	Debug.time_add("ui/roster", Time.get_ticks_usec() - t0)
+
+
+func _process_frame(delta: float) -> void:
 	_timer += delta
 	if _timer >= 0.5:
 		_refresh()
