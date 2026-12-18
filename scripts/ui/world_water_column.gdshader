@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, depth_draw_never, cull_disabled;
 #include "res://scripts/ui/world_swell.gdshaderinc"
+#include "res://scripts/ui/world_dive_light.gdshaderinc"
 
 // Draw only behind the focused boat. The light shafts, overhead swell and
 // seabed are sampled along the actual world ray as the observer orbits.
@@ -8,6 +9,8 @@ global uniform float world_daylight;
 global uniform vec4 world_sun_dir;
 uniform vec2 chart_offset;
 uniform float bottom_m;
+uniform vec3 hull_origin;
+uniform vec3 hull_axis;
 uniform vec3 lamp_axis;
 uniform vec3 lamp_left;
 uniform vec3 lamp_right;
@@ -52,12 +55,15 @@ void fragment() {
 	float depth = max(0.8, -CAMERA_POSITION_WORLD.y);
 	float clock = mod(world_swell_time, 4096.0);
 	vec2 pos = CAMERA_POSITION_WORLD.xz + chart_offset;
-	vec3 sun = normalize(vec3(world_sun_dir.x, 1.7, world_sun_dir.z));
+	vec3 sun = dive_sun(world_sun_dir.xyz);
 	float light = (0.24 + 0.76 * world_daylight) * (0.32 + 0.68 * exp(-depth * 0.006));
 	float sunward = max(dot(sun, ray), 0.0);
-	float up = smoothstep(-0.42, 0.38, ray.y);
-	vec3 c = mix(vec3(0.009,0.042,0.089), vec3(0.050,0.31,0.405), up);
-	c += vec3(0.07,0.26,0.27) * sunward * sunward;
+	float up = smoothstep(-0.54, 0.31, ray.y);
+	vec3 c = mix(vec3(0.008,0.036,0.098), vec3(0.038,0.39,0.52), up);
+	c += vec3(0.11,0.36,0.34) * sunward * sunward;
+	// Forward scatter around the refracted sun. The blue shoulder of the
+	// glow stays visible through the deep water behind a dark silhouette.
+	c += vec3(0.014,0.074,0.13) * exp(-abs(ray.y + 0.09) * 4.6);
 	// Integrate broad and narrow shafts on planes parallel to the sun. The
 	// neighbouring planes sample the same advected light pattern.
 	vec2 drift = sun.xz / sun.y;
@@ -75,22 +81,23 @@ void fragment() {
 	vec3 bitangent = cross(sun, tangent);
 	vec2 radial = vec2(dot(ray,tangent), dot(ray,bitangent));
 	radial /= max(length(radial), 0.001);
-	vec2 fan = radial * 34.0 + q * 0.12;
+	vec2 fan = radial * 21.0 + q * 0.12;
 	float streaks = world_noise(fan) * 0.7 + world_noise(fan * 2.4 + clock * 0.022) * 0.3;
-	float rays = smoothstep(0.33,0.85,streaks) * (0.35 + 0.65 * shaft / 6.0);
-	c += vec3(0.115,0.24,0.26) * (0.16 + up) * (shaft * 0.16667 - 0.30);
+	float rays = smoothstep(0.29,0.86,streaks) * (0.23 + 0.77 * shaft / 6.0);
+	c += vec3(0.116,0.35,0.39) * (0.2 + up) * (shaft * 0.16667 - 0.34);
 	if (ray.y > 0.012) {
 		float path = depth / ray.y;
 		vec2 uv = (pos + ray.xz * path) * vec2(0.062,0.16);
 		float a = billow(uv + vec2(0.0,clock * 0.15));
-		float b = billow(uv * 2.8 + vec2(clock * 0.21,a * 3.0));
-		float glint = pow(clamp(a * 0.64 + b * 0.6, 0.0, 1.0), 6.0);
+		float b = billow(uv * 3.4 + vec2(clock * 0.21,a * 3.0));
+		float facets = world_noise(uv * 8.2 + vec2(b * 4.3, a * 5.1 - clock * 0.28));
+		float glint = pow(clamp(a * 0.52 + b * 0.48 + facets * 0.32, 0.0, 1.0), 7.0);
 		float window = smoothstep(0.52,0.84,ray.y + (a - 0.5) * 0.26);
-		vec3 surface = vec3(0.035,0.26,0.32) + vec3(0.36,0.60,0.61) * (a + glint);
+		vec3 surface = vec3(0.01,0.20,0.33) + vec3(0.33,0.69,0.65) * (b * 0.66 + 1.48 * glint);
 		surface += window * (0.15 + 0.4 * pow(sunward, 20.0));
-		c = mix(c, surface, exp(-path * 0.006) * smoothstep(0.012,0.21,ray.y));
+		c = mix(c, surface, exp(-path * 0.0047) * smoothstep(0.025,0.23,ray.y));
 	}
-	c += vec3(0.11,0.26,0.30) * rays * smoothstep(-0.26,0.43,ray.y) * exp(-0.004 * depth);
+	c += vec3(0.31,0.51,0.49) * rays * smoothstep(-0.45,0.34,ray.y) * exp(-0.003 * depth);
 	bool working = dot(lamp_axis, lamp_axis) > 0.5;
 	float limit = ray.y > 0.01 ? depth / ray.y : 10000.0;
 	vec3 lamps = vec3(0.0);
@@ -101,6 +108,21 @@ void fragment() {
 		float sand = 0.55 + 0.45 * sin(floor_pos.x * 2.35 + rock * 26.0 + floor_pos.y * 0.28);
 		vec3 floor_color = mix(vec3(0.025,0.116,0.135),vec3(0.22,0.35,0.32),rock);
 		floor_color *= 0.86 + 0.14 * sand + 0.18 * world_noise(floor_pos * 1.8);
+		if (bottom_m < 95.0) {
+			float pattern = dive_caustics(floor_pos + bottom_m * drift, clock);
+			floor_color *= 1.0 + 1.6 * pattern * exp(-bottom_m * 0.026) * (1.0 - smoothstep(60.0, 95.0, bottom_m));
+		}
+		// Project the boat onto the bed along the same light rays. A soft
+		// shadow widens and fades with clearance, without a shadow map.
+		float gap = max(0.0, bottom_m + hull_origin.y);
+		if (gap < 80.0 && path < 360.0) {
+			vec2 offset = floor_pos - chart_offset - hull_origin.xz + gap * drift;
+			vec2 keel = hull_axis.xz - hull_axis.y * drift;
+			float along = clamp(dot(offset, keel) / max(0.01, dot(keel, keel)), -0.4, 0.4);
+			float width = 0.055 * length(hull_axis) + 0.11 * gap;
+			float shade = 1.0 - smoothstep(0.44, 1.56, length(offset - keel * along) / max(0.1, width));
+			floor_color *= 1.0 - 0.69 * shade * (1.0 - smoothstep(0.0, 80.0, gap));
+		}
 		c = mix(c, floor_color, exp(-path * 0.011));
 		limit = path;
 		if (working && path < 95.0) {

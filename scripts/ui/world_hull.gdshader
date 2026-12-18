@@ -19,6 +19,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_sc
 // can alias, so a frigate filling the view and a carrier on the horizon both read cleanly.
 
 #include "res://scripts/ui/world_swell.gdshaderinc"
+#include "res://scripts/ui/world_dive_light.gdshaderinc"
 
 const int PAINT = 0;
 const int DECK = 1;
@@ -150,7 +151,7 @@ void fragment() {
 		float joints = max(seam(tile.x, 1.0, 0.024), seam(tile.y, 1.0, 0.022));
 		float resolved = 1.0 - smoothstep(0.16, 0.6, max(fwidth(v_local.x / 0.94), fwidth(tile.y)));
 		float tile_value = (world_hash(floor(tile + 0.5)) - 0.5) * resolved;
-		base *= 1.0 + tile_value * 0.13 - joints * 0.14;
+		base *= 1.0 + tile_value * 0.19 - joints * 0.17;
 		rough = clamp(rough + 0.12 * tile_value + 0.08 * joints, 0.0, 1.0);
 	} else if (finish == MARKING) {
 		// Sample along the painted face. A deck projection on a vertical hospital hull
@@ -291,25 +292,28 @@ void fragment() {
 		EMISSION += inside * dusk * smoothstep(0.0, 0.25, ndv);
 	}
 	if (underwater) {
-		// Light enters from above. At increasing depth the moving surface pattern
-		// dies away, while diffuse blue light still describes the sail and shoulders.
-		vec2 light_uv = v_world.xz + world_origin_offset + vec2(v_world.y * 0.42, 0.18 * v_world.y);
-		float broad = world_noise(light_uv * 0.074 + world_swell_time * vec2(0.023, -0.018));
-		float caustic = 1.0 - smoothstep(0.02, 0.125, abs(broad - 0.52));
-		float surface_light = exp(-max(-v_world.y, 0.0) * 0.024);
-		float upper_light = max(dot(nw, normalize(vec3(0.35, 0.88, -0.29))), 0.0);
-		float edge = pow(1.0 - ndv, 2.8);
-		float dome = smoothstep(-0.7, 0.85, nw.y);
-		vec3 water_light = mix(vec3(0.28, 0.45, 0.51), vec3(0.75, 1.03, 1.06), upper_light);
-		ALBEDO = base * vec3(0.26, 0.48, 0.55);
-		EMISSION = base * water_light * (0.64 + upper_light * (0.62 + 0.95 * surface_light * caustic));
-		EMISSION += vec3(0.038, 0.105, 0.132) * (0.25 + dome * 0.75);
-		EMISSION += vec3(0.065, 0.17, 0.19) * (edge * (0.3 + 0.7 * upper_light) + smoothstep(0.1, 0.85, r.y) * upper_light);
-		// A soft reflected band describes the shoulders at depth. Broken
-		// moving light near the surface fades, leaving a cool silhouette.
-		float sheen = exp(-abs(r.y - 0.44) * 5.5) * dome;
-		EMISSION += vec3(0.065, 0.14, 0.16) * (sheen + 0.6 * surface_light * caustic * upper_light);
-		EMISSION *= mix(0.75, 1.0, world_daylight);
+		vec3 sun = dive_sun(world_sun_dir.xyz);
+		float depth = max(-v_world.y, 0.0);
+		float direct = exp(-depth * 0.027) * world_daylight;
+		float upper = smoothstep(-0.25, 0.95, nw.y);
+		float incidence = max(dot(nw, sun), 0.0);
+		float rim = pow(1.0 - ndv, 3.3);
+		vec2 point = v_world.xz + world_origin_offset + depth * sun.xz / sun.y;
+		float clock = mod(world_swell_time, 4096.0);
+		float bands = world_noise(point * 0.116 + clock * vec2(0.041, -0.035));
+		float caustic = dive_caustics(point, clock) * direct * (0.32 + 0.68 * bands);
+		// Soft sky fill on the rubber, a narrow highlight around the crown
+		// and a faint blue edge from light scattered back under the keel.
+		vec3 fill_water = mix(vec3(0.16, 0.30, 0.46), vec3(0.69, 0.97, 1.08), upper);
+		float sheen = exp(-abs(r.y - 0.62) * 6.5) * upper;
+		ALBEDO = base * vec3(0.18, 0.36, 0.49);
+		EMISSION = base * fill_water * (0.74 + 0.59 * incidence + 0.44 * direct * bands);
+		EMISSION += vec3(0.16, 0.39, 0.44) * (0.42 * sheen + 0.16 * upper + caustic * incidence);
+		EMISSION += vec3(0.26, 0.66, 0.79) * rim * (0.39 + upper * 0.57 + incidence * 0.38);
+		// More water between viewer and stern softens distant fittings.
+		float haze = 1.0 - exp(-0.0026 * length(VERTEX));
+		EMISSION = mix(EMISSION, vec3(0.025, 0.177, 0.26), haze);
+		EMISSION *= mix(0.60, 1.0, world_daylight);
 	}
 	if (shade_model) {
 		float shade = contact_shade(v_local * (5.0 / v_half_length), normalize(v_body_normal));
