@@ -25,7 +25,8 @@ const MAX_COVERAGE := 16
 ## so the magenta rectangle always sits inside it: the regional display is the wider picture.
 const THEATRE_MARGIN := 1.8
 const VIEW_MARGIN := 1.15
-## How far a dot at the pane's edge may still have to ease when the pane stops easing its scale.
+## How far a dot at the edge of the pane's shorter side may still have to ease when the pane stops
+## easing its scale (one at the end of the longer side, proportionally further: still well under a pixel).
 const SETTLE_PX := 0.05
 const MIN_EXTENT_NM := 1.0  # harbour exercises can occupy only a few nautical miles
 const MAX_EXTENT_NM := 2400.0
@@ -156,8 +157,8 @@ func _process(delta: float) -> void:
 	if _press_position == Vector2.INF or _extent <= 0.0:
 		var wanted := wanted_extent_nm()
 		_extent = wanted if _extent <= 0.0 or wanted > _extent else lerpf(_extent, wanted, clampf(delta * 3.0, 0.0, 1.0))
-		# The easing only approaches its end: once the rest of it would move a dot at the pane's edge
-		# by less than SETTLE_PX, it is over. Otherwise every zoom of the chart re-plots and redraws
+		# The easing only approaches its end: once the rest of it would move a dot at the edge of the
+		# pane's shorter side by less than SETTLE_PX, it is over. Otherwise every zoom of the chart re-plots and redraws
 		# every dot each frame for several seconds after the last visible change.
 		if _extent != wanted and absf(_extent - wanted) * minf(size.x, size.y) < 2.0 * SETTLE_PX * wanted:
 			_extent = wanted
