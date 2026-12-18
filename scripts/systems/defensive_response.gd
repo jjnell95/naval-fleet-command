@@ -69,13 +69,26 @@ static func try_active(u: Unit, w: Weapon, wm: WeaponManager) -> bool:
 
 
 static func run_cycle(um: UnitManager, tm: ThreatManager, wm: WeaponManager) -> void:
+	# Most seconds of most battles no seeker has locked anything. Asking each side's picture first
+	# (it is all the cycle reads, and reading it changes nothing) spares walking every unit for no
+	# answer; with a lock anywhere the cycle runs as it always has.
+	var any_lock := false
+	for faction: String in wm.roster_factions(um):
+		if not acquired_threats(tm, faction).is_empty():
+			any_lock = true
+			break
+	if not any_lock:
+		return
 	var pictures := {}
 	for u in um.units:
 		if not u.is_engageable():
 			continue
 		if not pictures.has(u.faction):
 			pictures[u.faction] = acquired_threats(tm, u.faction)
-		for w: Weapon in pictures[u.faction].get(u, []):
+		var by_target: Dictionary = pictures[u.faction]
+		if not by_target.has(u):
+			continue  # nothing has locked on: the usual case, and no list to make for it
+		for w: Weapon in by_target[u]:
 			if w.phase == Weapon.Phase.DEAD:
 				continue
 			if w.acquired != u or not tm.visible_to(u, w) or w.is_interceptor():

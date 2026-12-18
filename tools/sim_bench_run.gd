@@ -42,6 +42,7 @@ func run(tree: SceneTree) -> int:
 	var next_digest := SimClock.sim_time + every
 	var ticks := PackedFloat64Array()
 	var totals := {}
+	var maxes := {}
 	Debug.profiling = true
 	while SimClock.sim_time < stop - TICK * 0.5:
 		Debug.timings.clear()
@@ -50,6 +51,7 @@ func run(tree: SceneTree) -> int:
 		ticks.append(float(Time.get_ticks_usec() - at) / 1000.0)
 		for k: String in Debug.timings:
 			totals[k] = float(totals.get(k, 0.0)) + float(Debug.timings[k]) / 1000.0
+			maxes[k] = maxf(float(maxes.get(k, 0.0)), float(Debug.timings[k]) / 1000.0)
 		if digests and SimClock.sim_time >= next_digest - TICK * 0.5:
 			next_digest += every
 			Debug.profiling = false
@@ -67,7 +69,10 @@ func run(tree: SceneTree) -> int:
 	var keys := totals.keys()
 	keys.sort()
 	for k: String in keys:
-		print("[bench]   %-16s %8.3f ms per tick" % [k, float(totals[k]) / maxf(n, 1)])
+		if _args.has("path-max"):
+			print("[bench]   %-28s %8.3f ms per tick  max %8.3f" % [k, float(totals[k]) / maxf(n, 1), float(maxes[k])])
+		else:
+			print("[bench]   %-16s %8.3f ms per tick" % [k, float(totals[k]) / maxf(n, 1)])
 	print("[bench] final units %d, weapons in flight %d, result %d" % [sim.unit_manager.units.size(), sim.weapon_manager.in_flight.size(), sim.mission_manager.result if sim.mission_manager != null and "result" in sim.mission_manager else -1])
 	return 0
 

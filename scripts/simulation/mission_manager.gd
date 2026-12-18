@@ -117,6 +117,14 @@ var rounds_spent: Dictionary = {}
 var screen_s := 0.0
 var screen_short_s := 0.0
 var screen_last_s := -1.0
+## The player's ships, aircraft aside, in roster order: the only units _count_screen can count.
+## Faction and type are fixed for a unit's life and the roster is only ever added to or emptied, so
+## the list stays right until the roster's size or last unit changes (an emptied roster refilled
+## to the same size ends on a new unit). Not saved: it is rebuilt from the roster on demand.
+var _screen_pool: Array[Unit] = []
+var _screen_pool_size := -1
+var _screen_pool_last: Unit = null
+var _screen_pool_faction := ""
 
 
 func configure(scenario: Dictionary) -> void:
@@ -213,8 +221,10 @@ func _count_screen(now: float) -> void:
 		return
 	var kept := false
 	var short := false
-	for u: Unit in unit_manager.units:
-		if u.station_kind != "formation" or not u.alive or u.departed or u.faction != player_faction or u.is_aircraft():
+	# Every tick, over a roster that in a large battle holds thousands of airframes and the other
+	# side's ships: the pool passes over those without asking each one.
+	for u: Unit in _screen_candidates():
+		if u.station_kind != "formation" or not u.alive or u.departed:
 			continue
 		var point := u.station_point()
 		if not point.is_finite():
@@ -227,6 +237,22 @@ func _count_screen(now: float) -> void:
 		screen_s += dt
 		if short:
 			screen_short_s += dt
+
+
+## The player's ships that could be keeping a screen (_screen_pool), rebuilt when the roster has
+## changed.
+func _screen_candidates() -> Array[Unit]:
+	var units := unit_manager.units
+	var last: Unit = units[-1] if not units.is_empty() else null
+	if units.size() != _screen_pool_size or last != _screen_pool_last or player_faction != _screen_pool_faction:
+		_screen_pool.clear()
+		for u: Unit in units:
+			if u.faction == player_faction and not u.is_aircraft():
+				_screen_pool.append(u)
+		_screen_pool_size = units.size()
+		_screen_pool_last = last
+		_screen_pool_faction = player_faction
+	return _screen_pool
 
 
 func prerequisites_complete(ids: PackedStringArray) -> bool:

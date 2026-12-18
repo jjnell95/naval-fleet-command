@@ -66,7 +66,9 @@ const MANAGER_FIELDS := {
 ## development switch between two cycles that produce the same tracks, not engagement state, and
 ## its two counters measure work. TrackManager.cycle_at is set by the sensor cycle before each of
 ## its slices from the SensorManager's own saved cycle time, and SensorManager._fits is read from
-## the units' specs and fitted sets whenever the unit list changes. An older save that still carries the
+## the units' specs and fitted sets whenever the unit list changes; so are the roster's sides, aircraft
+## and screening ships that WeaponManager, AviationManager and MissionManager list. The AIController's
+## _cycle_ fields live only within one decision cycle. An older save that still carries the
 ## removed _last_heading and _manoeuvre is restored without them, as restore skips names a manager
 ## does not have.
 const MANAGER_TRANSIENT := {
@@ -74,21 +76,21 @@ const MANAGER_TRANSIENT := {
 	"TrackManager": ["neutral_factions", "recognition_affiliations", "picture_filings", "bearing_solutions_worked", "cycle_at"],
 	"SensorManager": ["unit_manager", "track_manager", "threat_manager", "weapon_manager", "aviation_manager", "rng", "reference_path", "sonar_pairs_weighed", "lookout_pairs_weighed", "_fits"],
 	"ThreatManager": ["revision"],
-	"WeaponManager": ["unit_manager", "track_manager", "rng", "revision", "_channel_batch", "_channel_cache"],
-	"AviationManager": ["unit_manager", "sonobuoys", "map_center", "map_extent_nm"],
+	"WeaponManager": ["unit_manager", "track_manager", "rng", "revision", "_channel_batch", "_channel_cache", "_factions", "_factions_roster", "_factions_roster_size", "_factions_roster_last"],
+	"AviationManager": ["unit_manager", "sonobuoys", "map_center", "map_extent_nm", "_aircraft", "_aircraft_roster_size", "_aircraft_roster_last"],
 	"AirMissionManager": ["unit_manager", "aviation_manager", "track_manager", "threat_manager", "missions"],
 	# The group attack records are saved on their own, below; their rounds' tags are on the
 	# queued shots and the weapons themselves.
 	"GroupAttackManager": ["unit_manager", "track_manager", "weapon_manager", "groups"],
 	# The objectives and the briefing are rebuilt from the scenario and the fired events' updates;
 	# their progress is saved under "objectives".
-	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "situation", "victory_objectives", "loss_objectives", "victory_mode", "neutral_factions", "pace_par_s"],
+	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "situation", "victory_objectives", "loss_objectives", "victory_mode", "neutral_factions", "pace_par_s", "_screen_pool", "_screen_pool_size", "_screen_pool_last", "_screen_pool_faction"],
 	# The side and the chart come from the scenario; the stream is saved as [seed, state] under
 	# "rng"; the triggers are rebuilt from the saved events and their progress saved under "objectives".
 	"OperationDirector": ["unit_manager", "track_manager", "mission_manager", "player_faction", "anchor", "rng", "_conditions", "_vetoes"],
 	# `plans` is rebuilt from the embedded scenario when the controller is, then each plan is filled
 	# from its saved record (capture, restore): plans are records, not plain manager data.
-	"AIController": ["faction", "unit_manager", "track_manager", "threat_manager", "weapon_manager", "air_mission_manager", "plans", "_cycle_inbound", "_cycle_committed", "_cycle_torpedoes", "_in_decision_cycle"],
+	"AIController": ["faction", "unit_manager", "track_manager", "threat_manager", "weapon_manager", "air_mission_manager", "plans", "_cycle_inbound", "_cycle_committed", "_cycle_torpedoes", "_in_decision_cycle", "_cycle_pictures", "_cycle_domains"],
 }
 ## A mission objective's progress (MissionObjective.progress_state, which adds the parts of an
 ## any/all condition); the rest of it is rebuilt from the embedded scenario.

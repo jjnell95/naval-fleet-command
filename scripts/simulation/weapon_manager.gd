@@ -80,6 +80,12 @@ var _launcher_ready_at: Dictionary = {}  # shooter -> launcher group -> next lau
 var now_s := 0.0
 var _pending: Array = []  # queued salvo rounds: {shooter, spec, track, time, group}
 var _pending_dirty := false
+## The sides on a roster, for roster_factions: the roster they were read from, its size and its
+## last unit when they were. Rebuilt from the roster on demand, so not saved.
+var _factions: PackedStringArray = []
+var _factions_roster: Array[Unit] = []
+var _factions_roster_size := -1
+var _factions_roster_last: Unit = null
 
 
 ## `group_id` tags every round of the salvo, queued or fired, for a coordinated group attack.
@@ -838,6 +844,11 @@ static func first_seeker_contact_fraction(from: Vector2, to: Vector2, point: Vec
 	return lerpf(low, high, fraction) if is_finite(fraction) else INF
 
 
+## Slack on the distance within which _try_acquire asks a hull whether the seeker found it. Not a
+## tuning value: far larger than any rounding in the contact tests, far smaller than a seeker.
+const SEEKER_PREFILTER_MARGIN_NM := 0.05
+
+
 ## Return the actual lock point, so an impact cannot use travel completed before acquisition.
 ## Terminal search cannot read the commander's identities: neutral traffic can be acquired just
 ## like hostile traffic, which is why the discipline belongs at launch. It does tell its own side
@@ -874,7 +885,16 @@ func _try_acquire(w: Weapon, previous: Vector2) -> Vector2:
 	var best: Unit = null
 	var best_fraction := INF
 	var best_d_squared := INF
+	# The seeker can only find what comes within its radius of the step just flown, so a hull
+	# further than that from every point of the step is passed over before the seeker's own
+	# questions are asked. The bound is a circle round the step's midpoint, with a margin far
+	# beyond any rounding in the contact tests, so nothing they would find is passed over.
+	var middle := (previous + w.position) * 0.5
+	var reach := radius + previous.distance_to(w.position) * 0.5 + SEEKER_PREFILTER_MARGIN_NM
+	var reach_squared := reach * reach
 	for u in unit_manager.units:
+		if middle.distance_squared_to(u.position) > reach_squared:
+			continue
 		if u == w.shooter or not seeker_sees(w, u):
 			continue
 		if separating and u.position.distance_to(w.shooter.position) < separation:
@@ -1123,6 +1143,25 @@ func channel_targets(shooter: Unit) -> Dictionary:
 func channel_available(shooter: Unit, target: RefCounted) -> bool:
 	var targets := channel_targets(shooter)
 	return targets.has(target) or targets.size() < shooter.spec.fire_control_channels
+
+
+## Every side with a unit on this roster, in the order each first appears. The defence steps ask it
+## each second to learn whether any side has a round to answer before they walk thousands of
+## units. A unit's side is fixed for its life and a roster is only ever added to or emptied, so the
+## answer holds until the roster's size or last unit changes (an emptied roster refilled to the
+## same size ends on a new unit).
+func roster_factions(um: UnitManager) -> PackedStringArray:
+	var units := um.units
+	var last: Unit = units[-1] if not units.is_empty() else null
+	if not is_same(units, _factions_roster) or units.size() != _factions_roster_size or last != _factions_roster_last:
+		_factions = PackedStringArray()
+		for u: Unit in units:
+			if not _factions.has(u.faction):
+				_factions.append(u.faction)
+		_factions_roster = units
+		_factions_roster_size = units.size()
+		_factions_roster_last = last
+	return _factions
 
 
 func begin_channel_batch() -> void:

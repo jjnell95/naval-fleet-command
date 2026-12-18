@@ -149,11 +149,15 @@ static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatMan
 ## `sides`, when given, limits the cycle to those sides' ships: each side's defence is its own, so
 ## the sides can be worked in different ticks of the second.
 static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, weapon_manager: WeaponManager, now: float, sides: Array = []) -> int:
+	if _quiet_sky(unit_manager, threat_manager, weapon_manager, sides) and _quiet_cycle(unit_manager, now, sides):
+		# What the batch would have left behind: no batch open.
+		weapon_manager.end_channel_batch()
+		return 0
 	weapon_manager.begin_channel_batch()
 	var launched := 0
 	var by_faction: Dictionary = {}
 	for u in unit_manager.units:
-		if not u.is_engageable() or (not sides.is_empty() and not sides.has(u.faction)):
+		if (not sides.is_empty() and not sides.has(u.faction)) or not u.is_engageable():
 			continue
 		if u.raid_clearance_until_s >= 0.0 and (now > u.raid_clearance_until_s or u.roe == Unit.Roe.HOLD or u.auto_air_defence):
 			u.raid_clearance_until_s = -1.0
@@ -254,6 +258,41 @@ static func _light_radar_to_defend(u: Unit, w: Weapon, unit_manager: UnitManager
 	if unit_manager.issue_order(u, order):
 		u.radar_lit_for_defence_s = now
 		weapon_manager.self_defence_emcon.emit(u, true)
+
+
+## Whether no side this cycle works holds a round in its threat picture: then nothing is inbound
+## to anyone and the cycle has only its housekeeping to do (_quiet_cycle).
+static func _quiet_sky(unit_manager: UnitManager, threat_manager: ThreatManager, weapon_manager: WeaponManager, sides: Array) -> bool:
+	for faction: String in weapon_manager.roster_factions(unit_manager):
+		if (sides.is_empty() or sides.has(faction)) and not threat_manager.get_threats(faction).is_empty():
+			return false
+	return true
+
+
+## run_cycle with nothing inbound for any side: the raid clearances that have lapsed are withdrawn
+## and the radars lit for defence put out once their quiet time has run, exactly as the full cycle
+## would, but only the few units with either mark set are looked at closely rather than every unit
+## on the roster. The full cycle puts the radars out side by side, so when lit radars belong to more
+## than one side this gives up (false) and leaves it to the full cycle, which repeats the clearance
+## step harmlessly.
+static func _quiet_cycle(unit_manager: UnitManager, now: float, sides: Array) -> bool:
+	var lit: Array[Unit] = []
+	var lit_faction := ""
+	for u in unit_manager.units:
+		if u.raid_clearance_until_s < 0.0 and u.radar_lit_for_defence_s < 0.0:
+			continue
+		if (not sides.is_empty() and not sides.has(u.faction)) or not u.is_engageable():
+			continue
+		if u.raid_clearance_until_s >= 0.0 and (now > u.raid_clearance_until_s or u.roe == Unit.Roe.HOLD or u.auto_air_defence):
+			u.raid_clearance_until_s = -1.0
+		if u.radar_lit_for_defence_s >= 0.0:
+			if lit.is_empty():
+				lit_faction = u.faction
+			elif u.faction != lit_faction:
+				return false
+			lit.append(u)
+	_douse_defence_radars(lit, [], unit_manager, now)
+	return true
 
 
 ## How long a radar the crew lit to fight a round stays on once nothing more is coming at the
