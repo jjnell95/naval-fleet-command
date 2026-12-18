@@ -57,6 +57,8 @@ const HISTORY_LENGTH := 48
 const GENERIC_HEALTH := 100.0  # GAMEPLAY
 ## The sources a signature library can match a class from.
 const SIGNATURE_SOURCES: Array[String] = ["esm", "sonar_passive", "sonar_active", "sonar_cz", "sonobuoy"]
+## The same sources as a set, for the test made on every report filed.
+const _SIGNATURE_SOURCE := {"esm": true, "sonar_passive": true, "sonar_active": true, "sonar_cz": true, "sonobuoy": true}
 ## A radar plot this close on an aircraft accumulates toward a probable type. GAMEPLAY_ESTIMATE.
 const RADAR_RECOGNITION_NM := 60.0
 const RADAR_RECOGNITION_S := 60.0
@@ -428,16 +430,15 @@ func _bearing_solution(t: Track, c: SensorContact, now: float) -> Dictionary:
 	if cached.is_empty():
 		return {}
 	# Only what the plot reads, aged: the cached solution itself stays as the crew worked it.
-	var solution := {"position": cached["position"], "major": cached["major"], "minor": cached["minor"], "axis": cached["axis"], "quality": cached["quality"]}
 	var age := maxf(now - t.bearing_solution_at, 0.0)
-	solution["position"] += (cached.get("velocity", Vector2.ZERO) as Vector2) * age
+	var position: Vector2 = cached["position"]
+	position += (cached.get("velocity", Vector2.ZERO) as Vector2) * age
 	# However good the geometry, the answer is as old as the lines that made it: the plotted
 	# line trails the newest look by a few seconds and the solution may be older still. A
 	# ship moves nothing in that time; an aircraft moves miles.
 	var growth := t.error_growth_nm_per_s()
-	solution["major"] = maxf(float(solution["major"]) + growth * age, growth * (age + LINE_LAG_S))
-	solution["quality"] = maxf(float(solution["quality"]) - TMA_DECAY_PER_S * age, 0.0)
-	return solution
+	return {"position": position, "major": maxf(float(cached["major"]) + growth * age, growth * (age + LINE_LAG_S)),
+		"minor": cached["minor"], "axis": cached["axis"], "quality": maxf(float(cached["quality"]) - TMA_DECAY_PER_S * age, 0.0)}
 
 
 ## The fastest the plot believes this contact can go: nothing for a fixed site, a ship's speed for
@@ -465,7 +466,7 @@ func _bearing_plot(t: Track, raw: SensorContact, report: Dictionary, solution: D
 			return _resolved_contact(raw, solution)
 		if not held and quality >= RANGE_ACCEPT_QUALITY and _solution_stands(t, now, quality):
 			return _resolved_contact(raw, solution)
-	var c := _resolved_contact(raw, {"position": raw.position, "major": raw.error_major_nm, "minor": raw.error_minor_nm, "axis": raw.error_axis_deg, "quality": 0.0})
+	var c := _line_contact(raw)
 	if fresh:
 		return c
 	c.placed = true
@@ -636,6 +637,17 @@ func _release_number(t: Track) -> void:
 func _resolved_contact(raw: SensorContact, solution: Dictionary) -> SensorContact:
 	if solution.is_empty():
 		return raw
+	var c := _line_contact(raw)
+	c.position = solution["position"]
+	c.error_major_nm = solution["major"]
+	c.error_minor_nm = solution["minor"]
+	c.error_axis_deg = solution["axis"]
+	c.solution_quality = solution["quality"]
+	return c
+
+
+## The bare line as the plot takes it: the report's own position and ellipse, with no solution.
+func _line_contact(raw: SensorContact) -> SensorContact:
 	var c := SensorContact.new()
 	c.target = raw.target
 	c.observer = raw.observer
@@ -647,17 +659,18 @@ func _resolved_contact(raw: SensorContact, solution: Dictionary) -> SensorContac
 	c.range_nm = raw.range_nm
 	c.altitude_m = raw.altitude_m
 	c.visual_identification = raw.visual_identification
-	c.position = solution["position"]
-	c.error_major_nm = solution["major"]
-	c.error_minor_nm = solution["minor"]
-	c.error_axis_deg = solution["axis"]
+	c.position = raw.position
+	c.error_major_nm = raw.error_major_nm
+	c.error_minor_nm = raw.error_minor_nm
+	c.error_axis_deg = raw.error_axis_deg
 	c.bearing_only = true
-	c.solution_quality = solution["quality"]
+	c.solution_quality = 0.0
 	return c
 
 
 func _update_classification(faction: String, t: Track, c: SensorContact, gain: float) -> void:
-	var previous := [t.classification, t.identity]
+	var previous_class := t.classification
+	var previous_identity := t.identity
 	if t.observation_time_s >= Track.CLASS_TIMES_S[1]:
 		t.classification = maxi(t.classification, Track.Classification.SURFACE) as Track.Classification
 		t.domain = c.target.spec.domain
@@ -668,7 +681,7 @@ func _update_classification(faction: String, t: Track, c: SensorContact, gain: f
 		t.domain = _plot_domain(c)
 	# Emission/acoustic signature libraries give a probable class, not a hull name or proof of
 	# intent. A generic radar range/velocity plot cannot identify an exact platform by waiting.
-	if c.source in SIGNATURE_SOURCES:
+	if _SIGNATURE_SOURCE.has(c.source):
 		t.signature_time_s += maxf(gain - t._cycle_signature_gain, 0.0)
 		t._cycle_signature_gain = maxf(gain, t._cycle_signature_gain)
 		if t.signature_time_s >= Track.CLASS_TIMES_S[2] and t.classification < Track.Classification.IDENTIFIED:
@@ -679,11 +692,14 @@ func _update_classification(faction: String, t: Track, c: SensorContact, gain: f
 				t.known_category = c.target.spec.category
 				t.class_is_probable = true
 				t.class_evidence = "Emitter library match" if c.source == "esm" else "Acoustic library match"
-			var brief: Dictionary = recognition_affiliations.get(faction, {})
-			var affiliation := String(brief.get(c.target.spec.id, ""))
-			if t.identity == "UNKNOWN" and not t.identity_designated and affiliation in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:
-				t.identity = affiliation
-				t.identity_evidence = "Scenario recognition brief"
+			# The brief is read only for a contact whose identity it could still settle: this runs for
+			# every intercept of a class already matched.
+			if t.identity == "UNKNOWN" and not t.identity_designated:
+				var brief: Dictionary = recognition_affiliations.get(faction, {})
+				var affiliation := String(brief.get(c.target.spec.id, ""))
+				if affiliation in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:
+					t.identity = affiliation
+					t.identity_evidence = "Scenario recognition brief"
 	# Aircraft only, and only close: a firm radar plot held long enough gives a probable type from
 	# the return itself. Ships are still not classified by a generic radar plot (see above).
 	if c.source == "radar" and c.target.in_flight() and c.range_nm <= RADAR_RECOGNITION_NM and t.classification < Track.Classification.CLASS_KNOWN:
@@ -723,7 +739,7 @@ func _update_classification(faction: String, t: Track, c: SensorContact, gain: f
 	if t.domain == "land" and t.has_kinematics:
 		# Known now to stand ashore: whatever motion was fitted before was the scatter of its plots.
 		_reset_kinematics(t)
-	if previous != [t.classification, t.identity]:
+	if previous_class != t.classification or previous_identity != t.identity:
 		if t.networked:
 			track_classified.emit(faction, t)
 		elif c.observer != null and not c.observer.datalink_connected():

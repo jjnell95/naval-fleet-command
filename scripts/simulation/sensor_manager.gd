@@ -54,11 +54,9 @@ const OBSERVER_WORK := 8
 ## A cycle with less work than this runs whole in its first slice: each slice works out every
 ## unit's figures afresh, which costs more than spreading a small cycle saves.
 const SPREAD_MIN_WORK := 200
-## The units fitted with a jammer, the only ones Detection.refresh_jammers can find jamming, and
-## the size and last unit of the list they were picked from. Read from the fits, never the battle.
-var _jammer_fits: Array[Unit] = []
-var _jammer_fits_of := -1
-var _jammer_fits_last: Unit = null
+## What the units on the roster are and carry, read from their specs and fitted sets, never the
+## battle: kept until the roster changes, so a slice does not ask every unit again what it is.
+var _fits: RosterFits = null
 ## Development switch: run the original pair-by-pair passes (REFERENCE_PASSES) instead of the
 ## ones that work out each unit's figures once per cycle. Both make the same reports in the same
 ## order with the same random draws, so the tracks come out identical (tests/test_sensor_cycle.gd
@@ -70,6 +68,55 @@ const REFERENCE_PASSES := "res://tools/measure_sensor_cycle_reference.gd"
 ## pairs close enough for a lookout to weigh. Never read in play.
 var sonar_pairs_weighed := 0
 var lookout_pairs_weighed := 0
+
+
+## What never changes about a unit once it is on the roster, by roster index: whether it is an
+## aircraft or a shore site, the sets it carries and the heights and signature its spec gives it.
+## The roster only ever grows, and a unit's spec and sets are fixed when it is loaded, so this is
+## built again only when the roster's size or last unit differs from what it was built from.
+class RosterFits:
+	extends RefCounted
+	var size := -1
+	var last: Unit = null
+	var air := PackedByteArray()  # Unit.is_aircraft
+	var land := PackedByteArray()  # spec.domain is "land"
+	var radar := PackedByteArray()  # Unit.has_radar
+	var mast := PackedFloat64Array()  # maxf(spec.mast_height_m, 1.0), Detection.mast_or_altitude_m afloat
+	var antenna := PackedFloat64Array()  # the tallest radar antenna, from 0: Detection.emitter_height_m's start
+	var signature := PackedFloat64Array()  # spec.signature_factor
+	## The units fitted with a jammer, the only ones Detection.refresh_jammers can find jamming.
+	var jammers: Array[Unit] = []
+
+	func _init(list: Array[Unit]) -> void:
+		size = list.size()
+		last = null if list.is_empty() else list[-1]
+		air.resize(size)
+		land.resize(size)
+		radar.resize(size)
+		mast.resize(size)
+		antenna.resize(size)
+		signature.resize(size)
+		for i in size:
+			var u := list[i]
+			air[i] = 1 if u.is_aircraft() else 0
+			land[i] = 1 if u.spec.domain == "land" else 0
+			radar[i] = 1 if u.has_radar() else 0
+			mast[i] = maxf(u.spec.mast_height_m, 1.0)
+			signature[i] = u.spec.signature_factor
+			var best := 0.0
+			for s in u.sensors:
+				if s.kind == "radar":
+					best = maxf(best, s.antenna_height_m)
+			antenna[i] = best
+			if u.has_jammer():
+				jammers.append(u)
+
+	func matches(list: Array[Unit]) -> bool:
+		return size == list.size() and (list.is_empty() or list[-1] == last)
+
+	## Unit.is_engageable, with the unit's kind read from here.
+	func engageable(u: Unit, i: int) -> bool:
+		return u.alive and (air[i] == 0 or u.flight_state == Unit.FlightState.AIRBORNE or u.flight_state == Unit.FlightState.RECOVERING)
 
 
 ## What every unit presents to the radar and ESM passes this cycle, worked out once instead of once
@@ -102,6 +149,9 @@ class CycleFacts:
 	var pending_samples := 0
 	var terrain := false
 	var submerged := PackedByteArray()
+	## Each convergence zone's range and half-width in turn, as Acoustics.zones gives them, read
+	## once for the slice rather than for every pair weighed against them.
+	var zone_bands := PackedFloat64Array()
 	## Square root of Detection.acoustic_noise for a unit a passive sonar can hear at all, else 0.
 	var noise_root := PackedFloat64Array()
 	var pinging := PackedByteArray()  # Unit.active_sonar_emitting
@@ -110,56 +160,153 @@ class CycleFacts:
 	## every unit is refreshed on the same cycles as when every pair ran it.
 	var floor_asked := PackedByteArray()
 
-	func _init(list: Array[Unit]) -> void:
+	## `fits`, when given, is RosterFits for this list; without it the fits are read afresh.
+	func _init(list: Array[Unit], fits: RosterFits = null) -> void:
 		units = list
+		if fits == null or not fits.matches(list):
+			fits = RosterFits.new(list)
 		var n := list.size()
-		position.resize(n)
-		mast.resize(n)
-		mast_root.resize(n)
-		signature.resize(n)
-		in_flight.resize(n)
-		clutter.resize(n)
-		emitting.resize(n)
+		# Filled as locals and handed over at the end: every unit is written on every slice.
+		var at_list := PackedVector2Array()
+		var heights := PackedFloat64Array()
+		var height_roots := PackedFloat64Array()
+		var echoes := PackedFloat64Array()
+		var flying := PackedByteArray()
+		var clutters := PackedFloat64Array()
+		var radiating_list := PackedByteArray()
+		var antenna_roots := PackedFloat64Array()
+		var sunk_list := PackedByteArray()
+		var noise_roots := PackedFloat64Array()
+		var pings := PackedByteArray()
+		var asked := PackedByteArray()
+		at_list.resize(n)
+		heights.resize(n)
+		height_roots.resize(n)
+		echoes.resize(n)
+		flying.resize(n)
+		clutters.resize(n)
+		radiating_list.resize(n)
+		antenna_roots.resize(n)
+		sunk_list.resize(n)
+		noise_roots.resize(n)
+		pings.resize(n)
+		asked.resize(n)
+		# Only a unit that has the flag, or the figure, is written below.
+		flying.fill(0)
+		radiating_list.fill(0)
+		sunk_list.fill(0)
+		pings.fill(0)
+		asked.fill(0)
+		antenna_roots.fill(0.0)
+		noise_roots.fill(0.0)
 		power.resize(n)
 		power.fill(-1.0)
-		emitter_root.resize(n)
 		terrain = not Terrain.is_empty()
 		if terrain:
 			masks.resize(n)
-		submerged.resize(n)
-		noise_root.resize(n)
-		pinging.resize(n)
-		floor_asked.resize(n)
-		floor_asked.fill(0)
+		for z: Dictionary in Acoustics.zones():
+			zone_bands.append(float(z["range_nm"]))
+			zone_bands.append(float(z["half_width_nm"]))
 		var engageable := PackedInt32Array()
 		var factions: Dictionary = {}
+		# The Detection and Unit questions below are answered from the fits and the unit's own
+		# fields with the same arithmetic in the same order, because every unit is asked them on
+		# every slice: an engageable aircraft is always in flight, and Detection.clutter_factor is
+		# one of two figures for the whole cycle.
+		var small_clutter := Detection.clutter_factor(0.0)
+		var floor_generation := Bathymetry.generation
+		var fit_air := fits.air
+		var fit_land := fits.land
+		var fit_radar := fits.radar
+		var fit_mast := fits.mast
+		var fit_antenna := fits.antenna
+		var fit_signature := fits.signature
+		var top_mast := 0.0
+		var top_emitter := 0.0
+		var top_noise := 0.0
+		var pending := 0
+		var pinged := false
 		for i in n:
 			var u := list[i]
-			if not u.is_engageable():
-				continue
+			var air := fit_air[i] == 1
+			if not u.alive or (air and u.flight_state != Unit.FlightState.AIRBORNE and u.flight_state != Unit.FlightState.RECOVERING):
+				continue  # RosterFits.engageable
 			engageable.append(i)
 			factions[u.faction] = true
-			position[i] = u.position
-			mast[i] = Detection.mast_or_altitude_m(u)
-			mast_root[i] = sqrt(maxf(mast[i], 0.0))
-			max_mast_root = maxf(max_mast_root, mast_root[i])
-			signature[i] = Detection.radar_signature_of(u)
-			in_flight[i] = 1 if u.in_flight() else 0
-			clutter[i] = Detection.clutter_factor(signature[i])
-			emitting[i] = 1 if u.radar_emitting() else 0
-			if emitting[i]:
-				emitter_root[i] = sqrt(maxf(Detection.emitter_height_m(u), 0.0))
-				max_emitter_root = maxf(max_emitter_root, emitter_root[i])
-			submerged[i] = 1 if u.submerged() else 0
-			pinging[i] = 1 if u.active_sonar_emitting() else 0
-			any_ping = any_ping or pinging[i] == 1
-			if Acoustics.sample_current(u):
-				floor_asked[i] = 1
-			if not u.is_aircraft() and u.spec.domain != "land":
-				noise_root[i] = sqrt(maxf(Detection.acoustic_noise(u), 0.0))
-				max_noise_root = maxf(max_noise_root, noise_root[i])
-				if noise_root[i] > 0.0 and floor_asked[i] == 0:
-					pending_samples += 1
+			var at := u.position
+			at_list[i] = at
+			var depth := u.depth_m
+			var sunk := depth > Unit.PERISCOPE_DEPTH_M  # Unit.submerged
+			var land := fit_land[i] == 1
+			# Detection.mast_or_altitude_m
+			var height := 0.0
+			if air:
+				height = u.altitude_m
+			elif sunk:
+				height = 0.0
+			elif land:
+				height = Terrain.elevation_at(at) + fit_mast[i]
+			else:
+				height = fit_mast[i]
+			heights[i] = height
+			var root := sqrt(maxf(height, 0.0))
+			height_roots[i] = root
+			top_mast = maxf(top_mast, root)
+			# Detection.radar_signature_of, asked outright only at periscope depth.
+			var echo := 0.0
+			if air or not (sunk or depth > 0.5):
+				echo = fit_signature[i]
+			elif not sunk:
+				echo = Detection.radar_signature_of(u)
+			echoes[i] = echo
+			clutters[i] = 1.0 if echo >= Detection.SMALL_TARGET_SIGNATURE else small_clutter
+			if air:
+				flying[i] = 1
+			# Unit.radar_emitting, and Detection.emitter_height_m for one that is.
+			if u.radar_on and fit_radar[i] == 1 and not sunk and (not air or u.flight_state == Unit.FlightState.AIRBORNE):
+				radiating_list[i] = 1
+				var antenna := 0.0
+				if air:
+					antenna = u.altitude_m
+				else:
+					antenna = fit_antenna[i]
+					if land:
+						antenna += Terrain.elevation_at(at)
+					antenna = maxf(antenna, 5.0)
+				var antenna_root := sqrt(maxf(antenna, 0.0))
+				antenna_roots[i] = antenna_root
+				top_emitter = maxf(top_emitter, antenna_root)
+			if sunk:
+				sunk_list[i] = 1
+			if u.active_sonar_on and u.active_sonar_emitting():
+				pings[i] = 1
+				pinged = true
+			var current := u.bottom_generation == floor_generation and at.distance_squared_to(u.bottom_sampled_at) <= 0.25  # Acoustics.sample_current
+			if current:
+				asked[i] = 1
+			if not air and not land:
+				var noise := sqrt(maxf(Detection.acoustic_noise(u), 0.0))
+				noise_roots[i] = noise
+				top_noise = maxf(top_noise, noise)
+				if noise > 0.0 and not current:
+					pending += 1
+		position = at_list
+		mast = heights
+		mast_root = height_roots
+		signature = echoes
+		in_flight = flying
+		clutter = clutters
+		emitting = radiating_list
+		emitter_root = antenna_roots
+		submerged = sunk_list
+		noise_root = noise_roots
+		pinging = pings
+		floor_asked = asked
+		max_mast_root = top_mast
+		max_emitter_root = top_emitter
+		max_noise_root = top_noise
+		pending_samples = pending
+		any_ping = pinged
 		for faction in factions:
 			var list_for := PackedInt32Array()
 			var emitting_for := PackedInt32Array()
@@ -201,9 +348,7 @@ func reset() -> void:
 	_cycle_at = 0.0
 	_plan = []
 	_work = {}
-	_jammer_fits.clear()
-	_jammer_fits_of = -1
-	_jammer_fits_last = null
+	_fits = null
 
 
 func tick(dt: float) -> void:
@@ -232,43 +377,61 @@ func run_cycle(now: float) -> void:
 ## work so far (the earlier on a tie), so that each tick carries about a quarter of it; a small
 ## cycle all to the first.
 func _deal() -> void:
-	var order: Array = []
+	var listed := unit_manager.units
+	var fits := _roster_fits()
+	var order := PackedInt32Array()  # the engageable units, in unit order
+	var weights := PackedInt32Array()
 	var work := {}
 	var total := 0
-	for i in unit_manager.units.size():
-		if unit_manager.units[i].is_engageable():
+	for i in listed.size():
+		if fits.engageable(listed[i], i):
 			var filed := int(_work.get(i, 0))
 			work[i] = filed
-			order.append([filed + OBSERVER_WORK, i])
+			order.append(i)
+			weights.append(filed + OBSERVER_WORK)
 			total += filed + OBSERVER_WORK
 	_work = work
 	if total < SPREAD_MIN_WORK:
-		var all := PackedInt32Array()
-		for item: Array in order:
-			all.append(item[1])
-		_plan = [all]
+		_plan = [order]
 		for k in range(1, SLICES):
 			_plan.append(PackedInt32Array())
 		return
-	order.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] or (a[0] == b[0] and a[1] < b[1]))
+	# Heaviest first, the lower unit index on a tie: one key per observer, sorted natively, in place
+	# of a comparison called back for every pair the sort weighs.
+	var keys := PackedInt64Array()
+	keys.resize(order.size())
+	for k in order.size():
+		keys[k] = (DEAL_KEY_SPAN - weights[k]) * DEAL_KEY_SPAN + k
+	keys.sort()
 	var loads := PackedInt32Array()
 	loads.resize(SLICES)
 	loads.fill(0)
-	var dealt: Array = []
-	for k in SLICES:
-		dealt.append([])
-	for item: Array in order:
+	var dealt: Array[PackedInt32Array] = []
+	dealt.resize(SLICES)
+	for key in keys:
+		var k := key % DEAL_KEY_SPAN
 		var lightest := 0
-		for k in range(1, SLICES):
-			if loads[k] < loads[lightest]:
-				lightest = k
-		dealt[lightest].append(item[1])
-		loads[lightest] += item[0]
+		for slice in range(1, SLICES):
+			if loads[slice] < loads[lightest]:
+				lightest = slice
+		dealt[lightest].append(order[k])
+		loads[lightest] += weights[k]
 	_plan = []
-	for k in SLICES:
-		var share: Array = dealt[k]
+	for share in dealt:
 		share.sort()
-		_plan.append(PackedInt32Array(share))
+		_plan.append(share)
+
+
+## Wider than any observer's work and any roster: _deal's sort key is weight and place in one.
+const DEAL_KEY_SPAN := 1 << 30
+
+
+## The roster's fits, read afresh when the roster has changed.
+func _roster_fits() -> RosterFits:
+	var listed := unit_manager.units
+	if _fits == null or not _fits.matches(listed):
+		_fits = RosterFits.new(listed)
+	return _fits
 
 
 func _run(now: float, cycle: float, observers: Variant, closes: bool) -> void:
@@ -276,19 +439,12 @@ func _run(now: float, cycle: float, observers: Variant, closes: bool) -> void:
 	if observers.is_empty() and not closes:
 		return  # a slice a small cycle left with nothing to do
 	var setup := Time.get_ticks_usec()
-	var listed := unit_manager.units
-	if _jammer_fits_of != listed.size() or (not listed.is_empty() and listed[-1] != _jammer_fits_last):
-		_jammer_fits.clear()
-		for u in listed:
-			if u.has_jammer():
-				_jammer_fits.append(u)
-		_jammer_fits_of = listed.size()
-		_jammer_fits_last = null if listed.is_empty() else listed[-1]
-	Detection.refresh_jammers(_jammer_fits)
+	var fits := _roster_fits()
+	Detection.refresh_jammers(fits.jammers)
 	Detection.begin_jamming_batch()
 	var spent := [0, 0, 0, 0]  # radar, sonar, ESM and lookout time, in microseconds
 	var reference: GDScript = load(REFERENCE_PASSES) if reference_path else null
-	var facts: CycleFacts = null if reference != null or observers.is_empty() else CycleFacts.new(unit_manager.units)
+	var facts: CycleFacts = null if reference != null or observers.is_empty() else CycleFacts.new(unit_manager.units, fits)
 	var cz_outer := _cz_outer_nm()
 	Debug.time_add("sensors/setup", Time.get_ticks_usec() - setup)
 	for i: int in observers:
@@ -359,14 +515,17 @@ func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 			highest_root = maxf(highest_root, height_root[-1])
 	var from := facts.position[oi]
 	var cap := Detection.HORIZON_K * (highest_root + facts.max_mast_root) * efficiency
+	var signatures := facts.signature
+	var roots := facts.mast_root
+	var positions := facts.position
 	for ti: int in facts.others[observer.faction].query(from, cap):
-		var signature := facts.signature[ti]
+		var signature := signatures[ti]
 		if signature <= 0.0:
 			continue
-		var target_root := facts.mast_root[ti]
+		var target_root := roots[ti]
 		# Beyond the highest antenna's horizon no set can reach, and clutter and jamming only
 		# shorten a reach: let the pair go before weighing every set.
-		var d := from.distance_to(facts.position[ti])
+		var d := from.distance_to(positions[ti])
 		if d > Detection.HORIZON_K * (highest_root + target_root) * efficiency:
 			continue
 		var airborne := facts.in_flight[ti] == 1
@@ -381,7 +540,7 @@ func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 		var r := best * efficiency if airborne else best * efficiency * facts.clutter[ti]
 		if r <= 0.0 or d > r:
 			continue
-		r *= Detection.jam_penalty(observer, facts.position[ti])
+		r *= Detection.jam_penalty(observer, positions[ti])
 		if r <= 0.0 or d > r:
 			continue
 		if facts.masked(oi, ti):
@@ -449,23 +608,31 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 		cap = maxf(cap, emission_k)
 	if listens and (facts.pending_samples > 0 or facts.floor_asked[oi] == 0):
 		cap = INF
+	# Most pairs are let go below without weighing anything, so the figures they read are held here.
+	var flying := facts.in_flight
+	var pinging := facts.pinging
+	var positions := facts.position
+	var noise_roots := facts.noise_root
+	var bands := facts.zone_bands
 	for ti: int in facts.others[observer.faction].query(from, cap):
-		var target := facts.units[ti]
-		var airborne := target.is_aircraft()
-		if airborne and facts.pinging[ti] == 0:
+		# Every engageable aircraft is in flight, so this is Unit.is_aircraft.
+		var airborne := flying[ti] == 1
+		var pings := pinging[ti] == 1
+		if airborne and not pings:
 			continue
-		var d := from.distance_to(facts.position[ti])
-		var bound := passive_k * facts.noise_root[ti]
-		if facts.pinging[ti] == 1:
+		var d := from.distance_to(positions[ti])
+		var bound := passive_k * noise_roots[ti]
+		if pings:
 			bound = maxf(bound, emission_k)
-		if d > active_ceiling and d > bound * (1.0 + 1e-9) + 1e-9 and not _in_zone_band(d, cz_reach):
+		if d > active_ceiling and d > bound * (1.0 + 1e-9) + 1e-9 and not (d <= cz_reach and _in_zone_band(bands, d, cz_reach)):
 			# Out of every reach. The model would still have sampled the floor under both ends of a
 			# path it weighed, and that sample is kept, so take it as the model would have.
 			if listens and facts.noise_root[ti] > 0.0 and (facts.floor_asked[oi] == 0 or facts.floor_asked[ti] == 0):
-				if all_round or not Detection.baffled(observer, baffled_set, facts.position[ti]):
+				if all_round or not Detection.baffled(observer, baffled_set, positions[ti]):
 					facts.sample_floor(oi)
 					facts.sample_floor(ti)
 			continue
+		var target := facts.units[ti]
 		sonar_pairs_weighed += 1
 		var active_reach := Detection.active_sonar_reach_nm(observer, target) if active_ceiling > 0.0 and d <= active_ceiling and not airborne else 0.0
 		# Detection.best_passive_sonar, without a dictionary for every pair.
@@ -478,7 +645,7 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 			if r > reach:
 				reach = r
 				sensor = s
-		var emission := Detection.active_sonar_detection_nm(observer, target) if facts.pinging[ti] == 1 else 0.0
+		var emission := Detection.active_sonar_detection_nm(observer, target) if pings else 0.0
 		if emission > reach:
 			reach = emission
 			if sensor == null:
@@ -496,11 +663,12 @@ func _sonar_pass_indexed(facts: CycleFacts, oi: int, cz_outer: float, now: float
 
 
 ## Whether a range falls inside a convergence-zone annulus that reaches no further than `outer`.
-func _in_zone_band(d: float, outer: float) -> bool:
+## `bands` is CycleFacts.zone_bands.
+static func _in_zone_band(bands: PackedFloat64Array, d: float, outer: float) -> bool:
 	if outer <= 0.0 or d > outer:
 		return false
-	for z: Dictionary in Acoustics.zones():
-		if absf(d - float(z["range_nm"])) <= float(z["half_width_nm"]):
+	for k in range(0, bands.size(), 2):
+		if absf(d - bands[k]) <= bands[k + 1]:
 			return true
 	return false
 
@@ -618,10 +786,12 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 		highest_root = maxf(highest_root, root)
 	var from := facts.position[oi]
 	var cap := Detection.HORIZON_K * (highest_root + facts.max_emitter_root) * efficiency
+	var positions := facts.position
+	var emitter_roots := facts.emitter_root
 	for ti: int in facts.emitters[observer.faction].query(from, cap):
 		# No set hears past the line of sight from its own height to the emitter's.
-		var d := from.distance_to(facts.position[ti])
-		if d > Detection.HORIZON_K * (highest_root + facts.emitter_root[ti]) * efficiency:
+		var d := from.distance_to(positions[ti])
+		if d > Detection.HORIZON_K * (highest_root + emitter_roots[ti]) * efficiency:
 			continue
 		# A transmitter can be outside every receiver's horizon. Measure it
 		# on the first look that reaches it and reuse that value this slice.
@@ -634,7 +804,7 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 		for k in sets.size():
 			var r := 0.0
 			if power > 0.0:
-				r = minf(power * gains[k], Detection.HORIZON_K * (height_root[k] + facts.emitter_root[ti]))
+				r = minf(power * gains[k], Detection.HORIZON_K * (height_root[k] + emitter_roots[ti]))
 			r *= efficiency
 			if r > reach:
 				reach = r
@@ -677,12 +847,14 @@ func _visual_pass_indexed(facts: CycleFacts, oi: int, now: float) -> void:
 	var furthest_squared := furthest * furthest
 	var own_height := facts.mast[oi]
 	var from := facts.position[oi]
+	var submerged := facts.submerged
+	var positions := facts.position
 	for ti: int in facts.others[observer.faction].query(from, furthest):
-		if facts.submerged[ti] == 1 or from.distance_squared_to(facts.position[ti]) > furthest_squared:
+		if submerged[ti] == 1 or from.distance_squared_to(positions[ti]) > furthest_squared:
 			continue
 		lookout_pairs_weighed += 1
 		var target := facts.units[ti]
-		var d := from.distance_to(facts.position[ti])
+		var d := from.distance_to(positions[ti])
 		var limit := 3.0 if target.is_aircraft() else 6.0
 		var height := facts.mast[ti]
 		var error := 0.08

@@ -206,15 +206,21 @@ static func _crossed_fix_of(history: Array, current: PackedInt32Array) -> Dictio
 	var keys: Array = []
 	var origins := PackedVector2Array()
 	var bearings := PackedFloat64Array()
+	var limits := PackedFloat64Array()
+	var sigmas := PackedFloat64Array()
 	keys.resize(count)
 	origins.resize(count)
 	bearings.resize(count)
+	limits.resize(count)
+	sigmas.resize(count)
 	for k in count:
 		var report: Dictionary = history[current[k]]
 		keys[k] = report["key"]
 		origins[k] = report["origin"]
 		var smooth: Variant = report.get("smooth")
 		bearings[k] = float(smooth if smooth != null else report["bearing"])
+		limits[k] = float(report["limit"])
+		sigmas[k] = float(report["sigma"])
 	var good_geometry := false
 	for i in count:
 		for j in range(i + 1, count):
@@ -237,7 +243,8 @@ static func _crossed_fix_of(history: Array, current: PackedInt32Array) -> Dictio
 	var r0 := 0.0
 	var r1 := 0.0
 	for k in count:
-		var dir := Geo.heading_to_vector(bearings[k])
+		var turn := deg_to_rad(bearings[k])  # Geo.heading_to_vector
+		var dir := Vector2(sin(turn), cos(turn))
 		directions[k] = dir
 		var n := Vector2(-dir.y, dir.x)
 		var nx: float = n.x
@@ -249,29 +256,58 @@ static func _crossed_fix_of(history: Array, current: PackedInt32Array) -> Dictio
 		r1 += ny * value
 		a10 += ny * nx
 		a11 += ny * ny
-	# _inverse on [[a00, a01 | 1, 0], [a10, a11 | 0, 1]], Gauss-Jordan with partial pivoting.
-	var m := [[a00, a01, 1.0, 0.0], [a10, a11, 0.0, 1.0]]
-	for col in 2:
-		var pivot := col
-		if col == 0 and absf(float(m[1][0])) > absf(float(m[0][0])):
-			pivot = 1
-		if absf(float(m[pivot][col])) < 0.000001:
-			return {}
-		var swap: Array = m[col]
-		m[col] = m[pivot]
-		m[pivot] = swap
-		var divisor: float = m[col][col]
-		var top: Array = m[col]
-		for j in 4:
-			top[j] /= divisor
-		var other: Array = m[1 - col]
-		var scale: float = other[col]
-		for j in 4:
-			other[j] -= scale * float(top[j])
-	var i00: float = m[0][2]
-	var i01: float = m[0][3]
-	var i10: float = m[1][2]
-	var i11: float = m[1][3]
+	# _inverse on [[a00, a01 | 1, 0], [a10, a11 | 0, 1]], Gauss-Jordan with partial pivoting, its
+	# two rows held in scalars rather than arrays and every step of it taken as _inverse takes it,
+	# including the ones whose answer is known, so that the figures come out the same to the bit.
+	var p0 := a00
+	var p1 := a01
+	var p2 := 1.0
+	var p3 := 0.0
+	var q0 := a10
+	var q1 := a11
+	var q2 := 0.0
+	var q3 := 1.0
+	if absf(q0) > absf(p0):
+		var swap := p0
+		p0 = q0
+		q0 = swap
+		swap = p1
+		p1 = q1
+		q1 = swap
+		swap = p2
+		p2 = q2
+		q2 = swap
+		swap = p3
+		p3 = q3
+		q3 = swap
+	if absf(p0) < 0.000001:
+		return {}
+	var divisor := p0
+	p0 /= divisor
+	p1 /= divisor
+	p2 /= divisor
+	p3 /= divisor
+	var scale := q0
+	q0 -= scale * p0
+	q1 -= scale * p1
+	q2 -= scale * p2
+	q3 -= scale * p3
+	if absf(q1) < 0.000001:
+		return {}
+	divisor = q1
+	q0 /= divisor
+	q1 /= divisor
+	q2 /= divisor
+	q3 /= divisor
+	scale = p1
+	p0 -= scale * q0
+	p1 -= scale * q1
+	p2 -= scale * q2
+	p3 -= scale * q3
+	var i00 := p2
+	var i01 := p3
+	var i10 := q2
+	var i11 := q3
 	var s0 := 0.0
 	s0 += i00 * r0
 	s0 += i01 * r1
@@ -287,14 +323,13 @@ static func _crossed_fix_of(history: Array, current: PackedInt32Array) -> Dictio
 	var residual := 0.0
 	var mean_range := 0.0
 	for k in count:
-		var report: Dictionary = history[current[k]]
 		var delta: Vector2 = position - origins[k]
 		var dir := directions[k]
 		var along: float = delta.dot(dir)
-		if along <= 0.1 or along > float(report["limit"]) * 1.5:
+		if along <= 0.1 or along > limits[k] * 1.5:
 			return {}
 		mean_range += along
-		variance += pow(maxf(along * tan(deg_to_rad(float(report["sigma"]))), 0.01), 2.0)
+		variance += pow(maxf(along * tan(deg_to_rad(sigmas[k])), 0.01), 2.0)
 		residual += pow(delta.cross(dir), 2.0)
 	mean_range /= count
 	variance = maxf(variance / count, residual / maxf(count - 2, 1)) * 1.0
