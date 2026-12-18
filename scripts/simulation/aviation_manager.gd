@@ -828,7 +828,7 @@ func _find_tanker(a: Unit) -> Unit:
 		return null
 	var best: Unit = null
 	var best_d := INF
-	for u in unit_manager.units:
+	for u in unit_manager.tick_roster().aircraft:
 		if u == a or not u.alive or not u.airborne() or u.returning or u.faction != a.faction or not u.is_tanker():
 			continue
 		var d := a.position.distance_to(u.position)

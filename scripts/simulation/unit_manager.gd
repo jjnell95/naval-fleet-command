@@ -77,20 +77,30 @@ class TickRoster:
 	var indices := PackedInt32Array()
 	var aircraft: Array[Unit] = []
 	var parked: Array[Unit] = []
+	var settling: Array[Unit] = []
+	var size: int
+	var last: Unit
+
+	static func idle(u: Unit) -> bool:
+		return u.idle_on_deck() and u.station_kind != "formation" and is_inf(u.formation_speed_cap_kn)
 
 	func _init(list: Array[Unit]) -> void:
-		for i in list.size():
+		size = list.size()
+		last = list[-1] if size > 0 else null
+		var hosts := {}
+		for i in size:
 			var u := list[i]
-			if u.is_aircraft():
+			if u.spec != null and u.is_aircraft():
 				# Keep a lost deck's wing on the aviation cycle for its loss reports.
 				# A plane listed before its host rides the deck before the host moves.
-				if u.flight_state == Unit.FlightState.STOWED and u.alive and u.home != null \
-						and u.home.alive and u.home.id > 0 and u.home.id <= i \
-						and list[u.home.id - 1] == u.home and u.idle_on_deck() \
-						and u.station_kind != "formation" and is_inf(u.formation_speed_cap_kn):
-					parked.append(u)
-					continue
+				if u.flight_state == Unit.FlightState.STOWED and u.alive and hosts.has(u.home):
+					if idle(u):
+						parked.append(u)
+						continue
+					settling.append(u)
 				aircraft.append(u)
+			elif u.alive:
+				hosts[u] = true
 			active.append(u)
 			indices.append(i)
 
@@ -137,7 +147,8 @@ func _invalidate_roster() -> void:
 
 
 func tick_roster() -> TickRoster:
-	if _tick_roster == null:
+	if _tick_roster == null or _tick_roster.size != units.size() \
+			or (not units.is_empty() and _tick_roster.last != units[-1]):
 		_tick_roster = TickRoster.new(units)
 	return _tick_roster
 
@@ -185,6 +196,11 @@ func tick(dt: float, now := -1.0) -> void:
 	# formation, damage, sensor or AI work is due for these airframes.
 	for a in roster.parked:
 		a.ride_deck()
+	# The last timer or formation duty can end without a flight state change.
+	for a in roster.settling:
+		if TickRoster.idle(a):
+			_invalidate_roster()
+			break
 
 
 ## A task received over the link continues on the boat's own sensor picture once it dives.
@@ -1186,7 +1202,7 @@ func get_faction_units(faction: String) -> Array[Unit]:
 ## Units a sensor could find or a weapon could reach. Aircraft in a hangar are neither.
 func get_engageable_units(faction: String) -> Array[Unit]:
 	var out: Array[Unit] = []
-	for u in units:
+	for u in tick_roster().active:
 		if u.faction == faction and u.is_engageable():
 			out.append(u)
 	return out

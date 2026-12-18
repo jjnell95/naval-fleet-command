@@ -1087,3 +1087,23 @@ func test_the_tick_roster_rebuilds_for_a_new_wing_and_handles_a_plane_before_its
 		assert_eq(h.um.tick_roster().parked, [late, reserve])
 		h.um.clear()
 	h.free_all()
+
+
+func test_a_parked_aircraft_finishes_its_last_timer_then_leaves_the_active_list() -> void:
+	var ship := _unit(_ship_spec(), "BLUE", Vector2(2, 3), 15.0)
+	var a := _unit(_helo_spec(), "BLUE", Vector2.ZERO)
+	_embark(ship, a)
+	a.countermeasure_reload_s = 2.0 * DT
+	var h := _harness([ship, a])
+	h.um.tick(DT)
+	assert_eq(a.countermeasure_reload_s, DT)
+	assert_eq(h.um.tick_roster().active, [ship, a])
+	h.um.tick(DT)
+	assert_eq(a.countermeasure_reload_s, 0.0)
+	assert_eq(h.um.tick_roster().active, [ship])
+	assert_eq(a.position, ship.position)
+	assert_eq(h.um.get_faction_units("BLUE"), [ship, a])
+	assert_eq(h.um.get_engageable_units("BLUE"), [ship])
+	a.flight_state = Unit.FlightState.AIRBORNE
+	assert_eq(h.um.get_engageable_units("BLUE"), [ship, a])
+	h.free_all()
