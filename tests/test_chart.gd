@@ -628,7 +628,7 @@ func test_regional_pane_reacts_between_steps_to_orders_hooks_filters_and_new_uni
 	map.track_manager = held
 	(Engine.get_main_loop() as SceneTree).root.add_child(pane)
 	var frame := 1.0 / 120.0
-	assert_eq(pane._floor.coverage.size(), 1)
+	assert_eq(pane._coverage.size(), 1)
 	var report := Track.new()
 	report.position = Vector2(-32, 15)
 	held._tracks["BLUE"] = [report]
@@ -648,10 +648,10 @@ func test_regional_pane_reacts_between_steps_to_orders_hooks_filters_and_new_uni
 	assert_eq(pane._points.size(), 1)
 	assert_true(map.unit_manager.issue_order(ship, Order.silence_radar()))
 	pane._process(frame)
-	assert_true(pane._floor.coverage.is_empty(), "a paused order takes effect at once")
+	assert_true(pane._coverage.is_empty(), "a paused order takes effect at once")
 	assert_true(map.unit_manager.issue_order(ship, Order.activate_radar()))
 	pane._process(frame)
-	assert_eq(pane._floor.coverage.size(), 1)
+	assert_eq(pane._coverage.size(), 1)
 	var boat := _unit("BLUE", Vector2(12, 10))
 	boat.spec = DataDB.platform("usn_ssn_virginia")
 	boat.depth_m = 120.0
@@ -759,19 +759,20 @@ func test_regional_pane_refreshes_on_reveal_and_paused_display_changes() -> void
 	var strip := Control.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(strip)
 	strip.add_child(regional)
-	assert_eq(regional._floor.coverage, regional.radar_coverage())
+	assert_eq(regional._coverage, regional.radar_coverage())
 	assert_eq(regional._points, PackedVector2Array([regional.world_to_regional(ship.position)]))
 	assert_true(not regional._floor.is_processing() and not regional._land.is_processing(), "the overview drives its backgrounds")
 	regional.toggle_radar_coverage()
 	regional._process(0.0)
-	assert_true(regional._floor.coverage.is_empty(), "turning off coverage immediately clears the raster")
+	assert_true(regional._coverage.is_empty(), "turning off coverage immediately clears the raster")
 	regional.toggle_radar_coverage()
 	map.select_units([ship])
 	map.show_terrain = false
 	ship.radar_on = false
 	regional._process(0.0)
 	assert_eq(regional._hooked, PackedByteArray([1]), "selection refreshes without advancing the clock")
-	assert_true(regional._floor.coverage.is_empty() and regional._land.coverage.is_empty(), "both backgrounds clear a silent unit's coverage")
+	assert_true(regional._coverage.is_empty(), "a silent unit clears the overlay")
+	assert_eq(regional._tint.get_shader_parameter("coverage_count"), 0)
 	assert_true(not regional._floor.relief_on and not regional._land.relief_on)
 	strip.hide()
 	assert_true(not regional.is_processing(), "full-screen 3D suspends overview work")
@@ -781,7 +782,12 @@ func test_regional_pane_refreshes_on_reveal_and_paused_display_changes() -> void
 	strip.show()
 	assert_true(regional.is_processing())
 	assert_eq(regional._points, PackedVector2Array([regional.world_to_regional(ship.position)]), "the first visible frame uses the current plot")
-	assert_eq(regional._floor.coverage, regional.radar_coverage(), "coverage also catches up on reveal")
+	assert_eq(regional._coverage, regional.radar_coverage(), "coverage also catches up on reveal")
+	assert_eq(regional._tint.get_shader_parameter("coverage_count"), 1)
+	var discs: PackedVector3Array = regional._tint.get_shader_parameter("coverage")
+	var at := regional.world_to_regional(ship.position)
+	assert_eq(Vector2(discs[0].x, discs[0].y), at)
+	assert_true(discs[0].z > 0.0)
 	assert_eq(regional._view_box.position, regional.view_rect().position.round(), "the rectangle catches up to chart navigation on whole pixels")
 	_free(f)
 	strip.free()
@@ -827,6 +833,21 @@ func test_identity_colours_are_the_classic_displays() -> void:
 		t.identity = pair[0]
 		assert_eq(map.track_color(t), pair[1], "%s track colour" % pair[0])
 	map.free()
+
+
+func test_own_frames_share_one_surface_and_keep_their_domain_shape() -> void:
+	for domain in ["surface", "air", "subsurface"]:
+		var mesh := MapSymbols._own_frame(domain)
+		assert_true(is_same(mesh, MapSymbols._own_frame(domain)))
+		assert_eq(mesh.get_surface_count(), 1)
+		var bounds := mesh.get_aabb()
+		assert_true(bounds.size.x > 18.0 and bounds.size.x < 21.0)
+		if domain == "surface":
+			assert_true(is_equal_approx(bounds.size.x, bounds.size.y))
+		elif domain == "air":
+			assert_true(bounds.position.y < -6.0 and bounds.end.y < 5.5)
+		else:
+			assert_true(bounds.position.y > -5.5 and bounds.end.y > 6.0)
 
 
 func test_ntds_frames_carry_identity_and_domain_in_a_16_px_box() -> void:

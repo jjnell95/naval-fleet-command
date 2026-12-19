@@ -390,3 +390,45 @@ func test_near_parallel_fleet_bearings_need_an_independent_crossing() -> void:
 	if not fix.is_empty():
 		assert_true((fix["position"] as Vector2).distance_to(at) < 0.01)
 	assert_eq(var_to_bytes(history), before, "the solution reads the history in place")
+
+
+func test_crossing_uses_the_last_look_even_in_an_older_sample() -> void:
+	var target := _target()
+	var at := Vector2(0, 8)
+	var first := _geometry_report(target, Vector2.ZERO, at, "first")
+	var stale := _geometry_report(target, Vector2(2, 0), at, "stale")
+	var crossing := _geometry_report(target, Vector2(8, 0), at, "crossing")
+	var history := []
+	var latest := {}
+	BearingSolution.add(history, first, 0.0, latest)
+	BearingSolution.add(history, stale, 0.25, latest)
+	# The oldest sample stays first in the history even after a new look.
+	BearingSolution.add(history, first, 9.75, latest)
+	BearingSolution.add(history, crossing, 11.75, latest)
+	var fix := BearingSolution.estimate(history, 11.75, 1200.0)
+	assert_true(not fix.is_empty(), "a look exactly two seconds old still crosses")
+	assert_true(BearingSolution.estimate(history, 11.76, 1200.0).is_empty(), "the older listener falls silent")
+
+
+func test_an_intercept_behind_a_firm_plot_files_evidence_before_classification() -> void:
+	var tm := TrackManager.new()
+	var target := _target()
+	var listener := _target()
+	listener.faction = "BLUE"
+	tm.cycle_at = 12.0
+	tm.observe("BLUE", target, Vector2(0, 8), 0.5, 1.0, 12.0, 1.0, 8.0)
+	var t := tm.find_track("BLUE", target)
+	t.signature_time_s = Track.CLASS_TIMES_S[2] - 1.0
+	var line := _geometry_report(target, Vector2.ZERO, t.position, "receiver")
+	line.source = "esm"
+	line.observer = listener
+	var events := []
+	tm.track_classified.connect(func(_side: String, plot: Track) -> void:
+		events.append([plot.last_seen_time, plot.last_esm_time, plot.contributors.get(listener), plot.bearing_history.size()]))
+	tm.observe_contact("BLUE", line, 12.25, 1.0)
+	assert_eq(events, [[12.25, 12.25, 12.25, 0]], "listeners see the contributor before the geometry is filed")
+	assert_eq(t.bearing_history.size(), 1)
+	assert_eq(t.source, "radar")
+	assert_eq(t.observation_time_s, 1.0)
+	assert_eq(t.class_evidence, "Emitter library match")
+	tm.free()

@@ -586,6 +586,8 @@ func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) 
 	var surface_reach := fit.surface_reach
 	var height_root := fit.radar_roots
 	var highest_root := fit.highest_radar
+	var single := sets.size() == 1
+	var terrain := facts.terrain
 	var from := facts.position[oi]
 	var horizon := Detection.HORIZON_K * efficiency
 	# A distant high aircraft can be within the horizon without bringing
@@ -601,24 +603,29 @@ func _radar_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) 
 		# Beyond the highest antenna's horizon no set can reach, and clutter and jamming only
 		# shorten a reach: let the pair go before weighing every set.
 		var d := from.distance_to(positions[ti])
-		if d > Detection.HORIZON_K * (highest_root + target_root) * efficiency:
+		var ceiling := Detection.HORIZON_K * (highest_root + target_root)
+		if d > ceiling * efficiency:
 			continue
 		var airborne := facts.in_flight[ti] == 1
 		var reach := air_reach if airborne else surface_reach
 		var best := 0.0
 		var sensor: SensorSpec = null
-		for k in sets.size():
-			var r := minf(reach[k] * signature, Detection.HORIZON_K * (height_root[k] + target_root))
-			if r > best:
-				best = r
-				sensor = sets[k]
+		if single:
+			best = minf(reach[0] * signature, ceiling)
+			sensor = sets[0]
+		else:
+			for k in sets.size():
+				var r := minf(reach[k] * signature, Detection.HORIZON_K * (height_root[k] + target_root))
+				if r > best:
+					best = r
+					sensor = sets[k]
 		var r := best * efficiency if airborne else best * efficiency * facts.clutter[ti]
 		if r <= 0.0 or d > r:
 			continue
 		r *= Detection.jam_penalty(observer, positions[ti])
 		if r <= 0.0 or d > r:
 			continue
-		if facts.masked(oi, ti):
+		if terrain and facts.masked(oi, ti):
 			continue  # in range, but there is a hill in the way
 		var q := clampf(1.0 - d / r, 0.0, 1.0)
 		if q <= 0.0:
@@ -848,9 +855,12 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) ->
 	var gains := fit.gains
 	var height_root := fit.esm_roots
 	var lines := fit.lines
-	var key := _bearing_key(observer, "esm")
+	var key := ""
 	var efficiency := observer.sensor_efficiency()
 	var highest_root := fit.highest_esm
+	var single := sets.size() == 1
+	var first_gain := gains[0]
+	var terrain := facts.terrain
 	var from := facts.position[oi]
 	var horizon := Detection.HORIZON_K * efficiency
 	var positions := facts.position
@@ -862,7 +872,8 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) ->
 	for ti: int in facts.emitters[observer.faction].query(from, highest_root * horizon, horizon):
 		# No set hears past the line of sight from its own height to the emitter's.
 		var d := from.distance_to(positions[ti])
-		if d > Detection.HORIZON_K * (highest_root + emitter_roots[ti]) * efficiency:
+		var ceiling := Detection.HORIZON_K * (highest_root + emitter_roots[ti])
+		if d > ceiling * efficiency:
 			continue
 		# A transmitter can be outside every receiver's horizon. Measure it
 		# on the first look that reaches it and reuse that value this slice.
@@ -870,22 +881,26 @@ func _esm_pass_indexed(facts: CycleFacts, oi: int, now: float, fit: Antennas) ->
 		if power < 0.0:
 			power = Detection.emitted_radar_power(facts.units[ti])
 			facts.power[ti] = power
+		if power <= 0.0:
+			continue
+		# With one set the broad-phase ceiling is already its exact horizon.
+		# For mixed installations preserve the first set winning a tie.
+		var best := 0
 		var reach := 0.0
-		var best := -1
-		for k in sets.size():
-			var r := 0.0
-			if power > 0.0:
-				r = minf(power * gains[k], Detection.HORIZON_K * (height_root[k] + emitter_roots[ti]))
-			r *= efficiency
-			if r > reach:
-				reach = r
-				best = k
-		if best < 0 or reach <= 0.0:
+		if single:
+			reach = minf(power * first_gain, ceiling) * efficiency
+		else:
+			for k in sets.size():
+				var r := minf(power * gains[k], Detection.HORIZON_K * (height_root[k] + emitter_roots[ti])) * efficiency
+				if r > reach:
+					reach = r
+					best = k
+		if reach <= 0.0 or d > reach:
 			continue
-		if d > reach:
+		if terrain and facts.masked(oi, ti):
 			continue
-		if facts.masked(oi, ti):
-			continue  # the horizon this set already respects is not the only thing in the way
+		if receiver < 0:
+			key = _bearing_key(observer, "esm")
 		# TrackManager normally copies the fields synchronously. If a
 		# consumer kept the report itself, that observation must stay intact.
 		if best != receiver or report.get_reference_count() > 1 or report.bearing_origin != observer.position:

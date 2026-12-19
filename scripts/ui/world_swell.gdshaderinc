@@ -19,6 +19,9 @@ float world_swell(vec2 p) {
 // fades its displacement, so a strip laid on it never sinks under the ocean or floats above it.
 float world_sea_height(vec3 world, vec3 eye) {
 	float fade = 1.0 - smoothstep(1500.0, 5000.0, distance(world.xz, eye.xz));
+	if (fade <= 0.0) {
+		return 0.0;
+	}
 	return world_swell(world.xz + world_origin_offset) * fade;
 }
 

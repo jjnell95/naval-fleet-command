@@ -79,7 +79,7 @@ func run(scene_tree: SceneTree) -> void:
 	checks["readout exposes measured range and briefed identity"] = main.data_display._details_text.get_parsed_text().contains("MEASURED FIX") and main.data_display._details_text.get_parsed_text().contains("IDENTITY: HOSTILE")
 	await _shot("localized-contact-details")
 	main.data_display.close_details()
-	await _frames()
+	await _wait_for_guide()
 	checks["guide authorization step remains pending"] = not main.simulation.mission_manager.objective("authorize_attack").complete and main._command_guide._body.text.to_lower().contains("fire one torpedo")
 	_finish()
 
@@ -92,6 +92,18 @@ func _open_lesson(id: String) -> void:
 	checks["briefing offers resumable guide " + id] = main._briefing._guide.visible and main._briefing._guide.button_pressed
 	main._briefing._start.pressed.connect(func() -> void: SimClock.set_paused(true), CONNECT_ONE_SHOT)
 	await _click_control(main._briefing._start)
-	await tree.create_timer(0.3).timeout
-	await _frames()
+	await _wait_for_guide()
 	Debug.log_events = false
+
+
+## Main refreshes the guide every half-second, independently of the paused
+## simulation. A faster renderer can finish both clicks before that refresh.
+## Observe one real update, then let the new text settle before checking layout.
+func _wait_for_guide() -> void:
+	var timeout := tree.create_timer(1.5)
+	while timeout.time_left > 0.0:
+		await tree.process_frame
+		if main._objective_accum == 0.0:
+			await _frames()
+			return
+	checks["command guide refreshed within the timeout"] = false

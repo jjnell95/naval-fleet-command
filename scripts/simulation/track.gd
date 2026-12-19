@@ -165,6 +165,56 @@ var history_positions := PackedVector2Array()
 var history_times := PackedFloat64Array()
 
 
+## Every report contributes to the track, even when its position will lose
+## to a firmer plot. Return the observation gain for classification.
+func record_contact(c: SensorContact, now: float, dt: float, shared: bool) -> float:
+	# Sensor order must not change classification speed, or multiply elapsed time.
+	var gain := dt * (0.5 + c.quality) * maxf(c.classify_rate, 0.1)
+	if gain > _cycle_observation_gain:
+		observation_time_s += gain - _cycle_observation_gain
+		_cycle_observation_gain = gain
+	var observer := c.observer
+	if observer != null:
+		contributors[observer] = now
+		if shared and not c.bearing_only and not TrackManager.keeps_own_picture(observer):
+			# What this unit itself last measured, for a unit with no picture of its own to say so.
+			firm_looks[observer] = [now, c.position, maxf(c.error_major_nm, c.error_minor_nm)]
+	networked = shared
+	if c.altitude_m >= 0.0:
+		altitude_m = c.altitude_m
+	status = Status.ACTIVE
+	last_seen_time = now
+	if c.source == "esm":
+		last_esm_time = now
+	return gain
+
+
+## Several receivers can report the same signature. Only the strongest
+## observation contributes time, but every report can identify a class
+## or apply a new recognition brief.
+func record_signature(c: SensorContact, gain: float, faction: String, recognition_affiliations: Dictionary) -> void:
+	if gain > _cycle_signature_gain:
+		signature_time_s += gain - _cycle_signature_gain
+		_cycle_signature_gain = gain
+	if signature_time_s >= CLASS_TIMES_S[2] and classification < Classification.IDENTIFIED:
+		# A signature can establish affiliation even when a lookout already confirmed the class.
+		if classification < Classification.CLASS_KNOWN or class_is_probable:
+			classification = Classification.CLASS_KNOWN
+			var spec := c.target.spec
+			known_class = spec.short_name
+			known_category = spec.category
+			class_is_probable = true
+			class_evidence = "Emitter library match" if c.source == "esm" else "Acoustic library match"
+		# The brief is read only for a contact whose identity it could still settle: this runs for
+		# every intercept of a class already matched.
+		if identity == "UNKNOWN" and not identity_designated and recognition_affiliations.has(faction):
+			var brief: Dictionary = recognition_affiliations[faction]
+			var affiliation := String(brief.get(c.target.spec.id, ""))
+			if affiliation in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:
+				identity = affiliation
+				identity_evidence = "Scenario recognition brief"
+
+
 func range_text_from(origin: Vector2) -> String:
 	if is_bearing_only():
 		return "RANGE UNRESOLVED"

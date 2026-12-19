@@ -17,10 +17,13 @@ const COL_VIEW_EDGE := Color("170b26")
 const COL_HOOK := Color.WHITE
 const COL_MARK := Color("ffe09b")
 const DOT_RADIUS := 2.0
+const DOT_SEGMENTS := 64  # match Godot's filled draw_circle
+const DOT_BATCH := 64
 const PICK_RADIUS := 6.0
 const BRIGHTNESS := 0.55
 const SATURATION := 0.85  # the reference pane keeps most of its colour; 0.7 read grey
-const MAX_COVERAGE := 16
+const MAX_COVERAGE := 16  # regional_coverage.gdshader
+const Background := preload("res://scripts/ui/chart_background.gd")
 ## The pane shows the theatre with this much margin, and never less than the chart's whole view,
 ## so the magenta rectangle always sits inside it: the regional display is the wider picture.
 const THEATRE_MARGIN := 1.8
@@ -35,6 +38,8 @@ var map: TacticalMap
 ## Radar-coverage discs (on by default).
 var show_radar_coverage := true
 
+var _coverage: Array[Vector3] = []
+var _tint := ShaderMaterial.new()
 var _floor: ChartFloor
 var _land: ChartLand
 var _press_position := Vector2.INF
@@ -78,6 +83,9 @@ var _saved_box := Rect2()
 ## The dots and the hover mark, on their own canvas item above this pane's frame and wash: moving
 ## the frame (every pan of the chart) then redraws four rectangles, not every dot of a big fleet.
 var _dots: _DotLayer
+## A filled dot at the origin, and enough triangle indices for one batch.
+static var _dot_fan := PackedVector2Array()
+static var _dot_indices := PackedInt32Array()
 
 
 class _DotLayer extends Control:
@@ -92,6 +100,13 @@ func _ready() -> void:
 	clip_contents = true
 	tooltip_text = "Click a dot to centre its report. Drag the frame to pan. Esc or right-click cancels the drag. Click outside to jump. Scroll to zoom. Right-click to move the selection."
 	accessibility_name = "Regional display"
+	# Keep the coast and depth bands at display resolution. The radar
+	# tint rides on the resulting texture, below the frame and dots.
+	var background := Background.new()
+	background.name = "RegionalBackground"
+	_tint.shader = preload("res://scripts/ui/regional_coverage.gdshader")
+	background.material = _tint
+	add_child(background)
 	_floor = ChartFloor.new()
 	_floor.name = "RegionalFloor"
 	_land = ChartLand.new()
@@ -99,7 +114,7 @@ func _ready() -> void:
 	for layer: ChartLayer in [_floor, _land]:
 		layer.brightness = BRIGHTNESS
 		layer.saturation = SATURATION
-		add_child(layer)
+		background.add_layer(layer)
 		layer.set_process(false)  # the overview updates both rasters when their inputs change
 	_dots = _DotLayer.new()
 	_dots.name = "RegionalDots"
@@ -236,15 +251,25 @@ func _update_layers(own: Array[Unit], refresh := true) -> void:
 	var view := [size, center, scale_px, relief, sim, Terrain.generation, Bathymetry.generation]
 	var discs: Array[Vector3] = []
 	if show_radar_coverage:
-		discs = _radar_coverage_for(own) if refresh else _floor.coverage
-	if _layer_view == view and _floor.coverage == discs:
+		discs = _radar_coverage_for(own) if refresh else _coverage
+	if _coverage != discs or _layer_view != view:
+		_coverage = discs
+		var projection := _world_to_pane()
+		var pixels := PackedVector3Array()
+		pixels.resize(MAX_COVERAGE)
+		for i in discs.size():
+			var c := discs[i]
+			var at := projection * Vector2(c.x, c.y)
+			pixels[i] = Vector3(at.x, at.y, c.z * scale_px)
+		_tint.set_shader_parameter("coverage", pixels)
+		_tint.set_shader_parameter("coverage_count", discs.size())
+	if _layer_view == view:
 		return
 	_layer_view = view
 	for layer: ChartLayer in [_floor, _land]:
 		layer.view_center_nm = center
 		layer.px_per_nm = scale_px
 		layer.relief_on = relief
-		layer.coverage = discs
 	_floor.simulation = sim
 	_floor._process(0.0)  # refresh the charted box before drawing a newly loaded coast
 	_land.queue_redraw()
@@ -665,16 +690,47 @@ func _draw() -> void:
 	Debug.time_add("regional", Time.get_ticks_usec() - t0)
 
 
+## Solid dots of one colour share one draw. Only the shape is cached: centres come
+## from this draw's reports, including their subpixel positions.
+func _draw_solid_dots(on: CanvasItem, first: int, last: int) -> void:
+	if first == last:
+		on.draw_circle(_points[first], DOT_RADIUS, _colors[first])
+		return
+	if _dot_fan.is_empty():
+		for k in DOT_SEGMENTS + 1:
+			_dot_fan.append(Vector2.from_angle(TAU * k / DOT_SEGMENTS) * DOT_RADIUS)
+		_dot_fan.append(Vector2.ZERO)
+		for n in DOT_BATCH:
+			var base := n * _dot_fan.size()
+			for k in DOT_SEGMENTS:
+				_dot_indices.append(base + DOT_SEGMENTS + 1)
+				_dot_indices.append(base + k)
+				_dot_indices.append(base + k + 1)
+	var vertices := PackedVector2Array()
+	for i in range(first, last + 1):
+		vertices.append_array(Transform2D(0.0, _points[i]) * _dot_fan)
+	var count := last - first + 1
+	var indices := _dot_indices if count == DOT_BATCH else _dot_indices.slice(0, count * DOT_SEGMENTS * 3)
+	RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), indices, vertices, PackedColorArray([_colors[first]]))
+
+
 ## The dots, at full strength over the frame and its wash, and the hover mark over them.
 func _draw_dots(on: CanvasItem) -> void:
 	var t0 := Time.get_ticks_usec()
-	for i in _points.size():
+	var i := 0
+	while i < _points.size():
 		if _held[i]:
-			on.draw_circle(_points[i], DOT_RADIUS, _colors[i])
+			# Stop at a hook so even overlapping dots and rings keep their draw order.
+			var first := i
+			var limit := mini(first + DOT_BATCH, _points.size())
+			while i + 1 < limit and not _hooked[i] and _held[i + 1] and _colors[i + 1] == _colors[first]:
+				i += 1
+			_draw_solid_dots(on, first, i)
 		else:
 			on.draw_circle(_points[i], DOT_RADIUS + 0.5, Color(_colors[i], 0.75), false, 1.0, true)
 		if _hooked[i]:
 			on.draw_arc(_points[i], DOT_RADIUS + 2.5, 0.0, TAU, 16, COL_HOOK, 1.0, true)
+		i += 1
 	if _marked.is_finite():
 		var point := _marked.round()
 		for direction: Vector2 in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]:

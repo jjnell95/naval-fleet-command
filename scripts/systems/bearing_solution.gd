@@ -7,6 +7,7 @@ extends RefCounted
 
 const WINDOW_S := 900.0
 const SAMPLE_INTERVAL_S := 10.0
+const SIMULTANEOUS_S := 2.0
 const MAX_SAMPLES := 144
 const MIN_BASELINE_NM := 0.25
 const MIN_CROSSING_SINE := 0.15
@@ -40,6 +41,7 @@ const LEG_CHANGE_KN := 2.0
 ## that long in a quarter-hour of looks at a steady contact is a few in a thousand.
 const TURN_RUN_SAMPLES := 8
 const TURN_RUN_LIMIT := 4.5
+const _EMPTY := {}
 
 
 ## Files one bearing and returns the stored report. Besides the latest look, a report carries the
@@ -58,24 +60,27 @@ static func add(history: Array, c: SensorContact, now: float, latest: Variant = 
 			index[entry["key"]] = entry
 	# Replace a recent sample from the same observer: a rapid sensor refresh is not a new
 	# baseline. Keep the window bounded for both simulation cost and saved engagements.
-	var prev: Dictionary = index.get(c.bearing_key, {}) if latest is Dictionary else _newest(history, c.bearing_key)
-	var smooth := c.error_axis_deg
+	var prev: Dictionary = index.get(c.bearing_key, _EMPTY) if latest is Dictionary else _newest(history, c.bearing_key)
+	# Inline Geo.heading_delta for the two wrapped angular updates below.
+	var angle := c.error_axis_deg
+	var smooth := angle
 	if not prev.is_empty():
-		var gap := now - float(prev["time"])
+		var time: Variant = prev["time"]
+		var gap := now - float(time)
 		# A sample in the full layout has every field: read it straight, as this is the sensor
 		# cycle's commonest filing. An older one is read with the fallbacks it was saved under.
 		var full := prev.has("mean_time")
 		if gap <= SMOOTH_GAP_S:
 			var line := float(prev["smooth"] if full else prev.get("smooth", prev["bearing"]))
-			smooth = fposmod(line + SMOOTH_GAIN * Geo.heading_delta(line, c.error_axis_deg), 360.0)
+			smooth = fposmod(line + SMOOTH_GAIN * wrapf(angle - line, -180.0, 180.0), 360.0)
 		# Preserve regular history samples, but carry the latest bearing separately below.
-		var sample_start: Variant = prev.get("sample_start", prev["time"])
+		var sample_start: Variant = prev.get("sample_start", time)
 		if gap < SAMPLE_INTERVAL_S and now - float(sample_start) < SAMPLE_INTERVAL_S:
 			var n := int(prev["n"] if full else prev.get("n", 1)) + 1
 			var mean := float(prev["mean_bearing"] if full else prev.get("mean_bearing", prev["bearing"]))
 			var mean_origin: Vector2 = prev["mean_origin"] if full else prev.get("mean_origin", prev["origin"])
-			var mean_time := float(prev["mean_time"] if full else prev.get("mean_time", prev["time"]))
-			var mean_bearing := fposmod(mean + Geo.heading_delta(mean, c.error_axis_deg) / n, 360.0)
+			var mean_time := float(prev["mean_time"] if full else prev.get("mean_time", time))
+			var mean_bearing := fposmod(mean + wrapf(angle - mean, -180.0, 180.0) / n, 360.0)
 			var merged_origin := mean_origin + (c.bearing_origin - mean_origin) / n
 			var merged_time := mean_time + (now - mean_time) / n
 			if not full:
@@ -87,7 +92,7 @@ static func add(history: Array, c: SensorContact, now: float, latest: Variant = 
 			# The sample takes the new figures where it stands in the history, in place: most looks
 			# land in a sample already open.
 			prev["origin"] = c.bearing_origin
-			prev["bearing"] = c.error_axis_deg
+			prev["bearing"] = angle
 			prev["sigma"] = maxf(c.bearing_accuracy_deg, 0.1)
 			prev["limit"] = c.bearing_range_limit_nm
 			prev["speed_limit"] = c.bearing_speed_limit_kn
@@ -102,7 +107,7 @@ static func add(history: Array, c: SensorContact, now: float, latest: Variant = 
 	var report := _report(c, now, smooth)
 	history.append(report)
 	index[c.bearing_key] = report
-	while not history.is_empty() and (now - float(history[0]["time"]) > WINDOW_S or history.size() > MAX_SAMPLES):
+	while history.size() > MAX_SAMPLES or (not history.is_empty() and now - float(history[0]["time"]) > WINDOW_S):
 		var gone: Dictionary = history.pop_front()
 		if is_same(index.get(gone["key"]), gone):
 			index.erase(gone["key"])
@@ -134,16 +139,19 @@ static func estimate(history: Array, now: float, speed_limit_kn := -1.0) -> Dict
 		return {}
 	# Lines taken together are crossed as the plot draws them, smoothed: a fix from two raw looks
 	# a hundred miles off would leap about by more than the contact can move.
-	# Samples are filed in the order they were started, so nothing before the first one started
-	# more than two sample intervals ago can still be current.
+	# The last look can be newer than the samples after it. A sample is
+	# open for one interval at most. Once its start is older than that
+	# plus the crossing window, no earlier sample can still contribute.
+	const OLDEST_START_S := SAMPLE_INTERVAL_S + SIMULTANEOUS_S
 	var current: Array[Dictionary] = []
 	for i in range(history.size() - 1, -1, -1):
 		var report: Dictionary = history[i]
 		var time := float(report["time"])
-		if now - float(report.get("sample_start", time)) > SAMPLE_INTERVAL_S * 2.0:
-			break
-		if now - time <= 2.0:
+		var age := now - time
+		if age <= SIMULTANEOUS_S:
 			current.append(report)
+		elif age > OLDEST_START_S or now - float(report.get("sample_start", time)) > OLDEST_START_S:
+			break
 	current.reverse()
 	var crossed := _crossed_fix_of(current)
 	if not crossed.is_empty():

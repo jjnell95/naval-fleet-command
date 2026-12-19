@@ -119,8 +119,11 @@ float raster_land(vec2 local) {
 // The coast from the polygons: the fine mask near the focus, the wide one beyond it.
 float polygon_land(vec2 local) {
 	vec2 near_uv = local / (2.0 * near_half_m) + 0.5;
-	float far = textureLod(far_mask, local / (2.0 * far_half_m) + 0.5, 0.0).r;
 	float edge = max(abs(near_uv.x - 0.5), abs(near_uv.y - 0.5));
+	float far = 0.0;
+	if (edge > 0.44) {
+		far = textureLod(far_mask, local / (2.0 * far_half_m) + 0.5, 0.0).r;
+	}
 	if (edge < 0.49) {
 		float near = textureLod(near_mask, near_uv, 0.0).r;
 		return mix(near, far, smoothstep(0.44, 0.49, edge));
@@ -143,15 +146,25 @@ float ground(vec2 local) {
 	float coverage = mask.r;
 	float v = mask.g / max(coverage, 0.001);
 	if (use_raster > 0.5) {
-		v = bicubic(height_tex, uv_origin + local * uv_per_m, height_size);
 		if (use_polygons < 0.5 || !charted(local)) {
 			coverage = raster_land(local);
 		}
+		// Most vertices are over water. The inland ramp is zero there, so
+		// neither height nor either normal sample needs the cubic filter.
+		if (coverage <= 0.5) {
+			return base_m;
+		}
+		v = bicubic(height_tex, uv_origin + local * uv_per_m, height_size);
 	} else if (!charted(local)) {
 		return -2.0;
 	}
 	float h = max(height_scale_m * v * v, min_inland_m);
 	if (use_raster < 0.5) {
+		// The fine coast can only reduce coverage. The taper already puts
+		// this vertex at its lowest point.
+		if (coverage <= 0.25) {
+			return -2.0;
+		}
 		// Match WorldLand.island_relief. Keep the ridge pattern fixed to the chart
 		// while the grid follows the observer. Leave low-lying islets flat.
 		vec2 p = centre_nm + local * vec2(1.0, -1.0) / 1852.0;
@@ -195,8 +208,13 @@ void fragment() {
 	float fine = 1.0 - smoothstep(1500.0, 9000.0, v_dist);
 	float n1 = vnoise(local * 0.0021);
 	float n2 = vnoise(local * 0.017 + 17.0);
-	float n3 = vnoise(local * 0.09 + 3.0);
-	float mottle = (n1 - 0.5) * 0.18 + ((n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.09) * fine;
+	float mottle = (n1 - 0.5) * 0.18;
+	vec2 g = vec2(0.0);
+	if (fine > 0.0) {
+		float n3 = vnoise(local * 0.09 + 3.0);
+		mottle += ((n2 - 0.5) * 0.16 + (n3 - 0.5) * 0.09) * fine;
+		g = vnoise_d(local * 0.05).yz * 2.6;
+	}
 	vec3 col = mix(col_low, col_mid, smoothstep(mid_m * 0.4, mid_m * 1.6, h + (n1 - 0.5) * mid_m));
 	col = mix(col, col_high, smoothstep(high_m * 0.6, high_m * 1.5, h + (n2 - 0.5) * high_m * 0.4));
 	col = mix(col, col_rock, smoothstep(0.28, 0.55, slope + (n2 - 0.5) * 0.15));
@@ -225,7 +243,6 @@ void fragment() {
 	ROUGHNESS = 0.94 - snow * 0.12;
 	SPECULAR = 0.13 * through;
 	// Detail bumps for the near ground, so a hillside a mile off is not a smooth plastic sheet.
-	vec2 g = vnoise_d(local * 0.05).yz * 2.6;
 	vec3 bumped = normalize(n_world + vec3(g.x, 0.0, g.y) * 0.06 * fine);
 	NORMAL = normalize((VIEW_MATRIX * vec4(bumped, 0.0)).xyz);
 }

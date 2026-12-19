@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Faster electronic reports and fleet displays, December 2026
+
+- File electronic intercepts and radar reports with less repeated work. Captains spend less time scanning unrelated threats and fully armed aircraft.
+- Reuse chart label positions when the same symbols occupy the same pixels. Moving radar coverage now passes over a cached regional chart.
+- Draw opaque geometry in one pass in the browser. The sea and terrain shaders skip detail that has already faded out.
+
 ## Submarine searches and large fleets, December 2026
 
 - Keep search aircraft laying separated sonobuoys while they investigate submarine contacts. Hover over a live buoy to see its depth and remaining life. Crews can replace expired buoys.

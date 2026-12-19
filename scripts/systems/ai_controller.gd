@@ -131,12 +131,13 @@ func describe(u: Unit) -> String:
 
 const EMPTY_PICTURE := [[], [], [], [], null, []]
 
-var _cycle_inbound: Array = []
+var _cycle_inbound: Dictionary = {}  # threatened unit -> reports in defence priority order
 var _threat_revision := -1
 var _cycle_committed: Dictionary = {}
 var _commitment_revision := -1
 var _picture_revision := -1
 var _cycle_torpedoes: Array[Weapon] = []
+var _cycle_arms: Array[Weapon] = []
 var _in_decision_cycle := false
 ## The side's picture as sorted for its units this decision cycle (_picture_for): by which of the
 ## picture's domains a unit can work, a bit each in the order of _cycle_domains.
@@ -170,6 +171,7 @@ func tick(now: float) -> void:
 	_cycle_inbound.clear()
 	_cycle_committed = {}
 	_cycle_torpedoes.clear()
+	_cycle_arms.clear()
 	_cycle_pictures.clear()
 	_cycle_domains.clear()
 	_cycle_searches.clear()
@@ -180,11 +182,19 @@ func tick(now: float) -> void:
 ## Visibility on the link is always checked for the individual observer.
 func _refresh_threats() -> void:
 	_threat_revision = threat_manager.revision
-	_cycle_inbound = AirDefence.inbound_threats(unit_manager, threat_manager, faction)
+	_cycle_inbound = {}
+	for entry: Dictionary in AirDefence.inbound_threats(unit_manager, threat_manager, faction):
+		var target: Unit = entry["target"]
+		if not _cycle_inbound.has(target):
+			_cycle_inbound[target] = []
+		_cycle_inbound[target].append(entry)
 	_cycle_torpedoes.clear()
+	_cycle_arms.clear()
 	for w: Weapon in threat_manager.get_threats(faction):
 		if w.spec.is_torpedo() and not w.is_interceptor():
 			_cycle_torpedoes.append(w)
+		if w.spec.is_anti_radiation():
+			_cycle_arms.append(w)
 
 
 ## A round has struck this side's ship, or fallen close aboard: the crew knows it is being shot at
@@ -448,10 +458,16 @@ func _dispatch_airlift(base: Unit) -> void:
 func _restock_empty_aircraft(base: Unit) -> void:
 	if base.aviation_stores.is_empty():
 		return
+	# Almost every deck is fully armed. Only build the per-type queue when
+	# there is a candidate, then check deck order from the start.
+	for a in base.embarked:
+		if not a.sortie_loadout.is_empty() and not _any_rounds(a.magazines) and a.ready_to_launch():
+			_try_restock(base)
+			return
+
+
+func _try_restock(base: Unit) -> void:
 	var seen := {}
-	# The ready airframes in deck order (Unit.stowed_aircraft) without building the list, and plain
-	# loops rather than lambdas: every deck asks this every cycle, and nearly every airframe aboard
-	# is still armed.
 	for a in base.embarked:
 		if not a.ready_to_launch() or seen.has(a.spec.id):
 			continue
@@ -586,10 +602,16 @@ func _note_torpedo_datum(u: Unit, b: Dictionary, now: float) -> void:
 func _inbound_on(u: Unit) -> Array:
 	if threat_manager == null:
 		return []
+	var picture: Array
+	if _in_decision_cycle:
+		if _threat_revision != threat_manager.revision:
+			_refresh_threats()
+		if not _cycle_inbound.has(u):
+			return []
+		picture = _cycle_inbound[u]
+	else:
+		picture = AirDefence.inbound_threats(unit_manager, threat_manager, faction, u)
 	var out: Array = []
-	if _in_decision_cycle and _threat_revision != threat_manager.revision:
-		_refresh_threats()
-	var picture := _cycle_inbound if _in_decision_cycle else AirDefence.inbound_threats(unit_manager, threat_manager, faction, u)
 	for entry: Dictionary in picture:
 		if entry["target"] == u and threat_manager.visible_to(u, entry["weapon"]):
 			out.append(entry)
@@ -809,7 +831,7 @@ func _launcher_accepts(u: Unit, spec: WeaponSpec, t: Track, now: float) -> bool:
 func _would_radiate_to_shoot(u: Unit) -> bool:
 	if not u.has_radar() or u.is_submarine():
 		return false
-	return u.is_aircraft() or _guiding_rounds(u) or _can_shoot_missiles(u) or not _anti_radiation_inbound(u)
+	return u.is_aircraft() or not _douse_for_inbound_arm(u)
 
 
 ## The volley the doctrine sends, trimmed when the captain's own plot says fewer will do: against
@@ -2231,10 +2253,18 @@ func _guiding_rounds(u: Unit) -> bool:
 const ARM_SHUTDOWN_CONE_DEG := 45.0  # GAMEPLAY_ESTIMATE
 
 
-func _anti_radiation_inbound(u: Unit) -> bool:
+## A ship with missiles to fight back or rounds to guide keeps radiating.
+## Skip both weapon scans when there is no anti-radiation report. An order
+## can change the picture even within one captain's decision.
+func _douse_for_inbound_arm(u: Unit) -> bool:
 	if threat_manager == null:
 		return false
-	for w: Weapon in threat_manager.get_threats(faction):
+	var current := _in_decision_cycle and _threat_revision == threat_manager.revision
+	if current and _cycle_arms.is_empty():
+		return false
+	if _can_shoot_missiles(u) or _guiding_rounds(u):
+		return false
+	for w: Weapon in (_cycle_arms if current else threat_manager.get_threats(faction)):
 		if w.phase == Weapon.Phase.DEAD or not w.spec.is_anti_radiation() or not threat_manager.visible_to(u, w):
 			continue
 		if w.position.distance_to(u.position) > w.spec.acquisition_radius_nm() * 1.5:
@@ -2266,11 +2296,9 @@ func _manage_emissions(u: Unit, need_radar: bool) -> void:
 		return
 	# A ship that has just been hit, or has seen a round come at it, has nothing left to hide and
 	# everything to see: it radiates whatever its patrol posture says.
-	var under_fire := bool((_bb[u] as Dictionary).get("under_fire", false)) if _bb.has(u) else false
-	var want := need_radar or not u.has_esm() or _guiding_rounds(u) or under_fire
-	# A radar with nothing to shoot back with is only a beacon for the missile coming down its
-	# beam. A ship that can engage the round keeps its picture and fights it.
-	if want and not _guiding_rounds(u) and not _can_shoot_missiles(u) and _anti_radiation_inbound(u):
+	var under_fire := not need_radar and _bb.has(u) and bool((_bb[u] as Dictionary).get("under_fire", false))
+	var want := need_radar or under_fire or not u.has_esm() or _guiding_rounds(u)
+	if want and _douse_for_inbound_arm(u):
 		want = false
 	if want != u.radar_on:
 		unit_manager.issue_order(u, Order.activate_radar() if want else Order.silence_radar())

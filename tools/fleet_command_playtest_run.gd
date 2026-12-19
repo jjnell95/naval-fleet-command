@@ -441,6 +441,9 @@ func _play_harbor_watch() -> void:
 	if hangar._type_picker.selected != type_index:
 		await _click_control(hangar._type_picker)
 		await _popup_click(hangar._type_picker.get_popup(), type_index)
+	checks["the survey aircraft is selected before launch"] = hangar._type_picker.selected == type_index
+	if hangar._type_picker.selected != type_index:
+		return
 	hangar._count.value = 1
 	await _click_control(hangar._launch)
 	checks["Air Operations launches the HC-130J while the transport stays ready"] = survey.flight_state == Unit.FlightState.LAUNCHING and flight.ready_to_launch()
@@ -1991,8 +1994,23 @@ func _popup_click(menu: PopupMenu, index: int) -> void:
 	samples.sort_custom(func(a: int, b: int) -> bool: return absf(a - estimated_y) < absf(b - estimated_y))
 	for y: int in samples:
 		var candidate := Vector2(menu.size.x * 0.5, y)
+		var from := DisplayServer.mouse_get_position()
+		var start := Time.get_ticks_usec()
 		menu.warp_mouse(candidate)
 		await _frames()
+		# A pointer warp under Xvfb can arrive without velocity. Godot 4.7
+		# ignores such motion in PopupMenu. Report the measured movement
+		# through the same window as the click and let the menu hit-test it.
+		var at := DisplayServer.mouse_get_position()
+		if menu.visible and menu.get_focused_item() != index and at != from:
+			var motion := InputEventMouseMotion.new()
+			motion.window_id = menu.get_window_id()
+			motion.position = Vector2(at - DisplayServer.window_get_position(motion.window_id))
+			motion.global_position = motion.position
+			motion.relative = Vector2(at - from)
+			motion.velocity = motion.relative * (1.0e6 / maxi(1, Time.get_ticks_usec() - start))
+			Input.parse_input_event(motion)
+			await _frames()
 		if menu.get_focused_item() == index:
 			point = candidate
 			break

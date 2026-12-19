@@ -110,6 +110,57 @@ func test_reopening_the_view_reuses_only_the_shared_sea_geometry() -> void:
 	assert_true(first.surface_get_material(0) == null)
 
 
+func test_camera_facing_sea_keeps_the_discs_vertices_and_triangles() -> void:
+	var cam := Camera3D.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(cam)
+	cam.keep_aspect = Camera3D.KEEP_WIDTH
+	cam.fov = WorldCamera.FOV_DEG
+	var full := WorldMeshes.ocean().surface_get_arrays(0)
+	var points: PackedVector3Array = full[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = full[Mesh.ARRAY_INDEX]
+	for axis: Vector3 in [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]:
+		cam.look_at(axis)
+		var mesh := WorldMeshes.ocean(cam)
+		assert_true(mesh == WorldMeshes.ocean(cam), "a repeated view reuses the same geometry")
+		var half := mesh.surface_get_arrays(0)
+		assert_true(half[Mesh.ARRAY_VERTEX] == points, "turning the camera cannot shift a wave")
+		var visible: PackedInt32Array = half[Mesh.ARRAY_INDEX]
+		assert_eq(visible.size() * 2, indices.size())
+		var facing := true
+		for index in visible:
+			if points[index].dot(axis) < -0.0001:
+				facing = false
+				break
+		assert_true(facing, "all triangles face the chosen side of the disc")
+	cam.free()
+
+
+func test_sea_covers_the_whole_view_after_camera_and_pane_changes() -> void:
+	var pane := SubViewport.new()
+	pane.size = Vector2i(800, 300)
+	(Engine.get_main_loop() as SceneTree).root.add_child(pane)
+	var scene := WorldScene.new()
+	pane.add_child(scene)
+	scene.build()
+	var eye := Vector3(160.0, 90.0, -230.0)
+	var cam := scene.camera
+	cam.look_at_from_position(eye, eye + Vector3(0.0, -0.7, -1.0))
+	scene.camera_moved()
+	var whole := WorldMeshes.ocean()
+	assert_true(scene._ocean.mesh != whole, "the wide observer sees only the sea ahead")
+	pane.size = Vector2i(120, 600)
+	assert_true(scene._ocean.mesh == whole, "the taller view includes water behind the eye")
+	pane.size = Vector2i(800, 300)
+	cam.look_at(eye + Vector3.DOWN, Vector3.FORWARD)
+	scene.camera_moved()
+	assert_true(scene._ocean.mesh == whole, "a vertical view sees all directions")
+	cam.look_at(eye + Vector3(1.0, 0.0, -1.0))
+	cam.fov = 110.0
+	scene.camera_moved()
+	assert_true(scene._ocean.mesh == whole, "the corner rays cross both axes")
+	pane.free()
+
+
 func test_the_graded_airfield_verge_ends_near_the_runway() -> void:
 	var scene := WorldScene.new()
 	(Engine.get_main_loop() as SceneTree).root.add_child(scene)
