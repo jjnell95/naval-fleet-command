@@ -12,14 +12,41 @@ const OCEAN_FAR_M := 350000.0
 ## Fixed topology and no material. Each view supplies its own transform,
 ## weather and lighting on the mesh instance.
 static var _sea_disc: ArrayMesh
+static var _sea_halves: Array[ArrayMesh] = []
 
 
 ## A disc with evenly spaced rings under the tethered model and its fresh wake.
 ## A geometric progression here used to step right over whole crests. Use it
 ## only beyond the subject, where the water flattens into the horizon.
-static func ocean() -> ArrayMesh:
-	if _sea_disc != null:
+static func ocean(camera: Camera3D = null) -> ArrayMesh:
+	if _sea_disc == null:
+		_build_ocean()
+	if camera == null or camera.projection != Camera3D.PROJECTION_PERSPECTIVE or not camera.is_inside_tree():
 		return _sea_disc
+	if camera.h_offset != 0.0 or camera.v_offset != 0.0:
+		return _sea_disc
+	# The disc follows the eye in XZ and swell moves vertices only in Y.
+	# At unit depth the four corner rays are forward +/- right / px
+	# +/- up / py. If they all point into one half, so does every pixel.
+	var lens := camera.get_camera_projection()
+	if lens.x.x <= 0.0 or lens.y.y <= 0.0:
+		return _sea_disc
+	var axes := camera.global_basis
+	var forward := -axes.z
+	var spread := axes.x.abs() / lens.x.x + axes.y.abs() / lens.y.y
+	# Keep a margin near a seam. A steep or very wide shot can need both sides.
+	if forward.z > spread.z + 0.02:
+		return _sea_halves[0]
+	if -forward.x > spread.x + 0.02:
+		return _sea_halves[1]
+	if -forward.z > spread.z + 0.02:
+		return _sea_halves[2]
+	if forward.x > spread.x + 0.02:
+		return _sea_halves[3]
+	return _sea_disc
+
+
+static func _build_ocean() -> void:
 	var rays := PackedVector3Array()
 	for s in OCEAN_SEGMENTS:
 		var angle := TAU * float(s) / float(OCEAN_SEGMENTS)
@@ -39,16 +66,18 @@ static func ocean() -> ArrayMesh:
 			r = inner_radius * pow(growth, float(ring - OCEAN_INNER_RINGS + 1))
 		for s in OCEAN_SEGMENTS:
 			vertices[1 + ring * OCEAN_SEGMENTS + s] = rays[s] * r
+	# Store each angular segment contiguously so a half-disc can take an
+	# exact slice of the triangles without rotating or resampling the waves.
+	var i := 0
 	for s in OCEAN_SEGMENTS:
-		indices[s * 3] = 0
-		indices[s * 3 + 1] = 1 + (s + 1) % OCEAN_SEGMENTS
-		indices[s * 3 + 2] = 1 + s
-	var i := 3 * OCEAN_SEGMENTS
-	for ring in OCEAN_RINGS - 1:
-		var inner := 1 + ring * OCEAN_SEGMENTS
-		var outer := inner + OCEAN_SEGMENTS
-		for s in OCEAN_SEGMENTS:
-			var n := (s + 1) % OCEAN_SEGMENTS
+		var n := (s + 1) % OCEAN_SEGMENTS
+		indices[i] = 0
+		indices[i + 1] = 1 + n
+		indices[i + 2] = 1 + s
+		i += 3
+		for ring in OCEAN_RINGS - 1:
+			var inner := 1 + ring * OCEAN_SEGMENTS
+			var outer := inner + OCEAN_SEGMENTS
 			indices[i] = inner + s
 			indices[i + 1] = outer + n
 			indices[i + 2] = outer + s
@@ -61,10 +90,20 @@ static func ocean() -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_INDEX] = indices
+	_sea_disc = _ocean_mesh(arrays)
+	# Starting at +X and winding towards +Z gives halves facing +Z, -X,
+	# -Z and +X. Append the first quarter to wrap the last half around.
+	var quarter := indices.size() >> 2
+	indices.append_array(indices.slice(0, quarter))
+	for side in 4:
+		arrays[Mesh.ARRAY_INDEX] = indices.slice(side * quarter, (side + 2) * quarter)
+		_sea_halves.append(_ocean_mesh(arrays))
+
+
+static func _ocean_mesh(arrays: Array) -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.custom_aabb = AABB(Vector3(-OCEAN_FAR_M, -50.0, -OCEAN_FAR_M), Vector3(OCEAN_FAR_M * 2.0, 100.0, OCEAN_FAR_M * 2.0))
-	_sea_disc = mesh
 	return mesh
 
 

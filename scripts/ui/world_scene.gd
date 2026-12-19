@@ -224,6 +224,7 @@ func build() -> void:
 	_ocean.material_override = _ocean_material
 	_ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_ocean)
+	get_viewport().size_changed.connect(_fit_ocean)
 	_polar = PolarWeather.new()
 	add_child(_polar)
 	_wake_material = ShaderMaterial.new()
@@ -582,6 +583,12 @@ func settle() -> void:
 	_settling = true
 
 
+func _fit_ocean() -> void:
+	var mesh := WorldMeshes.ocean(camera)
+	if _ocean.mesh != mesh:
+		_ocean.mesh = mesh
+
+
 ## After the camera has been placed for the frame: the sea follows it, and the ribbons and glows
 ## that face it are rebuilt.
 func camera_moved() -> void:
@@ -590,6 +597,7 @@ func camera_moved() -> void:
 	rescue.camera_moved(camera)
 	var eye := camera.global_position
 	_ocean.position = Vector3(eye.x, 0.0, eye.z)
+	_fit_ocean()
 	_clouds.place(eye, origin_nm, weather_time)
 	_polar.place(eye, origin_nm, weather_time, daylight, _records, dive.key != "")
 	_ocean_material.set_shader_parameter("coast_window", land.coast_window())

@@ -17,6 +17,8 @@ const COL_VIEW_EDGE := Color("170b26")
 const COL_HOOK := Color.WHITE
 const COL_MARK := Color("ffe09b")
 const DOT_RADIUS := 2.0
+const DOT_SEGMENTS := 64  # match Godot's filled draw_circle
+const DOT_BATCH := 64
 const PICK_RADIUS := 6.0
 const BRIGHTNESS := 0.55
 const SATURATION := 0.85  # the reference pane keeps most of its colour; 0.7 read grey
@@ -81,6 +83,9 @@ var _saved_box := Rect2()
 ## The dots and the hover mark, on their own canvas item above this pane's frame and wash: moving
 ## the frame (every pan of the chart) then redraws four rectangles, not every dot of a big fleet.
 var _dots: _DotLayer
+## A filled dot at the origin, and enough triangle indices for one batch.
+static var _dot_fan := PackedVector2Array()
+static var _dot_indices := PackedInt32Array()
 
 
 class _DotLayer extends Control:
@@ -685,16 +690,47 @@ func _draw() -> void:
 	Debug.time_add("regional", Time.get_ticks_usec() - t0)
 
 
+## Solid dots of one colour share one draw. Only the shape is cached: centres come
+## from this draw's reports, including their subpixel positions.
+func _draw_solid_dots(on: CanvasItem, first: int, last: int) -> void:
+	if first == last:
+		on.draw_circle(_points[first], DOT_RADIUS, _colors[first])
+		return
+	if _dot_fan.is_empty():
+		for k in DOT_SEGMENTS + 1:
+			_dot_fan.append(Vector2.from_angle(TAU * k / DOT_SEGMENTS) * DOT_RADIUS)
+		_dot_fan.append(Vector2.ZERO)
+		for n in DOT_BATCH:
+			var base := n * _dot_fan.size()
+			for k in DOT_SEGMENTS:
+				_dot_indices.append(base + DOT_SEGMENTS + 1)
+				_dot_indices.append(base + k)
+				_dot_indices.append(base + k + 1)
+	var vertices := PackedVector2Array()
+	for i in range(first, last + 1):
+		vertices.append_array(Transform2D(0.0, _points[i]) * _dot_fan)
+	var count := last - first + 1
+	var indices := _dot_indices if count == DOT_BATCH else _dot_indices.slice(0, count * DOT_SEGMENTS * 3)
+	RenderingServer.canvas_item_add_triangle_array(on.get_canvas_item(), indices, vertices, PackedColorArray([_colors[first]]))
+
+
 ## The dots, at full strength over the frame and its wash, and the hover mark over them.
 func _draw_dots(on: CanvasItem) -> void:
 	var t0 := Time.get_ticks_usec()
-	for i in _points.size():
+	var i := 0
+	while i < _points.size():
 		if _held[i]:
-			on.draw_circle(_points[i], DOT_RADIUS, _colors[i])
+			# Stop at a hook so even overlapping dots and rings keep their draw order.
+			var first := i
+			var limit := mini(first + DOT_BATCH, _points.size())
+			while i + 1 < limit and not _hooked[i] and _held[i + 1] and _colors[i + 1] == _colors[first]:
+				i += 1
+			_draw_solid_dots(on, first, i)
 		else:
 			on.draw_circle(_points[i], DOT_RADIUS + 0.5, Color(_colors[i], 0.75), false, 1.0, true)
 		if _hooked[i]:
 			on.draw_arc(_points[i], DOT_RADIUS + 2.5, 0.0, TAU, 16, COL_HOOK, 1.0, true)
+		i += 1
 	if _marked.is_finite():
 		var point := _marked.round()
 		for direction: Vector2 in [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]:

@@ -140,7 +140,7 @@ const COL_BOX := Color(1.0, 1.0, 1.0, 0.8)
 ## The scenario editor's and the mission preview's route and objective colour.
 const COL_WAYPOINT := Color(0.55, 0.95, 0.75, 0.85)
 ## Identity colours, the classic display's: colour means identity and nothing else.
-const COL_FRIENDLY := Color8(64, 200, 255)
+const COL_FRIENDLY := MapSymbols.OWN_INK
 const COL_ALLIED := Color8(255, 150, 40)
 const COL_HOSTILE := Color8(235, 30, 30)
 const COL_UNKNOWN := Color8(245, 235, 30)

@@ -20,6 +20,8 @@ enum Frame { FRIENDLY, HOSTILE, UNKNOWN, NEUTRAL, ALLIED }
 ## Half the 16 px symbol box: where a frame's edge lies, for leaders and hit radii.
 const RADIUS := 8.0
 const STROKE := 2.0
+const OWN_INK := Color8(64, 200, 255)
+const OUTLINE := Color(0.01, 0.04, 0.10, 0.84)
 ## The fixed heading tick the scenario editor and preview draw; the chart draws velocity leaders.
 const HEADING_TICK := 9.0
 ## Velocity leader: the distance covered in this much game time, clamped to this many pixels.
@@ -45,6 +47,7 @@ const GRAPHIC_CACHE_MAX := 512
 
 static var _class_platforms: Dictionary = {}
 static var _unit_strokes: Dictionary = {}  # Frame -> {domain -> PackedVector2Array} at scale 1
+static var _own_frames: Dictionary[String, ArrayMesh] = {}
 static var _graphics: Dictionary = {}  # "platform@px" -> Texture2D or null
 static var _prep_frame := -1
 static var _prep_usec := 0
@@ -175,19 +178,22 @@ static func draw_ntds(ci: CanvasItem, pos: Vector2, color: Color, frame: Frame, 
 		ci.draw_line(pos + Vector2(-x, -x), pos + Vector2(x, x), color, w, true)
 		ci.draw_line(pos + Vector2(-x, x), pos + Vector2(x, -x), color, w, true)
 		return
-	var stroke: PackedVector2Array
-	if scale == 1.0:
-		# The chart draws hundreds of frames a draw at full size: each shape's stroke is made once
-		# and moved into place (a translation adds exactly what the loop below adds).
-		stroke = Transform2D(Vector2.RIGHT, Vector2.DOWN, pos) * _unit_stroke(frame, domain)
+	if frame == Frame.FRIENDLY and scale == 1.0 and color == OWN_INK and domain in ["surface", "air", "subsurface"]:
+		ci.draw_mesh(_own_frame(domain), null, Transform2D(0.0, pos))
 	else:
-		stroke = frame_stroke(frame, domain, scale)
-		for i in stroke.size():
-			stroke[i] += pos
-	# A narrow keyline leaves the middle hollow and separates the frame
-	# from shallow water, route lines and bright terrain at the shoreline.
-	ci.draw_polyline(stroke, Color(0.01, 0.04, 0.10, color.a * 0.84), w + 2.4, true)
-	ci.draw_polyline(stroke, color, w, true)
+		var stroke: PackedVector2Array
+		if scale == 1.0:
+			# The chart draws hundreds of frames a draw at full size: each shape's stroke is made once
+			# and moved into place (a translation adds exactly what the loop below adds).
+			stroke = Transform2D(Vector2.RIGHT, Vector2.DOWN, pos) * _unit_stroke(frame, domain)
+		else:
+			stroke = frame_stroke(frame, domain, scale)
+			for i in stroke.size():
+				stroke[i] += pos
+		# A narrow keyline leaves the middle hollow and separates the frame
+		# from shallow water, route lines and bright terrain at the shoreline.
+		ci.draw_polyline(stroke, Color(OUTLINE, color.a * OUTLINE.a), w + 2.4, true)
+		ci.draw_polyline(stroke, color, w, true)
 	if frame == Frame.NEUTRAL:
 		# The cross sits in the frame's hollow: the circle's middle, or low under an air arc and
 		# high over a subsurface one, a little smaller there.
@@ -246,6 +252,70 @@ static func _unit_stroke(frame: Frame, domain: String) -> PackedVector2Array:
 		stroke = frame_stroke(frame, domain)
 		by_domain[domain] = stroke
 	return stroke
+
+
+## A full-strength own symbol has fixed colours and geometry. Submit its two
+## strokes and four antialiasing edges together, in their original draw order.
+## The helicopter bar and velocity leader still follow the individual unit.
+static func _own_frame(domain: String) -> ArrayMesh:
+	if _own_frames.has(domain):
+		return _own_frames[domain]
+	var stroke := _unit_stroke(Frame.FRIENDLY, domain)
+	var vertices := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	_round_stroke(stroke, STROKE + 2.4, OUTLINE, vertices, colors, indices)
+	_round_stroke(stroke, STROKE, OWN_INK, vertices, colors, indices)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_own_frames[domain] = mesh
+	return mesh
+
+
+## The round frames use equal-length segments. Join adjacent normals at
+## each vertex and taper the two edges and open ends as in draw_polyline.
+static func _round_stroke(path: PackedVector2Array, width: float, ink: Color, vertices: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array) -> void:
+	const FEATHER := 1.25  # Godot 4.7 canvas antialiasing width
+	var body := width * 0.5
+	if width > 2.0 * FEATHER:
+		body = remap(width, 2.0 * FEATHER, 4.0 * FEATHER, body, width - FEATHER * 0.5)
+	var half := body * 0.5
+	var fade := Color(ink, 0.0)
+	var last := path.size() - 1
+	var closed := path[0] == path[last]
+	var start := 0 if closed else -1
+	for i in range(start, last + 1 if closed else last + 2):
+		var k := clampi(i, 0, last)
+		var p := path[k]
+		var a := path[k - 1 if k > 0 else last - 1].direction_to(p)
+		var b := p.direction_to(path[k + 1 if k < last else 1])
+		if not closed:
+			if k == 0:
+				a = b
+			elif k == last:
+				b = a
+		var normal := (a + b).orthogonal() / (1.0 + a.dot(b))
+		var cap := i != k
+		if cap:
+			p += a * (-FEATHER if i < 0 else FEATHER)
+		var vertex := vertices.size()
+		for offset: float in [-half - FEATHER, -half, half, half + FEATHER]:
+			vertices.append(p + normal * offset)
+			colors.append(fade if cap or absf(offset) > half else ink)
+		if i == start:
+			continue
+		for j in 3:
+			var n := vertex + j
+			# Split each end corner from the opaque corner to the far transparent one.
+			if (i == 0 and j == 0) or (cap and j == 2):
+				indices.append_array(PackedInt32Array([n - 4, n, n + 1, n - 4, n + 1, n - 3]))
+			else:
+				indices.append_array(PackedInt32Array([n - 4, n, n - 3, n - 3, n, n + 1]))
 
 
 ## The top of an air frame, for the helicopter bar.

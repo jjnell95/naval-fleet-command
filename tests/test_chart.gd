@@ -835,6 +835,21 @@ func test_identity_colours_are_the_classic_displays() -> void:
 	map.free()
 
 
+func test_own_frames_share_one_surface_and_keep_their_domain_shape() -> void:
+	for domain in ["surface", "air", "subsurface"]:
+		var mesh := MapSymbols._own_frame(domain)
+		assert_true(is_same(mesh, MapSymbols._own_frame(domain)))
+		assert_eq(mesh.get_surface_count(), 1)
+		var bounds := mesh.get_aabb()
+		assert_true(bounds.size.x > 18.0 and bounds.size.x < 21.0)
+		if domain == "surface":
+			assert_true(is_equal_approx(bounds.size.x, bounds.size.y))
+		elif domain == "air":
+			assert_true(bounds.position.y < -6.0 and bounds.end.y < 5.5)
+		else:
+			assert_true(bounds.position.y > -5.5 and bounds.end.y > 6.0)
+
+
 func test_ntds_frames_carry_identity_and_domain_in_a_16_px_box() -> void:
 	assert_eq(MapSymbols.frame_for_identity("HOSTILE"), MapSymbols.Frame.HOSTILE)
 	assert_eq(MapSymbols.frame_for_identity("NEUTRAL"), MapSymbols.Frame.NEUTRAL)
