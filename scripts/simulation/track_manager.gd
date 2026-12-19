@@ -192,7 +192,7 @@ func observe(faction: String, target: Unit, observed_pos: Vector2, quality: floa
 
 
 func observe_contact(faction: String, c: SensorContact, now: float, dt: float) -> void:
-	if c.observer != null and keeps_own_picture(c.observer):
+	if keeps_own_picture(c.observer):
 		if not _local_keys.has(c.observer):
 			_local_keys[c.observer] = "local:%s" % _unit_key(c.observer)
 		_observe_picture(_local_keys[c.observer], faction, c, now, dt, false)
@@ -291,23 +291,7 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 		t._cycle_tma_start = t.tma_quality
 		if reacquired or from_report:
 			_reset_kinematics(t)
-	# Sensor order must not change classification speed, or multiply elapsed time.
-	var gain := dt * (0.5 + c.quality) * maxf(c.classify_rate, 0.1)
-	if gain > t._cycle_observation_gain:
-		t.observation_time_s += gain - t._cycle_observation_gain
-		t._cycle_observation_gain = gain
-	if c.observer != null:
-		t.contributors[c.observer] = now
-		if shared and not c.bearing_only and not keeps_own_picture(c.observer):
-			# What this unit itself last measured, for a unit with no picture of its own to say so.
-			t.firm_looks[c.observer] = [now, c.position, maxf(c.error_major_nm, c.error_minor_nm)]
-	t.networked = shared
-	if c.altitude_m >= 0.0:
-		t.altitude_m = c.altitude_m
-	t.status = Track.Status.ACTIVE
-	t.last_seen_time = now
-	if c.source == "esm":
-		t.last_esm_time = now
+	var gain := t.record_contact(c, now, dt, shared)
 	_update_classification(faction, t, c, gain)
 	var report := _EMPTY
 	if c.bearing_only and c.bearing_key != "":
@@ -427,10 +411,12 @@ func _bearing_solution(t: Track, c: SensorContact, now: float) -> Dictionary:
 	var fast := limit > BearingSolution.SHIP_SPEED_LIMIT_KN
 	if fast and t.bearing_observers.size() < 2:
 		return _EMPTY  # one listener never crosses its own line
-	var due := now - t.bearing_solution_at >= BearingSolution.SAMPLE_INTERVAL_S
+	var due: bool
 	if fast:
 		t.bearing_lines_since_solution += 1
 		due = now > t.bearing_solution_at + 1e-6 or t.bearing_lines_since_solution * 2 > t.bearing_observers.size()
+	else:
+		due = now - t.bearing_solution_at >= BearingSolution.SAMPLE_INTERVAL_S
 	if due:
 		bearing_solutions_worked += 1
 		t.bearing_lines_since_solution = 0
@@ -460,8 +446,6 @@ func _bearing_plot(t: Track, raw: SensorContact, report: Dictionary, now: float,
 	var held := t._cycle_range_held
 	var solution := _bearing_solution(t, raw, now)
 	var c := _bearing_geometry
-	c.bearing_only = true
-	c.placed = false
 	if not solution.is_empty():
 		# Age only what the plot uses. The cached fix stays as the crew worked it.
 		var age := maxf(now - t.bearing_solution_at, 0.0)
@@ -475,6 +459,8 @@ func _bearing_plot(t: Track, raw: SensorContact, report: Dictionary, now: float,
 			if t._cycle_has_plot and t._cycle_rank >= 1 and float(solution["major"]) >= t._cycle_error:
 				return null
 			var growth := t.error_growth_nm_per_s()
+			c.bearing_only = true
+			c.placed = false
 			c.error_major_nm = maxf(float(solution["major"]) + growth * age, growth * (age + LINE_LAG_S))
 			c.error_minor_nm = solution["minor"]
 			c.error_axis_deg = solution["axis"]
@@ -488,10 +474,12 @@ func _bearing_plot(t: Track, raw: SensorContact, report: Dictionary, now: float,
 			return null
 		t.bearing_holder = raw.bearing_key
 		t.bearing_holder_time = now
+	c.bearing_only = true
 	c.error_minor_nm = raw.error_minor_nm
 	c.error_axis_deg = raw.error_axis_deg
 	c.solution_quality = 0.0
 	if fresh:
+		c.placed = false
 		c.position = raw.position
 		c.error_major_nm = raw.error_major_nm
 		return c
@@ -675,25 +663,7 @@ func _update_classification(faction: String, t: Track, c: SensorContact, gain: f
 	# Emission/acoustic signature libraries give a probable class, not a hull name or proof of
 	# intent. A generic radar range/velocity plot cannot identify an exact platform by waiting.
 	if _SIGNATURE_SOURCE.has(c.source):
-		if gain > t._cycle_signature_gain:
-			t.signature_time_s += gain - t._cycle_signature_gain
-			t._cycle_signature_gain = gain
-		if t.signature_time_s >= Track.CLASS_TIMES_S[2] and t.classification < Track.Classification.IDENTIFIED:
-			# A signature can establish affiliation even when a lookout already confirmed the class.
-			if t.classification < Track.Classification.CLASS_KNOWN or t.class_is_probable:
-				t.classification = Track.Classification.CLASS_KNOWN
-				t.known_class = c.target.spec.short_name
-				t.known_category = c.target.spec.category
-				t.class_is_probable = true
-				t.class_evidence = "Emitter library match" if c.source == "esm" else "Acoustic library match"
-			# The brief is read only for a contact whose identity it could still settle: this runs for
-			# every intercept of a class already matched.
-			if t.identity == "UNKNOWN" and not t.identity_designated and recognition_affiliations.has(faction):
-				var brief: Dictionary = recognition_affiliations[faction]
-				var affiliation := String(brief.get(c.target.spec.id, ""))
-				if affiliation in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:
-					t.identity = affiliation
-					t.identity_evidence = "Scenario recognition brief"
+		t.record_signature(c, gain, faction, recognition_affiliations)
 	# Aircraft only, and only close: a firm radar plot held long enough gives a probable type from
 	# the return itself. Ships are still not classified by a generic radar plot (see above).
 	if c.source == "radar" and c.target.in_flight() and c.range_nm <= RADAR_RECOGNITION_NM and t.classification < Track.Classification.CLASS_KNOWN:

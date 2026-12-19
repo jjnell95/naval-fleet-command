@@ -96,6 +96,11 @@ const UNCERTAINTY_ALPHA := 0.35
 const BEARING_LINE_ALPHA := 0.6
 ## Symbols closer than this share one label (see `_merge_coincident_labels`).
 const COINCIDENT_PX := 3.0
+const COINCIDENT_CELLS: Array[Vector2i] = [
+	Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1),
+	Vector2i(-1, 0), Vector2i.ZERO, Vector2i(1, 0),
+	Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1),
+]
 const BEARING_END_PX := 5.0  # half the bar that closes a bearing line, where its number sits
 const SENSOR_RING_ALPHA := 0.45
 ## A sunk or shot-down own platform stays on the plot in grey this long (sim seconds).
@@ -370,6 +375,9 @@ var _radio := RadioLine.new()
 ## each placed clear of the others (ChartLabels).
 var _labels := ChartLabels.new()
 var _label_queue: Array = []
+## Immutable rows from the previous draw, before and after grouping numbers at one spot.
+var _label_rows: Array = []
+var _merged_rows: Array = []
 var _chart_captions: Array = []
 ## The radio line laid out for this frame (see `radio_layout`), placed before the labels so they
 ## can keep out of its band.
@@ -958,6 +966,8 @@ func reset_presentation() -> void:
 	_radio_layout.clear()
 	_labels.clear()
 	_label_queue.clear()
+	_label_rows.clear()
+	_merged_rows.clear()
 	_trails.clear()
 	_own_numbers.clear()
 	_unit_label_keys.clear()
@@ -3718,6 +3728,14 @@ func _queue_label(key: String, sp: Vector2, extent: float, number: String, tag: 
 	var number_text := number if show_track_numbers else ""
 	var tag_text := tag if show_tags else ""
 	_read_label_metrics()
+	# Positions snap to pixels. A symbol can move for many ticks before its label changes.
+	var index := _label_queue.size()
+	if index < _label_rows.size():
+		var row: Dictionary = _label_rows[index]
+		if (row.at == sp and row.key == key and row.extent == extent and row.priority == priority
+				and row.number == number_text and row.tag == tag_text and row.alpha == alpha):
+			_label_queue.append(row)
+			return
 	var width := 0.0
 	var ascent := 0.0
 	var height := 0.0
@@ -3733,7 +3751,9 @@ func _queue_label(key: String, sp: Vector2, extent: float, number: String, tag: 
 		else:
 			height += TRACK_NUMBER_FONT_SIZE + 1.0
 	var hook := roundf(_bracket_box(extent) * 0.5) + MapSymbols.STROKE * 0.5 if priority else 0.0
-	_label_queue.append({"key": key, "at": sp, "extent": extent, "size": Vector2(width, height), "ascent": ascent, "priority": priority, "number": number_text, "tag": tag_text, "alpha": alpha, "hook": hook})
+	var fresh := {"key": key, "at": sp, "extent": extent, "size": Vector2(width, height), "ascent": ascent, "priority": priority, "number": number_text, "tag": tag_text, "alpha": alpha, "hook": hook}
+	fresh.make_read_only()
+	_label_queue.append(fresh)
 
 
 ## The label face's ascent and descent at the number and tag sizes, read once per font: a busy
@@ -3743,6 +3763,8 @@ func _read_label_metrics() -> void:
 	if font == _label_metrics_font:
 		return
 	_label_metrics_font = font
+	_label_rows.clear()
+	_merged_rows.clear()
 	_number_ascent = font.get_ascent(TRACK_NUMBER_FONT_SIZE)
 	_number_descent = font.get_descent(TRACK_NUMBER_FONT_SIZE)
 	_tag_ascent = font.get_ascent(TAG_FONT_SIZE)
@@ -3794,10 +3816,19 @@ func _place_labels() -> void:
 			obstacles.append(tasking_notice.box)
 		if air_watch.box.has_area():
 			obstacles.append(air_watch.box)
-	_label_queue = _merge_coincident_labels(_label_queue)
+	_group_labels()
 	var count := _label_queue.size() + _chart_captions.size()
 	if _labels.due(_anim, count, obstacles, _chart_captions):
 		_labels.assign(_label_queue, _anim, Rect2(Vector2.ZERO, size), _chart_captions, obstacles)
+
+
+## A stationary plot needs no new search for coincident numbers. Hold the unmerged
+## queue for the next draw, and let _draw_labels clear just its own copy.
+func _group_labels() -> void:
+	if _label_queue != _label_rows:
+		_label_rows = _label_queue.duplicate()
+		_merged_rows = _merge_coincident_labels(_label_rows)
+	_label_queue = _merged_rows.duplicate()
 
 
 ## Symbols on one spot (two emitters heard on one bearing, a ship and the helicopter on its deck)
@@ -3808,46 +3839,41 @@ func _merge_coincident_labels(queue: Array) -> Array:
 	var members: Dictionary = {}  # index in out -> numbers
 	var out: Array = []
 	for l: Dictionary in queue:
+		if l.number == "":
+			out.append(l)
+			continue
 		var at: Vector2 = l.at
 		var cell := Vector2i((at / COINCIDENT_PX).floor())
 		var head := -1
-		if l.number != "":
-			# The first label heading a spot within reach, in cell order. Most cells are empty.
-			for dy in range(-1, 2):
-				for dx in range(-1, 2):
-					var bucket: Variant = heads.get(cell + Vector2i(dx, dy))
-					if bucket == null:
-						continue
-					for i: int in bucket:
-						if (out[i].at as Vector2).distance_to(at) <= COINCIDENT_PX:
-							head = i
-							break
-					if head >= 0:
-						break
-				if head >= 0:
+		# The first label heading a spot within reach, in cell order. Most cells are empty.
+		for offset in COINCIDENT_CELLS:
+			var bucket: Variant = heads.get(cell + offset)
+			if bucket == null:
+				continue
+			for i: int in bucket:
+				if (out[i].at as Vector2).distance_to(at) <= COINCIDENT_PX:
+					head = i
 					break
+			if head >= 0:
+				break
 		if head < 0:
-			if l.number != "":
-				var bucket: Variant = heads.get(cell)
-				if bucket == null:
-					heads[cell] = [out.size()]
-				else:
-					(bucket as Array).append(out.size())
-				members[out.size()] = PackedStringArray([l.number])
+			var bucket: Variant = heads.get(cell)
+			if bucket == null:
+				heads[cell] = [out.size()]
+			else:
+				(bucket as Array).append(out.size())
 			out.append(l)
 			continue
-		var numbers: PackedStringArray = members[head]
+		# Only build a list of numbers for a spot when it actually has company.
+		var numbers: PackedStringArray = members[head] if members.has(head) else PackedStringArray([out[head].number])
 		if l.priority and not out[head].priority:
 			numbers.insert(0, l.number)
-			var merged: Dictionary = l.duplicate()
-			out[head] = merged
+			out[head] = l
 		else:
 			numbers.append(l.number)
 		members[head] = numbers
 	for head: int in members:
 		var numbers: PackedStringArray = members[head]
-		if numbers.size() < 2:
-			continue
 		var l: Dictionary = (out[head] as Dictionary).duplicate()
 		l.tag = ""
 		if numbers.size() == 2 and (numbers[0].contains(" · ") or numbers[1].contains(" · ")):
@@ -3863,6 +3889,7 @@ func _merge_coincident_labels(queue: Array) -> Array:
 		if l.tag != "":
 			l.size.x = maxf(l.size.x, _text_width(l.tag, TAG_FONT_SIZE))
 			l.size.y += TRACK_NUMBER_FONT_SIZE + 1.0
+		l.make_read_only()
 		out[head] = l
 	return out
 

@@ -21,13 +21,12 @@ uniform vec2 land_texel = vec2(0.001, 0.001);
 // that is not exactly 0.5 would shade every pixel, so an unbound raster is switched off instead.
 uniform float land_raster = 0.0;
 
-// Regional map treatment: darker, less saturated, with translucent radar-coverage discs.
+// Regional map treatment before the live radar overlay.
 uniform float tone_brightness = 1.0;
 uniform float tone_saturation = 1.0;
 uniform vec4 coverage[48];             // centre x, centre y, radius (all nm), kind (SensorCoverage)
 uniform int coverage_count = 0;
-// 0: the regional map's translucent green discs. 1: the tactical chart's sensor coverage, lit
-// inside the discs and dark beyond them (radar fully, air search partly, sonar sea-green).
+// The tactical chart can shade by sensor coverage even with no active sensors.
 uniform int coverage_mode = 0;
 const float COVER_DARK = 0.70;          // retain readable land relief and depth bands outside coverage
 const float COVER_FEATHER_PX = 5.0;     // soft edge of a lit disc, on screen
@@ -250,7 +249,7 @@ vec3 land_colour(vec2 uv, vec2 w) {
 	return c * (1.0 + land_detail(w, rugged) * DETAIL);
 }
 
-// The shared finish: grain, then the regional map's tone and radar-coverage discs.
+// The shared finish: grain, tone and optional tactical coverage.
 vec3 finish(vec3 c, vec2 w) {
 	c *= 1.0 + grain(w) * GRAIN;
 	float luma = dot(c, vec3(0.299, 0.587, 0.114));
@@ -290,13 +289,5 @@ vec3 finish(vec3 c, vec2 w) {
 		shown = mix(shown, vec3(0.70, 0.95, 0.75), rim * 0.32);
 		return mix(shown, vec3(0.45, 0.90, 0.85), sonar_rim * 0.30);
 	}
-	float covered = 0.0;
-	for (int i = 0; i < 48; i++) {
-		if (i >= coverage_count) {
-			break;
-		}
-		float edge = length(w - coverage[i].xy) - coverage[i].z;
-		covered = max(covered, clamp(0.5 - edge / nm_px, 0.0, 1.0));
-	}
-	return mix(c, vec3(180.0, 255.0, 180.0) / 255.0, 0.18 * covered);
+	return c;
 }

@@ -20,7 +20,8 @@ const DOT_RADIUS := 2.0
 const PICK_RADIUS := 6.0
 const BRIGHTNESS := 0.55
 const SATURATION := 0.85  # the reference pane keeps most of its colour; 0.7 read grey
-const MAX_COVERAGE := 16
+const MAX_COVERAGE := 16  # regional_coverage.gdshader
+const Background := preload("res://scripts/ui/chart_background.gd")
 ## The pane shows the theatre with this much margin, and never less than the chart's whole view,
 ## so the magenta rectangle always sits inside it: the regional display is the wider picture.
 const THEATRE_MARGIN := 1.8
@@ -35,6 +36,8 @@ var map: TacticalMap
 ## Radar-coverage discs (on by default).
 var show_radar_coverage := true
 
+var _coverage: Array[Vector3] = []
+var _tint := ShaderMaterial.new()
 var _floor: ChartFloor
 var _land: ChartLand
 var _press_position := Vector2.INF
@@ -92,6 +95,13 @@ func _ready() -> void:
 	clip_contents = true
 	tooltip_text = "Click a dot to centre its report. Drag the frame to pan. Esc or right-click cancels the drag. Click outside to jump. Scroll to zoom. Right-click to move the selection."
 	accessibility_name = "Regional display"
+	# Keep the coast and depth bands at display resolution. The radar
+	# tint rides on the resulting texture, below the frame and dots.
+	var background := Background.new()
+	background.name = "RegionalBackground"
+	_tint.shader = preload("res://scripts/ui/regional_coverage.gdshader")
+	background.material = _tint
+	add_child(background)
 	_floor = ChartFloor.new()
 	_floor.name = "RegionalFloor"
 	_land = ChartLand.new()
@@ -99,7 +109,7 @@ func _ready() -> void:
 	for layer: ChartLayer in [_floor, _land]:
 		layer.brightness = BRIGHTNESS
 		layer.saturation = SATURATION
-		add_child(layer)
+		background.add_layer(layer)
 		layer.set_process(false)  # the overview updates both rasters when their inputs change
 	_dots = _DotLayer.new()
 	_dots.name = "RegionalDots"
@@ -236,15 +246,25 @@ func _update_layers(own: Array[Unit], refresh := true) -> void:
 	var view := [size, center, scale_px, relief, sim, Terrain.generation, Bathymetry.generation]
 	var discs: Array[Vector3] = []
 	if show_radar_coverage:
-		discs = _radar_coverage_for(own) if refresh else _floor.coverage
-	if _layer_view == view and _floor.coverage == discs:
+		discs = _radar_coverage_for(own) if refresh else _coverage
+	if _coverage != discs or _layer_view != view:
+		_coverage = discs
+		var projection := _world_to_pane()
+		var pixels := PackedVector3Array()
+		pixels.resize(MAX_COVERAGE)
+		for i in discs.size():
+			var c := discs[i]
+			var at := projection * Vector2(c.x, c.y)
+			pixels[i] = Vector3(at.x, at.y, c.z * scale_px)
+		_tint.set_shader_parameter("coverage", pixels)
+		_tint.set_shader_parameter("coverage_count", discs.size())
+	if _layer_view == view:
 		return
 	_layer_view = view
 	for layer: ChartLayer in [_floor, _land]:
 		layer.view_center_nm = center
 		layer.px_per_nm = scale_px
 		layer.relief_on = relief
-		layer.coverage = discs
 	_floor.simulation = sim
 	_floor._process(0.0)  # refresh the charted box before drawing a newly loaded coast
 	_land.queue_redraw()

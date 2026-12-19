@@ -79,12 +79,15 @@ vec2 swell_grad(vec2 p, float t) {
 // One wind-wave train: its slope (d height / d x, d height / d z), faded once the wave is too
 // short for the pixel footprint.
 vec2 wave(vec2 p, float t, vec2 dir, float len, float amp, float footprint, inout float crest) {
-	float k = 6.2831853 / len;
-	float w = sqrt(9.81 * k);
-	float ph = dot(p, dir) * k - w * t;
 	// Gone by the time a pixel spans half a wavelength: held any longer, a train seen at a low angle
 	// beats against the pixel rows and lays bands across the middle distance.
 	float fade = 1.0 - smoothstep(len * 0.12, len * 0.5, footprint);
+	if (fade == 0.0) {
+		return vec2(0.0);
+	}
+	float k = 6.2831853 / len;
+	float w = sqrt(9.81 * k);
+	float ph = dot(p, dir) * k - w * t;
 	crest += amp * sin(ph) * fade / len;
 	return amp * k * cos(ph) * dir * fade;
 }
@@ -120,7 +123,12 @@ void fragment() {
 	vec2 chop_pos = p + wind * (broad.x - 0.5) * 73.0 + side * (gust.x - 0.5) * 30.0;
 	amp *= mix(0.30, 1.21, slick);
 	float crest = 0.0;
-	vec2 g = swell_grad(p, t) * (1.0 - smoothstep(1500.0, 5000.0, v_dist)) * (1.0 - smoothstep(6.0, 26.0, footprint));
+	vec2 g = vec2(0.0);
+	float swell_fade = 1.0 - smoothstep(1500.0, 5000.0, v_dist);
+	float swell_detail = 1.0 - smoothstep(6.0, 26.0, footprint);
+	if (swell_fade > 0.0 && swell_detail > 0.0) {
+		g = swell_grad(p, t) * swell_fade * swell_detail;
+	}
 	g += wave(chop_pos, t, normalize(wind + side * 0.2), 41.0, amp * 1.5, footprint, crest);
 	g += wave(chop_pos, t * 1.03, normalize(wind + side * 0.9), 23.0, amp * 0.9, footprint, crest);
 	g += wave(chop_pos, t * 0.97, normalize(wind - side * 0.75), 13.7, amp * 0.55, footprint, crest);
@@ -128,14 +136,28 @@ void fragment() {
 	g += wave(chop_pos, t * 0.93, normalize(wind - side * 1.6), 4.3, amp * 0.16, footprint, crest);
 	// The long, broken faces run across the wind. Carry the finer ripples
 	// over them, dropping each scale before a pixel spans half a facet.
+	float far = smoothstep(2500.0, haze_m, v_dist);
+	float ridge_fade = 1.0 - smoothstep(2.0, 14.0, footprint);
 	float chop_fade = 1.0 - smoothstep(0.48, 2.85, footprint);
-	vec3 ridges = sea_surface(along * vec2(0.052, 0.025) - vec2(t * 0.166, 0.0) + gust.yz * 0.5);
-	vec2 slope = (wind * ridges.y + side * ridges.z * 0.57);
-	g += slope * (0.022 + 0.041 * s) * (1.0 - smoothstep(2.8, 13.0, footprint));
-	vec3 chop = sea_surface(p * 0.203 - wind * t * 0.32 + slope * 0.57);
-	g += chop.yz * (0.031 + 0.034 * s) * chop_fade;
-	vec2 ripples = sea_surface(along * vec2(0.71, 0.31) - vec2(t * 0.77, 0.0) + chop.yz * 0.27).yz;
-	g += (wind * ripples.x + side * ripples.y * 0.50) * (0.037 + 0.024 * s) * (1.0 - smoothstep(0.07, 0.77, footprint));
+	float ripple_fade = 1.0 - smoothstep(0.07, 0.77, footprint);
+	// Moonlight still uses the chop height after its slope has faded.
+	// Ridge colour lasts slightly farther than the slope of a ridge.
+	bool moon_glints = moon_strength > 0.0 && far < 1.0;
+	vec3 ridges = vec3(0.0);
+	vec3 chop = vec3(0.0);
+	if (ridge_fade > 0.0 || moon_glints) {
+		ridges = sea_surface(along * vec2(0.052, 0.025) - vec2(t * 0.166, 0.0) + gust.yz * 0.5);
+		vec2 slope = (wind * ridges.y + side * ridges.z * 0.57);
+		g += slope * (0.022 + 0.041 * s) * (1.0 - smoothstep(2.8, 13.0, footprint));
+		if (chop_fade > 0.0 || moon_glints) {
+			chop = sea_surface(p * 0.203 - wind * t * 0.32 + slope * 0.57);
+			g += chop.yz * (0.031 + 0.034 * s) * chop_fade;
+		}
+		if (ripple_fade > 0.0) {
+			vec2 ripples = sea_surface(along * vec2(0.71, 0.31) - vec2(t * 0.77, 0.0) + chop.yz * 0.27).yz;
+			g += (wind * ripples.x + side * ripples.y * 0.50) * (0.037 + 0.024 * s) * ripple_fade;
+		}
+	}
 	// A grazing pixel averages many facets. Keep the broad colour of the wind patches as the
 	// individual wave faces merge, especially in the small observer pane.
 	float facet_detail = 1.0 - 0.71 * smoothstep(2.0, 17.0, footprint);
@@ -147,7 +169,6 @@ void fragment() {
 	crest *= facet_detail;
 	vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
 	// Far away the surface smooths into one dark sheet up to a crisp horizon.
-	float far = smoothstep(2500.0, haze_m, v_dist);
 	n = normalize(mix(n, vec3(0.0, 1.0, 0.0), far * 0.75));
 	float ndv = clamp(dot(n, view_dir), 0.0, 1.0);
 	float fresnel = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
@@ -163,7 +184,7 @@ void fragment() {
 	float amber = 0.12 + 0.22 * pow(max(dot(r, sd), 0.0), 3.0);
 	sky += dawn_light * amber * exp(-r.y * 12.0);
 	float lit = clamp(dot(n, sd) * 0.5 + 0.5, 0.0, 1.0);
-	float peak = crest * 3.1 + (ridges.x - 0.5) * 0.30 * (1.0 - smoothstep(2.0, 14.0, footprint));
+	float peak = crest * 3.1 + (ridges.x - 0.5) * 0.30 * ridge_fade;
 	float face = clamp(lit * 0.51 + 0.017 + peak + (slick - 0.5) * 0.53, 0.04, 1.0);
 	vec3 water = mix(deep_color, body_color, face) * (0.27 + 0.73 * daylight);
 	// Light passing through the crest colours its face before it breaks. A
@@ -196,7 +217,7 @@ void fragment() {
 	col += sun_color * (sheen * (0.4 + 0.6 * resolved) + glint + sparkle) * sun_strength * sky_visibility;
 	// A narrow silver path moves across the existing wave faces. The
 	// glints soften as the small waves become too distant to resolve.
-	if (moon_strength > 0.0) {
+	if (moon_glints) {
 		float lunar = clamp(dot(r, moon_dir), 0.0, 1.0);
 		float mist = pow(lunar, 65.0) * 0.048;
 		float silver = pow(lunar, mix(220.0, 1650.0, resolved));
@@ -210,25 +231,30 @@ void fragment() {
 	// with the waves. Subpixel streaks fade into their average.
 	float breaker = length(g) + peak * 0.87 + (chop.x - 0.5) * chop_fade * 0.35 + (windward - 0.5) * 0.08;
 	float cap = smoothstep(0.39 - 0.019 * s, 0.67 - 0.012 * s, breaker);
-	float strips = world_noise(along * vec2(0.32, 0.86) - vec2(t * 0.54, 0.0) + ridges.yz * 0.64 + chop.yz);
-	// Fine cat's paws break up the last smooth metre of a nearby facet.
-	if (footprint < 0.46) {
-		float capillary = (strips - 0.5) * (1.0 - smoothstep(0.05, 0.46, footprint));
-		col *= 1.0 + capillary * (0.11 + 0.053 * s) * rough;
+	float streaks = 0.45;
+	if (chop_fade > 0.0) {
+		float strips = world_noise(along * vec2(0.32, 0.86) - vec2(t * 0.54, 0.0) + ridges.yz * 0.64 + chop.yz);
+		// Fine cat's paws break up the last smooth metre of a nearby facet.
+		if (footprint < 0.46) {
+			float capillary = (strips - 0.5) * (1.0 - smoothstep(0.05, 0.46, footprint));
+			col *= 1.0 + capillary * (0.11 + 0.053 * s) * rough;
+		}
+		streaks = mix(0.45, smoothstep(0.31, 0.73, 0.60 * strips + 0.40 * chop.x), chop_fade);
 	}
-	float streaks = mix(0.45, smoothstep(0.31, 0.73, 0.60 * strips + 0.40 * chop.x), chop_fade);
 	float combs = smoothstep(-0.12, 0.12, peak + (slick - 0.5) * 0.21);
 	cap *= smoothstep(1.5, 4.4, s) * (1.0 - far) * (0.06 + 0.94 * streaks) * (0.22 + 0.78 * combs);
 	col = mix(col, foam_color * (0.18 + 0.82 * daylight), cap * 0.78);
 	// Surf where the sea meets the chart's coast.
-	if (coast_window.z > 0.0) {
+	if (coast_window.z > 0.0 && far < 1.0) {
 		vec2 cuv = (v_world.xz - coast_window.xy) / (2.0 * coast_window.z) + 0.5;
 		if (cuv.x > 0.0 && cuv.y > 0.0 && cuv.x < 1.0 && cuv.y < 1.0) {
 			float m = textureLod(coast_mask, cuv, 0.0).r;
-			float surf = smoothstep(0.03, 0.4, m) * (0.55 + 0.45 * world_noise(p * 0.08 + vec2(t * 0.25, 0.0)));
 			float shoal = smoothstep(0.0, 0.25, m);
 			col = mix(col, col * 1.35 + vec3(0.02, 0.05, 0.05) * daylight, shoal * 0.5 * (1.0 - far));
-			col = mix(col, foam_color * (0.3 + 0.7 * daylight), surf * 0.75 * (1.0 - far));
+			if (m > 0.03) {
+				float surf = smoothstep(0.03, 0.4, m) * (0.55 + 0.45 * world_noise(p * 0.08 + vec2(t * 0.25, 0.0)));
+				col = mix(col, foam_color * (0.3 + 0.7 * daylight), surf * 0.75 * (1.0 - far));
+			}
 		}
 	}
 	// Poor visibility: the sea fades into the murk with distance, as everything else on the view does.

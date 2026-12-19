@@ -476,6 +476,40 @@ class RetainingPlot extends TrackManager:
 		plotted.append(c.position)
 
 
+func test_esm_uses_the_strongest_set_and_the_first_in_a_tie() -> void:
+	var world := _world()
+	var um: UnitManager = world[0]
+	var tm: TrackManager = world[1]
+	var sm: SensorManager = world[2]
+	var listener := _named(um, "Burke")
+	var emitter := _named(um, "Nanchang")
+	emitter.position = Vector2(-3, 0)
+	for u in um.units:
+		u.radar_on = u == emitter
+	var first := SensorSpec.new()
+	first.kind = "esm"
+	first.id = "first"
+	var second: SensorSpec = first.duplicate()
+	second.id = "second"
+	listener.sensors = [first, second]
+	for gain: float in [0.0, second.esm_gain]:
+		first.esm_gain = gain
+		var plot := RetainingPlot.new()
+		sm.track_manager = plot
+		var slice := SensorManager.CycleFacts.new(um.units)
+		sm._esm_pass_indexed(slice, um.units.find(listener), 1.0, SensorManager.Antennas.new(listener))
+		assert_eq(plot.observed, [emitter])
+		if plot.first != null:
+			assert_eq(plot.first.sensor_id, "second" if gain == 0.0 else "first")
+			var expected := float(Detection.best_esm(listener, emitter)["range_nm"])
+			assert_eq(plot.first.quality, 1.0 - 3.0 / expected)
+		plot.free()
+	sm.free()
+	tm.free()
+	um.free()
+	Terrain.clear()
+
+
 func test_two_intercepts_do_not_overwrite_a_report_the_plot_retained() -> void:
 	var world := _world()
 	var um: UnitManager = world[0]

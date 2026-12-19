@@ -275,3 +275,64 @@ func test_chart_keeps_both_rescue_reports_with_their_numbers_during_pickup() -> 
 	assert_true(label.size.x >= map._text_width(label.tag, TacticalMap.TAG_FONT_SIZE))
 	assert_true(label.size.y >= first_height + TacticalMap.TRACK_NUMBER_FONT_SIZE + 1.0)
 	map.free()
+
+
+func test_shared_numbers_keep_spatial_order_when_two_spots_are_in_reach() -> void:
+	var map := _map()
+	map._queue_label("u:1", Vector2(103, 100), 8.0, "0001", "", 1.0, false)
+	map._queue_label("u:2", Vector2(97, 100), 8.0, "0002", "", 1.0, false)
+	map._queue_label("u:3", Vector2(100, 100), 8.0, "0003", "", 1.0, true)
+	map._queue_label("u:4", Vector2(100, 100), 8.0, "", "", 1.0, false)
+	map._place_labels()
+	assert_eq(map._label_queue.size(), 3, "the unnumbered badge remains a separate obstacle")
+	assert_eq(map._label_queue[0].number, "0001")
+	assert_eq(map._label_queue[1].number, "0003/0002", "the left cell wins the tie, with the hook first")
+	map.free()
+
+
+func test_shared_numbers_follow_changes_between_draws() -> void:
+	var map := _map()
+	var at := Vector2(400, 300)
+	for _draw in 2:
+		map._label_queue.clear()
+		map._queue_label("u:1", at, 8.0, "0001", "", 1.0, false)
+		map._queue_label("u:2", at + Vector2(2, 0), 8.0, "0002", "", 1.0, false)
+		map._place_labels()
+		assert_eq(map._label_queue[0].number, "0001/0002")
+	var previous: Dictionary = map._label_queue[0]
+	map._label_queue.clear()
+	map._queue_label("u:1", at, 8.0, "0001", "", 1.0, false)
+	map._queue_label("u:2", at + Vector2(2, 0), 8.0, "0002", "", 0.8, true)
+	map._place_labels()
+	assert_eq(map._label_queue[0].number, "0002/0001", "the new hook heads the same spot")
+	assert_eq(map._label_queue[0].alpha, 0.8)
+	assert_eq(previous.number, "0001/0002", "the previous draw is untouched")
+	map._label_queue.clear()
+	map.show_tags = true
+	map._queue_label("u:1", at, 8.0, "0001", "Ship", 1.0, false)
+	map._queue_label("u:2", at + Vector2(100, 0), 12.0, "0002 · PICKUP", "Helo", 0.8, true)
+	map._place_labels()
+	assert_eq(map._label_queue.size(), 2, "the flight has left the ship")
+	assert_eq(map._label_queue[0].tag, "Ship")
+	assert_eq(map._label_queue[1].number, "0002 · PICKUP")
+	assert_eq(map._label_queue[1].extent, 12.0)
+	map.free()
+
+
+func test_assignment_rechecks_moving_symbols_and_caption_alternatives() -> void:
+	var labels := ChartLabels.new()
+	var bounds := Rect2(0, 0, 320, 180)
+	var badge := {"key": "ship", "at": Vector2(35, 35), "extent": 8.0, "size": Vector2.ZERO}
+	var caption := {"key": 0, "rect": Rect2(30, 30, 18, 10), "alts": [Vector2(130, 0)]}
+	labels.assign([badge], 0.0, bounds, [caption])
+	assert_eq(labels.slot(0), 1, "the symbol blocks the first place")
+	labels.assign([badge], 0.25, bounds, [caption])
+	assert_true(not labels.due(0.4, 2, [], [caption]), "an unchanged assignment keeps the usual cadence")
+	caption.alts[0] = Vector2(1, 0)
+	labels.assign([badge], 0.5, bounds, [caption])
+	assert_eq(labels.slot(0), ChartLabels.HIDDEN, "both places now cover the symbol")
+	badge.at = Vector2(150, 90)
+	labels.assign([badge], 0.75, bounds, [caption])
+	assert_eq(labels.slot(0), 0, "the symbol moved away")
+	labels.assign([badge], 1.0, Rect2(0, 0, 32, 180), [caption])
+	assert_eq(labels.slot(0), ChartLabels.HIDDEN, "the chart no longer fits the caption")

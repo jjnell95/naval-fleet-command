@@ -338,3 +338,49 @@ func test_an_unarmed_radar_shuts_down_under_one_and_an_armed_ship_fights_it() ->
 	assert_true(site.radar_on, "a round going the other way is not coming for this radar")
 	h.wm.in_flight.clear()
 	h.free_all()
+
+
+func test_radar_decision_rechecks_new_and_withdrawn_reports_and_the_observers_link() -> void:
+	var site := _emitter()
+	var escort := _emitter("RED", Vector2(1, 20))
+	site.spec.has_datalink = false
+	escort.spec.has_datalink = true
+	var h := _harness([site, escort])
+	var w := _round(site.position)
+	w.position = Vector2.ZERO
+	w.heading_deg = 0.0
+	h.ai._in_decision_cycle = true
+	h.ai._refresh_threats()
+	h.threats.mark_detected("RED", w, 1.0, escort)
+	assert_true(not h.ai._would_radiate_to_shoot(escort), "a new report counts before the next captain's turn")
+	h.ai._refresh_threats()
+	assert_true(h.ai._would_radiate_to_shoot(site), "the report does not reach a disconnected ship")
+	site.spec.has_datalink = true
+	assert_true(not h.ai._would_radiate_to_shoot(site), "link visibility is checked again without a new report")
+	h.threats.forget(w)
+	assert_true(h.ai._would_radiate_to_shoot(site), "a withdrawn report can no longer silence the radar")
+	h.free_all()
+
+
+func test_inbound_reports_keep_priority_within_each_ships_picture() -> void:
+	var lead := _emitter()
+	var escort := _emitter("RED", Vector2(1, 20))
+	var h := _harness([lead, escort])
+	var rounds: Array[Weapon] = []
+	for target: Unit in [lead, escort, lead]:
+		var w := _round(target.position)
+		w.id = 200 + rounds.size()
+		w.position = Vector2(0, 6 * rounds.size())
+		w.acquired = target
+		h.threats.mark_detected("RED", w, 1.0, target)
+		rounds.append(w)
+	h.ai._in_decision_cycle = true
+	var inbound := h.ai._inbound_on(lead)
+	assert_eq(inbound.size(), 2)
+	if inbound.size() == 2:
+		assert_eq(inbound[0]["weapon"], rounds[2], "the last report was closest")
+		assert_eq(inbound[1]["weapon"], rounds[0])
+	assert_eq(h.ai._inbound_on(escort).size(), 1)
+	h.threats.forget(rounds[0])
+	assert_eq(h.ai._inbound_on(lead).size(), 1)
+	h.free_all()

@@ -27,6 +27,7 @@ window/size/window_height_override=1000
 
 [rendering]
 
+driver/depth_prepass/enable.web=false
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 

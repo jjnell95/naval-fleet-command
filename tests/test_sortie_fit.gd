@@ -210,3 +210,17 @@ func test_every_catalogue_role_is_a_subset_of_the_aircraft_mission_fit() -> void
 		for role: String in SortieFit.ROLES:
 			assert_true(SortieFit.for_role(a, role).is_empty(), "the mission can remove a catalogue fit")
 	assert_eq(roles_seen.size(), SortieFit.ROLES.size(), "each role has a supporting type")
+
+
+func test_computer_restock_rechecks_the_first_ready_aircraft_of_the_type() -> void:
+	_start(true)
+	var ai: AIController = sim.ai_controllers[base.faction]
+	for id: String in wing.magazines:
+		wing.magazines[id] = 0
+	ai._restock_empty_aircraft(base)
+	assert_true(lead.ready_to_launch() and wing.ready_to_launch(), "the armed lead still heads the queue")
+	lead.flight_state = Unit.FlightState.TURNAROUND
+	ai._restock_empty_aircraft(base)
+	assert_eq(wing.flight_state, Unit.FlightState.TURNAROUND, "the empty wingman now heads the queue")
+	assert_eq(wing.magazines, wing.sortie_loadout)
+	_finish()
