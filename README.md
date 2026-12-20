@@ -12,7 +12,7 @@
 [![Godot 4.7.2](https://img.shields.io/badge/Godot-4.7.2-478cbf?logo=godotengine&logoColor=white)](https://godotengine.org/)
 [![Price: free](https://img.shields.io/badge/price-free-c9b07f)](https://jjnell95.github.io/naval-fleet-command/)
 
-[Play](https://jjnell95.github.io/naval-fleet-command/) · [Manual](docs/MANUAL.md) · [Missions](#missions) · [What is modelled](#what-is-modelled) · [Changelog](CHANGELOG.md)
+[Play](https://jjnell95.github.io/naval-fleet-command/) · [Download](#download-or-run-it-locally) · [Manual](docs/MANUAL.md) · [Missions](#missions) · [What is modelled](#what-is-modelled) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -134,15 +134,17 @@ The catalogues hold 205 platforms, 148 weapons and 175 sensors across the 2027 a
 
 Simplified or absent: datalink latency and topology, illumination detail, mechanical launcher conflicts, logistics and replenishment at sea, and mine warfare.
 
-## Run it locally
+## Download or run it locally
 
-The repository carries the browser build, so you can play offline without Godot.
+**Desktop builds** for Windows, macOS and Linux are on the [Releases page](https://github.com/jjnell95/naval-fleet-command/releases). Each is a single archive with nothing to install. They are not signed with a paid developer certificate, so Windows and macOS ask before the first run, and the release notes say what to click.
+
+**From a clone,** the repository carries the browser build, so you can play offline without Godot.
 
 - **macOS:** open **Launch Preview.command**, which serves the bundled build at `http://127.0.0.1:8879/`.
 - **macOS or Linux:** `python3 tools/preview.py`
 - **Windows:** `py -3 tools/preview.py`
 
-With Godot 4.7.2 installed, run the project from source:
+**From source,** with Godot 4.7.2 installed:
 
 ```sh
 godot --headless --path . --import --quit    # once after cloning
@@ -153,7 +155,7 @@ The screen is laid out for 1600 × 900 or larger. The operations desk's **Option
 
 ## Under the hood
 
-The game is written in GDScript on Godot 4.7.2. The platform, weapon and sensor catalogues are data files, and so are the missions, which are plain JSON. More than 2,000 regression tests run on every change, and CI checks the published browser build against a fresh export of the source.
+The game is written in GDScript on Godot 4.7.2. The platform, weapon and sensor catalogues are data files, and so are the missions, which are plain JSON. More than 2,000 regression tests run on every change. CI checks the published browser build against a fresh export of the source, and boots the Linux desktop build whenever the export settings change.
 
 - [DEVELOPING.md](DEVELOPING.md): how the code is laid out, how to run the tests and suites, and what to check before calling a change done.
 - [CHANGELOG.md](CHANGELOG.md): what changed, most recent first.

@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Desktop downloads, December 2026
+
+- Play without a browser. Windows, macOS and Linux builds are attached to each release, with the browser build as a fourth archive for other web hosts.
+- The Mac build runs on Apple silicon and Intel. Windows and macOS ask before the first launch, and the release notes say what to choose.
+
 ## A shorter introduction and a separate manual, December 2026
 
 - Start with what the game is. The README opens with the pitch, the screenshots, ten keys and the mission list. The full guide to the chart, the observer, air operations and the editors is now [the manual](docs/MANUAL.md).

@@ -206,6 +206,30 @@ func _excluded(path: String, excludes: PackedStringArray) -> bool:
 	return false
 
 
+## The desktop downloads are the same game as the browser build. A suite left out of one pack and
+## not the others, or a data folder one of them forgot, would ship a different game per platform.
+func test_the_desktop_presets_pack_what_the_browser_preset_packs() -> void:
+	var config := ConfigFile.new()
+	assert_eq(config.load("res://export_presets.cfg"), OK, "the export presets load")
+	assert_eq(config.get_value("preset.0", "platform", ""), "Web", "the first preset is the browser build")
+	var sections := {}
+	for section: String in config.get_sections():
+		if section.begins_with("preset.") and not section.ends_with(".options"):
+			sections[str(config.get_value(section, "platform", ""))] = section
+	for platform: String in ["Windows Desktop", "macOS", "Linux"]:
+		assert_true(sections.has(platform), "there is a %s preset" % platform)
+		if not sections.has(platform):
+			continue
+		var section: String = sections[platform]
+		for key: String in ["export_filter", "include_filter", "exclude_filter", "script_export_mode"]:
+			assert_eq(str(config.get_value(section, key, "")), str(config.get_value("preset.0", key, "")), "%s uses the browser preset's %s" % [platform, key])
+		assert_true(str(config.get_value(section, "export_path", "")).begins_with("work/export/"), "%s exports under work/, which is not committed" % platform)
+	if sections.has("macOS"):
+		var options: String = str(sections["macOS"]) + ".options"
+		for key: String in ["application/short_version", "application/version"]:
+			assert_eq(str(config.get_value(options, key, "")), Main.VERSION, "the macOS app's %s is the game's version" % key)
+
+
 ## The browser pack carries the game, not the suites that drive it. A suite the harness loads by
 ## path only under its own flag stays out; one a shipped script names by class or preloads must
 ## stay in, or the shipped script would not compile in the browser.

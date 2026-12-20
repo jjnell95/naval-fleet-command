@@ -49,6 +49,7 @@ assets/                 models, renders, icons, fonts and audio (see assets/READ
 tests/                  the headless regression suite
 tools/                  interface suites, verification scripts, the data builders (scenarios/),
                         the art pipeline (art/, blender/), audio (audio/) and the browser build (web/)
+work/                   exports, screenshots and test output; not committed
 docs/                   the GitHub Pages site: the landing page, docs/play/ (the browser build)
                         and the notes the pages and the catalogue cite
 ```
@@ -380,6 +381,27 @@ CI runs `--check-export` with Godot 4.7.2 after import. It reports missing, obso
 The parser in `tools/web/split_pack.py` checks for standalone v4 packs with relative offsets, no encryption and no patch records. A format change fails before publication. Recheck the reader and the writer when upgrading Godot.
 
 Replacing the engine runtime itself is a full export and needs the 4.7.2 web export templates (the `web_*.zip` files and `version.txt` from the official `export_templates.tpz`) in `~/.local/share/godot/export_templates/4.7.2.stable/`. `export_presets.cfg` keeps the tests, tools, docs and the four smoke suites that only their flags load (`cold_war_smoke.gd`, `aviation_smoke.gd`, `fleet_workshop_smoke.gd`, `weapon_control_smoke.gd`) out of the pack, and a test checks that nothing a shipped script names or preloads is left out.
+
+## Desktop builds
+
+`export_presets.cfg` has a preset each for Windows, macOS and Linux beside the Web one. They filter the project exactly as the Web preset does, and `test_fix_junk_1.gd` fails if one drifts. A native export is a single pack, so it takes no `--web-art` flag, and a launch with no arguments is a player session with its own settings and saves.
+
+`.github/workflows/release.yml` builds the downloads. Push a tag such as `v1.0.0`, or run **Desktop builds** from the Actions tab and type the version. The run exports all three, boots the Linux build under a virtual display until it draws the operations desk, packages four archives (the three desktop builds and `docs/play` as a web zip) with their licences and a checksum list, and attaches them to a **draft** release. Download and try the Windows and macOS archives from the draft, then publish it. A pull request that touches `export_presets.cfg`, `project.godot` or the workflow runs the same build without the release and keeps the archives for seven days as a workflow artifact.
+
+To export by hand, install the 4.7.2 export templates and run, after an import:
+
+```sh
+godot --headless --path . --export-release "Linux" work/export/linux/NavalFleetCommand.x86_64
+godot --headless --path . --export-release "Windows Desktop" work/export/windows/NavalFleetCommand.exe
+```
+
+Three things to know before changing any of this:
+
+- **macOS needs a setting the repository does not carry.** Godot refuses a universal or Apple silicon export unless `rendering/textures/vram_compression/import_etc2_astc` is on. Turning it on in `project.godot` changes `project.binary`, which the browser build check compares, so every pack in `docs/play` would have to be rebuilt for a setting no texture here uses. The workflow switches it on for the macOS export alone and restores the file. To export macOS by hand, do the same and do not commit it.
+- **Nothing is signed.** The macOS app carries Godot's built-in ad-hoc signature and is not notarized, and the Windows executable is unsigned, so both systems warn on first launch. `.github/release-notes.md` tells players what to click. The Windows executable keeps Godot's icon, since replacing it needs `rcedit`.
+- **Only the Linux build is run by CI.** The Windows and macOS archives are checked for their contents and nothing more. Start each on a real machine before publishing a draft.
+
+The macOS app's version is set in its preset and must match `Main.VERSION`; the same test checks it.
 
 ## Rescue flights
 
