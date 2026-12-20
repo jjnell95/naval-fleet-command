@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## A shorter introduction and a separate manual, December 2026
+
+- Start with what the game is. The README opens with the pitch, the screenshots, ten keys and the mission list. The full guide to the chart, the observer, air operations and the editors is now [the manual](docs/MANUAL.md).
+- Report a bug, correct a catalogue entry or share a mission from a form under **Issues → New issue**.
+- A link to the landing page now shows a picture of the chart when it is shared.
+
 ## Faster electronic reports and fleet displays, December 2026
 
 - File electronic intercepts and radar reports with less repeated work. Captains spend less time scanning unrelated threats and fully armed aircraft.
