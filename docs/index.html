@@ -49,7 +49,7 @@ body {
 	-webkit-font-smoothing: antialiased;
 }
 a { color: inherit; }
-img { max-width: 100%; height: auto; display: block; }
+img, video { max-width: 100%; height: auto; display: block; }
 .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 32px; }
 .eyebrow {
 	margin: 0;
@@ -209,6 +209,7 @@ footer p { margin: 0 0 8px; max-width: 900px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } }
 </style>
+<link rel="preload" as="image" href="2026-12-20-picket-line-raid.jpg">
 </head>
 <body>
 <header class="masthead">
@@ -244,9 +245,12 @@ footer p { margin: 0 0 8px; max-width: 900px; }
 		<figure class="shot wrap">
 			<div class="frame">
 				<div class="bar" aria-hidden="true"><i></i><i></i><i></i><b>Taiwan Strait · The Picket Line</b></div>
-				<img src="2026-12-12-picket-line.jpg" width="1600" height="900" alt="Hostile tracks off Taiwan and ballistic missiles inbound on the carrier group, each with its time to impact, with USS Ronald Reagan under way in the 3D view">
+				<video id="raid" autoplay muted loop playsinline preload="metadata" poster="2026-12-20-picket-line-raid.jpg" width="1600" height="1000" aria-label="A missile raid on the carrier group in The Picket Line: red tracks count down toward USS Ronald Reagan, the escorts report intercepts, and two missiles hit the carrier, which burns in the 3D view">
+					<source src="2026-12-20-picket-line-raid.mp4" type="video/mp4">
+					<img src="2026-12-12-picket-line.jpg" width="1600" height="900" alt="Hostile tracks off Taiwan and ballistic missiles inbound on the carrier group, each with its time to impact, with USS Ronald Reagan under way in the 3D view">
+				</video>
 			</div>
-			<figcaption>Ballistic missiles inbound on USS Ronald Reagan east of Taiwan in The Picket Line, each plotted with its seconds to impact. The regional map, live 3D view and the carrier’s data sit below the tactical chart.</figcaption>
+			<figcaption>A missile raid on USS Ronald Reagan east of Taiwan in The Picket Line, recorded from the game at double speed with nobody in command. Each inbound missile is plotted with its seconds to impact. The escorts stop five of eight; two reach the carrier.</figcaption>
 		</figure>
 	</div>
 
@@ -369,5 +373,6 @@ footer p { margin: 0 0 8px; max-width: 900px; }
 		<p>Built with Godot 4.7. Land heights: GMTED2010, courtesy of the U.S. Geological Survey. Fonts: Barlow and IBM Plex under the SIL Open Font License, DejaVu Sans under its own free licence. <a href="https://github.com/jjnell95/naval-fleet-command">Source on GitHub</a>.</p>
 	</div>
 </footer>
+<script>if (matchMedia("(prefers-reduced-motion: reduce)").matches) { var v = document.getElementById("raid"); v.removeAttribute("autoplay"); v.pause(); v.controls = true; }</script>
 </body>
 </html>

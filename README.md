@@ -24,7 +24,12 @@
 >
 > Which radars are on? Who shoots, and with how many? What do you still not know?
 
-That is a moment from **Taiwan Strait: The Picket Line**, one of the missions in the box.
+That is a moment from **Taiwan Strait: The Picket Line**, one of the missions in the box. Here is what happens if you give no orders:
+
+<div align="center">
+<a href="docs/2026-12-20-picket-line-raid.mp4"><img src="docs/2026-12-20-picket-line-raid.gif" alt="The Picket Line in the command display at double speed. Red tracks carry countdowns toward the carrier group, the escorts report intercepts, an SM-6 leaves its launcher, and two missiles hit USS Ronald Reagan, which burns in the 3D view." width="100%"></a>
+<br><sub>Recorded from the game at double speed, with nobody in command. The escorts' automatic defence stops five of the eight ballistic missiles; two reach the carrier and one is still inbound when the clip ends. Your job is to do better. <a href="docs/2026-12-20-picket-line-raid.mp4">Watch the sharper MP4</a>.</sub>
+</div>
 
 Naval Fleet Command is a single-player game about commanding a task force from the plot. You never see the truth. You see what your radars, sonars, ESM and lookouts report, and a report can be late, vague or wrong. You decide what each contact is, where to put your ships and aircraft, and when a salvo is worth the missiles.
 

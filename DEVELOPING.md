@@ -403,6 +403,29 @@ Three things to know before changing any of this:
 
 The macOS app's version is set in its preset and must match `Main.VERSION`; the same test checks it.
 
+## Recording a clip
+
+The clip on the README and the landing page (`docs/2026-12-20-picket-line-raid.gif`, `.mp4` and the `.jpg` poster) is Godot's Movie Maker mode driving the dev harness, 480 frames at 20 a second:
+
+```
+xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1600x1000 \
+  --write-movie /tmp/raid/f.png --fixed-fps 20 --quit-after 480 -- \
+  --scenario=res://data/scenarios/pacific_02_taiwan_strait.json --seed=2 --fastforward=2786 \
+  --pick="USS Ronald Reagan (CVN 76)" --run=1 --world-camera=action --chart-view=85,12,5 \
+  --clock-budget=0 --clock-target=0
+ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -c:v libx264 -pix_fmt yuv420p -crf 23 \
+  -preset slow -movflags +faststart -an raid.mp4
+ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=224:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  -loop 0 raid.gif
+```
+
+The first twelve frames are dropped because `--chart-view` settles a few frames after the scene loads. The screen must be as large as the window, or the frames come out cropped.
+
+Two local edits were made for the capture and not committed, so the command above does not reproduce the clip on its own:
+
+- **The clock follows the wall, not the frame.** `SimClock._process_wall_frame` measures real elapsed time, and the recorder takes about half a second to write each frame, so the simulation ran roughly ten times faster than the speed the status bar showed. For the capture the clock used the engine's frame delta instead.
+- **`--pick` also hooks the first track,** which fills the data panel with a stale contact. For the capture the hook was skipped, so the panel shows the carrier.
+
 ## Rescue flights
 
 Set `awaiting_evacuation` on the departure airfield. The optional `evacuate_to` names a different friendly airfield and gives F3 a preferred destination. The computer uses only explicit routes and reserves transports for waiting passengers before assigning cargo. Automatic dispatches are crew orders. A `people_evacuated` objective takes a positive whole `count` and either departure `callsigns` or a `faction`. A gated task starts counting at unlock.

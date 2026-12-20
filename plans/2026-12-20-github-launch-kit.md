@@ -55,7 +55,7 @@ The issue labels `catalogue` and `mission` used by the new issue forms already e
 Ranked by expected return for an hour of work.
 
 1. **itch.io.** Upload the web archive from the release (or zip `docs/play/` yourself) as an HTML5 game, 1600 × 900, fullscreen button on, tagged naval, simulation, strategy, wargame, godot. itch is where free browser games get found, and it gives the game a download count and a comments thread. Check the page first on a second machine: the split packs load by relative path and should work, but that is untested here.
-2. **A 20 to 30 second clip.** Record The Picket Line from the first ballistic warning to the last intercept, at 1×, with crew voice on. Put it at the top of the README as a GIF or MP4 (GitHub plays MP4 dragged into the editor), and use it in every post below. A moving chart with a countdown sells this game in a way no still does.
+2. **The clip.** Done: `docs/2026-12-20-picket-line-raid.gif` (960 px, 5 MB) leads the README and `docs/2026-12-20-picket-line-raid.mp4` (1600 × 1000, 1.5 MB) is the landing page hero. It is 23 seconds of The Picket Line at double speed with nobody giving orders, so two missiles reach the carrier. Attach the MP4 to every post below. It is silent and unattended; a second clip of you fighting the raid at 1× with crew voice on would sell the game better, and that one has to be recorded on a real machine with sound.
 3. **r/godot** (Showcase flair), **r/computerwargames**, **Show HN**. One each, a day apart, so comments can be answered. Then the naval sim forums: Grogheads, the SubSim Radio Room, the Matrix Games general forum.
 
 The posts should lead with the browser link, not the repository. Stars follow players.

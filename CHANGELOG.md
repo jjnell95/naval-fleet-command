@@ -2,6 +2,10 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## A raid on film, December 2026
+
+- See a raid before you play. The README and the landing page now open with a 23-second recording of The Picket Line: eight ballistic missiles inbound on USS Ronald Reagan, the escorts' intercepts, and the two that get through when nobody is in command.
+
 ## Desktop downloads, December 2026
 
 - Play without a browser. Windows, macOS and Linux builds are attached to each release, with the browser build as a fourth archive for other web hosts.
