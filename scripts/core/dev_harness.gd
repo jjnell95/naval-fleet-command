@@ -32,6 +32,8 @@ extends RefCounted
 ##   --fleet-workshop-smoke      verify custom authoring, waves, formations and defensive controls
 ##   --scenario-storage=PATH     use an isolated custom-mission directory for development
 ##   --pick=CALLSIGN             select one own unit and hook the first track, for screenshots
+##   --pick-own=CALLSIGN         select one own unit and hook no track, so the data panel shows the
+##                               unit and not a contact (the first track is often a stale one)
 ##   --run[=N]                   unpause at time-compression step N (0 is 1x) before the hold, so
 ##                               a screenshot shows things moving
 ##   --sink-after=S              S seconds into the hold, the selected unit is lost, to show it sink
@@ -108,6 +110,23 @@ static func arg(args: PackedStringArray, prefix: String, fallback: float) -> flo
 		if a.begins_with(prefix):
 			return float(a.get_slice("=", 1))
 	return fallback
+
+
+## --pick and --pick-own: selects the player's unit with this callsign and says whether there was
+## one. With `hook_track` the first track is hooked as well, which hands the data panel to that
+## contact; without it the panel stays on the unit.
+func pick(callsign: String, hook_track := true) -> bool:
+	var found := false
+	for u in main.simulation.unit_manager.get_faction_units(main.simulation.player_faction):
+		if u.callsign == callsign:
+			found = true
+			main.map.select_units([u])
+			var tracks: Array = main.simulation.track_manager.get_tracks(main.simulation.player_faction)
+			if hook_track and not tracks.is_empty():
+				main.map.select_track(tracks[0])
+			print("[Dev] picked %s" % callsign)
+	return found
+
 
 func handle_flags() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -201,14 +220,9 @@ func handle_flags() -> void:
 			main.map.select_units([own[0]] if not own.is_empty() else [])
 	for a in args:
 		if a.begins_with("--pick="):
-			var wanted := a.get_slice("=", 1)
-			for u in main.simulation.unit_manager.get_faction_units(main.simulation.player_faction):
-				if u.callsign == wanted:
-					main.map.select_units([u])
-					var tracks: Array = main.simulation.track_manager.get_tracks(main.simulation.player_faction)
-					if not tracks.is_empty():
-						main.map.select_track(tracks[0])
-					print("[Dev] picked %s" % wanted)
+			pick(a.get_slice("=", 1))
+		elif a.begins_with("--pick-own="):
+			pick(a.get_slice("=", 1), false)
 	if args.has("--open-editor"):
 		main._editor.load_dict(main.simulation.scenario)
 		main._show_editor()

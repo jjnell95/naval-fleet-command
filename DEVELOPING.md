@@ -309,7 +309,7 @@ godot --path . --resolution 1600x900 -- --scenario=res://data/scenarios/pacific_
 godot --headless --path . -- --scenario=res://data/scenarios/northern_passage.json --seed=2 --autopilot --fastforward=600 --dump   # state report after ten minutes
 ```
 
-The ones used most: `--scenario=`, `--seed=` (pins every generator), `--fastforward=S`, `--autopilot` (the AI commands the player's side too), `--no-ai`, `--preset=classic`, `--pick=CALLSIGN`, `--run[=N]`, `--hold=S --screenshot=PATH`, `--dump`, `--perf=S`, `--perf-autosave=S`, `--perf-hold-rate` (keeps the clock at the `--run` rate through the sample when an engagement event would drop it to real time), `--classic-keys`, `--debug` (the truth overlay), `--open-menu[=SHELF]`, `--boards[=N]`, `--world-view=full|swap` and `--world-camera=NAME`. Screenshots need a window and open on the selected scenario. Use `--open-menu` for the desk. Headless runs use `--dump`. A driven run plays under Normal rules unless `--preset=classic` is given, and never reads or saves the player's own options.
+The ones used most: `--scenario=`, `--seed=` (pins every generator), `--fastforward=S`, `--autopilot` (the AI commands the player's side too), `--no-ai`, `--preset=classic`, `--pick=CALLSIGN` (and `--pick-own=CALLSIGN`, which hooks no track), `--run[=N]`, `--hold=S --screenshot=PATH`, `--dump`, `--perf=S`, `--perf-autosave=S`, `--perf-hold-rate` (keeps the clock at the `--run` rate through the sample when an engagement event would drop it to real time), `--classic-keys`, `--debug` (the truth overlay), `--open-menu[=SHELF]`, `--boards[=N]`, `--world-view=full|swap` and `--world-camera=NAME`. Screenshots need a window and open on the selected scenario. Use `--open-menu` for the desk. Headless runs use `--dump`. A driven run plays under Normal rules unless `--preset=classic` is given, and never reads or saves the player's own options.
 
 ### Measure Taiwan Strait in Chromium
 
@@ -407,11 +407,12 @@ The macOS app's version is set in its preset and must match `Main.VERSION`; the 
 
 The clip on the README and the landing page (`docs/2026-12-20-picket-line-raid.gif`, `.mp4` and the `.jpg` poster) is Godot's Movie Maker mode driving the dev harness, 480 frames at 20 a second:
 
-```
+```sh
+mkdir -p /tmp/raid
 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1600x1000 \
   --write-movie /tmp/raid/f.png --fixed-fps 20 --quit-after 480 -- \
   --scenario=res://data/scenarios/pacific_02_taiwan_strait.json --seed=2 --fastforward=2786 \
-  --pick="USS Ronald Reagan (CVN 76)" --run=1 --world-camera=action --chart-view=85,12,5 \
+  --pick-own="USS Ronald Reagan (CVN 76)" --run=1 --world-camera=action --chart-view=85,12,5 \
   --clock-budget=0 --clock-target=0
 ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -c:v libx264 -pix_fmt yuv420p -crf 23 \
   -preset slow -movflags +faststart -an raid.mp4
@@ -419,12 +420,13 @@ ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -vf "fps=12,scale=9
   -loop 0 raid.gif
 ```
 
-The first twelve frames are dropped because `--chart-view` settles a few frames after the scene loads. The screen must be as large as the window, or the frames come out cropped.
+The first twelve frames are dropped because `--chart-view` settles a few frames after the scene loads. The screen must be as large as the window, or the frames come out cropped. The output folder must exist: Godot does not create it, and with the folder missing it writes no frames and still exits 0.
 
-Two local edits were made for the capture and not committed, so the command above does not reproduce the clip on its own:
+The command needs no local edits. Three things in it are there for the recording:
 
-- **The clock follows the wall, not the frame.** `SimClock._process_wall_frame` measures real elapsed time, and the recorder takes about half a second to write each frame, so the simulation ran roughly ten times faster than the speed the status bar showed. For the capture the clock used the engine's frame delta instead.
-- **`--pick` also hooks the first track,** which fills the data panel with a stale contact. For the capture the hook was skipped, so the panel shows the carrier.
+- **The clock counts frames, not the wall.** In play `SimClock` measures real elapsed time, so a stalled frame still owes the time it took. The recorder takes a third to half a second to write each 1600 × 1000 frame, which on that clock ran the battle roughly ten times faster than the speed on the status bar. In Movie Maker mode (`OS.has_feature("movie")`) the clock takes each frame as the engine's frame delta instead, a twentieth of a second here, so the clip runs at the speed it shows on any machine. `--run=1` is 2×: the mission clock gains two seconds for each second of video, one second every ten frames.
+- **`--clock-budget=0 --clock-target=0` keep every tick.** The stepping budget still measures wall time in a recording. At 2× a frame never owes more than one tick and the budget cannot bite, but from 10× up a frame owes several, and the budget would drop some from a heavy frame and the clip would run slow. A recording has no frame rate to protect, so turn it off.
+- **`--pick-own` leaves the contacts alone.** `--pick` also hooks the first track, which hands the data panel to a contact that is often stale. `--pick-own` selects the carrier and hooks nothing, so the panel shows the carrier.
 
 ## Rescue flights
 
