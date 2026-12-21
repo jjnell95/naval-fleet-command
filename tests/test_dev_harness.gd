@@ -53,3 +53,11 @@ func test_picking_a_callsign_nobody_has_selects_nothing() -> void:
 	assert_eq(_main.map.selected, before, "the selection is left as it was")
 	assert_true(_main.map.selected_track == null, "and no contact is hooked")
 	_finish()
+
+
+## The --perf report states the stepping budget in force. A recording steps without one.
+func test_the_perf_report_says_a_recording_has_no_stepping_budget() -> void:
+	assert_true(DevHarness._budget_text() != "off", "play has a budget")
+	SimClock.follows_frame_delta = true
+	assert_eq(DevHarness._budget_text(), "off", "a recording has none")
+	SimClock.follows_frame_delta = false

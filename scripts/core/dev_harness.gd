@@ -92,7 +92,8 @@ extends RefCounted
 ##                               a stand-in for a display's refresh when no viewport is drawn
 ##   --clock-budget=MS           the clock's per-frame stepping budget for this run (0 turns it off)
 ##   --clock-target=MS           the frame interval the clock's adaptive budget aims at (0 turns
-##                               the adaptive budget off, leaving the flat --clock-budget)
+##                               the adaptive budget off, leaving the flat --clock-budget). A
+##                               recording (--write-movie) steps without a budget whatever these say
 
 ## How far past a refresh interval a frame must run to count as having missed it (ms).
 const LATE_MS := 1.0
@@ -510,7 +511,7 @@ func _perf(seconds: float, autosave_at := -1.0, hold_rate := false, no_draw := f
 
 ## The clock's stepping budget as the --perf report states it.
 static func _budget_text() -> String:
-	if SimClock.frame_budget_usec <= 0:
+	if SimClock.follows_frame_delta or SimClock.frame_budget_usec <= 0:
 		return "off"
 	var cap := "%.0f ms" % (SimClock.frame_budget_usec / 1000.0)
 	if SimClock.frame_target_usec <= 0:

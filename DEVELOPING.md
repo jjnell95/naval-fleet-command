@@ -412,8 +412,7 @@ mkdir -p /tmp/raid
 xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1600x1000 \
   --write-movie /tmp/raid/f.png --fixed-fps 20 --quit-after 480 -- \
   --scenario=res://data/scenarios/pacific_02_taiwan_strait.json --seed=2 --fastforward=2786 \
-  --pick-own="USS Ronald Reagan (CVN 76)" --run=1 --world-camera=action --chart-view=85,12,5 \
-  --clock-budget=0 --clock-target=0
+  --pick-own="USS Ronald Reagan (CVN 76)" --run=1 --world-camera=action --chart-view=85,12,5
 ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -c:v libx264 -pix_fmt yuv420p -crf 23 \
   -preset slow -movflags +faststart -an raid.mp4
 ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=224:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
@@ -422,10 +421,10 @@ ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -vf "fps=12,scale=9
 
 The first twelve frames are dropped because `--chart-view` settles a few frames after the scene loads. The screen must be as large as the window, or the frames come out cropped. The output folder must exist: Godot does not create it, and with the folder missing it writes no frames and still exits 0.
 
-The command needs no local edits. Three things in it are there for the recording:
+The command needs no local edits. Three things stand behind it:
 
 - **The clock counts frames, not the wall.** In play `SimClock` measures real elapsed time, so a stalled frame still owes the time it took. The recorder takes a third to half a second to write each 1600 × 1000 frame, and on that clock a 20 fps recording ran the battle roughly ten times faster than the speed on the status bar. In Movie Maker mode (`OS.has_feature("movie")`) the clock takes each frame as the engine's frame delta instead, a twentieth of a second here, so the clip runs at the speed it shows on any machine. `--run=1` is 2×: the mission clock gains two seconds for each second of video, one second every ten frames. Fifteen seconds in, the first hit on the carrier drops the game to 1×, the status bar says so, and the clock gains one second every twenty frames from there.
-- **`--clock-budget=0 --clock-target=0` keep every tick.** The stepping budget still measures wall time in a recording. At 2× a frame never owes more than one tick and the budget cannot bite, but from 10× up a frame owes two or more, and the budget would drop some from a heavy frame and the clip would run slow. A recording has no frame rate to protect, so turn it off.
+- **Every frame holds all the ticks it owes.** In play a wall-time budget cuts a heavy frame short and drops its backlog, so the screen keeps moving and the clock runs slower than asked. A recording has no frame rate to protect, so Movie Maker mode steps without the budget, and `--clock-budget` and `--clock-target` do nothing there. At 2× a frame owes one tick at most; at 60× it owes twelve, and the recording runs all of them.
 - **`--pick-own` leaves the contacts alone.** `--pick` also hooks the first track, which hands the data panel to a contact that is often stale. `--pick-own` selects the carrier and hooks nothing, so the panel shows the carrier.
 
 ## Rescue flights
