@@ -776,9 +776,112 @@ def horizon(m, spec):
                (-46.7, 1.7, 15.6, 176., -13.)]
 
 
+def akizuki(m, spec):
+    """Arrays split between a storey over the bridge and a tall block on the
+    hangar, with a plated mast and two slab funnels between them."""
+    length = spec["length_m"]
+    section = hull(m, length, 18.3, 5.4, freeboard=5.35, rise=4.2, entry=.51, taper=.23)
+    forecastle(m, length, section, breakwater=.872)
+    bollards(m, 54.0, 3.4, section(.858)[1])
+    bollards(m, -10.5, 7.9, 5.35)
+    deck = 5.45
+    low = Block(m, 4.9, 11.0, (3.6, 33.2, 8.45, .8, 4.0), (3.6, 31.6, 7.85, .8, 3.9))
+    low.roof(.05)
+    house = Block(m, 10.9, 16.6, (6.2, 29.8, 7.8, .8, 3.8), (6.6, 28.2, 7.1, .8, 3.6), name="bridge house")
+    house.windows(13.9, 15.4, 17.4)
+    house.loft(15.55, 15.82, .42, DECK, "brow")
+    house.loft(13.4, 13.58, .1, DECK, "sill")
+    house.roof()
+    house.edge_rails(8.0, 23.4)
+    # Above the bridge the front corners are cut back wide for the arrays.
+    # Each has a small round-cornered panel beside the large one.
+    upper = Block(m, 16.5, 21.4, (9.6, 26.0, 6.6, .9, 5.3), (10.2, 24.6, 5.7, .9, 4.7), name="array storey")
+    for face in (1, 3):
+        inner = 1.0 if face == 1 else -1.0
+        upper.facet(face, 18.95, 3.5, 3.5, .2, -inner*.95)
+        upper.facet(face, 18.95, 1.35, 1.35, .3, inner*1.85)
+    upper.roof(.1)
+    upper.edge_rails(11.6, 19.2)
+    for side in SIDES:
+        low.shutter(25.6, 8.2, 4.2, 2.5, side)
+        low.louvre(8.4, 8.4, 4.4, 2.8, 6)
+        low.shutter(14.8, 7.6, 4.0, 3.0, side, GREY)
+        low.door(20.8, 6.45, side)
+        low.door(10.6, 6.45, side)
+        life_ring(m, 22.4, side*(low.side(6.8)+.1), 6.8)
+        for i in range(6):
+            x = 11.6+i*2.3
+            m.cylinder(x, 10.0, *sorted((side*(low.side(10)-.1), side*(low.side(10)+.09))), .28, 8, "porthole", "y", m=GLASS)
+        rails(m, 4.8, 27.4, side*7.6, 11.1)
+        raft_rack(m, 7.4, side*8.3, 11.0, 3)
+        house.door(9.0, 12.1, side)
+        house.louvre(12.4, 14.4, 3.5, 2.0, 5)
+        m.cbox(22.8, side*8.0, 13.3, 4.6, 2.4, .28, "bridge wing", GREY)
+        m.box(20.5, 25.1, *sorted((side*9.08, side*9.22)), 13.4, 14.5, "wing screen", PAINT)
+        m.cbox(23.8, side*8.5, 14.1, .7, .7, 1.3, "wing pelorus", PAINT)
+        fog_dome(m, 21.2, side*4.0, 21.45, .6, .4)
+        m.mast(16.6, side*5.0, 21.4, 26.8, .07, m=BLACK)
+        m.cbox(8.0, side*5.6, 16.75, 3.0, 2.8, .28, "dome platform", GREY)
+        fog_dome(m, 8.0, side*5.7, 16.85, 1.05, .55)
+    close_in(m, 30.3, 0, 11.1)
+    Block(m, 16.5, 21.6, (4.7, 9.8, 3.4, .9, .5), (5.2, 9.8, 3.0, .8, .5), name="mast house").roof(.1)
+    plated_mast(m, 9.0, 21.4, 34.6, 2.5, -2.3)
+    waist = Block(m, 4.9, 9.8, (-29.4, 4.0, 5.6, .5, .5), (-29.4, 4.0, 5.3, .5, .5), name="waist")
+    waist.roof(.45)
+    waist.edge_rails(-14.4, -9.4, inset=.1)
+    funnel(m, 9.7, 19.3, (-6.6, 2.8, 4.7, 1.3, 1.3), (-6.0, .6, 3.2, 1., 1.),
+           [(-4.3, -1.2, .95), (-4.3, 1.2, .95), (-1.0, 0, 1.05)])
+    funnel(m, 9.7, 18.9, (-26.6, -17.4, 4.7, 1.3, 1.3), (-26.0, -19.4, 3.2, 1., 1.),
+           [(-24.2, -1.2, .95), (-24.2, 1.2, .95), (-21.0, 0, 1.05)])
+    tube_packs(m, -14.6, 9.9, 6.4, 1.5, 4, 1.25, .44)
+    for side in SIDES:
+        launch(m, -12.4, side*7.0, 7.1, side)
+        for x in (-2.2, -22.4):
+            waist.louvre(x, 7.3, 4.6, 2.6, 7)
+        waist.door(1.6, 6.45, side)
+        waist.door(-17.9, 6.45, side)
+        life_ring(m, -6.9, side*(waist.side(6.8)+.1), 6.8)
+        for i in range(3):
+            m.rod((-28.0, side*(6.5+i*.3), 5.95+i*.6), (-24.5, side*(6.5+i*.3)+side*.55, 5.95+i*.6), .28, "torpedo tube", GREY, 8)
+        m.cbox(-26.2, side*6.8, 5.6, 1.3, 1.5, .65, "tube mounting", DECK)
+        raft_rack(m, -5.6, side*6.3, 5.3, 3)
+    # Hangar, with the after pair of arrays on a wall-like block above it.
+    hang = Block(m, 4.9, 12.3, (-51.2, -28.4, 7.9, .9, .9), (-51.2, -28.9, 7.25, .9, .9), name="hangar")
+    hang.roof(.08)
+    hang.edge_rails(-49.8, -41.2)
+    flight_deck(m, length, -51.2, deck, 16.2, hang, shutter=6.0)
+    block = Block(m, 12.2, 18.2, (-41.0, -29.4, 6.8, 4.9, .9), (-40.0, -29.8, 5.8, 4.3, .8), name="after array block")
+    for face in (5, 7):
+        inner = 1.0 if face == 5 else -1.0
+        block.facet(face, 15.4, 3.4, 3.4, .2, -inner*.9)
+        block.facet(face, 15.4, 1.3, 1.3, .3, inner*1.75)
+    block.roof(.1)
+    block.edge_rails(-35.0, -30.8)
+    for side in SIDES:
+        block.louvre(-32.4, 15.0, 3.4, 2.6, 6)
+        hang.louvre(-32.6, 9.7, 4.2, 2.3, 5)
+        for x in (-38.4, -42.4):
+            hang.shutter(x, 8.7, 3.5, 3.7, side)
+        hang.door(-35.8, 6.55, side)
+        hang.door(-48.2, 6.55, side)
+        life_ring(m, -46.4, side*(hang.side(6.9)+.1), 6.9)
+        pipe_runs(m, -45.4, -36.2, side*(hang.side(11.3)+.08), 11.1, side)
+        m.mast(-33.4, side*4.9, 18.2, 23.8, .075, m=BLACK)
+        fog_dome(m, -31.6, side*3.4, 18.25, .95, .55)
+    m.cbox(-35.6, 0, 18.75, 3.2, 3.4, 1.0, "roof locker", PAINT)
+    close_in(m, -46.4, 0, 12.4, -1)
+    control_cabin(m, -50.5, 4.2, 12.35)
+    cell_bank(m, 37.4, 46.4, 3.5, section(.777)[1], 4, 8, .5)
+    gun(m, 53.2, section(.852)[1], 7.8, .98)
+    m.posts = [(29.9, -4.8, 15.1, -8., -14.),
+               (-length*.463, 5.5, deck+2.0, 26., 3.5),
+               (-52.3, 1.6, 14.4, 176., -13.)]
+
+
 BUILDERS = {
     "rn_ddg_type45": type45,
     "fra_ffg_fremm": fremm,
     "jmsdf_ddg_maya": maya,
     "ita_ddg_horizon": horizon,
+    "jmsdf_dd_akizuki": akizuki,
 }
