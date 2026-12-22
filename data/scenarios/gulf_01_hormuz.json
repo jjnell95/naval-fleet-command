@@ -5398,7 +5398,7 @@
         8.0684,
         -9.0
       ],
-      "heading_deg": 300,
+      "heading_deg": 318.1,
       "speed_kn": 12,
       "patrol_nm": [
         [
@@ -5414,6 +5414,8 @@
           3.0
         ]
       ],
+      "follow_route": true,
+      "route_circuit": true,
       "aviation_reload_cycles": 2
     },
     {
@@ -5424,7 +5426,7 @@
         -8.0684,
         6.0
       ],
-      "heading_deg": 60,
+      "heading_deg": 33.9,
       "speed_kn": 6,
       "patrol_nm": [
         [
@@ -5436,6 +5438,8 @@
           0.0
         ]
       ],
+      "follow_route": true,
+      "route_circuit": true,
       "aviation_reload_cycles": 2
     }
   ],

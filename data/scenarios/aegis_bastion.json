@@ -22087,18 +22087,24 @@
         -7.8136,
         6.0
       ],
-      "heading_deg": 95,
+      "heading_deg": 303.9,
       "speed_kn": 13,
       "patrol_nm": [
         [
-          -97.6704,
-          36.0
+          -39.0682,
+          27.0
         ],
         [
           78.1364,
           48.0
+        ],
+        [
+          -97.6704,
+          36.0
         ]
       ],
+      "follow_route": true,
+      "route_circuit": true,
       "aviation_reload_cycles": 2
     }
   ],

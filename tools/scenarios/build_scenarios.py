@@ -87,6 +87,8 @@ class Scenario:
              "position_nm": at, "heading_deg": heading, "speed_kn": speed}
         if "patrol" in kw:
             u["patrol_nm"] = kw.pop("patrol")
+            if faction == "NEUTRAL":
+                g.sail_lane(u)
         u.update(kw)
         self.d["units"].append(u)
         return self
@@ -305,8 +307,10 @@ def bmd_picket():
                                      isr_patrol=[s.xy(71.4, 30.5), s.xy(71.6, 25.0),
                                                  s.xy(70.8, 28.0)],
                                      strike_patrol=[s.xy(71.5, 29.0), s.xy(71.7, 24.5)]))
-    s.unit("civ_merchant_bulk", "MV Northern Trader", "NEUTRAL", s.xy(71.1, 25.6), 95, 13,
-           patrol=[s.xy(71.6, 21.0), s.xy(71.8, 30.0)])
+    # Losing her loses the mission, so her lane is on the group's side of the pickets and turns back
+    # before it draws out from under the screen's missiles.
+    s.unit("civ_merchant_bulk", "MV Northern Trader", "NEUTRAL", s.xy(71.1, 25.6), 0, 13,
+           patrol=[s.xy(71.45, 24.0), s.xy(71.8, 30.0), s.xy(71.6, 21.0)])
     s.objectives("Keep the carrier and Maud alive through a four-hour air-defence watch. Protect neutral shipping.",
         [hold(4)],
         [protected(["USS Dwight D. Eisenhower (CVN 69)", "HNoMS Maud (A 530)", "MV Northern Trader"])])

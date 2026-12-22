@@ -297,6 +297,19 @@ def chart(lat0, lon0, center, extent, height_m=None):
     return result, labels
 
 
+def sail_lane(u, circuit=True):
+    """Give a ship nobody commands her lane as an opening order, and start her along it. No AI sails
+    a neutral, so without this she holds her first heading until something stops her. A circuit keeps
+    her in the lane for the whole watch; without one her last point should lie off the chart, or she
+    stops dead when she gets there."""
+    x, y = u["position_nm"]
+    to_x, to_y = u["patrol_nm"][0]
+    u.update(follow_route=True, heading_deg=round(math.degrees(math.atan2(to_x - x, to_y - y)) % 360.0, 1))
+    if circuit:
+        u["route_circuit"] = True
+    return u
+
+
 def validate_scenario(d, domain_of):
     """Fail loudly on what the runtime test would fail on: a hull ashore, an installation afloat,
     a surface or submarine patrol leg that crosses the shipped coastline polygons, an objective area

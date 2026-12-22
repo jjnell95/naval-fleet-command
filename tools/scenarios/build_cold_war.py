@@ -595,8 +595,10 @@ def scenarios():
     s.unit("merchant",cargo,"BLUE",60.99,1.36,s.heading_to(60.99,1.36,gate),14)
     s.unit("nanuchka","Soviet missile corvette (Nanuchka III)","RED",61.49,2.10,220,16,
            patrol_nm=[s.xy(61.10,1.60),s.xy(61.5,2.20)])
+    # Across the operating area and off the south of the chart, still under way when the watch ends.
     s.unit("merchant","MV Skagen Trader","NEUTRAL",61.35,.82,145,12,
-           patrol_nm=[s.xy(60.9,1.3)],radar_on=True)
+           patrol_nm=[s.xy(60.9,1.3),s.xy(60.0,2.25)],radar_on=True)
+    g.sail_lane(s.d["units"][-1],circuit=False)
     s.objectives("Escort North Star to the marked handover box before the 3-hour deadline. Losing either merchant or both escorts fails the mission.",
        [area("handover",[cargo],gate,"North Star reached the handover box",radius=3)],
        [loss([cargo,"MV Skagen Trader"],"Cargo or neutral merchant lost"),
