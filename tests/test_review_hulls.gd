@@ -12,7 +12,7 @@ const AKIZUKI := "jmsdf_dd_akizuki"
 const MAUD := "rnon_aux_maud"
 const ALLIES := [DUNCAN, AQUITAINE, MAYA, DORIA, AKIZUKI, MAUD]
 ## Ships modelled in tools/art/build_allied_escorts.py.
-const REBUILT := [DUNCAN, AQUITAINE, MAYA]
+const REBUILT := [DUNCAN, AQUITAINE, MAYA, DORIA]
 
 
 ## Every ship the player can command in a shipped mission, with the

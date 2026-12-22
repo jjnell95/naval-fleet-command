@@ -126,8 +126,9 @@ class Block:
             m.cbox(x, self.y+side*(self.side(h)+.17), h, width-.2, .07, .08, "slat", GREY)
 
 
-def gun(m, x, z, length=7.2, scale=1., tilt=.055):
+def gun(m, x, z, length=7.2, scale=1., tilt=.055, y=0, aft=False):
     """Faceted low-profile mounting on a shallow ring."""
+    mark = m.mark()
     m.cylinder(x, 0, z-.4, z+.28, 2.3*scale, 14, "gun ring", m=DECK)
     Block(m, z+.2, z+1.25*scale, (x-2.9*scale, x+2.6*scale, 1.86*scale, .7*scale, .9*scale),
           (x-2.75*scale, x+2.35*scale, 2.02*scale, .75*scale, .95*scale), name="gun house")
@@ -138,6 +139,10 @@ def gun(m, x, z, length=7.2, scale=1., tilt=.055):
     m.rod(breech, breech+axis*2.3*scale, .33*scale, "sleeve", GREY, 8)
     m.rod(breech, breech+axis*length*scale, .135*scale, "barrel", "titanium", 8)
     m.rod(breech+axis*(length-.45)*scale, breech+axis*length*scale, .19*scale, "muzzle", BLACK, 8)
+    for part in m.since(mark):
+        if aft:
+            part.rotate((0, 0, 1), math.pi, (x, 0, z))
+        part.translate((0, y, 0))
 
 
 def cell_bank(m, x0, x1, half, z, rows, columns, wall=.7):
@@ -654,8 +659,126 @@ def maya(m, spec):
                (-60.1, 1.7, 15.4, 176., -13.)]
 
 
+def horizon(m, spec):
+    """A pale dome on a stout tower, two raked funnels with a pole mast
+    between them, a black search array aft and three small guns."""
+    length = spec["length_m"]
+    section = hull(m, length, 20.3, 5.4, freeboard=6.45, rise=3.5, entry=.52, taper=.17,
+                   flush=[(-46.0, 26.0)])
+    forecastle(m, length, section, breakwater=.872)
+    bollards(m, 58.6, 3.4, section(.883)[1])
+    deck = 6.36
+    fore = Block(m, 5.7, 13.6, (-.6, 31.4, 9.92, .4, 4.6), (-.6, 29.2, 8.8, .4, 4.4))
+    aft = Block(m, 5.7, 13.6, (-45.6, -13.4, 9.92, 1.3, .4), (-45.6, -13.4, 8.8, 1.3, .4), name="hangar")
+    Block(m, 5.7, 11.3, (-14.2, .2, 5.4, .1, .1), name="boat bay")
+    over = Block(m, 11.2, 13.6, (-13.8, -.2, 9.14, .1, .1), (-13.8, -.2, 8.8, .1, .1), name="bay roof")
+    for block in (fore, aft, over):
+        block.roof(.02)
+    flight_deck(m, length, -45.6, deck, 17.9, aft)
+    for side in SIDES:
+        launch(m, -7.0, side*7.3, 7.9, side)
+        m.cbox(-7.0, side*8.05, deck+.03, 13.2, 3.5, .16, "bay deck", DECK)
+        fore.shutter(5.2, 8.9, 5.6, 3.0, side)
+        fore.shutter(5.2, 11.9, 5.4, 1.5, side, slats=4)
+        fore.shutter(16.4, 8.6, 4.2, 2.4, side, GREY)
+        aft.shutter(-20.2, 8.8, 4.8, 2.8, side, GREY)
+        for x in (-19.6, -25.2, -30.8):
+            aft.shutter(x, 11.7, 4.5, 1.6, side, slats=4)
+        aft.shutter(-37.6, 9.3, 5.4, 3.3, side)
+        fore.door(22.0, 7.6, side)
+        aft.door(-26.6, 7.6, side)
+        aft.door(-42.6, 7.6, side)
+        life_ring(m, 20.4, side*(fore.side(7.9)+.1), 7.9)
+        life_ring(m, -28.2, side*(aft.side(7.9)+.1), 7.9)
+        pipe_runs(m, -34.0, -24.0, side*(aft.side(10.2)+.08), 10.1, side)
+        for i in range(6):
+            x = 11.0+i*2.2
+            m.cylinder(x, 11.8, *sorted((side*(fore.side(11.8)-.1), side*(fore.side(11.8)+.09))),
+                       .28, 8, "porthole", "y", m=GLASS)
+        rails(m, -44.2, -14.4, side*8.5, 13.7)
+        rails(m, -13.0, 6.0, side*8.5, 13.7)
+    # Bridge with a flat glazed face and short closed wings.
+    house = Block(m, 13.5, 19.8, (6.6, 28.4, 8.7, .7, 3.5), (7.4, 26.2, 7.45, .7, 3.3), name="bridge house")
+    house.windows(16.75, 18.45, 17.4, 1.5)
+    house.loft(18.62, 18.9, .4, DECK, "brow")
+    house.loft(16.22, 16.42, .1, DECK, "sill")
+    house.roof()
+    house.edge_rails(8.4, 21.8)
+    for side in SIDES:
+        house.louvre(11.0, 15.8, 4.6, 2.3, 5)
+        house.door(14.9, 14.8, side)
+        m.cbox(16.0, side*8.75, 16.2, 3.2, 1.8, .28, "bridge wing", GREY)
+        rails(m, 14.6, 17.6, side*9.55, 16.34)
+        m.cbox(17.0, side*9.0, 16.95, .7, .7, 1.25, "wing pelorus", PAINT)
+        fog_dome(m, 23.4, side*5.4, 19.85, .62, .45)
+        m.mast(20.4, side*6.4, 19.8, 25.2, .07, m=BLACK)
+        light_gun(m, 3.0, side*7.6, 13.65, side)
+        # A gunnery director stands on each shoulder of the bridge roof.
+        m.cylinder(18.6, side*4.7, 19.8, 21.1, .6, 10, "director base", r_top=.48, m=GREY)
+        m.cbox(18.7, side*4.7, 21.7, 1.3, 1.7, 1.15, "director", PAINT)
+        m.cylinder(side*4.7, 21.8, 19.3, 19.8, .42, 12, "dish", "x", r_top=.66, m=WHITE)
+    # Two-stage tower: a square shoulder, then a short neck under the dome.
+    base = Block(m, 19.7, 25.4, (6.8, 17.0, 5.0, 1.2, 1.2), (8.0, 15.3, 3.7, 1., 1.), name="tower base")
+    base.roof(.14)
+    base.louvre(11.7, 22.0, 3.7, 2.0, 5)
+    neck = Block(m, 25.3, 31.6, (8.6, 14.8, 3.1, 1., 1.), (9.6, 13.8, 2.1, .8, .8), name="tower neck")
+    neck.loft(28.2, 28.36, .08, DECK, "tower seam")
+    for side in SIDES:
+        neck.shutter(11.7, 29.9, 1.7, 1.5, side, GREY)
+        m.cbox(11.7, side*4.1, 27.0, 2.0, 2.4, .26, "aerial shelf", GREY)
+        m.cbox(11.7, side*4.6, 27.8, 1.3, 1.2, 1.4, "receiver", GREY)
+        rails(m, 8.6, 14.6, side*3.6, 25.5)
+    m.cbox(15.5, 0, 26.7, 1.6, 3.1, .24, "scanner step", DECK)
+    m.mast(15.8, 0, 26.7, 27.5, .19, m=GREY)
+    m.cbox(15.8, 0, 27.7, .36, 2.9, .34, "navigation scanner", WHITE)
+    m.cylinder(11.7, 0, 31.5, 32.3, 2.7, 18, "dome collar", r_top=2.85, m=DECK)
+    m.sphere(11.7, 0, 34.0, 3.0, 22, name="radar dome")
+    m.mast(11.7, 0, 36.9, 38.0, .07, m=BLACK)
+    # The funnels rake aft on either side of the pole mast.
+    funnel(m, 13.5, 21.2, (-6.6, 3.0, 3.8, 1.2, 1.2), (-7.4, -.6, 2.6, .9, .9), [(-5.4, 0, .95), (-2.7, 0, .95)])
+    funnel(m, 13.5, 21.2, (-26.0, -15.4, 4.4, 1.3, 1.3), (-26.8, -18.9, 3.0, 1., 1.),
+           [(-24.6, 0, 1.05), (-21.3, 0, 1.05)])
+    Block(m, 13.5, 17.0, (-13.9, -9.3, 2.1, .5, .5), (-13.2, -10.0, 1.4, .4, .4), name="mast house")
+    m.cylinder(-11.6, 0, 16.9, 34.6, .72, 10, "main mast", r_top=.26, m=PAINT)
+    for z, half in ((24.2, 4.9), (28.4, 3.8), (31.8, 2.2)):
+        yard(m, -11.6, z, half, 1.7, (1., .6))
+    halyards(m, -11.7, 4.7, 24.2, 14.1)
+    m.cylinder(-11.6, 0, 34.5, 35.5, .62, 10, "direction finder", m=WHITE)
+    m.mast(-11.6, 0, 35.5, 37.2, .06, m=BLACK)
+    m.rod((-12.8, 3.2, 24.2), (-11.6, 3.2, 24.2), .08, "staff arm", GREY, 5)
+    flagstaff(m, -12.8, 3.2, 24.1, 3.8)
+    # Long launch boxes fire outboard from between the mast and after funnel.
+    for side in SIDES:
+        for i in range(2):
+            x = -9.0+i*1.7
+            m.rod((x, side*2.7, 14.4), (x, side*7.4, 15.9), .72, "launch box", GREY, 4)
+            m.rod((x, side*7.4, 15.9), (x, side*7.62, 15.97), .66, "box cover", DECK, 4)
+        m.cbox(-8.15, side*5.0, 14.0, 3.6, 3.2, .7, "box cradle", DECK)
+        m.cylinder(-30.0, side*5.7, 13.6, 15.0, .95, 10, "dome base", r_top=.8, m=GREY)
+        m.sphere(-30.0, side*5.7, 16.0, 1.25, 14)
+        m.rod((3.4, side*4.6, 14.1), (3.4, side*6.2, 15.9), .48, "decoy tubes", GREY, 8)
+    # Search array over the after house, then the third gun on the hangar.
+    plinth = Block(m, 13.5, 19.0, (-35.2, -27.0, 4.0, 1., 1.), (-34.0, -28.4, 2.7, .8, .8), name="array house")
+    plinth.roof(.12)
+    plinth.louvre(-31.1, 15.8, 3.6, 1.6, 4)
+    search_radar(m, -31.2, 20.7, 8.4, 4.3, math.radians(-28))
+    gun(m, -39.4, 13.75, 6.4, .82, .09, aft=True)
+    control_cabin(m, -44.9, 5.4, 13.65)
+    for side in SIDES:
+        m.mast(-37.0, side*7.4, 13.6, 20.0, .075, m=BLACK)
+        # The forward pair stand abreast on a step at the foot of the bridge.
+        z = section(.735)[1]
+        m.cylinder(35.9, side*4.45, z-.6, z+.75, 2.5, 12, "gun step", m=PAINT)
+        gun(m, 35.9, z+.72, 6.4, .82, y=side*4.45)
+    cell_bank(m, 41.9, 51.3, 3.5, section(.805)[1], 6, 8, .95)
+    m.posts = [(28.4, -3.0, 20.5, -7., -15.),
+               (-length*.461, 6.0, deck+2.0, 26., 3.5),
+               (-46.7, 1.7, 15.6, 176., -13.)]
+
+
 BUILDERS = {
     "rn_ddg_type45": type45,
     "fra_ffg_fremm": fremm,
     "jmsdf_ddg_maya": maya,
+    "ita_ddg_horizon": horizon,
 }
