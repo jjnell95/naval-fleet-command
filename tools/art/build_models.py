@@ -35,6 +35,7 @@ import build_transport_planes as transport_planes  # noqa: E402
 import build_airfields as airfields  # noqa: E402
 import build_escorts as escorts  # noqa: E402
 import build_northern_escorts as northern  # noqa: E402
+import build_allied_escorts as allied  # noqa: E402
 import build_lifeline_ships as lifeline_ships  # noqa: E402
 import build_working_decks as working_decks  # noqa: E402
 import build_polar as polar  # noqa: E402
@@ -1115,6 +1116,7 @@ BUILDERS.update(polar.BUILDERS)
 BUILDERS.update(airfields.BUILDERS)
 BUILDERS.update(escorts.BUILDERS)
 BUILDERS.update(northern.BUILDERS)
+BUILDERS.update(allied.BUILDERS)
 BUILDERS.update(air_force.BUILDERS)
 BUILDERS.update(lightning.BUILDERS)
 BUILDERS.update(uncrewed.BUILDERS)
@@ -1162,7 +1164,9 @@ def build_one(sid, spec, is_weapon):
     entry = {"kind": "weapon" if is_weapon else "platform"}
     if not is_weapon:
         entry["domain"] = spec["domain"]
-        if any(sid in source.BUILDERS for source in (northern, air_force, lightning, uncrewed, patrol_air, shipboard_rotors, strike_air)):
+        if sid in allied.BUILDERS:
+            entry["recognition_revision"] = "2026-12-22"
+        elif any(sid in source.BUILDERS for source in (northern, air_force, lightning, uncrewed, patrol_air, shipboard_rotors, strike_air)):
             entry["recognition_revision"] = "2026-12-17"
         elif sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"

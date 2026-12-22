@@ -1,0 +1,379 @@
+"""Original recognition models for the allied escorts.
+
+Work in metres from the waterline, with the bow on +X and port on +Y.
+These ships carry their superstructure out to the hull side, so the
+silhouette comes from sloping planes, the masts and the gaps between
+blocks. Dimensions are approximate and the fittings are illustrative.
+"""
+import math
+
+import numpy as np
+
+from build_escorts import (BLACK, DECK, GLASS, GREY, PAINT, SIDES, WHITE, aft_deck,
+                           grating, hatch, hull, life_ring, octagon, pipe_runs, rails)
+from build_northern_escorts import launch
+from build_support_ships import bollards
+
+
+class Block:
+    """A house with sloping faces, clipped at the corners.
+
+    Each end is (aft, fore, half width, aft clip, fore clip). Fittings ask the
+    block where its side stands at a height, so they follow the slope.
+    """
+
+    def __init__(self, m, z0, z1, low, high=None, finish=PAINT, y=0, name="house"):
+        self.m, self.z0, self.z1, self.y = m, z0, z1, y
+        self.low = np.asarray(low, float)
+        self.high = np.asarray(high if high is not None else low, float)
+        self.loft(z0, z1, finish=finish, name=name)
+
+    def at(self, z):
+        return self.low + (self.high-self.low) * (z-self.z0) / (self.z1-self.z0)
+
+    def side(self, z):
+        return self.at(z)[2]
+
+    def ring(self, z, out=0.):
+        a, b, w, back, front = self.at(z) + (-out, out, out, 0, 0)
+        y = self.y
+        return [(a+back, y-w, z), (b-front, y-w, z), (b, y-w+front, z), (b, y+w-front, z),
+                (b-front, y+w, z), (a+back, y+w, z), (a, y+w-back, z), (a, y-w+back, z)]
+
+    def loft(self, z0, z1, out=0., finish=PAINT, name="house", rise=0.):
+        """The block between two heights, or a strake standing proud of it."""
+        lo, hi = self.ring(z0, out), self.ring(z1, out)
+        if rise:
+            hi = [(x, y, z+rise) for x, y, z in hi]
+        faces = [tuple(reversed(range(8))), tuple(range(8, 16))]
+        faces += [(i, (i+1) % 8, (i+1) % 8+8, i+8) for i in range(8)]
+        return self.m.add(name, lo+hi, faces, finish)
+
+    def roof(self, lip=.16):
+        """Dark non-skid deck with a thin edge."""
+        self.loft(self.z1-.16, self.z1, lip, finish=DECK, name="roof", rise=.09)
+
+    def windows(self, z0, z1, aft, pane=1.32):
+        """Dark glazing across the front and back along each side to `aft`."""
+        m = self.m
+        verts, posts = [], []
+        for z in (z0, z1):
+            _, b, w, _, front = self.at(z) + (0, .07, .07, 0, 0)
+            y = self.y
+            verts.append([(aft, y-w, z), (b-front, y-w, z), (b, y-w+front, z),
+                          (b, y+w-front, z), (b-front, y+w, z), (aft, y+w, z)])
+        inner = [[(x-.5, self.y+(y-self.y)*.94, z) for x, y, z in row] for row in verts]
+        faces = [(i, i+1, i+7, i+6) for i in range(5)]
+        faces += [tuple(j+12 for j in reversed(f)) for f in faces]
+        faces += [(i+1, i, i+12, i+13) for i in range(5)]
+        faces += [(i+6, i+7, i+19, i+18) for i in range(5)]
+        faces += [(0, 6, 18, 12), (11, 5, 17, 23)]
+        m.add("bridge glass", verts[0]+verts[1]+inner[0]+inner[1], faces, GLASS)
+        for i in range(5):
+            p, q = (np.asarray(verts[0][k]) for k in (i, i+1))
+            r, s = (np.asarray(verts[1][k]) for k in (i, i+1))
+            n = max(1, round(np.linalg.norm(q-p)/pane))
+            for j in range(n+1 if i == 4 else n):
+                f = j/n
+                posts.append((p+(q-p)*f, r+(s-r)*f))
+        for a, b in posts:
+            m.rod(a, b, .085, "mullion", PAINT, 4)
+
+    def edge_rails(self, a=None, b=None, inset=.3):
+        z = self.z1
+        aft, fore, w, back, front = self.at(z)
+        for side in SIDES:
+            rails(self.m, a if a is not None else aft+back, b if b is not None else fore-front,
+                  self.y+side*(w-inset), z+.08)
+
+    def louvre(self, x, z, width, height, vanes=5):
+        for side in SIDES:
+            grating(self.m, x, self.y+side*(self.side(z)-.03), z, width, height, side, vanes)
+
+    def door(self, x, z, side):
+        hatch(self.m, x, self.y+side*self.side(z), z, side)
+
+    def shutter(self, x, z, width, height, side, finish=PAINT, slats=0):
+        """A flush panel hiding deck equipment behind the ship's side."""
+        m, y = self.m, self.y+side*self.side(z)
+        lean = math.atan2(self.side(z+1)-self.side(z), 1.)
+        for grow, out, paint in ((.22, .05, DECK), (0., .10, finish)):
+            part = m.cbox(x, y, z, width+grow, .12, height+grow, "shutter", paint)
+            part.rotate((1, 0, 0), -side*lean, (x, y, z)).translate((0, side*out, 0))
+        for i in range(slats):
+            h = z+((i+.5)/slats-.5)*height
+            m.cbox(x, self.y+side*(self.side(h)+.17), h, width-.2, .07, .08, "slat", GREY)
+
+
+def gun(m, x, z, length=7.2, scale=1., tilt=.055):
+    """Faceted low-profile mounting on a shallow ring."""
+    m.cylinder(x, 0, z-.4, z+.28, 2.3*scale, 14, "gun ring", m=DECK)
+    Block(m, z+.2, z+1.25*scale, (x-2.9*scale, x+2.6*scale, 1.86*scale, .7*scale, .9*scale),
+          (x-2.75*scale, x+2.35*scale, 2.02*scale, .75*scale, .95*scale), name="gun house")
+    Block(m, z+1.25*scale, z+3.0*scale, (x-2.75*scale, x+2.35*scale, 2.02*scale, .75*scale, .95*scale),
+          (x-2.05*scale, x+.55*scale, .98*scale, .4*scale, .42*scale), name="gun house")
+    breech = np.array((x+1.1*scale, 0, z+1.75*scale))
+    axis = np.array((math.cos(tilt), 0, math.sin(tilt)))
+    m.rod(breech, breech+axis*2.3*scale, .33*scale, "sleeve", GREY, 8)
+    m.rod(breech, breech+axis*length*scale, .135*scale, "barrel", "titanium", 8)
+    m.rod(breech+axis*(length-.45)*scale, breech+axis*length*scale, .19*scale, "muzzle", BLACK, 8)
+
+
+def cell_bank(m, x0, x1, half, z, rows, columns, wall=.7):
+    """Raised coaming round a grid of flush lids."""
+    Block(m, z-.6, z+wall, (x0-.8, x1+.8, half+.8, .7, .7), (x0-.45, x1+.45, half+.45, .7, .7),
+          name="hatch coaming")
+    m.box(x0-.25, x1+.25, -half-.25, half+.25, z+wall-.1, z+wall+.05, "hatch deck", DECK)
+    dx, dy = (x1-x0)/rows, 2*half/columns
+    for i in range(rows):
+        for j in range(columns):
+            m.cbox(x0+(i+.5)*dx, -half+(j+.5)*dy, z+wall+.09, dx*.82, dy*.80, .12, "flush lid", GREY)
+
+
+def close_in(m, x, y, z, ahead=1):
+    """White-capped close-range mounting on its own small platform."""
+    m.cylinder(x, y, z-.12, z+.18, 1.75, 12, "platform", m=DECK)
+    m.cylinder(x, y, z+.1, z+1.15, 1.0, 10, "mounting", r_top=.86, m=GREY)
+    for side in SIDES:
+        m.cbox(x, y+side*.78, z+1.75, 1.15, .3, 1.7, "cradle", GREY)
+    m.cylinder(x-ahead*.15, y, z+1.6, z+3.3, .62, 12, "cover", m=WHITE)
+    m.sphere(x-ahead*.15, y, z+3.3, .62, 12, WHITE)
+    m.rod((x+ahead*.4, y, z+1.75), (x+ahead*2.15, y, z+1.88), .17, "barrels", BLACK, 8)
+
+
+def light_gun(m, x, y, z, side):
+    m.cylinder(x, y, z, z+1.05, .5, 8, "pedestal", r_top=.36, m=GREY)
+    m.cbox(x, y, z+1.45, 1.15, .82, .82, "gun shield", PAINT)
+    m.rod((x+.4, y, z+1.5), (x+2.4, y+side*.55, z+1.68), .075, "barrel", BLACK, 6)
+
+
+def fog_dome(m, x, y, z, r, tall=.8):
+    m.cylinder(x, y, z, z+tall, r*.52, 8, "dome pedestal", m=GREY)
+    m.sphere(x, y, z+tall+r*.72, r, 12)
+
+
+def flagstaff(m, x, y, z, tall=3.6):
+    """The ensign hoists on a staff to port of the mast."""
+    m.mast(x, y, z, z+tall, .09, m=GREY)
+    m.flag_top = np.array([x, y, z+tall-.12])
+
+
+def yard(m, x, z, half, drop=1.5, whips=(1.,)):
+    """Tapered yardarm with braces, end aerials and signal halyards."""
+    for side in SIDES:
+        m.rod((x, 0, z), (x, side*half, z), .15, "yard", PAINT, 6)
+        m.rod((x, side*half*.72, z), (x, side*.5, z-drop), .085, "brace", GREY, 5)
+        for f in whips:
+            m.mast(x, side*half*f, z-.35, z+1.9, .062, m=BLACK)
+
+
+def halyards(m, x, half, z, foot, n=3):
+    for side in SIDES:
+        for i in range(n):
+            y = side*(half-.55*i)
+            m.rod((x, y, z), (x-.6, y*.72, foot), .036, "signal halyard", BLACK, 4)
+
+
+def forecastle(m, length, section, gear=(.915, .95), breakwater=None):
+    """Capstans, cables, fairleads, a jack staff and an angled breakwater."""
+    for t in gear:
+        w, z = section(t)
+        x = length*(t-.5)
+        for side in SIDES:
+            y = side*.45*w
+            m.cylinder(x, y, z-.25, z+.7, .52, 10, "capstan", m=GREY)
+            m.cylinder(x, y, z+.66, z+.86, .68, 10, "cap", m=BLACK)
+    (ta, tb) = gear
+    for side in SIDES:
+        m.rod((length*(ta-.5)+.5, side*.45*section(ta)[0], section(ta)[1]+.16),
+              (length*(tb-.5)+3.1, side*.55, section(tb+.018)[1]+.17), .11, "cable", BLACK, 5)
+        for t in (ta-.03, ta+.017):
+            w, z = section(t)
+            m.cbox(length*(t-.5), side*(w-.55), z+.18, 1.3, .42, .42, "fairlead", GREY)
+    z = section(.99)[1]
+    m.mast(length*.489, 0, z-.1, z+3.3, .095, m=GREY)
+    if breakwater:
+        w, z = section(breakwater)
+        x = length*(breakwater-.5)
+        for side in SIDES:
+            m.add("breakwater", [(x+1.9, 0, z-.4), (x-1.4, side*w*.86, z-.4), (x-1.65, side*w*.86, z-.4), (x+1.6, 0, z-.4),
+                                 (x+2.2, 0, z+1.25), (x-1.1, side*w*.86, z+.85), (x-1.35, side*w*.86, z+.85), (x+1.9, 0, z+1.25)],
+                  [f if side < 0 else f[::-1] for f in
+                   ((0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0))], PAINT)
+
+
+def flight_deck(m, length, front, z, width, house, shutter=6.2, doors=1):
+    """Landing deck up to the hangar, then the lit front of the hangar itself."""
+    aft_deck(m, -.492*length, front-.05, z, width, front, doors)
+    a = house.at(z+1.2)[0]
+    top = house.z1
+    for side in SIDES:
+        y = side*min(house.side(z+1.2)-1.9, 3.3*doors+2.1)
+        m.cbox(a-.1, y, z+1.26, .27, 1.30, 2.33, "door surround", DECK)
+        m.cbox(a-.26, y, z+1.26, .15, 1.06, 2.07, "hangar access", GREY)
+        m.cbox(front-.45, side*2.0, z+shutter+.95, .4, .66, .38, "flood lamp", WHITE)
+        for xx in np.linspace(-.492*length+3.8, front-3.7, 6):
+            m.cylinder(xx, side*(width*.5-1.55), z, z+.06, .21, 6, "tie down", m=BLACK)
+    m.cbox(front-.4, 0, min(top-.5, z+shutter+1.35), .3, width*.42, .17, "lamp rail", DECK)
+
+
+def control_cabin(m, x, y, z):
+    """Glazed flying control position looking aft over the deck."""
+    octagon(m, x, x+3.6, 1.6, z-.1, z+1.1, .5, y=y)
+    octagon(m, x-.03, x+3.6, 1.62, z+1.06, z+1.95, .5, -.18, y=y, finish=GLASS)
+    octagon(m, x-.3, x+3.9, 1.95, z+1.92, z+2.15, .6, y=y, finish=GREY)
+
+
+def funnel(m, z0, z1, low, high, uptakes, louvres=True):
+    """Sloping casing under a black lip, with the uptakes standing in it."""
+    stack = Block(m, z0, z1, low, high, name="funnel")
+    stack.loft(z1-.85, z1, .07, BLACK, "funnel lip", .18)
+    if louvres:
+        a, b = stack.at((z0+z1)/2)[:2]
+        stack.louvre((a+b)/2, z0+(z1-z0)*.42, (b-a)*.52, (z1-z0)*.34, 6)
+    for x, y, r in uptakes:
+        m.cylinder(x, y, z1-.1, z1+.95, r, 12, "uptake", r_top=r*.93, m=DECK)
+        m.cylinder(x, y, z1+.9, z1+1.03, r*.8, 12, "exhaust", m=BLACK)
+    return stack
+
+
+def search_radar(m, x, z, width, height, turn):
+    """Broad black volume-search array on a turning pedestal."""
+    m.cylinder(x, 0, z-1.6, z-.35, .95, 12, "radar pedestal", r_top=.7, m=GREY)
+    mark = m.mark()
+    m.cbox(x+.05, 0, z+height*.5, .75, width, height, "search array", BLACK)
+    m.cbox(x+.47, 0, z+height*.5, .14, width-.35, height-.35, "array face", "hull_black")
+    for i in range(6):
+        h = z+(i+.5)*height/6
+        m.cbox(x-.55, 0, h, .55, width*.86, .14, "array rib", DECK)
+    m.cbox(x-.9, 0, z+height*.42, .8, width*.34, height*.55, "drive housing", GREY)
+    m.cbox(x+.1, 0, z+height+.2, .5, width*.55, .28, "beacon bar", GREY)
+    for part in m.since(mark):
+        part.rotate((0, 0, 1), turn, (x, 0, z))
+
+
+def type45(m, spec):
+    """High slab sides, a globe on a tall tapered tower, a thin after mast
+    and a black search array ahead of the hangar."""
+    length = spec["length_m"]
+    section = hull(m, length, 21.2, 5.6, freeboard=6.7, rise=3.35, entry=.53, taper=.17,
+                   flush=[(-46.6, 27.5)])
+    forecastle(m, length, section, breakwater=.853)
+    bollards(m, 57.5, 3.6, section(.878)[1])
+    deck = 6.62
+    # The flanks lean in from the deck edge in one plane, broken by the boat bay.
+    fore = Block(m, 5.9, 14.1, (1.4, 32.6, 10.35, .5, 4.5), (1.4, 30.7, 9.25, .5, 4.4))
+    aft = Block(m, 5.9, 14.1, (-46.2, -12.2, 10.35, 1.2, .5), (-46.2, -12.2, 9.25, 1.2, .5), name="hangar")
+    Block(m, 5.9, 11.7, (-13, 2, 5.7, .1, .1), name="boat bay")
+    over = Block(m, 11.5, 14.1, (-12.6, 1.8, 9.6, .1, .1), (-12.6, 1.8, 9.25, .1, .1), name="bay roof")
+    for block in (fore, aft, over):
+        block.roof(.02)
+    flight_deck(m, length, -46.2, deck, 18.6, aft)
+    for side in SIDES:
+        launch(m, -5.4, side*7.6, 8.15, side)
+        m.cbox(-5.4, side*8.4, deck+.05, 13.6, 3.6, .16, "bay deck", DECK)
+        # Rafts and deck gear stay behind flush panels on these ships.
+        for x in (6.4, 11.6):
+            fore.shutter(x, 11.9, 4.3, 2.2, side, slats=5)
+        fore.shutter(18.4, 9.0, 5.6, 2.6, side)
+        fore.shutter(9.2, 8.8, 4.2, 2.4, side, GREY)
+        for x in (-17.2, -22.0, -26.8):
+            aft.shutter(x, 11.8, 4.0, 2.2, side, slats=5)
+        aft.shutter(-33.6, 9.1, 5.8, 3.2, side)
+        aft.shutter(-41.4, 11.2, 4.6, 2.4, side, GREY)
+        fore.door(24.6, 7.85, side)
+        aft.door(-15.3, 7.85, side)
+        aft.door(-38.8, 7.85, side)
+        life_ring(m, 23.0, side*(fore.side(8.1)+.1), 8.1)
+        life_ring(m, -37.2, side*(aft.side(8.1)+.1), 8.1)
+        pipe_runs(m, -31, -20, side*(aft.side(9.9)+.08), 9.7, side)
+        for i in range(6):
+            x = 13.2+i*2.15
+            m.cylinder(x, 12.3, *sorted((side*(fore.side(12.3)-.1), side*(fore.side(12.3)+.09))),
+                       .3, 8, "porthole", "y", m=GLASS)
+        rails(m, -45.2, -13.2, side*8.95, 14.2)
+        rails(m, 1.6, 8.9, side*8.95, 14.2)
+    # Bridge block. The glazing sits just under a shallow brow.
+    house = Block(m, 14.0, 20.9, (4.6, 29.8, 9.2, .8, 4.3), (5.4, 27.8, 7.95, .8, 4.1), name="bridge house")
+    house.windows(17.75, 19.45, 18.6)
+    house.loft(19.62, 19.92, .42, DECK, "brow")
+    house.loft(17.18, 17.4, .12, DECK, "sill")
+    house.roof()
+    house.edge_rails(7.2, 22.4)
+    for side in SIDES:
+        house.louvre(9.6, 16.3, 5.0, 2.6, 6)
+        house.shutter(15.4, 16.1, 3.2, 1.9, side, GREY)
+        house.door(12.9, 15.35, side)
+        m.cbox(16.9, side*9.25, 17.25, 3.3, 1.9, .28, "bridge wing", GREY)
+        rails(m, 15.4, 18.5, side*10.1, 17.38)
+        m.cbox(18.0, side*9.5, 18.0, .7, .7, 1.3, "wing pelorus", PAINT)
+        light_gun(m, 3.0, side*7.9, 14.2, side)
+        fog_dome(m, 24.2, side*5.6, 20.95, .72, .5)
+        m.mast(21.7, side*6.6, 20.9, 25.6, .07, m=BLACK)
+    # Navigation scanner and gunnery director on the bridge roof.
+    m.cylinder(23.7, 0, 20.9, 22.5, .6, 10, "director base", r_top=.45, m=GREY)
+    m.cbox(23.8, 0, 23.0, 1.5, 2.1, 1.15, "director", PAINT)
+    m.cylinder(-.5, 23.05, 24.5, 24.68, .34, 10, "lens", "x", m=GLASS)
+    # The tower has a broad skirt, then one long taper to the globe.
+    skirt = Block(m, 20.8, 25.0, (5.6, 18.6, 5.7, 1.5, 1.5), (6.9, 17.0, 4.35, 1.2, 1.2), name="tower skirt")
+    skirt.roof(.1)
+    tower = Block(m, 24.9, 36.2, (7.2, 16.6, 4.0, 1.2, 1.2), (9.6, 13.9, 1.95, .7, .7), name="radar tower")
+    for z, out in ((28.4, .1), (32.2, .1)):
+        tower.loft(z, z+.16, out, DECK, "tower seam")
+    tower.louvre(12.0, 26.5, 2.7, 1.5, 4)
+    for side in SIDES:
+        tower.shutter(11.9, 30.3, 1.7, 2.4, side, GREY)
+        m.cbox(12.0, side*4.9, 24.95, 3.4, 2.7, .3, "dome platform", GREY)
+        fog_dome(m, 12.0, side*5.1, 25.05, 1.22, .55)
+        rails(m, 7.6, 10.0, side*4.05, 25.05)
+        # Electronic support housings on brackets below the globe.
+        m.cbox(11.8, side*2.95, 33.6, 1.5, 1.5, 1.25, "receiver", GREY)
+        m.rod((11.8, side*3.3, 33.1), (11.8, side*2.4, 31.4), .13, "bracket", PAINT, 5)
+    m.cbox(15.65, 0, 29.4, .8, 3.3, .24, "scanner step", DECK)
+    m.mast(15.8, 0, 29.4, 30.1, .2, m=GREY)
+    m.cbox(15.8, 0, 30.3, .35, 2.9, .32, "navigation scanner", WHITE)
+    m.cylinder(11.75, 0, 36.1, 36.9, 1.95, 16, "globe collar", r_top=1.7, m=DECK)
+    m.sphere(11.75, 0, 38.85, 2.45, 22, "radome", "SAMPSON globe")
+    m.cylinder(11.75, 0, 38.76, 38.94, 2.47, 22, "globe seam", m=GREY)
+    m.mast(11.75, 0, 41.2, 42.2, .07, m=BLACK)
+    # Slim communications mast between the tower and the funnel.
+    Block(m, 14.1, 17.6, (-3.2, 1.6, 2.2, .5, .5), (-2.4, .6, 1.4, .4, .4), name="mast house")
+    m.cylinder(-.9, 0, 17.4, 36.3, .66, 10, "after mast", r_top=.24, m=PAINT)
+    for z, half in ((24.6, 4.3), (29.1, 3.5), (33.2, 2.1)):
+        yard(m, -.9, z, half, 1.7, (1., .6))
+    halyards(m, -1.0, 4.1, 24.6, 14.5)
+    m.cbox(-.9, 0, 36.2, .5, 1.6, .22, "truck", GREY)
+    m.mast(-.9, 0, 36.2, 38.1, .06, m=BLACK)
+    m.rod((-.9, 0, 27.0), (-3.9, 0, 28.6), .1, "gaff", GREY, 5)
+    flagstaff(m, -2.1, 3.0, 24.4, 3.9)
+    m.rod((-2.1, 3.0, 24.6), (-.9, 3.0, 24.6), .08, "staff arm", GREY, 5)
+    # A broad, squat funnel well aft of the thin mast.
+    funnel(m, 14.0, 22.6, (-17.8, -5.0, 4.9, 1.2, 1.2), (-17.0, -7.5, 3.55, 1., 1.),
+           [(-14.3, -1.4, 1.05), (-14.3, 1.4, 1.05), (-10.4, 0, 1.2)])
+    for side in SIDES:
+        m.cbox(-10.4, side*7.0, 14.35, 4.4, 3.4, .5, "weapon platform", GREY)
+        close_in(m, -10.4, side*7.0, 14.7)
+        m.rod((-20.5, side*6.2, 14.7), (-20.5, side*7.7, 16.6), .5, "decoy tubes", GREY, 8)
+        m.rod((-21.7, side*6.2, 14.7), (-21.7, side*7.7, 16.6), .5, "decoy tubes", GREY, 8)
+    # Black search array on its own block, forward on the hangar roof.
+    plinth = Block(m, 14.0, 18.7, (-31.5, -22.2, 4.6, 1.1, 1.1), (-30.4, -23.4, 3.2, .9, .9), name="array house")
+    plinth.roof(.12)
+    plinth.louvre(-26.9, 16.1, 4.1, 1.5, 4)
+    plinth.edge_rails(-29.3, -24.4)
+    search_radar(m, -26.9, 20.4, 8.4, 4.3, math.radians(24))
+    control_cabin(m, -45.5, 3.7, 14.1)
+    fog_dome(m, -41.4, -4.3, 14.1, .8, .6)
+    m.cbox(-37.2, 0, 14.75, 4.2, 3.4, 1.2, "roof locker", PAINT)
+    for side in SIDES:
+        m.mast(-34.6, side*7.6, 14.1, 20.6, .075, m=BLACK)
+    # Silo deck behind its bulwark, then the forward gun.
+    cell_bank(m, 35.6, 45.6, 4.0, section(.768)[1], 6, 8, 1.35)
+    gun(m, 51.8, section(.841)[1], 7.4, 1.05)
+    m.posts = [(29.6, -3.7, 21.6, -7., -14.),
+               (-length*.462, 6.2, deck+2.0, 26., 3.5),
+               (-47.3, 1.7, 16.1, 176., -13.)]
+
+
+BUILDERS = {
+    "rn_ddg_type45": type45,
+}

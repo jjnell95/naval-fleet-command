@@ -124,6 +124,10 @@ godot --headless --path . --import --quit
 godot --headless --path . --script tools/art/bake_light_points.gd
 ```
 
+## Allied escorts
+
+`tools/art/build_allied_escorts.py` builds the allied warships on the same shell and fittings as the escorts above. Their superstructure runs out to the ship's side, so `Block` lofts a sloping house with clipped corners and tells each door, louvre and window where the side stands at its height. Rebuild a ship with the steps above, then run `bake_hull_shade.py <id>` and `bake_deck_masks.py` and import once more. `tests/test_review_hulls.gd` measures the painted number, ensign staff, landing spot and deck cameras against the imported mesh.
+
 ## Fleet hulls
 
 The Coast Guard cutter, two auxiliary ships and two period research craft are built in `tools/art/build_maritime.py`. The cutter shares its vector lettering with the aircraft in `build_livery.py`. The bow number comes from the friendly callsign at runtime. Flight decks, bridge positions and ensigns use the same export transform as the hull.

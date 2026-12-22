@@ -11,6 +11,8 @@ const MAYA := "jmsdf_ddg_maya"
 const AKIZUKI := "jmsdf_dd_akizuki"
 const MAUD := "rnon_aux_maud"
 const ALLIES := [DUNCAN, AQUITAINE, MAYA, DORIA, AKIZUKI, MAUD]
+## Ships modelled in tools/art/build_allied_escorts.py.
+const REBUILT := [DUNCAN]
 
 
 ## Every ship the player can command in a shipped mission, with the
@@ -91,6 +93,36 @@ func test_allied_bow_numbers_sit_on_the_plating() -> void:
 		var staff: Vector3 = Art.ENSIGNS[id]
 		assert_true(staff.y > point.y + 0.5, id + " ensign flies above the hull")
 		assert_true(_nearest(faces, staff) < 0.06, id + " ensign is bent on to a staff")
+
+
+## A detailed hull has a raked stem and a working flight deck, and carries the
+## cameras that offer On deck, each standing in the open.
+func test_rebuilt_ships_have_a_shaped_hull_a_landing_spot_and_deck_cameras() -> void:
+	for id: String in REBUILT:
+		var faces := _triangles(id)
+		assert_true(faces.size() / 3 > 12000, "%s has %d triangles" % [id, faces.size() / 3])
+		var wet: Vector3 = Art.WATER_CONTACT[id]
+		var bow := -INF
+		for v in faces:
+			bow = maxf(bow, v.x)
+		assert_near(bow, 5.0, 0.01, id)
+		assert_true(bow - wet.y > 0.2, "%s stem rakes %.2f past the waterline" % [id, bow - wet.y])
+		assert_true(wet.y - wet.x > 9.0, id + " floats along her length")
+		assert_true(Art.HELIPADS.has(id) and Art.POSTS.has(id), id)
+		if not Art.HELIPADS.has(id) or not Art.POSTS.has(id):
+			continue
+		var pad: Vector4 = Art.HELIPADS[id]
+		assert_near(pad.w * DataDB.platform(id).length_m, 10.0, 0.03, id + " is drawn to scale")
+		assert_true(pad.x < -2.5, id + " lands aircraft aft")
+		assert_near(_reach(faces, Vector3(pad.x + 0.02, pad.y + 0.3, pad.z + 0.02), Vector3.DOWN), 0.3, 0.02, id + " spot is on the deck")
+		assert_eq(Art.POSTS[id].size(), 3, id)
+		for post: Array in Art.POSTS[id]:
+			var eye: Vector3 = post[0]
+			var bearing := Vector3.RIGHT.rotated(Vector3.UP, -deg_to_rad(post[1]))
+			var aim := (bearing * cos(deg_to_rad(post[2])) + Vector3.UP * sin(deg_to_rad(post[2]))).normalized()
+			assert_true(_reach(faces, eye, aim) > 0.35, "%s camera at %s has a clear view" % [id, eye])
+			var drop := _reach(faces, eye, Vector3.DOWN) / pad.w
+			assert_true(drop > 0.8 and drop < 20.0, "%s watchkeeper is %.1f m above a deck" % [id, drop])
 
 
 func test_allied_ensigns_have_their_own_design() -> void:
