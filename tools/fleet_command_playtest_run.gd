@@ -227,6 +227,10 @@ func _play_saved_workshop(editor: ScenarioEditor) -> void:
 	if index < 0: return
 	await _click_control(editor._load_menu)
 	await _popup_click(editor._load_menu.get_popup(), index)
+	var question := ConfirmDiscard.asking(editor)
+	checks["reopening over the two unsaved clones asks first"] = question != null and editor.scenario.units.size() == 264
+	if question == null: return
+	await _click_control(question.get_ok_button())
 	checks["reopening replaces the edited force with all 262 saved hulls"] = editor.opened_path() == path and editor.scenario.units.size() == 262 and stored.units.size() == 262
 	var start := Time.get_ticks_msec()
 	await _click_control(_button_named(editor, "SAVE AND PLAY"))
@@ -378,6 +382,10 @@ func _coastal_editor() -> void:
 	editor._json_text.text = source
 	var load_text := _button_named(editor._json_popup, "LOAD FROM TEXT")
 	await _window_click(editor._json_popup, load_text.get_global_rect().get_center())
+	var question := ConfirmDiscard.asking(editor)
+	checks["importing over the unsaved fleet asks first"] = question != null and editor.scenario == generated
+	if question == null: return
+	await _click_control(question.get_ok_button())
 	var relief := editor.scenario.duplicate(true)
 	var opened: bool = relief.name == "Coastal test chart" and editor.opened_path().is_empty() and not editor._json_popup.visible
 	checks["an imported coastal chart opens as a new editable document"] = opened
