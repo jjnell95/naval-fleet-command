@@ -1216,6 +1216,28 @@
    ]
   ]
  },
+ "fra_ffg_fremm": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.9439,
+  "bow_mark": [
+   [
+    3.45,
+    -0.7039,
+    -0.344591
+   ],
+   [
+    0.177171,
+    0.0,
+    -0.98418
+   ]
+  ],
+  "ensign": [
+   0.254992,
+   1.289547,
+   -0.098776
+  ]
+ },
  "fra_fighter_rafale_m": {
   "kind": "platform",
   "domain": "air",
@@ -1570,6 +1592,28 @@
   "domain": "air",
   "recognition_revision": "2026-12-17"
  },
+ "ita_ddg_horizon": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.985,
+  "bow_mark": [
+   [
+    3.45,
+    -0.745,
+    -0.325305
+   ],
+   [
+    0.167535,
+    0.0,
+    -0.985866
+   ]
+  ],
+  "ensign": [
+   -1.699767,
+   1.075741,
+   -0.228831
+  ]
+ },
  "jasdf_fighter_f2": {
   "kind": "platform",
   "domain": "air",
@@ -1583,6 +1627,50 @@
  "jgsdf_type12_battery": {
   "kind": "platform",
   "domain": "land"
+ },
+ "jmsdf_dd_akizuki": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.7646,
+  "bow_mark": [
+   [
+    3.45,
+    -0.5246,
+    -0.322329
+   ],
+   [
+    0.168308,
+    0.017242,
+    -0.985584
+   ]
+  ],
+  "ensign": [
+   0.48457,
+   1.12011,
+   -0.13241
+  ]
+ },
+ "jmsdf_ddg_maya": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -0.7666,
+  "bow_mark": [
+   [
+    3.45,
+    -0.4866,
+    -0.318447
+   ],
+   [
+    0.172064,
+    0.0449,
+    -0.984062
+   ]
+  ],
+  "ensign": [
+   0.74626,
+   1.14112,
+   -0.13459
+  ]
  },
  "jmsdf_helo_sh60k": {
   "kind": "platform",
@@ -2322,6 +2410,28 @@
    ]
   ]
  },
+ "rn_ddg_type45": {
+  "kind": "platform",
+  "domain": "surface",
+  "waterline_y": -1.284,
+  "bow_mark": [
+   [
+    3.45,
+    -0.964,
+    -0.379925
+   ],
+   [
+    0.194625,
+    0.01844,
+    -0.980704
+   ]
+  ],
+  "ensign": [
+   0.403732,
+   1.446551,
+   -0.197301
+  ]
+ },
  "rn_fighter_f35b": {
   "kind": "platform",
   "domain": "air",
@@ -2347,7 +2457,24 @@
   "kind": "platform",
   "domain": "surface",
   "recognition_revision": "2026-11-17",
-  "waterline_y": -0.6193
+  "waterline_y": -0.6193,
+  "bow_mark": [
+   [
+    3.45,
+    -0.3593,
+    -0.433501
+   ],
+   [
+    0.226472,
+    0.001819,
+    -0.974016
+   ]
+  ],
+  "ensign": [
+   -0.87826,
+   0.63272,
+   -0.63748
+  ]
  },
  "rnon_ffg_fridtjof_nansen": {
   "kind": "platform",

@@ -321,6 +321,12 @@ func test_flag_uses_the_country_of_the_host_ship() -> void:
 			"rnon_ffg_fridtjof_nansen": marks.Flag.NORWAY,
 			"rfn_ffg_admiral_gorshkov": marks.Flag.RUSSIA,
 			"rfn_fsg_steregushchiy": marks.Flag.RUSSIA,
+			"fra_ffg_fremm": marks.Flag.FRANCE,
+			"rn_ddg_type45": marks.Flag.UNITED_KINGDOM,
+			"rnon_aux_maud": marks.Flag.NORWAY,
+			"ita_ddg_horizon": marks.Flag.ITALY,
+			"jmsdf_ddg_maya": marks.Flag.JAPAN,
+			"jmsdf_dd_akizuki": marks.Flag.JAPAN,
 		}.get(id, marks.Flag.UNITED_STATES)
 		assert_eq(cloth.material_override.get_shader_parameter("country"), expected, id)
 		root.free()

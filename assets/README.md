@@ -42,7 +42,7 @@ The hull builders set three posts in the model's local metre coordinates. The ba
 
 For tailwheel helicopters the bake finds the lowest supporting edge below the cabin, then records its angle and height. The parked mesh, departure and final touchdown use these same two numbers. Check both sets of tires on a listing deck with `tests/test_carrier_deck.gd`. To inspect the three eye positions on four different ships, run the observer gallery with `--aboard`.
 
-The older US escorts use the same bow, flag and pad conventions as the modern ships. A French ship flies a tricolour. Queen Elizabeth flies a White Ensign. The shipboard helicopter builders in `build_deck_air.py` share glazing, hinges and lettering with `build_rescue_air.py`. The 1990 SH-60B and the Panther also use the latter.
+The older US escorts use the same bow, flag and pad conventions as the modern ships. A French ship flies a tricolour, a British one a White Ensign, and Italian, Japanese and Norwegian ships their own naval ensigns. The shipboard helicopter builders in `build_deck_air.py` share glazing, hinges and lettering with `build_rescue_air.py`. The 1990 SH-60B and the Panther also use the latter.
 
 ## Shading on the selected hull
 

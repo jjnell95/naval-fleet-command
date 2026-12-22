@@ -4,9 +4,19 @@ extends RefCounted
 ## an observed contact, can supply an individual number.
 
 const Art := preload("res://scripts/ui/world_light_points.gd")
-enum Flag { UNITED_STATES, FRANCE, UNITED_KINGDOM, NORWAY, RUSSIA }
+enum Flag { UNITED_STATES, FRANCE, UNITED_KINGDOM, NORWAY, RUSSIA, ITALY, JAPAN }
 const PREFIXES := ["DDG", "CG", "LHD", "LSD", "LCS", "DD", "FFG", "LPD", "LHA", "CVN",
 		"WMSL", "WAGB", "ASR", "AGOR", "T-AO", "T-AOE", "LCC", "ESB", "T-AH", "T-EPF", "T-AKE"]
+## European navies paint a flag superior and a number, "D37". The letters each
+## navy gives its surface ships, then the fewest and most figures that follow.
+const PENNANTS := {
+	"rn_": ["ADFHLMPR", 2, 4],
+	"fra_": ["ADFLMPR", 2, 4],
+	"ita_": ["ACDFLMPY", 3, 4],
+	"rnon_": ["AF", 3, 3],
+}
+## These navies paint their figures dark on the light grey topsides.
+const DARK_FIGURES := ["uscg_wmsl_legend", "usns_ah_mercy", "rnon_ffg_fridtjof_nansen", "rnon_aux_maud", "rn_ddg_type45"]
 
 
 static func number_from(callsign: String, model_id := "") -> String:
@@ -16,16 +26,11 @@ static func number_from(callsign: String, model_id := "") -> String:
 	var tail := callsign.substr(open + 1, callsign.length() - open - 2)
 	# Keep national pennant conventions local to the classes that use
 	# them. A class name or a contact never implies an individual number.
-	if model_id.begins_with("rnon_") or model_id.begins_with("rfn_"):
-		var norway := model_id.begins_with("rnon_")
-		if norway and not tail.begins_with("F"):
-			return ""
-		var pennant := tail
-		if norway:
-			pennant = tail.substr(2) if tail.begins_with("F ") or tail.begins_with("F-") else tail.substr(1)
-		if pennant.length() != 3 or not pennant.is_valid_int() or int(pennant) < 100:
-			return ""
-		return "F" + pennant if norway else pennant
+	if model_id.begins_with("rfn_"):
+		return tail if tail.length() == 3 and tail.is_valid_int() and int(tail) >= 100 else ""
+	for nation: String in PENNANTS:
+		if model_id.begins_with(nation):
+			return _pennant(tail, PENNANTS[nation])
 	if not tail.contains(" ") and tail.count("-") == 1:
 		tail = tail.replace("-", " ")
 	var parts := tail.split(" ", false)
@@ -35,6 +40,20 @@ static func number_from(callsign: String, model_id := "") -> String:
 	if digits.length() > 4 or not digits.is_valid_int() or digits.begins_with("+") or int(digits) < 1:
 		return ""
 	return digits
+
+
+## "D 37", "D-37" and "D37" are all painted D37. A leading nought is kept.
+static func _pennant(tail: String, style: Array) -> String:
+	var letter := tail.left(1)
+	var figures := tail.substr(2) if tail.substr(1, 1) in [" ", "-"] else tail.substr(1)
+	if letter.is_empty() or not (style[0] as String).contains(letter):
+		return ""
+	if figures.length() < style[1] or figures.length() > style[2] or int(figures) < 1:
+		return ""
+	for figure in figures:
+		if figure < "0" or figure > "9":
+			return ""
+	return letter + figures
 
 
 static func clear_hull(root: Node3D) -> void:
@@ -79,7 +98,7 @@ static func paint(root: Node3D, model_id: String, entry: Dictionary) -> void:
 				marks.append(_number(root, point, normal, Vector3.UP.cross(normal).normalized(), 0.0038))
 		root.set_meta("bow_numbers", marks)
 	for panel: Label3D in root.get_meta("bow_numbers"):
-		if model_id in ["uscg_wmsl_legend", "usns_ah_mercy", "rnon_ffg_fridtjof_nansen"]:
+		if model_id in DARK_FIGURES:
 			panel.modulate = Color("182839")
 			panel.outline_modulate = Color("e9e9df")
 		panel.text = number
@@ -132,6 +151,10 @@ static func ensign(root: Node3D, model_id: String, owned_focus: bool, wind: Vect
 			country = Flag.NORWAY
 		elif model_id.begins_with("rfn_"):
 			country = Flag.RUSSIA
+		elif model_id.begins_with("ita_"):
+			country = Flag.ITALY
+		elif model_id.begins_with("jmsdf_"):
+			country = Flag.JAPAN
 		material.set_shader_parameter("country", country)
 		cloth.material_override = material
 		root.add_child(cloth)
