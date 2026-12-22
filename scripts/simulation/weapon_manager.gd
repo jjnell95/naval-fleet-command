@@ -412,6 +412,27 @@ func defeat_weapon(threat: Weapon, reason: String, by_unit: Unit = null) -> void
 	weapon_defeated.emit(threat, reason, by_unit)
 
 
+## A salvo opens on the first tick the plot comes into reach, and the plot wanders by a few hundredths
+## of a mile from one report to the next. A round still waiting its turn when that puts the contact a
+## hair outside waits for it to come back in; it never leaves beyond the weapon's reach.
+const EDGE_FRACTION := 0.02
+const EDGE_WAIT_S := 10.0
+
+
+static func _on_the_edge(p: Dictionary, check: Dictionary, now: float) -> bool:
+	if now > float(p.time) + EDGE_WAIT_S:
+		return false
+	var reach := Combat.effective_range_nm(p.shooter, p.spec)
+	match str(check.reason):
+		"OUT OF RANGE":
+			return float(check.range_nm) <= reach * (1.0 + EDGE_FRACTION)
+		"INTERCEPT BEYOND WEAPON RANGE":
+			return float(check.flight_range_nm) <= reach * (1.0 + EDGE_FRACTION)
+		"TARGET CAN OUTRUN THE SHOT":
+			return float(check.range_nm) <= Combat.air_no_escape_range_nm(p.spec, p.track, p.shooter.position, reach) * (1.0 + EDGE_FRACTION)
+	return false
+
+
 func tick(dt: float, now: float) -> void:
 	now_s = now
 	_sort_pending()
@@ -422,11 +443,15 @@ func tick(dt: float, now: float) -> void:
 		if revision != initial_revision and not _pending.any(func(q: Dictionary) -> bool: return is_same(p, q)):
 			continue
 		var check := engagement_check(p.shooter, p.spec, p.track, now, true)
+		if not check.ok and _on_the_edge(p, check, now):
+			continue
 		if not check.ok:
 			_pending.erase(p)
 			_release_commitments()
 			if p.shooter.alive:
 				p.shooter.magazines[p.spec.id] = p.shooter.magazine_count(p.spec.id) + 1
+				if p.shooter.attack_track == p.track and int(p.get("group", -1)) < 0:
+					p.shooter.attack_rounds_fired = maxi(p.shooter.attack_rounds_fired - 1, 0)
 			engagement_rejected.emit(p.shooter, p.spec, "QUEUED ROUND CANCELLED: " + str(check.reason))
 			queued_round_dropped.emit(p.shooter, p.spec, p.track, int(p.get("group", -1)), p.shooter.alive, str(check.reason))
 		elif now >= float(p.time) and now >= _ready_time(p.shooter, p.spec):

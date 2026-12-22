@@ -65,6 +65,7 @@ const ATTACK_SCREEN_RELEASE := 0.8
 ## cannot win, and the stall guard counts it. GAMEPLAY_ESTIMATE.
 const ATTACK_MIN_CLOSING_KN := 1.0
 const NO_SEA_ROUTE_TO_CONTACT := "No sea route to the contact"
+const NO_ASSESSMENT := "Salvo expended on an old plot: no damage assessment"
 const NO_SEA_ROUTE_TO_FIRE := "No sea route to a firing position"
 const SCREEN_HELD := "Out of reach from her screen station"
 const SCREEN_HELD_PHASE := "Holding station · contact out of reach"
@@ -716,7 +717,10 @@ func _step_attack(u: Unit, dt: float) -> void:
 	if reason != "" and not (away > 0 and reason in ["Magazine empty", "Magazines empty"]):
 		_end_attack(u, track, reason)
 		return
-	u.attack_stale_s = u.attack_stale_s + dt if track.status != Track.Status.ACTIVE else 0.0
+	# A site ashore is still where it was plotted, so an old plot of one can be fired on.
+	var stale := track.status != Track.Status.ACTIVE
+	var ashore := track.domain == "land"
+	u.attack_stale_s = u.attack_stale_s + dt if stale and not ashore else 0.0
 	if u.attack_stale_s >= ATTACK_STALE_S:
 		_end_attack(u, track, "Contact stale: no fresh plot to fire on")
 		return
@@ -737,13 +741,20 @@ func _step_attack(u: Unit, dt: float) -> void:
 			u.attack_phase = "Engaging track · assessing"
 			_keep_geometry(u, track, u.attack_standoff_nm, dt)
 			return
+		if stale and ashore:
+			# Nothing is looking at the site, so nothing can say whether the salvo did its work. One
+			# is a fair shot at an old plot; emptying the magazine at what may be rubble is not.
+			_end_attack(u, track, NO_ASSESSMENT)
+			return
 	var solution := _attack_solution(u, track)
 	var spec: WeaponSpec = solution["spec"]
 	if spec == null:
 		_end_attack(u, track, "Magazines empty")
 		return
 	var standoff := u.attack_reach_nm(track, spec.id)
-	if track.status != Track.Status.ACTIVE:
+	if stale and not ashore:
+		if _held_to_screen(u, track, standoff):
+			return
 		# Seeking a fresh report is bounded independently of weapon range, guidance or
 		# movement. A launcher refusal must not turn stale-contact pursuit into an endless task.
 		u.attack_phase = "Intercept track · contact stale"

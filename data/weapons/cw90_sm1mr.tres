@@ -9,6 +9,7 @@ display_name = "RIM-66E SM-1MR"
 short_name = "SM-1MR"
 family = "RIM-66E SM-1MR"
 type = "sam"
+defence_layer = "area"
 target_types = PackedStringArray("missile", "air")
 guidance = "fire_control_directed"
 profile = "high"
