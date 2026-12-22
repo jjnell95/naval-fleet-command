@@ -878,10 +878,216 @@ def akizuki(m, spec):
                (-52.3, 1.6, 14.4, 176., -13.)]
 
 
+def covered_boat(m, x, y, z, side):
+    """Orange enclosed lifeboat under a pair of gravity davits."""
+    m.ellipsoid(x, y, z, 4.7, 1.55, 1.25, 14, 6, "lifeboat", "rescue_orange")
+    m.ellipsoid(x-.2, y, z+.62, 3.7, 1.36, 1.15, 14, 6, "canopy", "rescue_orange")
+    m.cbox(x-2.0, y, z+1.62, 1.5, 1.5, .75, "steering position", GLASS)
+    m.cbox(x, y+side*1.42, z+.12, 8.2, .18, .2, "rubbing strake", BLACK)
+    for dx in (-3.0, 3.0):
+        foot, knee = (x+dx, y-side*2.1, z-1.8), (x+dx, y-side*1.9, z+2.9)
+        tip = (x+dx, y+side*.1, z+3.4)
+        m.rod(foot, knee, .24, "davit", PAINT, 6)
+        m.rod(knee, tip, .2, "davit", PAINT, 6)
+        m.rod(tip, (x+dx, y, z+1.1), .06, "falls", BLACK, 4)
+
+
+def transfer_rig(m, x, z, tall, hoses):
+    """Portal carrying a replenishment station over each side."""
+    for side in SIDES:
+        y = side*8.3
+        Block(m, z-.4, z+tall, (x-1.15, x+1.15, .95, .3, .3), (x-.7, x+.7, .6, .2, .2), y=y, name="kingpost")
+        for h in (z+tall*.38, z+tall*.7):
+            m.cbox(x, y, h, 3.0, 2.6, .2, "rig platform", DECK)
+            rails(m, x-1.4, x+1.4, y+side*1.25, h+.1)
+        for i in range(int(tall/1.3)):
+            m.cbox(x-1.28+i*.03, y, z+.5+i*1.3, .1, .62, .08, "ladder rung", GREY)
+        m.rod((x-5.2, y*.86, z), (x-.5, y, z+tall*.66), .24, "back stay", PAINT, 6)
+        m.rod((x, side*2.4, z+tall-.3), (x, y-side*.5, z+tall*.74), .24, "knee brace", PAINT, 6)
+        # Outboard arm, with its topping lift and a hose or cargo block.
+        tip = (x+.2, side*14.6, z+tall*.84)
+        m.rod((x, y, z+tall*.72), tip, .26, "transfer arm", PAINT, 8)
+        m.rod((x, y, z+tall), tip, .07, "topping lift", BLACK, 4)
+        if hoses:
+            for k in (-.55, .55):
+                line = [(x+k, side*(8.9+t*5.4), z+tall*(.80-.40*math.sin(math.pi*t)+.01*t)) for t in np.linspace(0, 1, 7)]
+                for a, b in zip(line, line[1:]):
+                    m.rod(a, b, .17, "fuel hose", "rubber", 5)
+            m.cbox(x, side*14.3, z+tall*.8, 1.6, .7, .9, "probe", "marking_yellow")
+        else:
+            m.rod(tip, (tip[0], tip[1], z+tall*.55), .05, "cargo fall", BLACK, 4)
+            m.cbox(tip[0], tip[1], z+tall*.53, .7, .6, .9, "cargo block", "marking_yellow")
+    m.cbox(x, 0, z+tall, 1.5, 17.6, 1.25, "rig bridge", PAINT)
+    m.cbox(x, 0, z+tall+.7, 1.7, 17.8, .16, "bridge walk", DECK)
+    m.mast(x, 0, z+tall+.7, z+tall+4.2, .13, 2.2, m=GREY)
+    winches = Block(m, z-.4, z+3.3, (x-3.7, x+3.2, 4.4, .6, .6), (x-3.5, x+3.0, 4.1, .6, .6), name="winch house")
+    winches.roof(.1)
+    winches.louvre(x, z+1.7, 3.0, 1.5, 4)
+    winches.edge_rails(x-2.6, x+2.2)
+
+
+def deck_crane(m, x, y, z, reach):
+    """Slewing pedestal crane stowed with its jib forward."""
+    m.cylinder(x, y, z-.4, z+7.0, 1.35, 14, "crane pedestal", r_top=1.15, m=PAINT)
+    m.cylinder(x, y, z+6.9, z+7.4, 1.65, 14, "slew ring", m=DECK)
+    m.cbox(x-.6, y, z+8.7, 3.5, 2.5, 2.6, "crane house", PAINT)
+    m.cbox(x+1.3, y+1.0, z+8.9, 1.3, 1.1, 1.6, "crane cab", GLASS)
+    tip = np.array((x+reach, y, z+7.6))
+    for side in SIDES:
+        heel = np.array((x+.8, y+side*.85, z+8.2))
+        end = tip+(0, side*.3, 0)
+        m.rod(heel, end, .17, "jib", "marking_yellow", 6)
+        for i in range(8):
+            a, b = i/8, (i+1)/8
+            m.rod(heel+(end-heel)*a, (heel+(end-heel)*b)*(1, -1, 1)+(0, 2*y, 0), .07, "jib lacing", "marking_yellow", 4)
+    m.rod((x-1.2, y, z+10.0), (x-.4, y, z+12.6), .16, "gantry", PAINT, 6)
+    m.rod((x-.4, y, z+12.6), tip, .055, "luffing rope", BLACK, 4)
+    m.rod(tip, tip-(0, 0, 3.2), .05, "hoist rope", BLACK, 4)
+    m.cbox(*(tip-(0, 0, 3.5)), .6, .5, .8, "hook block", BLACK)
+
+
+def container(m, x, y, z, finish, open_sides):
+    """A twenty-foot box. Only a side clear of its neighbours is ribbed."""
+    m.cbox(x, y, z+1.3, 6.06, 2.42, 2.56, "container", finish)
+    for i in range(7):
+        for side in open_sides:
+            m.cbox(x-2.58+i*.86, y+side*1.235, z+1.3, .22, .06, 2.2, "corrugation", finish)
+    for dy in (-.6, .6):
+        m.cbox(x+3.06, y+dy, z+1.3, .06, .09, 2.2, "door bar", GREY)
+
+
+def maud(m, spec):
+    """Full-bodied support ship: a stern flight deck, tall accommodation aft
+    of amidships and transfer rigs over the working deck forward."""
+    length = spec["length_m"]
+    section = hull(m, length, 25.9, 7.4, freeboard=9.1, rise=4.3, entry=.63, taper=.10)
+    # Fine lines suit an escort. A bulb carries the forefoot of this one.
+    m.ellipsoid(79.6, 0, -3.15, 7.4, 1.7, 2.0, 14, 8, "bulb", "antifouling")
+    forecastle(m, length, section, (.93, .957), breakwater=.905)
+    for side in SIDES:
+        # Solid bulwark round the forecastle, standing at the deck edge.
+        for i in range(12):
+            a, b = .865+i*.0108, .865+(i+1)*.0108
+            pts = [(length*(t-.5), side*section(t)[0], section(t)[1]) for t in (a, b)]
+            row = [(px, py-side*d, pz+h) for d in (.02, .2) for (px, py, pz) in pts for h in (-.15, 1.35)]
+            faces = [(0, 2, 3, 1), (4, 5, 7, 6), (1, 3, 7, 5), (0, 1, 5, 4), (2, 6, 7, 3), (0, 4, 6, 2)]
+            m.add("bulwark", row, faces if side < 0 else [f[::-1] for f in faces], PAINT)
+    bollards(m, 72, 6.6, section(.893)[1])
+    bollards(m, 8, 11.6, 9.1)
+    deck = 9.25
+    # Hangar for two helicopters across the whole beam.
+    hang = Block(m, 8.6, 17.4, (-47.0, -24.0, 12.3, .5, .3), (-47.0, -24.0, 11.9, .5, .3), name="hangar")
+    hang.roof(.1)
+    hang.edge_rails(-46.0, -25.4)
+    flight_deck(m, length, -47.0, deck, 22.6, hang, doors=2)
+    for side in SIDES:
+        for x in (-43.0, -38.6, -34.2):
+            hang.shutter(x, 13.2, 3.7, 4.4, side)
+        hang.louvre(-28.2, 13.4, 5.0, 3.4, 7)
+        hang.door(-31.8, 10.4, side)
+        pipe_runs(m, -45.0, -27.4, side*(hang.side(16.2)+.08), 16.0, side)
+        light_gun(m, -44.6, side*10.2, 17.5, side)
+        m.mast(-41.5, side*8.8, 17.4, 24.2, .08, m=BLACK)
+        fog_dome(m, -36.5, side*8.4, 17.45, 1.35, .8)
+    control_cabin(m, -46.2, 0, 17.45)
+    # A narrow boat deck lies below the full-beam accommodation decks.
+    lower = Block(m, 8.6, 15.4, (-24.4, 4.6, 9.4, .3, 1.6), (-24.4, 4.3, 9.4, .3, 1.6), name="boat deck house")
+    house = Block(m, 15.2, 21.6, (-24.2, 5.0, 12.4, .3, 2.2), (-23.8, 4.0, 12.1, .3, 2.1), name="accommodation")
+    house.roof(.1)
+    house.loft(15.2, 15.42, .16, DECK, "deck edge")
+    house.loft(18.3, 18.46, .1, DECK, "deck edge")
+    house.edge_rails(-22.8, 1.4)
+    for side in SIDES:
+        covered_boat(m, -16.0, side*11.6, 11.9, side)
+        launch(m, -5.0, side*11.0, 11.1, side)
+        for x in (-22.6, -10.6, .6):
+            m.cbox(x, side*11.9, 12.2, .55, .7, 6.4, "deck pillar", PAINT)
+        lower.door(-9.4, 10.3, side)
+        lower.door(2.4, 10.3, side)
+        for z in (16.9, 20.0):
+            for i in range(12):
+                x = -21.6+i*2.05
+                m.cylinder(x, z, *sorted((side*(house.side(z)-.1), side*(house.side(z)+.09))), .34, 6, "cabin port", "y", m=GLASS)
+    for z in (16.9, 20.0):
+        for y in np.linspace(-8.4, 8.4, 7):
+            front = house.at(z)[1]
+            m.cbox(front+.04, y, z, .12, 1.05, .85, "cabin window", GLASS)
+    # Bridge the full width of the ship, on a set-back storey.
+    storey = Block(m, 21.5, 24.8, (-17.6, 2.6, 10.6, .8, 1.6), (-17.3, 2.0, 10.4, .8, 1.6), name="bridge storey")
+    storey.roof(.1)
+    for side in SIDES:
+        storey.door(-14.8, 22.8, side)
+        storey.louvre(-10.2, 23.1, 4.2, 1.8, 5)
+        rails(m, -16.4, -8.4, side*10.0, 24.9)
+        m.rod((-3.4, side*9.9, 21.8), (-3.4, side*12.9, 24.8), .2, "wing strut", PAINT, 6)
+    bridge = Block(m, 24.7, 28.3, (-8.0, 3.4, 13.5, .8, 2.0), (-7.8, 3.9, 13.6, .8, 2.0), name="bridge")
+    bridge.windows(25.9, 27.4, -5.2, 1.6)
+    bridge.loft(27.55, 27.82, .5, DECK, "brow")
+    bridge.roof(.3)
+    bridge.edge_rails(-6.6, 1.0)
+    for y in np.linspace(-9.6, 9.6, 7):
+        m.cbox(-7.98, y, 26.6, .14, 1.4, .95, "after window", GLASS)
+    # Raked slab mast on the bridge roof, with the funnel well abaft it.
+    mast = Block(m, 28.2, 38.2, (-5.0, -.2, 1.9, .5, .5), (-5.1, -3.3, .7, .25, .25), name="mast")
+    for z, half in ((31.6, 5.2), (34.6, 3.7), (37.3, 2.0)):
+        yard(m, -4.2, z, half, 1.5, (1., .6))
+        mast.loft(z-.1, z+.1, .14, DECK, "yard step")
+    halyards(m, -4.3, 5.0, 31.6, 28.5)
+    for z, x in ((32.9, -1.4), (35.8, -2.4)):
+        m.cbox(x-.6, 0, z, 2.0, 1.6, .2, "scanner step", DECK)
+        m.mast(x, 0, z, z+.75, .16, m=GREY)
+        m.cbox(x, 0, z+.95, .36, 3.4, .36, "navigation scanner", "radome")
+    m.mast(-4.2, 0, 38.1, 41.4, .09, m=BLACK)
+    flagstaff(m, -4.2, 3.0, 34.5, 3.6)
+    for side in SIDES:
+        fog_dome(m, -.4, side*8.6, 28.4, 1.15, .7)
+        m.mast(-6.8, side*10.8, 28.3, 34.4, .075, m=BLACK)
+        light_gun(m, 1.8, side*11.2, 28.35, side)
+    funnel(m, 17.3, 31.0, (-30.2, -20.6, 4.7, 1.3, 1.3), (-30.6, -23.2, 3.3, 1., 1.),
+           [(-28.8, -1.3, .95), (-28.8, 1.3, .95), (-25.4, -1.1, .8), (-25.4, 1.1, .8)])
+    # Working deck: rigs, pipes and manifolds, then the crane and cargo.
+    z = 9.1
+    transfer_rig(m, 15.6, z, 18.6, True)
+    transfer_rig(m, 33.4, z, 18.6, False)
+    for y in (-6.4, -5.7, 5.7, 6.4):
+        m.cylinder(y, z+.75, 6.0, 45.0, .24, 8, "cargo pipe", "x", m=GREY)
+    for x in np.arange(8.0, 45.0, 5.2):
+        for side in SIDES:
+            m.cbox(x, side*6.05, z+.32, .3, 1.5, .7, "pipe saddle", DECK)
+    for x in (22.0, 25.4, 28.8):
+        for side in SIDES:
+            m.cylinder(x, side*2.6, z-.2, z+.85, 1.0, 12, "tank hatch", m=GREY)
+            m.cylinder(x, side*2.6, z+.8, z+.95, 1.1, 12, "hatch lid", m=DECK)
+            m.cylinder(x, side*9.7, z, z+1.7, .17, 6, "vent", m=PAINT)
+            m.sphere(x, side*9.7, z+1.75, .32, 8, PAINT, "vent head")
+    for side in SIDES:
+        m.cbox(24.6, side*10.6, z+1.1, 4.6, .6, .3, "manifold", GREY)
+        for i in range(4):
+            m.cylinder(23.0+i*1.1, z+1.1, *sorted((side*10.7, side*11.5)), .24, 8, "coupling", "y", m="hazard_red")
+        # Vehicle door in the ship's side, outlined against the plating.
+        lean = math.atan2(.41, 3.63)
+        for grow, out, finish in ((.3, .02, DECK), (0., .08, PAINT)):
+            part = m.cbox(38.0, side*12.62, 6.2, 6.8+grow, .14, 3.9+grow, "side ramp", finish)
+            part.rotate((1, 0, 0), -side*lean, (38.0, side*12.62, 6.2)).translate((0, side*out, 0))
+    deck_crane(m, 43.2, -3.4, section(.736)[1], 21.5)
+    colours = ("merchant_blue", GREY, "hull_red", "working_green")
+    for i in range(3):
+        for j, y in enumerate((-5.4, -2.7, 0, 2.7, 5.4)):
+            x = 51.0+i*6.5
+            base = section(x/length+.5)[1]
+            for tier in range(2 if (i+j) % 3 == 0 and j != 1 else 1):
+                clear = SIDES if tier else {0: (-1,), 4: (1,)}.get(j, ())
+                container(m, x, y, base+tier*2.62, colours[(i*2+j+tier) % 4], clear)
+    m.posts = [(5.6, -4.8, 26.6, -6., -12.),
+               (-length*.468, 7.6, deck+2.0, 24., 3.5),
+               (-48.3, 0, 18.4, 178., -13.)]
+
+
 BUILDERS = {
     "rn_ddg_type45": type45,
     "fra_ffg_fremm": fremm,
     "jmsdf_ddg_maya": maya,
     "ita_ddg_horizon": horizon,
     "jmsdf_dd_akizuki": akizuki,
+    "rnon_aux_maud": maud,
 }
