@@ -743,9 +743,11 @@ def enhance(d):
 
 
 if __name__ == '__main__':
+    import outcomes
     for path in sorted((ROOT/'data/scenarios').glob('*.json')):
         d = json.loads(path.read_text())
         enhance(d)
+        outcomes.apply(d)
         path.write_text(json.dumps(d, indent=2, ensure_ascii=False)+'\n')
     ops = sum(path.stem in PLANS or path.stem in LIFELINE for path in (ROOT/'data/scenarios').glob('*.json'))
     total = len(list((ROOT/'data/scenarios').glob('*.json')))

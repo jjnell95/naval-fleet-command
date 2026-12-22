@@ -409,7 +409,8 @@
         "text": "Mission deadline passed",
         "seconds": 10800
       }
-    ]
+    ],
+    "victory_text": "MV North Star reached her handover box and was held there safely."
   },
   "forces": "NATO: 2 Perry frigates, 1 cargo ship, 1 SH-60B / USSR: 1 missile corvette / neutral shipping",
   "terrain": {

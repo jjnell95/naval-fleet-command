@@ -702,7 +702,8 @@
         "seconds": 4800,
         "text": "Time ran out on the exercise."
       }
-    ]
+    ],
+    "victory_text": "All four people are safe ashore, Storis has her crate and has checked in at Ice Station."
   },
   "operation_revision": 30
 }

@@ -122,7 +122,7 @@ static func generate(recipe: Dictionary) -> Dictionary:
 				unit["air_wing"] = scaled_wing(spec, clampi(int(recipe.get("aircraft_per_carrier", 24)), 0, spec.aircraft_capacity), unit["callsign"])
 			sc["units"].append(unit)
 		if faction == "BLUE":
-			sc["objectives"]["loss"].append({"id": "flagship_lost", "type": "unit_lost", "callsigns": [names[0]], "text": "Keep the flagship afloat"})
+			sc["objectives"]["loss"].append({"id": "flagship_lost", "type": "unit_lost", "callsigns": [names[0]], "text": "Your flagship was lost"})
 		var subs: Array = roster[prefix].boats
 		var boats := subs.size()
 		for i in boats:

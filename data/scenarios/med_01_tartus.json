@@ -6814,7 +6814,8 @@
         ],
         "text": "Protected vessel lost"
       }
-    ]
+    ],
+    "victory_text": "Mistral reached her holding box and was held there safely."
   },
   "forces": "France/Italy/UK: 1 carrier (air group det), 1 amphibious ship, 1 destroyer, 1 frigate, 1 submarine, Akrotiri det  ·  Russia: 1 frigate, 1 missile corvette, 1 submarine, Khmeimim strike and patrol det, coastal battery and SAM site  ·  Neutral traffic",
   "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates.",

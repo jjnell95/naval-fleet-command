@@ -5537,7 +5537,8 @@
         "seconds": 36000,
         "text": "The transit window closed"
       }
-    ]
+    ],
+    "victory_text": "At least two tankers are through the strait and safe in the handover area."
   },
   "forces": "US/UK/France: 1 destroyer, 1 air-defence destroyer, 1 frigate, 3 tankers, Al Dhafra patrol det  ·  Iran: 6 fast attack craft, 2 missile boats, 1 midget submarine, 1 Kilo, 2 frigates, 2 UAVs, coastal, ballistic, drone and SAM sites  ·  Neutral traffic",
   "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates.",

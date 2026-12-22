@@ -11832,7 +11832,8 @@
         "seconds": 1800,
         "text": "Practice window ended; review the incomplete sonar task"
       }
-    ]
+    ],
+    "victory_text": "The sonar drill is complete: listened, localized, attacked on a measured fix and recovered the array."
   },
   "recognition_affiliations": {
     "BLUE": {

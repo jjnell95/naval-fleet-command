@@ -629,7 +629,7 @@ func _choose_state(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, inb
 		if not hostiles.is_empty() and not _pick_engagement(u, b, hostiles, now).is_empty():
 			return State.ENGAGE
 		return State.PATROL
-	if _should_withdraw(u, hostiles):
+	if _should_withdraw(u, b, hostiles):
 		return State.WITHDRAW
 	if not inbound.is_empty():
 		return State.DEFEND
@@ -649,12 +649,36 @@ static func _torpedo_among(inbound: Array) -> bool:
 	return false
 
 
-func _should_withdraw(u: Unit, hostiles: Array) -> bool:
+## A ship that turned away with nothing left to fight with stays away: the range opens, the contact
+## that sent her home drops off her plot, and she used to take up her patrol again and steam back
+## toward it with empty launchers. Rearming brings her back.
+func _should_withdraw(u: Unit, b: Dictionary, hostiles: Array) -> bool:
 	if u.is_aircraft():
 		return false  # fuel, not damage, is what sends an aircraft home, and aviation owns that
 	if Damage.health_fraction(u) < WITHDRAW_HEALTH_FRACTION:
 		return true
-	return not hostiles.is_empty() and _strike_rounds_left(u, hostiles) == 0
+	if not hostiles.is_empty() and _strike_rounds_left(u, hostiles) == 0:
+		b["spent"] = u.ai_posture != "breakout" and _ship_killers_left(u) == 0 and _carries_ship_killers(u)
+		return true
+	if bool(b.get("spent", false)):
+		b["spent"] = _ship_killers_left(u) == 0
+	return bool(b.get("spent", false))
+
+
+static func _is_ship_killer(w: WeaponSpec) -> bool:
+	return w.type in ["asm", "torpedo", "asw_rocket"]
+
+
+static func _carries_ship_killers(u: Unit) -> bool:
+	return u.weapons.any(_is_ship_killer)
+
+
+static func _ship_killers_left(u: Unit) -> int:
+	var total := 0
+	for w: WeaponSpec in u.weapons:
+		if _is_ship_killer(w):
+			total += u.magazine_count(w.id)
+	return total
 
 
 func _strike_rounds_left(u: Unit, hostiles: Array) -> int:
@@ -1812,7 +1836,7 @@ func _plan_bucket(u: Unit, t: Track, task: Dictionary) -> int:
 func _choose_plan_state(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, inbound: Array, now: float, task: Dictionary) -> State:
 	var p: AIPlan = task["plan"]
 	var role: String = task["role"]
-	if _plan_should_withdraw(u, hostiles, role):
+	if _plan_should_withdraw(u, b, hostiles, role):
 		return State.WITHDRAW
 	if not inbound.is_empty():
 		return State.DEFEND
@@ -1839,9 +1863,9 @@ func _choose_plan_state(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array
 ## A striker leaves when it is crippled or has nothing left for what is out there, as any ship
 ## would. A scout, an escort and a defender stay while they float: an empty launcher does not end
 ## a screen or a search.
-func _plan_should_withdraw(u: Unit, hostiles: Array, role: String) -> bool:
+func _plan_should_withdraw(u: Unit, b: Dictionary, hostiles: Array, role: String) -> bool:
 	if role == "strike":
-		return _should_withdraw(u, hostiles)
+		return _should_withdraw(u, b, hostiles)
 	return not u.is_aircraft() and Damage.health_fraction(u) < WITHDRAW_HEALTH_FRACTION
 
 

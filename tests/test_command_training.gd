@@ -146,3 +146,23 @@ func test_training_progress_and_pending_cycle_survive_save_restore() -> void:
 	assert_true(_until(sim, "dip_listen", 180))
 	assert_near(SimClock.sim_time, completed_at, 0.01, "the restored deployment earns credit at the same tick")
 	sim.free()
+
+func test_a_missed_raid_is_followed_by_another_so_the_lesson_can_be_finished() -> void:
+	var sim := _sim("training_missile_defence")
+	var ship := _unit(sim, "USS Practice")
+	var told: Array = []
+	sim.director.message.connect(func(text: String, _at: Vector2) -> void: told.append(text))
+	sim.unit_manager.issue_order(ship, Order.set_air_defence_mode(false))
+	var raids := 0
+	var held := false
+	for second in 900:
+		SimClock.advance(1.0)
+		var inbound := not sim.threat_manager.get_threats("BLUE").is_empty()
+		raids += int(inbound and not held)
+		held = inbound
+		if raids >= 2 and inbound: sim.unit_manager.issue_order(ship, Order.intercept())  # the first was missed
+		if sim.mission_manager.result != MissionManager.Result.RUNNING: break
+	assert_true(raids >= 2, "a second raid came: %d" % raids)
+	assert_true(told.any(func(t: String) -> bool: return t.contains("Another is coming")), "and was announced")
+	assert_eq(sim.mission_manager.result, MissionManager.Result.VICTORY, "the order it was waiting for finishes the lesson")
+	sim.free()

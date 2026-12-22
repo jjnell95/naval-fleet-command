@@ -219,7 +219,8 @@ def catalogue():
     # a conservative GAMEPLAY_ESTIMATE, which still outranges Slava's SA-N-6.
     weapon("agm84", "AGM-84 Harpoon Block 1C (air launch)", "asm", ["surface"], 65, 480, 42,
            salvo_default=2, base_pk=.78, altitude_m=10.0)
-    weapon("sm1mr", "RIM-66E SM-1MR", "sam", ["missile", "air"], 23, 1800, 38, base_pk=.48)
+    weapon("sm1mr", "RIM-66E SM-1MR", "sam", ["missile", "air"], 23, 1800, 38, base_pk=.48,
+           defence_layer="area")  # her only SAM, and the ship's area missile whatever its reach
     weapon("sm2mr", "RIM-66 SM-2MR Block II", "sam", ["missile", "air"], 45, 2000, 40,
            vls_pack=1, base_pk=.54)
     weapon("sea_sparrow", "RIM-7M NATO Sea Sparrow", "sam", ["missile", "air"], 10, 1900, 32,

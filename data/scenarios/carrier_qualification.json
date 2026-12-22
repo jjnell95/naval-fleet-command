@@ -13625,7 +13625,8 @@
         ],
         "text": "Protected vessel lost"
       }
-    ]
+    ],
+    "victory_text": "One landing aboard ship and one at an airfield: the crews are qualified."
   },
   "forces": "Charles de Gaulle, USS America, Andrea Doria and Bodo training airfield. For a vertical landing, launch a Harrier from USS America and return it to the ship.",
   "force_note": "Fictional 2027 deployment; established platform fits. Reduced air detachments; no claim of actual readiness or deployment.",
