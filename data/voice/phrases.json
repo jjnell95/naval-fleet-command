@@ -25,6 +25,7 @@
     "torpedo_inbound": ["Torpedo in the water.", "Torpedo inbound."],
     "interceptor_kill": ["Splash one.", "Threat destroyed."],
     "target_destroyed": ["Target destroyed.", "Kill confirmed."],
+    "target_hit": ["Good hit.", "Weapon impact on target."],
     "attack_broken_off": ["Breaking off. Awaiting orders.", "Attack ended. Standing by."],
     "own_ship_hit": ["We're hit. Damage control to stations.", "Taking damage. Assessing."],
     "unit_lost": ["We've lost a friendly unit.", "Friendly unit lost."],

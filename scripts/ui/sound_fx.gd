@@ -16,7 +16,7 @@ const ALERT_CUES := ["alarm", "torpedo"]
 const VARIANTS := {"launch": 3, "gun": 3, "torpedo_launch": 3, "impact": 3, "intercept": 3}
 const CUE_DB := {
 	"ping": -17.0, "launch": -11.0, "gun": -11.0, "torpedo_launch": -13.0,
-	"release": -18.0, "impact": -10.0, "intercept": -13.0,
+	"release": -18.0, "chaff": -24.0, "impact": -10.0, "intercept": -13.0,
 	"alarm": -9.0, "torpedo": -9.0, "contact": -20.0, "classified": -21.0,
 	"click": -19.0, "victory": -20.0, "defeat": -20.0,
 }
@@ -79,6 +79,12 @@ static func launch_cue(spec: WeaponSpec) -> String:
 	if spec.type == "bomb":
 		return "release"
 	return "launch"
+
+
+## What the end of a missile sounds like: a burst only for one that was shot down. One lured away
+## has gone after chaff, and nothing blew up.
+static func defeat_cue(reason: String) -> String:
+	return "intercept" if reason == "INTERCEPTED" else "chaff"
 
 
 ## Cues rotate between authored takes without touching the simulation's RNG. Limit simultaneous
