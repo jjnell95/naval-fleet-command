@@ -144,7 +144,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Left-click | Hook a platform or contact. Shift-click adds a friendly platform to the group |
 | Left-drag | Box-select friendly platforms and preview the count. Shift adds to your group. Esc cancels |
 | Alt-click | Choose one symbol or one ship in a group. Hold Shift to change an existing selection |
-| Ctrl-click | List nearby symbols in Normal, zoom in at the pointer in Classic |
+| Ctrl-click | List nearby symbols. With Classic keys on, zoom in at the pointer |
 | Ctrl-drag | Zoom into a rectangle on either keyboard layout |
 | Shift+B | Drag or click twice to measure. Shift-click adds a leg. Backspace removes a point. Esc or right-click puts the ruler away |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
@@ -167,7 +167,8 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | F2 / F4 / F5 / F6 | Symbol key / sensor rings / trails / relief |
 | Shift+F4 | Sensor coverage shading (dark beyond your sensors) |
 | L | Hooked aircraft return to deck |
-| Ctrl+L / S / W | Lat-long readout / scale / radar coverage |
+| Shift+L | Radar coverage on the regional map |
+| Ctrl+L / S | Lat-long readout / scale |
 
 **3D view**
 

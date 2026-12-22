@@ -84,6 +84,7 @@ var _json_popup: PopupPanel
 var _json_text: TextEdit
 var _json_error: Label
 var _load_menu: OptionButton
+var _filed := {}  # the mission as last opened, saved or started: what has_unsaved_work compares with
 var _syncing := false
 var _coast_name: LineEdit
 var _coast_elevation: SpinBox
@@ -456,12 +457,12 @@ func _ready() -> void:
 	var pb := HBoxContainer.new()
 	pv.add_child(pb)
 	_button(pb, "LOAD FROM TEXT", func() -> void:
-		if not _load_json_document(_json_text.text):
-			_json_error.text = _status.text
-			_json_error.show()
+		if not has_unsaved_work():
+			_import_text(_json_text.text)
 			return
+		# The question stands on the editor, under this window: put the window away while it is asked.
 		_json_popup.hide()
-		_say("Scenario imported: %s" % scenario.get("name", "?"), false))
+		_replace_document(_import_text.bind(_json_text.text)))
 	_button(pb, "COPY TO CLIPBOARD", func() -> void:
 		DisplayServer.clipboard_set(_json_text.text)
 		_say("Copied", false))
@@ -802,6 +803,21 @@ func _ask_new() -> void:
 	ConfirmDiscard.ask(self, "New mission", "Put \"%s\" aside and start an empty mission? UNDO brings it back." % str(scenario.get("name", "this mission")), "New mission", new_scenario, "Keep editing")
 
 
+## Work on the board that no file holds: opening, importing and closing the game ask about it first.
+func has_unsaved_work() -> bool:
+	return not scenario.is_empty() and not (scenario.get("units", []).is_empty() and _history.is_empty()) and scenario != _filed
+
+
+## Puts another document on the board, asking first when that would lose work. Unlike NEW, opening
+## starts a history of its own, so UNDO could not bring the old mission back.
+func _replace_document(open: Callable) -> void:
+	if not has_unsaved_work():
+		open.call()
+		return
+	_load_menu.select(0)
+	ConfirmDiscard.ask(self, "Open a mission", "\"%s\" has changes that are not saved. Opening another mission loses them." % str(scenario.get("name", "This mission")), "Open anyway", open, "Keep editing")
+
+
 ## Starts an empty mission. The one it replaces is an undo step, not thrown away.
 func new_scenario() -> void:
 	if not scenario.is_empty():
@@ -824,6 +840,7 @@ func new_scenario() -> void:
 		"objectives": {"text": "Hold the task group for 30 minutes.", "victory": [{"id": "hold", "type": "time_elapsed", "seconds": 1800, "text": "Hold for 30 minutes"}], "loss": []},
 		"units": [],
 	}
+	_filed = scenario.duplicate(true)
 	selected_index = -1
 	coast_index = -1
 	_show_document()
@@ -882,6 +899,8 @@ func load_dict(d: Dictionary, keep_undo := false) -> bool:
 		scenario["terrain"] = {"land": []}
 	if typeof(scenario["terrain"].get("land")) != TYPE_ARRAY:
 		scenario["terrain"]["land"] = []
+	if not keep_undo:
+		_filed = scenario.duplicate(true)
 	_show_document()
 	return true
 
@@ -2327,6 +2346,7 @@ func save() -> bool:
 	scenario["forces"] = document["forces"]
 	ScenarioIndex.forget(path)
 	_opened_path = path
+	_filed = scenario.duplicate(true)
 	_say("Saved %s" % path, false)
 	_refresh_load_menu()
 	return true
@@ -2369,10 +2389,25 @@ func _load_json_document(text: String) -> bool:
 	return load_dict(json.data)
 
 
+## Pasted text that will not load leaves the window up, with the reason and the text to correct.
+func _import_text(text: String) -> void:
+	if _load_json_document(text):
+		_json_popup.hide()
+		_say("Scenario imported: %s" % scenario.get("name", "?"), false)
+		return
+	_json_error.text = _status.text
+	_json_error.show()
+	if not _json_popup.visible:
+		_json_popup.popup_centered()
+
+
 func _on_load_selected(i: int) -> void:
 	if i <= 0:
 		return
-	var path: String = _load_menu.get_item_metadata(i)
+	_replace_document(_open_path.bind(str(_load_menu.get_item_metadata(i))))
+
+
+func _open_path(path: String) -> void:
 	var file := FileAccess.open(ScenarioIndex.StagedFile.readable_path(path), FileAccess.READ)
 	if file == null:
 		_say("Could not open %s (%s)" % [path, error_string(FileAccess.get_open_error())], true)
@@ -2383,6 +2418,7 @@ func _on_load_selected(i: int) -> void:
 		else:
 			scenario["id"] = "custom_" + str(scenario.get("id", "mission"))
 			scenario["name"] = str(scenario.get("name", "")) + " (copy)"
+			_filed = scenario.duplicate(true)
 			_sync_from_model()
 			_say("Opened %s. Saving writes a custom copy." % scenario.get("name", ""), false)
 	_load_menu.select(0)

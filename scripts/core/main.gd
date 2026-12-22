@@ -64,6 +64,11 @@ var _mark_remove: Button
 var _mark_position := Vector2.ZERO
 ## Simulated time of the last autosave attempt in this engagement.
 var _autosaved_at := 0.0
+var _saved_through_s := 0.0  # how much of the running engagement a save already holds
+var _holds_the_door := false  # a player's window: closing it is asked for, not simply done
+var _quit := func() -> void: get_tree().quit()
+var _quit_asked := false
+var _page_told := false
 ## Enabled for a player session after the launch arguments are checked.
 var _autosave_enabled := false
 var _fleet_operations: FleetOperations
@@ -529,6 +534,8 @@ func _ready() -> void:
 	print("[Main] %s booted (version %s) — %d units, Godot %s" % [GAME_TITLE, VERSION, simulation.unit_manager.units.size(), Engine.get_version_info()["string"]])
 	_dev = DevHarness.new(self)
 	_dev.handle_flags()
+	_holds_the_door = not scripted
+	get_tree().auto_accept_quit = scripted
 	if OS.has_feature("web"):
 		var document := JavaScriptBridge.get_interface("document")
 		if document != null:
@@ -536,6 +543,42 @@ func _ready() -> void:
 		if _web_canvas != null:
 			_web_key_listener = JavaScriptBridge.create_callback(_web_drag_key)
 			_web_canvas.addEventListener("keydown", _web_key_listener, true)
+
+
+## The window's close button. The engagement is saved as it is on the way to the desk; a mission
+## still being built, or a save that failed, is asked about. Closing again while the question is up
+## is an answer.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _holds_the_door:
+		_request_quit()
+
+
+func _request_quit() -> void:
+	if ConfirmDiscard.asking(self) != null and _quit_asked:
+		_quit.call()
+		return
+	_quit_asked = true
+	if _editor != null and _editor.has_unsaved_work():
+		_confirm_departure("Close the game", "\"%s\" in the mission editor has changes that are not saved. Closing the game loses them." % str(_editor.scenario.get("name", "The mission")), "Close anyway", _leave_engagement.bind(_quit), "Stay here")
+		return
+	_leave_engagement(_quit)
+
+
+## The page asks before its tab closes while there is something here to lose. A browser gives a
+## closing page no time to write a save.
+func _tell_page_of_unsaved_work() -> void:
+	if not OS.has_feature("web"):
+		return
+	var unsaved := has_unsaved_work()
+	if unsaved != _page_told:
+		_page_told = unsaved
+		JavaScriptBridge.eval("window.nfcUnsaved = %s;" % ("true" if unsaved else "false"), true)
+
+
+func has_unsaved_work() -> bool:
+	if _editor != null and _editor.has_unsaved_work():
+		return true
+	return not _scripted_session and save_refusal() == "" and SimClock.sim_time > _saved_through_s
 
 
 func _exit_tree() -> void:
@@ -565,6 +608,7 @@ func _process(delta: float) -> void:
 	SoundFx.set_ambient(_command_taken and not _menu.visible and not _editor.visible and not _report.visible, Detection.sea_state, SoundFx.hum_for(hooked))
 	radio.set_objective_text(_objective_summary())
 	_autosave_if_due()
+	_tell_page_of_unsaved_work()
 	_announce_unannounced_threats()
 	_call_private_contacts()
 	if SimClock.paused:
@@ -751,6 +795,7 @@ func _reset_command_screen(restoring := false) -> void:
 	if not restoring:
 		_report.begin_recording(map, radio)
 	_autosaved_at = SimClock.sim_time
+	_saved_through_s = SimClock.sim_time
 
 
 ## Where the chart opens: Vector3(centre x, centre y, extent in nautical miles). The focus the
@@ -820,8 +865,12 @@ func _write_engagement(slot: String, kind: String, label: String, snapshot: Dict
 	var payload := {"simulation": snapshot, "presentation": _capture_presentation() if screen.is_empty() else screen}
 	if slot == "":
 		SaveGame.begin_autosave(header, payload)
+		_saved_through_s = SimClock.sim_time
 		return ""
-	return SaveGame.write(SaveGame.slot_path(slot), header, payload)
+	var why := SaveGame.write(SaveGame.slot_path(slot), header, payload)
+	if why == "":
+		_saved_through_s = SimClock.sim_time
+	return why
 
 
 func quicksave() -> void:
@@ -941,6 +990,7 @@ func _autosave_if_due(leaving := false, kept := {}) -> String:
 
 func _autosave_finished(error: String) -> void:
 	if error != "":
+		_saved_through_s = -1.0
 		radio.advise("Autosave failed. " + error + ". Try Ctrl+Shift+S to save again.")
 
 
@@ -2165,7 +2215,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "toggle_relief", "label": "Relief shading", "description": "Hill-shading on land and sea floor.", "shortcut": "F6", "enabled": true, "state": _on_off(layers, "relief")},
 		{"id": "toggle_latlon", "label": "Lat/long readout", "description": "Cursor position at the bottom left of the chart.", "shortcut": "Ctrl+L", "enabled": true, "state": _on_off(layers, "latlon")},
 		{"id": "toggle_scale", "label": "Scale bar", "description": "Nautical-mile scale at the bottom left of the chart.", "shortcut": "Ctrl+S", "enabled": true, "state": _on_off(layers, "scale")},
-		{"id": "radar_coverage", "label": "Radar coverage on the regional map", "description": "Shade what your radiating radars cover.", "shortcut": "Ctrl+W", "enabled": true, "state": _on_off(layers, "radar_coverage")},
+		{"id": "radar_coverage", "label": "Radar coverage on the regional map", "description": "Shade what your radiating radars cover.", "shortcut": "Shift+L", "enabled": true, "state": _on_off(layers, "radar_coverage")},
 		{"id": "toggle_graticule", "label": "Graticule", "description": "Latitude and longitude lines on the chart.", "shortcut": "", "enabled": true, "state": _on_off(layers, "graticule")},
 		{"id": "toggle_key", "label": "Symbol key", "description": "The NTDS symbol key.", "shortcut": "F2", "enabled": true, "state": _on_off(layers, "key")},
 		{"id": "range_circle", "label": "Range circle", "description": "Draw a circle from the selected platform to the cursor. Choose again to fix it, then clear it.", "shortcut": "" if classic_keys else "B", "enabled": true},
@@ -2679,8 +2729,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_run_palette_action("toggle_latlon")
 			KEY_S:
 				_run_palette_action("toggle_scale")
-			KEY_W:
-				_run_palette_action("radar_coverage")
 			KEY_M:
 				_run_palette_action("sound")
 			KEY_E:
@@ -2727,6 +2775,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_run_palette_action("find_friendly")
 			KEY_F4:
 				_run_palette_action("toggle_coverage")
+			KEY_L:
+				_run_palette_action("radar_coverage")
 			_:
 				return
 		get_viewport().set_input_as_handled()

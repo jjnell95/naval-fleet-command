@@ -187,6 +187,12 @@ const GODOT_THREADS_ENABLED = false;
 		editing = false;
 	}, true);
 	window.addEventListener("blur", () => { editing = false; });
+	// The game keeps this flag. The browser words the question itself.
+	window.addEventListener("beforeunload", (event) => {
+		if (!window.nfcUnsaved) return;
+		event.preventDefault();
+		event.returnValue = "";
+	});
 
 	const MB = 1048576;
 	const totalBytes = Object.values(GODOT_CONFIG.fileSizes).reduce((a, b) => a + b, 0);

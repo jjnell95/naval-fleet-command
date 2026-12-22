@@ -80,7 +80,7 @@ func run(scene_tree: SceneTree) -> void:
 	await _shot("localized-contact-details")
 	main.data_display.close_details()
 	await _wait_for_guide()
-	checks["guide authorization step remains pending"] = not main.simulation.mission_manager.objective("authorize_attack").complete and main._command_guide._body.text.to_lower().contains("fire one torpedo")
+	checks["guide authorization step remains pending"] = not main.simulation.mission_manager.objective("authorize_attack").complete and main._command_guide._body.text.to_lower().contains("attack with a torpedo")
 	_finish()
 
 func _open_lesson(id: String) -> void:
