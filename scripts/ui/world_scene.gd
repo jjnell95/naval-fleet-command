@@ -34,7 +34,7 @@ const RECOVERY_WATCH_NM := 2.5
 const PLUNGE_CLEAR_M := 2500.0
 ## How long an aircraft that is hit and flies on burns, in effect time.
 const BURN_S := 9.0
-## An aircraft falling to the sea carries this far on along its course.
+## An aircraft falling to the sea from high up carries this far on along its course.
 const FALL_CARRY_M := 900.0
 ## Longest stretch of wake laid flat between two vertices near the eye; the vertex shader lifts each
 ## vertex onto the swell, so a longer one would cut through the crests between them.
@@ -1691,12 +1691,19 @@ func _retire(key: String) -> void:
 func _begin_fall(key: String, at: Vector3, heading: float) -> void:
 	if _falls.has(key):
 		return
-	var end := Vector2(at.x, at.y) + Geo.heading_to_vector(heading) * FALL_CARRY_M / WorldPresentation.NM_TO_M
-	_falls[key] = {"at": at, "end": end, "heading": heading, "born": _fall_now, "ground": minf(ground_at(WorldPresentation.to_world(end, origin_nm, 0.0)), at.z)}
+	var duration := _fall_duration(at.z)
+	var end := Vector2(at.x, at.y) + Geo.heading_to_vector(heading) * FALL_CARRY_M * duration / WorldPresentation.FALL_DURATION_S / WorldPresentation.NM_TO_M
+	_falls[key] = {"at": at, "end": end, "heading": heading, "duration": duration, "born": _fall_now, "ground": minf(ground_at(WorldPresentation.to_world(end, origin_nm, 0.0)), at.z)}
+
+
+## Seconds an aircraft takes to come down: a dead weight's fall from low, and no longer than the eye
+## will wait for from high up.
+static func _fall_duration(height_m: float) -> float:
+	return clampf(sqrt(maxf(height_m, 0.0) / 4.9), 1.0, WorldPresentation.FALL_DURATION_S)
 
 
 func _fall_progress(fall: Dictionary) -> float:
-	return clampf((_fall_now - float(fall["born"])) / WorldPresentation.FALL_DURATION_S, 0.0, 1.0)
+	return clampf((_fall_now - float(fall["born"])) / float(fall["duration"]), 0.0, 1.0)
 
 
 ## A falling aircraft's place, in chart coordinates.
@@ -1722,8 +1729,8 @@ func _carry_riders() -> void:
 			else:
 				effects.burst("splash", fall["end"], 0.0, 1.5)
 			continue
-		var drop := 2.0 * p * (float((fall["at"] as Vector3).z) - float(fall["ground"]))
-		effects.riders[key] = {"at": place, "velocity": (WorldPresentation.heading_vector(fall["heading"]) * FALL_CARRY_M + Vector3.DOWN * drop) / WorldPresentation.FALL_DURATION_S}
+		var sink := 2.0 * p * (float((fall["at"] as Vector3).z) - float(fall["ground"])) / float(fall["duration"])
+		effects.riders[key] = {"at": place, "velocity": WorldPresentation.heading_vector(fall["heading"]) * FALL_CARRY_M / WorldPresentation.FALL_DURATION_S + Vector3.DOWN * sink}
 	for key: String in effects.riders.keys():
 		if _falls.has(key):
 			continue
