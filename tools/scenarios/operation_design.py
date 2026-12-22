@@ -271,6 +271,13 @@ def _carrier(d):
              message='TASKING UPDATE: a Norwegian Orion reports a Soviet cruiser, probably Slava, near {pos}, accuracy about '
                      '15 nm. She carries sixteen Bazalts. The reserve Intruders are being readied: a Harpoon hit on her is a '
                      'bonus task, and the air-defence watch is still the mission.'),
+        # The watch is not over when the first two elements have gone home: a last one comes in the
+        # final third, when the fighters have been cycling for an hour.
+        dict(id='late_raid', side='RED', at_s_window=[4500, 5400], variants=[
+            dict(id='north', reinforcements=[_moved(second, [100.0, 210.0], [target], callsign='Backfire raid 4')]),
+            dict(id='east', reinforcements=[_moved(second, [230.0, 90.0], [target], callsign='Backfire raid 4')])]),
+        dict(id='late_raid_intercept', chance=0.7, after=['late_raid'],
+             message='Intercept: another Backfire element is airborne from the Kola and climbing out over the Norwegian Sea.'),
     ]
 
 
@@ -299,9 +306,18 @@ def _aegis(d):
     ]
 
 
+def _late(unit, position, patrol, i):
+    return _moved(unit, position, patrol, callsign=f'Badger {5 + i}')
+
+
 def _taiwan(d):
     reagan, nanchang, xian = 'USS Ronald Reagan (CVN 76)', 'Nanchang (101)', "Xi'an (153)"
     delayed = d.pop('_delayed')
+    # One radar aircraft was the surface group's only eyes. Once it was lost the group sailed on
+    # blind for the rest of the watch; the regiment has a second, ready for the late raid.
+    wing = _unit(d, 'Huian Air Base')['air_wing']
+    eye = next(entry for entry in wing if 'kj500' in entry['platform'])
+    wing.append(dict(deepcopy(eye), first_modex=eye['first_modex'] + 1, ready_after_s=9000))
     southern = [_moved(u, [u['position_nm'][0] + 20.0, -120.0 - 8.0 * i], [[0.0, -60.0], [109.6, -24.0]]) for i, u in enumerate(delayed)]
     return [
         dict(id='follow_on_raid', side='RED', at_s_window=[1200, 2400], when=held('RED', [reagan], 'CLASS_KNOWN'),
@@ -315,6 +331,13 @@ def _taiwan(d):
              objectives=dict(add=[bonus('surface_group', [nanchang, xian], "Neutralize Nanchang and Xi'an")]),
              message="TASKING UPDATE: Kadena's P-8 reports the PLAN surface group near {pos}, accuracy about 20 nm, working "
                      "south. Neutralizing Nanchang and Xi'an is a bonus task; the five-hour watch is still the mission."),
+        # Past the middle of the watch the other side tries again, from whichever side it did not
+        # commit to before anyone could know.
+        dict(id='late_raid', side='RED', at_s_window=[10800, 12600], variants=[
+            dict(id='northern_axis', reinforcements=[_late(u, u['position_nm'], u['patrol_nm'], i) for i, u in enumerate(delayed)]),
+            dict(id='southern_axis', reinforcements=[_late(u, u['position_nm'], u['patrol_nm'], i) for i, u in enumerate(southern)])]),
+        dict(id='late_raid_intercept', chance=0.7, after=['late_raid'],
+             message='Intercept: a third pair of H-6 bombers has taken off from the mainland. Expect them within the hour.'),
     ]
 
 
@@ -436,12 +459,12 @@ def _join(d, pid, callsigns=(), wing=(), role=None):
 
 def _convoy_plans(d):
     # The corvette is after the cargo ship, not the frigates: once its own radar has classified a
-    # merchant on the route it closes on her and fires at her first. An escort inside its missiles'
-    # reach is still fought (a corvette that let the frigates shoot unanswered would be no threat to
-    # anyone). A second corvette joins the hunt on arrival.
+    # merchant on the route it closes on her and fires at her first. An escort that comes close is
+    # still fought, with half her missiles (AIController keeps the rest for the merchant). At the
+    # missiles' own reach the frigates took all of them. A second corvette joins the hunt on arrival.
     _join(d, 'convoy_strike', ['Soviet missile corvette 2 (Nanuchka III)'])
     return [plan('convoy_strike', 'attack_shipping', ['Soviet missile corvette (Nanuchka III)'], priorities=['merchant'],
-                 objective_nm=[1.6, 3.6], area_radius_nm=25, threat_nm=60, budget=6, assess_s=300)]
+                 objective_nm=[1.6, 3.6], area_radius_nm=25, threat_nm=18, budget=6, assess_s=300)]
 
 
 def _barrier_plans(d):
@@ -455,7 +478,7 @@ def _carrier_plans(d):
     # Slava and the Backfires are after the carrier where the Northern Fleet expects her, and fire
     # at her once their own sensors have classified her, from separate bearings; an escort is shot
     # at only when it closes. Later raid elements join on arrival.
-    _join(d, 'carrier_strike', ['Backfire raid 2', 'Backfire raid 3'])
+    _join(d, 'carrier_strike', ['Backfire raid 2', 'Backfire raid 3', 'Backfire raid 4'])
     return [plan('carrier_strike', 'threaten_carrier', ['Slava', 'Backfire raid 1'], objective_nm=[4.5, 3.0], area_radius_nm=60,
                  package=2, assembly_window_s=600, axes_deg=[-35, 35, 0], budget=8, assess_s=420, threat_nm=20)]
 
@@ -474,7 +497,7 @@ def _taiwan_plans(d):
     # The surface group, the bombers and the ballistic battery strike the carrier together once the
     # KJ-500 or a ship has classified her, on separate axes and within one round budget, instead of
     # each emptying its launchers at the first ship it sees. The fighters fly their own sweeps.
-    _join(d, 'carrier_strike', ['Badger 3', 'Badger 4'])
+    _join(d, 'carrier_strike', ['Badger 3', 'Badger 4', 'Badger 5', 'Badger 6'])
     _join(d, 'carrier_strike', wing=[('Huian Air Base', 'kj500')], role='recon')
     return [plan('carrier_strike', 'threaten_carrier', ['Nanchang (101)', "Xi'an (153)", 'Xuzhou (530)', 'Badger 1', 'Badger 2',
                                                         'PLARF battery, Fujian interior'],
@@ -725,7 +748,7 @@ def enhance(d):
     for old in ('CVW-3 det', 'CVW-5 det'):
         d['forces'] = d.get('forces', '').replace(old, 'fictional 59-aircraft wing')
     if sid == 'pacific_02_taiwan_strait':
-        d['forces'] = d['forces'].replace('4 H-6J airborne', '4 H-6J in two raid elements')
+        d['forces'] = d['forces'].replace('4 H-6J airborne', 'H-6J in successive raid elements')
     if sid == 'cold_war_03_carrier':
         d['description'] = d['description'].replace('Two Backfire-C aircraft are inbound', 'Backfire-C aircraft approach in separate raid elements')
         d['description'] = d['description'].replace('Tomcats, Hawkeye, Vikings and Sea Kings', 'Tomcats, Hawkeyes, Vikings, Sea Kings and four Harpoon-armed Intruders')

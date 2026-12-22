@@ -120,7 +120,8 @@ func test_no_advertised_shortcut_closes_or_opens_a_browser_tab() -> void:
 	for action: Dictionary in main._palette_actions():
 		listed += "\n" + str(action.get("shortcut", ""))
 	listed += FileAccess.get_file_as_string("res://scripts/ui/cds_menus.gd")
-	for reserved in ["Ctrl+W", "Ctrl+T", "Ctrl+N", "/ S / W"]:
+	listed += FileAccess.get_file_as_string("res://scripts/ui/briefing_panel.gd")
+	for reserved in ["Ctrl-L / S / W", "Ctrl+W", "Ctrl+T", "Ctrl+N", "/ S / W"]:
 		assert_true(not listed.contains(reserved), "%s belongs to the browser" % reserved)
 	var before := main.regional.show_radar_coverage
 	_key(main, KEY_L, true)

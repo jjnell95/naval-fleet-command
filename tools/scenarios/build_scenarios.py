@@ -291,9 +291,11 @@ def bmd_picket():
     s.unit("rnon_aux_maud", "HNoMS Maud (A 530)", "BLUE", s.xy(71.5, 22.8), 60, 16)
     s.unit("usn_ssn_virginia", "USS North Dakota (SSN 784)", "BLUE", s.xy(71.9, 27.6), 110, 9,
            depth_m=140, radar_on=False)
-    s.unit("rfn_ffg_admiral_gorshkov", "Admiral Kasatonov (461)", "RED", s.xy(70.6, 33.0), 290, 17,
+    # Already at sea and closing: from the Kola gulf the pair spent the whole watch on passage and
+    # nobody on either side ever fired at a ship.
+    s.unit("rfn_ffg_admiral_gorshkov", "Admiral Kasatonov (461)", "RED", s.xy(70.95, 31.3), 290, 17,
            patrol=[s.xy(71.2, 29.6), s.xy(70.3, 34.0)])
-    s.unit("rfn_fsg_steregushchiy", "Soobrazitelny (531)", "RED", s.xy(70.4, 33.8), 290, 17,
+    s.unit("rfn_fsg_steregushchiy", "Soobrazitelny (531)", "RED", s.xy(70.8, 32.1), 290, 17,
            patrol=[s.xy(71.0, 30.4), s.xy(70.1, 34.6)])
     # Inside the screen, as the briefing and the P-3C's report say: between the pickets' line and
     # the carrier, working across the group's track. Placed east of the pickets she spent the

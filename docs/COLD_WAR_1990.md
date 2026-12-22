@@ -104,7 +104,7 @@ Each operation's events are written by `tools/scenarios/operation_design.py` and
 
 The same pass gives the Soviet force a plan (`ai_plans`; the schema is at the top of `scripts/systems/ai_plan.gd`). A plan says what the force is after; it acts only on the Soviet side's own picture, never names a NATO unit and never knows where one is.
 
-- **Northern Convoy.** The corvette is after the merchant: once its own radar has classified one on the route it closes on her and fires at her first, though an escort inside its missiles' reach is still fought. The second corvette, when one comes, joins the hunt.
+- **Northern Convoy.** The corvette is after the merchant: once its own radar has classified one on the route it closes to see whose she is, and fires at her first. An escort that comes inside 18 nm is still fought, with no more than half its missiles. The second corvette, when one comes, joins the hunt.
 - **The Iceland-Faroe Barrier.** The Victor III keeps its own breakout. A second boat, when one comes, screens it 4 nm out and fires only at what closes within 8 nm of it.
 - **Carrier Watch.** Slava and the Backfires are after the carrier, in the area the raids are sent to: they hold their rounds until their own sensors have classified her, then fire together from bearings either side of the raid axis, within an eight-round budget and a seven-minute assessment; an escort is fired at only inside 20 nm. Later raid elements join on arrival.
 

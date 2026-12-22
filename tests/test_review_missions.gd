@@ -47,7 +47,7 @@ func test_a_players_own_mission_names_the_tasks_that_won_it() -> void:
 func test_no_loss_in_a_generated_battle_is_worded_as_an_order() -> void:
 	var sc := ScenarioWorkshop.generate({"blue_ships": 1, "red_ships": 1, "blue_subs": 0, "red_subs": 0})
 	var losses: Array = sc["objectives"]["loss"]
-	assert_true(losses.any(func(o: Dictionary) -> bool: return o["id"] == "flagship_lost" and o["text"] == "Your flagship was lost"), str(losses))
+	assert_true(losses.any(func(o: Dictionary) -> bool: return o["id"] == "flagship_lost" and o["text"] == "Flagship lost"), str(losses))
 
 
 func test_a_ship_with_empty_launchers_does_not_go_back_for_more() -> void:

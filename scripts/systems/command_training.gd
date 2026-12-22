@@ -70,12 +70,13 @@ static func record_inspection(sim: Simulation, track: Track) -> void:
 ## The ship's own point defence can finish a raid before the student has read the warning. The lesson
 ## could then never be completed and ran on, silent, to its deadline.
 const RAID_PAUSE_S := 45.0
+const EXTRA_RAIDS := 6
 
 static func _send_another_raid(sim: Simulation, task: MissionObjective) -> void:
 	var opponent: Unit
 	for unit: Unit in sim.unit_manager.units:
 		if unit.alive and unit.faction != sim.player_faction: opponent = unit
-	if opponent == null: return
+	if opponent == null or int(task.practice_state.get("extra_raids", 0)) >= EXTRA_RAIDS: return
 	var missiles: Array = opponent.weapons.filter(func(w: WeaponSpec) -> bool: return w.type == "asm")
 	if missiles.is_empty(): return
 	var spec: WeaponSpec = missiles[0]
@@ -88,6 +89,7 @@ static func _send_another_raid(sim: Simulation, task: MissionObjective) -> void:
 	if not task.practice_state.has("quiet_since_s"): task.practice_state["quiet_since_s"] = SimClock.sim_time
 	if SimClock.sim_time - float(task.practice_state["quiet_since_s"]) < RAID_PAUSE_S: return
 	task.practice_state.erase("quiet_since_s")
+	task.practice_state["extra_raids"] = int(task.practice_state.get("extra_raids", 0)) + 1
 	opponent.magazines[spec.id] = opponent.magazine_count(spec.id) + 1
 	sim.director.message.emit("Exercise control: that raid is over and you gave no order to intercept. Another is coming. Press X when it is reported.", Vector2.INF)
 
