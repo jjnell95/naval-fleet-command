@@ -168,6 +168,18 @@ func test_a_jet_shot_down_falls_burning_with_a_trail_behind_it() -> void:
 	_drop(f)
 
 
+func test_a_helicopter_lost_low_over_the_water_goes_straight_in() -> void:
+	var ship := _unit("cw90_ticonderoga", "BLUE", Vector2(1, 0), 5)
+	var helo := _jet("BLUE", Vector2.ZERO, 35, 20.0)
+	var f := _pane([ship, helo])
+	var view: WorldView = f.view
+	_destroy(view, helo)
+	assert_true(view._scene.effects.splashes.patches.is_empty())
+	_fly(f, helo, 14)
+	assert_eq(view._scene.effects.splashes.patches.size(), 1, "twenty metres is not a twelve-second fall")
+	_drop(f)
+
+
 func test_action_shows_a_jet_lost_out_of_sight_of_the_tether() -> void:
 	var ship := _unit("cw90_ticonderoga", "BLUE", Vector2.ZERO, 5)
 	var jet := _jet("BLUE", Vector2(120, 0), 33, 9000.0)
