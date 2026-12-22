@@ -117,6 +117,11 @@ var _engagements: Dictionary = {}  # engagement key -> simulation time of its la
 ## launcher seconds apart and is shot down over minutes, so the longest wait is long.
 const ROUND_REPORT_QUIET_S := 3.0
 const ROUND_REPORT_MAX_S := 300.0
+## Rounds of one kind first held within this long of each other are one salvo on the radio.
+const THREAT_SALVO_S := 3.0
+## A stream of rounds is called again after this long, so it never holds one line up for good.
+const THREAT_CALL_MAX_S := 12.0
+var _threat_call: Dictionary = {}  # the inbound salvo being called: {call, line, count, first, last, impact}
 var _round_reports: Dictionary = {}  # "weapon|target" -> {name, at, outcomes {words -> rounds}, first, last, sources [[shooter, spec, track]]}
 var _cancelled_rounds: Dictionary = {}  # "shooter|weapon|reason" -> {shooter, spec, reason, count, last}
 ## Inbound rounds the side has detected but the commander's picture does not hold yet (seen only by
@@ -741,6 +746,7 @@ func _reset_command_screen(restoring := false) -> void:
 	_last_report = []
 	_engagements.clear()
 	_round_reports.clear()
+	_threat_call.clear()
 	_cancelled_rounds.clear()
 	if not restoring:
 		_report.begin_recording(map, radio)
@@ -1215,7 +1221,7 @@ func _battle_assessment() -> Dictionary:
 	if mm.result == MissionManager.Result.RUNNING:
 		var progress := {}
 		for o: MissionObjective in mm.victory_objectives + mm.loss_objectives:
-			if o.unlocked and not o.complete and not o.phase_only:
+			if o.unlocked and not o.complete:
 				progress[o] = MissionReports.progress(o, simulation.unit_manager, mm.player_faction, SimClock.sim_time)
 		return {"assessment": mm.command_estimate(_reported_losses), "objectives": mm.victory_objectives,
 			"loss_conditions": mm.loss_objectives, "progress": progress, "any_task": mm.victory_mode == "any",
@@ -3321,7 +3327,22 @@ func _announce_threat(w: Weapon) -> void:
 	SimClock.drop_to_realtime()
 	var seconds := int(w.time_to_reach_s(_nearest_own_unit_pos(w)))
 	var label := _inbound_label(w, "ANTI-RADIATION MISSILE INBOUND" if w.spec.is_anti_radiation() else "INCOMING")
-	radio.flash("%s — %s, impact in ~%d s" % [label, w.spec.display_name, seconds], "alert")
+	# A salvo is one call that counts up, not a line for each round: three lines of it used to push
+	# everything else the crew had said off the radio.
+	var call := "%s — %s" % [label, w.spec.display_name]
+	var now := SimClock.sim_time
+	if _threat_call.get("call", "") == call and now >= float(_threat_call["last"]) and now - float(_threat_call["last"]) <= THREAT_SALVO_S and now - float(_threat_call["first"]) <= THREAT_CALL_MAX_S:
+		_threat_call["count"] += 1
+		_threat_call["last"] = now
+		_threat_call["impact"] = minf(_threat_call["impact"], now + seconds)
+		var line := "%s — %d × %s, first impact in ~%d s" % [label, _threat_call["count"], w.spec.display_name, int(maxf(_threat_call["impact"] - now, 0.0))]
+		if radio.amend(_threat_call["line"], line):
+			_threat_call["line"] = line
+			Debug.event("[Defence] inbound %s detected at %.1f nm" % [w.spec.display_name, w.position.distance_to(_nearest_own_unit_pos(w))])
+			return
+	var line := "%s, impact in ~%d s" % [call, seconds]
+	_threat_call = {"call": call, "line": line, "count": 1, "first": now, "last": now, "impact": now + seconds}
+	radio.flash(line, "alert")
 	if w.spec.is_anti_radiation():
 		radio.advise("It homes on a radar that is transmitting. A silent ship that keeps moving is not where it remembers; a ship with SAMs can shoot it down instead.")
 	SoundFx.play("torpedo" if w.spec.is_torpedo() else "alarm", 1.0)

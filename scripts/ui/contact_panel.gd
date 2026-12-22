@@ -6,6 +6,9 @@ signal track_chosen(track: Track)
 signal track_located(position: Vector2)
 
 const REFRESH_S := 0.5
+## The fewest rows the list ever shows, and a row's height until there are two to measure.
+const MIN_ROWS := 4
+const ROW_STEP := 40.0
 const LOCATE_HINT := "Close the Track File and center the selected contact at the current zoom"
 const RowList = preload("res://scripts/ui/tactical_row_list.gd")
 
@@ -17,6 +20,7 @@ var _filter := "ALL"
 var _header: Label
 var _summary: Label
 var _list: RowList
+var _well: Control  # the space the list has; the list itself keeps to whole rows of it
 var _detail: RichTextLabel
 var _focus_btn: Button
 var _prev_btn: Button
@@ -32,21 +36,26 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	add_child(v)
-	var hl := Label.new()
-	hl.text = "TRACK FILE"
-	hl.theme_type_variation = "HeaderLabel"
-	v.add_child(hl)
+	# One row each for the counts and the controls: the height belongs to the contacts.
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 14)
+	v.add_child(head)
 	_header = Label.new()
 	_header.text = "0 contacts"
 	_header.theme_type_variation = "TitleLabel"
-	v.add_child(_header)
+	head.add_child(_header)
 	_summary = Label.new()
 	_summary.theme_type_variation = "DimLabel"
 	_summary.clip_text = true
-	v.add_child(_summary)
+	_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(_summary)
+	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation", 8)
+	v.add_child(controls)
 	var filter_frame := PanelContainer.new()
 	filter_frame.theme_type_variation = "SegmentedPanel"
-	v.add_child(filter_frame)
+	filter_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	controls.add_child(filter_frame)
 	var filters := HBoxContainer.new()
 	filters.add_theme_constant_override("separation", 2)
 	filter_frame.add_child(filters)
@@ -66,7 +75,8 @@ func _ready() -> void:
 		filters.add_child(b)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 4)
-	v.add_child(actions)
+	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	controls.add_child(actions)
 	_prev_btn = _nav_button("", "Inspect the previous report in the Track File", func() -> void: cycle_visible_track(-1, true))
 	UIIcons.apply(_prev_btn, "chevron_left", 18)
 	_prev_btn.custom_minimum_size.x = 36
@@ -82,22 +92,25 @@ func _ready() -> void:
 	_list = RowList.new()
 	_list.configure_rows(13, 12, 36)
 	_list.max_text_lines = 2
-	_list.custom_minimum_size.y = 112
 	_list.add_theme_font_size_override("font_size", 13)
-	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_list.size_flags_stretch_ratio = 1.1
 	_list.resized.connect(func() -> void: _list.fixed_column_width = maxi(int(_list.size.x) - 24, 100))
 	_list.focus_mode = Control.FOCUS_ALL
 	_list.tooltip_text = "Click a contact to inspect it. Double-click or press Enter to show it on the chart."
 	_list.item_selected.connect(_choose_row)
 	_list.item_activated.connect(_on_item_activated)
-	v.add_child(_list)
-	# The contact's detail and the air-defence board share the page's width: on the boards the
-	# page is wide and not tall, and stacked they overflowed it.
+	# The page is wide and not tall: the contacts, the one in hand and the air-defence board stand
+	# side by side at its full height. Stacked, the list had room for under three rows.
 	var lower := HBoxContainer.new()
 	lower.add_theme_constant_override("separation", 8)
 	lower.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(lower)
+	_well = Control.new()
+	_well.clip_contents = true
+	_well.custom_minimum_size = Vector2(230, MIN_ROWS * ROW_STEP + 8)
+	_well.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_well.add_child(_list)
+	_well.resized.connect(_fit_rows)
+	lower.add_child(_well)
 	_detail = RichTextLabel.new()
 	_detail.bbcode_enabled = true
 	_detail.fit_content = false
@@ -105,16 +118,29 @@ func _ready() -> void:
 	_detail.selection_enabled = false
 	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_detail.custom_minimum_size.y = 95
+	_detail.custom_minimum_size = Vector2(230, 95)
 	lower.add_child(_detail)
 	var board := DefenceBoard.new()
 	board.contacts = self
-	board.custom_minimum_size = Vector2(560, 196)
+	board.custom_minimum_size = Vector2(430, 176)
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	board.size_flags_stretch_ratio = 1.4
 	board.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	lower.add_child(board)
 	_sync_nav_buttons()
 	visibility_changed.connect(_sync_visibility)
 	_sync_visibility()
+
+
+## The list stands a whole number of rows tall, so the last one showing is never cut in half.
+func _fit_rows() -> void:
+	var frame := _list.get_theme_stylebox("panel").get_minimum_size().y
+	var step := ROW_STEP
+	if _list.item_count > 1:
+		_list.force_update_list_size()
+		step = maxf(_list.get_item_rect(1).position.y - _list.get_item_rect(0).position.y, 1.0)
+	_list.position = Vector2.ZERO
+	_list.size = Vector2(_well.size.x, frame + maxf(floorf((_well.size.y - frame) / step), 1.0) * step)
 
 
 func _nav_button(text: String, tip: String, action: Callable) -> Button:
@@ -268,6 +294,7 @@ func refresh() -> void:
 	var selection_changed := selected_id != _shown_selection_id
 	if rebuild_rows:
 		_list.clear_rows()
+		_fit_rows.call_deferred()
 	var sel_idx := -1
 	for i in tracks.size():
 		var t: Track = tracks[i]

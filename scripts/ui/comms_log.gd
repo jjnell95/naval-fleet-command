@@ -151,6 +151,13 @@ func received(row: Dictionary) -> bool:
 	return seen
 
 
+## A report already on the page was rewritten: redraw it without counting another.
+func amended() -> void:
+	if not _queued:
+		_queued = true
+		_flush.call_deferred()
+
+
 func _flush() -> void:
 	if not _queued:
 		return
