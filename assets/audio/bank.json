@@ -429,6 +429,20 @@
       "sha256": "9bc6dd6bfb02d647c40fd449991b16e2e81bc900d192c8230b2086010a5b328c"
     },
     {
+      "file": "assets/audio/crew/bridge/target_hit_0.ogg",
+      "seconds": 0.839,
+      "sample_rate": 24000,
+      "peak_dbfs": -6.42,
+      "sha256": "22b5e613b7811604c666ffbe62f0116b37d4170e90fea6eef481810b7055e98c"
+    },
+    {
+      "file": "assets/audio/crew/bridge/target_hit_1.ogg",
+      "seconds": 1.6923,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.26,
+      "sha256": "8bced0f3653c97f0c7aa3f5ff0a13aaf25040cb25cdeb4f7126d3e3ababf5c70"
+    },
+    {
       "file": "assets/audio/crew/bridge/torpedo_away_0.ogg",
       "seconds": 1.159,
       "sample_rate": 24000,
@@ -863,6 +877,20 @@
       "sha256": "6735b451d87f12333bef1138014bab7fc7d3937d95ac459f57748598649cc06a"
     },
     {
+      "file": "assets/audio/crew/watch/target_hit_0.ogg",
+      "seconds": 1.159,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.38,
+      "sha256": "4a6c8ef0669ec8a2f659dbfac229676f254664bc16335064e7144214a60fb4f0"
+    },
+    {
+      "file": "assets/audio/crew/watch/target_hit_1.ogg",
+      "seconds": 2.2043,
+      "sample_rate": 24000,
+      "peak_dbfs": -4.36,
+      "sha256": "d66e159a4a4832c91cb696459526c547257abd54f1b9dc41bbdded120176391a"
+    },
+    {
       "file": "assets/audio/crew/watch/torpedo_away_0.ogg",
       "seconds": 1.6283,
       "sample_rate": 24000,
@@ -910,6 +938,13 @@
       "sample_rate": 24000,
       "peak_dbfs": -9.06,
       "sha256": "19effa28344258ce7a7fae5f2de28146b5a300c33a98cd65919be172f2d799e6"
+    },
+    {
+      "file": "assets/audio/effects/chaff_0.ogg",
+      "seconds": 0.9,
+      "sample_rate": 24000,
+      "peak_dbfs": -3.02,
+      "sha256": "222fa1c76ab5e6f1cb56ba2c114c419d754dd21b354124637212963098d4b058"
     },
     {
       "file": "assets/audio/effects/classified_0.ogg",

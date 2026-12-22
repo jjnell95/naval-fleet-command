@@ -121,11 +121,14 @@ var _engagements: Dictionary = {}  # engagement key -> simulation time of its la
 ## added for the quiet interval, or it has waited the longest a report may. A salvo leaves the
 ## launcher seconds apart and is shot down over minutes, so the longest wait is long.
 const ROUND_REPORT_QUIET_S := 3.0
+## Hits on one contact closer together than this (simulation seconds) are one salvo to the crew.
+const HIT_CALL_GAP_S := 10.0
 const ROUND_REPORT_MAX_S := 300.0
 ## Rounds of one kind first held within this long of each other are one salvo on the radio.
 const THREAT_SALVO_S := 3.0
 ## A stream of rounds is called again after this long, so it never holds one line up for good.
 const THREAT_CALL_MAX_S := 12.0
+var _hits_called: Dictionary = {}  # track id -> simulation time of the latest hit on it, for the crew's call
 var _threat_call: Dictionary = {}  # the inbound salvo being called: {call, line, count, first, last, impact}
 var _round_reports: Dictionary = {}  # "weapon|target" -> {name, at, outcomes {words -> rounds}, first, last, sources [[shooter, spec, track]]}
 var _cancelled_rounds: Dictionary = {}  # "shooter|weapon|reason" -> {shooter, spec, reason, count, last}
@@ -791,6 +794,7 @@ func _reset_command_screen(restoring := false) -> void:
 	_engagements.clear()
 	_round_reports.clear()
 	_threat_call.clear()
+	_hits_called.clear()
 	_cancelled_rounds.clear()
 	if not restoring:
 		_report.begin_recording(map, radio)
@@ -3452,16 +3456,17 @@ func _on_weapon_defeated(threat: Weapon, reason: String, by_unit: Unit) -> void:
 		if not _receives_report(by_unit): return
 		map.add_effect(threat.position, "intercept" if reason == "INTERCEPTED" else "decoy", true)
 		_world_view.add_effect(threat.position, "intercept" if reason == "INTERCEPTED" else "decoy", true, _effect_height(threat))
-		SoundFx.play("intercept", 0.3)
+		SoundFx.play(SoundFx.defeat_cue(reason), 0.3)
 		radio.flash("%s %s" % [threat.spec.display_name, reason.to_lower()], "good", by_unit)
 		if reason == "INTERCEPTED":
 			voice.say("interceptor_kill", by_unit)
 	Debug.event("[Defence] %s %s by %s" % [threat.spec.display_name, reason, by_unit.callsign if by_unit != null else "?"])
 
 
-## Where the 3D view draws what happened to a round: at its height, or on the sea over a torpedo.
+## Where the 3D view draws what happened to a round: where it draws the round, or on the sea over a
+## torpedo.
 static func _effect_height(threat: Weapon) -> float:
-	return 0.0 if threat.spec.is_torpedo() else threat.spec.altitude_m
+	return 0.0 if threat.spec.is_torpedo() else WorldPresentation.weapon_height_m(threat)
 
 
 func _on_decoys_spent(u: Unit, count: int) -> void:
@@ -3664,9 +3669,20 @@ func _on_weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: boo
 		radio.flash("Hit on %s%s" % [what, whose], "alert", null, radio._reported_position(t))
 	elif t != null:
 		radio.flash("Hit", "good", t)
+		if t.identity == "HOSTILE" and target.alive and faction == simulation.player_faction:
+			_call_target_hit(t)
 	elif faction == simulation.player_faction:
 		radio.flash("Weapon hit", "good")
 	Debug.event("[Combat] %s hit %s (%s, %.0f%%)" % [spec.display_name, target.callsign, Damage.condition_text(target), Damage.health_fraction(target) * 100.0])
+
+
+## The crew's word for a hit that did not finish the target; a kill is called as one instead. A salvo
+## arriving together is one call.
+func _call_target_hit(t: Track) -> void:
+	var last := float(_hits_called.get(t.id, -INF))
+	_hits_called[t.id] = SimClock.sim_time
+	if SimClock.sim_time - last >= HIT_CALL_GAP_S:
+		voice.say("target_hit", null, {"track": t})
 
 
 ## Whether the own round that has just hit this unit was fired at some other contact: a seeker
