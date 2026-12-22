@@ -35,6 +35,7 @@ import build_transport_planes as transport_planes  # noqa: E402
 import build_airfields as airfields  # noqa: E402
 import build_escorts as escorts  # noqa: E402
 import build_northern_escorts as northern  # noqa: E402
+import build_allied_escorts as allied  # noqa: E402
 import build_lifeline_ships as lifeline_ships  # noqa: E402
 import build_working_decks as working_decks  # noqa: E402
 import build_polar as polar  # noqa: E402
@@ -336,70 +337,6 @@ def build_type052d(m, spec):
         m.boat(x(.30), sign * B * .40, d(.32) + 2.5)
     helipad(m, x(.055), 0, d(.055) + .12, min(B * .30, L * .05))
     liferafts(m, s, (.22, .32, .47), B * .40, d(.4) + 6.7)
-    finish_surface(m, s, spec)
-
-
-def build_maya(m, spec):
-    L = spec["length_m"]
-    B, dr, fa, ff = 21.0, 6.4, 5.4, 8.6
-    s = Ship(m, L, B, dr, fa, ff, stations=44, transom=.78, fullness=.52, flare=1.02)
-    x, d = s.x, s.d
-    bulbous_bow(m, s)
-    # Aegis deckhouse: four fixed arrays on a larger hull than a Burke, twin stacks, one hangar.
-    m.prism(x(.46), x(.67), -B * .42, B * .42, d(.56), d(.56) + 7.4, .7, "deckhouse")
-    m.prism(x(.54), x(.66), -B * .33, B * .33, d(.56) + 7.4, d(.56) + 10.6, .4, "bridge")
-    m.prism(x(.33), x(.46), -B * .36, B * .36, d(.42), d(.42) + 5.8, .6, "midhouse")
-    m.hangar(x(.14), x(.32), B, d(.24), 5.9)
-    for sign in (-1, 1):
-        m.radar_face(x(.645), sign * B * .42, d(.56) + 1.6, 4.4, 4.4, sign)
-        m.radar_face(x(.475), sign * B * .42, d(.56) + 1.6, 4.4, 4.4, sign)
-        m.boat(x(.44), sign * B * .43, d(.45) + 2.0)
-    m.prism(x(.555), x(.60), -2.2, 2.2, d(.56) + 10.6, d(.56) + 20.5, 1.0, "mast_tower")
-    m.lattice_mast(x(.58), 0, d(.56) + 20.5, spec["mast_height_m"] - 1.0, 2.2, .8)
-    m.cbox(x(.58), 0, spec["mast_height_m"], .9, 4.6, 1.2, "search_array", "array_face")
-    m.funnel(x(.44), 0, d(.42) + 5.8, 4.8, 4.2, 5.2, -.5)
-    m.funnel(x(.355), 0, d(.42) + 5.8, 4.8, 4.2, 5.2, -.5)
-    m.mast(x(.36), 0, d(.42) + 10.6, d(.42) + 22.0, .28, 4.5)
-    m.gun(x(.82), 0, d(.82), big=True)
-    m.vls(x(.69), x(.75), 0, d(.72) + .4, B * .40)
-    m.vls(x(.20), x(.30), 0, d(.24) + 6.1, B * .50)
-    m.ciws(x(.64), 0, d(.56) + 10.6)
-    m.ciws(x(.17), 0, d(.24) + 5.9)
-    for sign in (-1, 1):
-        canister_pack(m, x(.395), sign * B * .28, d(.42) + 5.9, 4, 4.8, .30, heading=sign * .18)
-    helipad(m, x(.07), 0, d(.07) + .12, min(B * .30, L * .05))
-    liferafts(m, s, (.18, .26, .40, .50), B * .41, d(.4) + 6.0)
-    finish_surface(m, s, spec)
-
-
-def build_akizuki(m, spec):
-    L = spec["length_m"]
-    B, dr, fa, ff = 18.3, 5.4, 4.8, 8.2
-    s = Ship(m, L, B, dr, fa, ff, stations=40, transom=.76, fullness=.53, flare=1.0)
-    x, d = s.x, s.d
-    # A tall deckhouse wearing the FCS-3A panels high on its forward corners, one enclosed mast
-    # behind the bridge, a single stack, and the aft panels on the hangar block.
-    m.prism(x(.44), x(.67), -B * .43, B * .43, d(.54), d(.54) + 6.6, .8, "deckhouse")
-    m.prism(x(.50), x(.64), -B * .36, B * .36, d(.54) + 6.6, d(.54) + 11.4, .6, "bridge")
-    for sign in (-1, 1):
-        m.radar_face(x(.61), sign * B * .36, d(.54) + 7.6, 3.4, 3.2, sign)
-        m.front_array(x(.64), sign * 3.4, d(.54) + 7.6, 3.4, 3.2, 1)
-    m.prism(x(.52), x(.58), -2.8, 2.8, d(.54) + 11.4, d(.54) + 22.0, 1.4, "pyramid_mast")
-    m.mast(x(.55), 0, d(.54) + 22.0, spec["mast_height_m"] + .5, .25, 4.0)
-    m.prism(x(.33), x(.44), -B * .34, B * .34, d(.40), d(.40) + 6.0, .6, "midhouse")
-    m.funnel(x(.395), 0, d(.40) + 6.0, 5.6, 4.6, 6.0, -.5)
-    m.hangar(x(.12), x(.30), B, d(.22), 6.4)
-    m.prism(x(.24), x(.30), -B * .26, B * .26, d(.22) + 6.4, d(.22) + 9.6, .4, "aft_block")
-    for sign in (-1, 1):
-        m.radar_face(x(.28), sign * B * .26, d(.22) + 6.6, 3.0, 2.8, sign)
-        m.boat(x(.36), sign * B * .43, d(.38) + 1.5)
-        canister_pack(m, x(.32), sign * B * .27, d(.40) + 6.1, 4, 4.8, .30, heading=sign * .20)
-    m.gun(x(.82), 0, d(.82), big=True, stealth=True)
-    m.vls(x(.70), x(.76), 0, d(.72) + .4, B * .44)
-    m.ciws(x(.64), 0, d(.54) + 11.4)
-    m.ciws(x(.15), 0, d(.22) + 6.4)
-    helipad(m, x(.06), 0, d(.06) + .12, min(B * .30, L * .05))
-    liferafts(m, s, (.20, .30, .48), B * .41, d(.4) + 6.2)
     finish_surface(m, s, spec)
 
 
@@ -708,46 +645,6 @@ def carrier_markings(m, L, B, z, angle=.12, catapults=True):
 # --------------------------------------------------------------------------------------------
 # Auxiliaries and civil
 # --------------------------------------------------------------------------------------------
-
-
-def build_maud(m, spec):
-    s = Ship(m, spec["length_m"], 26.0, 7.2, 7.2, 11.6, stations=44,
-             transom=.84, fullness=.65, bow_power=1.7)
-    x, d = s.x, s.d
-    bulbous_bow(m, s)
-    # Keep the stern free for the catalogue's helicopter spot, with the hangar facing it.
-    pad_z = d(.25) * 1.12 + .25
-    m.plate([(x(.005), -10.0), (x(.13), -12.0), (x(.27), -12.0),
-             (x(.27), 12.0), (x(.13), 12.0), (x(.005), 10.0)],
-            d(0), pad_z, "landing_deck", "flight_deck")
-    pad_x = x(.125)
-    m.circle(pad_x, 0, pad_z + .025, 9.1, .38)
-    for yy in (-2.0, 2.0):
-        m.stripe((pad_x - 3.2, yy, pad_z + .035), (pad_x + 3.2, yy, pad_z + .035), .5)
-    m.stripe((pad_x, -2.0, pad_z + .035), (pad_x, 2.0, pad_z + .035), .5)
-
-    base = pad_z - .2
-    m.hangar(x(.26), x(.39), 25.0, base, 7.2)
-    m.prism(x(.35), x(.52), -11.2, 11.2, base, base + 9.0, .45, "accommodation")
-    m.box(x(.37), x(.50), -9.0, 9.0, base + 9.0, base + 12.3, "upper_house")
-    m.box(x(.41), x(.505), -11.7, 11.7, base + 12.3, base + 15.2, "bridge")
-    m.funnel(x(.355), 0, base + 9.0, 9.5, 4.7, 6.6, -.8)
-    m.mast(x(.445), 0, base + 15.2, spec["mast_height_m"], .50, 7.5)
-    # Open cargo deck ahead of the bridge. The two gantries are visible end-on as portals.
-    for t in (.60, .73):
-        z = d(t) * 1.12
-        for sign in (-1, 1):
-            yy = sign * 8.0
-            m.cbox(x(t), yy, z + 7.7, 1.65, 1.35, 15.4, "cargo_upright")
-            m.rod((x(t) - 5.0, yy, z), (x(t), yy, z + 10.8),
-                  .30, "cargo_stay", "naval_paint", 6)
-            m.rod((x(t), yy, z + 11.0), (x(t), sign * 4.0, z + 15.0),
-                  .42, "cargo_brace", "naval_paint", 6)
-        m.cbox(x(t), 0, z + 15.0, 2.0, 17.5, 1.35, "cargo_gantry")
-        m.box(x(t) - 4, x(t) + 4, -3.0, 3.0, z - .25, z + 2.0, "deck_casing")
-    for yy in (-1.55, 1.55):
-        m.cylinder(yy, d(.65) * 1.12 + .4, x(.52), x(.79), .4, 10, "deck_pipe", "x")
-    finish_surface(m, s, spec)
 
 
 def build_type903a(m, spec):
@@ -1067,8 +964,6 @@ def build_drone_site(m, spec):
 BUILDERS = {
     "pla_ddg_type055": build_type055,
     "pla_ddg_type052d": build_type052d,
-    "jmsdf_ddg_maya": build_maya,
-    "jmsdf_dd_akizuki": build_akizuki,
     "pla_ffg_type054a": build_type054a,
     "jmsdf_ffm_mogami": build_mogami,
     "irn_ffg_moudge": build_moudge,
@@ -1080,7 +975,6 @@ BUILDERS = {
     "pla_cv_shandong": build_shandong,
     "jmsdf_ddh_izumo": build_izumo,
     "pla_aor_type903a": build_type903a,
-    "rnon_aux_maud": build_maud,
     "pla_ssn_type093b": build_type093b,
     "pla_ssk_type039a": build_type039a,
     "jmsdf_ssk_taigei": build_taigei,
@@ -1115,6 +1009,7 @@ BUILDERS.update(polar.BUILDERS)
 BUILDERS.update(airfields.BUILDERS)
 BUILDERS.update(escorts.BUILDERS)
 BUILDERS.update(northern.BUILDERS)
+BUILDERS.update(allied.BUILDERS)
 BUILDERS.update(air_force.BUILDERS)
 BUILDERS.update(lightning.BUILDERS)
 BUILDERS.update(uncrewed.BUILDERS)
@@ -1162,7 +1057,9 @@ def build_one(sid, spec, is_weapon):
     entry = {"kind": "weapon" if is_weapon else "platform"}
     if not is_weapon:
         entry["domain"] = spec["domain"]
-        if any(sid in source.BUILDERS for source in (northern, air_force, lightning, uncrewed, patrol_air, shipboard_rotors, strike_air)):
+        if sid in allied.BUILDERS:
+            entry["recognition_revision"] = "2026-12-22"
+        elif any(sid in source.BUILDERS for source in (northern, air_force, lightning, uncrewed, patrol_air, shipboard_rotors, strike_air)):
             entry["recognition_revision"] = "2026-12-17"
         elif sid in ("usn_ssn_virginia", "cw90_f14a", "usn_helo_mh60r"):
             entry["recognition_revision"] = "2026-12-11"
