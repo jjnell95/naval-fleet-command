@@ -79,6 +79,27 @@ class Block:
         for a, b in posts:
             m.rod(a, b, .085, "mullion", PAINT, 4)
 
+    def facet(self, face, z, width, height, clip=.24, shift=0.):
+        """A framed array lying flat on one of the eight faces. Faces run from
+        0 to starboard, forward past 2 on the bow, 4 to port and 6 aft."""
+        lo, hi = (np.asarray(self.ring(h)) for h in (z-.5, z+.5))
+        j = (face+1) % 8
+        centre = (lo[face]+lo[j]+hi[face]+hi[j])/4
+        u = lo[j]-lo[face]
+        u /= np.linalg.norm(u)
+        v = (hi[face]+hi[j]-lo[face]-lo[j])/2
+        v -= u*(v@u)
+        v /= np.linalg.norm(v)
+        n = np.cross(u, v)
+        for grow, out, paint in ((.24, .07, DECK), (0., .16, GREY)):
+            a, b = width/2+grow, height/2+grow
+            c = min(a, b)*2*clip
+            outline = [(-a+c, -b), (a-c, -b), (a, -b+c), (a, b-c), (a-c, b), (-a+c, b), (-a, b-c), (-a, -b+c)]
+            verts = [centre+u*(p+shift)+v*q+n*d for d in (-.1, out) for p, q in outline]
+            faces = [tuple(reversed(range(8))), tuple(range(8, 16))]
+            faces += [(i, (i+1) % 8, (i+1) % 8+8, i+8) for i in range(8)]
+            self.m.add("array", verts, faces, paint)
+
     def edge_rails(self, a=None, b=None, inset=.3):
         z = self.z1
         aft, fore, w, back, front = self.at(z)
@@ -150,6 +171,27 @@ def light_gun(m, x, y, z, side):
 def fog_dome(m, x, y, z, r, tall=.8):
     m.cylinder(x, y, z, z+tall, r*.52, 8, "dome pedestal", m=GREY)
     m.sphere(x, y, z+tall+r*.72, r, 12)
+
+
+def director(m, x, y, z, turn=0., r=1.15):
+    """Illuminator dish on a forked mounting."""
+    m.cylinder(x, y, z, z+.9, .75, 10, "director base", r_top=.6, m=GREY)
+    mark = m.mark()
+    for side in SIDES:
+        m.cbox(x-.1, y+side*.75, z+1.6, .5, .24, 1.7, "fork", PAINT)
+    m.cbox(x-.35, y, z+1.75, .9, 1.1, 1., "drive", PAINT)
+    m.cylinder(y, z+1.85, x+.1, x+.55, r*.55, 14, "dish", "x", r_top=r, m=WHITE)
+    m.rod((x+.5, y, z+1.85), (x+1.25, y, z+1.85), .09, "feed", BLACK, 5)
+    for part in m.since(mark):
+        part.rotate((0, 0, 1), turn, (x, y, z))
+
+
+def raft_rack(m, x, y, z, count=4):
+    """Canister rafts on an inclined cradle at the deck edge."""
+    for i in range(count):
+        m.cylinder(y, z+.62, x+i*1.62, x+i*1.62+1.4, .42, 8, "life raft", "x", m=WHITE)
+        m.cbox(x+i*1.62+.7, y, z+.62, .12, .92, .92, "raft strap", DECK)
+    m.cbox(x+count*.81, y, z+.14, count*1.62+.3, 1.0, .16, "raft cradle", GREY)
 
 
 def flagstaff(m, x, y, z, tall=3.6):
@@ -495,7 +537,125 @@ def fremm(m, spec):
                (-43.3, 1.6, 15.3, 176., -13.)]
 
 
+def plated_mast(m, x, z, top, base=2.7, rake=-2.4):
+    """Raked, slab-sided mast with three yards and the ship's ensign."""
+    mast = Block(m, z, top, (x-base, x+base, base*.86, .9, .9), (x+rake-.75, x+rake+.65, .62, .25, .25), name="plated mast")
+    tall = top-z
+    for f, half in ((.36, 6.0), (.60, 4.5), (.83, 2.7)):
+        h, xx = z+tall*f, x+rake*f
+        yard(m, xx, h, half, 1.7, (1., .62) if f < .7 else (1.,))
+        mast.loft(h-.1, h+.12, .16, DECK, "yard step")
+    halyards(m, x+rake*.36, 5.8, z+tall*.36, z-3.2)
+    m.cbox(x+rake*.5+2.1, 0, z+tall*.46, 1.9, 2.7, .22, "scanner step", DECK)
+    m.rod((x+rake*.5+2.7, 0, z+tall*.46), (x+rake*.42+1.1, 0, z+tall*.34), .12, "bracket", GREY, 5)
+    m.mast(x+rake*.5+2.3, 0, z+tall*.46, z+tall*.46+.85, .2, m=GREY)
+    m.cbox(x+rake*.5+2.3, 0, z+tall*.46+1.05, .42, 3.5, .42, "surface scanner", WHITE)
+    m.cylinder(x+rake-.05, 0, top-.05, top+1.2, .72, 12, "beacon", r_top=.66, m=WHITE)
+    m.mast(x+rake-.05, 0, top+1.1, top+3.2, .07, m=BLACK)
+    for side in SIDES:
+        m.cbox(x+rake*.7, side*1.5, z+tall*.69, 1.25, 1.1, 1.15, "receiver", GREY)
+    h = z+tall*.60
+    flagstaff(m, x+rake*.60, 3.3, h, 3.5)
+    return mast
+
+
+def maya(m, spec):
+    """Tall eight-sided bridge block with four angled arrays, a plated raked
+    mast, two separated funnels and a long hangar with cells in its roof."""
+    length = spec["length_m"]
+    section = hull(m, length, 22.2, 6.4, freeboard=5.75, rise=4.5, entry=.51, taper=.24)
+    forecastle(m, length, section, breakwater=.873)
+    bollards(m, 58.4, 4.4, section(.844)[1])
+    bollards(m, -18, 9.6, 5.75)
+    deck = 5.8
+    low = Block(m, 5.3, 11.4, (4.6, 39.6, 9.9, 3.0, 5.6), (5.0, 38.2, 9.3, 3.0, 5.5))
+    low.roof(.05)
+    house = Block(m, 11.3, 19.0, (6.4, 35.2, 9.3, 5.0, 6.0), (7.7, 32.5, 8.0, 4.4, 5.5), name="array house")
+    for face in (1, 3, 5, 7):
+        house.facet(face, 15.1, 4.3 if face in (1, 3) else 3.9, 4.2)
+    house.roof(.05)
+    for side in SIDES:
+        house.louvre(14.6, 14.0, 5.2, 3.0, 6)
+        house.shutter(21.6, 16.9, 4.2, 1.7, side, GREY)
+        house.door(20.4, 12.55, side)
+        for i in range(5):
+            x = 14.0+i*2.5
+            m.cylinder(x, 9.9, *sorted((side*(low.side(9.9)-.1), side*(low.side(9.9)+.09))), .3, 8, "porthole", "y", m=GLASS)
+        low.shutter(30.0, 8.6, 4.4, 2.6, side)
+        low.louvre(9.4, 8.7, 4.2, 2.7, 6)
+        low.door(25.7, 6.9, side)
+        low.door(13.4, 6.9, side)
+        life_ring(m, 27.4, side*(low.side(7.2)+.1), 7.2)
+        pipe_runs(m, 14.8, 23.4, side*(low.side(7.7)+.1), 7.6, side)
+        rails(m, 7.4, 32.4, side*9.05, 11.5)
+        raft_rack(m, 9.2, side*8.65, 11.5, 3)
+    # Bridge above the arrays, wrapped in glass, with open wings.
+    bridge = Block(m, 18.9, 22.5, (13.2, 31.2, 7.3, 1.2, 4.2), (13.4, 30.7, 7.0, 1.2, 4.0), name="bridge")
+    bridge.windows(20.15, 21.7, 17.2)
+    bridge.loft(21.84, 22.1, .5, DECK, "brow")
+    bridge.roof(.3)
+    bridge.edge_rails(15.2, 24.6)
+    for side in SIDES:
+        m.cbox(24.6, side*8.4, 18.98, 5.4, 3.0, .3, "bridge wing", GREY)
+        m.box(21.9, 27.3, *sorted((side*9.75, side*9.9)), 19.1, 20.25, "wing screen", PAINT)
+        m.cbox(25.6, side*9.0, 19.9, .75, .75, 1.4, "wing pelorus", PAINT)
+        bridge.door(15.9, 20.05, side)
+        fog_dome(m, 28.2, side*4.9, 22.5, .62, .4)
+        m.mast(19.2, side*6.2, 22.4, 27.6, .07, m=BLACK)
+        m.cbox(9.9, side*6.1, 19.05, 3.6, 3.4, .3, "dome platform", GREY)
+        fog_dome(m, 9.9, side*6.2, 19.15, 1.3, .6)
+    director(m, 26.2, 0, 22.45)
+    close_in(m, 35.3, 0, 11.5)
+    Block(m, 18.9, 23.6, (8.2, 17.0, 4.3, 1.2, 1.2), (8.7, 16.0, 3.5, 1., 1.), name="mast house").roof(.12)
+    plated_mast(m, 12.2, 23.5, 38.2, 2.9, -2.7)
+    # Two funnels a long way apart, with the boats and tubes between them.
+    waist = Block(m, 5.3, 10.5, (-32.4, 6.0, 6.5, .6, .6), (-32.4, 6.0, 6.2, .6, .6), name="waist")
+    waist.roof(.45)
+    waist.edge_rails(-15.2, -8.6, inset=.1)
+    for x in (.2, -23.2):
+        funnel(m, 10.4, 21.0, (x-5.9, x+5.7, 5.4, 1.6, 1.6), (x-5.2, x+3.3, 3.6, 1.2, 1.2),
+               [(x+dx, y, .98) for dx in (-3.1, .9) for y in (-1.5, 1.5)])
+        for side in SIDES:
+            waist.louvre(x, 7.9, 4.8, 2.9, 7)
+    tube_packs(m, -15.2, 10.6, 7.0, 1.6, 4, 1.3, .46)
+    for side in SIDES:
+        launch(m, -10.8, side*8.6, 7.7, side)
+        waist.door(-17.4, 6.9, side)
+        waist.door(-5.4, 6.9, side)
+        life_ring(m, -18.8, side*(waist.side(7.2)+.1), 7.2)
+        for i in range(3):
+            m.rod((-30.2, side*(7.6+i*.32), 6.35+i*.62), (-26.6, side*(7.6+i*.32)+side*.6, 6.35+i*.62), .3, "torpedo tube", GREY, 8)
+        m.cbox(-28.4, side*7.9, 6.0, 1.4, 1.6, .7, "tube mounting", DECK)
+        raft_rack(m, -3.4, side*7.2, 5.7, 3)
+    # Long after house: cells forward, directors on a step, then the hangar.
+    hang = Block(m, 5.3, 13.4, (-59.0, -31.6, 9.1, 1.0, 1.3), (-59.0, -32.2, 8.35, 1.0, 1.3), name="hangar")
+    hang.roof(.08)
+    hang.edge_rails(-57.4, -34.0)
+    flight_deck(m, length, -59.0, deck, 19.0, hang, shutter=6.1)
+    for side in SIDES:
+        hang.louvre(-36.2, 10.8, 4.4, 2.3, 5)
+        for x in (-42.2, -46.2, -50.2):
+            hang.shutter(x, 9.5, 3.5, 4.0, side)
+        hang.door(-38.4, 6.95, side)
+        hang.door(-55.6, 6.95, side)
+        life_ring(m, -54.0, side*(hang.side(7.2)+.1), 7.2)
+        pipe_runs(m, -52.6, -40.4, side*(hang.side(12.3)+.08), 12.1, side)
+        m.mast(-55.8, side*7.3, 13.4, 19.6, .075, m=BLACK)
+    cell_bank(m, -47.6, -40.4, 3.3, 13.4, 4, 8, .45)
+    step = Block(m, 13.3, 16.4, (-38.8, -32.6, 3.4, .8, .8), (-38.4, -33.0, 2.9, .7, .7), name="director step")
+    step.roof(.1)
+    director(m, -35.6, 0, 16.4, math.pi)
+    director(m, -50.8, 0, 13.45, math.pi)
+    close_in(m, -55.2, 0, 13.5, -1)
+    cell_bank(m, 43.6, 54.0, 4.6, section(.787)[1], 4, 8, .5)
+    gun(m, 63.0, section(.871)[1], 7.8, 1.02)
+    m.posts = [(32.4, -3.0, 21.7, -7., -15.),
+               (-length*.464, 6.4, deck+2.0, 26., 3.5),
+               (-60.1, 1.7, 15.4, 176., -13.)]
+
+
 BUILDERS = {
     "rn_ddg_type45": type45,
     "fra_ffg_fremm": fremm,
+    "jmsdf_ddg_maya": maya,
 }
