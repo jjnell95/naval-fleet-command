@@ -667,8 +667,10 @@ func _should_withdraw(u: Unit, b: Dictionary, hostiles: Array) -> bool:
 	return bool(b.get("spent", false))
 
 
+## A round meant for ships or for a site ashore. Most warships also carry torpedoes that can only
+## be used on submarines, and those keep nobody in a fight with a carrier.
 static func _is_ship_killer(w: WeaponSpec) -> bool:
-	return w.type in ["asm", "torpedo", "asw_rocket"]
+	return w.type == "asm" or (w.type in ["torpedo", "asw_rocket"] and w.target_types.has("surface"))
 
 
 static func _carries_ship_killers(u: Unit) -> bool:

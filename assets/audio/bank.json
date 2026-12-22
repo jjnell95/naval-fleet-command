@@ -943,8 +943,8 @@
       "file": "assets/audio/effects/chaff_0.ogg",
       "seconds": 0.9,
       "sample_rate": 24000,
-      "peak_dbfs": -3.02,
-      "sha256": "222fa1c76ab5e6f1cb56ba2c114c419d754dd21b354124637212963098d4b058"
+      "peak_dbfs": -1.49,
+      "sha256": "b87f5e25f2af443447c7aff1b44a4c3560ef6c2508013041967cb2f5bbda42f6"
     },
     {
       "file": "assets/audio/effects/classified_0.ogg",

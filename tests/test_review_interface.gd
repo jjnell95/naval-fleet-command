@@ -68,6 +68,16 @@ func test_the_radio_line_keeps_off_the_orders_card_at_every_chart_size() -> void
 		map.free()
 
 
+func test_the_radio_line_stays_under_the_weapon_legend_on_a_small_chart() -> void:
+	var map := _busy_chart(Vector2(710, 268))
+	map.tasking_notice.acknowledge()
+	map._weapon_legend = map.weapon_legend_rect(10, 324.0)
+	for i in 3:
+		map.post_message("Damage control party %d reports the fire in the forward machinery space is out and the pumps are holding" % i, "alert", null, Vector2(3, 3), "stamp")
+	assert_true(not (map.radio_layout().plate as Rect2).intersects(map._weapon_legend), "%s over %s" % [map.radio_layout().plate, map._weapon_legend])
+	map.free()
+
+
 func test_a_cut_message_says_it_was_cut() -> void:
 	var map := _busy_chart(Vector2(710, 268))
 	map.post_message("word ".repeat(200), "alert")

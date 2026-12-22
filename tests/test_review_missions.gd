@@ -70,8 +70,29 @@ func test_a_ship_with_empty_launchers_does_not_go_back_for_more() -> void:
 	assert_true(not ai._should_withdraw(u, b, []), "rearmed, she returns")
 	u.magazines[asm.id] = 0
 	assert_true(not ai._should_withdraw(u, {}, []), "a ship that never met anyone keeps her patrol")
+	var fish := WeaponSpec.new()
+	fish.id = "asw"
+	fish.type = "torpedo"
+	fish.target_types = PackedStringArray(["subsurface"])
+	u.weapons.append(fish)
+	u.magazines[fish.id] = 10
+	var frigate := {}
+	assert_true(ai._should_withdraw(u, frigate, [t]) and ai._should_withdraw(u, frigate, []), "torpedoes for submarines do not keep her there")
 	u.ai_posture = "breakout"
 	var runner := {}
 	ai._should_withdraw(u, runner, [t])
 	assert_true(not ai._should_withdraw(u, runner, []), "a breakout is to get through, not to fight")
 	ai.free()
+
+
+func test_an_edited_copy_does_not_keep_the_old_victory_sentence() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	assert_true(editor.load_dict(JSON.parse_string(FileAccess.get_file_as_string(SCENARIOS + "northern_passage.json"))))
+	assert_true(editor._export_document()["objectives"].has("victory_text"), "an untouched copy ends as the original does")
+	editor._checkpoint()
+	editor.scenario["objectives"]["victory"][0]["text"] = "Survive for 30 minutes"
+	assert_true(not editor._export_document()["objectives"].has("victory_text"))
+	editor.undo()
+	assert_true(editor._export_document()["objectives"].has("victory_text"), "undoing the edit restores it")
+	editor.free()

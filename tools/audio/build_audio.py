@@ -132,6 +132,7 @@ def transient(kind, variant=0):
             s = int(delay * RATE)
             x[s:] += body[:n - s] * np.exp(-t[:n - s] * 70) * gain
         x = filtered(x, low=420)
+    elif kind == "ping":
         # Sonar is a tonal instrument. Keep its recognisable ring, soften the leading edge.
         x = np.sin(2 * np.pi * (1320 + variant * 7) * t) * np.exp(-t * 5)
         x += np.sin(2 * np.pi * 1312 * t) * np.exp(-t * 8) * 0.17

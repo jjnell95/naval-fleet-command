@@ -441,7 +441,7 @@
         ]
       }
     ],
-    "victory_text": "The carrier watch is complete, the protected ships are afloat and aircraft are safely back aboard."
+    "victory_text": "The carrier watch is complete, the protected ships are afloat and at least one aircraft was recovered."
   },
   "forces": "NATO: Eisenhower, Bunker Hill, Spruance; F-14A+, E-2C, A-6E, S-3A, SH-3H and SH-60B / USSR: Slava, Backfire-C raid elements",
   "terrain": {

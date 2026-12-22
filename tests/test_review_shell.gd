@@ -51,12 +51,32 @@ func test_importing_text_asks_too_and_keeps_text_that_will_not_load() -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
 	editor.show()
 	_built(editor)
+	editor._import_json()
 	editor._json_text.text = "{ not json"
-	editor._replace_document(editor._import_text.bind(editor._json_text.text))
+	editor._import_text()
+	assert_eq(ConfirmDiscard.asking(editor), null, "nothing to ask about text that will not load")
 	assert_eq(editor.scenario["name"], "MY UNSAVED WORK")
+	assert_true(editor._json_popup.visible and editor._json_error.visible and editor._json_error.text != "", "it says why, over the text")
+	editor._json_text.text = JSON.stringify({"name": "PASTED", "units": []})
+	editor._import_text()
+	assert_true(ConfirmDiscard.asking(editor) != null and not editor._json_popup.visible, "good text asks first")
 	ConfirmDiscard.asking(editor)._answer(true)
-	assert_eq(editor.scenario["name"], "MY UNSAVED WORK", "text that does not load replaces nothing")
-	assert_true(editor._json_error.visible or editor._json_error.text != "", "and says why")
+	assert_eq(editor.scenario["name"], "PASTED")
+	editor.free()
+
+
+func test_a_mission_put_aside_by_new_still_counts_as_unsaved() -> void:
+	var editor := ScenarioEditor.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(editor)
+	editor.show()
+	_built(editor)
+	editor.new_scenario()
+	assert_true(editor.has_unsaved_work(), "UNDO holds the only copy")
+	editor._on_load_selected(1)
+	assert_true(ConfirmDiscard.asking(editor) != null and ConfirmDiscard.asking(editor).question().contains("MY UNSAVED WORK"), "and the question names it")
+	ConfirmDiscard.asking(editor)._answer(false)
+	editor.undo()
+	assert_eq(editor.scenario["name"], "MY UNSAVED WORK")
 	editor.free()
 
 
@@ -82,6 +102,7 @@ func test_closing_the_window_asks_about_a_mission_being_built() -> void:
 	var quits := [0]
 	main._quit = func() -> void: quits[0] += 1
 	_built(main._editor)
+	SimClock.sim_time = 500.0
 	main.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	assert_eq(quits[0], 0)
 	assert_true(ConfirmDiscard.asking(main) != null and ConfirmDiscard.asking(main).question().contains("MY UNSAVED WORK"))
@@ -90,6 +111,26 @@ func test_closing_the_window_asks_about_a_mission_being_built() -> void:
 	main.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	main.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
 	assert_eq(quits[0], 1, "closing again over the question is an answer")
+	assert_eq(_saves(), 1, "and the engagement behind the editor is saved on the way out")
+	_close(main)
+
+
+func test_staying_once_does_not_make_the_next_question_about_closing() -> void:
+	var main := _open("northern_passage.json")
+	_with_autosaves(main)
+	var quits := [0]
+	main._quit = func() -> void: quits[0] += 1
+	_built(main._editor)
+	main.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	ConfirmDiscard.asking(main)._answer(false)
+	main._editor.new_scenario()
+	main._editor._history.clear()
+	SimClock.sim_time = 900.0
+	main._request_restart()
+	assert_true(ConfirmDiscard.asking(main) != null, "restart asks its own question")
+	main.notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	assert_eq(quits[0], 1)
+	assert_eq(_saves(), 1, "closing over it still saves the engagement")
 	_close(main)
 
 

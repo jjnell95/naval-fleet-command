@@ -1027,7 +1027,9 @@ func _clearing_point(u: Unit, track: Track, standoff_nm: float) -> Vector2:
 ## over the target: one that has released, and one in reach that is waiting to (a launcher, a
 ## neutral in the line of fire), which can shoot as well from the hold as from over the ship.
 func _keep_geometry(u: Unit, track: Track, standoff_nm: float, dt: float) -> void:
-	if u.plan_kept:
+	if u.plan_kept and _left_behind_by_her_screen(u):
+		u.rejoin_formation_station()  # she shoots as well from the screen, while it is in reach
+	elif u.plan_kept:
 		_steer_attack(u, track, standoff_nm, dt)
 	elif _stands_off(u, track):
 		var floor_nm := _hold_off_floor_nm(standoff_nm)
@@ -1035,6 +1037,15 @@ func _keep_geometry(u: Unit, track: Track, standoff_nm: float, dt: float) -> voi
 			u.take_steering()
 			u.attack_holding = true
 			_hold_off(u, track, floor_nm)
+
+
+## Whether a consort that turned aside to shoot has let the ships she screens draw further off than
+## the leash she was let out on. A long gunnery action used to hold her there while they steamed on.
+func _left_behind_by_her_screen(u: Unit) -> bool:
+	if u.is_aircraft() or not u.auto_return or u.station_kind != "formation" or station_rejection(u) != "":
+		return false
+	var station := u.station_point()
+	return station.is_finite() and u.position.distance_to(station) > ATTACK_SCREEN_LEASH_NM
 
 
 ## Steer to the standoff distance along the bearing to the plot, or keep it once there. Returns

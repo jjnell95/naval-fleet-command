@@ -4701,6 +4701,8 @@ func radio_layout() -> Dictionary:
 		ceiling = tasking_notice.box.end.y + 6.0
 	elif _show_stamp():
 		ceiling = ChartInstruments.STAMP.end.y + 6.0
+	if size.x < RADIO_COMPACT_W and _weapon_legend.has_area() and _weapon_legend.end.x > left:
+		ceiling = maxf(ceiling, _weapon_legend.end.y + 6.0)
 	var step := RADIO_LOCATE_H if column > 0.0 else READOUT_LINE_H
 	var reports: Array[Dictionary] = []
 	var baseline := size.y - RADIO_BOTTOM_PX - 3.0

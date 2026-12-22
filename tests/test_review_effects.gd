@@ -548,3 +548,14 @@ func test_a_hit_on_an_enemy_that_survives_is_called_once_a_salvo() -> void:
 	sim.weapon_manager.unit_destroyed.emit(foe, sim.player_faction)
 	assert_eq(heard, ["target_destroyed"] as Array[String], "a kill is called as a kill")
 	_close(main)
+
+
+## The chaff branch was once pasted over the sonar ping's own line, and decoyed missiles rang like a
+## set going active. Each sound the builder names needs a branch of its own.
+func test_every_transient_the_sound_builder_renders_has_its_own_branch() -> void:
+	var source := FileAccess.get_file_as_string("res://tools/audio/build_audio.py")
+	if source.is_empty():
+		return
+	var transient := source.get_slice("def transient(", 1).get_slice("\ndef ", 0)
+	for kind in ["chaff", "ping"]:
+		assert_eq(transient.count("elif kind == \"%s\"" % kind), 1, kind)

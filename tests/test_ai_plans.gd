@@ -312,6 +312,24 @@ func test_a_striker_with_rounds_for_ships_is_not_sent_home_by_an_aircraft() -> v
 	h.free_all()
 
 
+func test_a_striker_out_of_missiles_goes_home_whatever_she_carries_for_submarines() -> void:
+	var red := _ship("RED-1", Vector2.ZERO, _asm(60.0), 0)
+	var fish := _asm(10.0)
+	fish.id = "test_asw"
+	fish.type = "torpedo"
+	fish.target_types = PackedStringArray(["subsurface"])
+	red.weapons.append(fish)
+	red.magazines[fish.id] = 10
+	var h := _harness([red], [_plan("threaten_carrier", {"units": ["RED-1"], "assembly_window_s": 0})])
+	var carrier := _plot(h, "T1108", Vector2(0, 40), "carrier", "CVN")
+	h.ai.tick(100.0)
+	assert_eq(h.ai.state_name(red), "WITHDRAW")
+	carrier.status = Track.Status.LOST
+	_play(h, 103.0, 60.0)
+	assert_eq(h.ai.state_name(red), "WITHDRAW", "and stays gone once the carrier has dropped off the plot")
+	h.free_all()
+
+
 func test_a_scout_closes_a_merchant_until_it_can_see_whose_she_is() -> void:
 	var red := _ship("RED-1", Vector2.ZERO, _asm(60.0))
 	red.patrol_route = [Vector2(0, -40)]

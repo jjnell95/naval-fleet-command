@@ -67,7 +67,7 @@ var _autosaved_at := 0.0
 var _saved_through_s := 0.0  # how much of the running engagement a save already holds
 var _holds_the_door := false  # a player's window: closing it is asked for, not simply done
 var _quit := func() -> void: get_tree().quit()
-var _quit_asked := false
+var _quit_asked := false  # the question now showing is whether to close the game
 var _page_told := false
 ## Enabled for a player session after the launch arguments are checked.
 var _autosave_enabled := false
@@ -557,14 +557,20 @@ func _notification(what: int) -> void:
 
 
 func _request_quit() -> void:
-	if ConfirmDiscard.asking(self) != null and _quit_asked:
-		_quit.call()
+	var question := ConfirmDiscard.asking(self)
+	if question != null and _quit_asked:
+		question._answer(true)
 		return
-	_quit_asked = true
 	if _editor != null and _editor.has_unsaved_work():
-		_confirm_departure("Close the game", "\"%s\" in the mission editor has changes that are not saved. Closing the game loses them." % str(_editor.scenario.get("name", "The mission")), "Close anyway", _leave_engagement.bind(_quit), "Stay here")
+		_confirm_departure("Close the game", "\"%s\" in the mission editor has changes that are not saved. Closing the game loses them." % _editor.unsaved_name(), "Close anyway", _save_and_quit, "Stay here")
+		_quit_asked = true
 		return
+	_save_and_quit()
+
+
+func _save_and_quit() -> void:
 	_leave_engagement(_quit)
+	_quit_asked = ConfirmDiscard.asking(self) != null  # the save failed, and the player is asked
 
 
 ## The page asks before its tab closes while there is something here to lose. A browser gives a
@@ -984,7 +990,11 @@ func _autosave_if_due(leaving := false, kept := {}) -> String:
 	var label := "Autosave %s" % Geo.format_duration(SimClock.sim_time)
 	var why := save_engagement("", "auto", label) if kept.is_empty() else _write_engagement("", "auto", label, kept.simulation, kept.presentation)
 	if leaving:
-		return SaveGame.finish_writing() if why == "" else why
+		if why == "":
+			why = SaveGame.finish_writing()
+		if why != "":
+			_saved_through_s = -1.0
+		return why
 	if why == "":
 		SaveGame.writing().finished.connect(_autosave_finished, CONNECT_ONE_SHOT)
 	else:
@@ -1001,6 +1011,7 @@ func _autosave_finished(error: String) -> void:
 ## A restart or failed quickload can open this question over a live chart.
 ## The editor and desk already own a pause, which stays theirs on cancel.
 func _confirm_departure(title: String, question: String, accept: String, action: Callable, cancel: String) -> void:
+	_quit_asked = false  # whatever was asked before, this question is not about closing the game
 	var dialog := ConfirmDiscard.ask(self, title, question, accept, action, cancel)
 	if not _modal_pause_captured:
 		_begin_modal_pause(true)
