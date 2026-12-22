@@ -198,7 +198,8 @@ def _convoy(d):
                                       heading_deg=225, speed_kn=18, patrol_nm=[[12.0, 18.0], [4.0, 10.0]])]),
             dict(id='neutral_coaster', weight=3, intel=[report(coaster, 6, 'Norwegian coastal radar')],
                  reinforcements=[dict(platform='cw90_merchant', callsign=coaster, faction='NEUTRAL', position_nm=[24.0, 26.0],
-                                      heading_deg=225, speed_kn=12, radar_on=True, patrol_nm=[[-10.0, -14.0]])])],
+                                      heading_deg=220.4, speed_kn=12, radar_on=True, follow_route=True,
+                                      patrol_nm=[[-10.0, -14.0], [-54.0, -66.0]])])],
              message='Coastal radar: a second surface contact near {pos}, accuracy about 6 nm, closing the convoy route '
                      'from the north-east. Classify it before engaging.'),
         dict(id='handover_moved', chance=0.5, when=reach([cargo], [-1.2, -0.8], 5),

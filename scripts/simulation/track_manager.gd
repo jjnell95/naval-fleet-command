@@ -19,6 +19,13 @@ const ERROR_PER_NM := 0.01
 const KINEMATICS_INTERVAL_S := 20.0
 const KINEMATICS_WINDOW_S := 300.0
 const KINEMATICS_MIN_SPAN_S := 45.0
+## An aircraft turns right round inside that window, and one line through both legs is neither. The
+## newest looks, this many seconds of them, are fitted on their own as well: when they disagree with
+## the rest by more than this many of their own standard deviations, and by a speed worth calling a
+## turn, the looks from before are dropped.
+const TURN_SPAN_S := 45.0
+const TURN_SIGMAS := 4.0
+const TURN_MIN_KN := 40.0
 const FIRM_BLEND := 0.5  # how hard a firm plot pulls the track onto itself
 const BEARING_BLEND := 0.25  # a bearing estimate only nudges it
 ## A range worked from bearings is first plotted at this quality, and kept until it falls below
@@ -558,6 +565,10 @@ func tick(now: float, dt: float) -> void:
 				continue
 			if is_equal_approx(t.last_seen_time, now) or is_equal_approx(t._cycle_at, cycle):
 				continue  # looked at this cycle
+			if t.has_kinematics and t._last_est_time < t.last_seen_time and t.mover() == "air":
+				# Just lost: the last looks may show a turn the interval had not yet let the fit see.
+				t._last_est_time = -1.0
+				_update_kinematics(t, t.last_seen_time)
 			if age > t.stale_after_s():
 				t.status = Track.Status.STALE
 			# What was heard transmitting two minutes ago is not known to be transmitting now.
@@ -791,27 +802,69 @@ func _update_kinematics(t: Track, now: float) -> void:
 	if n < 2 or t._obs_times[n - 1] - t._obs_times[0] < KINEMATICS_MIN_SPAN_S:
 		return
 	t._last_est_time = now
-	# Least-squares linear fit of position vs time over the observation window.
+	if t.mover() == "air":
+		_drop_looks_before_turn(t)
+	var fit := _velocity_fit(t, 0)
+	if fit.is_empty():
+		return
+	var vel: Vector2 = fit["velocity"]
+	t.speed_kn = vel.length() * 3600.0
+	if vel.length() > 1e-6:
+		t.course_deg = Geo.vector_to_heading(vel)
+	t.has_kinematics = true
+
+
+## Least-squares line through the looks from `first` on: the velocity (nm a second), the look times'
+## summed square spread, and how far the looks scatter about the line on one axis.
+static func _velocity_fit(t: Track, first: int) -> Dictionary:
+	var end := t._obs_times.size()
+	var n := end - first
+	if n < 2:
+		return {}
 	var mean_t := 0.0
 	var mean_p := Vector2.ZERO
-	for i in n:
+	for i in range(first, end):
 		mean_t += t._obs_times[i]
 		mean_p += t._obs_pos[i]
 	mean_t /= n
 	mean_p /= n
 	var sxx := 0.0
 	var sxy := Vector2.ZERO
-	for i in n:
+	var spp := 0.0
+	for i in range(first, end):
 		var dtn := t._obs_times[i] - mean_t
+		var from_mean := t._obs_pos[i] - mean_p
 		sxx += dtn * dtn
-		sxy += (t._obs_pos[i] - mean_p) * dtn
+		sxy += from_mean * dtn
+		spp += from_mean.length_squared()
 	if sxx <= 0.0:
+		return {}
+	var residual := maxf(spp - sxy.length_squared() / sxx, 0.0)
+	return {"velocity": sxy / sxx, "spread": sxx, "sigma": sqrt(residual / maxf(2.0 * n - 4.0, 1.0))}
+
+
+## Drops an aircraft's looks from before a turn (see TURN_SPAN_S), and notes how fast it was going for
+## as long as the plot is still settling from it.
+func _drop_looks_before_turn(t: Track) -> void:
+	var n := t._obs_times.size()
+	var recent := n - 1
+	while recent > 0 and t._obs_times[n - 1] - t._obs_times[recent] < TURN_SPAN_S:
+		recent -= 1
+	var late := _velocity_fit(t, recent)
+	var whole := _velocity_fit(t, 0)
+	if recent < 1 or late.is_empty() or whole.is_empty():
 		return
-	var vel := sxy / sxx  # nm per second
-	t.speed_kn = vel.length() * 3600.0
-	if vel.length() > 1e-6:
-		t.course_deg = Geo.vector_to_heading(vel)
-	t.has_kinematics = true
+	# The looks' own scatter, or half the plot's stated two-sigma error when that is more: a set as
+	# coarse as that cannot tell a turn from its own noise.
+	var sigma := maxf(float(late["sigma"]), t.position_error_nm * 0.5)
+	var doubt := sigma / sqrt(float(late["spread"]))
+	var change := ((late["velocity"] as Vector2) - (whole["velocity"] as Vector2)).length()
+	if change <= maxf(TURN_SIGMAS * doubt, Geo.knots_to_nm_per_s(TURN_MIN_KN)):
+		t.turning_speed_kn = 0.0
+		return
+	t.turning_speed_kn = maxf(maxf(t.turning_speed_kn, t.speed_kn), (late["velocity"] as Vector2).length() * 3600.0)
+	t._obs_times = t._obs_times.slice(recent)
+	t._obs_pos = t._obs_pos.slice(recent)
 
 
 func _reset_kinematics(t: Track) -> void:
@@ -819,6 +872,7 @@ func _reset_kinematics(t: Track) -> void:
 	t._obs_pos.clear()
 	t._obs_estimated = false
 	t._last_est_time = -1.0
+	t.turning_speed_kn = 0.0
 	t.has_kinematics = false
 	t.speed_kn = 0.0
 	t.course_deg = 0.0
