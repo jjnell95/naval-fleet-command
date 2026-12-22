@@ -3413,9 +3413,10 @@ func _on_weapon_defeated(threat: Weapon, reason: String, by_unit: Unit) -> void:
 	Debug.event("[Defence] %s %s by %s" % [threat.spec.display_name, reason, by_unit.callsign if by_unit != null else "?"])
 
 
-## Where the 3D view draws what happened to a round: at its height, or on the sea over a torpedo.
+## Where the 3D view draws what happened to a round: where it draws the round, or on the sea over a
+## torpedo.
 static func _effect_height(threat: Weapon) -> float:
-	return 0.0 if threat.spec.is_torpedo() else threat.spec.altitude_m
+	return 0.0 if threat.spec.is_torpedo() else WorldPresentation.weapon_height_m(threat)
 
 
 func _on_decoys_spent(u: Unit, count: int) -> void:
