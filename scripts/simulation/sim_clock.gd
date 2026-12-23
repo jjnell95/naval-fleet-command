@@ -52,6 +52,14 @@ var paused := true
 var frame_budget_usec := FRAME_BUDGET_USEC
 ## The frame interval the budget adapts to; 0 leaves the flat ceiling (the harness's --clock-target).
 var frame_target_usec := FRAME_TARGET_USEC
+## Whether a frame is worth the engine's frame delta instead of the wall time since the last one.
+## Only Movie Maker mode (--write-movie) sets it: there every frame is the same slice of the video
+## (1 / --fixed-fps) however long it took to render and write, half a second for a 1600x1000 PNG,
+## so a clock on the wall would run the battle many times faster than the speed the recording
+## shows. A recording has no frame rate to protect either, so it steps without the budget and
+## every frame holds all the ticks its slice owes. Play leaves this off: a stalled frame still
+## owes the time it really took, and a heavy one is still cut short.
+var follows_frame_delta := OS.has_feature("movie")
 var _accum := 0.0
 var _last_wall_usec := 0
 ## Presentation only, never read by a tick: the engine frame (Engine.get_process_frames()) in which
@@ -88,7 +96,9 @@ func _process(delta: float) -> void:
 
 
 func _process_wall_frame(engine_delta: float, now_usec: int) -> void:
-	var elapsed := engine_delta if _last_wall_usec == 0 else maxf(float(now_usec - _last_wall_usec) / 1000000.0, 0.0)
+	var elapsed := engine_delta
+	if not follows_frame_delta and _last_wall_usec != 0:
+		elapsed = maxf(float(now_usec - _last_wall_usec) / 1000000.0, 0.0)
 	_last_wall_usec = now_usec
 	# OS suspension must not enqueue minutes of catch-up. Ordinary frame stalls remain real time.
 	_advance_frame(minf(elapsed, 1.0))
@@ -107,8 +117,11 @@ func _on_frame_pre_draw() -> void:
 
 
 ## The wall time this frame may spend stepping: the target interval less the rest of the frame,
-## between the floor and the ceiling; the flat ceiling with no target; 0 with the budget off.
+## between the floor and the ceiling; the flat ceiling with no target; 0 with the budget off, as
+## it always is in a recording.
 func frame_budget() -> int:
+	if follows_frame_delta:
+		return 0
 	if frame_budget_usec <= 0 or frame_target_usec <= 0:
 		return frame_budget_usec
 	var floor_usec := mini(FRAME_BUDGET_FLOOR_USEC, frame_budget_usec)

@@ -32,6 +32,8 @@ extends RefCounted
 ##   --fleet-workshop-smoke      verify custom authoring, waves, formations and defensive controls
 ##   --scenario-storage=PATH     use an isolated custom-mission directory for development
 ##   --pick=CALLSIGN             select one own unit and hook the first track, for screenshots
+##   --pick-own=CALLSIGN         select one own unit and hook no track, so the data panel shows the
+##                               unit and not a contact (the first track is often a stale one)
 ##   --run[=N]                   unpause at time-compression step N (0 is 1x) before the hold, so
 ##                               a screenshot shows things moving
 ##   --sink-after=S              S seconds into the hold, the selected unit is lost, to show it sink
@@ -91,7 +93,8 @@ extends RefCounted
 ##                               a stand-in for a display's refresh when no viewport is drawn
 ##   --clock-budget=MS           the clock's per-frame stepping budget for this run (0 turns it off)
 ##   --clock-target=MS           the frame interval the clock's adaptive budget aims at (0 turns
-##                               the adaptive budget off, leaving the flat --clock-budget)
+##                               the adaptive budget off, leaving the flat --clock-budget). A
+##                               recording (--write-movie) steps without a budget whatever these say
 
 ## How far past a refresh interval a frame must run to count as having missed it (ms).
 const LATE_MS := 1.0
@@ -109,6 +112,23 @@ static func arg(args: PackedStringArray, prefix: String, fallback: float) -> flo
 		if a.begins_with(prefix):
 			return float(a.get_slice("=", 1))
 	return fallback
+
+
+## --pick and --pick-own: selects the player's unit with this callsign and says whether there was
+## one. With `hook_track` the first track is hooked as well, which hands the data panel to that
+## contact; without it the panel stays on the unit.
+func pick(callsign: String, hook_track := true) -> bool:
+	var found := false
+	for u in main.simulation.unit_manager.get_faction_units(main.simulation.player_faction):
+		if u.callsign == callsign:
+			found = true
+			main.map.select_units([u])
+			var tracks: Array = main.simulation.track_manager.get_tracks(main.simulation.player_faction)
+			if hook_track and not tracks.is_empty():
+				main.map.select_track(tracks[0])
+			print("[Dev] picked %s" % callsign)
+	return found
+
 
 func handle_flags() -> void:
 	var args := OS.get_cmdline_user_args()
@@ -204,14 +224,9 @@ func handle_flags() -> void:
 			main.map.select_units([own[0]] if not own.is_empty() else [])
 	for a in args:
 		if a.begins_with("--pick="):
-			var wanted := a.get_slice("=", 1)
-			for u in main.simulation.unit_manager.get_faction_units(main.simulation.player_faction):
-				if u.callsign == wanted:
-					main.map.select_units([u])
-					var tracks: Array = main.simulation.track_manager.get_tracks(main.simulation.player_faction)
-					if not tracks.is_empty():
-						main.map.select_track(tracks[0])
-					print("[Dev] picked %s" % wanted)
+			pick(a.get_slice("=", 1))
+		elif a.begins_with("--pick-own="):
+			pick(a.get_slice("=", 1), false)
 	if args.has("--open-editor"):
 		main._editor.load_dict(main.simulation.scenario)
 		main._show_editor()
@@ -499,7 +514,7 @@ func _perf(seconds: float, autosave_at := -1.0, hold_rate := false, no_draw := f
 
 ## The clock's stepping budget as the --perf report states it.
 static func _budget_text() -> String:
-	if SimClock.frame_budget_usec <= 0:
+	if SimClock.follows_frame_delta or SimClock.frame_budget_usec <= 0:
 		return "off"
 	var cap := "%.0f ms" % (SimClock.frame_budget_usec / 1000.0)
 	if SimClock.frame_target_usec <= 0:

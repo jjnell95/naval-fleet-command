@@ -5,6 +5,7 @@ Most recent first. The earlier history is compressed to a line or two per milest
 ## A raid on film, December 2026
 
 - See a raid before you play. The README and the landing page now open with a 23-second recording of The Picket Line: eight ballistic missiles inbound on USS Ronald Reagan, the escorts' intercepts, and the two that get through when nobody is in command.
+- Record a clip at the speed it shows. Under Godot's Movie Maker mode the clock counts frames instead of wall time and steps without its frame budget, and the harness's `--pick-own=CALLSIGN` selects a unit without hooking a contact, so the recording command in `DEVELOPING.md` runs without local edits.
 
 ## Desktop downloads, December 2026
 

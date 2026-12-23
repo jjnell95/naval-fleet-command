@@ -77,6 +77,45 @@ func test_wall_clock_pause_and_os_suspension_do_not_replay_old_time() -> void:
 	clock.free()
 
 
+## Movie Maker mode gives every frame the same share of a second of video however long the frame
+## took to render and write, so a recording's clock must count frames, not the wall.
+func test_a_movie_recording_follows_the_frame_delta_however_long_a_frame_takes_to_write() -> void:
+	var clock := ClockScript.new()
+	assert_eq(clock.follows_frame_delta, OS.has_feature("movie"), "only Movie Maker mode turns it on")
+	assert_true(not clock.follows_frame_delta, "the suite is not a recording, so this clock follows the wall")
+	clock.follows_frame_delta = true
+	clock.set_speed_index(1)  # 2x
+	clock.set_paused(false)
+	# Two seconds of a 20 fps movie whose frames each took half a second to write.
+	for i in 40:
+		clock._process_wall_frame(0.05, 1000000 + i * 500000)
+	assert_near(clock.sim_time, 4.0, 0.001, "2x for two seconds of video is four seconds of simulation, not the 39 the wall would give")
+	clock.free()
+
+
+## The stepping budget keeps a player's frames coming when the battle is too heavy for the speed.
+## A recording has no frame rate to protect: every frame must hold all the simulation its slice
+## of the video owes, or the clip runs slower than the speed it shows.
+func test_a_movie_recording_runs_every_tick_a_frame_owes_however_slow_they_are() -> void:
+	var clock := ClockScript.new()
+	clock.follows_frame_delta = true
+	clock.set_speed_index(5)  # 60x
+	clock.set_paused(false)
+	assert_eq(clock.frame_budget(), 0, "a recording steps without a budget")
+	var ticks := [0]
+	# Twelve ticks of 10 ms: 120 ms of stepping against a budget of 50 ms at most.
+	clock.tick.connect(func(_dt: float) -> void:
+		ticks[0] += 1
+		OS.delay_usec(10000))
+	clock._process_wall_frame(0.05, 1000000)
+	assert_eq(ticks[0], 12, "a twentieth of a second at 60x is three seconds of simulation, twelve ticks")
+	assert_near(clock.sim_time, 3.0, 0.001, "none of them is dropped")
+	assert_true(not clock.rate_short(), "and the readout shows no shortfall")
+	clock.follows_frame_delta = false
+	assert_true(clock.frame_budget() > 0, "play keeps its budget")
+	clock.free()
+
+
 func test_the_clock_switches_ladders_and_a_lower_ceiling_only_slows_the_watch() -> void:
 	var clock := ClockScript.new()
 	assert_eq(Array(clock.speeds()), Array(ClockScript.SPEEDS), "the Normal ladder by default")
