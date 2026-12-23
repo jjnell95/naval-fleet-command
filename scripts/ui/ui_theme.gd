@@ -548,6 +548,11 @@ static func arrow_icon(dir: String, color := Color.BLACK, size := 10) -> Texture
 	return _svg("arrow|%s|%s|%d" % [dir, color.to_html(), size], size, size, "<polygon points='%s' fill='%s' fill-opacity='%.2f'/>" % [pts[dir], _hex(color), color.a])
 
 
+## The pair of arrows a table draws in a cell whose number can be stepped.
+static func updown_icon(color: Color) -> Texture2D:
+	return _svg("updown|%s" % color.to_html(), 10, 16, "<path d='M1 6.5 9 6.5 5 1.5zM1 9.5 9 9.5 5 14.5z' fill='%s'/>" % _hex(color))
+
+
 ## A square bevelled scroll button with a black triangle, as at each end of a 1999 scroll bar.
 static func scroll_button_icon(dir: String, pressed := false) -> Texture2D:
 	var lit := JFC_BEVEL_LO if pressed else JFC_BEVEL_HI
@@ -974,6 +979,11 @@ static func _lists(t: Theme, on_navy: bool, text: Color, faint: Color) -> void:
 	t.set_font_size("title_button_font_size", "Tree", SIZE_SMALL)
 	t.set_color("title_button_color", "Tree", INK)
 	t.set_constant("v_separation", "Tree", 4)
+	# The engine's own arrows are white, and were lost on the light table.
+	t.set_icon("updown", "Tree", updown_icon(text))
+	t.set_icon("arrow", "Tree", arrow_icon("down", text, 12))
+	t.set_icon("arrow_collapsed", "Tree", arrow_icon("right", text, 12))
+	t.set_icon("arrow_collapsed_mirrored", "Tree", arrow_icon("left", text, 12))
 	t.set_constant("draw_guides", "Tree", 0)
 	t.set_constant("draw_relationship_lines", "Tree", 0)
 

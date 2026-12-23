@@ -78,7 +78,9 @@ func test_escort_attacking_in_northern_passage_fires_from_the_screen_and_never_l
 			fired[0] += 1)
 	var ordered := false
 	var furthest := 0.0
-	while SimClock.sim_time < 900.0 and frigate.alive:
+	# The other ship now stays to fight with what she has left, so the gunnery can outlast the first
+	# quarter of an hour. The screen is judged when the task is over.
+	while (SimClock.sim_time < 900.0 or (frigate.attack_track != null and SimClock.sim_time < 3000.0)) and frigate.alive:
 		SimClock.advance(1.0)
 		if not ordered and SimClock.sim_time >= 186.0:
 			for t: Track in sim.track_manager.tracks_for(frigate):
@@ -89,7 +91,7 @@ func test_escort_attacking_in_northern_passage_fires_from_the_screen_and_never_l
 			furthest = maxf(furthest, frigate.position.distance_to(frigate.station_point()))
 	assert_true(ordered, "the frigate was ordered to attack the hostile it holds")
 	assert_true(fired[0] > 0, "she fired on it from the screen")
-	assert_true(frigate.in_formation(), "she is back in the screen by 900 s (phase '%s', result '%s')" % [frigate.attack_phase, frigate.attack_result])
+	assert_true(frigate.in_formation(), "she is back in the screen once the attack is over (phase '%s', result '%s')" % [frigate.attack_phase, frigate.attack_result])
 	assert_true(furthest <= 3.2, "she never strays more than about 3 NM from her station (%.1f NM)" % furthest)
 	sim.free()
 

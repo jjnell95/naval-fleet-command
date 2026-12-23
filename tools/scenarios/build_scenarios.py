@@ -87,6 +87,8 @@ class Scenario:
              "position_nm": at, "heading_deg": heading, "speed_kn": speed}
         if "patrol" in kw:
             u["patrol_nm"] = kw.pop("patrol")
+            if faction == "NEUTRAL":
+                g.sail_lane(u)
         u.update(kw)
         self.d["units"].append(u)
         return self
@@ -291,9 +293,11 @@ def bmd_picket():
     s.unit("rnon_aux_maud", "HNoMS Maud (A 530)", "BLUE", s.xy(71.5, 22.8), 60, 16)
     s.unit("usn_ssn_virginia", "USS North Dakota (SSN 784)", "BLUE", s.xy(71.9, 27.6), 110, 9,
            depth_m=140, radar_on=False)
-    s.unit("rfn_ffg_admiral_gorshkov", "Admiral Kasatonov (461)", "RED", s.xy(70.6, 33.0), 290, 17,
+    # Already at sea and closing: from the Kola gulf the pair spent the whole watch on passage and
+    # nobody on either side ever fired at a ship.
+    s.unit("rfn_ffg_admiral_gorshkov", "Admiral Kasatonov (461)", "RED", s.xy(70.95, 31.3), 290, 17,
            patrol=[s.xy(71.2, 29.6), s.xy(70.3, 34.0)])
-    s.unit("rfn_fsg_steregushchiy", "Soobrazitelny (531)", "RED", s.xy(70.4, 33.8), 290, 17,
+    s.unit("rfn_fsg_steregushchiy", "Soobrazitelny (531)", "RED", s.xy(70.8, 32.1), 290, 17,
            patrol=[s.xy(71.0, 30.4), s.xy(70.1, 34.6)])
     # Inside the screen, as the briefing and the P-3C's report say: between the pickets' line and
     # the carrier, working across the group's track. Placed east of the pickets she spent the
@@ -305,8 +309,10 @@ def bmd_picket():
                                      isr_patrol=[s.xy(71.4, 30.5), s.xy(71.6, 25.0),
                                                  s.xy(70.8, 28.0)],
                                      strike_patrol=[s.xy(71.5, 29.0), s.xy(71.7, 24.5)]))
-    s.unit("civ_merchant_bulk", "MV Northern Trader", "NEUTRAL", s.xy(71.1, 25.6), 95, 13,
-           patrol=[s.xy(71.6, 21.0), s.xy(71.8, 30.0)])
+    # Losing her loses the mission, so her lane is on the group's side of the pickets and turns back
+    # before it draws out from under the screen's missiles.
+    s.unit("civ_merchant_bulk", "MV Northern Trader", "NEUTRAL", s.xy(71.1, 25.6), 0, 13,
+           patrol=[s.xy(71.45, 24.0), s.xy(71.8, 30.0), s.xy(71.6, 21.0)])
     s.objectives("Keep the carrier and Maud alive through a four-hour air-defence watch. Protect neutral shipping.",
         [hold(4)],
         [protected(["USS Dwight D. Eisenhower (CVN 69)", "HNoMS Maud (A 530)", "MV Northern Trader"])])

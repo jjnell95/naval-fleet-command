@@ -32,10 +32,12 @@ const LEADER_MIN_KN := 0.5
 ## Hook: four corner brackets round a 24 px box.
 const BRACKET_BOX := 24.0
 const BRACKET_ARM := 7.0
-## Graphic symbols: the plan view is greyed and brightened this much once (a draw modulate cannot
-## go past white), then tinted this far toward the identity colour, so a dark hull still reads
-## over deep water in its allegiance.
-const GRAPHIC_LIFT := 2.4
+## Graphic symbols: each plan view is greyed and brought to this brightness, whatever its art began
+## at, with its light and dark parts spread this far either side (a draw modulate cannot go past
+## white). It is then tinted this far toward the identity colour, so a dark hull still reads over
+## deep water in its allegiance.
+const GRAPHIC_LEVEL := 0.94
+const GRAPHIC_SPREAD := 0.11
 const GRAPHIC_TINT := 0.85
 ## Making symbols the chart has not drawn before is spread over frames: once a frame has spent this
 ## long on it (it always makes at least one), the rest draw as their NTDS frame until a later frame.
@@ -412,13 +414,41 @@ static func graphic_texture(platform_id: String, length_px: float) -> Texture2D:
 		var w := maxi(int(roundf(length_px * PlatformArt.PLAN_MARGIN * 2.0)), 8)
 		var h := maxi(int(roundf(float(img.get_height()) * float(w) / float(img.get_width()))), 2)
 		img.resize(w, h, Image.INTERPOLATE_LANCZOS)
-		img.adjust_bcs(GRAPHIC_LIFT, 1.1, 0.0)
+		_level_graphic(img)
 		img.generate_mipmaps()
 		tex = ImageTexture.create_from_image(img)
 	if _graphics.size() >= GRAPHIC_CACHE_MAX:
 		_graphics.erase(_graphics.keys()[0])  # the oldest
 	_graphics[key] = tex
 	return tex
+
+
+## Greys the symbol and brings its hull to the common brightness. Measured on a thumbnail, so a
+## carrier zoomed to life size costs no more than a boat.
+static func _level_graphic(img: Image) -> void:
+	var small := img.duplicate() as Image
+	if small.get_width() > 64:
+		small.resize(64, maxi(small.get_height() * 64 / small.get_width(), 2), Image.INTERPOLATE_BILINEAR)
+	var values := PackedFloat32Array()
+	var mean := 0.0
+	for y in small.get_height():
+		for x in small.get_width():
+			var c := small.get_pixel(x, y)
+			if c.a > 0.5:
+				values.append((c.r + c.g + c.b) / 3.0)
+				mean += values[-1]
+	if values.is_empty():
+		return
+	mean = maxf(mean / values.size(), 0.01)
+	var spread := 0.0
+	for v in values:
+		spread += (v - mean) * (v - mean)
+	spread = maxf(sqrt(spread / values.size()), 0.01)
+	# adjust_bcs gives 0.5 + (v * brightness - 0.5) * contrast: solve it for a line through the
+	# hull's mean at the level wanted. The slope's floor keeps that contrast positive.
+	var slope := maxf(GRAPHIC_SPREAD / spread, (GRAPHIC_LEVEL - 0.45) / mean)
+	var contrast := 1.0 - 2.0 * (GRAPHIC_LEVEL - slope * mean)
+	img.adjust_bcs(slope / contrast, contrast, 0.0)
 
 
 static func _graphic_key(platform_id: String, length_px: float) -> String:

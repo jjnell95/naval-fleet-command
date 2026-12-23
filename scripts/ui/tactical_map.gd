@@ -743,6 +743,12 @@ func post_message(text: String, severity := "info", speaker = null, fix := Vecto
 	queue_redraw()
 
 
+## Rewrites a line still on the radio; false once it has gone.
+func amend_message(old: String, text: String) -> bool:
+	queue_redraw()
+	return _radio.amend(old, text, _anim)
+
+
 func _process(delta: float) -> void:
 	_anim += delta
 	_own_in_draw = false  # in case a draw was cut short
@@ -3464,16 +3470,58 @@ static func envelope_legend(shooter: Unit, spec: WeaponSpec) -> String:
 	return "%s  %s  %.1f-%s nm" % [WeaponPresentation.role_name(spec), spec.compact_name(), Combat.minimum_range_nm(spec), Geo.format_nm(Combat.effective_range_nm(shooter, spec))]
 
 
+const WEAPON_LEGEND_ROW := 17.0
+const WEAPON_LEGEND_ROWS := 10
+var _weapon_legend := Rect2()
+
+
+## Where the legend goes: under the theatre stamp or the orders card, beside the symbol key, above
+## the position block. As many of its rows as that leaves room for, or no area at all.
+func weapon_legend_rect(rows: int, width: float) -> Rect2:
+	var left := _symbol_key_rect().end.x + 8.0 if show_key else 14.0
+	var top := 14.0
+	if tasking_notice.box.has_area():
+		top = tasking_notice.box.end.y + 7.0
+	elif _show_stamp():
+		top = ChartInstruments.STAMP.end.y + 7.0
+	var bottom := _instrument_box.position.y - 7.0 if _instrument_box.has_area() else size.y - 46.0
+	var fit := mini(rows + 1, floori((bottom - top - 8.0) / WEAPON_LEGEND_ROW))
+	var room := size.x - 14.0 - left
+	if fit < 1 or room < 120.0:
+		return Rect2()
+	return Rect2(left, top, minf(width, room), fit * WEAPON_LEGEND_ROW + 8.0)
+
+
+func _draw_weapon_legend(ref: Unit, specs: Array) -> void:
+	var lines := PackedStringArray(["WEAPON ENVELOPES  " + ref.callsign])
+	var colours: Array[Color] = [COL_READOUT]
+	for spec: WeaponSpec in specs.slice(0, WEAPON_LEGEND_ROWS):
+		lines.append(envelope_legend(ref, spec))
+		colours.append(WeaponPresentation.color(spec))
+	var width := 0.0
+	for line in lines:
+		width = maxf(width, _text_width(line, 11))
+	_weapon_legend = weapon_legend_rect(lines.size() - 1, ceilf(width) + 20.0)
+	if not _weapon_legend.has_area():
+		return
+	ChartInstruments.plate(self, _weapon_legend)
+	var shown := mini(lines.size(), floori(_weapon_legend.size.y / WEAPON_LEGEND_ROW))
+	var left_out := specs.size() + 1 - shown
+	if left_out > 0 and shown > 1:
+		lines[shown - 1] = "+%d more" % (left_out + 1)
+		colours[shown - 1] = COL_READOUT
+	for i in shown:
+		_shadow_text(_weapon_legend.position + Vector2(10.0, 16.0 + i * WEAPON_LEGEND_ROW), lines[i], 11, colours[i], HORIZONTAL_ALIGNMENT_LEFT, _weapon_legend.size.x - 14.0)
+
+
 ## The selected weapon's reach from each hooked shooter that carries it: a role-coloured circle, its
 ## minimum range dashed, and the firing solution when the hooked contact can be engaged.
 func _draw_weapon_ring() -> void:
+	_weapon_legend = Rect2()
 	if show_weapon_ranges:
 		var ref := reference_unit()
 		if ref != null and ref.faction == player_faction:
-			var row := 0
 			var specs: Array = ref.weapons.filter(func(spec: WeaponSpec) -> bool: return ref.magazine_count(spec.id) > 0 and WeaponPresentation.matches(spec, weapon_range_role))
-			var legend := Vector2(14.0, 24.0)
-			_shadow_text(legend, "WEAPON ENVELOPES  " + ref.callsign, 11)
 			for spec: WeaponSpec in specs:
 				var col := WeaponPresentation.color(spec)
 				var radius := Combat.effective_range_nm(ref, spec) * ppn
@@ -3485,9 +3533,7 @@ func _draw_weapon_ring() -> void:
 				var inner := Combat.minimum_range_nm(spec)
 				if inner > 0.0:
 					_draw_dashed_circle(center, inner * ppn, Color(col, 0.3), 32)
-				if row < 10:
-					row += 1
-					_shadow_text(legend + Vector2(0, row * 17), envelope_legend(ref, spec), 11, col)
+			_draw_weapon_legend(ref, specs)
 	# Leave explicit chart layers above intact. Hundreds of automatically
 	# selected previews otherwise hide the very ships the user just selected.
 	if weapon_ring == null or selected.size() > FleetOverview.DETAIL_LIMIT:
@@ -3816,6 +3862,10 @@ func _place_labels() -> void:
 			obstacles.append(tasking_notice.box)
 		if air_watch.box.has_area():
 			obstacles.append(air_watch.box)
+		if show_key:
+			obstacles.append(_symbol_key_rect())
+		if _weapon_legend.has_area():
+			obstacles.append(_weapon_legend)
 	_group_labels()
 	var count := _label_queue.size() + _chart_captions.size()
 	if _labels.due(_anim, count, obstacles, _chart_captions):
@@ -4503,7 +4553,7 @@ func _show_stamp() -> bool:
 
 
 func _draw_instruments() -> void:
-	_instrument_box = Rect2()
+	_place_instruments()
 	if overlay_covered or size.x < 16.0 or size.y < 16.0:
 		return
 	var full := ChartInstruments.has_room(size)
@@ -4512,8 +4562,14 @@ func _draw_instruments() -> void:
 		ChartInstruments.rails(self, size, world_to_screen(Vector2.ZERO), nm * ppn)
 	if _show_stamp():
 		ChartInstruments.stamp(self, _readout_font(), simulation.scenario)
-	if not full or (not show_scale and not show_latlon):
+
+
+## Where the position and scale block will be drawn, for everything else that keeps clear of it.
+func _place_instruments() -> void:
+	_instrument_box = Rect2()
+	if overlay_covered or not ChartInstruments.has_room(size) or (not show_scale and not show_latlon):
 		return
+	var nm := ChartReadout.scale_step_nm(ppn)
 	# Reserve a stable label obstacle, including the depth line over land.
 	var width := 172.0 if show_latlon else 80.0
 	if show_scale:
@@ -4576,6 +4632,12 @@ const RADIO_SIDE_CLEAR_PX := 230.0
 const RADIO_PLATE_PAD := Vector2(10.0, 3.0)
 const RADIO_LOCATE_W := 56.0
 const RADIO_LOCATE_H := 20.0
+## A chart in the lower pane has no room to clear both corners: the line takes what is left beside
+## the position block, and each message this many rows. COMMS keeps the whole text.
+const RADIO_COMPACT_W := 1000.0
+const RADIO_COMPACT_ROWS := 2
+const RADIO_COMPACT_LEFT := 190.0  # the bare position readout of a chart too small for its plate
+const RADIO_ROWS := 4
 ## Light enough that a symbol under the band keeps more than half its contrast with the sea, dark
 ## enough that the shadowed rows still read over a busy plot.
 const COL_RADIO_PLATE := Color(0.02, 0.05, 0.12, 0.45)
@@ -4597,6 +4659,18 @@ static func wrap_radio_text(font: Font, text: String, font_size: int, width: flo
 	return rows
 
 
+## The first `limit` rows, the last ending in an ellipsis when there were more.
+func _cut_radio_rows(rows: PackedStringArray, limit: int, width: float) -> PackedStringArray:
+	if rows.size() <= limit:
+		return rows
+	var out := rows.slice(0, limit)
+	var last := out[limit - 1]
+	while last.length() > 0 and _text_width(last + "…", READOUT_FONT_SIZE) > width:
+		last = last.left(-1)
+	out[limit - 1] = last.strip_edges() + "…"
+	return out
+
+
 ## The radio line as it will be drawn: {rows: [{text, baseline, color}], plate: Rect2}, the rows
 ## bottom-up, or {} with nothing on the air. The plate is the band the rows reserve: chart names
 ## and track numbers are placed clear of it and it is shaded behind the rows, so a message never
@@ -4612,7 +4686,23 @@ func radio_layout() -> Dictionary:
 			if line.fix.is_finite():
 				column = RADIO_LOCATE_W
 				break
+	var left := 0.0
+	var right := size.x
 	var usable := maxf(240.0, size.x - 2.0 * RADIO_SIDE_CLEAR_PX) - column
+	var most := RADIO_ROWS
+	if size.x < RADIO_COMPACT_W:
+		left = _instrument_box.end.x + 8.0 if _instrument_box.has_area() else (RADIO_COMPACT_LEFT if show_scale or show_latlon else 8.0)
+		right = size.x - 8.0
+		usable = maxf(120.0, right - left - 2.0 * RADIO_PLATE_PAD.x - column)
+		most = RADIO_COMPACT_ROWS
+	# The orders card is read and clicked where it stands. Older messages give way to it.
+	var ceiling := 4.0
+	if tasking_notice.box.has_area():
+		ceiling = tasking_notice.box.end.y + 6.0
+	elif _show_stamp():
+		ceiling = ChartInstruments.STAMP.end.y + 6.0
+	if size.x < RADIO_COMPACT_W and _weapon_legend.has_area() and _weapon_legend.end.x > left:
+		ceiling = maxf(ceiling, _weapon_legend.end.y + 6.0)
 	var step := RADIO_LOCATE_H if column > 0.0 else READOUT_LINE_H
 	var reports: Array[Dictionary] = []
 	var baseline := size.y - RADIO_BOTTOM_PX - 3.0
@@ -4627,7 +4717,10 @@ func radio_layout() -> Dictionary:
 		var col := COL_RADIO_ALERT if e["severity"] == "alert" else (COL_RADIO_ADVICE if e["severity"] == RadioNet.ADVICE else COL_READOUT)
 		# A long signal wraps inside the middle of the chart: it used to run off both edges and
 		# over the position and scale readout in the corner.
-		var rows := wrap_radio_text(font, e["text"], READOUT_FONT_SIZE, usable)
+		var rows := _cut_radio_rows(wrap_radio_text(font, e["text"], READOUT_FONT_SIZE, usable), most, usable)
+		var head := baseline - step * (rows.size() - 1) - font.get_ascent(READOUT_FONT_SIZE) - RADIO_PLATE_PAD.y - 4.0
+		if head < ceiling and not out.is_empty():
+			break
 		if column > 0.0 and e.fix.is_finite() and not rows.is_empty():
 			# All wrapped rows belong to one report. Buttons share a
 			# left edge, so a short call has the same target as a long one.
@@ -4640,11 +4733,11 @@ func radio_layout() -> Dictionary:
 			baseline -= step
 	var top := baseline + step - font.get_ascent(READOUT_FONT_SIZE)
 	widest += column
-	var plate := Rect2(roundf((size.x - widest) * 0.5 - RADIO_PLATE_PAD.x), roundf(top - RADIO_PLATE_PAD.y), roundf(widest + 2.0 * RADIO_PLATE_PAD.x), 0.0)
+	var plate := Rect2(roundf((left + right - widest) * 0.5 - RADIO_PLATE_PAD.x), roundf(top - RADIO_PLATE_PAD.y), roundf(widest + 2.0 * RADIO_PLATE_PAD.x), 0.0)
 	plate.end.y = roundf(bottom + RADIO_PLATE_PAD.y)
 	for report: Dictionary in reports:
 		report.box.position.x = plate.position.x + 3.0
-	return {"rows": out, "plate": plate, "alpha": strongest, "reports": reports, "column": column}
+	return {"rows": out, "plate": plate, "alpha": strongest, "reports": reports, "column": column, "left": left, "right": right}
 
 
 ## Hit the last drawn report. Never let a new arrival change the click
@@ -4680,9 +4773,9 @@ func _draw_radio_line(ci: CanvasItem) -> void:
 	# its button. Centre plain traffic across the chart as usual.
 	var linked: bool = _radio_layout.column > 0.0
 	var align := HORIZONTAL_ALIGNMENT_LEFT if linked else HORIZONTAL_ALIGNMENT_CENTER
-	var x: float = _radio_layout.plate.position.x + RADIO_PLATE_PAD.x + RADIO_LOCATE_W if linked else 0.0
+	var x: float = _radio_layout.plate.position.x + RADIO_PLATE_PAD.x + RADIO_LOCATE_W if linked else _radio_layout.left
 	for i in rows.size():
-		_shadow_text(Vector2(x, rows[i]["baseline"]), rows[i]["text"], READOUT_FONT_SIZE, colours[i], align, size.x - x, ci)
+		_shadow_text(Vector2(x, rows[i]["baseline"]), rows[i]["text"], READOUT_FONT_SIZE, colours[i], align, _radio_layout.right - x, ci)
 	for report: Dictionary in _radio_layout.reports:
 		var alpha := RadioLine.alpha_at(_anim - report.t0)
 		if alpha <= 0.0:
@@ -4746,6 +4839,7 @@ func _draw_key() -> void:
 	var x := rect.position.x
 	var y := rect.position.y
 	var font := _readout_font()
+	ChartInstruments.plate(self, rect.grow(4.0))
 	_shadow_text(Vector2(x, y + 12), "SYMBOL KEY  (F2 hides)", 11)
 	# Identity down, domain across: the frame is the whole symbol.
 	var col_x: Array[float] = [x + 96.0, x + 150.0, x + 204.0]
@@ -4774,20 +4868,25 @@ func _draw_key() -> void:
 	_shadow_text(Vector2(cx + 232.0, cy + 4.0), "Torpedo", 11)
 	MapSymbols.draw_buoy(self, Vector2(cx + 300.0, cy), COL_FRIENDLY)
 	_shadow_text(Vector2(cx + 308.0, cy + 4.0), "Buoy", 11)
-	var lines := PackedStringArray([
-		"Leader: 6 minutes of travel. Grey: destroyed",
-		"Hook a stale track: dotted line leads back to its last fix",
-		"Ellipse: position uncertainty. Dots: history (F5)",
-		"Shift+V leaders, Shift+K track numbers, Shift+I tags",
-		"Tab: graphic symbols (now %s). B: range circle" % symbol_mode_name(),
-		"Right-click water: transit there. On a platform: menu",
-		"Ctrl/Cmd+right-click a contact: engage",
-		"Double-click: recentre. Home: fit fleet. +/-: zoom",
-	])
+	var lines := key_notes(KeyCommands.classic, symbol_mode_name())
 	cy += 26.0
 	for line in lines:
 		_shadow_text(Vector2(x, cy), line, 11, Color(COL_READOUT, 0.9))
 		cy += 15.0
+
+
+## The notes under the symbol key, for the key layout in use.
+static func key_notes(classic: bool, mode: String) -> PackedStringArray:
+	return PackedStringArray([
+		"Leader: 6 minutes of travel. Grey: destroyed",
+		"Hook a stale track: dotted line leads back to its last fix",
+		"Ellipse: position uncertainty. Dots: history (F5)",
+		"Shift+V leaders, Shift+K track numbers, Shift+I tags",
+		"Tab: next own platform. B: hooked aircraft return" if classic else "Tab: graphic symbols (now %s). B: range circle" % mode,
+		"Right-click water: transit there. On a platform: menu",
+		"E, then click a contact: engage. Ctrl-click: zoom in" if classic else "Ctrl/Cmd+right-click a contact: engage",
+		"Double-click: recentre. Home: fit fleet. +/-: zoom",
+	])
 
 
 func _symbol_key_rect() -> Rect2:

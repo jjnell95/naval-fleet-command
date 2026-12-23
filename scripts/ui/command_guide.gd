@@ -268,7 +268,7 @@ func _refresh_training(manager: MissionManager) -> void:
 			_action_id = "guide_aircraft"
 			_action.text = "Select aircraft"
 		"authorize_attack":
-			_body.text += "Keep the Seahawk selected, inspect the localized contact, and use Attack → Fire one torpedo. The recognition brief identifies the exercise opponent; a probable class alone is not hostile intent."
+			_body.text += "Keep the Seahawk selected, inspect the localized contact, then right-click it to attack with a torpedo. Shift+right-click → Engage with also chooses how many. The recognition brief identifies the exercise opponent; a probable class alone is not hostile intent."
 		"recover_array":
 			_body.text += "Orders → Sensors → Raise dipping sonar. Resume and wait for STOWED before giving a transit order. The exercise scores the complete recovery cycle."
 			_action_id = "guide_aircraft"

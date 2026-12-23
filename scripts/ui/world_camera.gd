@@ -68,6 +68,10 @@ const PURSUIT_PREEMPT := 6
 ## Events that end a round's run: remembered so a pursuit can hold on what it came to.
 const RESOLUTIONS: Array[String] = ["hit", "destroyed", "intercept", "miss"]
 const MIN_SHOT_S := 2.5
+## An intercept above this is drawn at a larger scale (WorldScene.add_effect).
+const HIGH_INTERCEPT_M := 2000.0
+const WATCH_LOW_INTERCEPT_M := 350.0
+const WATCH_AIR_M := 190.0
 
 var mode := TETHER
 ## Tether orbit and zoom, remembered for the session whatever the subject.
@@ -240,10 +244,10 @@ func notify(kind: String, at: Vector3, key := "", extra := {}) -> void:
 		return
 	var own := bool(extra.get("own", false))
 	if RESOLUTIONS.has(kind):
-		_resolution = {"kind": kind, "at": at, "time": _clock, "label": String(extra.get("label", "")), "own": own, "radius": float(extra.get("radius", 0.0))}
+		_resolution = {"kind": kind, "at": at, "time": _clock, "label": String(extra.get("label", "")), "own": own, "radius": float(extra.get("radius", 0.0)), "ride": String(extra.get("ride", "")), "behind": extra.get("behind", Vector2.INF)}
 	if not EVENT_PRIORITY.has(kind):
 		return
-	var e := {"kind": kind, "at": at, "key": key, "time": _clock, "priority": event_priority(kind, own), "pursue": bool(extra.get("pursue", false)) and key != "", "label": String(extra.get("label", "")), "own": own}
+	var e := {"kind": kind, "at": at, "key": key, "time": _clock, "priority": event_priority(kind, own), "pursue": bool(extra.get("pursue", false)) and key != "", "label": String(extra.get("label", "")), "own": own, "ride": String(extra.get("ride", "")), "behind": extra.get("behind", Vector2.INF)}
 	_queue.append(e)
 	_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["priority"]) > int(b["priority"]) or (int(a["priority"]) == int(b["priority"]) and float(a["time"]) > float(b["time"])))
 	if _queue.size() > ACTION_QUEUE:
@@ -486,10 +490,25 @@ func _action_shot(delta: float, origin_nm: Vector2, lookup: Callable) -> Diction
 		else:
 			# The round has gone: stay on where it was for a moment, then move on.
 			a["until"] = minf(float(a["until"]), _clock + 2.0)
+	var riding := String(a.get("ride", "")) != ""
+	if riding:
+		var frame: Dictionary = lookup.call(String(a["ride"])) if lookup.is_valid() else {}
+		if frame.is_empty():
+			a["ride"] = ""  # it has gone in; hold on the place
+		else:
+			var moved := to_chart(frame["position"], origin_nm)
+			if a["eye_valid"]:
+				a["eye"] += moved - a["at"]
+			a["at"] = moved
 	var at: Vector3 = a["at"]
 	var look := to_world(at, origin_nm) + Vector3(0.0, 8.0, 0.0)
 	if not a["eye_valid"]:
-		a["eye"] = watch_station(at, _last_eye if _last_eye_valid else at + Vector3(0.0, -0.5, 200.0), String(a["kind"]))
+		var from: Vector3 = _last_eye if _last_eye_valid else at + Vector3(0.0, -0.5, 200.0)
+		var ship: Vector2 = a.get("behind", Vector2.INF)
+		if ship.is_finite() and ship.distance_to(Vector2(at.x, at.y)) > 0.02:
+			# From beyond the burst, looking back over it at the ship it did not reach.
+			from = Vector3(at.x * 2.0 - ship.x, at.y * 2.0 - ship.y, at.z)
+		a["eye"] = watch_station(at, from, String(a["kind"]), riding)
 		a["eye_valid"] = true
 	return {"eye": to_world(a["eye"], origin_nm), "look": look}
 
@@ -609,9 +628,15 @@ static func flyby_passed(station: Vector3, pos_nm: Vector2, heading_deg: float, 
 
 
 ## Where Action stands to watch an event at `at`: along the line from the event back toward the
-## previous eye, close enough to see it and a little above. Chart coordinates.
-static func watch_station(at: Vector3, from: Vector3, kind: String) -> Vector3:
-	var dist := 900.0 if kind == "destroyed" else (1400.0 if kind == "intercept" else 650.0)
+## previous eye, close enough to see it and a little above. An intercept high up is drawn larger and
+## seen from further off; a missile caught low is a small burst, and so is anything done to an
+## aircraft (`aloft`). Chart coordinates.
+static func watch_station(at: Vector3, from: Vector3, kind: String, aloft := false) -> Vector3:
+	var dist := 900.0 if kind == "destroyed" else 650.0
+	if aloft:
+		dist = WATCH_AIR_M
+	elif kind == "intercept":
+		dist = 1400.0 if at.z > HIGH_INTERCEPT_M else WATCH_LOW_INTERCEPT_M
 	var rel := Vector2(from.x - at.x, from.y - at.y)
 	var dir := rel.normalized() if rel.length_squared() > 1e-12 else Vector2(0.0, -1.0)
 	var p := Vector2(at.x, at.y) + dir * dist / WorldPresentation.NM_TO_M
@@ -633,6 +658,8 @@ func _resolve(a: Dictionary) -> void:
 			a["at"] = rat
 			a["label"] = r["label"]
 			a["own"] = r["own"]
+			a["ride"] = r["ride"]
+			a["behind"] = r["behind"]
 			for i in range(_queue.size() - 1, -1, -1):
 				if _queue[i]["at"] == rat:
 					_queue.remove_at(i)

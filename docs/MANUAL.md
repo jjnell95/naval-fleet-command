@@ -158,7 +158,7 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | Left-click | Hook a platform or contact. Shift-click adds a friendly platform to the group |
 | Left-drag | Box-select friendly platforms and preview the count. Shift adds to your group. Esc cancels |
 | Alt-click | Choose one symbol or one ship in a group. Hold Shift to change an existing selection |
-| Ctrl-click | List nearby symbols in Normal, zoom in at the pointer in Classic |
+| Ctrl-click | List nearby symbols. With Classic keys on, zoom in at the pointer |
 | Ctrl-drag | Zoom into a rectangle on either keyboard layout |
 | Shift+B | Drag or click twice to measure. Shift-click adds a leg. Backspace removes a point. Esc or right-click puts the ruler away |
 | Right-click | Water: transit there. Own platform: orders. Hostile: attack. Unknown: investigate. Inbound weapon: intercept |
@@ -181,7 +181,8 @@ The countdown appears on **Pause** or **Resume**, including in full-screen 3D. I
 | F2 / F4 / F5 / F6 | Symbol key / sensor rings / trails / relief |
 | Shift+F4 | Sensor coverage shading (dark beyond your sensors) |
 | L | Hooked aircraft return to deck |
-| Ctrl+L / S / W | Lat-long readout / scale / radar coverage |
+| Shift+L | Radar coverage on the regional map |
+| Ctrl+L / S | Lat-long readout / scale |
 
 **3D view**
 
@@ -257,7 +258,7 @@ Two additional switches in **Options** start off in both presets. **Aircraft ini
 
 **Browser profiles.** A first visit starts in Classic with crew voice on. Your gameplay, sound and display choices and saved engagements stay in that browser profile. Clearing site data removes them.
 
-**Saves.** Press **Ctrl+Shift+O** to browse saved engagements. You can close the list while it checks your files. Load and Delete become available when the check finishes. The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting or loading over one autosaves it, so Saved Engagements can bring it back. If that write fails, the game keeps your current engagement unless you choose **Leave unsaved**. A failed periodic save shows a message on the chart. Check storage and use **Ctrl+Shift+S** to try a quicksave.
+**Saves.** Press **Ctrl+Shift+O** to browse saved engagements. You can close the list while it checks your files. Load and Delete become available when the check finishes. The battle is autosaved every ten minutes of simulated time and the newest five autosaves are kept. A restored engagement opens paused, with the chart view, selection and 3D camera it was saved with. Leaving or restarting a running engagement asks first, and leaving, restarting, loading over or closing the game window autosaves it, so Saved Engagements can bring it back. A browser cannot save as its tab closes, so the page asks first. If that write fails, the game keeps your current engagement unless you choose **Leave unsaved**. A failed periodic save shows a message on the chart. Check storage and use **Ctrl+Shift+S** to try a quicksave.
 
 ### Air Operations and the deck
 

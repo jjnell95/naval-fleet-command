@@ -1171,7 +1171,8 @@
         "seconds": 3300,
         "text": "The course closed before the relay was complete."
       }
-    ]
+    ],
+    "victory_text": "Both ships have their supplies, Spearhead made North Roads and Seawolf checked in at Sound Gate."
   },
   "operation_revision": 30
 }

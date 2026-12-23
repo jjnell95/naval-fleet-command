@@ -808,3 +808,117 @@ func test_optional_aircraft_initiative_only_uses_the_idle_flights_current_plot()
 	assert_eq(issued.size(), 1)
 	sim.free()
 	SimClock.set_paused(true)
+
+
+# --- From the review of the command loop --------------------------------------------------------
+
+func _site(pos: Vector2, status := Track.Status.STALE) -> Array:
+	var site := _unit("RED", pos, 800.0)
+	site.spec.domain = "land"
+	site.spec.max_speed_kn = 0.0
+	var t := _track(site, pos)
+	t.domain = "land"
+	t.status = status
+	return [site, t]
+
+
+func _cruise() -> WeaponSpec:
+	var w := _asm(60.0)
+	w.target_types = PackedStringArray(["land"])
+	return w
+
+
+func test_an_old_plot_of_a_site_ashore_gets_one_salvo_and_no_more() -> void:
+	var weapon := _cruise()
+	var shooter := _unit("BLUE", Vector2.ZERO, 100.0, [weapon])
+	var made := _site(Vector2(0, 40))
+	var h := _harness([shooter, made[0]])
+	assert_true(h.um.issue_order(shooter, Order.attack(made[1])))
+	assert_true(h.until(func() -> bool: return shooter.attack_rounds_fired > 0, 30.0), "a site stays where it was plotted: %s" % shooter.attack_phase)
+	assert_true(h.until(func() -> bool: return not h.ended.is_empty(), 3000.0), "and the task ends")
+	h.advance(600.0)
+	assert_eq(shooter.magazines[weapon.id], 6, "after one salvo, with nobody to say what it did")
+	assert_eq(h.ended[0][2], UnitManager.NO_ASSESSMENT)
+	h.free_all()
+
+
+func test_a_ship_may_close_an_old_plot_of_a_site_for_as_long_as_it_takes() -> void:
+	var weapon := _cruise()
+	var shooter := _unit("BLUE", Vector2.ZERO, 100.0, [weapon])
+	var made := _site(Vector2(0, 80))
+	var h := _harness([shooter, made[0]])
+	h.um.issue_order(shooter, Order.attack(made[1]))
+	h.advance(UnitManager.ATTACK_STALE_S + 60.0)
+	assert_true(h.ended.is_empty(), "nothing is lost by the wait: %s" % [h.ended])
+	assert_true(h.until(func() -> bool: return shooter.attack_rounds_fired > 0, 3600.0), "she fires once in reach")
+	h.free_all()
+
+
+func test_a_group_attack_takes_an_old_plot_of_a_site_ashore_and_still_not_of_a_ship() -> void:
+	var weapon := _cruise()
+	var shooter := _unit("BLUE", Vector2.ZERO, 100.0, [weapon])
+	var made := _site(Vector2(0, 40))
+	assert_eq(GroupAttackManager._posture_rejection(shooter, made[1]), "")
+	(made[1] as Track).domain = "surface"
+	assert_eq(GroupAttackManager._posture_rejection(_unit("BLUE", Vector2.ZERO, 100.0, [_asm()]), made[1]), "contact stale")
+
+
+func test_plot_noise_at_the_edge_of_reach_does_not_halve_a_salvo() -> void:
+	var weapon := _asm(60.0)
+	var strike := _unit("BLUE", Vector2.ZERO, 100.0, [weapon], 2, true)
+	strike.speed_kn = 300.0
+	strike.ordered_speed_kn = 300.0
+	var target := _unit("RED", Vector2(0, 61), 800.0)
+	var t := _track(target, Vector2(0, 61))
+	var h := _harness([strike, target])
+	var dropped := []
+	h.wm.queued_round_dropped.connect(func(_u: Unit, _s: WeaponSpec, _t: Track, _g: int, _b: bool, why: String) -> void: dropped.append(why))
+	h.um.issue_order(strike, Order.attack(t))
+	var away := h.until(func() -> bool: return strike.attack_rounds_fired > 0, 120.0)
+	assert_true(away)
+	t.position.y = strike.position.y + 61.1  # the next report puts her a little further out
+	h.advance(5.0)
+	assert_true(dropped.is_empty(), "the second round waits for the plot: %s" % [dropped])
+	assert_eq(h.wm.in_flight.size(), 1, "and does not leave beyond its reach")
+	t.position.y = strike.position.y + 59.5
+	h.advance(1.0)
+	assert_eq(h.wm.in_flight.size(), 2, "the whole salvo goes")
+	h.free_all()
+
+
+func test_a_round_really_out_of_reach_still_goes_back_aboard_at_once() -> void:
+	var weapon := _asm(60.0)
+	var shooter := _unit("BLUE", Vector2.ZERO, 100.0, [weapon])
+	var target := _unit("RED", Vector2(0, 59), 800.0)
+	var t := _track(target, Vector2(0, 59))
+	var h := _harness([shooter, target])
+	h.um.issue_order(shooter, Order.attack(t))
+	h.advance(DT)
+	assert_eq(h.wm.in_flight.size(), 1)
+	t.position.y = 70.0
+	h.advance(DT)
+	assert_eq(shooter.magazines[weapon.id], 7, "the second round is back in the magazine")
+	assert_eq(shooter.attack_rounds_fired, 1, "and is not counted as fired")
+	h.free_all()
+
+
+func test_the_perrys_area_missile_waits_for_the_captains_word() -> void:
+	assert_eq(DataDB.weapon("cw90_sm1mr").defensive_layer(), "area")
+	assert_eq(DataDB.weapon("essm").defensive_layer() if DataDB.weapon("essm") != null else "point", "point", "a short-range missile is still the ship's own business")
+
+
+func test_an_escort_keeps_her_station_when_the_plot_goes_stale() -> void:
+	for status: Track.Status in [Track.Status.ACTIVE, Track.Status.STALE]:
+		var guide := _unit("BLUE", Vector2.ZERO)
+		var escort := _unit("BLUE", Vector2(0, 2), 100.0, [_gun()])
+		guide.ordered_speed_kn = 12.0
+		guide.ordered_heading_deg = 90.0
+		var target := _unit("RED", Vector2(0, 40), 800.0)
+		var t := _track(target, target.position)
+		var h := _harness([guide, escort, target])
+		h.um.issue_order(escort, Order.form_up(guide, Vector2(0, 2)))
+		t.status = status
+		h.um.issue_order(escort, Order.attack(t))
+		h.advance(200.0)
+		assert_true(escort.position.distance_to(guide.position) < 2.6, "%s: she is %.1f nm from the guide, %s" % [status, escort.position.distance_to(guide.position), escort.attack_phase])
+		h.free_all()

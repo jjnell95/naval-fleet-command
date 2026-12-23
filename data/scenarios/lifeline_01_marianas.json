@@ -1096,7 +1096,8 @@
         "seconds": 3600,
         "text": "The course closed before the relay was complete."
       }
-    ]
+    ],
+    "victory_text": "Saipan has its nine crates and Ohio has checked in at Relay Gate."
   },
   "operation_revision": 30
 }

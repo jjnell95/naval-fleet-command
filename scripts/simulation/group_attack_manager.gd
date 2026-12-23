@@ -389,13 +389,13 @@ func _step_target(g: GroupAttack, ti: int, tally: Dictionary) -> void:
 	if t.identity in ["NEUTRAL", "FRIENDLY"]:
 		_close_target(g, ti, "Protected identity")
 		return
-	# Automation never fires at a stale plot. A round waiting on a launcher for a contact its
+	# Automation never fires at a stale plot of anything that can move. A round waiting on a launcher for a contact its
 	# shooter no longer holds fresh goes back aboard, and back into the pool.
 	for mi in g.members.size():
 		var u := g.members[mi]
 		if u.alive and weapon_manager.group_rounds(g.id, key, true, u) > 0:
 			var held := held_track(u, t)
-			if held == null or held.status != Track.Status.ACTIVE:
+			if held == null or _moved_since(held):
 				weapon_manager.cancel_group(g.id, u, key, "CONTACT STALE" if held != null else "TRACK NOT HELD")
 	if g.target_mark[ti] >= 0:
 		var live := weapon_manager.group_rounds(g.id, key)
@@ -422,6 +422,10 @@ func _step_target(g: GroupAttack, ti: int, tally: Dictionary) -> void:
 		if now_s < g.target_assess_until[ti]:
 			return
 		g.target_assess_until[ti] = -1.0
+		if t.domain == "land" and t.status != Track.Status.ACTIVE:
+			# Nothing is watching the site, so nothing can say what the volley did to it.
+			_close_target(g, ti, UnitManager.NO_ASSESSMENT)
+			return
 	var size := _volley_size(g, ti)
 	if size <= 0:
 		_close_target(g, ti, "Budget fired" if _budget_left(g) <= 0 else "Allocation fired")
@@ -567,7 +571,8 @@ func held_track(u: Unit, target: Track) -> Track:
 
 
 ## Why a member may not be given rounds on its held plot of a contact now, or "": the standing
-## attack's own checks (ROE, identity, a plot it holds), and automation never fires at a stale plot.
+## attack's own checks (ROE, identity, a plot it holds), and automation never fires at a stale plot
+## of anything that can move.
 ## The weapon checks come after, per weapon.
 static func _posture_rejection(u: Unit, held: Track) -> String:
 	if held == null:
@@ -575,9 +580,15 @@ static func _posture_rejection(u: Unit, held: Track) -> String:
 	var why := UnitManager.attack_rejection(u, held)
 	if why != "":
 		return why.to_lower()
-	if held.status != Track.Status.ACTIVE:
+	if _moved_since(held):
 		return "contact stale"
 	return ""
+
+
+## Whether the contact may have left the place it is plotted: a stale plot of anything but a site
+## ashore.
+static func _moved_since(held: Track) -> bool:
+	return held.status != Track.Status.ACTIVE and held.domain != "land"
 
 
 ## Who can fire at contact `ti` now, and with what: one entry per member and weapon that holds a

@@ -38,7 +38,7 @@ extends RefCounted
 ##                                    package and then on its axes for shooters to be in position
 ##   "search_window_s": 900           the longest the strikers hold while nothing the plan wants
 ##                                    has been classified; after it they go and look for themselves,
-##                                    as scouts do (a striker on a route of its own keeps to it)
+##                                    as scouts do (a striker on a route of its own searches along it)
 ##   "package": 3                     shooters that must be ready before weapons are free (0: all)
 ##   "axes_deg": [-40, 0, 40]         attack bearings relative to the line from the target back to the
 ##                                    strike's own side; or "spread_deg": 90 spreads them evenly

@@ -1680,7 +1680,7 @@ func test_action_cuts_to_witnessed_events_anywhere_on_the_plot() -> void:
 ## origin goes with it, and the impact holds the camera for a few seconds after.
 func test_action_pursues_our_round_to_a_target_90_nm_off_and_then_holds_on_the_impact() -> void:
 	var saved_paused := SimClock.paused
-	SimClock.paused = true
+	SimClock.paused = false  # a stopped clock holds the shot; no tick runs inside a test
 	var ship := _unit("cw90_ticonderoga", "BLUE", Vector2.ZERO)
 	var red := _unit("cw90_slava", "RED", Vector2(90, 0))
 	var f := _live_view([ship, red])

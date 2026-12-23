@@ -30,6 +30,12 @@ const GUN_BURST_S := 1.5  # a gun round this fresh still flashes at its mount
 ## An aircraft of ours this close to its deck when it first appears has just launched.
 const AIR_LAUNCH_NM := 1.5
 const RECOVERY_WATCH_NM := 2.5
+## Below this a strike round coming down is kept clear of the ground under it.
+const PLUNGE_CLEAR_M := 2500.0
+## How long an aircraft that is hit and flies on burns, in effect time.
+const BURN_S := 9.0
+## An aircraft falling to the sea from high up carries this far on along its course.
+const FALL_CARRY_M := 900.0
 ## Longest stretch of wake laid flat between two vertices near the eye; the vertex shader lifts each
 ## vertex onto the swell, so a longer one would cut through the crests between them.
 const WAKE_SEGMENT_M := 12.0
@@ -135,6 +141,8 @@ var _disc_material: StandardMaterial3D
 var _materials: Dictionary = {}
 var _events: Array[Dictionary] = []
 var _launch_clock: Dictionary = {}  # launcher key -> anim time of its last launch cloud or flash
+var _fall_now := 0.0
+var _falls: Dictionary = {}  # effect rider key -> an aircraft going down: {at, end, heading, born, ground}
 var _flagged: Dictionary = {}  # aircraft key -> the last deck event reported for it: "launch" or "recovery"
 var _ground: Dictionary = {}  # installation key -> [chart position, ground height there]
 var _warm := false
@@ -544,6 +552,9 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 		dive.leave(camera)
 	effects.origin_nm = origin_nm
 	effects.rate = 0.0 if paused else clampf(time_rate, 1.0, WorldEffects.MAX_RATE)
+	# The effects' clock as it will stand once this frame's tick has run, so that a falling model,
+	# the fire on it and the camera following it are all at one place.
+	_fall_now = effects.now() + delta * effects.rate
 	land.update(origin_nm)
 	var wanted: Dictionary = {}
 	# Low aircraft need this frame's deck position, even if the observer
@@ -573,6 +584,7 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 			_flagged.erase(key)
 	var apron_light := 1.0 - smoothstep(0.18, LAMPS_BELOW_DAYLIGHT, daylight)
 	_flight_deck.update(_records, focus_key, prop_phase, flight_cycle_s + lead_s, _lamps_lit, landings, apron_light)
+	_carry_riders()
 	effects.tick(delta)
 	_warm = true
 	_settling = false
@@ -705,12 +717,21 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 	var unit: Unit = e.get("unit")
 	var pos := _render_position(e)
 	var height: float = e.height_m
+	var climb := 0.0  # a strike round's nose, up or down its path
+	var w: Weapon = e.get("weapon")
+	if w != null and not w.is_interceptor() and not e.get("torpedo", false) and not e.get("gun", false):
+		var here := _round_place(e, w, pos, lead_s)
+		var then := _round_place(e, w, pos + Geo.heading_to_vector(e["heading_deg"]) * w.speed_nm_per_s() * 0.1, lead_s + 0.1)
+		pos = Vector2(here.x, here.y)
+		height = here.z
+		climb = atan2(then.z - here.z, maxf(pos.distance_to(Vector2(then.x, then.y)) * WorldPresentation.NM_TO_M, 0.01))
 	var recovering: bool = domain == "air" and e.kind == "own" and unit != null and unit.flight_state == Unit.FlightState.RECOVERING
 	if recovering:
 		var sample := AircraftPose.approach(unit, _records, flight_cycle_s + lead_s)
 		pos = Vector2(sample.x, sample.y)
 		height = sample.z
 	rec["nm"] = pos
+	rec["drawn_m"] = height
 	var base := WorldPresentation.to_world(pos, origin_nm, height)
 	var heading: float = e["heading_deg"] if e["has_heading"] else 0.0
 	var yaw := WorldPresentation.heading_to_yaw(heading)
@@ -778,8 +799,8 @@ func _apply_entry(e: Dictionary, focus_key: String, landings: Dictionary = {}) -
 		"weapon":
 			if e.get("torpedo", false):
 				lift = 0.0
-			elif e.get("ballistic", false):
-				pitch = deg_to_rad(38.0) * (1.0 if _ballistic_climbing(e) else -1.0)
+			else:
+				pitch = climb
 	root.position = base + Vector3(0.0, lift, 0.0)
 	root.rotation = Vector3(roll, yaw, pitch)
 	rec.erase("pickup")
@@ -1104,9 +1125,42 @@ func _sea_motion(base: Vector3, heading: float, length: float, _scale: float) ->
 	return Vector3(h_c, pitch, roll)
 
 
-func _ballistic_climbing(e: Dictionary) -> bool:
-	var w: Weapon = e.get("weapon")
-	return w != null and w.distance_flown_nm < w.spec.max_range_nm * 0.5
+## Where a strike round of ours or theirs is drawn, in chart coordinates, `ahead_s` past the last
+## tick; `pos` is where the simulation has it then. A round leaving a vertical cell on a ship that
+## is on the view rises out of that ship before it gathers way, and one coming down over land comes
+## down on the ground there.
+func _round_place(e: Dictionary, w: Weapon, pos: Vector2, ahead_s: float) -> Vector3:
+	var height := WorldPresentation.weapon_height_m(w, ahead_s)
+	var way := WorldPresentation.cell_way(w, ahead_s)
+	if way < 1.0:
+		var cell := _launcher_place(w, e)
+		if cell != Vector3.INF:
+			return Vector3(lerpf(cell.x, pos.x, way), lerpf(cell.y, pos.y, way), maxf(height, cell.z * (1.0 - way)))
+	elif height < PLUNGE_CLEAR_M and w.spec.type == "asm" and w.spec.profile in ["high", "ballistic"]:
+		var ground := ground_at(WorldPresentation.to_world(pos, origin_nm, 0.0))
+		if ground > 0.0:
+			height = maxf(height, ground + WorldPresentation.TERMINAL_HEIGHT_M)
+	return Vector3(pos.x, pos.y, height)
+
+
+## The place on its launcher a round leaves from, in chart coordinates; Vector3.INF when the launcher
+## is not on the view as itself (ours, or sighted). A strike round comes from the cells forward of the
+## bridge; everything else is put amidships.
+func _launcher_place(w: Weapon, e: Dictionary) -> Vector3:
+	if w == null or w.shooter == null:
+		return Vector3.INF
+	var srec: Dictionary = _records.get("u:%d" % w.shooter.id, {})
+	if srec.is_empty() or srec.get("root") == null or not (srec["entry"]["kind"] in ["own", "visual"]):
+		return Vector3.INF
+	var sroot: Node3D = srec["root"]
+	var sentry: Dictionary = srec["entry"]
+	var slen: float = sentry["length_m"]
+	var at := sroot.position + Vector3(0.0, 0.0 if sentry["domain"] == "air" else float(srec["height_m"]) * 0.12, 0.0)
+	if e.get("gun", false):
+		at += WorldPresentation.heading_vector(float(e["heading_deg"])) * slen * 0.3
+	elif w.spec.type == "asm" and WorldPresentation.cell_launched(w) and sentry["domain"] == "surface":
+		at += WorldPresentation.heading_vector(float(sentry["heading_deg"])) * slen * 0.22
+	return WorldCamera.to_chart(at, origin_nm)
 
 
 ## Tint, translucency and the ring on the water for a contact drawn from the plot.
@@ -1250,18 +1304,12 @@ func _on_new_round(rec: Dictionary, e: Dictionary) -> void:
 		var pursue: bool = not e.get("torpedo", false) and not e.get("interceptor", false)
 		_events.append({"kind": "launch", "at": Vector3(nm.x, nm.y, float(e["height_m"])), "key": e["key"], "pursue": pursue, "label": w.spec.display_name})
 	var shooter_key := "u:%d" % w.shooter.id
-	var srec: Dictionary = _records.get(shooter_key, {})
-	if srec.is_empty() or srec.get("root") == null or not (srec["entry"]["kind"] in ["own", "visual"]):
+	var at_nm := _launcher_place(w, e)
+	if at_nm == Vector3.INF:
 		return
-	var sroot: Node3D = srec["root"]
-	var sentry: Dictionary = srec["entry"]
+	var sentry: Dictionary = _records[shooter_key]["entry"]
 	var slen: float = sentry["length_m"]
 	var aloft: bool = sentry["domain"] == "air"
-	var at := sroot.position + Vector3(0.0, 0.0 if aloft else float(srec["height_m"]) * 0.12, 0.0)
-	if gun:
-		var toward := WorldPresentation.heading_vector(float(e["heading_deg"]))
-		at += toward * slen * 0.3
-	var at_nm := WorldCamera.to_chart(at, origin_nm)
 	var last: float = _launch_clock.get(shooter_key, -INF)
 	if gun:
 		_gun_burst(e)
@@ -1274,9 +1322,19 @@ func _on_new_round(rec: Dictionary, e: Dictionary) -> void:
 		_launch_clock[shooter_key] = anim
 	# The smoke starts at the launcher; a vertical launch climbs before it turns.
 	var seed := PackedVector3Array([at_nm])
-	if not aloft and (w.is_interceptor() or float(e["height_m"]) > 40.0):
+	var height := float(rec["drawn_m"])
+	if WorldPresentation.cell_launched(w):
+		# The climb it has made since it left the cell, which at a high clock rate may be all of it.
+		var flown := w.time_alive_s + lead_s
+		var out := WorldPresentation.cell_way(w, lead_s) * flown
+		var t := SimClock.TICK_DT * 0.5
+		while t < flown and t <= WorldPresentation.CELL_BOOST_S:
+			var gone := WorldPresentation.cell_way(w, t - w.time_alive_s) * t / out
+			seed.append(Vector3(lerpf(at_nm.x, nm.x, gone), lerpf(at_nm.y, nm.y, gone), maxf(at_nm.z, WorldPresentation.weapon_height_m(w, t - w.time_alive_s))))
+			t += SimClock.TICK_DT * 0.5
+	elif not aloft and (w.is_interceptor() or float(e["height_m"]) > 40.0):
 		seed.append(at_nm + Vector3(0.0, 0.0, 70.0))
-	effects.trail_extend(e["key"], nm, float(e["height_m"]), _trail_spacing(e), seed)
+	effects.trail_extend(e["key"], nm, height, _trail_spacing(e), seed)
 
 
 ## Muzzle flashes for as long as a gun's rounds are fresh: a close-in weapon's burst flickers at
@@ -1375,12 +1433,15 @@ func _apply_trails(rec: Dictionary, e: Dictionary, base: Vector3, heading: float
 		# a previous position if it is subsequently seen moving elsewhere.
 		_trails.erase(key)
 	if kind == "weapon" and not e.get("torpedo", false) and not e.get("gun", false):
-		effects.trail_extend(key, pos, float(e["height_m"]), _trail_spacing(e))
+		effects.trail_extend(key, pos, float(rec["drawn_m"]), _trail_spacing(e))
 	elif kind == "weapon" and e.get("gun", false) and _warm:
 		_gun_burst(e)
 
 
 func _trail_spacing(e: Dictionary) -> float:
+	var w: Weapon = e.get("weapon")
+	if w != null and w.time_alive_s < WorldPresentation.CELL_BOOST_S and WorldPresentation.cell_launched(w):
+		return 10.0  # it is slow and turning, and wide samples would show as corners
 	return clampf(_speed_kn(e) * 0.5144 * 0.12, 25.0, 140.0)
 
 
@@ -1625,19 +1686,82 @@ func _retire(key: String) -> void:
 	_release(key)
 
 
+## An aircraft that has been lost, from where it was hit to the sea (or the ground) under the end of
+## its fall. It runs on effect time, so a pause holds it with the smoke it is trailing.
+func _begin_fall(key: String, at: Vector3, heading: float) -> void:
+	if _falls.has(key):
+		return
+	var duration := _fall_duration(at.z)
+	var end := Vector2(at.x, at.y) + Geo.heading_to_vector(heading) * FALL_CARRY_M * duration / WorldPresentation.FALL_DURATION_S / WorldPresentation.NM_TO_M
+	_falls[key] = {"at": at, "end": end, "heading": heading, "duration": duration, "born": _fall_now, "ground": minf(ground_at(WorldPresentation.to_world(end, origin_nm, 0.0)), at.z)}
+
+
+## Seconds an aircraft takes to come down: a dead weight's fall from low, and no longer than the eye
+## will wait for from high up.
+static func _fall_duration(height_m: float) -> float:
+	return clampf(sqrt(maxf(height_m, 0.0) / 4.9), 1.0, WorldPresentation.FALL_DURATION_S)
+
+
+func _fall_progress(fall: Dictionary) -> float:
+	return clampf((_fall_now - float(fall["born"])) / float(fall["duration"]), 0.0, 1.0)
+
+
+## A falling aircraft's place, in chart coordinates.
+func _fall_place(fall: Dictionary) -> Vector3:
+	var p := _fall_progress(fall)
+	var at: Vector3 = fall["at"]
+	var nm := Vector2(at.x, at.y).lerp(fall["end"], p)
+	return Vector3(nm.x, nm.y, at.z - (at.z - float(fall["ground"])) * p * p)
+
+
+## Moves what the effects are attached to: aircraft on fire that fly on, and those falling. A fall
+## that has reached the bottom ends here, in a splash or on the ground.
+func _carry_riders() -> void:
+	for key: String in _falls.keys():
+		var fall: Dictionary = _falls[key]
+		var p := _fall_progress(fall)
+		var place := _fall_place(fall)
+		if p >= 1.0:
+			_falls.erase(key)
+			effects.riders.erase(key)
+			if float(fall["ground"]) > 0.0:
+				effects.burst("hit", fall["end"], place.z + 3.0, 0.7, WorldEffects.LAND)
+			else:
+				effects.burst("splash", fall["end"], 0.0, 1.5)
+			continue
+		var sink := 2.0 * p * (float((fall["at"] as Vector3).z) - float(fall["ground"])) / float(fall["duration"])
+		effects.riders[key] = {"at": place, "velocity": WorldPresentation.heading_vector(fall["heading"]) * FALL_CARRY_M / WorldPresentation.FALL_DURATION_S + Vector3.DOWN * sink}
+	for key: String in effects.riders.keys():
+		if _falls.has(key):
+			continue
+		var rec: Dictionary = _records.get(key, {})
+		if rec.is_empty() or rec.get("root") == null or effects.now() >= float(effects.riders[key].get("until", INF)):
+			effects.riders.erase(key)
+			continue
+		var e: Dictionary = rec["entry"]
+		effects.riders[key]["at"] = WorldCamera.to_chart((rec["root"] as Node3D).position, origin_nm)
+		effects.riders[key]["velocity"] = WorldPresentation.heading_vector(float(e["heading_deg"])) * _speed_kn(e) * 0.5144
+
+
 ## Returns true while the animation still runs. A ship settles by the stern, lists and goes down
 ## with its fire still burning; an aircraft tumbles into the sea.
 func _animate_dying(rec: Dictionary, e: Dictionary, unit: Unit) -> bool:
 	var root: Node3D = rec["root"]
 	var aircraft: bool = e["domain"] == "air"
-	var duration := WorldPresentation.FALL_DURATION_S if aircraft else WorldPresentation.SINK_DURATION_S
-	var p := (anim - float(rec["dying_since"])) / duration
+	var p := (anim - float(rec["dying_since"])) / WorldPresentation.SINK_DURATION_S
 	var nm: Vector2 = rec.get("nm", e["position"])
-	if p >= 1.0:
+	if aircraft:
+		var key: String = rec["key"]
+		if not rec.has("falling"):
+			rec["falling"] = true
+			_begin_fall(key, Vector3(nm.x, nm.y, float(rec.get("drawn_m", e["height_m"]))), float(e["heading_deg"]))
+		if not _falls.has(key):
+			return false
+		p = _fall_progress(_falls[key])
+	elif p >= 1.0:
 		var sea := WorldPresentation.to_world(nm, origin_nm, 0.0)
-		effects.burst("splash", nm, 0.0, 1.5 if aircraft else 2.2)
-		if not aircraft:
-			effects.burst("miss", nm + Geo.heading_to_vector(float(e["heading_deg"])) * 0.02, swell_at(sea), 1.4)
+		effects.burst("splash", nm, 0.0, 2.2)
+		effects.burst("miss", nm + Geo.heading_to_vector(float(e["heading_deg"])) * 0.02, swell_at(sea), 1.4)
 		return false
 	var base := WorldPresentation.to_world(nm, origin_nm, float(e["height_m"]))
 	var heading: float = e["heading_deg"] if e["has_heading"] else 0.0
@@ -1645,8 +1769,7 @@ func _animate_dying(rec: Dictionary, e: Dictionary, unit: Unit) -> bool:
 	var sign := 1.0 if unit.id % 2 == 0 else -1.0
 	root.visible = true
 	if aircraft:
-		var drop := float(e["height_m"]) * p * p
-		root.position = base + WorldPresentation.heading_vector(heading) * p * 900.0 - Vector3(0.0, drop, 0.0)
+		root.position = WorldCamera.to_world(_fall_place(_falls[rec["key"]]), origin_nm)
 		root.rotation = Vector3(sign * p * TAU * 1.5, yaw, deg_to_rad(-25.0) * p)
 	else:
 		var ease := p * p * (3.0 - 2.0 * p)
@@ -1948,10 +2071,47 @@ func _land_hides_pick(eye: Vector3, point: Vector3) -> bool:
 
 # --- Effects and reset ---------------------------------------------------------------------
 
+## The key effects ride on for a struck aircraft: its own, or, for one known only from the plot, a
+## key apart from its marker's, which stays on the plot while what fell off it goes down.
+static func fall_key(struck: Dictionary) -> String:
+	return ("fall:" if struck["kind"] == "plotted" else "") + String(struck["key"])
+
+
+## True for an entry that is flying, as opposed to afloat, ashore or on a deck.
+static func aloft(struck: Dictionary) -> bool:
+	return struck.get("domain", "") == "air" and float(struck.get("height_m", 0.0)) > 1.0
+
+
+## Draws an aircraft that was lost before the view ever showed it, so that a camera sent to the
+## place finds it falling. The next `update` finds it missing from the entries and takes it from here.
+func stage_loss(struck: Dictionary) -> void:
+	var key: String = struck["key"]
+	if _records.has(key) or not struck["kind"] in ["own", "visual"]:
+		return
+	_flagged[key] = "recovery"  # it is not an aircraft just off a deck
+	_apply_entry(struck, _focus_key)
+
+
+## The frame of what an event happened to, for a camera to hold on: a falling aircraft, else the
+## entity with this key.
+func shot_frame(key: String) -> Dictionary:
+	if not _falls.has(key):
+		return focus_frame(key)
+	var at := WorldCamera.to_world(_fall_place(_falls[key]), origin_nm)
+	return {"position": at, "length": 18.0, "height": 5.0, "heading": float(_falls[key]["heading"]), "domain": "air", "speed_mps": 0.0}
+
+
 ## A simulation event at a chart position. `height_m` places an airburst; below zero means the
-## surface. Returns the height it was drawn at.
-func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0) -> float:
+## surface, or wherever `struck`, the entry of what it happened to, is drawn. Returns the height it
+## was drawn at.
+func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0, struck: Dictionary = {}) -> float:
 	var h := height_m
+	if h < 0.0 and aloft(struck):
+		return _hit_aloft(pos_nm, kind, struck)
+	if h < 0.0 and struck.get("domain", "") == "land" and kind in ["hit", "destroyed", "miss"]:
+		h = _ground_under(struck["key"], pos_nm) + (9.0 if kind != "miss" else 0.0)
+		effects.burst(kind, pos_nm, h, 1.0, WorldEffects.LAND)
+		return h
 	if h < 0.0:
 		match kind:
 			"intercept":
@@ -1967,13 +2127,42 @@ func add_effect(pos_nm: Vector2, kind: String, _own: bool, height_m := -1.0) -> 
 	if h < 1.0:
 		h += swell_at(WorldPresentation.to_world(pos_nm, origin_nm, 0.0))
 	var scale := 1.0
-	if kind == "intercept" and height_m > 2000.0:
+	if kind == "intercept" and height_m > WorldCamera.HIGH_INTERCEPT_M:
 		scale = 2.5
 	effects.burst(kind, pos_nm, h, scale)
 	return h
 
 
+## A hit on, a miss of or the loss of something flying: at the height it is drawn at, and going on
+## with it from there. One that is lost falls, whether or not the view has its model.
+func _hit_aloft(pos_nm: Vector2, kind: String, struck: Dictionary) -> float:
+	var rec: Dictionary = _records.get(struck["key"], {})
+	var h := float(struck["height_m"])
+	if struck["kind"] != "plotted" and rec.get("root") != null:
+		h = (rec["root"] as Node3D).position.y
+	if not kind in ["hit", "destroyed"]:
+		effects.burst(kind, pos_nm, h, 1.0, WorldEffects.AIR)
+		return h
+	var at := Vector3(pos_nm.x, pos_nm.y, h)
+	var rider := String(struck["key"])
+	var scale := clampf(float(struck["length_m"]) / 24.0, 0.5, 1.2)
+	if kind == "destroyed":
+		rider = fall_key(struck)
+		_begin_fall(rider, at, float(struck["heading_deg"]))
+	if not effects.riders.has(rider):
+		effects.riders[rider] = {"at": at, "velocity": Vector3.ZERO, "until": effects.now() + BURN_S}
+	if kind == "destroyed":
+		effects.burn(rider, WorldPresentation.FALL_DURATION_S + 1.0, scale * 1.4, maxf(WorldEffects.BLAZE_TRAIL_M, h / 130.0))
+	elif struck["kind"] != "plotted":
+		# A plotted marker goes from fix to fix; smoke behind it would be drawn in jumps.
+		effects.burn(rider, BURN_S, scale)
+	effects.burst(kind, pos_nm, h, scale, WorldEffects.AIR, rider)
+	return h
+
+
 func reset() -> void:
+	_falls.clear()
+	_fall_now = effects.now()
 	_flight_deck.clear()
 	rescue.clear()
 	if _polar != null:

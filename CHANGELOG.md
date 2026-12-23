@@ -17,6 +17,20 @@ Most recent first. The earlier history is compressed to a line or two per milest
 - Report a bug, correct a catalogue entry or share a mission from a form under **Issues → New issue**.
 - A link to the landing page now shows a picture of the chart when it is shared.
 
+## Enemies that hunt, attacks that land and allied ships worth looking at, December 2026
+
+- Send strike groups to search. A ship with a route of its own used to sail it in silence for the whole watch once the plan had nothing to shoot at. After its search window it now looks along that route with its radar on. North Cape's surface pair starts within reach of the pickets, and the two long carrier watches get a last raid in their second half.
+- Send Northern Convoy's raiders after the convoy. A raider keeps half its missiles for the merchant instead of emptying its launchers at the first frigate, and closes until it can see whose the merchant is. **The operation is harder.** Keeping both frigates close is now the safe plan.
+- Keep a ship that has fired everything out of the fight, and keep one that still has anti-ship missiles in it when only her air-defence missiles are gone.
+- Report what a victory achieved. The after-action report used to repeat the opening orders.
+- Fire one salvo at an old plot of a site ashore, by Attack or Group Attack, then end the task: nothing is left watching to say what it did. Hold a round for a moment when plot noise puts the target just out of reach, so a strike no longer goes in with half its salvo. An escort held to her screen stays there when the plot goes stale. The Perry's SM-1MR waits for **X** under manual missile defence.
+- Follow an aircraft through a turn within about a minute, and admit a larger error when it is lost soon after one. A passive range is shown only once it has settled. Ships judge a clear course by the drawn coast, neutral ships sail their lanes, and a jet short of fuel goes only to a tanker that can get it home.
+- Show hits on aircraft at the aircraft and bring ballistic missiles down on their targets. Tomahawks climb out of their cells. The Action camera stands closer to a low intercept and holds its shot while the game is paused.
+- Rebuild the Type 45, Aquitaine, Horizon, Maya and Akizuki escorts and HNoMS Maud, with pennant numbers and ensigns.
+- Count a salvo on one radio line (**INCOMING — 3 × …**) and keep the radio line, the weapon envelope legend and the symbol key clear of everything else on the chart. The Track File shows whole rows in three columns. Graphic symbols are bright enough to see over deep water. Assessment shows the task in hand.
+- Save the engagement when the window is closed. The browser asks before its tab closes on unsaved work, and the mission editor asks before opening or importing over it. Radar coverage moves from Ctrl+W, which closes a browser tab, to **Shift+L**.
+- Send another raid in the missile defence lesson when the first is missed.
+
 ## Faster electronic reports and fleet displays, December 2026
 
 - File electronic intercepts and radar reports with less repeated work. Captains spend less time scanning unrelated threats and fully armed aircraft.

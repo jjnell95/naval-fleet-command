@@ -21927,8 +21927,8 @@
       "callsign": "Admiral Kasatonov (461)",
       "faction": "RED",
       "position_nm": [
-        136.7386,
-        -24.0
+        103.5307,
+        -3.0
       ],
       "heading_deg": 290,
       "speed_kn": 17,
@@ -21949,8 +21949,8 @@
       "callsign": "Soobrazitelny (531)",
       "faction": "RED",
       "position_nm": [
-        152.3659,
-        -36.0
+        119.1579,
+        -12.0
       ],
       "heading_deg": 290,
       "speed_kn": 17,
@@ -22087,18 +22087,24 @@
         -7.8136,
         6.0
       ],
-      "heading_deg": 95,
+      "heading_deg": 303.9,
       "speed_kn": 13,
       "patrol_nm": [
         [
-          -97.6704,
-          36.0
+          -39.0682,
+          27.0
         ],
         [
           78.1364,
           48.0
+        ],
+        [
+          -97.6704,
+          36.0
         ]
       ],
+      "follow_route": true,
+      "route_circuit": true,
       "aviation_reload_cycles": 2
     }
   ],
@@ -22148,7 +22154,8 @@
         ],
         "text": "Protected vessel lost"
       }
-    ]
+    ],
+    "victory_text": "The four-hour watch is complete, the protected ships are afloat and at least one aircraft was recovered."
   },
   "forces": "NATO: 1 carrier (fictional 59-aircraft wing), 1 BMD cruiser, 2 destroyers, 1 frigate, 1 replenishment ship, 1 submarine  ·  Russia: 1 frigate, 1 corvette, 1 submarine, Monchegorsk fighter regiment",
   "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates. USS Dwight D. Eisenhower (CVN 69) carries 59 aircraft. Some begin in reserve.",

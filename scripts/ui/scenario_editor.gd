@@ -84,6 +84,8 @@ var _json_popup: PopupPanel
 var _json_text: TextEdit
 var _json_error: Label
 var _load_menu: OptionButton
+var _sentence_tasks := {}  # victory sentence -> the tasks it was written for
+var _filed := {}  # the mission as last opened, saved or started: what has_unsaved_work compares with
 var _syncing := false
 var _coast_name: LineEdit
 var _coast_elevation: SpinBox
@@ -455,13 +457,7 @@ func _ready() -> void:
 	pv.add_child(_json_error)
 	var pb := HBoxContainer.new()
 	pv.add_child(pb)
-	_button(pb, "LOAD FROM TEXT", func() -> void:
-		if not _load_json_document(_json_text.text):
-			_json_error.text = _status.text
-			_json_error.show()
-			return
-		_json_popup.hide()
-		_say("Scenario imported: %s" % scenario.get("name", "?"), false))
+	_button(pb, "LOAD FROM TEXT", _import_text)
 	_button(pb, "COPY TO CLIPBOARD", func() -> void:
 		DisplayServer.clipboard_set(_json_text.text)
 		_say("Copied", false))
@@ -802,6 +798,37 @@ func _ask_new() -> void:
 	ConfirmDiscard.ask(self, "New mission", "Put \"%s\" aside and start an empty mission? UNDO brings it back." % str(scenario.get("name", "this mission")), "New mission", new_scenario, "Keep editing")
 
 
+## Work that no file holds, on the board or put aside by NEW or Generate for UNDO to bring back:
+## opening, importing and closing the game ask about it first.
+func has_unsaved_work() -> bool:
+	return _board_unsaved() or not _set_aside().is_empty()
+
+
+func _board_unsaved() -> bool:
+	return not scenario.is_empty() and not (scenario.get("units", []).is_empty() and _history.is_empty()) and scenario != _filed
+
+
+func _set_aside() -> Dictionary:
+	for edit: Dictionary in _history + _redo:
+		if bool(edit.get("unsaved", false)):
+			return edit.document
+	return {}
+
+
+## The mission the question is about.
+func unsaved_name() -> String:
+	return str((scenario if _board_unsaved() else _set_aside()).get("name", "This mission"))
+
+
+## Puts another document on the board, asking first when that would lose work. Unlike NEW, opening
+## starts a history of its own, so UNDO could not bring the old mission back.
+func _replace_document(open: Callable) -> void:
+	if not has_unsaved_work():
+		open.call()
+		return
+	ConfirmDiscard.ask(self, "Open a mission", "\"%s\" has changes that are not saved. Opening another mission loses them." % unsaved_name(), "Open anyway", open, "Keep editing")
+
+
 ## Starts an empty mission. The one it replaces is an undo step, not thrown away.
 func new_scenario() -> void:
 	if not scenario.is_empty():
@@ -824,10 +851,17 @@ func new_scenario() -> void:
 		"objectives": {"text": "Hold the task group for 30 minutes.", "victory": [{"id": "hold", "type": "time_elapsed", "seconds": 1800, "text": "Hold for 30 minutes"}], "loss": []},
 		"units": [],
 	}
+	_filed = scenario.duplicate(true)
 	selected_index = -1
 	coast_index = -1
 	_show_document()
 	_refresh_load_menu()
+
+
+## What a mission's victory sentence was written about. Once those tasks are edited it is no longer
+## true, and the report names the tasks instead.
+static func _task_shape(d: Dictionary) -> Array:
+	return [str(d.get("victory_mode", "")), (d["objectives"].get("victory", []) as Array).duplicate(true)]
 
 
 ## Opening or importing starts a distinct document. Generating a fleet is an undoable replacement.
@@ -882,6 +916,10 @@ func load_dict(d: Dictionary, keep_undo := false) -> bool:
 		scenario["terrain"] = {"land": []}
 	if typeof(scenario["terrain"].get("land")) != TYPE_ARRAY:
 		scenario["terrain"]["land"] = []
+	if scenario["objectives"].has("victory_text"):
+		_sentence_tasks[scenario["objectives"]["victory_text"]] = _task_shape(scenario)
+	if not keep_undo:
+		_filed = scenario.duplicate(true)
 	_show_document()
 	return true
 
@@ -1543,7 +1581,8 @@ func _checkpoint_text(field: Control) -> void:
 ## Keep the selection with its document so even a two-point coast can
 ## be resumed. These UI indices never go into scenario files.
 func _edit(state: Dictionary, path: Variant) -> Dictionary:
-	return {"document": state, "path": path, "coast": coast_index, "task": _task_index, "unit": selected_index}
+	return {"document": state, "path": path, "coast": coast_index, "task": _task_index, "unit": selected_index,
+		"unsaved": path != null and not (state.get("units", []) as Array).is_empty() and scenario != _filed}
 
 
 func _push_history(state: Dictionary, path: Variant) -> void:
@@ -2271,6 +2310,9 @@ func to_json() -> String:
 func _export_document() -> Dictionary:
 	var document := ScenarioWorkshop.export_scenario(scenario)
 	document["forces"] = _forces_summary()
+	var sentence := str(scenario["objectives"].get("victory_text", ""))
+	if _sentence_tasks.has(sentence) and _sentence_tasks[sentence] != _task_shape(scenario):
+		document["objectives"].erase("victory_text")
 	return document
 
 
@@ -2327,6 +2369,7 @@ func save() -> bool:
 	scenario["forces"] = document["forces"]
 	ScenarioIndex.forget(path)
 	_opened_path = path
+	_filed = scenario.duplicate(true)
 	_say("Saved %s" % path, false)
 	_refresh_load_menu()
 	return true
@@ -2358,34 +2401,62 @@ func _refresh_load_menu() -> void:
 	_load_menu.select(0)
 
 
-func _load_json_document(text: String) -> bool:
+## The mission in this text, or {} with the reason on the status line. Read before anything is asked:
+## there is no point in giving up a mission for one that will not load.
+func _read_document(text: String) -> Dictionary:
 	var json := JSON.new()
+	var problem := ""
 	if json.parse(text) != OK:
-		_say("Line %d: %s" % [json.get_error_line() + 1, json.get_error_message()], true)
-		return false
-	if not json.data is Dictionary or (json.data as Dictionary).is_empty():
-		_say("The file needs a scenario JSON object", true)
-		return false
-	return load_dict(json.data)
+		problem = "Line %d: %s" % [json.get_error_line() + 1, json.get_error_message()]
+	elif not json.data is Dictionary or (json.data as Dictionary).is_empty():
+		problem = "The file needs a scenario JSON object"
+	else:
+		problem = ScenarioWorkshop.structural_problem(json.data)
+	if problem == "":
+		return json.data
+	_say(problem, true)
+	return {}
+
+
+## Pasted text that will not load leaves the window up, with the reason and the text to correct.
+func _import_text() -> void:
+	var document := _read_document(_json_text.text)
+	if document.is_empty():
+		_json_error.text = _status.text
+		_json_error.show()
+		return
+	_json_popup.hide()  # a question would stand on the editor, under this window
+	_replace_document(func() -> void:
+		if load_dict(document):
+			_say("Scenario imported: %s" % scenario.get("name", "?"), false))
 
 
 func _on_load_selected(i: int) -> void:
 	if i <= 0:
 		return
-	var path: String = _load_menu.get_item_metadata(i)
+	var path := str(_load_menu.get_item_metadata(i))
+	_load_menu.select(0)
 	var file := FileAccess.open(ScenarioIndex.StagedFile.readable_path(path), FileAccess.READ)
 	if file == null:
 		_say("Could not open %s (%s)" % [path, error_string(FileAccess.get_open_error())], true)
-	elif _load_json_document(file.get_as_text()):
-		if path.get_base_dir() == ScenarioIndex.user_root().trim_suffix("/"):
-			_opened_path = path
-			_say("Opened %s" % scenario.get("name", ""), false)
-		else:
-			scenario["id"] = "custom_" + str(scenario.get("id", "mission"))
-			scenario["name"] = str(scenario.get("name", "")) + " (copy)"
-			_sync_from_model()
-			_say("Opened %s. Saving writes a custom copy." % scenario.get("name", ""), false)
-	_load_menu.select(0)
+		return
+	var document := _read_document(file.get_as_text())
+	if not document.is_empty():
+		_replace_document(_open_document.bind(document, path))
+
+
+func _open_document(document: Dictionary, path: String) -> void:
+	if not load_dict(document):
+		return
+	if path.get_base_dir() == ScenarioIndex.user_root().trim_suffix("/"):
+		_opened_path = path
+		_say("Opened %s" % scenario.get("name", ""), false)
+		return
+	scenario["id"] = "custom_" + str(scenario.get("id", "mission"))
+	scenario["name"] = str(scenario.get("name", "")) + " (copy)"
+	_filed = scenario.duplicate(true)
+	_sync_from_model()
+	_say("Opened %s. Saving writes a custom copy." % scenario.get("name", ""), false)
 
 
 func _slug(text: String) -> String:
