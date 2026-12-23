@@ -1,0 +1,25 @@
+name: Share a mission
+description: A battle or mission you built in the editor and want other people to play.
+labels: ["mission"]
+body:
+  - type: input
+    id: title
+    attributes:
+      label: Mission title
+    validations:
+      required: true
+  - type: textarea
+    id: pitch
+    attributes:
+      label: What the player is asked to do
+      description: The era, the sea, the forces and the task, in a few sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: json
+    attributes:
+      label: Mission file
+      description: In the mission editor choose Export JSON, copy the text and paste it here. Someone else can load it with Import JSON.
+      render: json
+    validations:
+      required: true

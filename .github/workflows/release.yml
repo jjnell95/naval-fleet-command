@@ -1,0 +1,218 @@
+name: Desktop builds
+
+# Builds the Windows, macOS and Linux downloads.
+#
+# A pull request that changes the export settings builds all three and boots the Linux one, so a
+# broken preset is caught before it reaches a release. Nothing is published from a pull request.
+#
+# To release: push a tag such as v1.0.0, or run this workflow from the Actions tab and type the
+# version. Either one builds the four archives and attaches them to a draft GitHub release. The
+# draft is private until someone opens it under Releases and chooses Publish.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, for example v1.0.0"
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - export_presets.cfg
+      - project.godot
+      - .github/workflows/release.yml
+
+concurrency:
+  group: desktop-builds-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.7.2
+  NAME: NavalFleetCommand
+
+jobs:
+  build:
+    name: Export Windows, macOS and Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Work out the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ inputs.version }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          case "$EVENT" in
+            workflow_dispatch) version="$REQUESTED" ;;
+            push) version="$REF_NAME" ;;
+            *) version="preview-${SHA::7}" ;;
+          esac
+          if [ "$EVENT" != pull_request ] && ! printf '%s' "$version" | grep -Eq '^v[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::The version must look like v1.0 or v1.0.0, not '$version'."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Godot
+        id: cache-godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -sSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+
+      - name: Cache the desktop export templates
+        id: cache-templates
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-${{ env.GODOT_VERSION }}-desktop-release-templates
+
+      - name: Download the desktop export templates
+        if: steps.cache-templates.outputs.cache-hit != 'true'
+        run: |
+          # The official archive holds every platform. Keep the five files a desktop release needs.
+          templates=~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          mkdir -p "$templates"
+          curl -sSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j /tmp/templates.tpz \
+            templates/version.txt \
+            templates/linux_release.x86_64 \
+            templates/windows_release_x86_64.exe \
+            templates/windows_release_x86_64_console.exe \
+            templates/macos.zip \
+            -d "$templates"
+          rm /tmp/templates.tpz
+
+      - name: Install a virtual display
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+
+      - name: Import the project
+        run: ~/godot/godot --headless --path . --import --quit
+
+      - name: Export Linux
+        run: |
+          mkdir -p work/export/linux
+          ~/godot/godot --headless --path . --export-release "Linux" "work/export/linux/$NAME.x86_64"
+          test -s "work/export/linux/$NAME.x86_64" && test -s "work/export/linux/$NAME.pck"
+
+      - name: Boot the Linux build to the operations desk
+        run: |
+          # The exported game, not the editor: it must open its own pack, load the missions and
+          # artwork and draw the desk. Arguments keep the run away from a player's saved settings.
+          cd work/export/linux
+          timeout 180 xvfb-run -a -s "-screen 0 1600x900x24" "./$NAME.x86_64" --audio-driver Dummy --resolution 1600x900 \
+            -- --open-menu --hold=3 --screenshot="$GITHUB_WORKSPACE/work/export/desk.png" 2>&1 | tee ../boot.log
+          grep -q "booted (version" ../boot.log
+          if grep -E "SCRIPT ERROR|Cannot open|Failed loading resource" ../boot.log; then exit 1; fi
+          test -s ../desk.png
+
+      - name: Export Windows
+        run: |
+          mkdir -p work/export/windows
+          ~/godot/godot --headless --path . --export-release "Windows Desktop" "work/export/windows/$NAME.exe"
+          test -s "work/export/windows/$NAME.exe" && test -s "work/export/windows/$NAME.pck"
+
+      - name: Export macOS
+        run: |
+          # Godot exports for Apple silicon only when ETC2/ASTC texture import is on. The browser
+          # build is checked byte for byte against project.godot, so the setting is switched on
+          # here, for this export alone, and never committed. This step runs last for that reason.
+          sed -i '/^\[rendering\]$/a textures/vram_compression/import_etc2_astc=true' project.godot
+          grep -q '^textures/vram_compression/import_etc2_astc=true$' project.godot
+          ~/godot/godot --headless --path . --import --quit
+          mkdir -p work/export/macos
+          ~/godot/godot --headless --path . --export-release "macOS" "work/export/macos/$NAME.zip"
+          git checkout -- project.godot
+          test -s "work/export/macos/$NAME.zip"
+          unzip -l "work/export/macos/$NAME.zip" | grep -q "Contents/_CodeSignature/CodeResources"
+
+      - name: Package the archives
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cd work
+          mkdir -p dist stage licenses
+          cp ../docs/play/GODOT-LICENSE.txt ../assets/fonts/Barlow-OFL.txt ../assets/fonts/DejaVu-LICENSE.txt ../assets/audio/Kokoro-APACHE-2.0.txt licenses/
+
+          windows="$NAME-$VERSION-windows-x86_64"
+          mkdir -p "stage/$windows"
+          cp "export/windows/$NAME.exe" "export/windows/$NAME.pck" "stage/$windows/"
+          cp -r licenses "stage/$windows/"
+          (cd stage && zip -q -r "../dist/$windows.zip" "$windows")
+
+          linux="$NAME-$VERSION-linux-x86_64"
+          mkdir -p "stage/$linux"
+          cp "export/linux/$NAME.x86_64" "export/linux/$NAME.pck" "stage/$linux/"
+          chmod +x "stage/$linux/$NAME.x86_64"
+          cp -r licenses "stage/$linux/"
+          tar -C stage -czf "dist/$linux.tar.gz" "$linux"
+
+          # Godot's own archive keeps the app's signature and permissions. Add to it; do not repack it.
+          macos="$NAME-$VERSION-macos-universal"
+          cp "export/macos/$NAME.zip" "dist/$macos.zip"
+          zip -q -r "dist/$macos.zip" licenses
+
+          # The browser build as served by GitHub Pages, ready for another web host.
+          (cd ../docs/play && zip -q -r "../../work/dist/$NAME-$VERSION-web.zip" .)
+
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          ls -l dist
+
+      - name: Upload the builds
+        uses: actions/upload-artifact@v6
+        with:
+          name: desktop-builds
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            work/dist/
+            work/export/desk.png
+
+  publish:
+    name: Draft the release
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch the builds
+        run: gh run download "$GITHUB_RUN_ID" --name desktop-builds --dir artifact
+
+      - name: Create the draft release
+        run: |
+          sed "s/VERSION/$VERSION/g" .github/release-notes.md > notes.md
+          gh release create "$VERSION" artifact/dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Naval Fleet Command $VERSION" \
+            --notes-file notes.md \
+            --generate-notes \
+            --draft

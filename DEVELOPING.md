@@ -1,6 +1,6 @@
 # Developing Naval Fleet Command
 
-How the code is laid out, how to run and test it, and what to check before calling a change done. What the game is and how to play it is in [README.md](README.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
+How the code is laid out, how to run and test it, and what to check before calling a change done. What the game is is in [README.md](README.md), and how to play it is in [the manual](docs/MANUAL.md); what changed is in [CHANGELOG.md](CHANGELOG.md).
 
 The [December engineering review](plans/2026-12-17-engineering-review.md) records the save and replay findings, timings for large fleets and a release checklist.
 
@@ -49,6 +49,7 @@ assets/                 models, renders, icons, fonts and audio (see assets/READ
 tests/                  the headless regression suite
 tools/                  interface suites, verification scripts, the data builders (scenarios/),
                         the art pipeline (art/, blender/), audio (audio/) and the browser build (web/)
+work/                   exports, screenshots and test output; not committed
 docs/                   the GitHub Pages site: the landing page, docs/play/ (the browser build)
                         and the notes the pages and the catalogue cite
 ```
@@ -380,6 +381,50 @@ CI runs `--check-export` with Godot 4.7.2 after import. It reports missing, obso
 The parser in `tools/web/split_pack.py` checks for standalone v4 packs with relative offsets, no encryption and no patch records. A format change fails before publication. Recheck the reader and the writer when upgrading Godot.
 
 Replacing the engine runtime itself is a full export and needs the 4.7.2 web export templates (the `web_*.zip` files and `version.txt` from the official `export_templates.tpz`) in `~/.local/share/godot/export_templates/4.7.2.stable/`. `export_presets.cfg` keeps the tests, tools, docs and the four smoke suites that only their flags load (`cold_war_smoke.gd`, `aviation_smoke.gd`, `fleet_workshop_smoke.gd`, `weapon_control_smoke.gd`) out of the pack, and a test checks that nothing a shipped script names or preloads is left out.
+
+## Desktop builds
+
+`export_presets.cfg` has a preset each for Windows, macOS and Linux beside the Web one. They filter the project exactly as the Web preset does, and `test_fix_junk_1.gd` fails if one drifts. A native export is a single pack, so it takes no `--web-art` flag, and a launch with no arguments is a player session with its own settings and saves.
+
+`.github/workflows/release.yml` builds the downloads. Push a tag such as `v1.0.0`, or run **Desktop builds** from the Actions tab and type the version. The run exports all three, boots the Linux build under a virtual display until it draws the operations desk, packages four archives (the three desktop builds and `docs/play` as a web zip) with their licences and a checksum list, and attaches them to a **draft** release. Download and try the Windows and macOS archives from the draft, then publish it. A pull request that touches `export_presets.cfg`, `project.godot` or the workflow runs the same build without the release and keeps the archives for seven days as a workflow artifact.
+
+To export by hand, install the 4.7.2 export templates and run, after an import:
+
+```sh
+godot --headless --path . --export-release "Linux" work/export/linux/NavalFleetCommand.x86_64
+godot --headless --path . --export-release "Windows Desktop" work/export/windows/NavalFleetCommand.exe
+```
+
+Three things to know before changing any of this:
+
+- **macOS needs a setting the repository does not carry.** Godot refuses a universal or Apple silicon export unless `rendering/textures/vram_compression/import_etc2_astc` is on. Turning it on in `project.godot` changes `project.binary`, which the browser build check compares, so every pack in `docs/play` would have to be rebuilt for a setting no texture here uses. The workflow switches it on for the macOS export alone and restores the file. To export macOS by hand, do the same and do not commit it.
+- **Nothing is signed.** The macOS app carries Godot's built-in ad-hoc signature and is not notarized, and the Windows executable is unsigned, so both systems warn on first launch. `.github/release-notes.md` tells players what to click. The Windows executable keeps Godot's icon, since replacing it needs `rcedit`.
+- **Only the Linux build is run by CI.** The Windows and macOS archives are checked for their contents and nothing more. Start each on a real machine before publishing a draft.
+
+The macOS app's version is set in its preset and must match `Main.VERSION`; the same test checks it.
+
+## Recording a clip
+
+The clip on the README and the landing page (`docs/2026-12-20-picket-line-raid.gif`, `.mp4` and the `.jpg` poster) is Godot's Movie Maker mode driving the dev harness, 480 frames at 20 a second:
+
+```
+xvfb-run -a -s "-screen 0 1600x1000x24" godot --audio-driver Dummy --path . --resolution 1600x1000 \
+  --write-movie /tmp/raid/f.png --fixed-fps 20 --quit-after 480 -- \
+  --scenario=res://data/scenarios/pacific_02_taiwan_strait.json --seed=2 --fastforward=2786 \
+  --pick="USS Ronald Reagan (CVN 76)" --run=1 --world-camera=action --chart-view=85,12,5 \
+  --clock-budget=0 --clock-target=0
+ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -c:v libx264 -pix_fmt yuv420p -crf 23 \
+  -preset slow -movflags +faststart -an raid.mp4
+ffmpeg -start_number 12 -framerate 20 -i /tmp/raid/f%08d.png -vf "fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=224:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+  -loop 0 raid.gif
+```
+
+The first twelve frames are dropped because `--chart-view` settles a few frames after the scene loads. The screen must be as large as the window, or the frames come out cropped.
+
+Two local edits were made for the capture and not committed, so the command above does not reproduce the clip on its own:
+
+- **The clock follows the wall, not the frame.** `SimClock._process_wall_frame` measures real elapsed time, and the recorder takes about half a second to write each frame, so the simulation ran roughly ten times faster than the speed the status bar showed. For the capture the clock used the engine's frame delta instead.
+- **`--pick` also hooks the first track,** which fills the data panel with a stale contact. For the capture the hook was skipped, so the panel shows the carrier.
 
 ## Rescue flights
 

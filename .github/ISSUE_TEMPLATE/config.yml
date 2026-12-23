@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Play the game
+    url: https://jjnell95.github.io/naval-fleet-command/
+    about: Runs in a desktop browser. Nothing to install.
+  - name: Read the manual
+    url: https://github.com/jjnell95/naval-fleet-command/blob/main/docs/MANUAL.md
+    about: Controls, air operations, the battle planner and the mission editor.

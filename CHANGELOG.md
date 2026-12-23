@@ -2,6 +2,21 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## A raid on film, December 2026
+
+- See a raid before you play. The README and the landing page now open with a 23-second recording of The Picket Line: eight ballistic missiles inbound on USS Ronald Reagan, the escorts' intercepts, and the two that get through when nobody is in command.
+
+## Desktop downloads, December 2026
+
+- Play without a browser. Windows, macOS and Linux builds are attached to each release, with the browser build as a fourth archive for other web hosts.
+- The Mac build runs on Apple silicon and Intel. Windows and macOS ask before the first launch, and the release notes say what to choose.
+
+## A shorter introduction and a separate manual, December 2026
+
+- Start with what the game is. The README opens with the pitch, the screenshots, ten keys and the mission list. The full guide to the chart, the observer, air operations and the editors is now [the manual](docs/MANUAL.md).
+- Report a bug, correct a catalogue entry or share a mission from a form under **Issues → New issue**.
+- A link to the landing page now shows a picture of the chart when it is shared.
+
 ## Enemies that hunt, attacks that land and allied ships worth looking at, December 2026
 
 - Send strike groups to search. A ship with a route of its own used to sail it in silence for the whole watch once the plan had nothing to shoot at. After its search window it now looks along that route with its radar on. North Cape's surface pair starts within reach of the pickets, and the two long carrier watches get a last raid in their second half.

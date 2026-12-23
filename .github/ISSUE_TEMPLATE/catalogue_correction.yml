@@ -1,0 +1,28 @@
+name: Catalogue correction
+description: A ship, aircraft, weapon or sensor that is wrong, missing or misnamed.
+labels: ["catalogue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Public identities and fits are recorded in DATA_SOURCES.md. Performance values, signatures, magazines and hit probabilities are game estimates, so a correction to those is a balance suggestion and is welcome on those terms.
+  - type: input
+    id: entry
+    attributes:
+      label: Platform, weapon or sensor
+      placeholder: "Arleigh Burke Flight III, 2027"
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: What should change
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Public source
+      description: A link or citation that anyone can check. Please do not post anything that is not public.
+    validations:
+      required: true

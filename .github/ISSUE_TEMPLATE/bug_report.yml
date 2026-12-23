@@ -1,0 +1,37 @@
+name: Something broke
+description: A crash, a stuck order, a wrong readout or a display problem.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what the game did instead.
+    validations:
+      required: true
+  - type: input
+    id: mission
+    attributes:
+      label: Mission
+      description: The mission name, or "custom" for one you built.
+      placeholder: "Taiwan Strait: The Picket Line"
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where you were playing
+      options:
+        - Browser, at jjnell95.github.io
+        - Browser, served locally with tools/preview.py
+        - Godot, from source
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Browser and operating system
+      placeholder: Chrome 131 on macOS 15
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: A screenshot, the game clock at the time, the preset (Classic or Normal) or the time compression you were running.
