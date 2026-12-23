@@ -71,11 +71,12 @@ func _hostile_rounds_held(main: Main) -> Array:
 	return AirDefence.inbound_threats(sim.unit_manager, sim.threat_manager, sim.player_faction)
 
 
-func _warning_lines(main: Main) -> int:
+## Rounds announced on the radio: a salvo is one line that carries its count.
+func _rounds_called(main: Main) -> int:
 	var n := 0
 	for line: String in main.radio.journal:
 		if line.contains("INCOMING") or line.contains("INBOUND"):
-			n += 1
+			n += maxi(1, line.get_slice(" — ", 1).get_slice(" × ", 0).to_int()) if line.contains(" × ") else 1
 	return n
 
 
@@ -125,7 +126,7 @@ func _hormuz_watch(hook: String) -> void:
 	assert_eq(peak_shown, peak_side, "[%s] and all of it reached the commander" % hook)
 	assert_true(banner_seen, "[%s] the inbound banner was raised" % hook)
 	assert_true(int(main._stats["hostile_rounds"]) >= peak_side, "[%s] each round was announced (%d)" % [hook, int(main._stats["hostile_rounds"])])
-	assert_true(_warning_lines(main) >= peak_side, "[%s] on the radio line (%d lines)" % [hook, _warning_lines(main)])
+	assert_true(_rounds_called(main) >= peak_side, "[%s] on the radio line (%d rounds)" % [hook, _rounds_called(main)])
 	assert_true(hook == "merchant" or glyphs_checked > 0)
 	match hook:
 		"merchant":

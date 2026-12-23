@@ -98,6 +98,10 @@ var networked := true
 var course_deg := 0.0
 var speed_kn := 0.0
 var has_kinematics := false
+## The fastest an aircraft was plotted going either side of a turn the plot is still settling from, and
+## 0 on a steady course. Through the turn its own plotted speed falls away to nothing, which says
+## nothing of how far it can get once it is lost.
+var turning_speed_kn := 0.0
 var classification := Classification.UNKNOWN
 var identity := "UNKNOWN"  # UNKNOWN | HOSTILE (FRIENDLY / NEUTRAL later)
 var status := Status.ACTIVE
@@ -328,7 +332,7 @@ func lost_after_s() -> float:
 		return LOST_AFTER_S
 	match mover():
 		"air":
-			return LOST_AFTER_SLOW_AIR_S if has_kinematics and speed_kn < SLOW_AIR_KN else LOST_AFTER_FAST_AIR_S
+			return LOST_AFTER_SLOW_AIR_S if has_kinematics and maxf(speed_kn, turning_speed_kn) < SLOW_AIR_KN else LOST_AFTER_FAST_AIR_S
 		"subsurface", "land":
 			return LOST_AFTER_S
 	return LOST_AFTER_SURFACE_S
@@ -341,6 +345,9 @@ func error_growth_nm_per_s() -> float:
 		"land":
 			return 0.0
 		"air":
+			# Lost while turning, it may be going any way at its full speed while the plot runs on another.
+			if turning_speed_kn > 0.0:
+				return Geo.knots_to_nm_per_s(maxf(turning_speed_kn, DRIFT_AIR_KN) + known)
 			return Geo.knots_to_nm_per_s(maxf(known, DRIFT_AIR_KN))
 		"surface":
 			return Geo.knots_to_nm_per_s(maxf(known, DRIFT_SURFACE_KN))

@@ -269,6 +269,101 @@ func test_a_strike_that_finds_nothing_goes_looking_after_its_search_window() -> 
 	h.free_all()
 
 
+## A striker with a route of its own searches along it, with its radar on.
+func test_a_routed_striker_searches_its_route_once_the_window_has_run() -> void:
+	var red := _ship("RED-1", Vector2.ZERO, _asm(60.0))
+	red.patrol_route = [Vector2(0, 40), Vector2(40, 40)]
+	red.radar_on = false
+	var ears := SensorSpec.new()
+	ears.id = "test_esm"
+	ears.kind = "esm"
+	red.sensors.append(ears)
+	var h := _harness([red], [_plan("threaten_carrier", {"units": ["RED-1"], "threat_nm": 10, "search_window_s": 600})])
+	var now := _play(h, 100.0, 590.0)
+	assert_eq(h.ai.state_name(red), "HOLD")
+	assert_true(not red.radar_on, "silent while the scouts look")
+	now = _play(h, now, 60.0)
+	assert_eq(h.ai.state_name(red), "SCOUT")
+	assert_true(red.radar_on, "then it looks for itself")
+	assert_eq(_goal(h, red), Vector2(0, 40), "along its own route")
+	var contact := _plot(h, "T1102", Vector2(20, 20), "", "", Track.Classification.SURFACE)
+	now = _play(h, now, 30.0)
+	assert_true(_goal(h, red).distance_to(contact.position) < _goal(h, red).distance_to(Vector2(0, 40)) or h.ai._board(red)["target"] == contact, "and turns aside for a contact nobody has classified")
+	h.free_all()
+
+
+func test_a_striker_with_rounds_for_ships_is_not_sent_home_by_an_aircraft() -> void:
+	var red := _ship("RED-1", Vector2.ZERO, _asm(60.0))
+	red.patrol_route = [Vector2(0, 40)]
+	var sam := _asm(30.0)
+	sam.id = "test_sam"
+	sam.type = "sam"
+	sam.target_types = PackedStringArray(["air", "missile"])
+	red.weapons.append(sam)
+	red.magazines[sam.id] = 0
+	var h := _harness([red], [_plan("threaten_carrier", {"units": ["RED-1"], "search_window_s": 0})])
+	var jet := _plot(h, "T1107", Vector2(0, 30), "fighter", "F/A-18")
+	jet.domain = "air"
+	h.ai.tick(100.0)
+	assert_eq(h.ai.state_name(red), "SCOUT", "nothing aboard reaches the jet, and she still has her missiles")
+	red.magazines[red.weapons[0].id] = 0
+	h.ai.tick(103.0)
+	assert_eq(h.ai.state_name(red), "WITHDRAW", "empty, she goes")
+	h.free_all()
+
+
+func test_a_striker_out_of_missiles_goes_home_whatever_she_carries_for_submarines() -> void:
+	var red := _ship("RED-1", Vector2.ZERO, _asm(60.0), 0)
+	var fish := _asm(10.0)
+	fish.id = "test_asw"
+	fish.type = "torpedo"
+	fish.target_types = PackedStringArray(["subsurface"])
+	red.weapons.append(fish)
+	red.magazines[fish.id] = 10
+	var h := _harness([red], [_plan("threaten_carrier", {"units": ["RED-1"], "assembly_window_s": 0})])
+	var carrier := _plot(h, "T1108", Vector2(0, 40), "carrier", "CVN")
+	h.ai.tick(100.0)
+	assert_eq(h.ai.state_name(red), "WITHDRAW")
+	carrier.status = Track.Status.LOST
+	_play(h, 103.0, 60.0)
+	assert_eq(h.ai.state_name(red), "WITHDRAW", "and stays gone once the carrier has dropped off the plot")
+	h.free_all()
+
+
+func test_a_scout_closes_a_merchant_until_it_can_see_whose_she_is() -> void:
+	var red := _ship("RED-1", Vector2.ZERO, _asm(60.0))
+	red.patrol_route = [Vector2(0, -40)]
+	var h := _harness([red], [_plan("attack_shipping", {"units": ["RED-1"], "threat_nm": 5, "search_window_s": 0, "objective_nm": [0, 20]})])
+	var ship := _plot(h, "T1105", Vector2(0, 20), "merchant", "Cargo ship")
+	ship.identity = "UNKNOWN"
+	var frigate := _plot(h, "T1106", Vector2(8, 12), "frigate", "FFG Perry")
+	frigate.identity = "UNKNOWN"
+	_play(h, 100.0, 60.0)
+	assert_eq(h.ai._board(red)["target"], ship, "the merchant, not the frigate nearer by")
+	assert_true(_goal(h, red).distance_to(ship.position) <= 6.1, "to within sight of her: %.1f nm" % _goal(h, red).distance_to(ship.position))
+	assert_true(_orders_of(h, Order.Type.ENGAGE).is_empty(), "and she is not fired on while she may be neutral")
+	h.free_all()
+
+
+func test_a_striker_keeps_half_its_missiles_for_what_it_came_for() -> void:
+	var red := _ship("RED-1", Vector2.ZERO, _asm(60.0), 6)
+	var h := _harness([red], [_plan("attack_shipping", {"units": ["RED-1"], "threat_nm": 45, "assembly_window_s": 0, "assess_s": 0})])
+	_plot(h, "T1103", Vector2(0, 40), "frigate", "FFG Perry")
+	h.ai.tick(100.0)
+	var first := _orders_of(h, Order.Type.ENGAGE)
+	assert_true(not first.is_empty() and first[0]["order"].track.id == "T1103", "a frigate that close is fought")
+	red.magazines[red.weapons[0].id] = 3
+	h.ai._board(red)["engaged"].clear()
+	h.ai.tick(3000.0)
+	assert_eq(_orders_of(h, Order.Type.ENGAGE).size(), first.size(), "but not with the last of what she brought")
+	_plot(h, "T1104", Vector2(0, 45), "merchant", "Cargo ship")
+	h.ai.tick(3002.0)
+	h.ai.tick(3004.0)
+	var shots := _orders_of(h, Order.Type.ENGAGE)
+	assert_true(shots.size() > first.size() and shots.back()["order"].track.id == "T1104", "which goes to the merchant")
+	h.free_all()
+
+
 ## A striker given to a plan that has no strike (a screen, a defence) is not left idle.
 func test_a_striker_in_a_defence_fights_on_its_own_judgement() -> void:
 	var guard := _ship("Guard", Vector2(0, 10), _asm(60.0))

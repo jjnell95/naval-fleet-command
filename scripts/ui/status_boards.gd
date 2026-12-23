@@ -32,6 +32,8 @@ const BOTTOM_CLEARANCE := 12.0
 ## The comms history has no natural height; it gets this much, or all there is.
 const COMMS_HEIGHT := 320.0
 const COMPACT_COMMS_HEIGHT := 134.0
+## The track file asks for enough to list seven contacts, where the chart has it to give.
+const TRACK_FILE_HEIGHT := 360.0
 
 var _tabs: TabContainer
 var _comms: RichTextLabel
@@ -149,6 +151,8 @@ func content_height() -> float:
 		# Extra space shows more rows without moving the filter controls.
 		if panel is UnitPanel:
 			return maxf(400.0, panel.get_combined_minimum_size().y)
+		if panel is ContactPanel:
+			return maxf(TRACK_FILE_HEIGHT, panel.get_combined_minimum_size().y)
 		return panel.get_combined_minimum_size().y
 	return 0.0
 
@@ -248,15 +252,21 @@ func render_assessment() -> void:
 
 static func _task_summary(d: Dictionary) -> String:
 	var done := 0
+	var total := 0
 	var progress: Dictionary = d.get("progress", {})
 	var lines := PackedStringArray()
 	for o: MissionObjective in d.get("objectives", []):
 		if o.phase_only:
+			# A step toward a task cannot win the mission, so it is not counted, but it is the job in
+			# hand while it is open. A generated battle's reinforcement clock is nobody's job.
+			if o.unlocked and not o.complete and o.kind != MissionObjective.Kind.TIME_ELAPSED:
+				lines.append(_task_line(o, "OPEN", progress))
 			continue
+		total += 1
 		done += int(o.complete)
-		var state := "[color=%s]DONE[/color]" % SEVERITY_COLORS.good if o.complete else ("OPEN" if o.unlocked else "LATER")
+		var state := "[color=%s]DONE[/color]" % SEVERITY_COLORS.good if o.complete else ("OPEN" if o.unlocked else "PENDING")
 		lines.append(_task_line(o, state, progress))
-	var heading := "TASKS  %d OF %d DONE" % [done, lines.size()]
+	var heading := "TASKS  %d OF %d DONE" % [done, total]
 	if lines.is_empty():
 		lines.append("No set tasks")
 	elif d.get("any_task", false):
@@ -266,7 +276,7 @@ static func _task_summary(d: Dictionary) -> String:
 	if not conditions.is_empty():
 		lines.append("\n" + UITheme.section_bb("Protect against", true))
 		for o: MissionObjective in conditions:
-			var state := "[color=%s]MET[/color]" % SEVERITY_COLORS.alert if o.complete else ("AVOID" if o.unlocked else "LATER")
+			var state := "[color=%s]MET[/color]" % SEVERITY_COLORS.alert if o.complete else ("AVOID" if o.unlocked else "PENDING")
 			lines.append(_task_line(o, state, progress))
 	return "\n".join(lines)
 
@@ -308,6 +318,17 @@ func add_message(text: String, severity := "info", reported_position := Vector2.
 	if _messages.size() > MAX_MESSAGES:
 		_messages.resize(MAX_MESSAGES)
 	return showing_comms() and comms.received(report)
+
+
+## Rewrites the newest report that reads `old` in place.
+func amend_message(old: String, text: String) -> void:
+	var was := old.replace("[", "[lb]")
+	for report in _messages:
+		if str(report.line).contains(was):
+			report.line = str(report.line).replace(was, text.replace("[", "[lb]"))
+			if showing_comms():
+				comms.amended()
+			return
 
 
 func restore_messages(saved: Array) -> void:

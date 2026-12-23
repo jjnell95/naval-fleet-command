@@ -472,7 +472,7 @@
   {
     "id": "fra_ffg_fremm",
     "kind": "platform",
-    "triangles": 8024
+    "triangles": 14032
   },
   {
     "id": "fra_fighter_rafale_m",
@@ -612,7 +612,7 @@
   {
     "id": "ita_ddg_horizon",
     "kind": "platform",
-    "triangles": 8560
+    "triangles": 16072
   },
   {
     "id": "jasdf_aam4b",
@@ -652,12 +652,12 @@
   {
     "id": "jmsdf_dd_akizuki",
     "kind": "platform",
-    "triangles": 5436
+    "triangles": 20412
   },
   {
     "id": "jmsdf_ddg_maya",
     "kind": "platform",
-    "triangles": 7036
+    "triangles": 20632
   },
   {
     "id": "jmsdf_ddh_izumo",
@@ -1262,7 +1262,7 @@
   {
     "id": "rn_ddg_type45",
     "kind": "platform",
-    "triangles": 8712
+    "triangles": 16320
   },
   {
     "id": "rn_ffg_type26",
@@ -1292,7 +1292,7 @@
   {
     "id": "rnon_aux_maud",
     "kind": "platform",
-    "triangles": 5064
+    "triangles": 22992
   },
   {
     "id": "rnon_ffg_fridtjof_nansen",

@@ -31,7 +31,7 @@ Spot counts, turnaround times and cycle behaviour are GAMEPLAY_ESTIMATE. They st
 
 ### Air-to-air refuelling
 
-Aircraft declare `can_refuel`; tankers declare `tanker_offload_s`, counted in the receiver's own endurance-seconds. A receiver reaching bingo looks for a basket within reach before it looks for the deck, and takes it if the join costs less than the fuel it has. A tanker keeps a reserve to get itself home. One transfer rate stands in for joining, plugging and taking a load; tanker tracks, give schedules and boom-versus-basket are not modelled.
+Aircraft declare `can_refuel`; tankers declare `tanker_offload_s`, counted in the receiver's own endurance-seconds. A receiver reaching bingo looks for a basket within reach before it looks for the deck, and takes it if the join costs less than the fuel it has and what the tanker can still spare, after those already joining, covers the flight home from there. A tanker keeps a reserve to get itself home. One transfer rate stands in for joining, plugging and taking a load; tanker tracks, give schedules and boom-versus-basket are not modelled.
 
 ### Air and drone power
 

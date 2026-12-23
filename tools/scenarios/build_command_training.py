@@ -65,7 +65,8 @@ def asw():
 
 
 if __name__ == "__main__":
+    import outcomes
     for scenario in [missile_defence(), asw()]:
         path = OUT / f"{scenario['id']}.json"
-        path.write_text(json.dumps(scenario, indent=2) + "\n")
+        path.write_text(json.dumps(outcomes.apply(scenario), indent=2) + "\n")
         print(path.relative_to(ROOT))

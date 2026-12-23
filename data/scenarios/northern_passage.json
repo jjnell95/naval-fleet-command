@@ -11960,7 +11960,8 @@
         ],
         "text": "Your force sank a neutral vessel"
       }
-    ]
+    ],
+    "victory_text": "Northern Light reached the exit box in time."
   },
   "forces": "Your command: Burke IIA destroyer, Nansen frigate, one MH-60R and the escorted freighter. Opposition: Gorshkov frigate and Steregushchiy corvette. Two neutral merchants share the approaches.",
   "recognition_affiliations": {

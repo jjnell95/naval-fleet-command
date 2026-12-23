@@ -53,6 +53,7 @@ extends RefCounted
 ##   --boards[=N]                open the status boards (0 orders, 1 task group, 2 track file, 3 comms)
 ##   --cds-menu                  open the right-click CDS menu over the chart, for screenshots
 ##   --graticule                 turn the chart's lat/long graticule on, for screenshots
+##   --weapon-ranges             show the weapon envelopes and their legend (Shift+R)
 ##   --key                       show the chart's symbol key (F2), for screenshots
 ##   --no-relief                 turn the chart's relief shading off (F6), for screenshots
 ##   --symbols=N                 chart symbol mode: 0 NTDS, 1 small, 2 medium, 3 large graphic symbols
@@ -156,6 +157,8 @@ func handle_flags() -> void:
 		Debug.enabled = true
 	if args.has("--rings"):
 		main.map.show_rings = true
+	if args.has("--weapon-ranges"):
+		main.map.show_weapon_ranges = true
 	if args.has("--key"):
 		main.map.show_key = true
 	if args.has("--graticule"):

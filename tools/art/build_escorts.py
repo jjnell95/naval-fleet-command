@@ -33,20 +33,26 @@ def octagon(m, a, b, half, z, top, corners, inset=0, shift=0, y=0, name="house",
     return m.add(name, verts, faces, finish)
 
 
-def hull(m, length, beam, draft, tall=False):
+def hull(m, length, beam, draft, tall=False, freeboard=None, rise=3.65,
+         entry=.50, taper=.28, flush=()):
     """Keel rocker, swept transom, rising sheer and an overhanging stem.
 
     A loft with shared edges on the shell, separate hard edges at the deck.
     The upper two strakes carry a little extra flare towards the bow.
+    `entry` is where the parallel body ends and `taper` how far the stern
+    narrows. `flush` lists the (aft, fore) lengths where the superstructure
+    is built out to the ship's side and leaves no deck edge to rail off.
     """
+    if freeboard is None:
+        freeboard = 5.85 if tall else 5.30
     rings = []
     n = 48
 
     def section(t):
-        end = max(0, (t-.50)*2)
+        end = max(0, (t-entry)/(1-entry))
         stern = max(0, 1-t/.235)
-        half = (1-.28*stern**2) * (1-.979*end**1.74) * beam*.5
-        deck = (5.85 if tall else 5.30) + 3.65 * max(0, (t-.36)/.64)**2.25
+        half = (1-taper*stern**2) * (1-.979*end**1.74) * beam*.5
+        deck = freeboard + rise * max(0, (t-.36)/.64)**2.25
         return half, deck
 
     for i in range(n+1):
@@ -92,6 +98,9 @@ def hull(m, length, beam, draft, tall=False):
         for i in range(0, n+1):
             x, y, z = rings[i][7]
             p = (x, side*(y-.10), z)
+            if any(a < x < b for a, b in flush):
+                last = None
+                continue
             if i % 2 == 0 or i > n-8:
                 m.rod(p, (x, p[1], z+.98), .069, "rail post", PAINT, 4)
             if last is not None:

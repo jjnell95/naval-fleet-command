@@ -731,7 +731,7 @@ static func cds_items(state: Dictionary) -> Array:
 		item("Weapon ranges by role  [Shift+R]", {"kind": "layer", "name": "weapon_ranges"}, false, "", _on(state, "weapon_ranges")),
 		item("Sensor rings  [F4]", {"kind": "layer", "name": "sensors"}, false, "", _on(state, "sensors")),
 		item("Graticule", {"kind": "layer", "name": "graticule"}, false, "", _on(state, "graticule")),
-		item("Radar coverage  [Ctrl+W]", {"kind": "palette", "id": "radar_coverage"}, false, "", _on(state, "radar_coverage")),
+		item("Radar coverage  [Shift+L]", {"kind": "palette", "id": "radar_coverage"}, false, "", _on(state, "radar_coverage")),
 		item("Symbol key  [F2]", {"kind": "layer", "name": "key"}, false, "", _on(state, "key")),
 	]
 	var sound: Array = [

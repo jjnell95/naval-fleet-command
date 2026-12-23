@@ -64,6 +64,11 @@ var _mark_remove: Button
 var _mark_position := Vector2.ZERO
 ## Simulated time of the last autosave attempt in this engagement.
 var _autosaved_at := 0.0
+var _saved_through_s := 0.0  # how much of the running engagement a save already holds
+var _holds_the_door := false  # a player's window: closing it is asked for, not simply done
+var _quit := func() -> void: get_tree().quit()
+var _quit_asked := false  # the question now showing is whether to close the game
+var _page_told := false
 ## Enabled for a player session after the launch arguments are checked.
 var _autosave_enabled := false
 var _fleet_operations: FleetOperations
@@ -116,7 +121,15 @@ var _engagements: Dictionary = {}  # engagement key -> simulation time of its la
 ## added for the quiet interval, or it has waited the longest a report may. A salvo leaves the
 ## launcher seconds apart and is shot down over minutes, so the longest wait is long.
 const ROUND_REPORT_QUIET_S := 3.0
+## Hits on one contact closer together than this (simulation seconds) are one salvo to the crew.
+const HIT_CALL_GAP_S := 10.0
 const ROUND_REPORT_MAX_S := 300.0
+## Rounds of one kind first held within this long of each other are one salvo on the radio.
+const THREAT_SALVO_S := 3.0
+## A stream of rounds is called again after this long, so it never holds one line up for good.
+const THREAT_CALL_MAX_S := 12.0
+var _hits_called: Dictionary = {}  # track id -> simulation time of the latest hit on it, for the crew's call
+var _threat_call: Dictionary = {}  # the inbound salvo being called: {call, line, count, first, last, impact}
 var _round_reports: Dictionary = {}  # "weapon|target" -> {name, at, outcomes {words -> rounds}, first, last, sources [[shooter, spec, track]]}
 var _cancelled_rounds: Dictionary = {}  # "shooter|weapon|reason" -> {shooter, spec, reason, count, last}
 ## Inbound rounds the side has detected but the commander's picture does not hold yet (seen only by
@@ -524,6 +537,8 @@ func _ready() -> void:
 	print("[Main] %s booted (version %s) — %d units, Godot %s" % [GAME_TITLE, VERSION, simulation.unit_manager.units.size(), Engine.get_version_info()["string"]])
 	_dev = DevHarness.new(self)
 	_dev.handle_flags()
+	_holds_the_door = not scripted
+	get_tree().auto_accept_quit = scripted
 	if OS.has_feature("web"):
 		var document := JavaScriptBridge.get_interface("document")
 		if document != null:
@@ -531,6 +546,48 @@ func _ready() -> void:
 		if _web_canvas != null:
 			_web_key_listener = JavaScriptBridge.create_callback(_web_drag_key)
 			_web_canvas.addEventListener("keydown", _web_key_listener, true)
+
+
+## The window's close button. The engagement is saved as it is on the way to the desk; a mission
+## still being built, or a save that failed, is asked about. Closing again while the question is up
+## is an answer.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _holds_the_door:
+		_request_quit()
+
+
+func _request_quit() -> void:
+	var question := ConfirmDiscard.asking(self)
+	if question != null and _quit_asked:
+		question._answer(true)
+		return
+	if _editor != null and _editor.has_unsaved_work():
+		_confirm_departure("Close the game", "\"%s\" in the mission editor has changes that are not saved. Closing the game loses them." % _editor.unsaved_name(), "Close anyway", _save_and_quit, "Stay here")
+		_quit_asked = true
+		return
+	_save_and_quit()
+
+
+func _save_and_quit() -> void:
+	_leave_engagement(_quit)
+	_quit_asked = ConfirmDiscard.asking(self) != null  # the save failed, and the player is asked
+
+
+## The page asks before its tab closes while there is something here to lose. A browser gives a
+## closing page no time to write a save.
+func _tell_page_of_unsaved_work() -> void:
+	if not OS.has_feature("web"):
+		return
+	var unsaved := has_unsaved_work()
+	if unsaved != _page_told:
+		_page_told = unsaved
+		JavaScriptBridge.eval("window.nfcUnsaved = %s;" % ("true" if unsaved else "false"), true)
+
+
+func has_unsaved_work() -> bool:
+	if _editor != null and _editor.has_unsaved_work():
+		return true
+	return not _scripted_session and save_refusal() == "" and SimClock.sim_time > _saved_through_s
 
 
 func _exit_tree() -> void:
@@ -560,6 +617,7 @@ func _process(delta: float) -> void:
 	SoundFx.set_ambient(_command_taken and not _menu.visible and not _editor.visible and not _report.visible, Detection.sea_state, SoundFx.hum_for(hooked))
 	radio.set_objective_text(_objective_summary())
 	_autosave_if_due()
+	_tell_page_of_unsaved_work()
 	_announce_unannounced_threats()
 	_call_private_contacts()
 	if SimClock.paused:
@@ -741,10 +799,13 @@ func _reset_command_screen(restoring := false) -> void:
 	_last_report = []
 	_engagements.clear()
 	_round_reports.clear()
+	_threat_call.clear()
+	_hits_called.clear()
 	_cancelled_rounds.clear()
 	if not restoring:
 		_report.begin_recording(map, radio)
 	_autosaved_at = SimClock.sim_time
+	_saved_through_s = SimClock.sim_time
 
 
 ## Where the chart opens: Vector3(centre x, centre y, extent in nautical miles). The focus the
@@ -814,8 +875,12 @@ func _write_engagement(slot: String, kind: String, label: String, snapshot: Dict
 	var payload := {"simulation": snapshot, "presentation": _capture_presentation() if screen.is_empty() else screen}
 	if slot == "":
 		SaveGame.begin_autosave(header, payload)
+		_saved_through_s = SimClock.sim_time
 		return ""
-	return SaveGame.write(SaveGame.slot_path(slot), header, payload)
+	var why := SaveGame.write(SaveGame.slot_path(slot), header, payload)
+	if why == "":
+		_saved_through_s = SimClock.sim_time
+	return why
 
 
 func quicksave() -> void:
@@ -925,7 +990,11 @@ func _autosave_if_due(leaving := false, kept := {}) -> String:
 	var label := "Autosave %s" % Geo.format_duration(SimClock.sim_time)
 	var why := save_engagement("", "auto", label) if kept.is_empty() else _write_engagement("", "auto", label, kept.simulation, kept.presentation)
 	if leaving:
-		return SaveGame.finish_writing() if why == "" else why
+		if why == "":
+			why = SaveGame.finish_writing()
+		if why != "":
+			_saved_through_s = -1.0
+		return why
 	if why == "":
 		SaveGame.writing().finished.connect(_autosave_finished, CONNECT_ONE_SHOT)
 	else:
@@ -935,12 +1004,14 @@ func _autosave_if_due(leaving := false, kept := {}) -> String:
 
 func _autosave_finished(error: String) -> void:
 	if error != "":
+		_saved_through_s = -1.0
 		radio.advise("Autosave failed. " + error + ". Try Ctrl+Shift+S to save again.")
 
 
 ## A restart or failed quickload can open this question over a live chart.
 ## The editor and desk already own a pause, which stays theirs on cancel.
 func _confirm_departure(title: String, question: String, accept: String, action: Callable, cancel: String) -> void:
+	_quit_asked = false  # whatever was asked before, this question is not about closing the game
 	var dialog := ConfirmDiscard.ask(self, title, question, accept, action, cancel)
 	if not _modal_pause_captured:
 		_begin_modal_pause(true)
@@ -1215,7 +1286,7 @@ func _battle_assessment() -> Dictionary:
 	if mm.result == MissionManager.Result.RUNNING:
 		var progress := {}
 		for o: MissionObjective in mm.victory_objectives + mm.loss_objectives:
-			if o.unlocked and not o.complete and not o.phase_only:
+			if o.unlocked and not o.complete:
 				progress[o] = MissionReports.progress(o, simulation.unit_manager, mm.player_faction, SimClock.sim_time)
 		return {"assessment": mm.command_estimate(_reported_losses), "objectives": mm.victory_objectives,
 			"loss_conditions": mm.loss_objectives, "progress": progress, "any_task": mm.victory_mode == "any",
@@ -2159,7 +2230,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "toggle_relief", "label": "Relief shading", "description": "Hill-shading on land and sea floor.", "shortcut": "F6", "enabled": true, "state": _on_off(layers, "relief")},
 		{"id": "toggle_latlon", "label": "Lat/long readout", "description": "Cursor position at the bottom left of the chart.", "shortcut": "Ctrl+L", "enabled": true, "state": _on_off(layers, "latlon")},
 		{"id": "toggle_scale", "label": "Scale bar", "description": "Nautical-mile scale at the bottom left of the chart.", "shortcut": "Ctrl+S", "enabled": true, "state": _on_off(layers, "scale")},
-		{"id": "radar_coverage", "label": "Radar coverage on the regional map", "description": "Shade what your radiating radars cover.", "shortcut": "Ctrl+W", "enabled": true, "state": _on_off(layers, "radar_coverage")},
+		{"id": "radar_coverage", "label": "Radar coverage on the regional map", "description": "Shade what your radiating radars cover.", "shortcut": "Shift+L", "enabled": true, "state": _on_off(layers, "radar_coverage")},
 		{"id": "toggle_graticule", "label": "Graticule", "description": "Latitude and longitude lines on the chart.", "shortcut": "", "enabled": true, "state": _on_off(layers, "graticule")},
 		{"id": "toggle_key", "label": "Symbol key", "description": "The NTDS symbol key.", "shortcut": "F2", "enabled": true, "state": _on_off(layers, "key")},
 		{"id": "range_circle", "label": "Range circle", "description": "Draw a circle from the selected platform to the cursor. Choose again to fix it, then clear it.", "shortcut": "" if classic_keys else "B", "enabled": true},
@@ -2673,8 +2744,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_run_palette_action("toggle_latlon")
 			KEY_S:
 				_run_palette_action("toggle_scale")
-			KEY_W:
-				_run_palette_action("radar_coverage")
 			KEY_M:
 				_run_palette_action("sound")
 			KEY_E:
@@ -2721,6 +2790,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				_run_palette_action("find_friendly")
 			KEY_F4:
 				_run_palette_action("toggle_coverage")
+			KEY_L:
+				_run_palette_action("radar_coverage")
 			_:
 				return
 		get_viewport().set_input_as_handled()
@@ -3321,7 +3392,22 @@ func _announce_threat(w: Weapon) -> void:
 	SimClock.drop_to_realtime()
 	var seconds := int(w.time_to_reach_s(_nearest_own_unit_pos(w)))
 	var label := _inbound_label(w, "ANTI-RADIATION MISSILE INBOUND" if w.spec.is_anti_radiation() else "INCOMING")
-	radio.flash("%s — %s, impact in ~%d s" % [label, w.spec.display_name, seconds], "alert")
+	# A salvo is one call that counts up, not a line for each round: three lines of it used to push
+	# everything else the crew had said off the radio.
+	var call := "%s — %s" % [label, w.spec.display_name]
+	var now := SimClock.sim_time
+	if _threat_call.get("call", "") == call and now >= float(_threat_call["last"]) and now - float(_threat_call["last"]) <= THREAT_SALVO_S and now - float(_threat_call["first"]) <= THREAT_CALL_MAX_S:
+		_threat_call["count"] += 1
+		_threat_call["last"] = now
+		_threat_call["impact"] = minf(_threat_call["impact"], now + seconds)
+		var line := "%s — %d × %s, first impact in ~%d s" % [label, _threat_call["count"], w.spec.display_name, int(maxf(_threat_call["impact"] - now, 0.0))]
+		if radio.amend(_threat_call["line"], line):
+			_threat_call["line"] = line
+			Debug.event("[Defence] inbound %s detected at %.1f nm" % [w.spec.display_name, w.position.distance_to(_nearest_own_unit_pos(w))])
+			return
+	var line := "%s, impact in ~%d s" % [call, seconds]
+	_threat_call = {"call": call, "line": line, "count": 1, "first": now, "last": now, "impact": now + seconds}
+	radio.flash(line, "alert")
 	if w.spec.is_anti_radiation():
 		radio.advise("It homes on a radar that is transmitting. A silent ship that keeps moving is not where it remembers; a ship with SAMs can shoot it down instead.")
 	SoundFx.play("torpedo" if w.spec.is_torpedo() else "alarm", 1.0)
@@ -3381,16 +3467,17 @@ func _on_weapon_defeated(threat: Weapon, reason: String, by_unit: Unit) -> void:
 		if not _receives_report(by_unit): return
 		map.add_effect(threat.position, "intercept" if reason == "INTERCEPTED" else "decoy", true)
 		_world_view.add_effect(threat.position, "intercept" if reason == "INTERCEPTED" else "decoy", true, _effect_height(threat))
-		SoundFx.play("intercept", 0.3)
+		SoundFx.play(SoundFx.defeat_cue(reason), 0.3)
 		radio.flash("%s %s" % [threat.spec.display_name, reason.to_lower()], "good", by_unit)
 		if reason == "INTERCEPTED":
 			voice.say("interceptor_kill", by_unit)
 	Debug.event("[Defence] %s %s by %s" % [threat.spec.display_name, reason, by_unit.callsign if by_unit != null else "?"])
 
 
-## Where the 3D view draws what happened to a round: at its height, or on the sea over a torpedo.
+## Where the 3D view draws what happened to a round: where it draws the round, or on the sea over a
+## torpedo.
 static func _effect_height(threat: Weapon) -> float:
-	return 0.0 if threat.spec.is_torpedo() else threat.spec.altitude_m
+	return 0.0 if threat.spec.is_torpedo() else WorldPresentation.weapon_height_m(threat)
 
 
 func _on_decoys_spent(u: Unit, count: int) -> void:
@@ -3593,9 +3680,20 @@ func _on_weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: boo
 		radio.flash("Hit on %s%s" % [what, whose], "alert", null, radio._reported_position(t))
 	elif t != null:
 		radio.flash("Hit", "good", t)
+		if t.identity == "HOSTILE" and target.alive and faction == simulation.player_faction:
+			_call_target_hit(t)
 	elif faction == simulation.player_faction:
 		radio.flash("Weapon hit", "good")
 	Debug.event("[Combat] %s hit %s (%s, %.0f%%)" % [spec.display_name, target.callsign, Damage.condition_text(target), Damage.health_fraction(target) * 100.0])
+
+
+## The crew's word for a hit that did not finish the target; a kill is called as one instead. A salvo
+## arriving together is one call.
+func _call_target_hit(t: Track) -> void:
+	var last := float(_hits_called.get(t.id, -INF))
+	_hits_called[t.id] = SimClock.sim_time
+	if SimClock.sim_time - last >= HIT_CALL_GAP_S:
+		voice.say("target_hit", null, {"track": t})
 
 
 ## Whether the own round that has just hit this unit was fired at some other contact: a seeker

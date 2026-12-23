@@ -17,7 +17,7 @@ const EVENTS := [
 	"joining_tanker", "rescue_pickup", "cargo_delivered", "new_orders",
 	"order_ack", "attack_ack", "investigate_ack", "order_refused",
 	"missile_away", "torpedo_away", "inbound_missile", "torpedo_inbound",
-	"interceptor_kill", "target_destroyed", "attack_broken_off", "own_ship_hit", "unit_lost",
+	"interceptor_kill", "target_destroyed", "target_hit", "attack_broken_off", "own_ship_hit", "unit_lost",
 	"new_contact", "contact_hostile", "aircraft_rtb", "fire_out", "mission_won", "mission_lost",
 ]
 const ALERT_EVENTS := ["inbound_missile", "torpedo_inbound", "own_ship_hit", "unit_lost"]

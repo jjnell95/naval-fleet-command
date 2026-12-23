@@ -34,6 +34,16 @@ const BALLISTIC_APEX_MIN_M := 3000.0
 const BALLISTIC_APEX_MAX_M := 45000.0
 const BALLISTIC_APEX_PER_NM_M := 220.0
 const INTERCEPTOR_CLIMB_S := 20.0
+## The end of a strike round's run. One that cruises high noses over this many metres out for each
+## metre of height, and every one is drawn down to TERMINAL_HEIGHT_M over what it hits.
+const HIGH_DIVE_RATIO := 1.6
+const TERMINAL_HEIGHT_M := 10.0
+## A round leaving a vertical cell: up to CELL_TOP_M in CELL_RISE_S, at its cruise height by
+## CELL_LEVEL_S, and up to its full speed over the water after CELL_BOOST_S.
+const CELL_TOP_M := 110.0
+const CELL_RISE_S := 2.0
+const CELL_LEVEL_S := 9.0
+const CELL_BOOST_S := 4.0
 ## How the force-centre focus is framed: its nominal length spans the group, within these limits.
 const FORCE_MIN_FRAME_M := 350.0
 const FORCE_MAX_FRAME_M := 2500.0
@@ -386,23 +396,68 @@ static func weapon_visible(w: Weapon, faction: String, reference: Unit, threats:
 
 
 ## Where a round is in the vertical. A torpedo runs a few metres down; a ballistic round arcs to
-## an apex halfway along its reach; an interceptor climbs toward what it is chasing; everything
-## else flies at the altitude its detection geometry already assumes.
-static func weapon_height_m(w: Weapon) -> float:
+## an apex halfway to what it was fired at; an interceptor climbs toward what it is chasing; a
+## strike round that cruises high dives at the end, and one from a vertical cell climbs out of it;
+## everything else flies at the altitude its detection geometry already assumes. The arc, the dive
+## and the climb are for the eye: Weapon.flight_altitude_m is what sensors and defences go by.
+## `ahead_s` carries the round on along its run, for the part of a tick since it last moved.
+static func weapon_height_m(w: Weapon, ahead_s := 0.0) -> float:
 	if w.spec.is_torpedo():
 		return -TORPEDO_DEPTH_M
 	if w.intercept_target != null:
-		var goal := maxf(weapon_height_m(w.intercept_target), 0.0) if w.intercept_target.spec != null else 0.0
-		var climb := clampf(w.time_alive_s / INTERCEPTOR_CLIMB_S, 0.0, 1.0)
+		var goal := maxf(weapon_height_m(w.intercept_target, ahead_s), 0.0) if w.intercept_target.spec != null else 0.0
+		var climb := clampf((w.time_alive_s + ahead_s) / INTERCEPTOR_CLIMB_S, 0.0, 1.0)
 		return maxf(w.spec.altitude_m, lerpf(w.spec.altitude_m, goal, climb))
+	var ahead_nm := w.speed_nm_per_s() * ahead_s
 	if w.spec.profile == "ballistic":
-		return ballistic_height_m(w.distance_flown_nm, w.spec.max_range_nm)
-	return w.flight_altitude_m()
+		var flown := w.distance_flown_nm + ahead_nm
+		# A save from before rounds kept their launch range has only the catalogue's to go by.
+		var reach := w.distance_flown_nm + _run_left_nm(w) if w.launch_range_nm > 0.0 else w.spec.max_range_nm
+		var h := ballistic_height_m(flown, reach)
+		return h if flown < reach * 0.5 else maxf(h, TERMINAL_HEIGHT_M)
+	var height := w.flight_altitude_m()
+	if w.spec.type == "asm" and w.spec.profile == "high" and w.launch_range_nm > 0.0:
+		height = _dive_height_m(height, _run_left_nm(w) - ahead_nm, w.launch_range_nm)
+	return _cell_climb_m(w, height, w.time_alive_s + ahead_s)
 
 
-static func ballistic_height_m(distance_flown_nm: float, max_range_nm: float) -> float:
-	var f := clampf(distance_flown_nm / maxf(max_range_nm, 0.1), 0.0, 1.0)
-	var apex := clampf(max_range_nm * BALLISTIC_APEX_PER_NM_M, BALLISTIC_APEX_MIN_M, BALLISTIC_APEX_MAX_M)
+## How far a round still has to run. One that has lost its target is given a new aim point well
+## beyond it to search toward; it has come down by then, and is not drawn climbing away again.
+static func _run_left_nm(w: Weapon) -> float:
+	return maxf(w.launch_range_nm - w.distance_flown_nm, 0.0) if w.lost_lock else w.distance_to_go_nm()
+
+
+## The dive that ends a high run: level until it noses over, then steeper all the way down.
+static func _dive_height_m(cruise_m: float, to_go_nm: float, launch_range_nm: float) -> float:
+	var dive_nm := minf(cruise_m * HIGH_DIVE_RATIO / NM_TO_M, launch_range_nm)
+	var left := clampf(to_go_nm / maxf(dive_nm, 0.001), 0.0, 1.0)
+	return lerpf(minf(TERMINAL_HEIGHT_M, cruise_m), cruise_m, left * (2.0 - left))
+
+
+## Whether this round left a vertical cell, as the ship's magazine counts it. Rounds fired at a
+## missile and ballistic rounds climb by their own rules.
+static func cell_launched(w: Weapon) -> bool:
+	return w.spec.vls_pack > 0 and w.intercept_target == null and w.spec.profile != "ballistic" and not w.spec.is_torpedo() \
+			and w.shooter != null and w.shooter.spec != null and w.shooter.spec.vls_cells > 0
+
+
+static func _cell_climb_m(w: Weapon, cruise_m: float, alive_s: float) -> float:
+	if alive_s >= CELL_LEVEL_S or not cell_launched(w):
+		return cruise_m
+	var slowing := 1.0 - clampf(alive_s / CELL_RISE_S, 0.0, 1.0)
+	return lerpf(maxf(CELL_TOP_M, cruise_m), cruise_m, smoothstep(CELL_RISE_S, CELL_LEVEL_S, alive_s)) * (1.0 - slowing * slowing)
+
+
+## How much of the distance the simulation has flown it a round is drawn to have covered. The
+## simulation gives it full speed from the rail; out of a cell it goes up first and then gathers way.
+static func cell_way(w: Weapon, ahead_s := 0.0) -> float:
+	return clampf((w.time_alive_s + ahead_s) / CELL_BOOST_S, 0.0, 1.0) if cell_launched(w) else 1.0
+
+
+## An arc over the range the round was fired to.
+static func ballistic_height_m(distance_flown_nm: float, range_nm: float) -> float:
+	var f := clampf(distance_flown_nm / maxf(range_nm, 0.1), 0.0, 1.0)
+	var apex := clampf(range_nm * BALLISTIC_APEX_PER_NM_M, BALLISTIC_APEX_MIN_M, BALLISTIC_APEX_MAX_M)
 	return apex * sin(PI * f)
 
 
@@ -473,6 +528,24 @@ static func combat_observed(subject: Unit, own_involved: bool, own_units: Array,
 	if subject == null:
 		return false
 	return witness_point(subject.position, own_units, tracks, env, subject) != Vector2.INF
+
+
+## What an event at `at` happened to, as the view draws it: the entry of a unit of ours or one a
+## lookout can see, otherwise the entry of the contact the plot holds there. An event on a contact
+## known only from the plot is therefore placed by the plot, height included. {} when neither.
+static func struck_entry(target: Unit, at: Vector2, player_faction: String, own_units: Array, tracks: Array, env: Dictionary, neutral := false) -> Dictionary:
+	if target == null or target.spec == null:
+		return {}
+	if target.faction == player_faction:
+		return own_entry(target)
+	var lookouts: Array = own_units.filter(func(u: Unit) -> bool:
+		return u != null and u.is_engageable() and (not SubmarineComms.restricted(u) or SubmarineComms.connected(u)))
+	if in_visual_range(lookouts, target, env):
+		return visual_entry(target, _track_holding(tracks, target), neutral)
+	for t: Track in tracks:
+		if t.truth == target and plottable(t) and t.position == at:
+			return plotted_entry(t)
+	return {}
 
 
 # --- Focus and culling -------------------------------------------------------------------

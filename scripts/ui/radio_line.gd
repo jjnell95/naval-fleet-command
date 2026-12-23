@@ -23,6 +23,19 @@ func post(text: String, severity: String, speaker: Variant, now: float, fix := V
 		entries.remove_at(0)
 
 
+## Rewrites the newest line that reads `old` and holds it afresh, or says it is no longer up.
+func amend(old: String, text: String, now: float) -> bool:
+	for i in range(entries.size() - 1, -1, -1):
+		var e := entries[i]
+		if e["text"] == old and alpha_at(now - float(e["t0"])) > 0.0:
+			entries.remove_at(i)
+			e["text"] = text
+			e["t0"] = now
+			entries.append(e)
+			return true
+	return false
+
+
 ## Opacity of a line of this age: full for HOLD_S, then a linear fade over FADE_S.
 static func alpha_at(age: float) -> float:
 	if age < 0.0:

@@ -154,7 +154,7 @@ func _check_saves(budget_us: int) -> void:
 		item.set_text(0, str(h.get("label", h.get("slot", ""))))
 		item.set_text(1, str(h.get("scenario_name", "")))
 		item.set_text(2, str(h.get("clock_text", "")))
-		item.set_text(3, Time.get_datetime_string_from_unix_time(int(h.get("created_unix", 0)), true).replace("T", " ").left(16))
+		item.set_text(3, local_time_text(int(h.get("created_unix", 0)), int(Time.get_time_zone_from_system().bias)))
 		for column in 4:
 			item.set_tooltip_text(column, "%s\n%s" % [h.get("scenario_name", ""), h.get("note", "")])
 	if root.get_child_count() > 0:
@@ -162,6 +162,11 @@ func _check_saves(budget_us: int) -> void:
 	_refresh_detail()
 	if _notice != "":
 		show_message(_notice, _good)
+
+
+## When a save was made, on the player's own clock: `bias` is its offset from UTC in minutes.
+static func local_time_text(unix: int, bias: int) -> String:
+	return Time.get_datetime_string_from_unix_time(unix + bias * 60, true).left(16)
 
 
 func _selected() -> Dictionary:

@@ -6656,7 +6656,8 @@
         "seconds": 4800,
         "text": "Time ran out on the exercise."
       }
-    ]
+    ],
+    "victory_text": "Both samples are sealed, Atlantis is at Recovery and all four people are safe ashore."
   },
   "operation_revision": 30
 }

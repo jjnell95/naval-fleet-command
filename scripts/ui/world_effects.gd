@@ -28,6 +28,15 @@ const TRAIL_DRIFT := 0.45  # of the wind
 const TRAIL_RISE_MPS := 0.3
 const PIXEL_ANGLE := 0.0022  # radians per pane pixel, roughly: the thinnest a trail is drawn
 const MAX_RATE := 4.0
+const MAX_BURNING := 8
+const BLAZE_TRAIL_M := 30.0  # spacing of the smoke laid behind a burning aircraft
+const SOOT_HEAD_M := 5.0
+const SOOT_WIDTH_M := 34.0
+## Where a burst happens: water throws up a splash, and ships and sites stand a column of smoke. An
+## aircraft does neither.
+const SEA := "sea"
+const LAND := "land"
+const AIR := "air"
 
 var daylight := 1.0
 var wind := Vector3.ZERO  # downwind, metres per second
@@ -35,7 +44,13 @@ var origin_nm := Vector2.ZERO
 var eye := Vector3.ZERO
 var rate := 1.0
 
+## Things in the air that effects are attached to, by entry key: {at: Vector3 chart (nm, nm, m),
+## velocity: Vector3 m/s}. WorldScene moves them each frame, before `tick`, and removes the ones
+## that have gone; an effect whose carrier has gone stays where it last was.
+var riders: Dictionary = {}
+
 var _clock := 0.0
+var _burning: Dictionary = {}  # rider key -> {until, spacing, blaze: CPUParticles3D}
 var splashes: Splashes
 var _applied_rate := 1.0
 var _free: Array[CPUParticles3D] = []
@@ -118,6 +133,9 @@ func tick(delta: float) -> void:
 		for rig in _fires:
 			(rig.get_child(0) as CPUParticles3D).speed_scale = rate
 			(rig.get_child(1) as CPUParticles3D).speed_scale = rate
+		for key: String in _burning:
+			(_burning[key]["blaze"] as CPUParticles3D).speed_scale = rate
+	_tick_burning()
 	for i in range(_flashes.size() - 1, -1, -1):
 		var f := _flashes[i]
 		var node: MeshInstance3D = f["node"]
@@ -127,6 +145,10 @@ func tick(delta: float) -> void:
 			_flash_free.append(node)
 			_flashes.remove_at(i)
 			continue
+		if riders.has(f["rider"]):
+			var at: Vector3 = riders[f["rider"]]["at"]
+			f["nm"] = Vector2(at.x, at.y)
+			f["h"] = at.z
 		node.position = WorldPresentation.to_world(f["nm"], origin_nm, float(f["h"]))
 		var size: float = f["size"] * (0.5 + 1.1 * sqrt(p))
 		node.scale = Vector3.ONE * maxf(size, node.position.distance_to(eye) * PIXEL_ANGLE * 3.0)
@@ -139,26 +161,35 @@ func tick(delta: float) -> void:
 			_park(p)
 			_busy.remove_at(i)
 		elif p.has_meta("nm"):
+			if riders.has(p.get_meta("rider", "")):
+				var at: Vector3 = riders[p.get_meta("rider")]["at"]
+				p.set_meta("nm", Vector2(at.x, at.y))
+				p.set_meta("h", at.z)
 			p.position = WorldPresentation.to_world(p.get_meta("nm"), origin_nm, float(p.get_meta("h")))
 
 
 # --- One-shot effects ----------------------------------------------------------------------
 
-## Fire-and-forget effects at a chart position and height, all anchored there until they end.
-func burst(kind: String, nm: Vector2, h: float, scale := 1.0) -> void:
-	var sea := h < 25.0
+## Fire-and-forget effects at a chart position and height, all anchored there until they end. In the
+## AIR the flash and the fire go with `rider`, which has flown on before they are out; the puff of
+## smoke stays where it was hit.
+func burst(kind: String, nm: Vector2, h: float, scale := 1.0, place := SEA, rider := "") -> void:
+	var sea := place == SEA and h < 25.0
 	match kind:
 		"hit", "destroyed":
 			var big := kind == "destroyed"
 			var s := scale * (1.6 if big else 1.0)
-			flash(nm, h, 34.0 * s, Color(1.0, 0.9, 0.7, 1.0), 0.45)
-			flash(nm, h + 4.0, 70.0 * s, Color(1.0, 0.55, 0.2, 0.55), 0.9)
-			_one_shot(_fireball(s), nm, h, 2.2)
-			_one_shot(_debris(s), nm, h, 3.5)
+			# An aircraft is watched from a few lengths off, where a ship's flash would blank the pane.
+			var glare := s * (0.4 if place == AIR else 1.0)
+			flash(nm, h, 34.0 * glare, Color(1.0, 0.9, 0.7, 1.0), 0.45, rider)
+			flash(nm, h + 4.0, 70.0 * glare, Color(1.0, 0.55, 0.2, 0.55), 0.9, rider)
+			_one_shot(_fireball(s), nm, h, 2.2, rider)
+			_one_shot(_debris(s * (0.5 if place == AIR else 1.0)), nm, h, 3.5, rider)
 			_one_shot(_dark_puff(s), nm, h + 6.0, 12.0)
 			if sea:
 				splashes.add(nm, _clock, s * 1.3)
-			_one_shot(_column(s), nm, h, 70.0 if big else 30.0)
+			if place != AIR:
+				_one_shot(_column(s), nm, h, 70.0 if big else 30.0)
 		"intercept":
 			flash(nm, h, 20.0 * scale, Color(1.0, 0.95, 0.85, 1.0), 0.35)
 			_one_shot(_fireball(scale * 0.6), nm, h, 2.0)
@@ -191,7 +222,7 @@ func gun_flash(nm: Vector2, h: float, scale := 1.0) -> void:
 
 
 ## A soft additive flash, anchored to the chart, that grows and fades.
-func flash(nm: Vector2, h: float, size: float, color: Color, life: float) -> void:
+func flash(nm: Vector2, h: float, size: float, color: Color, life: float, rider := "") -> void:
 	var node: MeshInstance3D
 	if not _flash_free.is_empty():
 		node = _flash_free.pop_back()
@@ -206,7 +237,49 @@ func flash(nm: Vector2, h: float, size: float, color: Color, life: float) -> voi
 	node.visible = true
 	node.position = WorldPresentation.to_world(nm, origin_nm, h)
 	node.scale = Vector3.ONE * size * 0.5
-	_flashes.append({"node": node, "born": _clock, "life": life, "size": size, "color": color, "nm": nm, "h": h})
+	_flashes.append({"node": node, "born": _clock, "life": life, "size": size, "color": color, "nm": nm, "h": h, "rider": rider})
+
+
+## Sets the aircraft `rider` alight for `life` seconds of effect time: flames streaming off it and a
+## trail of black smoke laid behind. `spacing_m` is the longest stretch between two samples.
+func burn(rider: String, life: float, scale := 1.0, spacing_m := BLAZE_TRAIL_M) -> void:
+	var fire: Dictionary = _burning.get(rider, {})
+	if fire.is_empty():
+		if _burning.size() >= MAX_BURNING:
+			return
+		var blaze := _blaze(scale)
+		blaze.emitting = true
+		blaze.restart()
+		fire = {"until": 0.0, "blaze": blaze}
+		_burning[rider] = fire
+	fire["until"] = maxf(fire["until"], _clock + life)
+	fire["spacing"] = spacing_m
+
+
+## Effect time: stopped in a pause, faster (up to MAX_RATE) under time compression.
+func now() -> float:
+	return _clock
+
+
+func _tick_burning() -> void:
+	for key: String in _burning.keys():
+		var fire: Dictionary = _burning[key]
+		var blaze: CPUParticles3D = fire["blaze"]
+		if not riders.has(key) or _clock >= float(fire["until"]):
+			trail_release("burn:" + key)
+			_burning.erase(key)
+			release(blaze)
+			continue
+		var at: Vector3 = riders[key]["at"]
+		var nm := Vector2(at.x, at.y)
+		trail_extend("burn:" + key, nm, at.z, fire["spacing"], PackedVector3Array(), true)
+		# The flames are blown back off the airframe, but not left standing as smoke is.
+		var back: Vector3 = -riders[key]["velocity"]
+		blaze.position = WorldPresentation.to_world(nm, origin_nm, at.z) + back.normalized() * 3.0
+		var stream := clampf(back.length() * 0.25, 8.0, 45.0)
+		blaze.direction = back.normalized() if back.length_squared() > 1e-6 else Vector3.UP
+		blaze.initial_velocity_min = stream * 0.7
+		blaze.initial_velocity_max = stream
 
 
 # --- Smoke trails --------------------------------------------------------------------------
@@ -214,12 +287,13 @@ func flash(nm: Vector2, h: float, size: float, color: Color, life: float) -> voi
 ## Lays smoke behind a round in flight: `nm`/`h` is where it is now. A new sample is kept once the
 ## round has flown `spacing_m` from the last; between samples the ribbon runs to the round itself.
 ## `seed` is where the smoke starts (the launcher, a boost point) for a round seen from its launch.
-func trail_extend(key: String, nm: Vector2, h: float, spacing_m: float, seed: PackedVector3Array = PackedVector3Array()) -> void:
+## `soot` is the black smoke of something burning, and wider.
+func trail_extend(key: String, nm: Vector2, h: float, spacing_m: float, seed: PackedVector3Array = PackedVector3Array(), soot := false) -> void:
 	var t: Dictionary = _trails.get(key, {})
 	if t.is_empty():
 		if _trails.size() >= MAX_TRAILS and not _drop_oldest_trail():
 			return
-		t = {"pts": PackedVector4Array(), "s": PackedFloat32Array(), "head": Vector3(nm.x, nm.y, h), "live": true, "mi": null}
+		t = {"pts": PackedVector4Array(), "s": PackedFloat32Array(), "head": Vector3(nm.x, nm.y, h), "live": true, "mi": null, "soot": soot}
 		_trails[key] = t
 		for p in seed:
 			_trail_append(t, Vector3(p.x, p.y, p.z))
@@ -327,6 +401,10 @@ func draw_trails() -> void:
 		if n < 2:
 			continue
 		var head_s := _bs[0]
+		var soot: bool = t["soot"]
+		var head_m := SOOT_HEAD_M if soot else TRAIL_HEAD_M
+		var width_m := SOOT_WIDTH_M if soot else TRAIL_WIDTH_M
+		var tone := Color(0.13, 0.12, 0.12) if soot else Color(0.95, 0.95, 0.97)
 		im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 		var previous := Vector3.ZERO
 		for j in n:
@@ -342,9 +420,12 @@ func draw_trails() -> void:
 				side = previous if j > 0 else Vector3.RIGHT
 			previous = side
 			var f := clampf(_ba[j] / TRAIL_LIFE_S, 0.0, 1.0)
-			var hw := maxf(lerpf(TRAIL_HEAD_M, TRAIL_WIDTH_M, sqrt(f)), to_eye.length() * PIXEL_ANGLE * 0.8) * 0.5
+			var hw := maxf(lerpf(head_m, width_m, sqrt(f)), to_eye.length() * PIXEL_ANGLE * 0.8) * 0.5
 			var alpha := 0.9 * pow(1.0 - f, 1.4) * clampf((head_s - _bs[j]) / 10.0 + 0.4, 0.0, 1.0)
-			var c := Color(0.95 * shade, 0.95 * shade, 0.97 * shade, alpha)
+			if soot:
+				# It gathers behind the flames, clear of the airframe that is trailing it.
+				alpha = 0.9 * pow(1.0 - f, 1.4) * smoothstep(8.0, 45.0, head_s - _bs[j])
+			var c := Color(tone.r * shade, tone.g * shade, tone.b * shade, alpha)
 			im.surface_set_color(c)
 			im.surface_set_uv2(Vector2(f, side.y))
 			im.surface_set_uv(Vector2(0.0, _bs[j]))
@@ -626,12 +707,17 @@ func reset() -> void:
 		release_plume(plume)
 	for rig in _fires.duplicate():
 		release_fire(rig)
+	for key: String in _burning:
+		release(_burning[key]["blaze"])
+	_burning.clear()
+	riders.clear()
 	clear_trails()
 
 
 # --- Building blocks -----------------------------------------------------------------------
 
-func _one_shot(p: CPUParticles3D, nm: Vector2, h: float, life: float) -> void:
+func _one_shot(p: CPUParticles3D, nm: Vector2, h: float, life: float, rider := "") -> void:
+	p.set_meta("rider", rider)
 	p.set_meta("nm", nm)
 	p.set_meta("h", h)
 	p.position = WorldPresentation.to_world(nm, origin_nm, h)
@@ -648,6 +734,7 @@ func _park(p: CPUParticles3D) -> void:
 	p.remove_meta("until")
 	p.remove_meta("nm")
 	p.remove_meta("h")
+	p.remove_meta("rider")
 	if not _free.has(p):
 		_free.append(p)
 
@@ -731,6 +818,22 @@ func _fireball(scale: float) -> CPUParticles3D:
 	p.scale_amount_min = 10.0 * scale
 	p.scale_amount_max = 26.0 * scale
 	p.scale_amount_curve = _grow
+	p.color_ramp = _fire_ramp
+	return p
+
+
+## Flames streaming off a burning aircraft for as long as it carries them.
+func _blaze(scale: float) -> CPUParticles3D:
+	var p := _emitter()
+	p.material_override = _hot_material
+	p.amount = 26
+	p.color = Color(1.0, 0.78, 0.6, 0.3)
+	p.lifetime = 0.55
+	p.emission_sphere_radius = 1.2 * scale
+	p.spread = 9.0
+	p.scale_amount_min = 3.0 * scale
+	p.scale_amount_max = 6.5 * scale
+	p.scale_amount_curve = _shrink
 	p.color_ramp = _fire_ramp
 	return p
 

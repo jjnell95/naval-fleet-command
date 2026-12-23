@@ -1075,7 +1075,8 @@
         "seconds": 3600,
         "text": "The course closed before the relay was complete."
       }
-    ]
+    ],
+    "victory_text": "Eighteen people are safe ashore and Mercy made South Roads."
   },
   "operation_revision": 30
 }

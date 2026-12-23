@@ -6684,7 +6684,7 @@
         -59.4082,
         -24.0
       ],
-      "heading_deg": 100,
+      "heading_deg": 80.2,
       "speed_kn": 13,
       "patrol_nm": [
         [
@@ -6696,6 +6696,8 @@
           -48.0
         ]
       ],
+      "follow_route": true,
+      "route_circuit": true,
       "aviation_reload_cycles": 2
     },
     {
@@ -6706,7 +6708,7 @@
         -19.8027,
         -48.0
       ],
-      "heading_deg": 320,
+      "heading_deg": 44.3,
       "speed_kn": 12,
       "patrol_nm": [
         [
@@ -6718,6 +6720,8 @@
           -132.0
         ]
       ],
+      "follow_route": true,
+      "route_circuit": true,
       "aviation_reload_cycles": 2
     },
     {
@@ -6728,7 +6732,7 @@
         -39.6054,
         6.0
       ],
-      "heading_deg": 265,
+      "heading_deg": 75.7,
       "speed_kn": 12,
       "patrol_nm": [
         [
@@ -6740,6 +6744,8 @@
           -18.0
         ]
       ],
+      "follow_route": true,
+      "route_circuit": true,
       "aviation_reload_cycles": 2
     }
   ],
@@ -6814,7 +6820,8 @@
         ],
         "text": "Protected vessel lost"
       }
-    ]
+    ],
+    "victory_text": "Mistral reached her holding box and was held there safely."
   },
   "forces": "France/Italy/UK: 1 carrier (air group det), 1 amphibious ship, 1 destroyer, 1 frigate, 1 submarine, Akrotiri det  ·  Russia: 1 frigate, 1 missile corvette, 1 submarine, Khmeimim strike and patrol det, coastal battery and SAM site  ·  Neutral traffic",
   "force_note": "This operation uses real geography and fictional deployments. Readiness, stores and performance are game estimates.",

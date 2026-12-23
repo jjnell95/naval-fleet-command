@@ -167,7 +167,7 @@ h1 {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck?v=bdd7f88bce98b461":32195444,"models.pck?v=8e853025a294cd54":27855940,"models-2.pck?v=dbba6abf6497eabd":29341696,"portraits.pck?v=71622ae1ce7523df":27188872,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck?v=a799d53aba4e3459":32399444,"models.pck?v=8fd589595fc7c683":28799812,"models-2.pck?v=03efcb3d0eda186a":29927128,"portraits.pck?v=44698708c6e53fe1":27420376,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 
 (function () {
@@ -187,6 +187,12 @@ const GODOT_THREADS_ENABLED = false;
 		editing = false;
 	}, true);
 	window.addEventListener("blur", () => { editing = false; });
+	// The game keeps this flag. The browser words the question itself.
+	window.addEventListener("beforeunload", (event) => {
+		if (!window.nfcUnsaved) return;
+		event.preventDefault();
+		event.returnValue = "";
+	});
 
 	const MB = 1048576;
 	const totalBytes = Object.values(GODOT_CONFIG.fileSizes).reduce((a, b) => a + b, 0);

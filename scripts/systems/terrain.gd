@@ -630,17 +630,41 @@ static func constrain_step(from: Vector2, to: Vector2) -> Vector2:
 const BEARING_PROBE_DEG: Array[float] = [15.0, 30.0, 45.0, 60.0, 80.0, 100.0, 125.0, 155.0]
 
 
+## Asked of the drawn coastline, the one that stops a hull, and not of the coarser height grid: the
+## grid can show water where the coast is, and a ship sent along that bearing runs onto the beach and
+## is sent along it again. With no clear bearing at all, the one with the most water ahead of it.
 static func open_bearing_deg(from: Vector2, wanted_deg: float, lookahead_nm: float) -> float:
-	if landmasses.is_empty():
-		return wanted_deg
-	if not blocks_path(from, from + Geo.heading_to_vector(wanted_deg) * lookahead_nm):
+	if landmasses.is_empty() or is_land(from):
+		return wanted_deg  # a hull placed ashore is let go wherever it was going (constrain_step)
+	var best := wanted_deg
+	var best_nm := _water_ahead_nm(from, wanted_deg, lookahead_nm)
+	if best_nm >= lookahead_nm:
 		return wanted_deg
 	for offset: float in BEARING_PROBE_DEG:
 		for side: float in [1.0, -1.0]:
-			var candidate := wanted_deg + offset * side
-			if not blocks_path(from, from + Geo.heading_to_vector(candidate) * lookahead_nm):
-				return fposmod(candidate, 360.0)
-	return wanted_deg
+			var candidate := fposmod(wanted_deg + offset * side, 360.0)
+			var water := _water_ahead_nm(from, candidate, lookahead_nm)
+			if water >= lookahead_nm:
+				return candidate
+			if water > best_nm:
+				best = candidate
+				best_nm = water
+	return best
+
+
+## How far a hull can sail on this bearing before the coast stops it, up to `reach_nm`. One lying
+## against a beach is measured from a hair off it, as in sea_leg_clear.
+static func _water_ahead_nm(from: Vector2, bearing_deg: float, reach_nm: float) -> float:
+	var along := Geo.heading_to_vector(bearing_deg)
+	var end := from + along * reach_nm
+	if sea_leg_clear(from, end):
+		return reach_nm
+	var start := from + along * SEA_HAIR_NM
+	if is_land(start):
+		return 0.0
+	var contact := first_land_contact(start, end)
+	# Clear all the way but for a far end lying on the shore itself: just short of the full reach.
+	return contact * start.distance_to(end) if contact >= 0.0 else reach_nm - SEA_HAIR_NM
 
 
 ## Nearest open water to a point that is ashore, searched back along the bearing it was reached
