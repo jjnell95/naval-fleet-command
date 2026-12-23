@@ -238,6 +238,10 @@ static func structural_problem(sc: Dictionary) -> String:
 	for key: String in ["id", "name", "player_faction", "victory_mode"]:
 		if sc.has(key) and typeof(sc[key]) != TYPE_STRING:
 			return "%s must be text" % key
+	if sc.has("minefields"):
+		var fields := MineManager.problem(sc["minefields"])
+		if fields != "":
+			return fields
 	if sc.has("victory_mode") and sc["victory_mode"] not in ["all", "any"]:
 		return "Choose all or any for victory mode"
 	if not _valid_number(sc.get("map", {}).get("extent_nm", 220)) or float(sc.get("map", {}).get("extent_nm", 220)) <= 0:

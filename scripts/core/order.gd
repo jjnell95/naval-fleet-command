@@ -346,6 +346,32 @@ static func patrol_box(a: Vector2, b: Vector2) -> Order:
 	return patrol([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)])
 
 
+## Mine clearance is a patrol: up and down parallel lanes over the box, `lane_nm` apart, at hunting
+## speed, over and over until retasked. The lanes run along the longer side and start at the end
+## nearest `from`. Nothing else about the task differs, so stations, fuel and interruptions work as
+## they do for any circuit.
+const MINE_CLEARANCE := "MINE CLEARANCE"
+const MAX_MINE_LANES := 16
+
+
+static func mine_clearance(area: Rect2, spec: PlatformSpec, from: Vector2) -> Order:
+	var across := area.size.y <= area.size.x  # lanes run east and west
+	var depth := area.size.y if across else area.size.x
+	var lanes := clampi(ceili(depth / MineManager.lane_width_nm(spec) - 1e-6), 1, MAX_MINE_LANES)
+	var points: Array[Vector2] = []
+	for i in lanes:
+		var off := depth * (i + 0.5) / lanes
+		var a := area.position + (Vector2(0.0, off) if across else Vector2(off, 0.0))
+		var b := a + (Vector2(area.size.x, 0.0) if across else Vector2(0.0, area.size.y))
+		points.append_array([a, b] if i % 2 == 0 else [b, a])
+	if points[-1].distance_to(from) < points[0].distance_to(from):
+		points.reverse()
+	var o := patrol(points)
+	o.station_label = MINE_CLEARANCE
+	o.speed_kn = spec.mine_speed_kn
+	return o
+
+
 static func set_course(deg: float) -> Order:
 	var o := Order.new()
 	o.type = Type.SET_COURSE

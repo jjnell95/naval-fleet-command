@@ -261,6 +261,7 @@ func _ready() -> void:
 	map.briefing_requested.connect(_show_briefing)
 	regional.advice.connect(radio.advise)
 	map.patrol_order_requested.connect(_apply_order_to_selection)
+	map.mine_clearance_requested.connect(_order_mine_clearance)
 	map.mission_station_move_requested.connect(func(m: AirMission, at: Vector2) -> void: _revise_chart_mission(m, at, m.radius_nm))
 	map.mission_radius_change_requested.connect(func(m: AirMission, radius: float) -> void: _revise_chart_mission(m, m.station, radius))
 	map.escort_station_move_requested.connect(_move_escort_station)
@@ -302,6 +303,7 @@ func _ready() -> void:
 	simulation.weapon_manager.weapon_seduced.connect(_on_weapon_seduced)
 	simulation.weapon_manager.decoys_spent.connect(_on_decoys_spent)
 	simulation.casualty_event.connect(_on_casualty_event)
+	_connect_mine_reports(simulation.mine_manager)
 	simulation.operation_message.connect(func(message: String, position: Vector2) -> void:
 		radio.flash(message, "info", null, position)
 		Debug.event("[Operation] %s" % message))
@@ -2201,6 +2203,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "plot_move", "label": "Plot route", "description": "Arm a left-click route; Shift chains waypoints. Right-click water moves the hooked platform at once.", "shortcut": "W", "enabled": movable, "state": "armed" if map.interaction_mode == TacticalMap.InteractionMode.MOVE else "off", "reason": "Hook a deployed mobile platform first."},
 		{"id": "return_to_station", "label": "Return to station", "description": "Resume the patrol, screen or air station that an investigation, attack or refuelling interrupted.", "shortcut": "S", "enabled": movable and map.selected.any(func(u: Unit) -> bool: return u.has_station()), "reason": "The hooked platforms hold no station."},
 		{"id": "auto_return", "label": "Auto-return to station", "description": "Go back to station by itself once an identification, interception or attack ends. A newer order always stands.", "shortcut": "", "enabled": movable, "state": _auto_return_state(), "reason": "Hook a deployed mobile platform first."},
+		{"id": "plot_clearance", "label": "Clear mines in an area", "description": "Click two opposite corners. Hooked mine countermeasures platforms share the box and work it in lanes.", "shortcut": "", "enabled": movable and map.selected.any(func(u: Unit) -> bool: return MineManager.capable(u)), "reason": "Hook a deployed mine countermeasures platform first."},
 		{"id": "plot_patrol", "label": "Assign patrol area", "description": "Click two opposite corners of a repeating patrol circuit. Fuel and recovery still apply.", "shortcut": "Shift+W", "enabled": movable, "reason": "Hook a deployed mobile platform first."},
 		{"id": "weapon_control", "label": "Weapon control", "description": "Commit mixed weapons, inspect target quality and cancel queued rounds.", "shortcut": "Shift+E", "enabled": controllable},
 		{"id": "open_defence", "label": "Defence commands", "description": "Countermeasures, evasion and interceptor policy for the hooked platforms.", "shortcut": "", "enabled": controllable},
@@ -2412,6 +2415,13 @@ func _run_palette_action(id: String) -> void:
 			_toggle_chart_tool(TacticalMap.InteractionMode.MOVE)
 		"plot_patrol":
 			_toggle_chart_tool(TacticalMap.InteractionMode.PATROL)
+		"plot_clearance":
+			if map.interaction_mode == TacticalMap.InteractionMode.PATROL:
+				map.cancel_interaction_mode()
+			else:
+				_toggle_chart_tool(TacticalMap.InteractionMode.PATROL)
+				if map.interaction_mode == TacticalMap.InteractionMode.PATROL:
+					map.set_patrol_mode(true, true)
 		"return_to_station":
 			_apply_order_to_selection(Order.return_to_station())
 		"quicksave":
@@ -3504,6 +3514,69 @@ func _on_weapon_seduced(threat: Weapon, from_unit: Unit, to_unit: Unit) -> void:
 
 ## Fire and flooding aboard. Only our own ships report; an enemy's fight for its ship is not ours
 ## to see, and its loss already arrives as a destruction.
+func _connect_mine_reports(mines: MineManager) -> void:
+	mines.mine_struck.connect(_on_mine_struck)
+	mines.mine_found.connect(func(m: NavalMine, by: Unit) -> void:
+		if by.faction != simulation.player_faction or not _receives_report(by):
+			return
+		var known := mines.charted_by(by.faction).filter(func(x: NavalMine) -> bool: return x.faction != by.faction).size()
+		# The first one changes the plan and stops the clock. After that a clearance platform reports
+		# what she has cleared, and only a ship with no business finding mines calls each one.
+		if known == 1:
+			SimClock.drop_to_realtime()
+		elif by.clearing_mines():
+			return
+		radio.flash("%s charted, %d so far" % [MineManager.KINDS[m.kind]["name"], known], "warn" if known == 1 else "info", by, m.position))
+	mines.mine_cleared.connect(func(m: NavalMine, by: Unit, how: String) -> void:
+		if by.faction != simulation.player_faction or not _receives_report(by):
+			return
+		map.add_effect(m.position, "splash", true)
+		_world_view.add_effect(m.position, "miss", true)
+		var enemy := mines.charted_by(by.faction).filter(func(x: NavalMine) -> bool: return x.faction != by.faction)
+		var left := enemy.filter(func(x: NavalMine) -> bool: return x.live()).size()
+		radio.flash("Mine %s. %d cleared, %d charted and still live" % [how, enemy.size() - left, left], "good", by, m.position))
+	mines.neutralisers_spent.connect(func(u: Unit) -> void:
+		if u.faction == simulation.player_faction and _receives_report(u):
+			radio.flash("No neutralisers left. We can still find mines%s" % (". Return to deck to reload" if u.is_aircraft() else ""), "warn", u))
+	mines.danger_entered.connect(func(u: Unit, area: Dictionary) -> void:
+		if u.faction == simulation.player_faction and _receives_report(u):
+			SimClock.drop_to_realtime()
+			radio.flash("Entering a mine danger area: %s" % str(area["label"]).to_lower(), "alert", u))
+
+
+func _on_mine_struck(u: Unit, _mine: NavalMine) -> void:
+	var own := u.faction == simulation.player_faction
+	_stats["hits"] += 1
+	if own:
+		_stats["hits_taken"] += 1
+	if not _combat_observed(u, own):
+		return
+	SimClock.drop_to_realtime()
+	SoundFx.play("impact", 0.0)
+	map.add_effect(u.position, "hit", own, u)
+	_world_view.add_effect(u.position, "hit", own, -1.0, u)
+	if own and _receives_report(u):
+		radio.flash("MINE STRIKE — %s%s%s" % [Damage.condition_text(u).to_lower(), " · FIRE" if u.fire > 0.0 else "", " · FLOODING" if u.flooding > 0.0 else ""], "alert", u)
+		voice.say("own_ship_hit", u)
+	elif not own:
+		var t := _held_track(u)
+		if t != null:
+			radio.flash("Underwater explosion at %s" % t.label(), "alert", null, t.position)
+
+
+func _order_mine_clearance(area: Rect2) -> void:
+	var rows := map.clearance_orders(area)
+	var taken := 0
+	for row: Array in rows:
+		if row[0].faction == simulation.player_faction and simulation.unit_manager.issue_order(row[0], row[1]):
+			taken += 1
+	if taken == 0:
+		radio.advise("No hooked platform can clear this area")
+		return
+	radio.flash("Clearing the area, %d platform%s, aye" % [taken, "" if taken == 1 else "s"], "good", rows[0][0])
+	voice.say("patrol_ack", rows[0][0])
+
+
 func _on_casualty_event(u: Unit, event: String) -> void:
 	if event == "lost":
 		_foundered[u] = true

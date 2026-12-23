@@ -351,6 +351,8 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 		Order.Type.ATTACK:
 			return attack_rejection(u, order.track, order.weapon_id) == ""
 		Order.Type.PATROL:
+			if order.station_label == Order.MINE_CLEARANCE:
+				return MineManager.clearance_rejection(u, order.route) == ""
 			return patrol_rejection(u, order.route) == ""
 		Order.Type.RETURN_TO_STATION:
 			return station_rejection(u) == ""
@@ -381,7 +383,7 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 				return false
 			# The circuit as ordered, not the points still ahead: those may include the way
 			# round a coast to its first corner, which is no part of it.
-			if u.patrol_active and patrol_rejection(u, u.station_route if not u.station_route.is_empty() else u.waypoints, order.speed_kn, false, true) != "":
+			if u.patrol_active and not u.clearing_mines() and patrol_rejection(u, u.station_route if not u.station_route.is_empty() else u.waypoints, order.speed_kn, false, true) != "":
 				return false
 			return _steerable(u)
 		Order.Type.MOVE, Order.Type.SET_COURSE, Order.Type.STOP, Order.Type.CLEAR_WAYPOINTS:
@@ -455,7 +457,11 @@ static func station_rejection(u: Unit) -> String:
 		return "Aircraft committed to fuel or recovery"
 	match u.station_kind:
 		"patrol":
-			var reason := patrol_rejection(u, u.station_circuit_from_here(), u.station_speed(), true, true)
+			var reason := ""
+			if u.station_label == Order.MINE_CLEARANCE:
+				reason = MineManager.clearance_rejection(u, u.station_route)
+			else:
+				reason = patrol_rejection(u, u.station_circuit_from_here(), u.station_speed(), true, true)
 			return "" if reason == "" else "Station unavailable: " + reason.to_lower()
 		"formation":
 			if u.station_leader == null or not u.station_leader.alive:

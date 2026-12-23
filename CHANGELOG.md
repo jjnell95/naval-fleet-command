@@ -2,6 +2,14 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Mines, December 2026
+
+- Fight a minefield. Moored contact mines, moored influence mines and bottom mines lie where a mission puts them, and nobody sees one until a sonar finds it. A contact mine needs a hull deep enough to touch it. An influence mine is likelier to fire for a big ship at speed.
+- Clear a lane. Hook a mine countermeasures platform, choose **Clear mines in an area** and click two corners. The Independence class hunts and sweeps, the MH-53E tows sweeps for every kind, and the MH-60S destroys up to four mines a sortie. Searched water is shaded. No report ever says a lane is clear.
+- Ships steer round the mines their side has charted. A warship with active sonar at ten knots or less can find moored mines ahead of her.
+- Play **Gulf of Oman: The Fujairah Approach**, a new operation. Two loaded tankers wait off a mined anchorage, the clearance ships are unarmed and fast boats are coming. It sits between Hormuz and Tartus in **Four Crises, 2027**. **On the campaign shelf Tartus now waits for a win at Fujairah.** An earlier Tartus result is kept and counts again after that.
+- Lay your own fields with **Mines** in the mission editor. Older missions and saved engagements load unchanged.
+
 ## A raid on film, December 2026
 
 - See a raid before you play. The README and the landing page now open with a 23-second recording of The Picket Line: eight ballistic missiles inbound on USS Ronald Reagan, the escorts' intercepts, and the two that get through when nobody is in command.

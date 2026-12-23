@@ -25,7 +25,7 @@ static func run(main: Main) -> void:
 	var modern_ids := menu._entries.map(func(e: Dictionary) -> String: return str(e["id"]))
 	modern_ids.sort()
 	checks["modern operations and exercises remain available"] = modern_ids == [
-		"aegis_bastion", "arctic_01_ice_edge", "arctic_02_soundings", "carrier_qualification", "gulf_01_hormuz", "lifeline_01_marianas",
+		"aegis_bastion", "arctic_01_ice_edge", "arctic_02_soundings", "carrier_qualification", "gulf_01_hormuz", "gulf_02_fujairah", "lifeline_01_marianas",
 		"lifeline_02_crossdeck", "lifeline_03_squall", "med_01_tartus", "northern_passage", "pacific_02_taiwan_strait",
 		"training_asw", "training_beacon", "training_missile_defence",
 	] and menu._entries.all(func(e: Dictionary) -> bool: return int(e["year"]) != 1990)

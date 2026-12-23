@@ -536,6 +536,8 @@ static func orders_text(u: Unit, weapon_manager: WeaponManager = null, group_att
 		return "Transit" if not u.waypoints.is_empty() else "On station"
 	if u.in_formation():
 		return "Station on %s" % u.formation_leader.callsign
+	if u.clearing_mines():
+		return "Clearing mines (%d legs sailed)" % u.patrol_legs_completed
 	if u.patrol_active:
 		return "Patrol circuit (%d legs sailed)" % u.patrol_legs_completed
 	if not u.waypoints.is_empty():

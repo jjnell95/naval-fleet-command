@@ -122,6 +122,22 @@ The [four-pane command display](command-view.jpg) puts the tactical chart across
 
 ![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](2026-12-12-carrier-watch.png)
 
+### Mines
+
+A mined area appears on the chart as a dashed magenta box, if someone has reported it. The box is where to be afraid, and it can be much larger than the field inside it. No mine is drawn until one of your own platforms finds it, and the game never tells you how many are left.
+
+![Clearing a lane into the Fujairah anchorage: searched water shaded, cleared mines crossed out, charted mines still live in magenta](2026-12-23-mine-clearance.png)
+
+- **Three kinds.** A moored contact mine has to be touched by a hull deep enough to reach it. A moored influence mine and a bottom mine listen for a ship, so a big ship at speed is far likelier to fire one than a small slow one. Bottom mines are the hardest to find.
+- **Clearing.** Hook a mine countermeasures platform and choose **Clear mines in an area** from its right-click menu or from Actions. Click two corners. The preview shows the lanes and the time for one pass. Several hooked platforms share the box in strips. They work it over and over until you give another order or an aircraft has to land.
+- **Who does what.** USS Canberra and her sister ships hunt with sonar and sweep for influence mines at eight knots. The MH-53E hunts and sweeps all three kinds at twenty. The MH-60S finds mines and destroys them with four neutralisers a sortie, reloaded on deck.
+- **Shaded water has been searched at least once.** One pass misses some, bottom mines most of all. Decide for yourself how many passes are enough.
+- **Ships steer round charted mines** by themselves and then return to course. They cannot avoid a mine nobody has found.
+- **Without a mine hunter,** a warship with **Sonar active** at ten knots or less can find moored mines a few hundred metres ahead. She will not find a bottom mine.
+- **A strike** floods the ship and usually costs her a system. The water around her is marked on your chart as dangerous.
+
+The side that laid a field knows it and sails through it safely. Neutral ships do not.
+
 ### Reports and damage control
 
 At **1×** with **Crew voice** enabled, listen for different replies to course, speed, patrol and launch orders. The pilot reports takeoff separately, then calls the return and landing. A revised tasking waits for the channel to clear. Urgent warnings can break in. With time accelerated, follow routine traffic in **COMMS**.
@@ -377,6 +393,8 @@ Open the [Scenario Editor](2026-12-14-editor.png) with **Ctrl+E**, then choose [
 The editor shows a mission’s own seafloor and land relief where regional data is available. Move the pointer to read its coordinates below the chart. With no geographic anchor you see distances from the chart origin in nautical miles. Right-drag to pan, use the wheel or **−** and **+** to zoom, and press **Fit** to restore the mission’s original framing. The box marks its opening extent. A dashed line shows a patrol route and **(P)** marks a protected unit.
 
 Choose **Coast** and click three or more points to trace an island. **Finish** closes it. Click inside a closed island to select it again. **Undo Point** removes the last vertex and **Delete** removes the selected island. Use **Ctrl+Z** and **Ctrl+Y** to step back and forward without losing your place on the chart. A label change keeps the island's original ID.
+
+Choose **Mines** and click two corners to lay a minefield. Set the kind, the side that laid it, the rows and columns (up to 100 mines a field, 300 a mission) and the depth. **Reported to the other side** marks the box as a danger area on their chart. The editor draws the grid. When the mission starts, each mine is scattered about its own place in it, so no two seeds leave the same gaps.
 
 In the unit inspector, **Protect** makes a loss end the mission immediately. The editor checks every unconditional protection list. An imported rule that depends on an earlier task or a particular cause stays separate. Use **Undo** and **Redo** for protection changes, chart width, the victory setting or a text field. Typing a name or briefing counts as one edit until you leave that field.
 

@@ -816,6 +816,7 @@ func _step_turnaround(a: Unit, dt: float) -> void:
 	a.state_timer_s = 0.0
 	a.fuel_s = a.spec.endurance_s
 	a.tanker_offload_s = a.spec.tanker_offload_s
+	a.mine_neutralisers = a.spec.mine_neutralisers
 	# Keep the selected mission fit. A diversion cannot conjure weapons its alternate lacks.
 	var fit: Dictionary = a.sortie_loadout
 	if a.home != null:

@@ -52,8 +52,8 @@ const DC_FORTUNE_MAX := 1.2
 const ASSIST_RANGE_NM := 1.0
 const ASSIST_BONUS := 0.35  # per consort alongside, up to two
 ## How likely each kind of hit is to start a fire or let water in, and how badly.
-const FIRE_CHANCE := {"asm": 0.45, "gun": 0.15, "sam": 0.2, "torpedo": 0.1}
-const FLOOD_CHANCE := {"asm": 0.25, "gun": 0.05, "sam": 0.05, "torpedo": 0.95}
+const FIRE_CHANCE := {"asm": 0.45, "gun": 0.15, "sam": 0.2, "torpedo": 0.1, "mine": 0.2}
+const FLOOD_CHANCE := {"asm": 0.25, "gun": 0.05, "sam": 0.05, "torpedo": 0.95, "mine": 0.95}
 
 static var rng := RandomNumberGenerator.new()
 
@@ -268,7 +268,7 @@ static func _start_casualties(target: Unit, fraction: float, kind: String) -> vo
 		target.fire = clampf(target.fire + 0.12 + fraction * rng.randf_range(0.4, 1.1), 0.0, 1.0)
 		started = true
 	if rng.randf() < clampf(float(FLOOD_CHANCE.get(kind, 0.0)) + fraction * 0.5, 0.0, 0.98):
-		var base := 0.35 if kind == "torpedo" else 0.05
+		var base := 0.35 if kind in ["torpedo", "mine"] else 0.05
 		target.flooding = clampf(target.flooding + base + fraction * rng.randf_range(0.3, 0.9), 0.0, 1.0)
 		started = true
 	if started:

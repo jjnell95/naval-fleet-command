@@ -240,6 +240,9 @@ func _update_hint() -> void:
 			_prompt(prompt, [map._pick_prompt + " [Esc]", label + " [Esc]"])
 		TacticalMap.InteractionMode.PATROL:
 			var next := "Opposite corner" if map._patrol_started else "First corner"
+			if map._patrol_clearing:
+				_prompt("Clear mines   •   %s   •   Esc cancels" % next, ["Clear mines   •   " + next + " [Esc]", next + " [Esc]"])
+				return
 			_prompt("Patrol   •   %s   •   Allow turning room   •   Esc cancels" % next,
 				["Patrol   •   " + next + " [Esc]", next + " [Esc]", "Corner 2 [Esc]" if map._patrol_started else "Corner 1 [Esc]"])
 		TacticalMap.InteractionMode.MOVE:

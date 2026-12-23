@@ -14,6 +14,7 @@ VICTORY = {
     'cold_war_02_barrier': 'The barrier held.',
     'cold_war_03_carrier': 'The carrier watch is complete, the protected ships are afloat and at least one aircraft was recovered.',
     'gulf_01_hormuz': 'At least two tankers are through the strait and safe in the handover area.',
+    'gulf_02_fujairah': 'Both tankers are safe in the Fujairah anchorage.',
     'lifeline_01_marianas': 'Saipan has its nine crates and Ohio has checked in at Relay Gate.',
     'lifeline_02_crossdeck': 'Both ships have their supplies, Spearhead made North Roads and Seawolf checked in at Sound Gate.',
     'lifeline_03_squall': 'Eighteen people are safe ashore and Mercy made South Roads.',

@@ -430,6 +430,8 @@ func _refresh() -> void:
 				lines.append(_kv("LAND AT", u.recovery_base.callsign))
 			if u.spec.sonobuoy_count > 0:
 				lines.append(_kv("BUOYS", "%d" % u.sonobuoys))
+		if MineManager.capable(u):
+			lines.append(_kv("MINES", "%d neutralisers" % u.mine_neutralisers if u.spec.mine_neutralisers > 0 else "hunts and sweeps"))
 		if u.in_formation():
 			lines.append(_kv("STATN", "on %s, %.1f nm off station" % [u.formation_leader.callsign, u.position.distance_to(Formation.station_for(u))]))
 		if not u.waypoints.is_empty():

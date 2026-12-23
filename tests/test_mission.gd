@@ -409,6 +409,7 @@ func test_the_debrief_names_what_a_campaign_result_opens() -> void:
 	assert_true(short.contains("win at 60% or better to open THE ICELAND-FAROE BARRIER"), short)
 	var last := AfterAction.campaign_line("med_01_tartus", {"aegis_bastion": {"result": "VICTORY", "best_percent": 80},
 		"pacific_02_taiwan_strait": {"result": "VICTORY", "best_percent": 70}, "gulf_01_hormuz": {"result": "VICTORY", "best_percent": 60},
+		"gulf_02_fujairah": {"result": "VICTORY", "best_percent": 75},
 		"med_01_tartus": {"result": "VICTORY", "best_percent": 90}})
 	assert_true(last.contains("The campaign is complete, averaging 75%"), last)
 	assert_eq(AfterAction.campaign_line("northern_passage", {}), "", "training is in no campaign")

@@ -42,7 +42,7 @@ scripts/ui/             the chart and its layers, the regional map, the 3D view,
 data/platforms/         platform specs in aircraft/, cold_war/, helicopters/, submarines/,
                         surface/ and theatres/ (the nation is a field, not a directory)
 data/sensors/ data/weapons/   sensor and weapon specs (.tres), referenced by id
-data/scenarios/         the seventeen missions (JSON); data/campaigns.json orders the operations into campaigns
+data/scenarios/         the eighteen missions (JSON); data/campaigns.json orders the operations into campaigns
 data/bathymetry/        the regional sea-floor and land-height rasters
 data/voice/             the crew's phrases
 assets/                 models, renders, icons, fonts and audio (see assets/README.md)
@@ -66,6 +66,7 @@ Main (Control, main.gd)              theme = UITheme.build(); global keys; route
 │   ├── SensorManager                the 1 s sensor cycle, a quarter of the observers a tick
 │   ├── WeaponManager                launches, rounds in flight, seekers, hits, intercepts
 │   ├── AviationManager              decks, fuel, recovery, sonobuoys
+│   ├── MineManager                  minefields, who has charted what, sweeping and neutralising
 │   ├── AirMissionManager            CAP, reconnaissance, ASW search and strike missions
 │   ├── GroupAttackManager           attacks shared across several ships
 │   ├── MissionManager               objectives, victory and defeat, effectiveness
@@ -112,6 +113,7 @@ Units are in nautical miles on a flat plane with y north; speeds in knots, beari
 | `scripts/ui/confirm_discard.gd` | the shared question before leaving, restarting, clearing or deleting work |
 | `scripts/ui/sound_fx.gd`, `crew_voice.gd`, `user_settings.gd` | sound cues and the ambient bed, the bundled crew radio clips, preferences in `user://settings.cfg` |
 | `scripts/simulation/sim_snapshot.gd`, `scripts/simulation/snapshot_checks.gd`, `scripts/core/save_game.gd` | saved engagement format, model checks before loading and files on disk |
+| `scripts/simulation/mine_manager.gd`, `naval_mine.gd` | the fields a scenario lays, what fires a mine, hunting, sweeping and the berth ships give a charted one. A mine is ground truth: under `scripts/ui/` read it only through `charted_by(player side)` |
 | `scripts/simulation/scenario_workshop.gd` | seeded custom fleets, authoring validation and reinforcement export |
 | `scripts/systems/ai_controller.gd`, `ai_plan.gd` | the opposing commander: it works from its own tracks and follows the scenario's plan |
 | `scripts/core/commander_log.gd`, `campaign_book.gd`, `campaign_force.gd` | best results per mission, campaign gates and optional returning ship condition over `data/campaigns.json` |
@@ -198,8 +200,8 @@ Run `python3 -O tools/test_smoke_scenarios.py` for the controlled failure cases.
 Slower checks that CI does not run:
 
 ```sh
-python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all seventeen missions to 6,000 s, AI on both sides
-python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # twelve operations until a result, two seeds
+python3 tools/smoke_scenarios.py "$GODOT" work/sweep                     # all eighteen missions to 6,000 s, AI on both sides
+python3 tools/smoke_scenarios.py "$GODOT" work/watches --through-watch    # thirteen operations until a result, two seeds
 python3 tools/opening_plans.py "$GODOT" --seeds=2,13 --jobs=4            # scripted openings against the AI, tabulated (about 20 minutes on four cores)
 godot --headless --path . --script tools/measure_sensor_cycle.gd -- --paths=reference,optimized --repeats=3
 godot --headless --path . --script tools/measure_save_history.gd  # opening, checking and rotating 70 private saves

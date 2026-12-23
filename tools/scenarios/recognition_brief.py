@@ -12,7 +12,7 @@ ALLIED = {"USA", "UK", "Norway", "France", "Germany", "Italy", "Spain", "Denmark
 OPPOSITION = {
     "aegis_bastion": {"Russia"}, "northern_passage": {"Russia"},
     "cold_war_01_convoy": {"USSR"}, "cold_war_02_barrier": {"USSR"},
-    "cold_war_03_carrier": {"USSR"}, "gulf_01_hormuz": {"Iran"},
+    "cold_war_03_carrier": {"USSR"}, "gulf_01_hormuz": {"Iran"}, "gulf_02_fujairah": {"Iran"},
     "med_01_tartus": {"Russia"}, "pacific_02_taiwan_strait": {"China"},
     "training_missile_defence": {"Russia"}, "training_asw": {"Russia"},
 }

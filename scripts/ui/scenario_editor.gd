@@ -8,7 +8,7 @@ signal play_requested(path: String)
 signal battle_plans_requested()
 signal closed()
 
-enum Mode { PLACE, MOVE, PATROL, AREA, COAST }
+enum Mode { PLACE, MOVE, PATROL, AREA, COAST, MINES }
 
 const FACTIONS := ["BLUE", "RED", "NEUTRAL"]
 const Desk := preload("res://scripts/ui/operations_style.gd")
@@ -31,6 +31,9 @@ var palette_platform := ""
 ## editor keeps its own Landmass list rather than pushing into the static Terrain, which belongs
 ## to whatever mission is loaded behind this screen.
 var coast_index := -1
+## The minefield being edited, and the first corner of one being laid (INF when none is).
+var field_index := -1
+var field_corner := Vector2.INF
 var _land: Array[Landmass] = []
 
 var _chart: Chart
@@ -87,6 +90,7 @@ var _load_menu: OptionButton
 var _sentence_tasks := {}  # victory sentence -> the tasks it was written for
 var _filed := {}  # the mission as last opened, saved or started: what has_unsaved_work compares with
 var _syncing := false
+var _mine_box: MinefieldEditor
 var _coast_name: LineEdit
 var _coast_elevation: SpinBox
 var _coast_title: Label
@@ -227,7 +231,7 @@ func _ready() -> void:
 	var modes := HBoxContainer.new()
 	modes.add_theme_constant_override("separation", 4)
 	left.add_child(modes)
-	for entry in [["PLACE", Mode.PLACE], ["MOVE", Mode.MOVE], ["PATROL", Mode.PATROL], ["AREA", Mode.AREA], ["COAST", Mode.COAST]]:
+	for entry in [["PLACE", Mode.PLACE], ["MOVE", Mode.MOVE], ["PATROL", Mode.PATROL], ["AREA", Mode.AREA], ["COAST", Mode.COAST], ["MINES", Mode.MINES]]:
 		var b := Button.new()
 		b.text = entry[0]
 		b.theme_type_variation = "SegmentButton"
@@ -417,6 +421,12 @@ func _ready() -> void:
 	_wing_box = AirWingEditor.new()
 	_wing_box.edited.connect(_apply_wing)
 	_unit_box.add_child(_wing_box)
+
+	_section(props, "MINEFIELDS")
+	_mine_box = MinefieldEditor.new()
+	_mine_box.changed.connect(_edit_minefield)
+	_mine_box.delete_requested.connect(delete_minefield)
+	props.add_child(_mine_box)
 
 	_section(props, "COASTLINE")
 	_coast_title = Label.new()
@@ -758,6 +768,7 @@ func _fill_palette() -> void:
 
 func _set_mode(m: Mode) -> void:
 	mode = m
+	field_corner = Vector2.INF
 	for i in _mode_buttons.size():
 		_mode_buttons[i].button_pressed = i == int(m)
 	match m:
@@ -772,6 +783,8 @@ func _set_mode(m: Mode) -> void:
 			_say("PATROL: click the chart to add legs to the selected unit's route", false)
 		Mode.AREA:
 			_say("AREA: click the chart to set the objective area", false)
+		Mode.MINES:
+			_say("MINES: click two corners to lay a field, or inside a field to edit it", false)
 		Mode.COAST:
 			_properties_scroll.scroll_vertical = int(_properties_scroll.get_v_scroll_bar().max_value)
 			_say("Click to add points. FINISH closes the coast. Click inside a finished coast to edit it.", false)
@@ -935,6 +948,8 @@ func _show_document(edit: Dictionary = {}) -> void:
 	_task_index = edit.get("task", 0)
 	selected_index = edit.get("unit", -1)
 	coast_index = edit.get("coast", -1)
+	field_index = edit.get("field", -1)
+	field_corner = Vector2.INF
 	_rebuild_land()
 	_sync_from_model()
 	if switching or _chart._auto_fit:
@@ -943,6 +958,7 @@ func _show_document(edit: Dictionary = {}) -> void:
 
 func _sync_from_model() -> void:
 	_sync_coast()
+	_sync_minefields()
 	_syncing = true
 	_name.text = str(scenario.get("name", ""))
 	_description.text = str(scenario.get("description", ""))
@@ -1071,6 +1087,88 @@ func _apply_objective(record_undo := true) -> void:
 	victory[_task_index] = objective
 	_sync_tasks()
 	_sync_task()
+	_chart.queue_redraw()
+
+
+func _fields() -> Array:
+	return scenario.get("minefields", [])
+
+
+## The first click sets a corner and the second lays the field; a click inside a field already laid
+## picks it up instead.
+func mine_click(world: Vector2) -> void:
+	var fields := _fields()
+	if not field_corner.is_finite():
+		for i in fields.size():
+			if MineManager.field_rect(fields[i]).has_point(world):
+				field_index = i
+				_sync_minefields()
+				return
+		field_corner = world.snapped(Vector2(0.1, 0.1))
+		_say("MINES: click the opposite corner", false)
+		_chart.queue_redraw()
+		return
+	var corner := world.snapped(Vector2(0.1, 0.1))
+	if not Rect2(field_corner, corner - field_corner).abs().has_area():
+		_say("A minefield needs two different corners", true)
+		return
+	_checkpoint()
+	if not scenario.has("minefields"):
+		scenario["minefields"] = []
+	fields = scenario["minefields"]
+	var ids := fields.map(func(f: Dictionary) -> String: return str(f.get("id", "")))
+	var number := fields.size() + 1
+	while ids.has("Field %d" % number):
+		number += 1
+	fields.append({"id": "Field %d" % number, "faction": "RED", "kind": "contact", "depth_m": 4, "rows": 3, "columns": 8,
+		"corners_nm": [[field_corner.x, field_corner.y], [corner.x, corner.y]]})
+	field_index = fields.size() - 1
+	field_corner = Vector2.INF
+	_say("Laid Field %d. Set its mines in the inspector." % number, false)
+	_sync_minefields()
+
+
+func _edit_minefield(key: String, value: Variant) -> void:
+	if _syncing or field_index < 0 or field_index >= _fields().size():
+		return
+	var field: Dictionary = _fields()[field_index]
+	if key in ["rows", "columns"]:
+		var other := int(field["columns" if key == "rows" else "rows"])
+		if int(value) * other > MineManager.MAX_PER_FIELD:
+			value = maxi(floori(float(MineManager.MAX_PER_FIELD) / other), 1)
+			_say("A field holds up to %d mines" % MineManager.MAX_PER_FIELD, true)
+	if key != "reported" and field.get(key) == value:
+		_sync_minefields()
+		return
+	_checkpoint()
+	if key == "reported":
+		if value:
+			field["reported_to"] = "BLUE" if field["faction"] == "RED" else "RED"
+		else:
+			field.erase("reported_to")
+	else:
+		field[key] = value
+		if key == "faction" and field.has("reported_to"):
+			field["reported_to"] = "BLUE" if value == "RED" else "RED"
+	_sync_minefields()
+
+
+func delete_minefield() -> void:
+	if field_index < 0 or field_index >= _fields().size():
+		return
+	_checkpoint()
+	_fields().remove_at(field_index)
+	if _fields().is_empty():
+		scenario.erase("minefields")
+	field_index = -1
+	_sync_minefields()
+
+
+func _sync_minefields() -> void:
+	var fields := _fields()
+	if field_index >= fields.size():
+		field_index = -1
+	_mine_box.show_field(fields[field_index] if field_index >= 0 else {}, fields.size())
 	_chart.queue_redraw()
 
 
@@ -1581,7 +1679,7 @@ func _checkpoint_text(field: Control) -> void:
 ## Keep the selection with its document so even a two-point coast can
 ## be resumed. These UI indices never go into scenario files.
 func _edit(state: Dictionary, path: Variant) -> Dictionary:
-	return {"document": state, "path": path, "coast": coast_index, "task": _task_index, "unit": selected_index,
+	return {"document": state, "path": path, "coast": coast_index, "field": field_index, "task": _task_index, "unit": selected_index,
 		"unsaved": path != null and not (state.get("units", []) as Array).is_empty() and scenario != _filed}
 
 
@@ -2494,6 +2592,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if mode == Mode.COAST and coast_index >= 0:
 		undo_coast_point()
 		get_viewport().set_input_as_handled()
+	elif mode == Mode.MINES:
+		delete_minefield()
+		get_viewport().set_input_as_handled()
 	elif selected_index >= 0:
 		delete_selected()
 		get_viewport().set_input_as_handled()
@@ -2706,6 +2807,8 @@ class Chart extends ScenarioChart:
 					editor.add_patrol_leg(s2w(p))
 			ScenarioEditor.Mode.AREA:
 				editor.set_area(s2w(p))
+			ScenarioEditor.Mode.MINES:
+				editor.mine_click(s2w(p))
 			ScenarioEditor.Mode.COAST:
 				var world := s2w(p)
 				var existing := editor.coast_at(world)
@@ -2771,6 +2874,7 @@ class Chart extends ScenarioChart:
 		var tlp := w2s(mc + Vector2(-half, half))
 		var brp := w2s(mc + Vector2(half, -half))
 		draw_rect(Rect2(tlp, brp - tlp), Color(Desk.CYAN, 0.48), false, 1.0)
+		_draw_minefields()
 		var label_jobs: Array[Dictionary] = []
 		var station_labels := {}
 		for area: Dictionary in _objective_areas():
@@ -2871,6 +2975,29 @@ class Chart extends ScenarioChart:
 				break
 		_caption(units.size())
 		draw_rect(Rect2(Vector2.ZERO, size), Desk.BORDER, false, 2.0)
+
+
+	## Each field as its box with a mark for every row and column. Where the mines finish up inside
+	## it is drawn from the seed when the mission starts.
+	func _draw_minefields() -> void:
+		var fields := editor._fields()
+		for index in fields.size():
+			var field: Dictionary = fields[index]
+			var rect := MineManager.field_rect(field)
+			var a := w2s(rect.position)
+			var box := Rect2(a, w2s(rect.end) - a).abs()
+			var picked := index == editor.field_index
+			draw_rect(box, Color(TacticalMap.COL_MINE, 0.14 if picked else 0.06))
+			draw_rect(box, Color(TacticalMap.COL_MINE, 1.0 if picked else 0.6), false, 1.5 if picked else 1.0)
+			var rows := int(field.get("rows", 1))
+			var columns := int(field.get("columns", 1))
+			if box.size.x / columns >= 4.0 and box.size.y / rows >= 4.0:
+				for row in rows:
+					for column in columns:
+						draw_circle(box.position + box.size * Vector2((column + 0.5) / columns, (row + 0.5) / rows), 1.5, TacticalMap.COL_MINE)
+			_write(box.position + Vector2(2, -3), str(field.get("id", "")), 9, TacticalMap.COL_MINE)
+		if editor.field_corner.is_finite():
+			draw_circle(w2s(editor.field_corner), 3.0, TacticalMap.COL_MINE)
 
 
 	func _write(at: Vector2, text: String, pixels: int, ink: Color) -> void:

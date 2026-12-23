@@ -273,6 +273,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 	if movable:
 		tasks.append(item("Plot route  [W]", {"kind": "palette", "id": "plot_move"}))
 		tasks.append(item("Assign patrol area  [Shift+W]", {"kind": "palette", "id": "plot_patrol"}, false, "Click two corners; repeat the circuit until retasked or returning for fuel."))
+	var hunters := units.filter(func(u: Unit) -> bool: return MineManager.capable(u))
+	if movable and not hunters.is_empty():
+		tasks.append(item("Clear mines in an area", {"kind": "palette", "id": "plot_clearance"}, false, "Click two corners. Lanes are laid across the box and shared among the hooked mine countermeasures platforms."))
 	var stationed := units.filter(func(u: Unit) -> bool: return u.has_station())
 	if movable and not stationed.is_empty():
 		var can_return := stationed.filter(func(u: Unit) -> bool: return UnitManager.station_rejection(u) == "")

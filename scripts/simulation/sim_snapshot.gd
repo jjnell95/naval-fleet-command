@@ -43,6 +43,7 @@ const TRACK_SKIP := {
 const WEAPON_SKIP := {}
 const MISSION_SKIP := {}
 const BUOY_SKIP := {}
+const MINE_SKIP := {}
 ## An AI mission plan (AIPlan), saved whole: what the author wrote and how far its commander has got.
 const PLAN_SKIP := {}
 const GROUP_SKIP := {}
@@ -59,6 +60,7 @@ const MANAGER_FIELDS := {
 	"AirMissionManager": ["now_s", "_next_id", "_accum"],
 	"GroupAttackManager": ["now_s", "_next_id", "_accum"],
 	"MissionManager": ["result", "tasking_updates", "orders_given", "civilian_incidents", "own_fire_hits", "rounds_spent", "screen_s", "screen_short_s", "screen_last_s", "pace_points"],
+	"MineManager": ["danger_areas", "searched", "_accum"],
 	"OperationDirector": ["events", "fired", "skipped", "variant"],
 	"AIController": ["enabled", "_bb", "_plan_checked"],
 }
@@ -87,6 +89,8 @@ const MANAGER_TRANSIENT := {
 	"MissionManager": ["unit_manager", "track_manager", "player_faction", "briefing", "victory_text", "situation", "victory_objectives", "loss_objectives", "victory_mode", "neutral_factions", "pace_par_s", "_screen_pool", "_screen_pool_size", "_screen_pool_last", "_screen_pool_faction"],
 	# The side and the chart come from the scenario; the stream is saved as [seed, state] under
 	# "rng"; the triggers are rebuilt from the saved events and their progress saved under "objectives".
+	# The mines are records of their own, saved below, and the stream is saved under "rng".
+	"MineManager": ["unit_manager", "weapon_manager", "mines", "rng", "revision"],
 	"OperationDirector": ["unit_manager", "track_manager", "mission_manager", "player_faction", "anchor", "rng", "_conditions", "_vetoes"],
 	# `plans` is rebuilt from the embedded scenario when the controller is, then each plan is filled
 	# from its saved record (capture, restore): plans are records, not plain manager data.
@@ -261,6 +265,9 @@ static func capture(sim: Simulation) -> Dictionary:
 	var buoys := []
 	for b in sim.aviation_manager.sonobuoys:
 		buoys.append(fields_of(b, BUOY_SKIP, refs))
+	var mines := []
+	for mine in sim.mine_manager.mines:
+		mines.append(fields_of(mine, MINE_SKIP, refs))
 	# Group attacks, ended ones too, in the order they were ordered: members by unit id, contacts as
 	# track references (a contact already lost from every picture is saved with them). What each
 	# has queued and in the air is not stored here; it is counted from the tags on the saved queue
@@ -295,6 +302,7 @@ static func capture(sim: Simulation) -> Dictionary:
 			"weapon": [sim.weapon_manager.rng.seed, sim.weapon_manager.rng.state],
 			"damage": [Damage.rng.seed, Damage.rng.state],
 			"director": [sim.director.rng.seed, sim.director.rng.state],
+			"mines": [sim.mine_manager.rng.seed, sim.mine_manager.rng.state],
 		},
 		"simulation": {
 			"defence_accum": sim._defence_accum,
@@ -308,6 +316,7 @@ static func capture(sim: Simulation) -> Dictionary:
 		"weapons": weapons,
 		"air_missions": missions,
 		"sonobuoys": buoys,
+		"mines": mines,
 		"group_attacks": groups,
 		"managers": managers,
 		"ai": ai,
@@ -355,7 +364,7 @@ static var _variables_by_script: Dictionary = {}
 
 ## Every manager whose fields are saved by name, in a fixed order.
 static func _managers(sim: Simulation) -> Array[Node]:
-	return [sim.unit_manager, sim.track_manager, sim.sensor_manager, sim.threat_manager, sim.weapon_manager, sim.aviation_manager, sim.air_mission_manager, sim.group_attack_manager, sim.mission_manager, sim.director]
+	return [sim.unit_manager, sim.track_manager, sim.sensor_manager, sim.threat_manager, sim.weapon_manager, sim.aviation_manager, sim.air_mission_manager, sim.group_attack_manager, sim.mine_manager, sim.mission_manager, sim.director]
 
 
 static func _manager_name(node: Object) -> String:
@@ -490,6 +499,11 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 		var b := Sonobuoy.new()
 		_fill(b, d, refs, BUOY_SKIP)
 		sim.aviation_manager.sonobuoys.append(b)
+	# A save from before mine warfare has none, and its mission lays none.
+	for d: Dictionary in snap.get("mines", []):
+		var mine := NavalMine.new()
+		_fill(mine, d, refs, MINE_SKIP)
+		sim.mine_manager.mines.append(mine)
 	for d: Dictionary in snap.get("group_attacks", []):
 		var g := GroupAttack.new()
 		_fill(g, d, refs, GROUP_SKIP)
@@ -549,6 +563,10 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 	if rng.has("director"):
 		director.rng.seed = int(rng["director"][0])
 		director.rng.state = int(rng["director"][1])
+	if rng.has("mines"):
+		sim.mine_manager.rng.seed = int(rng["mines"][0])
+		sim.mine_manager.rng.state = int(rng["mines"][1])
+	sim.mine_manager.revision += 1
 	Detection.refresh_jammers(um.units)
 	sim.weapon_manager.revision += 1
 	sim.threat_manager.revision += 1

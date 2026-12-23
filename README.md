@@ -97,7 +97,7 @@ The **[manual](docs/MANUAL.md)** covers the rest: the chart, the 3D observer, ai
 
 ## Missions
 
-Seventeen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner, or **My Missions** for everything you have built.
+Eighteen missions ship. Choose **Operations** for the two eras, **Training** for guided missions, **Battles** for the battle planner, or **My Missions** for everything you have built.
 
 | Shelf | Mission | Year | Sea | Difficulty |
 |---|---|---|---|---|
@@ -105,6 +105,7 @@ Seventeen missions ship. Choose **Operations** for the two eras, **Training** fo
 | Operations | Taiwan Strait: The Picket Line | 2027 | Western Pacific | Advanced |
 | Operations | Strait of Hormuz: Tanker Transit | 2027 | Persian Gulf | Advanced |
 | Operations | Eastern Mediterranean: The Tartus Line | 2027 | Mediterranean | Advanced |
+| Operations | Gulf of Oman: The Fujairah Approach | 2027 | Gulf of Oman | Intermediate |
 | Operations | Marianas Relay | 2027 | Mariana Islands | Introductory |
 | Operations | Crossdeck at Dusk | 2027 | Mariana Islands | Intermediate |
 | Operations | After the Squall | 2027 | Mariana Islands | Advanced |
@@ -119,7 +120,7 @@ Seventeen missions ship. Choose **Operations** for the two eras, **Training** fo
 | Training | Command Practice / Missile Defence | 2027 | Norwegian Sea | Introductory |
 | Training | Command Practice / Deliberate Sonar | 2027 | Norwegian Sea | Introductory |
 
-The **Campaigns** shelf takes the twelve operations in order as four campaigns, **Northern Flank, September 1990**, **Four Crises, 2027**, **Pacific Lifeline, September 2027** and **Arctic Service, May 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Turn on **Carry losses** and a ship you lose stays lost for the rest of the campaign.
+The **Campaigns** shelf takes the thirteen operations in order as four campaigns, **Northern Flank, September 1990**, **Four Crises, 2027**, **Pacific Lifeline, September 2027** and **Arctic Service, May 2027**. An operation opens when the one before it has been won at 60% effectiveness or better. Turn on **Carry losses** and a ship you lose stays lost for the rest of the campaign.
 
 Every mission ends with a **mission effectiveness** from 0 to 100%: the task, the force you kept, what the enemy lost, and your conduct. The [manual](docs/MANUAL.md#missions) has the arithmetic.
 
@@ -131,13 +132,14 @@ The catalogues hold 205 platforms, 148 weapons and 175 sensors across the 2027 a
 
 - **Sensors and the plot:** radar horizons and terrain masking, ESM, passive and active sonar with a thermal layer and convergence zones, a deaf arc astern of a hull sonar, towed arrays, dipping sonar and sonobuoys, passive ranging from bearing rate, lookouts limited by the light and by cloud, and tracks that carry their uncertainty, go stale and are lost.
 - **Weapons:** missiles with seekers that search a basket and can be decoyed, wire-guided heavyweight torpedoes that search about their aim point and can be decoyed, anti-radiation missiles, guns by calibre that engage ships, targets ashore and aircraft, ballistic anti-ship missiles on a single abstract profile, and one-way attack drones.
+- **Mines:** moored contact, moored influence and bottom influence mines laid in fields; hunting sonars, sweeps and neutralisers; ships that steer round what has been charted; and searched water that is never reported clear.
 - **Defence:** layered missile defence across the force with guidance channels and shoot-look-shoot, close-in guns, chaff and flares against missiles, acoustic decoys, anti-torpedo rounds and turning away against torpedoes, and evasive steering.
 - **Platforms:** ship turning by hull length and speed, routing round the coast, formation stations and screens, damage, fire and flooding, coastal and ballistic missile batteries, SAM sites and air stations ashore, and conventional submarines on a battery with a snorkel and, for two classes, an air-independent plant.
 - **Aviation:** launch, recovery, fuel, deck cycles and rearming; terrain clearance; CAP, reconnaissance, ASW search and strike missions with relief; fighters that commit only on raids they can shoot inside their leash and break from missiles they see coming; deck ready alerts.
 - **The enemy:** an AI that works from its own held tracks, follows a mission plan, sizes its salvos from what its plot says of the target, answers fire and defends itself.
 - **Charts:** four regions built from Natural Earth 1:10m land and bathymetry, with GMTED2010 land heights for the relief. This is generalised cartography, not navigation data.
 
-Simplified or absent: datalink latency and topology, illumination detail, mechanical launcher conflicts, logistics and replenishment at sea, and mine warfare.
+Simplified or absent: datalink latency and topology, illumination detail, mechanical launcher conflicts, logistics and replenishment at sea, and laying mines during a mission.
 
 ## Download or run it locally
 

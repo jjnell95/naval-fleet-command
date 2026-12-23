@@ -227,6 +227,8 @@ static func step(u: Unit, dt: float, top_speed := -1.0) -> void:
 		# Ordered to stop, or left with no speed by anything else: a fixed-wing aircraft holds.
 		enter_hold(u, u.position)
 		desired = Geo.bearing_deg(u.position, u.waypoints[0])
+	if u.mine_swerve_deg != 0.0 and afloat:
+		desired += u.mine_swerve_deg  # round a charted mine, then back to her course
 	if not evading and u.baffle_clear_interval_s > BAFFLE_CLEAR_S:
 		desired += _baffle_clearing_offset(u, dt)
 	var heading := u.heading_deg
