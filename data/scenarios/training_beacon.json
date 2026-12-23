@@ -791,7 +791,8 @@
         ],
         "text": "King 71 was lost."
       }
-    ]
+    ],
+    "victory_text": "The signal is answered and the rescue is complete."
   },
   "events": [
     {

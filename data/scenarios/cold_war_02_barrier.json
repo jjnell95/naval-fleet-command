@@ -417,7 +417,8 @@
         "radius_nm": 12,
         "count": 1
       }
-    ]
+    ],
+    "victory_text": "The barrier held."
   },
   "forces": "NATO: Dallas, Spruance, 2 SH-60B, 1 Keflavik P-3C / USSR: 1 Victor III",
   "terrain": {

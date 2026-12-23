@@ -118,16 +118,19 @@ func refresh(order_result := "") -> void:
 	_groups = groups_for(simulation.unit_manager, simulation.player_faction)
 	_list.clear()
 	var hulls := 0
+	var bases := 0
 	var flying := 0
 	for group: Dictionary in _groups:
 		var leader: Unit = group["leader"]
 		var rounds := 0
 		var packs := 0
-		var gap := 0.0
+		var gap := -1.0
 		var casualties := 0
 		var policy := leader.defence_policy
 		for u: Unit in group["members"]:
-			hulls += int(not u.is_aircraft())
+			var ashore := u.spec.domain == "land"
+			bases += int(ashore)
+			hulls += int(not u.is_aircraft() and not ashore)
 			flying += int(u.in_flight())
 			packs += u.decoys + u.torpedo_decoys
 			casualties += int(u.fire > 0.1 or u.flooding > 0.1 or u.health < u.spec.health * 0.5)
@@ -137,13 +140,13 @@ func refresh(order_result := "") -> void:
 				rounds += u.magazine_count(spec.id)
 			if u.defence_policy != policy:
 				policy = "mixed"
-		var text := "%s  |  %d platforms  |  station %.1f nm  |  %d defensive rounds  |  %d CM  |  %s" % [leader.callsign, group["members"].size(), gap, rounds, packs, policy.to_upper()]
+		var text := "%s  |  %d platform%s%s  |  %d defensive rounds  |  %d CM  |  %s" % [leader.callsign, group["members"].size(), "" if group["members"].size() == 1 else "s", "  |  station %.1f nm" % gap if gap >= 0.0 else "", rounds, packs, policy.to_upper()]
 		if casualties > 0:
 			text += "  |  %d damaged" % casualties
 		_list.add_item(text)
 		_list.set_item_metadata(_list.item_count - 1, text)
 		_list.set_item_tooltip(_list.item_count - 1, "Worst station error, usable interceptor ammunition and expendable countermeasure packs. Aircraft aboard are managed separately in Air Operations.")
-	_summary.text = "%d task groups / independent units   |   %d ships and boats   |   %d airborne aircraft" % [_groups.size(), hulls, flying]
+	_summary.text = "%d task groups / independent units   |   %d ships and boats%s   |   %d airborne aircraft" % [_groups.size(), hulls, "   |   %d shore base%s" % [bases, "" if bases == 1 else "s"] if bases > 0 else "", flying]
 	_sync_group_selection()
 	_fit_list()
 	if order_result != "":

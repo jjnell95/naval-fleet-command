@@ -219,7 +219,8 @@ def catalogue():
     # a conservative GAMEPLAY_ESTIMATE, which still outranges Slava's SA-N-6.
     weapon("agm84", "AGM-84 Harpoon Block 1C (air launch)", "asm", ["surface"], 65, 480, 42,
            salvo_default=2, base_pk=.78, altitude_m=10.0)
-    weapon("sm1mr", "RIM-66E SM-1MR", "sam", ["missile", "air"], 23, 1800, 38, base_pk=.48)
+    weapon("sm1mr", "RIM-66E SM-1MR", "sam", ["missile", "air"], 23, 1800, 38, base_pk=.48,
+           defence_layer="area")  # her only SAM, and the ship's area missile whatever its reach
     weapon("sm2mr", "RIM-66 SM-2MR Block II", "sam", ["missile", "air"], 45, 2000, 40,
            vls_pack=1, base_pk=.54)
     weapon("sea_sparrow", "RIM-7M NATO Sea Sparrow", "sam", ["missile", "air"], 10, 1900, 32,
@@ -595,8 +596,10 @@ def scenarios():
     s.unit("merchant",cargo,"BLUE",60.99,1.36,s.heading_to(60.99,1.36,gate),14)
     s.unit("nanuchka","Soviet missile corvette (Nanuchka III)","RED",61.49,2.10,220,16,
            patrol_nm=[s.xy(61.10,1.60),s.xy(61.5,2.20)])
+    # Across the operating area and off the south of the chart, still under way when the watch ends.
     s.unit("merchant","MV Skagen Trader","NEUTRAL",61.35,.82,145,12,
-           patrol_nm=[s.xy(60.9,1.3)],radar_on=True)
+           patrol_nm=[s.xy(60.9,1.3),s.xy(60.0,2.25)],radar_on=True)
+    g.sail_lane(s.d["units"][-1],circuit=False)
     s.objectives("Escort North Star to the marked handover box before the 3-hour deadline. Losing either merchant or both escorts fails the mission.",
        [area("handover",[cargo],gate,"North Star reached the handover box",radius=3)],
        [loss([cargo,"MV Skagen Trader"],"Cargo or neutral merchant lost"),

@@ -14,6 +14,7 @@ enum State { PATROL, SEARCH, INVESTIGATE, SHADOW, ENGAGE, DEFEND, WITHDRAW, HOLD
 const STATE_NAMES := ["PATROL", "SEARCH", "INVESTIGATE", "SHADOW", "ENGAGE", "DEFEND", "WITHDRAW", "HOLD", "APPROACH", "SCOUT", "SCREEN", "GUARD"]
 
 const WITHDRAW_HEALTH_FRACTION := 0.35
+const WITHDRAWN_NM := 80.0  # this far from the last contact, a ship that has withdrawn stops running
 const ENGAGE_COOLDOWN_S := 200.0  # wait and assess before re-attacking the same track
 ## Rounds flying or queued at one contact, across the side, before anyone adds more: enough for a
 ## group to mass a saturating salvo on one target, and no more.
@@ -86,6 +87,7 @@ const HOLD_TOLERANCE_NM := 2.0  # drift a ship holding a point lets go before cl
 const ORBIT_RADIUS_NM := 8.0  # an aircraft holding a point flies legs this far round it
 const SCREEN_TOLERANCE_NM := 1.5  # an escort this close to its screen station keeps the guide's course
 const SCREEN_GAIN_KN_PER_NM := 4.0  # extra speed an escort uses per mile it is off station
+const WANTED_CLASS_BONUS_NM := 30.0  # a ship of the kind the plan is after is looked at first
 const SCOUT_AREA_MARGIN := 1.5  # scouts look at contacts out to this multiple of the search radius
 const SWEEP_FRACTION := 0.6  # a scout with nothing to look at sweeps legs this far into the area
 const SLOW_CONTACT_KN := 20.0  # an unclassified contact slower than this might be a merchant
@@ -629,7 +631,7 @@ func _choose_state(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, inb
 		if not hostiles.is_empty() and not _pick_engagement(u, b, hostiles, now).is_empty():
 			return State.ENGAGE
 		return State.PATROL
-	if _should_withdraw(u, hostiles):
+	if _should_withdraw(u, b, hostiles):
 		return State.WITHDRAW
 	if not inbound.is_empty():
 		return State.DEFEND
@@ -649,12 +651,38 @@ static func _torpedo_among(inbound: Array) -> bool:
 	return false
 
 
-func _should_withdraw(u: Unit, hostiles: Array) -> bool:
+## A ship that turned away with nothing left to fight with stays away: the range opens, the contact
+## that sent her home drops off her plot, and she used to take up her patrol again and steam back
+## toward it with empty launchers. Rearming brings her back.
+func _should_withdraw(u: Unit, b: Dictionary, hostiles: Array) -> bool:
 	if u.is_aircraft():
 		return false  # fuel, not damage, is what sends an aircraft home, and aviation owns that
 	if Damage.health_fraction(u) < WITHDRAW_HEALTH_FRACTION:
 		return true
-	return not hostiles.is_empty() and _strike_rounds_left(u, hostiles) == 0
+	if not hostiles.is_empty() and _strike_rounds_left(u, hostiles) == 0:
+		b["spent"] = u.ai_posture != "breakout" and _ship_killers_left(u) == 0 and _carries_ship_killers(u)
+		return true
+	if bool(b.get("spent", false)):
+		b["spent"] = _ship_killers_left(u) == 0
+	return bool(b.get("spent", false))
+
+
+## A round meant for ships or for a site ashore. Most warships also carry torpedoes that can only
+## be used on submarines, and those keep nobody in a fight with a carrier.
+static func _is_ship_killer(w: WeaponSpec) -> bool:
+	return w.type == "asm" or (w.type in ["torpedo", "asw_rocket"] and w.target_types.has("surface"))
+
+
+static func _carries_ship_killers(u: Unit) -> bool:
+	return u.weapons.any(_is_ship_killer)
+
+
+static func _ship_killers_left(u: Unit) -> int:
+	var total := 0
+	for w: WeaponSpec in u.weapons:
+		if _is_ship_killer(w):
+			total += u.magazine_count(w.id)
+	return total
 
 
 func _strike_rounds_left(u: Unit, hostiles: Array) -> int:
@@ -777,6 +805,8 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 			# A distant installation will keep. A round that can also sink ships (Tomahawk) keeps its
 			# last salvo for ships rather than spend it on an airfield two hundred miles inland.
 			var spare := _offensive_rounds(u, spec) - (ASM_SALVO if long_flight and spec.target_types.has("surface") else 0)
+			if plan != null and bucket == THREAT_BUCKET and task["role"] == "strike":
+				spare = mini(spare, _rounds_for_a_nuisance(u, b, spec))
 			if spare <= 0:
 				continue
 			if t.bearing_only and t.tma_quality < MIN_SOLUTION_FOR_SLOW_WEAPON and not _bearing_shot(spec, t, check["range_nm"]):
@@ -800,6 +830,17 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 				best = {"track": t, "weapon": spec, "salvo": rounds}
 			break
 	return best
+
+
+## What a striker will spend on a ship that has only come too near, not the one the plan is for:
+## half of what it brought, the rest kept for the target. A corvette sent after a merchant used to
+## empty her launchers at the first frigate and turn for home. Crippled, she keeps nothing back.
+func _rounds_for_a_nuisance(u: Unit, b: Dictionary, spec: WeaponSpec) -> int:
+	var left := u.magazine_count(spec.id)
+	if spec.type != "asm" or u.is_aircraft() or Damage.health_fraction(u) < 0.5:
+		return left
+	var brought: Dictionary = b.get_or_add("brought", {})
+	return left - int(brought.get_or_add(spec.id, left)) / 2
 
 
 ## A wire-guided torpedo can go on a rough range: the boat keeps working the plot after it fires
@@ -1169,6 +1210,9 @@ func _do_withdraw(u: Unit, b: Dictionary, hostiles: Array, now: float) -> void:
 		from = _nearest(u, hostiles).position
 	if from == Vector2.INF:
 		return
+	if hostiles.is_empty() and u.position.distance_to(from) >= WITHDRAWN_NM:
+		_command(u, b, u.heading_deg, minf(u.spec.cruise_speed_kn, 6.0), now)  # clear of it: loiter
+		return
 	_command(u, b, _open_bearing(u, Geo.vector_to_heading(u.position - from)), u.spec.max_speed_kn, now)
 
 
@@ -1344,17 +1388,17 @@ func _work_ship_array(u: Unit, b: Dictionary, datum: Vector2, now: float) -> boo
 	return unit_manager.issue_order(u, order)
 
 
-func _do_patrol(u: Unit, b: Dictionary, now: float) -> void:
+func _do_patrol(u: Unit, b: Dictionary, now: float, searching := false) -> void:
 	if u.is_submarine():
-		_manage_depth(u, DepthIntent.HIDE)
+		_manage_depth(u, DepthIntent.TRACK if searching else DepthIntent.HIDE)
 	elif u.is_aircraft():
 		_manage_altitude(u, false)
 	# Breakout fixes the route, not the sensor state. Silencing an already active radar here
 	# left a sprinting ship unable to firm up ESM bearings or defend itself, even after firing.
 	# An authored silent transit stays silent until its own picture provides a reason to radiate.
-	var transit_picture := false
+	var transit_picture := searching
 	if u.ai_posture == "breakout" and not u.is_submarine():
-		transit_picture = u.radar_on or not _inbound_on(u).is_empty()
+		transit_picture = searching or u.radar_on or not _inbound_on(u).is_empty()
 		for t: Track in track_manager.tracks_for(u):
 			if t.status != Track.Status.LOST and t.identity in ["UNKNOWN", "HOSTILE"]:
 				transit_picture = true
@@ -1371,6 +1415,8 @@ func _do_patrol(u: Unit, b: Dictionary, now: float) -> void:
 	var wanted_speed := u.spec.cruise_speed_kn
 	if u.ai_posture == "breakout" and not u.is_submarine():
 		wanted_speed = u.spec.max_speed_kn
+	elif searching and not u.is_submarine():
+		wanted_speed = minf(1.5 * u.spec.cruise_speed_kn, u.spec.max_speed_kn)
 	if absf(u.ordered_speed_kn - wanted_speed) > 0.5:
 		unit_manager.issue_order(u, Order.set_speed(wanted_speed))
 	var idx: int = b["patrol_index"] % u.patrol_route.size()
@@ -1812,7 +1858,7 @@ func _plan_bucket(u: Unit, t: Track, task: Dictionary) -> int:
 func _choose_plan_state(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, inbound: Array, now: float, task: Dictionary) -> State:
 	var p: AIPlan = task["plan"]
 	var role: String = task["role"]
-	if _plan_should_withdraw(u, hostiles, role):
+	if _plan_should_withdraw(u, b, hostiles, role):
 		return State.WITHDRAW
 	if not inbound.is_empty():
 		return State.DEFEND
@@ -1839,9 +1885,13 @@ func _choose_plan_state(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array
 ## A striker leaves when it is crippled or has nothing left for what is out there, as any ship
 ## would. A scout, an escort and a defender stay while they float: an empty launcher does not end
 ## a screen or a search.
-func _plan_should_withdraw(u: Unit, hostiles: Array, role: String) -> bool:
+func _plan_should_withdraw(u: Unit, b: Dictionary, hostiles: Array, role: String) -> bool:
 	if role == "strike":
-		return _should_withdraw(u, hostiles)
+		# Aircraft overhead and no missiles left for them is no reason to give up on the ship she was
+		# sent to sink, while she still has the rounds for it.
+		if _ship_killers_left(u) > 0 and Damage.health_fraction(u) >= WITHDRAW_HEALTH_FRACTION:
+			return false
+		return _should_withdraw(u, b, hostiles)
 	return not u.is_aircraft() and Damage.health_fraction(u) < WITHDRAW_HEALTH_FRACTION
 
 
@@ -1909,10 +1959,10 @@ func _strike_move(u: Unit, b: Dictionary, task: Dictionary, now: float, engaging
 
 
 ## The search has run out its window with nothing the plan wants classified, so this striker
-## stops holding and searches the objective area itself. One keeping to a route of its own (with no
-## assembly point to hold) stays on it: the author's route is already where it is meant to look.
-func _strike_searching(u: Unit, p: AIPlan, now: float) -> bool:
-	return p.searching_in_force(now) and (p.assembly.is_finite() or u.patrol_route.is_empty())
+## stops holding and searches the objective area itself. One with a route of its own (and no assembly
+## point to hold) searches along it: see _scout.
+func _strike_searching(_u: Unit, p: AIPlan, now: float) -> bool:
+	return p.searching_in_force(now)
 
 
 ## A scout keeps the plan's target in sight once it is found, so the strike's rounds get their
@@ -1926,9 +1976,15 @@ func _scout(u: Unit, b: Dictionary, task: Dictionary, now: float) -> void:
 	if look == null:
 		look = _scout_pick(u, p)
 	if look != null:
-		_scout_close(u, b, look, _scout_standoff(u), now)
+		_scout_close(u, b, look, _identify_range_nm() if look.classification >= Track.Classification.CLASS_KNOWN and look.identity == "UNKNOWN" else _scout_standoff(u), now)
 		return
 	b["target"] = null
+	if task["role"] == "strike" and not p.assembly.is_finite() and not u.patrol_route.is_empty():
+		# The author's route is where this one is meant to look, and it looks with its radar on. It
+		# used to sail the route in silence for the rest of the watch, passing within reach of ships
+		# it had come to sink.
+		_do_patrol(u, b, now, true)
+		return
 	# With no objective authored, round its own deck, else round the strike's own side: a fixed
 	# centre, so the legs do not wander off with the unit flying them.
 	var centre := p.objective
@@ -1939,13 +1995,23 @@ func _scout(u: Unit, b: Dictionary, task: Dictionary, now: float) -> void:
 	_sweep(u, b, centre, p.area_radius_nm * SWEEP_FRACTION, now)
 
 
-## The unclassified contact a scout should look at first. Only what the plot holds: where it is
+## Close enough for a lookout to read a flag. Radar says what kind of ship a contact is and never
+## whose, so a scout that has found a merchant still has to go and see.
+static func _identify_range_nm() -> float:
+	return clampf(0.5 * float(Detection.environment.get("visibility_nm", 12.0)), 2.0, 6.0)
+
+
+## The contact a scout should look at first: one nobody has classified, or one of the kind the plan
+## is after whose side is still unknown. Only what the plot holds: where it is
 ## against the expected area, whether it is on the surface, how fast it goes. Never what it is.
 func _scout_pick(u: Unit, p: AIPlan) -> Track:
 	var best: Track = null
 	var best_score := INF
 	for t: Track in track_manager.tracks_for(u):
-		if t.status != Track.Status.ACTIVE or t.identity != "UNKNOWN" or t.classification >= Track.Classification.CLASS_KNOWN or t.is_bearing_only():
+		if t.status != Track.Status.ACTIVE or t.identity != "UNKNOWN" or t.is_bearing_only():
+			continue
+		var wanted := t.classification >= Track.Classification.CLASS_KNOWN
+		if wanted and not (p.is_strike_kind() and p.priority_rank(t) >= 0):
 			continue
 		if p.is_strike_kind() and not _surface_candidate(t):
 			continue
@@ -1955,6 +2021,8 @@ func _scout_pick(u: Unit, p: AIPlan) -> Track:
 			if off > p.area_radius_nm * SCOUT_AREA_MARGIN:
 				continue
 			score += off
+		if wanted:
+			score -= WANTED_CLASS_BONUS_NM
 		if p.kind == AIPlan.Kind.ATTACK_SHIPPING and t.has_kinematics and t.speed_kn < SLOW_CONTACT_KN:
 			score -= SLOW_CONTACT_BONUS_NM
 		if score < best_score:

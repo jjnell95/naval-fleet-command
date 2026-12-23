@@ -39,7 +39,8 @@ const COMMANDS := [
 		["F2 / F4 / F5 / F6", "Symbol key / sensor rings / trails / relief"],
 		["Shift+F4", "Sensor coverage shading (dark beyond your sensors)"],
 		["L", "Hooked aircraft return to deck"],
-		["Ctrl+L / S / W", "Lat-long readout / scale / radar coverage"],
+		["Shift+L", "Radar coverage on the regional map"],
+		["Ctrl+L / S", "Lat-long readout / scale"],
 	]],
 	["3D VIEW", [
 		["G / Shift+G", "Swap views / expand chart or restore panes"],

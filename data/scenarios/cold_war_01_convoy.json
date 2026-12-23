@@ -330,15 +330,20 @@
         -22.5819,
         12.0
       ],
-      "heading_deg": 145,
+      "heading_deg": 152.8,
       "speed_kn": 12,
       "patrol_nm": [
         [
           -8.6853,
           -15.0
+        ],
+        [
+          18.8182,
+          -69.0
         ]
       ],
       "radar_on": true,
+      "follow_route": true,
       "aviation_reload_cycles": 2
     }
   ],
@@ -409,7 +414,8 @@
         "text": "Mission deadline passed",
         "seconds": 10800
       }
-    ]
+    ],
+    "victory_text": "MV North Star reached her handover box and was held there safely."
   },
   "forces": "NATO: 2 Perry frigates, 1 cargo ship, 1 SH-60B / USSR: 1 missile corvette / neutral shipping",
   "terrain": {
@@ -10598,13 +10604,18 @@
                 24.0,
                 26.0
               ],
-              "heading_deg": 225,
+              "heading_deg": 220.4,
               "speed_kn": 12,
               "radar_on": true,
+              "follow_route": true,
               "patrol_nm": [
                 [
                   -10.0,
                   -14.0
+                ],
+                [
+                  -54.0,
+                  -66.0
                 ]
               ]
             }
@@ -10677,7 +10688,7 @@
         3.6
       ],
       "area_radius_nm": 25,
-      "threat_nm": 60,
+      "threat_nm": 18,
       "budget": 6,
       "assess_s": 300
     }

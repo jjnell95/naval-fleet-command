@@ -44,6 +44,9 @@ const REFUEL_RANGE_NM := 3.0  # close enough to be on the basket
 const REFUEL_RATE := 8.0  # receiver endurance-seconds gained per simulated second
 const TANKER_SEARCH_NM := 180.0  # how far a thirsty aircraft will go looking for give
 const TANKER_TOPPED_OFF := 0.92  # unplug at this fraction rather than chasing the last drop
+## Fuel to spare over the way home, as a fraction of endurance, before a join is begun: the tanker
+## moves round its hold while the receiver flies out.
+const TANKER_MARGIN_FRACTION := 0.04
 const TANKER_RESERVE := 0.30  # a tanker keeps this much of its own fuel to get home on
 ## Off-map basing. A 200-mile chart does not contain every airfield an aircraft over it flew from,
 ## and a scenario that has to place every base on the plot cannot show a raid arriving from an air
@@ -838,10 +841,12 @@ func _nearest_deck(a: Unit) -> Unit:
 # --- Air-to-air refuelling -------------------------------------------------------------------
 
 ## A tanker with give left, close enough to be worth the detour. The trip has to cost less than
-## the fuel the receiver still has, or it trades a landing for a swim.
+## the fuel the receiver still has, and what the tanker can spare it has to cover the way home from
+## there, or it trades a landing for a swim.
 func _find_tanker(a: Unit) -> Unit:
 	if not a.spec.can_refuel or a.is_tanker():
 		return null
+	var base := _preferred_base(a)
 	var best: Unit = null
 	var best_d := INF
 	for u in unit_manager.tick_roster().aircraft:
@@ -854,9 +859,47 @@ func _find_tanker(a: Unit) -> Unit:
 		var reach_nm := Geo.knots_to_nm_per_s(a.spec.flight_speed("transit")) * a.fuel_s
 		if d > reach_nm * 0.7:
 			continue
+		# An aircraft with no deck on the chart has no way home to weigh against it.
+		if base != null and _tanker_margin_s(a, u, base) < a.spec.endurance_s * TANKER_MARGIN_FRACTION:
+			continue
 		best_d = d
 		best = u
 	return best
+
+
+## The fuel an aircraft would have to spare over the trip home if it joined on this tanker: what is
+## left at the basket, and what the tanker can pass it, less the way back from there. Below zero,
+## joining costs it its landing.
+func _tanker_margin_s(a: Unit, t: Unit, base: Unit) -> float:
+	# The tanker goes on burning its own fuel while the receiver flies out to it.
+	var spare := t.fuel_s - _join_s(a, t) * t.spec.fuel_burn_rate(t.speed_kn) - t.spec.endurance_s * TANKER_RESERVE
+	var give := maxf(minf(t.tanker_offload_s, spare) - _tanker_promised_s(t, a), 0.0)
+	var fuel := minf(_fuel_at_tanker(a, t) + give, a.spec.endurance_s * TANKER_TOPPED_OFF)
+	return fuel - _fuel_home_from_tanker(a, t, base)
+
+
+## What the other aircraft joined on this tanker still need from it to get home.
+func _tanker_promised_s(t: Unit, receiver: Unit) -> float:
+	var promised := 0.0
+	for other in unit_manager.tick_roster().aircraft:
+		if other == receiver or other.tanking_on != t or not other.alive or not other.airborne():
+			continue
+		var base := _preferred_base(other)
+		if base != null:
+			promised += maxf(_fuel_home_from_tanker(other, t, base) + other.spec.endurance_s * TANKER_MARGIN_FRACTION - _fuel_at_tanker(other, t), 0.0)
+	return promised
+
+
+static func _fuel_home_from_tanker(a: Unit, t: Unit, base: Unit) -> float:
+	return maxf(a.spec.endurance_s * BINGO_FRACTION, transit_fuel_required(a.spec, t.position, t.altitude_m, base))
+
+
+static func _join_s(a: Unit, t: Unit) -> float:
+	return a.position.distance_to(t.position) / Geo.knots_to_nm_per_s(maxf(a.spec.flight_speed("transit"), 1.0))
+
+
+static func _fuel_at_tanker(a: Unit, t: Unit) -> float:
+	return a.fuel_s - _join_s(a, t) * a.spec.fuel_burn_rate(a.spec.flight_speed("transit"))
 
 
 ## Steers a thirsty receiver onto its tanker. Returns true while the join is the aircraft's job,
@@ -877,6 +920,15 @@ func _step_tanking_receiver(a: Unit) -> bool:
 		# carrying on as though nothing happened.
 		request_return(a)
 		return false
+	if a.position.distance_to(t.position) > REFUEL_RANGE_NM:
+		# Still on the way out, and the tanker no longer has enough for it: turn back at once, while
+		# that leaves it better off. Once plugged in it takes whatever is there (_run_tanking).
+		var base := _preferred_base(a)
+		if base != null:
+			var margin := _tanker_margin_s(a, t, base)
+			if margin < 0.0 and a.fuel_s - return_fuel_required(a, base) > margin:
+				request_return(a)
+				return false
 	a.waypoints.clear()
 	a.waypoints.append(t.position)
 	a.ordered_altitude_m = t.altitude_m
@@ -901,6 +953,10 @@ func _run_tanking(dt: float) -> void:
 		var give := minf(REFUEL_RATE * dt, minf(t.tanker_offload_s, spare))
 		var room := maxf(a.spec.endurance_s - a.fuel_s, 0.0)
 		give = minf(give, room)
+		# With enough aboard to get home, a receiver leaves what the others joining still need.
+		var base := _preferred_base(a)
+		if base != null and a.fuel_s >= _fuel_home_from_tanker(a, t, base) + a.spec.endurance_s * TANKER_MARGIN_FRACTION:
+			give = minf(give, minf(t.tanker_offload_s, spare) - _tanker_promised_s(t, a))
 		if give <= 0.0:
 			request_return(a)
 			continue

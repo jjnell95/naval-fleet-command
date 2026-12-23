@@ -86,6 +86,8 @@ var unit_manager: UnitManager
 var track_manager: TrackManager
 var player_faction := "BLUE"
 var briefing := ""
+## What the after-action report says was achieved. Without one it names the tasks that were done.
+var victory_text := ""
 var situation := ""
 var victory_objectives: Array[MissionObjective] = []
 var loss_objectives: Array[MissionObjective] = []
@@ -147,6 +149,7 @@ func configure(scenario: Dictionary) -> void:
 	loss_objectives.clear()
 	var obj: Dictionary = scenario.get("objectives", {})
 	briefing = obj.get("text", "")
+	victory_text = str(obj.get("victory_text", ""))
 	situation = scenario.get("description", "")
 	for d in obj.get("victory", []):
 		victory_objectives.append(_scoped(MissionObjective.from_dict(d)))
@@ -190,7 +193,7 @@ func tick(now: float) -> void:
 			var limit := time_limit(loss_objectives)
 			if is_finite(limit) and limit > pace_par_s:
 				pace_points = ATTRITION_WEIGHT * clampf((limit - now) / (limit - pace_par_s), 0.0, 1.0)
-		_finish(Result.VICTORY, briefing)
+		_finish(Result.VICTORY, _achievement())
 
 
 ## A prerequisite can gate either side's station. Time while the task is closed earns no credit.
@@ -403,6 +406,18 @@ func record_impact(faction: String, spec: WeaponSpec, target: Unit, hit: bool) -
 			"name": held.label() if held != null and held.status != Track.Status.LOST else ""})
 	elif target.faction == player_faction:
 		own_fire_hits += 1
+
+
+## The result line for a win: the scenario's own sentence, or the tasks that won it. The briefing is
+## what the commander was asked to do, and read as an order still to be carried out.
+func _achievement() -> String:
+	if victory_text != "":
+		return victory_text
+	var done := PackedStringArray()
+	for o in victory_objectives:
+		if o.complete and not o.phase_only and not o.optional and o.text != "":
+			done.append(o.text)
+	return ("Task complete: " if done.size() == 1 else "Tasks complete: ") + "  ·  ".join(done) if not done.is_empty() else "All tasks complete."
 
 
 func _finish(r: Result, summary: String) -> void:

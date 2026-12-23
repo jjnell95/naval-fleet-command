@@ -11819,7 +11819,8 @@
         "seconds": 1800,
         "text": "Practice window ended; review the incomplete command task"
       }
-    ]
+    ],
+    "victory_text": "The inbound was engaged on your order and USS Practice is afloat."
   },
   "recognition_affiliations": {
     "BLUE": {

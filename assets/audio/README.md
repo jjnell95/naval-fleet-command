@@ -1,7 +1,7 @@
 # Command audio
 
-The game ships 124 short crew performances in two stable voices, 23 effect takes and five ambient
-loops (152 Ogg Vorbis clips, about 2.2 MB). Playback is local on desktop and web: no operating-system
+The game ships 128 short crew performances in two stable voices, 24 effect takes and five ambient
+loops (157 Ogg Vorbis clips, about 2.2 MB). Playback is local on desktop and web: no operating-system
 speech voice, audio service, model download or Python installation is needed by a player.
 
 The crew uses complete, concise phrases at the original render speed. A 180–4,200 Hz communications
@@ -14,7 +14,8 @@ Effects are authored sound design, not field recordings or samples from Jane's F
 Layered, filtered noise, transients and resonances distinguish missile ignition, guns, torpedo tubes,
 impacts and console switches. Combat effects have three takes. Sea and machinery loops run for
 10–18 seconds with overlapping seams. Sonar and threat warnings retain their recognisable tones;
-there are no musical mission-result jingles. Backgrounds and routine effects duck under speech.
+there are no musical mission-result jingles. A missile lured away by decoys has its own soft
+chaff cue; only one that was shot down is heard to burst. Backgrounds and routine effects duck under speech.
 
 ## Voice source and licence
 

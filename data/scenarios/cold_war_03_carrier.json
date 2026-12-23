@@ -440,7 +440,8 @@
           "USS Bunker Hill (CG 52)"
         ]
       }
-    ]
+    ],
+    "victory_text": "The carrier watch is complete, the protected ships are afloat and at least one aircraft was recovered."
   },
   "forces": "NATO: Eisenhower, Bunker Hill, Spruance; F-14A+, E-2C, A-6E, S-3A, SH-3H and SH-60B / USSR: Slava, Backfire-C raid elements",
   "terrain": {
@@ -26549,6 +26550,74 @@
         ]
       },
       "message": "TASKING UPDATE: a Norwegian Orion reports a Soviet cruiser, probably Slava, near {pos}, accuracy about 15 nm. She carries sixteen Bazalts. The reserve Intruders are being readied: a Harpoon hit on her is a bonus task, and the air-defence watch is still the mission."
+    },
+    {
+      "id": "late_raid",
+      "side": "RED",
+      "at_s_window": [
+        4500,
+        5400
+      ],
+      "variants": [
+        {
+          "id": "north",
+          "reinforcements": [
+            {
+              "platform": "cw90_tu22m3",
+              "callsign": "Backfire raid 4",
+              "faction": "RED",
+              "position_nm": [
+                100.0,
+                210.0
+              ],
+              "heading_deg": 215,
+              "speed_kn": 490,
+              "patrol_nm": [
+                [
+                  4.5,
+                  3.0
+                ]
+              ],
+              "ai_posture": "breakout",
+              "aviation_reload_cycles": 2,
+              "ai_plan": "carrier_strike"
+            }
+          ]
+        },
+        {
+          "id": "east",
+          "reinforcements": [
+            {
+              "platform": "cw90_tu22m3",
+              "callsign": "Backfire raid 4",
+              "faction": "RED",
+              "position_nm": [
+                230.0,
+                90.0
+              ],
+              "heading_deg": 215,
+              "speed_kn": 490,
+              "patrol_nm": [
+                [
+                  4.5,
+                  3.0
+                ]
+              ],
+              "ai_posture": "breakout",
+              "aviation_reload_cycles": 2,
+              "ai_plan": "carrier_strike"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "late_raid_intercept",
+      "chance": 0.7,
+      "after": [
+        "late_raid"
+      ],
+      "message": "Intercept: another Backfire element is airborne from the Kola and climbing out over the Norwegian Sea."
     }
   ],
   "ai_plans": [

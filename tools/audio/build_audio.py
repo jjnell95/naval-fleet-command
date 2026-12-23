@@ -99,7 +99,7 @@ def voices(model_dir, events=None):
 
 
 def transient(kind, variant=0):
-    duration = {"launch": 2.0, "gun": 1.2, "torpedo_launch": 1.5, "release": 0.22,
+    duration = {"launch": 2.0, "gun": 1.2, "torpedo_launch": 1.5, "release": 0.22, "chaff": 0.9,
                 "impact": 2.6, "intercept": 0.85, "ping": 1.1, "alarm": 1.05,
                 "torpedo": 1.2, "contact": 0.2, "classified": 0.19,
                 "click": 0.055, "complete": 0.22}[kind]
@@ -124,6 +124,14 @@ def transient(kind, variant=0):
         x = body * np.exp(-t * 30) * 0.7 + air * np.exp(-t * 60) * 0.3
         x += low * (1 - np.exp(-t * 65)) * np.exp(-t * decay)
         x += body * np.exp(-t * decay * 1.7) * 0.18
+    elif kind == "chaff":
+        # Two soft canister pops, then foil sifting away. Band-limited and slow to fade, with no
+        # low end, so it is not taken for a launch, a gun or a burst.
+        x = air * (1 - np.exp(-t * 9)) * np.exp(-t * 4.5) * (0.75 + 0.25 * noise(n, 5, 24)) * 0.5
+        for delay, gain in [(0.0, 0.5), (0.11, 0.35)]:
+            s = int(delay * RATE)
+            x[s:] += body[:n - s] * np.exp(-t[:n - s] * 70) * gain
+        x = filtered(x, low=420)
     elif kind == "ping":
         # Sonar is a tonal instrument. Keep its recognisable ring, soften the leading edge.
         x = np.sin(2 * np.pi * (1320 + variant * 7) * t) * np.exp(-t * 5)
@@ -191,6 +199,9 @@ def effects():
             save(OUT / "effects" / f"{kind}_{variant}.ogg", transient(kind, variant))
     for kind in ["sea", "engine", "boat", "rotor", "jet"]:
         save(OUT / "ambient" / f"{kind}.ogg", bed(kind))
+    # Later additions take their own seed, so that the takes above rebuild as they were.
+    RNG = np.random.default_rng(1992)
+    save(OUT / "effects" / "chaff_0.ogg", transient("chaff"))
 
 
 def receipt():

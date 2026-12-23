@@ -65,6 +65,29 @@ func flash(msg: String, severity := "info", speaker: RefCounted = null, reported
 	logged.emit(line, severity)
 
 
+## Rewrites a line already sent, wherever it is kept, as its news grows: "INCOMING — X" becomes
+## "INCOMING — 3 × X". False when it has left the chart, so the caller sends a fresh one.
+func amend(old: String, line: String) -> bool:
+	if map == null or not map.amend_message(old, line):
+		return false
+	if latest_text == old:
+		latest_text = line
+	_amend_newest(history, old, line, 0, 1)
+	_amend_newest(journal, old, line, journal.size() - 1, -1)
+	if boards != null:
+		boards.amend_message(old, line)
+	return true
+
+
+static func _amend_newest(lines: Array[String], old: String, line: String, from: int, step: int) -> void:
+	var i := from
+	while i >= 0 and i < lines.size():
+		if lines[i].ends_with("  " + old):
+			lines[i] = lines[i].trim_suffix(old) + line
+			return
+		i += step
+
+
 ## Snapshot only what the plot holds at report time. A later click never looks up the subject.
 func _reported_position(subject: RefCounted) -> Vector2:
 	if map != null and subject is Unit:

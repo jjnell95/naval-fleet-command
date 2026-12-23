@@ -23,13 +23,23 @@ const SMOOTH_GAP_S := 5.0
 const SAMPLE_SIGMA_FLOOR_DEG := 0.3
 ## Bearing-rate ranging: the shortest leg worth a rate, and how alike two velocities are to be one
 ## leg and how far apart to be two.
-const REFINE_PASSES := 4
+const REFINE_PASSES := 15
+## The fit has settled once a pass moves the contact by less than this part of its range. One still
+## moving when the passes run out has not said where the contact is.
+const REFINE_SETTLED := 0.005
+## How closely a range is held when the fit is asked about a contact there, as a part of that range.
+const HOLD_FRACTION := 0.01
 ## The refinement is started again from this many times the first answer's range, or half the
 ## reach the contact was heard at if that is further, along the newest bearing. Where both
 ## starts settle apart and fit about equally (within two standard deviations), the bearings do
 ## not say which, and the answer is no better than the distance between them.
 const FAR_START_FACTOR := 3.0
 const AMBIGUITY_ALLOWANCE := 4.0
+## A fit can settle a mile from the listener on a contact fifteen miles off, matching her every move,
+## and its own spread says nothing of it: that spread is the slope where the fit stands, not of the
+## long valley beyond. So the contact is also held at this many times the range, and if the bearings
+## fit there about as well there is no range to report.
+const COLLAPSE_FACTOR := 2.0
 ## One standard deviation of a ship's speed along each axis, before any bearing says otherwise.
 const LIKELY_SPEED_KN := 15.0
 const LEG_MIN_S := 80.0
@@ -410,6 +420,7 @@ static func _fit(reports: Array, now: float, motion: bool, speed_limit_kn := -1.
 			value += float(inverse[i][j]) * float(rhs[j])
 		state.append(value)
 	var spread := -1.0
+	var misfit := 0.0
 	var ambiguity := 0.0
 	if motion:
 		# The straight-line fit weighs every look alike and reads short when the bearings are noisy
@@ -428,6 +439,7 @@ static func _fit(reports: Array, now: float, motion: bool, speed_limit_kn := -1.
 		state = chosen["state"]
 		inverse = chosen["covariance"]
 		spread = chosen["spread"]
+		misfit = chosen["misfit"]
 		if not other.is_empty() and float(other["misfit"]) - float(chosen["misfit"]) <= AMBIGUITY_ALLOWANCE * maxf(spread, 1.0):
 			ambiguity = Vector2(float(state[0]) - float(other["state"][0]), float(state[1]) - float(other["state"][1])).length()
 	var position := Vector2(state[0], state[1])
@@ -466,6 +478,12 @@ static func _fit(reports: Array, now: float, motion: bool, speed_limit_kn := -1.
 	var quality := clampf(1.0 - major / maxf(mean_range * 0.5, 0.5), 0.0, 0.95)
 	if quality < MIN_QUALITY:
 		return {}
+	if motion:
+		var from: Vector2 = reports[-1]["origin"]
+		var out := from + (position - from) * COLLAPSE_FACTOR
+		var held := _refine(reports, now, [out.x, out.y, 0.0, 0.0], out)
+		if not held.is_empty() and float(held["misfit"]) - misfit <= AMBIGUITY_ALLOWANCE * maxf(spread, 1.0):
+			return {}
 	var axis_rad := 0.5 * atan2(2.0 * b, a - d)
 	return {"position": position, "velocity": velocity, "major": major, "minor": minor,
 		"axis": Geo.vector_to_heading(Vector2(cos(axis_rad), sin(axis_rad))), "quality": quality}
@@ -551,52 +569,117 @@ static func _leg_ending_at(own: Array, last: int) -> Dictionary:
 	return {"first": first, "last": last, "velocity": velocity}
 
 
-## A few passes on the bearings themselves, each weighed by its own error, with what is known of
-## ships (they are seldom fast) to settle what thin geometry leaves open. Returns the state, its
-## covariance, how badly it misses and how far the looks scatter about it relative to their stated
-## errors; empty if it falls apart.
-static func _refine(reports: Array, now: float, start: Array) -> Dictionary:
-	var state := start.duplicate()
-	var inverse := []
-	var chi := 0.0
+## Passes on the bearings themselves until the fit settles, each look weighed by its own error, with
+## what is known of ships (they are seldom fast) to settle what thin geometry leaves open. Returns the
+## state, its covariance, how badly it misses and how far the looks scatter about it relative to their
+## stated errors; empty if it falls apart, or is still on the move when the passes run out. A fit
+## stopped short sits wherever it had got to, often a mile from the listener with a small ellipse.
+##
+## `held_at`, when given, holds the contact at that range along that line, for what the bearings say
+## of a contact there; the misfit is still only that of the looks and the speed.
+static func _refine(reports: Array, now: float, start: Array, held_at := Vector2.INF) -> Dictionary:
+	var count := reports.size()
+	var origins := PackedVector2Array()
+	var lines := PackedVector2Array()
+	var weights := PackedFloat64Array()
+	var taus := PackedFloat64Array()
+	origins.resize(count)
+	lines.resize(count)
+	weights.resize(count)
+	taus.resize(count)
+	for k in count:
+		var report: Dictionary = reports[k]
+		origins[k] = report["origin"]
+		lines[k] = Geo.heading_to_vector(float(report["bearing"]))
+		weights[k] = 1.0 / pow(deg_to_rad(float(report["sigma"])), 2.0)
+		taus[k] = (float(report["time"]) - now) / WINDOW_S
+	var x: float = start[0]
+	var y: float = start[1]
+	var vx: float = start[2]
+	var vy: float = start[3]
 	var prior := 1.0 / pow(Geo.knots_to_nm_per_s(LIKELY_SPEED_KN) * WINDOW_S, 2.0)
+	var hold := Vector2.ZERO
+	var pin := 0.0
+	if held_at.is_finite():
+		hold = (held_at - origins[count - 1]).normalized()
+		pin = 1.0 / pow(maxf(held_at.distance_to(origins[count - 1]) * HOLD_FRACTION, 0.001), 2.0)
+	var settled := false
 	for pass_index in REFINE_PASSES + 1:
-		var normal := []
-		var rhs := [0.0, 0.0, 0.0, 0.0]
-		for i in 4:
-			normal.append([0.0, 0.0, 0.0, 0.0])
-		chi = 0.0
-		for report: Dictionary in reports:
-			var tau := (float(report["time"]) - now) / WINDOW_S
-			var delta: Vector2 = Vector2(float(state[0]) + float(state[2]) * tau, float(state[1]) + float(state[3]) * tau) - (report["origin"] as Vector2)
+		# The normal equations of [x, y, vx, vy]. A look's row is its place terms, then the same again
+		# times its age, so every entry is one of these sums.
+		var xx := 0.0
+		var xy := 0.0
+		var yy := 0.0
+		var xx1 := 0.0
+		var xy1 := 0.0
+		var yy1 := 0.0
+		var xx2 := 0.0
+		var xy2 := 0.0
+		var yy2 := 0.0
+		var rx := 0.0
+		var ry := 0.0
+		var rx1 := 0.0
+		var ry1 := 0.0
+		var chi := 0.0
+		for k in count:
+			var tau := taus[k]
+			var delta := Vector2(x + vx * tau, y + vy * tau) - origins[k]
 			var distance := delta.length()
 			if distance < 0.05:
 				return {}
 			var sight := delta / distance
-			var miss := asin(clampf(sight.cross(Geo.heading_to_vector(float(report["bearing"]))), -1.0, 1.0))
-			var weight := 1.0 / pow(deg_to_rad(float(report["sigma"])), 2.0)
-			var turn := Vector2(-sight.y, sight.x) / distance
-			var row := [turn.x, turn.y, turn.x * tau, turn.y * tau]
+			var miss := asin(clampf(sight.cross(lines[k]), -1.0, 1.0))
+			var weight := weights[k]
 			chi += weight * miss * miss
-			for i in 4:
-				rhs[i] += weight * row[i] * miss
-				for j in 4:
-					normal[i][j] += weight * row[i] * row[j]
-		for i in [2, 3]:
-			normal[i][i] += prior
-			rhs[i] -= prior * float(state[i])
-		inverse = _inverse(normal)
+			var tx := -sight.y / distance
+			var ty := sight.x / distance
+			var a := weight * tx * tx
+			var b := weight * tx * ty
+			var d := weight * ty * ty
+			xx += a
+			xy += b
+			yy += d
+			xx1 += a * tau
+			xy1 += b * tau
+			yy1 += d * tau
+			xx2 += a * tau * tau
+			xy2 += b * tau * tau
+			yy2 += d * tau * tau
+			var pull := weight * miss
+			rx += pull * tx
+			ry += pull * ty
+			rx1 += pull * tx * tau
+			ry1 += pull * ty * tau
+		if pin > 0.0:
+			var short := (held_at - Vector2(x, y)).dot(hold)
+			xx += pin * hold.x * hold.x
+			xy += pin * hold.x * hold.y
+			yy += pin * hold.y * hold.y
+			rx += pin * short * hold.x
+			ry += pin * short * hold.y
+		var inverse := _inverse([[xx, xy, xx1, xy1], [xy, yy, xy1, yy1],
+			[xx1, xy1, xx2 + prior, xy2], [xy1, yy1, xy2, yy2 + prior]])
 		if inverse.is_empty():
 			return {}
+		if settled:
+			# This pass only measured the fit it had arrived at.
+			return {"state": [x, y, vx, vy], "covariance": inverse, "misfit": chi + prior * (vx * vx + vy * vy),
+				"spread": chi / maxf(count - 4, 1)}
 		if pass_index == REFINE_PASSES:
-			break  # the last pass only measures the fit it has arrived at
+			break
+		var rhs: Array[float] = [rx, ry, rx1 - prior * vx, ry1 - prior * vy]
+		var step: Array[float] = [0.0, 0.0, 0.0, 0.0]
 		for i in 4:
 			for j in 4:
-				state[i] += float(inverse[i][j]) * float(rhs[j])
-			if not is_finite(float(state[i])):
-				return {}
-	var speed := prior * (pow(float(state[2]), 2.0) + pow(float(state[3]), 2.0))
-	return {"state": state, "covariance": inverse, "misfit": chi + speed, "spread": chi / maxf(reports.size() - 4, 1)}
+				step[i] += float(inverse[i][j]) * rhs[j]
+		x += step[0]
+		y += step[1]
+		vx += step[2]
+		vy += step[3]
+		if not is_finite(x + y + vx + vy):
+			return {}
+		settled = Vector2(step[0], step[1]).length() < REFINE_SETTLED * Vector2(x, y).distance_to(origins[count - 1])
+	return {}
 
 
 static func _inverse(matrix: Array) -> Array:

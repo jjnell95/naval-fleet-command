@@ -35,6 +35,8 @@ const DEFAULT_START_TIME := "1990-03-21T11:00:00"
 ## The tether's pointer to the Action camera: how long the caption names an event out of frame,
 ## how far off an event in the frame still counts as out of it, and which events are worth it.
 const HINT_S := 3.0
+## An intercept this close to a ship of ours is filmed with the ship behind it.
+const INTERCEPT_SHIP_NM := 1.1
 const HINT_FRAME_M := 12000.0
 const HINT_KINDS: Array[String] = ["hit", "destroyed", "intercept", "inbound", "launch"]
 const HINT_SUFFIX := " · F12 to watch"
@@ -353,7 +355,12 @@ func add_effect(pos: Vector2, kind: String, own := false, height_m := -1.0, targ
 		at = WorldPresentation.witness_point(pos, own_units, tracks, Detection.environment, target)
 	if at == Vector2.INF:
 		return
-	var h := _scene.add_effect(at, kind, own, height_m)
+	var struck := {}
+	if kind in ["hit", "miss", "destroyed"] and target != null:
+		struck = WorldPresentation.struck_entry(target, at, simulation.player_faction, own_units, tracks, Detection.environment, tm != null and tm.neutral_factions.has(target.faction))
+		if kind == "destroyed" and WorldScene.aloft(struck) and (rig.mode == CAM_ACTION or at.distance_to(_origin_nm) <= WorldPresentation.MAX_RANGE_NM):
+			_scene.stage_loss(struck)
+	var h := _scene.add_effect(at, kind, own, height_m, struck)
 	if kind in WorldCamera.RESOLUTIONS:
 		# `own` is Main's "it happened to one of ours" for a hit, miss or kill; for an intercept
 		# it means our defence did it, which is no loss.
@@ -365,7 +372,24 @@ func add_effect(pos: Vector2, kind: String, own := false, height_m := -1.0, targ
 				if t.position == at:
 					radius = maxf(WorldPresentation.WITNESS_PLOT_NM, t.position_error_nm * 1.5)
 					break
-		_witnessed(kind, Vector3(at.x, at.y, h), "", {"own": ours, "label": _event_label(ours, target), "radius": radius})
+		_witnessed(kind, Vector3(at.x, at.y, h), "", {"own": ours, "label": _event_label(ours, target), "radius": radius, "ride": _ride_key(kind, struck), "behind": _saved_ship(at, own_units) if kind == "intercept" and own else Vector2.INF})
+
+
+## What the camera should stay with when an event happened to something flying, "" for an event that
+## stays where it is.
+static func _ride_key(kind: String, struck: Dictionary) -> String:
+	if not WorldScene.aloft(struck):
+		return ""
+	return WorldScene.fall_key(struck) if kind == "destroyed" else String(struck["key"])
+
+
+## The ship of ours close enough to an intercept to share a shot of it, or Vector2.INF.
+static func _saved_ship(at: Vector2, own_units: Array) -> Vector2:
+	var best := Vector2.INF
+	for u: Unit in own_units:
+		if u.is_engageable() and u.spec.domain == "surface" and u.position.distance_to(at) <= minf(INTERCEPT_SHIP_NM, best.distance_to(at)):
+			best = u.position
+	return best
 
 
 ## A witnessed event the cameras may want: Action queues it; the tether names it in the caption
@@ -528,7 +552,7 @@ func _build_observer() -> void:
 	_scene = WorldScene.new()
 	_viewport.add_child(_scene)
 	_scene.build()
-	_frame_lookup = _scene.focus_frame
+	_frame_lookup = _scene.shot_frame
 
 
 func set_quality(mode: String, persist := true) -> void:
@@ -598,7 +622,8 @@ func _process(delta: float) -> void:
 	_focus = focus
 	# Action decides what it shows before the origin is placed: the origin goes with the shot,
 	# so a round 90 nm off, or a hit 120 nm off, has its own sea, land and neighbours round it.
-	rig.advance(delta)
+	# A stopped clock holds the shot, as it holds the smoke and fire in it.
+	rig.advance(0.0 if SimClock.paused else delta)
 	var subject_key := rig.action_subject_key()
 	var action_serial := rig.action_serial()
 	_origin_nm = _view_origin(subject_key)
