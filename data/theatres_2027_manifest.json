@@ -3,7 +3,8 @@
   "scenario_ids": [
     "pacific_02_taiwan_strait",
     "gulf_01_hormuz",
-    "med_01_tartus"
+    "med_01_tartus",
+    "gulf_02_fujairah"
   ],
   "platforms": [
     "civ_tanker_vlcc",

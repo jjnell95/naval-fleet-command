@@ -57,6 +57,9 @@ var investigation_identify_only := false
 ## steps it; the fields are the task as the crew would report it. No truth lookup here either.
 var attack_track: Track
 var attack_track_id := ""
+## The one contact whose radar this platform's jammer is aimed at, or null: every hostile radar in
+## reach. See Detection.jamming_lobes.
+var jam_track: Track
 var attack_weapon_id := ""  # a named weapon, or "" for the best one aboard with rounds left
 var attack_phase := ""  # "Intercept track", "Engaging track" ... for the ORDERS line
 var attack_result := ""  # how the last attack ended, readable until other navigation
@@ -98,6 +101,11 @@ var station_route: Array[Vector2] = []  # the circuit as ordered
 var station_leader: Unit  # the guide a formation station is kept on
 var station_offset := Vector2.ZERO  # in the guide's frame, as formation_offset
 var station_label := ""  # how the orders line names it: "PATROL", "SCREEN STATION", "CAP STATION"
+## Mine countermeasures (MineManager): neutralisers left, seconds spent on the mine in hand, and the
+## degrees she is steering off her course to clear one her side has charted.
+var mine_neutralisers := 0
+var mine_work_s := 0.0
+var mine_swerve_deg := 0.0
 var station_speed_kn := 0.0  # the speed the circuit was ordered at; a return resumes it
 var station_note := ""  # why the last return to station could not be made, until the next order
 ## The air mission that owns this airframe's station, or -1. Cleared with the station, so an order
@@ -646,6 +654,18 @@ func has_jammer() -> bool:
 
 
 ## An electronic-attack set follows the radar switch: silent means silent for every emitter aboard.
+func clearing_mines() -> bool:
+	return patrol_active and station_label == Order.MINE_CLEARANCE
+
+
+func jam_reach_nm() -> float:
+	var reach := 0.0
+	for s in sensors:
+		if s.kind == "jammer":
+			reach = maxf(reach, s.jam_range_nm)
+	return reach
+
+
 func jamming() -> bool:
 	return is_engageable() and radar_on and has_jammer() and not submerged()
 
@@ -810,8 +830,12 @@ func apply_order(order: Order) -> void:
 			patrol_active = true
 			patrol_legs_completed = 0
 			waypoints.assign(sea_legs_through(order.route))
-			if ordered_speed_kn <= 0.0:
+			if order.speed_kn > 0.0:
+				ordered_speed_kn = minf(order.speed_kn, effective_max_speed())
+			elif ordered_speed_kn <= 0.0:
 				ordered_speed_kn = spec.cruise_speed_kn
+			if order.station_label == Order.MINE_CLEARANCE and is_aircraft():
+				ordered_altitude_m = MineManager.HUNT_ALTITUDE_M * 0.5
 			set_station("patrol", order.station_label if order.station_label != "" else "PATROL")
 			station_route.assign(order.route)
 			station_speed_kn = ordered_speed_kn
@@ -858,6 +882,12 @@ func apply_order(order: Order) -> void:
 			radar_on = true
 		Order.Type.SILENCE_RADAR:
 			radar_on = false
+		Order.Type.JAM:
+			jam_track = order.track
+			if order.track != null:
+				# Told to jam, she transmits, whatever emission control said before.
+				emcon = Emcon.FREE
+				radar_on = true
 		Order.Type.ENGAGE:
 			pass  # routed to WeaponManager by Simulation
 		Order.Type.SET_DEPTH:

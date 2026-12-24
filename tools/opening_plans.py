@@ -9,7 +9,7 @@ Every trial is one Godot process running tools/opening_plans.gd: the plan's real
 UnitManager.issue_order, the AI flying the other side, to the end of the mission or its watch or
 deadline. The table gives the result and MissionManager.assessment() for each trial, and what the
 operation drew for that seed (event variants, windows, chances), so the same plan can be compared
-across draws. Not part of CI: the full sweep (twelve operations, two plans, two seeds) is about two
+across draws. Not part of CI: the full sweep (thirteen operations, two plans, two seeds) is about two
 hours of simulation on one core. A plan counts as viable when it wins, or holds a reasonable
 effectiveness, on both seeds.
 """

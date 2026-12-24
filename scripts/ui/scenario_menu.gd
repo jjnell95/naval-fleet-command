@@ -270,7 +270,7 @@ func _ready() -> void:
 	_list.accessibility_name = "Available operations"
 	_list.accessibility_description = "Select a mission to preview its assignment. Enter opens its briefing."
 	_list.max_columns = 1
-	_list.configure_rows(16, 13, 20)
+	_list.configure_rows(16, 13, 18)
 	_list.item_selected.connect(_on_selected)
 	_list.item_activated.connect(func(_i: int) -> void: _on_play())
 	_left.add_child(_list)

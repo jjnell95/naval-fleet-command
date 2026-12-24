@@ -261,6 +261,7 @@ func _ready() -> void:
 	map.briefing_requested.connect(_show_briefing)
 	regional.advice.connect(radio.advise)
 	map.patrol_order_requested.connect(_apply_order_to_selection)
+	map.mine_clearance_requested.connect(_order_mine_clearance)
 	map.mission_station_move_requested.connect(func(m: AirMission, at: Vector2) -> void: _revise_chart_mission(m, at, m.radius_nm))
 	map.mission_radius_change_requested.connect(func(m: AirMission, radius: float) -> void: _revise_chart_mission(m, m.station, radius))
 	map.escort_station_move_requested.connect(_move_escort_station)
@@ -302,6 +303,7 @@ func _ready() -> void:
 	simulation.weapon_manager.weapon_seduced.connect(_on_weapon_seduced)
 	simulation.weapon_manager.decoys_spent.connect(_on_decoys_spent)
 	simulation.casualty_event.connect(_on_casualty_event)
+	_connect_mine_reports(simulation.mine_manager)
 	simulation.operation_message.connect(func(message: String, position: Vector2) -> void:
 		radio.flash(message, "info", null, position)
 		Debug.event("[Operation] %s" % message))
@@ -434,6 +436,10 @@ func _ready() -> void:
 				SubmarineComms.configure(u, options.submarine_comms and not simulation.ai_plays_player, simulation.unit_manager.now_s))
 	simulation.track_manager.track_added.connect(_on_track_added)
 	simulation.track_manager.track_classified.connect(_on_track_classified)
+	simulation.track_manager.track_assumed_hostile.connect(func(faction: String, t: Track) -> void:
+		if faction == simulation.player_faction:
+			SimClock.drop_to_realtime()
+			_report_contact(t, "Track %s assumed hostile, %d knots and closing" % [DataDisplay.track_number_for_track(t), roundi(t.speed_kn / 10.0) * 10], "alert"))
 	_connect_private_contact_reports(simulation.track_manager)
 	simulation.track_manager.track_lost.connect(_on_track_lost)
 	# After the simulation's own step, which was connected first.
@@ -475,6 +481,9 @@ func _ready() -> void:
 		if from_unit == null or from_unit.faction != simulation.player_faction or simulation.ai_plays_player or not _receives_report(from_unit):
 			return
 		radio.flash("Torpedo decoyed, searching", "good", from_unit))
+	simulation.unit_manager.jamming_ended.connect(func(u: Unit, t: Track, reason: String) -> void:
+		if u.faction == simulation.player_faction and not simulation.ai_plays_player and _receives_report(u):
+			radio.flash("Jamming on track %s ended: %s. Covering every radar in reach" % [DataDisplay.track_number_for_track(t), reason.to_lower()], "warn", u))
 	simulation.unit_manager.attack_ended.connect(func(u: Unit, t: Track, reason: String) -> void:
 		if u.faction != simulation.player_faction or simulation.ai_plays_player or not _receives_report(u):
 			return
@@ -2201,6 +2210,8 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "plot_move", "label": "Plot route", "description": "Arm a left-click route; Shift chains waypoints. Right-click water moves the hooked platform at once.", "shortcut": "W", "enabled": movable, "state": "armed" if map.interaction_mode == TacticalMap.InteractionMode.MOVE else "off", "reason": "Hook a deployed mobile platform first."},
 		{"id": "return_to_station", "label": "Return to station", "description": "Resume the patrol, screen or air station that an investigation, attack or refuelling interrupted.", "shortcut": "S", "enabled": movable and map.selected.any(func(u: Unit) -> bool: return u.has_station()), "reason": "The hooked platforms hold no station."},
 		{"id": "auto_return", "label": "Auto-return to station", "description": "Go back to station by itself once an identification, interception or attack ends. A newer order always stands.", "shortcut": "", "enabled": movable, "state": _auto_return_state(), "reason": "Hook a deployed mobile platform first."},
+		{"id": "jam_contact", "label": "Jam this radar", "description": "Aim the hooked jammers at the selected contact. Other radars are left clear.", "shortcut": "", "enabled": map.selected_track != null and map.selected.any(func(u: Unit) -> bool: return UnitManager.jam_rejection(u, map.selected_track) == ""), "reason": "Hook an airborne jamming aircraft and a contact within its reach first."},
+		{"id": "plot_clearance", "label": "Clear mines in an area", "description": "Click two opposite corners. Hooked mine countermeasures platforms share the box and work it in lanes.", "shortcut": "", "enabled": movable and map.selected.any(func(u: Unit) -> bool: return MineManager.capable(u)), "reason": "Hook a deployed mine countermeasures platform first."},
 		{"id": "plot_patrol", "label": "Assign patrol area", "description": "Click two opposite corners of a repeating patrol circuit. Fuel and recovery still apply.", "shortcut": "Shift+W", "enabled": movable, "reason": "Hook a deployed mobile platform first."},
 		{"id": "weapon_control", "label": "Weapon control", "description": "Commit mixed weapons, inspect target quality and cancel queued rounds.", "shortcut": "Shift+E", "enabled": controllable},
 		{"id": "open_defence", "label": "Defence commands", "description": "Countermeasures, evasion and interceptor policy for the hooked platforms.", "shortcut": "", "enabled": controllable},
@@ -2257,7 +2268,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "preset_normal", "label": "Gameplay: Normal", "description": GameOptions.preset_description(GameOptions.NORMAL) + ".", "shortcut": "", "enabled": true, "state": "selected" if options.preset() == GameOptions.NORMAL else ""},
 		{"id": "preset_classic", "label": "Gameplay: Classic", "description": GameOptions.preset_description(GameOptions.CLASSIC) + ".", "shortcut": "", "enabled": true, "state": "selected" if options.preset() == GameOptions.CLASSIC else ""},
 	]
-	for key: String in ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array"]:
+	for key: String in ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array", "assume_fast_air"]:
 		actions.append({"id": "option_" + key, "label": GameOptions.option_text(key), "description": GameOptions.option_tooltip(key), "shortcut": "", "enabled": true, "state": "on" if options.option_on(key) else "off"})
 	for mode: String in ObserverQuality.LABELS:
 		actions.append({"id": ObserverQuality.ACTION_PREFIX + mode, "label": "3D quality · " + ObserverQuality.LABELS[mode], "description": ObserverQuality.HINTS[mode], "shortcut": "", "enabled": true, "state": "selected" if _world_view.quality.mode == mode else ""})
@@ -2348,7 +2359,7 @@ func _run_palette_action(id: String) -> void:
 			map.menu_open = true
 		"preset_normal", "preset_classic":
 			_choose_options(GameOptions.preset_named(id.trim_prefix("preset_"), options.voice, options.ambient))
-		"option_ceiling", "option_manual_defence", "option_engage_on_id", "option_submarine_comms", "option_air_initiative", "option_auto_array":
+		"option_ceiling", "option_manual_defence", "option_engage_on_id", "option_submarine_comms", "option_air_initiative", "option_auto_array", "option_assume_fast_air":
 			_choose_options(options.toggled(id.trim_prefix("option_")))
 		"intercept_inbound":
 			_apply_order_to_selection(Order.intercept())
@@ -2412,6 +2423,16 @@ func _run_palette_action(id: String) -> void:
 			_toggle_chart_tool(TacticalMap.InteractionMode.MOVE)
 		"plot_patrol":
 			_toggle_chart_tool(TacticalMap.InteractionMode.PATROL)
+		"jam_contact":
+			var target := map.selected_track
+			_apply_unit_orders(map.selected.filter(func(u: Unit) -> bool: return UnitManager.jam_rejection(u, target) == "").map(func(u: Unit) -> Array: return [u, Order.jam(target)]))
+		"plot_clearance":
+			if map.interaction_mode == TacticalMap.InteractionMode.PATROL:
+				map.cancel_interaction_mode()
+			else:
+				_toggle_chart_tool(TacticalMap.InteractionMode.PATROL)
+				if map.interaction_mode == TacticalMap.InteractionMode.PATROL:
+					map.set_patrol_mode(true, true)
 		"return_to_station":
 			_apply_order_to_selection(Order.return_to_station())
 		"quicksave":
@@ -3072,6 +3093,7 @@ func _apply_doctrine() -> void:
 	um.configure_submarine_comms(simulation.player_faction, options.submarine_comms and not simulation.ai_plays_player)
 	um.engage_on_hostile_id.clear()
 	um.set_engage_on_hostile_id(simulation.player_faction, options.engage_on_hostile_id and not simulation.ai_plays_player)
+	simulation.track_manager.set_assume_fast_air(simulation.player_faction, options.assume_fast_air and not simulation.ai_plays_player)
 	for u in um.units:
 		if u.faction == simulation.player_faction and u.alive:
 			_set_arrival_doctrine(u)
@@ -3504,6 +3526,69 @@ func _on_weapon_seduced(threat: Weapon, from_unit: Unit, to_unit: Unit) -> void:
 
 ## Fire and flooding aboard. Only our own ships report; an enemy's fight for its ship is not ours
 ## to see, and its loss already arrives as a destruction.
+func _connect_mine_reports(mines: MineManager) -> void:
+	mines.mine_struck.connect(_on_mine_struck)
+	mines.mine_found.connect(func(m: NavalMine, by: Unit) -> void:
+		if by.faction != simulation.player_faction or not _receives_report(by):
+			return
+		var known := mines.charted_by(by.faction).filter(func(x: NavalMine) -> bool: return x.faction != by.faction).size()
+		# The first one changes the plan and stops the clock. After that a clearance platform reports
+		# what she has cleared, and only a ship with no business finding mines calls each one.
+		if known == 1:
+			SimClock.drop_to_realtime()
+		elif by.clearing_mines():
+			return
+		radio.flash("%s charted, %d so far" % [MineManager.KINDS[m.kind]["name"], known], "warn" if known == 1 else "info", by, m.position))
+	mines.mine_cleared.connect(func(m: NavalMine, by: Unit, how: String) -> void:
+		if by.faction != simulation.player_faction or not _receives_report(by):
+			return
+		map.add_effect(m.position, "splash", true)
+		_world_view.add_effect(m.position, "miss", true)
+		var enemy := mines.charted_by(by.faction).filter(func(x: NavalMine) -> bool: return x.faction != by.faction)
+		var left := enemy.filter(func(x: NavalMine) -> bool: return x.live()).size()
+		radio.flash("Mine %s. %d cleared, %d charted and still live" % [how, enemy.size() - left, left], "good", by, m.position))
+	mines.neutralisers_spent.connect(func(u: Unit) -> void:
+		if u.faction == simulation.player_faction and _receives_report(u):
+			radio.flash("No neutralisers left. We can still find mines%s" % (". Return to deck to reload" if u.is_aircraft() else ""), "warn", u))
+	mines.danger_entered.connect(func(u: Unit, area: Dictionary) -> void:
+		if u.faction == simulation.player_faction and _receives_report(u):
+			SimClock.drop_to_realtime()
+			radio.flash("Entering a mine danger area: %s" % str(area["label"]).to_lower(), "alert", u))
+
+
+func _on_mine_struck(u: Unit, _mine: NavalMine) -> void:
+	var own := u.faction == simulation.player_faction
+	_stats["hits"] += 1
+	if own:
+		_stats["hits_taken"] += 1
+	if not _combat_observed(u, own):
+		return
+	SimClock.drop_to_realtime()
+	SoundFx.play("impact", 0.0)
+	map.add_effect(u.position, "hit", own, u)
+	_world_view.add_effect(u.position, "hit", own, -1.0, u)
+	if own and _receives_report(u):
+		radio.flash("MINE STRIKE — %s%s%s" % [Damage.condition_text(u).to_lower(), " · FIRE" if u.fire > 0.0 else "", " · FLOODING" if u.flooding > 0.0 else ""], "alert", u)
+		voice.say("own_ship_hit", u)
+	elif not own:
+		var t := _held_track(u)
+		if t != null:
+			radio.flash("Underwater explosion at %s" % t.label(), "alert", null, t.position)
+
+
+func _order_mine_clearance(area: Rect2) -> void:
+	var rows := map.clearance_orders(area)
+	var taken := 0
+	for row: Array in rows:
+		if row[0].faction == simulation.player_faction and simulation.unit_manager.issue_order(row[0], row[1]):
+			taken += 1
+	if taken == 0:
+		radio.advise("No hooked platform can clear this area")
+		return
+	radio.flash("Clearing the area, %d platform%s, aye" % [taken, "" if taken == 1 else "s"], "good", rows[0][0])
+	voice.say("patrol_ack", rows[0][0])
+
+
 func _on_casualty_event(u: Unit, event: String) -> void:
 	if event == "lost":
 		_foundered[u] = true
@@ -4274,6 +4359,8 @@ static func _refusal_reason(u: Unit, order: Order) -> String:
 			return AirDefence.intercept_rejection(u)
 		Order.Type.ATTACK:
 			return UnitManager.attack_rejection(u, order.track, order.weapon_id)
+		Order.Type.JAM:
+			return UnitManager.jam_rejection(u, order.track)
 		Order.Type.INVESTIGATE:
 			return UnitManager.investigation_rejection(u, order.track)
 		Order.Type.ENGAGE:
@@ -4516,6 +4603,8 @@ static func _order_acknowledgement(order: Order) -> String:
 			return "Auto-return to station %s, aye" % ("on" if order.automatic else "off")
 		Order.Type.SET_READY_ALERT:
 			return "Ready alert stood down, aye" if order.aircraft_count <= 0 else "%d fighters on ready alert, aye" % order.aircraft_count
+		Order.Type.JAM:
+			return "Jamming track %s, aye" % DataDisplay.track_number_for_track(order.track) if order.track != null else "Jamming every radar in reach, aye"
 		Order.Type.INVESTIGATE:
 			return "Investigating track %s" % DataDisplay.track_number_for_track(order.track)
 		Order.Type.ATTACK:
@@ -4817,7 +4906,7 @@ static func _contact_stops_clock(t: Track) -> bool:
 ## called twice. Empty while there is nothing to call.
 static func _classification_call(t: Track) -> String:
 	if t.classification == Track.Classification.CLASS_KNOWN:
-		return "class:%s:%s" % [t.known_class, t.identity]
+		return "class:%s:%s%s" % [t.known_class, t.assumption, t.identity]
 	if t.classification == Track.Classification.IDENTIFIED:
 		return "id:%s" % t.known_callsign
 	return ""
@@ -4831,11 +4920,11 @@ func _call_classification(t: Track) -> void:
 	if t.classification == Track.Classification.CLASS_KNOWN:
 		if _contact_stops_clock(t):
 			SimClock.drop_to_realtime()
-		if t.identity == "HOSTILE":
+		if t.confirmed_hostile():
 			_stats["classified"] += 1
-		_report_contact(t, "Track %s classified %s, %s" % [DataDisplay.track_number_for_track(t), t.known_class, t.identity.to_lower()], "alert" if t.identity == "HOSTILE" else "info")
+		_report_contact(t, "Track %s classified %s, %s" % [DataDisplay.track_number_for_track(t), t.known_class, ("assumed " if t.assumption == "assumed" else "") + t.identity.to_lower()], "alert" if t.identity == "HOSTILE" else "info")
 		SoundFx.play("classified", 0.5)
-		if t.identity == "HOSTILE":
+		if t.confirmed_hostile():
 			voice.say("contact_hostile", null, {"track": t})
 		Debug.event("[Contact] %s classified as %s (%s)" % [t.id, t.known_class, t.identity])
 	elif t.classification == Track.Classification.IDENTIFIED:

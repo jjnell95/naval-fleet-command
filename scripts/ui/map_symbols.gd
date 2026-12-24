@@ -528,3 +528,16 @@ static func ordnance_segments(pos: Vector2, heading_deg: float, spec: WeaponSpec
 
 static func draw_ordnance(ci: CanvasItem, pos: Vector2, heading_deg: float, color: Color, spec: WeaponSpec) -> void:
 	ci.draw_multiline(ordnance_segments(pos, heading_deg, spec), color, 1.0, true)
+
+
+## A charted mine: a horned ball, or crossed out once it is cleared.
+static func draw_mine(ci: CanvasItem, at: Vector2, col: Color, live: bool, r := 5.0) -> void:
+	if not live:
+		ci.draw_line(at - Vector2(r, r), at + Vector2(r, r), col, 1.0)
+		ci.draw_line(at + Vector2(-r, r), at + Vector2(r, -r), col, 1.0)
+		return
+	ci.draw_circle(at, r * 0.65, col)
+	if r > 3.5:
+		for deg in [-150.0, -90.0, -30.0]:
+			var horn := Vector2.from_angle(deg_to_rad(deg))
+			ci.draw_line(at + horn * r * 0.6, at + horn * r * 1.25, col, 1.5)

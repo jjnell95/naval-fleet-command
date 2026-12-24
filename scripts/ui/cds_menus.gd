@@ -228,6 +228,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 	if any_sonar:
 		sensors.append(item("Sonar passive", order_action(Order.passive_sonar())))
 		sensors.append(item("Sonar active", order_action(Order.active_sonar())))
+	var aimed := units.filter(func(u: Unit) -> bool: return u.jam_track != null)
+	if not aimed.is_empty():
+		sensors.append(item("Jam every radar in reach", {"kind": "unit_orders", "pairs": aimed.map(func(u: Unit) -> Array: return [u, Order.jam()])}, false, "Stop aiming at one contact and cover all of them, less deeply."))
 	var dip_units := units.filter(func(u: Unit) -> bool: return DippingSonar.capable(u))
 	if not dip_units.is_empty():
 		var can_deploy := dip_units.any(func(u: Unit) -> bool: return DippingSonar.rejection(u) == "")
@@ -273,6 +276,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 	if movable:
 		tasks.append(item("Plot route  [W]", {"kind": "palette", "id": "plot_move"}))
 		tasks.append(item("Assign patrol area  [Shift+W]", {"kind": "palette", "id": "plot_patrol"}, false, "Click two corners; repeat the circuit until retasked or returning for fuel."))
+	var hunters := units.filter(func(u: Unit) -> bool: return MineManager.capable(u))
+	if movable and not hunters.is_empty():
+		tasks.append(item("Clear mines in an area", {"kind": "palette", "id": "plot_clearance"}, false, "Click two corners. Lanes are laid across the box and shared among the hooked mine countermeasures platforms."))
 	var stationed := units.filter(func(u: Unit) -> bool: return u.has_station())
 	if movable and not stationed.is_empty():
 		var can_return := stationed.filter(func(u: Unit) -> bool: return UnitManager.station_rejection(u) == "")
@@ -644,7 +650,7 @@ static func engage_items(units: Array, target: Track, controllable: bool, weapon
 		# A class from an emitter or a sound is not an identity: while the contact is still UNKNOWN
 		# the first thing to do with it is go and look, whatever the library made of it. A hostile
 		# of no known class is worth the same look.
-		if target.identity == "UNKNOWN" or target.classification < Track.Classification.CLASS_KNOWN:
+		if target.identity_open() or target.classification < Track.Classification.CLASS_KNOWN:
 			var can_investigate := false
 			var reason := ""
 			for u: Unit in units:
@@ -656,6 +662,12 @@ static func engage_items(units: Array, target: Track, controllable: bool, weapon
 				"Close the held contact to visual range and report what and whose it is. Weapons remain under your control. A bare right-click on an unknown does the same." if can_investigate else reason))
 		if target.identity != "HOSTILE":
 			items.append(attack_item(units, target))
+		var jammers := units.filter(func(u: Unit) -> bool: return u.has_jammer())
+		if not jammers.is_empty():
+			var ready := jammers.filter(func(u: Unit) -> bool: return UnitManager.jam_rejection(u, target) == "")
+			items.append(item("Jam this radar", {"kind": "unit_orders", "pairs": ready.map(func(u: Unit) -> Array: return [u, Order.jam(target)])}, ready.is_empty(),
+				"Put all the jamming into this one radar and its missile guidance. Every other radar is left clear. The jammer transmits and can be heard." if not ready.is_empty() else UnitManager.jam_rejection(jammers[0], target),
+				1 if jammers.all(func(u: Unit) -> bool: return u.jam_track == target) else -1))
 		var weapon_choices: Array = []
 		var with_weapons := attack_with_items(units, target)
 		if not with_weapons.is_empty():
@@ -690,7 +702,7 @@ static func designate_items(target: Track) -> Array:
 	for identity: String in TrackManager.DESIGNATIONS:
 		var current := target.identity == identity and (target.identity_designated or identity == "UNKNOWN")
 		items.append(item(identity.capitalize() + ("  (current)" if current else ""), order_action(Order.designate(target, identity)), current,
-			"Enter the contact in the plot as %s, as your own call." % identity.to_lower() if identity != "UNKNOWN" else "Withdraw your designation; the contact is unknown until a sensor says otherwise."))
+			"Enter the contact in the plot as %s, as your own call." % identity.to_lower() if identity != "UNKNOWN" else "Withdraw this identity; the contact is unknown until a sensor says otherwise."))
 	return items
 
 

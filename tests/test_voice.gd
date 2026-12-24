@@ -335,6 +335,10 @@ func test_speech_ducks_the_bed_and_effects_but_preserves_the_warning() -> void:
 	fx.ambient_enabled = true
 	fx.set_ambient(true, 3, "engine")
 	fx.set_crew_speaking(false)
+	# A cue still sounding from an earlier test has the bed turned down already.
+	for p: AudioStreamPlayer in fx._players + [fx._alert_player]:
+		if p != null:
+			p.stop()
 	var before: Vector2 = fx.ambient_targets()
 	var launch_db: float = fx.cue_volume("launch")
 	var warning_db: float = fx.cue_volume("alarm")

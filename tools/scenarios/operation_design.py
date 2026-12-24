@@ -33,6 +33,7 @@ PLANS = {
  'cold_war_02_barrier': [('Set the barrier', 'Put Dallas and the helicopters across the likely lanes. A loud Spruance can turn the boat from a transit into an attack.'), ('Localize the submarine', 'Fixed-array cues arrive as wide datums. Use passive bearings and spaced sonobuoys; a bearing or a cue is not a torpedo solution.'), ('Deny the passage', 'Stop the Victor III or maintain the barrier until the watch ends; a breakout still means defeat, and there may be more than one boat.')],
  'cold_war_03_carrier': [('Build the air picture', 'Get the Hawkeye and a Tomcat section up toward the threat axis. The raids keep no timetable: a second element follows once the enemy holds the group, or when it is provoked.'), ('Fight the raids or strike the cruiser', 'The four Intruders can put Harpoons into Slava from outside her SA-N-6 once she is located and classified. Alert, she shoots down most of a small salvo, so strike with all four; a hit brings the next raid at once, and every catapult and recovery slot the strike uses is one the Tomcats cannot.'), ('Recover and reset', 'Complete the two-hour watch and recover at least one aircraft. A carrier or cruiser loss still ends the operation.')],
  'pacific_02_taiwan_strait': [('Establish the picket', 'Put Hawkeye, CAP and the electronic-attack section up early; the KJ-500 holding the carrier is what brings the next raid and the next fighters.'), ('Meet the follow-on strike', 'Bomber elements arrive in separate waves and not always on the same axis. Protect the eastern pickets while the carrier cycles its larger air wing.'), ('Recover the air plan', 'Complete the five-hour watch and recover at least one aircraft. A surface kill alone does not cancel the air threat.')],
+ 'gulf_02_fujairah': [('Search a lane', 'Pick the water to open and put the hunters on it. The danger area is much larger than any one field, and each side of the anchorage may hold something different.'), ('Clear it, and guard the clearers', 'Neutralise what is found and go over the ground again. Canberra and Puller are unarmed; expect company from the north once the work is seen.'), ('Bring the tankers in', 'Bring both tankers through the lane slowly and keep them inside the anchorage for five minutes before the deadline.')],
  'gulf_01_hormuz': [('Assemble the convoy', 'The tankers are in the lane on their route and the escorts are formed on Gulf Horizon; adjust the screen before the shore batteries come out. Classify small craft before firing; UKMTO and coastal reports are datums, not solutions.'), ('Clear the strait', 'Escort at least two tankers through the mixed coastal, submarine and small-craft threat. The convoy passing Larak can bring out a second swarm, ahead or astern. Reserve short-range interceptors for leakers.'), ('Handover in the Gulf of Oman', 'Keep two tankers inside the destination box for five minutes; the transit deadline remains in force.')],
  'med_01_tartus': [('Cover the amphibious group', 'Get AEW and fighter cover up and keep Mistral behind the screen. Her progress east is what Khmeimim is watching.'), ('Cross the threat axis', 'Strike aircraft come in separate elements and not always from the same side of Cyprus. If the Bastion battery shows itself, the holding box can move.'), ('Secure the holding area', 'Keep Mistral in the holding box for five minutes after arrival. Civilian losses remain unacceptable.')],
  'aegis_bastion': [('Build the picket', 'Put Jack H. Lucas and Gettysburg between the group and the Kola and get airborne warning up. Keep the carrier and Maud farther back.'), ('Defend the force', 'Ballistic and low-altitude threats require different interceptors. The second Kinzhal element comes when Monchegorsk is ready, sooner if its ships are hit or its picture finds the carrier.'), ('Reset for another strike', 'Complete the four-hour watch and recover an aircraft. Launch reserve sections as the ready deck empties.')],
@@ -387,6 +388,17 @@ def _hormuz(d):
     ]
 
 
+def _fujairah(d):
+    return [
+        dict(id='port_report', at_s_window=[1200, 2400], unless=lost(['Peykaap 1', 'Peykaap 2', 'Peykaap 3', 'Peykaap 4']),
+             intel=[report('Peykaap 1', 5, 'Omani coastal radar')],
+             message='Omani coastal radar: fast boats southbound near {pos}, accuracy about 5 nm. They may be coming for the clearance force.'),
+        dict(id='periscope_report', at_s_window=[2400, 4800], chance=0.8, unless=lost(['Ghadir']),
+             intel=[report('Ghadir', 3, 'Dhow master')],
+             message='A dhow master reports a periscope near {pos}, accuracy about 3 nm, between the tankers and the anchorage.'),
+    ]
+
+
 def _tartus(d):
     mistral, base, battery = 'FS Mistral (L 9013)', 'Khmeimim Air Base', 'Tartus coastal battery'
     box = next(o for o in d['objectives']['victory'] if o['id'] == 'holding_box')['center_nm']
@@ -423,6 +435,7 @@ def _tartus(d):
 REACTIONS = {
     'cold_war_01_convoy': _convoy, 'cold_war_02_barrier': _barrier, 'cold_war_03_carrier': _carrier,
     'aegis_bastion': _aegis, 'pacific_02_taiwan_strait': _taiwan, 'gulf_01_hormuz': _hormuz, 'med_01_tartus': _tartus,
+    'gulf_02_fujairah': _fujairah,
 }
 
 
@@ -518,6 +531,12 @@ def _hormuz_plans(d):
                  salvo=2, budget=6, assess_s=300)]
 
 
+def _fujairah_plans(d):
+    return [plan('break_the_sweep', 'attack_shipping', ['Peykaap %d' % i for i in range(1, 5)],
+                 priorities=['tanker', 'auxiliary', 'littoral'], objective_nm=[2.0, -4.0], area_radius_nm=30, threat_nm=6,
+                 salvo=2, budget=4, assess_s=300)]
+
+
 def _tartus_plans(d):
     # The frigate and the corvette hold the sea off Tartus, where the battery covers them, and fight
     # what enters it rather than steaming out to meet the transit; Khmeimim's strike element is after
@@ -536,7 +555,7 @@ def _tartus_plans(d):
 ENEMY_PLANS = {
     'cold_war_01_convoy': _convoy_plans, 'cold_war_02_barrier': _barrier_plans, 'cold_war_03_carrier': _carrier_plans,
     'aegis_bastion': _aegis_plans, 'pacific_02_taiwan_strait': _taiwan_plans, 'gulf_01_hormuz': _hormuz_plans,
-    'med_01_tartus': _tartus_plans,
+    'med_01_tartus': _tartus_plans, 'gulf_02_fujairah': _fujairah_plans,
 }
 
 
@@ -688,6 +707,7 @@ def enhance(d):
     # Arrival and the following hold share a chart label, even if a tasking update moves the box.
     handovers = {
         'cold_war_01_convoy': ('North Star handover', 'MV North Star'),
+        'gulf_02_fujairah': ('Fujairah anchorage', 'both tankers'),
         'gulf_01_hormuz': ('Tanker handover', 'at least two tankers'),
         'med_01_tartus': ('Mistral holding area', 'FS Mistral'),
     }

@@ -114,6 +114,10 @@ var identity_evidence := ""
 ## The commander has declared what this contact is on his own judgement. Nothing a sensor or a
 ## briefing later says changes it; only another designation does.
 var identity_designated := false
+## Hostile only by the fast-air rule (TrackManager.assume_fast_aircraft): "assumed" until evidence or
+## the commander settles it, "declined" once he has withdrawn it, so the rule leaves it alone.
+var assumption := ""
+var fast_since := -1.0  # when the plot first held it fast and closing, for that rule
 ## Since when a lookout has held the contact in sight without a break, and when he last did.
 var visual_since := -1.0e9
 var visual_seen := -1.0e9
@@ -211,12 +215,11 @@ func record_signature(c: SensorContact, gain: float, faction: String, recognitio
 			class_evidence = "Emitter library match" if c.source == "esm" else "Acoustic library match"
 		# The brief is read only for a contact whose identity it could still settle: this runs for
 		# every intercept of a class already matched.
-		if identity == "UNKNOWN" and not identity_designated and recognition_affiliations.has(faction):
+		if identity_open() and recognition_affiliations.has(faction):
 			var brief: Dictionary = recognition_affiliations[faction]
 			var affiliation := String(brief.get(c.target.spec.id, ""))
 			if affiliation in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:
-				identity = affiliation
-				identity_evidence = "Scenario recognition brief"
+				settle_identity(affiliation, "Scenario recognition brief")
 
 
 func range_text_from(origin: Vector2) -> String:
@@ -284,6 +287,23 @@ func bearing_unit() -> Unit:
 
 ## What the contact moves like, from what the plot itself holds: its domain once that is known,
 ## else an aircraft if it has height or more speed than any ship. Empty when nothing says.
+## Hostile on evidence or on the commander's word. What a crew needs before it fires unasked; an
+## assumption from speed alone is not enough.
+func confirmed_hostile() -> bool:
+	return identity == "HOSTILE" and assumption != "assumed"
+
+
+## Whether evidence may still say whose this is: nothing has yet, or only its speed has.
+func identity_open() -> bool:
+	return not identity_designated and (identity == "UNKNOWN" or assumption == "assumed")
+
+
+func settle_identity(as_identity: String, evidence: String) -> void:
+	identity = as_identity
+	identity_evidence = evidence
+	assumption = ""
+
+
 func mover() -> String:
 	if domain != "":
 		return domain

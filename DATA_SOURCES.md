@@ -574,3 +574,17 @@ No source was consulted; every figure is a stated modelling value, not a survey 
 ## Drone radar signature, 23 November 2026
 
 No source was consulted. A radar's detection range goes as the fourth root of its target's radar cross-section, while a platform's `signature_factor` scales a set's rated air range directly. The Mohajer-6's factor is therefore that root of its cross-section over the rated target's: a composite airframe of its size is taken at a hundredth of a fighter's, and 0.01 to the power 0.25 is about 0.3 (it was 0.08, which would stand for a cross-section some 25,000 times smaller than a fighter's). A radiating Arleigh Burke's AN/SPY-1D(V), rated 200 nm against air, holds the drone at about 60 nm. The cross-section ratio and the resulting 0.3 are modelling values derived from that law (`MOHAJER_RADAR_SIGNATURE` in `theatres_2027.py`), not sourced or measured figures.
+
+## Mine warfare, 23 December 2026
+
+Roles are public. Every range, chance, speed, damage value and rate is GAMEPLAY_ESTIMATE, and mine kinds are generic with no national type claimed.
+
+| What the game says | Source |
+|---|---|
+| The Independence class carries the mine countermeasures package; USS Canberra (LCS 30) was the first to deploy with it, to Bahrain in May 2025 | [U.S. Navy, 27 May 2025](https://www.navy.mil/Press-Office/News-Stories/display-news/Article/4197774/uss-canberra-arrives-in-bahrain) |
+| The ship's uncrewed craft hunt with sonar and sweep for influence mines; neutralising from the ship itself is still in development, so she has no neutralisers here | [DOT&E FY2025 report, LCS](https://www.dote.osd.mil/Portals/97/pub/reports/FY2025/navy/2025lcs.pdf) |
+| The MH-60S finds mines and carries up to four neutralisers on a mission | [U.S. Navy fact file, AN/ASQ-235](https://www.navy.mil/Resources/Fact-Files/Display-FactFiles/Article/2167949/anasq-235-airborne-mine-neutralization-system-archerfish-amns-af) |
+| The MH-53E tows a hunting sonar, a magnetic sled and a mechanical sweep | [U.S. Naval Academy, MH-53E](https://usna.edu/NavalAviation/Helicopters/MH53E_SeaDragon.php) |
+| The loaded tanker Texaco Caribbean struck a mine off Fujairah on 10 August 1987 | [Los Angeles Times, 11 August 1987](https://www.latimes.com/archives/la-xpm-1987-08-11-mn-838-story.html) |
+
+The Fujairah Approach flies MH-53Es in 2027. The same DOT&E report says the ships replaced them in that region in June 2025. The mission's setting note says they were brought back.

@@ -1282,6 +1282,8 @@ static func interceptor_support_available(shooter: Unit, spec: WeaponSpec, threa
 		return false
 	if not spec.requires_radar_support():
 		return true
+	if Detection.guidance_jammed(shooter, threat.position, threat.spec.signature_factor):
+		return false
 	# A consort's detection is a cue, not illumination through the earth or an island.
 	var horizon := Detection.radar_horizon_nm(Detection.mast_or_altitude_m(shooter), threat.flight_altitude_m())
 	return shooter.position.distance_to(threat.position) <= horizon and not Detection.terrain_hides_weapon(shooter, threat)
@@ -1294,6 +1296,9 @@ static func track_support_available(shooter: Unit, spec: WeaponSpec, track: Trac
 		return false
 	if not spec.requires_radar_support() or track == null or track.domain != "air":
 		return true
+	# The plot does not say how big the target is; a full-sized aircraft is assumed.
+	if Detection.guidance_jammed(shooter, track.position, 1.0):
+		return false
 	# A height measured when the contact was last plotted says nothing about one that has since
 	# dropped out of sight: a coasting track is assumed to be on the deck.
 	var altitude := maxf(track.altitude_m, 0.0) if track.status == Track.Status.ACTIVE else 0.0

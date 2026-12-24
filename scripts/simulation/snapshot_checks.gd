@@ -83,7 +83,7 @@ static func _references(values: Variant, key: String) -> bool:
 ## A missing or cleared optional link stays null on older saves.
 const UNIT_LINKS := {
 	"$u": ["station_leader", "formation_leader", "home", "recovery_base", "tanking_on", "rescue_ship"],
-	"$t": ["investigation_track", "attack_track"]}
+	"$t": ["investigation_track", "attack_track", "jam_track"]}
 const WEAPON_LINKS := {
 	"$u": ["shooter", "acquired", "decoyed_by"], "$w": ["intercept_target"],
 	"$t": ["target_track"], "$ws": ["delivery_spec"]}
@@ -165,7 +165,7 @@ static func _shape_problem(snap: Dictionary) -> String:
 	for key in ["units", "tracks", "weapons"]:
 		if typeof(snap[key]) != TYPE_ARRAY:
 			return "%s" % key
-	for key in ["air_missions", "sonobuoys", "group_attacks", "ai"]:
+	for key in ["air_missions", "sonobuoys", "mines", "group_attacks", "ai"]:
 		if snap.has(key) and typeof(snap[key]) != TYPE_ARRAY:
 			return "%s" % key
 	for key in ["clock", "rng", "simulation", "managers", "objectives"]:
@@ -186,7 +186,7 @@ static func _shape_problem(snap: Dictionary) -> String:
 				var issue := _physical_record(d, pair[0] == "units")
 				if issue != "":
 					return "%s in %s #%d" % [issue, pair[0], d["id"]]
-	for key in ["tracks", "sonobuoys", "group_attacks"]:
+	for key in ["tracks", "sonobuoys", "mines", "group_attacks"]:
 		for d in snap.get(key, []):
 			if typeof(d) != TYPE_DICTIONARY:
 				return "a record in %s" % key
@@ -211,6 +211,20 @@ static func _shape_problem(snap: Dictionary) -> String:
 			return "sonobuoy position or expiry"
 		if typeof(b.get("faction")) != TYPE_STRING or not _finite(b.get("sensitivity_nm")) or not _finite(b.get("bottom_m", -1.0)) or not _finite(b.get("hydrophone_depth_m", 27.0)):
 			return "sonobuoy settings"
+	var mine_ids := {}
+	for mine: Dictionary in snap.get("mines", []):
+		var id: Variant = mine.get("id")
+		if typeof(id) != TYPE_INT or id < 1 or mine_ids.has(id):
+			return "mine id"
+		mine_ids[id] = true
+		var at: Variant = mine.get("position")
+		if not at is Vector2 or not at.is_finite() or not _finite(mine.get("depth_m")) or not MineManager.KINDS.has(mine.get("kind")):
+			return "mine position or kind"
+		if typeof(mine.get("faction")) != TYPE_STRING or typeof(mine.get("state")) != TYPE_INT or not mine.get("charted") is Dictionary or not mine.get("passed") is Dictionary:
+			return "mine settings"
+	var minefields := _minefield_problem(snap["managers"].get("MineManager", {}))
+	if minefields != "":
+		return minefields
 	var queues := _queue_problem(snap["managers"])
 	if queues != "":
 		return queues
@@ -224,8 +238,8 @@ static func _shape_problem(snap: Dictionary) -> String:
 			for plan in entry[2]:
 				if not plan is Dictionary:
 					return "ai plan"
-	for stream in ["sensor", "weapon", "damage", "director"]:
-		if stream == "director" and not snap["rng"].has(stream):
+	for stream in ["sensor", "weapon", "damage", "director", "mines"]:
+		if stream in ["director", "mines"] and not snap["rng"].has(stream):
 			continue
 		var pair: Variant = snap["rng"].get(stream)
 		if typeof(pair) != TYPE_ARRAY or pair.size() != 2 or typeof(pair[0]) != TYPE_INT or typeof(pair[1]) != TYPE_INT:
@@ -335,3 +349,16 @@ static func _missing_catalogue(v: Variant) -> String:
 		TYPE_OBJECT:
 			return "an object reference"
 	return ""
+
+
+static func _minefield_problem(record: Dictionary) -> String:
+	var areas: Variant = record.get("danger_areas", [])
+	if not areas is Array:
+		return "mine danger areas"
+	for area: Variant in areas:
+		if not area is Dictionary or not area.get("rect") is Rect2 or not area.get("warned") is Array or typeof(area.get("faction")) != TYPE_STRING or typeof(area.get("label")) != TYPE_STRING:
+			return "mine danger areas"
+	var searched: Variant = record.get("searched", {})
+	if not searched is Dictionary or searched.values().any(func(cells: Variant) -> bool: return not cells is Dictionary):
+		return "searched water"
+	return "" if _finite(record.get("_accum", 0.0)) else "mine timer"

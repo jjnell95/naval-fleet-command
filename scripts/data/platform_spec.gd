@@ -115,6 +115,18 @@ extends Resource
 @export var torpedo_decoy_count := 0
 @export var torpedo_decoy_effectiveness := 0.0
 
+## Mine countermeasures, all GAMEPLAY_ESTIMATE; see MineManager. `mine_hunt_nm` is how far each side of
+## her track the hunting sonar finds a mine, `mine_sweep_nm` how far each side a towed sweep sets one
+## off, `mine_neutralisers` how many charted mines she can destroy before restocking, and
+## `mine_speed_kn` the fastest she can go with the gear working.
+@export var mine_hunt_nm := 0.0
+@export var mine_sweep_nm := 0.0
+@export var mine_neutralisers := 0
+## What the sweep works on. An influence sweep pretends to be a ship and does nothing to a contact
+## mine; a helicopter can also tow cutters.
+@export var mine_sweep_kinds: PackedStringArray = ["contact", "moored", "bottom"]
+@export var mine_speed_kn := 8.0
+
 ## Recognition and configuration metadata. Performance remains estimated; capacity is physical.
 @export var role := ""
 @export var recognition_note := ""

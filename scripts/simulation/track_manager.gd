@@ -88,7 +88,7 @@ var _track_ids: Dictionary = {}
 var _dropped_ids: Dictionary = {}
 ## What a plot remembers of a contact it has dropped, should it turn up again where it was.
 const REMEMBERED_FIELDS: Array[String] = ["classification", "identity", "domain", "known_class", "known_category", "known_callsign",
-	"class_is_probable", "class_evidence", "identity_evidence", "identity_designated", "observation_time_s", "signature_time_s", "radar_recognition_s", "damage_estimate"]
+	"class_is_probable", "class_evidence", "identity_evidence", "identity_designated", "assumption", "observation_time_s", "signature_time_s", "radar_recognition_s", "damage_estimate"]
 var _next_number: Dictionary = {}  # faction -> int
 ## How many times a report has been filed in a picture, and a range solution worked from a track's
 ## bearings, for tests and the measuring tools.
@@ -687,9 +687,8 @@ func _update_classification(faction: String, t: Track, c: SensorContact, gain: f
 			t.class_is_probable = true
 			t.class_evidence = "Radar recognition"
 			var aff := String(recognition_affiliations.get(faction, {}).get(c.target.spec.id, ""))
-			if t.identity == "UNKNOWN" and not t.identity_designated and aff in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:
-				t.identity = aff
-				t.identity_evidence = "Scenario recognition brief"
+			if t.identity_open() and aff in ["HOSTILE", "NEUTRAL", "FRIENDLY"]:
+				t.settle_identity(aff, "Scenario recognition brief")
 	if c.visual_identification:
 		# A look recognises the class and the colours it wears; the name is read only close to.
 		t.classification = maxi(t.classification, Track.Classification.CLASS_KNOWN) as Track.Classification
@@ -709,8 +708,7 @@ func _update_classification(faction: String, t: Track, c: SensorContact, gain: f
 			t.visual_since = now
 		t.visual_seen = now
 		if (c.visual_named or now - t.visual_since >= VISUAL_MARKINGS_S) and not t.identity_designated:
-			t.identity = "NEUTRAL" if neutral_factions.has(c.target.faction) else ("FRIENDLY" if c.target.faction == faction else "HOSTILE")
-			t.identity_evidence = "Visual markings"
+			t.settle_identity("NEUTRAL" if neutral_factions.has(c.target.faction) else ("FRIENDLY" if c.target.faction == faction else "HOSTILE"), "Visual markings")
 	if t.domain == "land" and t.has_kinematics:
 		# Known now to stand ashore: whatever motion was fitted before was the scatter of its plots.
 		_reset_kinematics(t)
@@ -744,14 +742,68 @@ const DESIGNATION_EVIDENCE := "Commander's designation"
 func designate(faction: String, t: Track, identity: String) -> bool:
 	if t == null or t.owner_faction != faction or t.confirmed_destroyed or t.status == Track.Status.LOST or not DESIGNATIONS.has(identity):
 		return false
-	var changed := t.identity != identity or t.identity_designated != (identity != "UNKNOWN")
+	var changed := t.identity != identity or t.identity_designated != (identity != "UNKNOWN") or t.assumption == "assumed"
 	t.identity = identity
+	t.assumption = "declined" if identity == "UNKNOWN" else ""
 	t.identity_designated = identity != "UNKNOWN"
 	t.identity_evidence = DESIGNATION_EVIDENCE if identity != "UNKNOWN" else ""
 	if changed:
 		picture_revision += 1
 		track_classified.emit(faction, t)
 	return true
+
+
+## The fast-air rule, off unless a side turns it on: an unidentified aircraft the plot has held above
+## FAST_AIR_KN, heading for one of the side's ships or bases, for FAST_AIR_HOLD_S is entered as
+## hostile, on assumption. Read from the plot alone, so a poor track can be wrong. Crews do not fire
+## on an assumption (Track.confirmed_hostile), and any evidence or the commander overrides it.
+const FAST_AIR_KN := 500.0
+const FAST_AIR_HOLD_S := 25.0  # longer than one velocity estimate stands, so one bad fit is not enough
+const FAST_AIR_CONE_DEG := 45.0
+const FAST_AIR_EVIDENCE := "Assumed: fast and closing"
+
+signal track_assumed_hostile(faction: String, track: Track)
+var assume_fast_air: Dictionary = {}  # faction -> true
+
+
+func set_assume_fast_air(faction: String, on: bool) -> void:
+	if on:
+		assume_fast_air[faction] = true
+		return
+	assume_fast_air.erase(faction)
+	for t: Track in get_tracks(faction):
+		if t.assumption == "assumed":
+			t.settle_identity("UNKNOWN", "")
+			picture_revision += 1
+		t.fast_since = -1.0
+
+
+func assume_fast_aircraft(faction: String, own: Array, now: float) -> void:
+	if not assume_fast_air.has(faction):
+		return
+	for t: Track in get_tracks(faction):
+		if t.identity != "UNKNOWN" or t.assumption != "":
+			continue
+		if t.identity_designated or t.classification >= Track.Classification.CLASS_KNOWN or not _fast_and_closing(t, own):
+			t.fast_since = -1.0
+			continue
+		if t.fast_since < 0.0:
+			t.fast_since = now
+		if now - t.fast_since < FAST_AIR_HOLD_S:
+			continue
+		t.settle_identity("HOSTILE", FAST_AIR_EVIDENCE)
+		t.assumption = "assumed"
+		picture_revision += 1
+		track_assumed_hostile.emit(faction, t)
+
+
+static func _fast_and_closing(t: Track, own: Array) -> bool:
+	if t.status != Track.Status.ACTIVE or t.reported or t.is_bearing_only() or not t.has_kinematics or t.speed_kn <= FAST_AIR_KN or t.mover() != "air":
+		return false
+	for u: Unit in own:
+		if u.alive and not u.is_aircraft() and u.faction == t.owner_faction and absf(Geo.heading_delta(t.course_deg, Geo.bearing_deg(t.position, u.position))) <= FAST_AIR_CONE_DEG:
+			return true
+	return false
 
 
 ## Attribute a visibly originating hostile weapon only when the launcher is held locally,
@@ -766,10 +818,9 @@ func observe_hostile_launch(observer: Unit, weapon: Weapon, now: float) -> void:
 		return
 	for key in [_local_keys.get(observer, ""), observer.faction if observer.datalink_connected() else ""]:
 		var t := find_track(key, weapon.shooter)
-		if t != null and t.identity != "HOSTILE":
-			t.identity = "HOSTILE"
+		if t != null and not t.confirmed_hostile():
+			t.settle_identity("HOSTILE", "Observed hostile launch")
 			picture_revision += 1
-			t.identity_evidence = "Observed hostile launch"
 			t.identity_designated = false
 			if t.networked:
 				track_classified.emit(observer.faction, t)

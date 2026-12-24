@@ -536,6 +536,8 @@ static func orders_text(u: Unit, weapon_manager: WeaponManager = null, group_att
 		return "Transit" if not u.waypoints.is_empty() else "On station"
 	if u.in_formation():
 		return "Station on %s" % u.formation_leader.callsign
+	if u.clearing_mines():
+		return "Clearing mines (%d legs sailed)" % u.patrol_legs_completed
 	if u.patrol_active:
 		return "Patrol circuit (%d legs sailed)" % u.patrol_legs_completed
 	if not u.waypoints.is_empty():
@@ -594,7 +596,11 @@ static func sensors_text(u: Unit) -> String:
 	if u.emcon == Unit.Emcon.SILENT:
 		parts.append("EMCON silent")
 	if u.jamming():
-		parts.append("Jamming")
+		if u.jam_track == null:
+			parts.append("Jamming all in reach")
+		else:
+			var beyond := not u.jam_track.is_bearing_only() and u.position.distance_to(u.jam_track.position) > u.jam_reach_nm()
+			parts.append("Jamming track %s%s" % [track_number_for_track(u.jam_track), ", out of reach" if beyond else ""])
 	return "  ".join(parts)
 
 
@@ -627,7 +633,7 @@ static func track_rows(t: Track, ref: Unit, now: float) -> Array:
 	var title := t.description()
 	rows.append([[title.capitalize() if title == title.to_upper() else title, TITLE]])
 	rows.append(_kv("TRACK #", track_number_for_track(t)))
-	rows.append(_kv("IDENTITY", t.identity, identity_key(t.identity)))
+	rows.append(_kv("IDENTITY", "ASSUMED HOSTILE" if t.assumption == "assumed" else t.identity, identity_key(t.identity)))
 	rows.append(_kv("PLOT", plot_text(t, now), ALERT if t.status != Track.Status.ACTIVE else VALUE))
 	# Held kinematics read plainly, as the own platform's do; POSITION states the uncertainty.
 	if t.has_kinematics and not t.is_bearing_only():

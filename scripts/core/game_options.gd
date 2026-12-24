@@ -34,7 +34,7 @@ const CLASSIC_SCALES: Array[float] = [1.0, 2.0, 4.0, 8.0]
 const CLASSIC_CEILING: float = CLASSIC_SCALES[-1]
 ## The single options, in menu order; "" is a separator. Shared by the desk's OPTIONS menu, the
 ## chip's menu and the CDS Gameplay submenu; option_text and option_tooltip give their words.
-const OPTION_KEYS := ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array", "", "voice", "ambient"]
+const OPTION_KEYS := ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array", "assume_fast_air", "", "voice", "ambient"]
 
 var time_scales: Array[float] = NORMAL_SCALES.duplicate()
 var missile_defence := DEFENCE_AUTO
@@ -42,6 +42,7 @@ var engage_on_hostile_id := false
 var submarine_comms := false
 var air_initiative := false
 var auto_array := false
+var assume_fast_air := false
 var voice := false
 var ambient := true
 
@@ -94,6 +95,8 @@ static func option_text(key: String) -> String:
 			return "Aircraft initiative"
 		"auto_array":
 			return "Automatic towed arrays"
+		"assume_fast_air":
+			return "Assume fast aircraft hostile"
 		"voice":
 			return "Crew voice"
 		"ambient":
@@ -116,6 +119,8 @@ static func option_tooltip(key: String) -> String:
 			return "Idle airborne aircraft may act on a confirmed hostile on their own plot. Your orders, missions and return flights take priority. Cancel fire pauses initiative for that sortie."
 		"auto_array":
 			return "The crew handles the array at low speed. Recover manually to keep it stowed until you restart the search or re-enable this option."
+		"assume_fast_air":
+			return "Unidentified aircraft held above 500 knots and closing on your ships or bases are marked hostile. Crews still wait for proof or your order before firing. A civil aircraft or a poor track can be marked by mistake."
 		"voice":
 			return "Short crew reports over the radio."
 		"ambient":
@@ -138,6 +143,8 @@ func option_on(key: String) -> bool:
 			return air_initiative
 		"auto_array":
 			return auto_array
+		"assume_fast_air":
+			return assume_fast_air
 		"voice":
 			return voice
 		"ambient":
@@ -161,6 +168,8 @@ func toggled(key: String) -> GameOptions:
 			o.air_initiative = not air_initiative
 		"auto_array":
 			o.auto_array = not auto_array
+		"assume_fast_air":
+			o.assume_fast_air = not assume_fast_air
 		"voice":
 			o.voice = not voice
 		"ambient":
@@ -170,7 +179,7 @@ func toggled(key: String) -> GameOptions:
 
 ## NORMAL, CLASSIC or CUSTOM, from the values.
 func preset() -> String:
-	if air_initiative or auto_array:
+	if air_initiative or auto_array or assume_fast_air:
 		return CUSTOM
 	var rules_normal := _same_scales(time_scales, NORMAL_SCALES) and missile_defence == DEFENCE_AUTO and not engage_on_hostile_id and not submarine_comms
 	if rules_normal:
@@ -203,7 +212,7 @@ func label() -> String:
 func summary() -> String:
 	var parts := PackedStringArray()
 	parts.append("%s ceiling" % SimClock.speed_text(ceiling()))
-	if air_initiative or auto_array:
+	if air_initiative or auto_array or assume_fast_air:
 		# Leave room for every active rule on the two-line compact desk.
 		parts.append("manual defence" if manual_missile_defence() else "auto defence")
 		if engage_on_hostile_id:
@@ -212,6 +221,8 @@ func summary() -> String:
 			parts.append("air initiative")
 		if auto_array:
 			parts.append("auto arrays")
+		if assume_fast_air:
+			parts.append("fast air hostile")
 		if submarine_comms:
 			parts.append("sub comms")
 	else:
@@ -229,8 +240,10 @@ func summary_lines() -> PackedStringArray:
 	out.append("Missile defence: %s" % ("manual — area SAMs fire only when ordered (X); close-in guns and point-defence missiles fire by themselves" if manual_missile_defence() else "automatic"))
 	out.append("Auto-attack after investigation: %s" % ("on, within the rules of engagement" if engage_on_hostile_id else "off"))
 	out.append("Submarine communications: %s" % ("150 ft / 46 m communication windows (gameplay abstraction)" if submarine_comms else "immediate orders"))
-	if air_initiative or auto_array:
+	if air_initiative or auto_array or assume_fast_air:
 		out.append("Aircraft initiative %s · automatic towed arrays %s" % ["on" if air_initiative else "off", "on" if auto_array else "off"])
+	if assume_fast_air:
+		out.append("Fast aircraft closing on the force: assumed hostile, crews do not fire on the assumption")
 	out.append("Crew voice %s · ambient sound %s" % ["on" if voice else "off", "on" if ambient else "off"])
 	return out
 
@@ -253,6 +266,7 @@ func to_dict() -> Dictionary:
 		"submarine_comms": submarine_comms,
 		"air_initiative": air_initiative,
 		"auto_array": auto_array,
+		"assume_fast_air": assume_fast_air,
 		"voice": voice,
 		"ambient": ambient,
 	}
@@ -279,6 +293,7 @@ static func from_dict(d: Dictionary) -> GameOptions:
 	o.submarine_comms = _flag(d, "submarine_comms", false)
 	o.air_initiative = _flag(d, "air_initiative", false)
 	o.auto_array = _flag(d, "auto_array", false)
+	o.assume_fast_air = _flag(d, "assume_fast_air", false)
 	o.voice = _flag(d, "voice", false)
 	o.ambient = _flag(d, "ambient", true)
 	return o

@@ -377,7 +377,7 @@ func _refresh() -> void:
 		if u.ready_alert > 0:
 			chips.append(_chip("READY ALERT %d" % u.ready_alert, UITheme.HEX_ACCENT))
 		if u.jamming():
-			chips.append(_chip("JAMMING", UITheme.HEX_EW))
+			chips.append(_chip("JAMMING" if u.jam_track == null else "JAMMING %s" % DataDisplay.track_number_for_track(u.jam_track), UITheme.HEX_EW))
 		if u.fire > 0.0:
 			chips.append(_chip("FIRE %d%%%s" % [int(round(u.fire * 100.0)), " SPREADING" if Damage.fire_out_of_control(u, _units_near(u)) else ""], UITheme.HEX_RED))
 		if u.flooding > 0.0:
@@ -430,6 +430,8 @@ func _refresh() -> void:
 				lines.append(_kv("LAND AT", u.recovery_base.callsign))
 			if u.spec.sonobuoy_count > 0:
 				lines.append(_kv("BUOYS", "%d" % u.sonobuoys))
+		if MineManager.capable(u):
+			lines.append(_kv("MINES", "%d neutralisers" % u.mine_neutralisers if u.spec.mine_neutralisers > 0 else "hunts and sweeps"))
 		if u.in_formation():
 			lines.append(_kv("STATN", "on %s, %.1f nm off station" % [u.formation_leader.callsign, u.position.distance_to(Formation.station_for(u))]))
 		if not u.waypoints.is_empty():

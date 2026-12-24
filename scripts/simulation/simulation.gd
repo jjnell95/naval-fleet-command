@@ -22,6 +22,7 @@ var aviation_manager: AviationManager
 var air_mission_manager: AirMissionManager
 var group_attack_manager: GroupAttackManager
 var mission_manager: MissionManager
+var mine_manager: MineManager
 var scenario: Dictionary = {}
 var scenario_name := ""
 var player_faction := "BLUE"
@@ -95,6 +96,11 @@ func _ready() -> void:
 	group_attack_manager.track_manager = track_manager
 	group_attack_manager.weapon_manager = weapon_manager
 	add_child(group_attack_manager)
+	mine_manager = MineManager.new()
+	mine_manager.name = "MineManager"
+	mine_manager.unit_manager = unit_manager
+	mine_manager.weapon_manager = weapon_manager
+	add_child(mine_manager)
 	mission_manager = MissionManager.new()
 	mission_manager.name = "MissionManager"
 	mission_manager.unit_manager = unit_manager
@@ -130,6 +136,7 @@ func load_scenario(path: String, document: Dictionary = {}) -> bool:
 	sensor_manager.rng.seed = base_seed
 	weapon_manager.rng.seed = base_seed ^ 0x5EED
 	Damage.rng.seed = base_seed ^ 0xDA46
+	mine_manager.lay(scenario, base_seed ^ 0x313E)
 	# Objectives exist before the forces do, as on a restore: a doctrine order the commander's
 	# preset gives each arriving unit (Classic's manual missile defence) is a recorded order.
 	mission_manager.configure(scenario)
@@ -175,6 +182,7 @@ func _install_scenario(sc: Dictionary, path: String) -> void:
 	aviation_manager.clear()
 	air_mission_manager.clear()
 	group_attack_manager.clear()
+	mine_manager.clear()
 	mission_manager.player_faction = player_faction
 	director.install(scenario)
 
@@ -366,6 +374,7 @@ func _step(dt: float) -> void:
 	_update_light()
 	_tick_operation_events(SimClock.sim_time)
 	unit_manager.tick(dt, SimClock.sim_time)
+	mine_manager.tick(dt, SimClock.sim_time)
 	for e: Dictionary in Damage.tick(unit_manager.tick_roster().active, dt):
 		var u: Unit = e["unit"]
 		casualty_event.emit(u, e["event"])
@@ -404,6 +413,7 @@ func _step(dt: float) -> void:
 		# aircraft in their envelope. An AI side does this through its own controller.
 		if not ai_controllers.has(player_faction):
 			_crew_choices()
+			track_manager.assume_fast_aircraft(player_faction, unit_manager.tick_roster().active, SimClock.sim_time)
 			AirDefence.engage_hostile_aircraft(unit_manager, track_manager, weapon_manager, SimClock.sim_time, [player_faction])
 		TorpedoDefence.run_cycle(unit_manager, threat_manager, weapon_manager, SimClock.sim_time)
 		SubmarineInitiative.run_cycle(unit_manager, threat_manager)
@@ -453,7 +463,7 @@ func _idle_aircraft(u: Unit) -> void:
 	if air_mission_manager.mission_for(u) != null or group_attack_manager.group_for(u) != null:
 		return
 	for track: Track in track_manager.tracks_for(u):
-		if track.identity != "HOSTILE" or track.status != Track.Status.ACTIVE or track.reported or track.is_bearing_only():
+		if not track.confirmed_hostile() or track.status != Track.Status.ACTIVE or track.reported or track.is_bearing_only():
 			continue
 		if track.confirmed_destroyed or not track.visible_to(u) or weapon_manager.faction_commitment(u.faction, track) > 0:
 			continue

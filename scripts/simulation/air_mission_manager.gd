@@ -299,7 +299,7 @@ func _strike_target_rejection(base: Unit, target: Track) -> String:
 		return "Strike missions attack ships and installations"
 	if base.roe == Unit.Roe.HOLD:
 		return "Weapons hold"
-	if base.roe == Unit.Roe.TIGHT and target.identity != "HOSTILE":
+	if base.roe == Unit.Roe.TIGHT and not target.confirmed_hostile():
 		return "Identify contact first (weapons tight)"
 	return ""
 
@@ -1350,7 +1350,7 @@ func _cap_look(m: AirMission, a: Unit, task: Dictionary) -> void:
 		if not _probably_air(t):
 			continue
 		var d := _cap_priority(m, a, t)
-		if t.identity == "HOSTILE":
+		if t.confirmed_hostile():
 			# One coming in on the fighter itself comes first, however many are already on it.
 			var threat := threatens(a, t)
 			if threat:
@@ -1365,7 +1365,7 @@ func _cap_look(m: AirMission, a: Unit, task: Dictionary) -> void:
 				best = t
 				best_d = d
 				attack = true
-		elif not attack and not recalled and t.identity == "UNKNOWN" and t.classification < Track.Classification.CLASS_KNOWN:
+		elif not attack and not recalled and t.identity_open() and (t.classification < Track.Classification.CLASS_KNOWN or t.assumption == "assumed"):
 			# The look is called off at the ring and the pursuit; it is sent only inside them by the
 			# same gap the intercept keeps, or one at the edge is sent and recalled by turns, and only
 			# on a radar fix: a position worked up from bearings can move a hundred miles at the next.
@@ -1471,7 +1471,7 @@ static func met_over_guarded(m: AirMission, t: Track, shot_at: Vector2) -> bool:
 ## fired on it, or is about to. A fighter turns to answer it whatever else it is doing. A fighter is
 ## sent on one only `margin` inside that reach, and kept on it out to the reach itself.
 static func threatens(a: Unit, t: Track, margin := 0.0, closing_cos := CLOSING_COS) -> bool:
-	if t.identity != "HOSTILE" or not _probably_air(t) or not t.has_kinematics or t.speed_kn <= 0.0:
+	if not t.confirmed_hostile() or not _probably_air(t) or not t.has_kinematics or t.speed_kn <= 0.0:
 		return false
 	var d := t.position.distance_to(a.position)
 	if d > aam_reach_nm(a) - margin or d < 0.01:
@@ -1647,7 +1647,7 @@ func _recon_look(m: AirMission, a: Unit, task: Dictionary) -> void:
 			continue
 		# A contact already hostile needs no look, and a look at a ship is close enough to be shot
 		# at: an unarmed sensor aircraft leaves ships to its radar and ESM from the stand-off.
-		if t.identity == "HOSTILE" or (_unarmed_fixed_wing(a) and _ship_to_avoid(t)):
+		if t.confirmed_hostile() or (_unarmed_fixed_wing(a) and _ship_to_avoid(t)):
 			continue
 		# A look from the air identifies what can be seen. A submarine contact is the ASW
 		# mission's: an early-warning aircraft sent to circle one would circle it until bingo.

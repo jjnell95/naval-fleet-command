@@ -73,6 +73,9 @@ static func refusal(scenario: Dictionary) -> String:
 	var briefing := briefing_problem(scenario)
 	if briefing != "":
 		return briefing
+	var fields := MineManager.problem(scenario.get("minefields", []))
+	if fields != "":
+		return fields
 	var research := {}
 	var groups: Array = [scenario.get("units", [])]
 	var events: Variant = scenario.get("events", [])
@@ -258,6 +261,7 @@ static func populate(um: UnitManager, scenario: Dictionary, expected: Array[Dict
 		u.radar_on = bool(ud.get("radar_on", true))
 		u.health = spec.health
 		u.decoys = int(ud.get("decoys", spec.decoy_count))
+		u.mine_neutralisers = spec.mine_neutralisers
 		u.torpedo_decoys = int(ud.get("torpedo_decoys", spec.torpedo_decoy_count))
 		u.depth_m = clampf(float(ud.get("depth_m", 0.0)), 0.0, spec.max_depth_m)
 		u.ordered_depth_m = u.depth_m
@@ -533,6 +537,7 @@ static func _spawn_aircraft(spec: PlatformSpec, host: Unit, callsign: String, sq
 	a.health = spec.health
 	a.decoys = spec.decoy_count
 	a.torpedo_decoys = spec.torpedo_decoy_count
+	a.mine_neutralisers = spec.mine_neutralisers
 	a.flight_state = Unit.FlightState.STOWED
 	a.fuel_s = spec.endurance_s
 	a.sonobuoys = spec.sonobuoy_count

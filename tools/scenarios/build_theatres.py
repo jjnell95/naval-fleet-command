@@ -1,4 +1,4 @@
-"""Six 2027 operations in the Western Pacific, the Gulf and the Mediterranean.
+"""Four 2027 operations in the Western Pacific, the Gulf and the Mediterranean.
 
     python3 tools/scenarios/build_theatres.py     # rebuilds the 2027 theatre catalogue, then the missions
 
@@ -175,6 +175,65 @@ def hormuz():
     return s
 
 
+def fujairah_approach():
+    s = Scenario("gulf_02_fujairah", "GULF OF OMAN: THE FUJAIRAH APPROACH", 25.3, 56.7, 130, 27,
+                 layer=(30, 0.3), cz_range_nm=0, sea_state=2, wind_kn=10, visibility_nm=9, start="2027-06-02T02:30:00",
+                 neutral_factions=["NEUTRAL"], seed=47,
+                 description=("Someone has mined the anchorage off Fujairah. Two loaded tankers wait to seaward with nowhere else to go. "
+                              "Open a lane, bring both of them into the anchorage and hold them there for five minutes, inside six and a half hours. "
+                              "USS Canberra hunts mines and sweeps for them with offboard vehicles. USS Lewis B. Puller has two Sea Dragons that tow sweeps. "
+                              "The three Knighthawks destroy what is found, four mines a sortie. USS Paul Ignatius guards all of them, because none of them can guard herself. "
+                              "The port authority has marked the water it fears. It does not know where the mines are, how many there are or what kind."))
+    s.meta("Gulf of Oman", "Intermediate", 45, "Mine countermeasures commander",
+           "Mine hunting, sweeping and neutralising; choosing where to cut a lane, how wide to make it and when it is safe enough to use",
+           "Bring both tankers into the anchorage. You will never be told the lane is clear; decide how sure you need to be.",
+           ["Hook Canberra and choose Clear mines in an area. Click two corners of a box across the lane you want. The preview gives the time for one pass.",
+            "Launch the helicopters from Puller and Canberra (F3), hook them once airborne and give them a box of their own, ahead of the ship. Sea Dragons sweep every kind of mine; Canberra's sweep does nothing to a contact mine. Knighthawks carry four neutralisers and go back for more.",
+            "Shaded water has been searched once. A bottom mine is hard to find and one pass misses some. A big ship at speed is what sets it off, so bring the tankers through slowly.",
+            "Fast boats will come from the north for the tankers and Canberra. Put Paul Ignatius in their way and attack them once they are identified; nobody else here can. She can also feel her way through a field with active sonar below ten knots, but only for moored mines."],
+           setting_note="A fictional June 2027 crisis. Real geography and class names; the deployment and the minefields are invented. The Sea Dragons left the region in 2025 and are brought back for this one. In August 1987 the loaded tanker Texaco Caribbean struck a mine approaching this anchorage.")
+    anchorage = [-13.0, -3.0]
+    # Not the Hormuz convoy: a tanker lost there would be missing here with Carry losses on.
+    tankers = ["MT Dhofar Star", "MT Celtic Reach"]
+    s.unit("civ_tanker_vlcc", tankers[0], "BLUE", [8.0, -5.0], 270, 0, radar_on=True)
+    s.unit("civ_tanker_vlcc", tankers[1], "BLUE", [10.0, -7.5], 270, 0, radar_on=True)
+    s.unit("usn_lcs_independence", "USS Canberra (LCS 30)", "BLUE", [-3.5, -3.5], 270, 6, air_wing=[
+        {"platform": "usn_helo_mh60s", "count": 1, "squadron": "HSC det", "callsign": "Archer", "first_modex": 11}])
+    s.unit("usn_esb_puller", "USS Lewis B. Puller (ESB 3)", "BLUE", [1.0, -9.0], 270, 0, air_wing=[
+        {"platform": "usn_mh53e", "count": 2, "squadron": "AMCM det", "callsign": "Dragon", "first_modex": 1},
+        {"platform": "usn_helo_mh60s", "count": 2, "squadron": "HSC det", "callsign": "Knight", "first_modex": 21}])
+    s.unit("usn_ddg_arleigh_burke_iia", "USS Paul Ignatius (DDG 117)", "BLUE", [-4.0, 5.0], 0, 10)
+    for i in range(4):
+        s.unit("irn_fac_peykaap3", "Peykaap %d" % (i + 1), "RED", [4.0 + 1.2 * i, 52.0 + 1.0 * (i % 2)], 190, 25,
+               ai_posture="breakout", patrol=[[2.0, 20.0], [4.0, -4.0]])
+    s.unit("irn_ssm_ghadir", "Ghadir", "RED", [6.0, 14.0], 200, 3, depth_m=28, radar_on=False, patrol=[[2.0, 4.0], [9.0, -2.0]])
+    s.unit("civ_fishing_trawler", "Dhow Al Bahr", "NEUTRAL", [3.0, 16.0], 180, 6, patrol=[[12.0, 6.0], [14.0, 24.0]])
+    s.unit("civ_merchant_bulk", "MV Sohar Trader", "NEUTRAL", [22.0, -20.0], 340, 12, patrol=[[18.0, 40.0], [24.0, -24.0]])
+    # Four fields round one anchorage, each a different problem. The east side, straight in from
+    # sea, is thick with moored influence mines. The north is bottom mines, the hardest to find. The
+    # south is contact mines a hunter sees easily. A few more lie in the anchorage itself, so a lane
+    # that stops at its edge is not finished.
+    s.d["minefields"] = [
+        dict(id="east", faction="RED", kind="moored", depth_m=16, rows=8, columns=10, corners_nm=[[-11.2, -5.5], [-9.2, -0.5]],
+             reported_to="BLUE", reported_nm=[[-17.0, -8.5], [-7.5, 2.5]], label="PORT AUTHORITY: MINES REPORTED"),
+        dict(id="north", faction="RED", kind="bottom", rows=4, columns=8, corners_nm=[[-15.0, -0.8], [-11.5, 1.2]]),
+        dict(id="south", faction="RED", kind="contact", depth_m=5, rows=5, columns=10, corners_nm=[[-15.5, -7.4], [-11.2, -5.6]]),
+        dict(id="anchorage", faction="RED", kind="bottom", rows=3, columns=4, corners_nm=[[-14.4, -4.6], [-11.6, -1.6]]),
+    ]
+    s.d["map"].update(focus_center_nm=[-3.5, -1.0], focus_extent_nm=34)
+    s.objectives("Bring both tankers into the Fujairah anchorage. A holed tanker or the loss of Canberra fails the mission.",
+        [arrival("anchorage", tankers, anchorage, 1.8, "Both tankers reached the anchorage")],
+        [protected(tankers + ["USS Canberra (LCS 30)"]),
+         # One mine does not sink a tanker this size, but it closes the port. Without this a rush
+         # through the field was worth the gamble.
+         {"id": "tanker_holed", "type": "unit_damaged", "callsigns": tankers, "health_below": 0.8, "text": "A loaded tanker was holed and the port closed"},
+         {"id": "neutral_sunk", "type": "unit_lost", "caused_by": "BLUE", "callsigns": ["Dhow Al Bahr", "MV Sohar Trader"], "text": "Neutral vessel sunk by own fire"},
+         {"id": "deadline", "type": "time_elapsed", "seconds": 23400, "text": "The tankers were ordered away"}])
+    s.d["objectives"]["victory"][0]["count"] = 2
+    s.forces("US: 1 littoral combat ship with 1 helicopter, 1 expeditionary base with 4 helicopters, 1 destroyer, 2 chartered tankers  ·  Iran: 4 fast attack craft, 1 midget submarine, minefields of unknown extent  ·  Neutral traffic")
+    return s
+
+
 def tartus_line():
     s = Scenario("med_01_tartus", "EASTERN MEDITERRANEAN: THE TARTUS LINE", 34.4, 33.8, 300, 26,
                  layer=(90, 0.5), cz_range_nm=25, sea_state=3, wind_kn=14, visibility_nm=10, start="2027-10-06T04:10:00",
@@ -229,7 +288,7 @@ def tartus_line():
     return s
 
 
-BUILDERS = [taiwan_strait, hormuz, tartus_line]
+BUILDERS = [taiwan_strait, hormuz, tartus_line, fujairah_approach]
 
 
 if __name__ == "__main__":

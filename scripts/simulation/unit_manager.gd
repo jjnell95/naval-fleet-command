@@ -13,6 +13,7 @@ signal investigation_ended(unit: Unit, track: Track, reason: String)
 signal attack_ended(unit: Unit, track: Track, reason: String)
 ## The platform went back to its standing assignment by itself: after a task ("Contact classified",
 ## "Target destroyed") or after refuelling. A return the commander ordered is an ordinary order.
+signal jamming_ended(unit: Unit, track: Track, reason: String)
 signal station_resumed(unit: Unit, reason: String)
 ## A return to station could not be made: the guide was lost, the circuit is blocked, the airframe
 ## is committed to recovery. The platform keeps its present orders.
@@ -186,6 +187,8 @@ func tick(dt: float, now := -1.0) -> void:
 		if u.formation_leader != null:
 			top_speed = u.effective_max_speed()
 			Formation.step(u, top_speed, axes)
+		if u.jam_track != null:
+			_step_jamming(u)
 		var was_blocked := u.coast_blocked
 		Movement.step(u, dt, top_speed)
 		if u.coast_blocked and not was_blocked:
@@ -203,6 +206,45 @@ func tick(dt: float, now := -1.0) -> void:
 		if TickRoster.idle(a):
 			_invalidate_roster()
 			break
+
+
+## An aimed jammer keeps its beam on the plot. When the contact is gone it goes back to covering
+## every radar in reach; silenced or landed, it has simply stopped.
+func _step_jamming(u: Unit) -> void:
+	var t := u.jam_track
+	var reason := ""
+	if not u.jamming():
+		u.jam_track = null
+		return
+	if t.confirmed_destroyed:
+		reason = "Target destroyed"
+	elif t.status == Track.Status.LOST:
+		reason = "Contact lost"
+	elif t.identity in ["FRIENDLY", "NEUTRAL"]:
+		reason = "Contact is not hostile"
+	if reason != "":
+		u.jam_track = null
+		jamming_ended.emit(u, t, reason)
+
+
+## Why this platform cannot aim a jammer at this contact, or "". Judged from the plot alone: whether
+## the contact has a radar, and whether it is on, is for ESM to say.
+static func jam_rejection(u: Unit, track: Track) -> String:
+	if u == null or not u.alive or not u.has_jammer():
+		return "No jammer aboard"
+	if not u.is_engageable() or u.submerged():
+		return "Must be airborne to jam" if u.is_aircraft() else "Cannot jam while submerged"
+	if track == null:
+		return "" if u.jam_track != null else "Already jamming every radar in reach"
+	if track.status == Track.Status.LOST or track.confirmed_destroyed:
+		return "Contact lost"
+	if track.identity in ["FRIENDLY", "NEUTRAL"]:
+		return "Contact is not hostile"
+	if track.domain == "subsurface":
+		return "No radar to jam on a submerged contact"
+	if not track.is_bearing_only() and u.position.distance_to(track.position) > u.jam_reach_nm():
+		return "Out of jamming reach, %.0f nm" % u.jam_reach_nm()
+	return ""
 
 
 ## A task received over the link continues on the boat's own sensor picture once it dives.
@@ -346,11 +388,15 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			return TowedArray.capable(u) and (u.array_search_active or u.array_phase != TowedArray.Phase.STOWED)
 		Order.Type.SNORKEL:
 			return SubmarinePower.snorkel_rejection(u, order.automatic) == ""
+		Order.Type.JAM:
+			return jam_rejection(u, order.track) == ""
 		Order.Type.INVESTIGATE:
 			return investigation_rejection(u, order.track) == ""
 		Order.Type.ATTACK:
 			return attack_rejection(u, order.track, order.weapon_id) == ""
 		Order.Type.PATROL:
+			if order.station_label == Order.MINE_CLEARANCE:
+				return MineManager.clearance_rejection(u, order.route) == ""
 			return patrol_rejection(u, order.route) == ""
 		Order.Type.RETURN_TO_STATION:
 			return station_rejection(u) == ""
@@ -381,7 +427,7 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 				return false
 			# The circuit as ordered, not the points still ahead: those may include the way
 			# round a coast to its first corner, which is no part of it.
-			if u.patrol_active and patrol_rejection(u, u.station_route if not u.station_route.is_empty() else u.waypoints, order.speed_kn, false, true) != "":
+			if u.patrol_active and not u.clearing_mines() and patrol_rejection(u, u.station_route if not u.station_route.is_empty() else u.waypoints, order.speed_kn, false, true) != "":
 				return false
 			return _steerable(u)
 		Order.Type.MOVE, Order.Type.SET_COURSE, Order.Type.STOP, Order.Type.CLEAR_WAYPOINTS:
@@ -455,7 +501,11 @@ static func station_rejection(u: Unit) -> String:
 		return "Aircraft committed to fuel or recovery"
 	match u.station_kind:
 		"patrol":
-			var reason := patrol_rejection(u, u.station_circuit_from_here(), u.station_speed(), true, true)
+			var reason := ""
+			if u.station_label == Order.MINE_CLEARANCE:
+				reason = MineManager.clearance_rejection(u, u.station_route)
+			else:
+				reason = patrol_rejection(u, u.station_circuit_from_here(), u.station_speed(), true, true)
 			return "" if reason == "" else "Station unavailable: " + reason.to_lower()
 		"formation":
 			if u.station_leader == null or not u.station_leader.alive:
@@ -547,7 +597,7 @@ static func investigation_rejection(u: Unit, track: Track, planning := true) -> 
 		return "Contact range unresolved"
 	# A probable class from an emitter or a sound is not an identity: a contact still UNKNOWN is
 	# worth closing to look at whatever the library made of it.
-	if track.classification >= Track.Classification.CLASS_KNOWN and track.identity != "UNKNOWN":
+	if track.classification >= Track.Classification.CLASS_KNOWN and track.identity != "UNKNOWN" and track.assumption != "assumed":
 		return "Contact classified"
 	if not track.position.is_finite():
 		return "Contact position unavailable"
@@ -619,7 +669,7 @@ func set_engage_on_hostile_id(faction: String, on: bool) -> void:
 func _engage_identified(u: Unit, track: Track, started: int) -> bool:
 	if not bool(engage_on_hostile_id.get(u.faction, false)) or u.station_identify_only:
 		return false
-	if track.identity != "HOSTILE" or u.order_generation != started:
+	if not track.confirmed_hostile() or u.order_generation != started:
 		return false
 	if attack_rejection(u, track) != "":
 		return false
@@ -664,7 +714,7 @@ static func attack_rejection(u: Unit, track: Track, weapon_id := "") -> String:
 		return "Protected identity"
 	if u.roe == Unit.Roe.HOLD:
 		return "Weapons hold"
-	if u.roe == Unit.Roe.TIGHT and track.identity != "HOSTILE":
+	if u.roe == Unit.Roe.TIGHT and not track.confirmed_hostile():
 		return "Identify contact first (weapons tight)"
 	if not track.position.is_finite():
 		return "Contact position unavailable"
@@ -1240,6 +1290,7 @@ func clear() -> void:
 			u.deployment_changed.disconnect(_invalidate_roster)
 		u.clear_investigation()
 		u.clear_attack()
+		u.jam_track = null
 		u.home = null
 		u.rescue_ship = null
 		u.recovery_base = null

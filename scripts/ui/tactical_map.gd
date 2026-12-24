@@ -27,6 +27,7 @@ signal track_selected(track: Track)
 signal move_order_requested(world_pos: Vector2, append: bool)
 signal patrol_order_requested(order: Order)
 signal engage_requested(track: Track)
+signal mine_clearance_requested(area: Rect2)
 ## The classic display's default verbs: a bare right-click on a hostile contact attacks it with
 ## the hooked platforms, on an unidentified one investigates it. Main issues the orders.
 signal attack_requested(track: Track)
@@ -173,6 +174,7 @@ const COL_RADIO_ALERT := Color("ff5050")
 const COL_RADIO_ADVICE := Color(0.78, 0.8, 0.84, 0.72)
 ## The commander's own marks, circles and corridors: a colour no contact or own symbol uses.
 const COL_ANNOTATION := Color(0.96, 0.62, 0.96, 0.9)
+const COL_MINE := Color(0.96, 0.42, 0.86, 0.95)  # the magenta a printed chart keeps for danger areas
 const COL_FIRE := Color(1.0, 0.55, 0.22)
 const DEFAULT_WIND_FROM_DEG := 250.0  # prevailing winter westerlies, when a scenario names none
 
@@ -277,6 +279,9 @@ var _pick_origin := Vector2.INF
 var _pick_radius_nm := 0.0
 var _patrol_corner := Vector2.ZERO
 var _patrol_started := false
+var _patrol_clearing := false  # the two corners are a box to clear of mines, not a circuit
+var _searched_runs: Array[Rect2] = []
+var _searched_revision := -1
 var keyboard_navigation_enabled := true
 ## A right-click menu is up. Its window takes the keys, but the chart polls the keyboard itself, so
 ## without this the arrows that walk the menu would scroll the chart underneath it.
@@ -667,8 +672,9 @@ func toggle_ruler() -> void:
 		queue_redraw()
 
 
-func set_patrol_mode(enabled: bool) -> void:
+func set_patrol_mode(enabled: bool, clearing := false) -> void:
 	set_move_mode(false)
+	_patrol_clearing = clearing
 	if enabled and _has_controllable_selection():
 		interaction_mode = InteractionMode.PATROL
 		_patrol_started = false
@@ -1440,6 +1446,13 @@ func _handle_mouse_button(e: InputEventMouseButton) -> void:
 						_patrol_corner = screen_to_world(e.position)
 						_patrol_started = true
 						tool_step_changed.emit()
+					elif _patrol_clearing:
+						var area := Rect2(_patrol_corner, screen_to_world(e.position) - _patrol_corner).abs()
+						if clearance_accepted(area) > 0:
+							mine_clearance_requested.emit(area)
+							set_move_mode(false)
+						else:
+							add_effect(screen_to_world(e.position), "refused")
 					else:
 						var patrol := Order.patrol_box(_patrol_corner, screen_to_world(e.position))
 						var valid := false
@@ -2515,11 +2528,13 @@ func _draw() -> void:
 		_draw_weapon_ring()
 		if Debug.enabled:
 			_draw_truth()
+		_draw_mines()
 		_draw_sonobuoys()
 		_draw_relative_motion()
 		var plot_start := Time.get_ticks_usec()
 		_hover.begin(self)
 		_draw_tracks()
+		_draw_jamming()
 		var tracks_end := Time.get_ticks_usec()
 		_draw_units()
 		var units_end := Time.get_ticks_usec()
@@ -2773,6 +2788,9 @@ func _draw_pick_preview() -> void:
 func _draw_patrol_preview() -> void:
 	if not _mouse_inside or not _chart_accepts_point(_mouse):
 		return
+	if _patrol_clearing:
+		_draw_clearance_preview()
+		return
 	var label := "PATROL: click first corner"
 	var col := COL_ROUTE
 	if _patrol_started:
@@ -2793,6 +2811,51 @@ func _draw_patrol_preview() -> void:
 			_draw_plus(a, 4.0, col)
 		var span := (screen_to_world(_mouse) - _patrol_corner).abs()
 		label = "PATROL %.1f × %.1f NM — click to assign (%d/%d)" % [span.x, span.y, accepted, selected.size()] if accepted > 0 else reason
+	_preview_lines.append(label)
+	_preview_color = col
+
+
+## The box shared out among the hooked mine countermeasures platforms, one strip each, side by side
+## across the lanes: [unit, order] rows. A strip a platform cannot work is left out.
+func clearance_orders(area: Rect2) -> Array:
+	var able := selected.filter(func(u: Unit) -> bool: return MineManager.capable(u))
+	var rows: Array = []
+	if not area.has_area():
+		return rows
+	var across := area.size.y <= area.size.x
+	for i in able.size():
+		var share := area
+		if across:
+			share = Rect2(area.position + Vector2(0.0, area.size.y * i / able.size()), Vector2(area.size.x, area.size.y / able.size()))
+		else:
+			share = Rect2(area.position + Vector2(area.size.x * i / able.size(), 0.0), Vector2(area.size.x / able.size(), area.size.y))
+		var order := Order.mine_clearance(share, able[i].spec, able[i].position)
+		if MineManager.clearance_rejection(able[i], order.route) == "":
+			rows.append([able[i], order])
+	return rows
+
+
+func clearance_accepted(area: Rect2) -> int:
+	return clearance_orders(area).size()
+
+
+func _draw_clearance_preview() -> void:
+	var label := "CLEAR MINES: click first corner"
+	var col := COL_MINE
+	if _patrol_started:
+		var area := Rect2(_patrol_corner, screen_to_world(_mouse) - _patrol_corner).abs()
+		var rows := clearance_orders(area)
+		var hours := 0.0
+		for row: Array in rows:
+			var route: Array[Vector2] = row[1].route
+			var length := 0.0
+			for i in range(1, route.size()):
+				length += route[i].distance_to(route[i - 1])
+				_draw_chart_dashes(world_to_screen(route[i - 1]), world_to_screen(route[i]), Color(col, 0.7), 1.0, 5.0)
+			hours = maxf(hours, length / maxf(row[1].speed_kn, 1.0))
+		col = COL_MINE if not rows.is_empty() else COL_HOSTILE
+		draw_rect(Rect2(world_to_screen(_patrol_corner), _mouse - world_to_screen(_patrol_corner)).abs(), col, false, 1.0)
+		label = "CLEAR %.1f × %.1f NM — one pass %d min, %d platform%s" % [area.size.x, area.size.y, ceili(hours * 60.0), rows.size(), "" if rows.size() == 1 else "s"] if not rows.is_empty() else "No hooked platform can clear this area"
 	_preview_lines.append(label)
 	_preview_color = col
 
@@ -3576,6 +3639,75 @@ func _draw_weapon_ring() -> void:
 
 
 ## A drop can expire between deck cycles, before AviationManager removes it.
+## What the player's side knows about mines: the areas it has been told to fear, the water its
+## hunters have been over, and each mine it has charted. Never a mine nobody has found.
+func _draw_mines() -> void:
+	if simulation == null or simulation.mine_manager == null:
+		return
+	var mines := simulation.mine_manager
+	var view := Rect2(Vector2.ZERO, size)
+	if _searched_revision != mines.revision:
+		_searched_revision = mines.revision
+		_searched_runs = searched_runs(mines.searched.get(player_faction, {}))
+	for run in _searched_runs:
+		var box := Rect2(world_to_screen(run.position), Vector2.ZERO).expand(world_to_screen(run.end))
+		if view.intersects(box):
+			draw_rect(box, Color(COL_WAYPOINT, 0.13))
+	for area in mines.danger_areas:
+		if area["faction"] != player_faction:
+			continue
+		var rect: Rect2 = area["rect"]
+		var box := Rect2(world_to_screen(rect.position), Vector2.ZERO).expand(world_to_screen(rect.end))
+		if not view.intersects(box):
+			continue
+		draw_rect(box, Color(COL_MINE, 0.05))
+		var corners := [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]
+		for i in 4:
+			_draw_chart_dashes(corners[i], corners[(i + 1) % 4], COL_MINE, 1.0, 7.0)
+		if box.size.x > 24.0:
+			_queue_caption(box.position + Vector2(4, -4), area["label"], 11, COL_MINE, false, Vector2.INF, _corner_alts(area["label"], 11, 4.0))
+	for mine in mines.charted_by(player_faction):
+		var at := world_to_screen(mine.position)
+		if view.has_point(at):
+			MapSymbols.draw_mine(self, at, COL_MINE if mine.live() else Color(COL_DESTROYED_OWN, 0.6), mine.live(), clampf(ppn * 0.05, 2.5, 6.0))
+
+
+## Searched cells joined into one strip per run along a row, so a wide area is a few hundred
+## rectangles that never overlap and so never darken.
+static func searched_runs(cells: Dictionary) -> Array[Rect2]:
+	var rows := {}
+	for cell: Vector2i in cells:
+		if not rows.has(cell.y):
+			rows[cell.y] = []
+		rows[cell.y].append(cell.x)
+	var out: Array[Rect2] = []
+	var step := MineManager.CELL_NM
+	for y: int in rows:
+		var row: Array = rows[y]
+		row.sort()
+		var first: int = row[0]
+		for i in row.size():
+			if i + 1 == row.size() or row[i + 1] != row[i] + 1:
+				out.append(Rect2(first * step, y * step, (row[i] - first + 1) * step, step))
+				if i + 1 < row.size():
+					first = row[i + 1]
+	return out
+
+
+func mine_hover_lines(at: Vector2) -> PackedStringArray:
+	if simulation == null or simulation.mine_manager == null:
+		return PackedStringArray()
+	for mine in simulation.mine_manager.charted_by(player_faction):
+		if world_to_screen(mine.position).distance_to(at) > 6.0 + SYMBOL_PICK_MARGIN_PX:
+			continue
+		if not mine.live():
+			return PackedStringArray(["Mine cleared"])
+		var lines := PackedStringArray([str(MineManager.KINDS[mine.kind]["name"]), "%d m deep" % roundi(mine.depth_m)])
+		lines.append("Your own field" if mine.faction == player_faction else "Ships steer round it. Clear it with a mine countermeasures platform.")
+		return lines
+	return PackedStringArray()
+
+
 func _draw_sonobuoys() -> void:
 	if aviation_manager == null:
 		return
@@ -3665,6 +3797,17 @@ static func bearing_line_start(t: Track, ref: Unit) -> Vector2:
 	if t.bearing_origin.is_finite():
 		return t.bearing_origin
 	return SubmarineComms.reported_position(ref) if ref != null else Vector2.INF
+
+
+## Which contact each own jammer is aimed at: a dashed line to it and a dot under its symbol.
+func _draw_jamming() -> void:
+	for u in _own_units():
+		if u.jam_track == null or not u.jamming():
+			continue
+		var target := world_to_screen(u.jam_track.position)
+		_draw_chart_dashes(world_to_screen(u.position), target, UITheme.COL_EW, 2.0, 8.0)
+		if Rect2(Vector2.ZERO, size).has_point(target):
+			draw_circle(target + Vector2(0.0, 15.0), 3.0, UITheme.COL_EW)
 
 
 func _draw_tracks() -> void:
@@ -4967,6 +5110,8 @@ func _draw_hover_card() -> void:
 	var lines := PackedStringArray()
 	if t == null:
 		lines = buoy_hover_lines(_mouse)
+		if lines.is_empty():
+			lines = mine_hover_lines(_mouse)
 		if not lines.is_empty():
 			_draw_card(lines, COL_BUOY)
 			return

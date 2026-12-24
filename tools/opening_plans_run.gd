@@ -22,6 +22,7 @@ const PLANS := {
 	"aegis_bastion": ["forward_picket", "close_screen"],
 	"pacific_02_taiwan_strait": ["forward_cap", "strike_group"],
 	"gulf_01_hormuz": ["close_convoy", "sweep_ahead"],
+	"gulf_02_fujairah": ["swept_lane", "run_the_field"],
 	"med_01_tartus": ["direct_transit", "screen_first"],
 	"lifeline_01_marianas": ["heavy_pair", "mixed_lift"],
 	"lifeline_02_crossdeck": ["two_decks", "single_deck"],
@@ -35,7 +36,7 @@ const PLANS := {
 const CAP_S := {
 	"cold_war_01_convoy": 10860.0, "cold_war_02_barrier": 21660.0, "cold_war_03_carrier": 9000.0,
 	"aegis_bastion": 14460.0, "pacific_02_taiwan_strait": 18060.0, "gulf_01_hormuz": 36060.0,
-	"med_01_tartus": 30000.0,
+	"med_01_tartus": 30000.0, "gulf_02_fujairah": 23460.0,
 	"arctic_01_ice_edge": 4860.0, "arctic_02_soundings": 4860.0,
 	"lifeline_01_marianas": 3660.0, "lifeline_02_crossdeck": 3360.0, "lifeline_03_squall": 3660.0,
 }
@@ -68,6 +69,11 @@ const AL_DHAFRA := "Al Dhafra Air Base"
 const HORMUZ_LANE: Array[Vector2] = [Vector2(-13.4, 12.0), Vector2(13.4, -3.0), Vector2(48.4, -45.0)]
 ## Where the Poseidon lays buoys: the Gulf of Oman approaches the convoy has to cross last.
 const HORMUZ_EXIT_ASW := Vector2(32.0, -28.0)
+const CANBERRA := "USS Canberra (LCS 30)"
+const ANCHORAGE_TANKERS := ["MT Dhofar Star", "MT Celtic Reach"]
+const PULLER_ESB := "USS Lewis B. Puller (ESB 3)"
+## The lane straight in from sea, a little wider than the anchorage is deep.
+const FUJAIRAH_LANE := Rect2(-14.6, -4.2, 6.2, 2.4)
 const MISTRAL := "FS Mistral (L 9013)"
 const DE_GAULLE := "FS Charles de Gaulle (R 91)"
 const DORIA := "ITS Andrea Doria (D 553)"
@@ -276,6 +282,18 @@ func _open() -> void:
 				_order(_u(name), Order.set_speed(0.0))
 			_order(_u(LANGUEDOC), Order.form_up(_u(TANKERS[0]), Vector2(0.0, -2.0)))
 			_air(AL_DHAFRA, AirMission.Kind.ASW, "usn_mpa_p8a", 1, HORMUZ_EXIT_ASW, 15.0)
+		"gulf_02_fujairah/swept_lane":
+			# Every clearance platform on one lane; the tankers wait for two passes over it.
+			_clear_lane(_u(CANBERRA))
+			for i in 2:
+				_order(_u(PULLER_ESB), Order.launch_aircraft("usn_mh53e"))
+				_order(_u(PULLER_ESB), Order.launch_aircraft("usn_helo_mh60s"))
+			_order(_u(CANBERRA), Order.launch_aircraft("usn_helo_mh60s"))
+			_order(_u(IGNATIUS), Order.move(Vector2(-2.0, 4.0)))
+			for i in 2:
+				_order(_u(ANCHORAGE_TANKERS[i]), Order.move(Vector2(-4.5 + 1.5 * i, -3.0)))
+		"gulf_02_fujairah/run_the_field":
+			_enter_anchorage(13.0)
 		"med_01_tartus/direct_transit":
 			# Mistral goes at once behind Andrea Doria, under the carrier's and Akrotiri's fighters.
 			_tartus_transit()
@@ -425,6 +443,19 @@ func _step() -> void:
 			_hunt_reported_submarine()
 			_fire_from_station([IGNATIUS, DUNCAN, LANGUEDOC], "surface", true)
 			_fire_from_station([LANGUEDOC, IGNATIUS, DUNCAN], "subsurface")
+		"gulf_02_fujairah/swept_lane":
+			for u: Unit in sim.unit_manager.units:
+				if u.faction == player and MineManager.capable(u) and u.airborne() and not u.returning and not u.clearing_mines():
+					_clear_lane(u)
+				elif u.faction == player and MineManager.capable(u) and u.is_aircraft() and u.flight_state == Unit.FlightState.STOWED:
+					_order(u.home, Order.launch_aircraft(u.spec.id))
+			if now >= 14400.0 and _once("tankers_sail"):
+				_enter_anchorage(6.0)
+			_engage([IGNATIUS], "surface", 25.0)
+			_engage([IGNATIUS], "subsurface", 8.0)
+		"gulf_02_fujairah/run_the_field":
+			_engage([IGNATIUS], "surface", 25.0)
+			_engage([IGNATIUS], "subsurface", 8.0)
 		"med_01_tartus/direct_transit":
 			_follow_box("holding_box", [MISTRAL])
 			_engage([DORIA, PROVENCE], "surface", 60.0)
@@ -437,6 +468,18 @@ func _step() -> void:
 			_engage([DORIA, PROVENCE], "surface", 60.0)
 			_engage([SUFFREN], "subsurface", 15.0)
 			_engage([PROVENCE, SUFFREN], "land", 600.0, func(t: Track) -> bool: return t.known_category.contains("battery"))
+
+
+func _clear_lane(u: Unit) -> void:
+	_order(u, Order.mine_clearance(FUJAIRAH_LANE, u.spec, u.position))
+
+
+func _enter_anchorage(speed_kn: float) -> void:
+	for i in 2:
+		var tanker := _u(ANCHORAGE_TANKERS[i])
+		_order(tanker, Order.move(Vector2(-7.5, -3.0)))
+		_order(tanker, Order.move(Vector2(-12.4 - 0.9 * i, -3.2 + 0.4 * i), true))
+		_order(tanker, Order.set_speed(speed_kn))
 
 
 # --- Shared pieces of plans --------------------------------------------------------------
@@ -757,6 +800,10 @@ func _note(text: String) -> void:
 
 ## --trace: launches, impacts, losses and ended attacks as they happen, for reading a trial.
 func _trace() -> void:
+	sim.mine_manager.mine_struck.connect(func(u: Unit, m: NavalMine) -> void:
+		print("[trace] %d %s struck a %s mine in %s, %.0f%% hull left" % [int(clock.sim_time), u.callsign, m.kind, m.field_id, 100.0 * u.health / u.spec.health]))
+	sim.mine_manager.mine_cleared.connect(func(m: NavalMine, by: Unit, how: String) -> void:
+		print("[trace] %d %s %s a %s mine in %s" % [int(clock.sim_time), by.callsign, how, m.kind, m.field_id]))
 	var wm := sim.weapon_manager
 	wm.weapon_launched.connect(func(shooter: Unit, spec: WeaponSpec, track: Track, rounds: int) -> void:
 		print("[trace] %.0f %s fires %d × %s at %s" % [clock.sim_time, shooter.callsign, rounds, spec.short_name, track.label() if track != null else "?"]))

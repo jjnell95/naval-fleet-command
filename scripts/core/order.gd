@@ -7,7 +7,7 @@ extends RefCounted
 ## so members are only ever appended and none is removed. RETIRED_45 holds the number of an order
 ## for exercise equipment the game no longer has: nothing creates it and no unit acts on it, and it
 ## stays so that SET_REPAIR_PRIORITY and WITHDRAW_SUB_ORDER keep the numbers saved engagements hold.
-enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, RETIRED_45, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER, SET_AIR_INITIATIVE, SET_AUTO_ARRAY, PREPARE_AIRCRAFT, AIRLIFT, RESCUE, EVACUATE }
+enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, RETIRED_45, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER, SET_AIR_INITIATIVE, SET_AUTO_ARRAY, PREPARE_AIRCRAFT, AIRLIFT, RESCUE, EVACUATE, JAM }
 
 var type: Type = Type.STOP
 var target_pos := Vector2.ZERO
@@ -96,6 +96,14 @@ static func designate(target: Track, identity: String) -> Order:
 	o.type = Type.DESIGNATE
 	o.track = target
 	o.designation = identity
+	return o
+
+
+## Aim a jammer at one contact's radar, or with no contact spread it over every radar in reach again.
+static func jam(target: Track = null) -> Order:
+	var o := Order.new()
+	o.type = Type.JAM
+	o.track = target
 	return o
 
 
@@ -346,6 +354,32 @@ static func patrol_box(a: Vector2, b: Vector2) -> Order:
 	return patrol([a, Vector2(b.x, a.y), b, Vector2(a.x, b.y)])
 
 
+## Mine clearance is a patrol: up and down parallel lanes over the box, `lane_nm` apart, at hunting
+## speed, over and over until retasked. The lanes run along the longer side and start at the end
+## nearest `from`. Nothing else about the task differs, so stations, fuel and interruptions work as
+## they do for any circuit.
+const MINE_CLEARANCE := "MINE CLEARANCE"
+const MAX_MINE_LANES := 16
+
+
+static func mine_clearance(area: Rect2, spec: PlatformSpec, from: Vector2) -> Order:
+	var across := area.size.y <= area.size.x  # lanes run east and west
+	var depth := area.size.y if across else area.size.x
+	var lanes := clampi(ceili(depth / MineManager.lane_width_nm(spec) - 1e-6), 1, MAX_MINE_LANES)
+	var points: Array[Vector2] = []
+	for i in lanes:
+		var off := depth * (i + 0.5) / lanes
+		var a := area.position + (Vector2(0.0, off) if across else Vector2(off, 0.0))
+		var b := a + (Vector2(area.size.x, 0.0) if across else Vector2(0.0, area.size.y))
+		points.append_array([a, b] if i % 2 == 0 else [b, a])
+	if points[-1].distance_to(from) < points[0].distance_to(from):
+		points.reverse()
+	var o := patrol(points)
+	o.station_label = MINE_CLEARANCE
+	o.speed_kn = spec.mine_speed_kn
+	return o
+
+
 static func set_course(deg: float) -> Order:
 	var o := Order.new()
 	o.type = Type.SET_COURSE
@@ -583,6 +617,8 @@ func describe() -> String:
 			return "DESIGNATE %s %s" % [track.id if track != null else "?", designation]
 		Type.ATTACK:
 			return "ATTACK %s%s" % [track.id if track != null else "?", " with " + weapon_id if weapon_id != "" else ""]
+		Type.JAM:
+			return "JAM %s" % (track.id if track != null else "ALL IN REACH")
 		Type.SET_COURSE:
 			return "COURSE %s" % Geo.format_bearing(heading_deg)
 		Type.SET_SPEED:
