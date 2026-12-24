@@ -249,10 +249,10 @@ func test_closest_approach_distinguishes_inbound_from_passing() -> void:
 	var u := _ship("BLUE", Vector2.ZERO)
 	var h := _harness([u])
 	var inbound := _incoming(h[2], _asm(), "RED", Vector2(0.0, 10.0), u)
-	var cpa := AirDefence.closest_approach(u, inbound)
+	var cpa := AirDefence.closest_approach(u, ThreatReport.exact(inbound), 0.0)
 	assert_near(cpa["cpa_nm"], 0.0, 0.01, "a round aimed at the ship closes to zero")
 	assert_true(cpa["time_s"] > 0.0)
-	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", inbound), u)
+	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(inbound)), u)
 
 	var passing := Weapon.new()
 	passing.id = 901
@@ -260,21 +260,23 @@ func test_closest_approach_distinguishes_inbound_from_passing() -> void:
 	passing.faction = "RED"
 	passing.position = Vector2(20.0, 10.0)
 	passing.heading_deg = 0.0  # heading north, 20 nm to the east
-	assert_true(AirDefence.threatened_unit(h[0], "BLUE", passing) == null, "a round passing 20 nm clear is not my problem")
+	assert_true(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(passing)) == null, "a round passing 20 nm clear is not my problem")
 
 	# A round pointed straight at the ship from beyond its own maximum range is not inbound on
 	# anything. This is what an air-to-air missile fired at an aircraft a long way off looks like
 	# geometrically, and counting it fills the threat board and spends the defensive cycle on a
 	# round that was never coming.
+	# Spec change (observed information): its reach was the exact weapon's own, which the crew cannot
+	# know. It is now what a round of that broad kind might have.
 	var far_shot := Weapon.new()
 	far_shot.id = 902
 	far_shot.spec = _asm()
 	far_shot.faction = "RED"
-	far_shot.position = Vector2(0.0, far_shot.spec.max_range_nm + 40.0)
+	far_shot.position = Vector2(0.0, AirDefence.NOMINAL_REACH_NM["missile"] + 40.0)
 	far_shot.heading_deg = 180.0  # aimed right down the throat
-	assert_true(AirDefence.threatened_unit(h[0], "BLUE", far_shot) == null, "a round that cannot reach me is not inbound")
-	far_shot.position = Vector2(0.0, far_shot.spec.max_range_nm - 5.0)
-	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", far_shot), u, "the same round inside its own reach is")
+	assert_true(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(far_shot)) == null, "a round that cannot reach me is not inbound")
+	far_shot.position = Vector2(0.0, AirDefence.NOMINAL_REACH_NM["missile"] - 5.0)
+	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(far_shot)), u, "the same round inside its own reach is")
 	_cleanup(h)
 
 
@@ -285,17 +287,14 @@ func test_a_round_locked_on_an_aircraft_is_not_charged_to_a_ship() -> void:
 	jet.spec.domain = "air"
 	jet.flight_state = Unit.FlightState.AIRBORNE
 	var h := _harness([ship, jet])
+	# Spec change (observed information): this went by the seeker's lock, which nobody can see. What
+	# a radar can see is that the round is a small anti-air missile, and that is what spares the ship.
 	var aam := _asm()
-	aam.max_range_nm = 45.0
+	aam.type = "aam"
 	var shot := _incoming(h[2], aam, "RED", Vector2(0.0, 60.0), jet, 903)
-	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", shot), jet,
-		"the round is going for what it locked onto")
-	# Nothing locked yet, and both friendlies are well outside the round's legs: it threatens
-	# nobody. Before this, the geometry alone charged it to whichever ship it happened to point at.
-	shot.acquired = null
+	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(shot)), jet, "the round is after the aircraft on its course, not the ship beyond it")
 	shot.position = Vector2(0.0, 200.0)
-	assert_true(AirDefence.threatened_unit(h[0], "BLUE", shot) == null,
-		"and an unlocked round from 200 nm threatens nothing it cannot reach")
+	assert_true(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(shot)) == null, "and from 200 nm it threatens nothing it could reach")
 	_cleanup(h)
 
 
@@ -308,7 +307,7 @@ func test_interceptors_are_not_treated_as_threats() -> void:
 	sam.faction = "RED"
 	sam.position = Vector2(0.0, 5.0)
 	sam.intercept_target = _incoming(h[2], _asm(), "RED", Vector2(0.0, 10.0), u)
-	assert_true(AirDefence.threatened_unit(h[0], "BLUE", sam) == null, "SAMs are not anti-ship rounds")
+	assert_true(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(sam)) == null, "SAMs are not anti-ship rounds")
 	_cleanup(h)
 
 
@@ -325,7 +324,7 @@ func test_an_unlocked_air_to_air_missile_cannot_cue_a_ship_response() -> void:
 	shot.heading_deg = 180.0
 	(h[2] as WeaponManager).in_flight.append(shot)
 	(h[1] as ThreatManager).mark_detected("BLUE", shot, 0.0, ship)
-	assert_true(AirDefence.threatened_unit(h[0], "BLUE", shot) == null, "the seeker cannot acquire a surface hull")
+	assert_true(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(shot)) == null, "the seeker cannot acquire a surface hull")
 	assert_true(AirDefence.inbound_threats(h[0], h[1], "BLUE").is_empty())
 	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], 0.0), 0, "do not waste ship SAMs")
 	assert_true(not DefensiveResponse.start_evasion(ship, h[0], h[1]), "do not abandon the route")
@@ -571,7 +570,7 @@ func test_every_close_in_gun_in_reach_fires_each_time_it_has_cycled() -> void:
 	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], 0.5), 0, "a mount that has not cycled does not fire")
 	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], 1), 6, "and each fires again once it has: no allowance of bursts runs out")
 	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], 2), 6)
-	assert_true(AirDefence._count_committed(h[2]).is_empty(), "gun bursts are not missiles in the air")
+	assert_true(AirDefence.interceptors_airborne(h[2], h[1], "BLUE").is_empty(), "gun bursts are not missiles in the air")
 	_cleanup(h)
 
 

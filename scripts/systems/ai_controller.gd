@@ -138,8 +138,8 @@ var _threat_revision := -1
 var _cycle_committed: Dictionary = {}
 var _commitment_revision := -1
 var _picture_revision := -1
-var _cycle_torpedoes: Array[Weapon] = []
-var _cycle_arms: Array[Weapon] = []
+var _cycle_torpedoes: Array[ThreatReport] = []
+var _cycle_arms: Array[ThreatReport] = []  # what may be anti-radiation missiles
 var _in_decision_cycle := false
 ## The side's picture as sorted for its units this decision cycle (_picture_for): by which of the
 ## picture's domains a unit can work, a bit each in the order of _cycle_domains.
@@ -190,13 +190,18 @@ func _refresh_threats() -> void:
 		if not _cycle_inbound.has(target):
 			_cycle_inbound[target] = []
 		_cycle_inbound[target].append(entry)
+		for other: Unit in AirDefence.others_hearing_loud(unit_manager, entry["report"], target, faction):
+			var hers := entry.duplicate()
+			hers["target"] = other
+			hers["time_s"] = (entry["report"] as ThreatReport).likely_arrival_s(other.position, threat_manager.now_s)
+			(_cycle_inbound.get_or_add(other, []) as Array).append(hers)
 	_cycle_torpedoes.clear()
 	_cycle_arms.clear()
-	for w: Weapon in threat_manager.get_threats(faction):
-		if w.spec.is_torpedo() and not w.is_interceptor():
-			_cycle_torpedoes.append(w)
-		if w.spec.is_anti_radiation():
-			_cycle_arms.append(w)
+	for r: ThreatReport in threat_manager.reports(faction):
+		if r.active() and r.category == "torpedo":
+			_cycle_torpedoes.append(r)
+		if r.active() and r.may_be_anti_radiation():
+			_cycle_arms.append(r)
 
 
 ## A round has struck this side's ship, or fallen close aboard: the crew knows it is being shot at
@@ -589,13 +594,17 @@ func _has_airborne(host: Unit, predicate: Callable) -> bool:
 
 
 ## A torpedo running through the water is the best clue anyone gets about where a submarine is.
-## Treating the weapon's position as a search datum is what turns an attack into a prosecution.
+## Treating the weapon's position as a search datum is what turns an attack into a prosecution. One
+## only heard on a bearing gives no place: the search starts down that bearing.
+const TORPEDO_BEARING_SEARCH_NM := 5.0  # GAMEPLAY_ESTIMATE
+
+
 func _note_torpedo_datum(u: Unit, b: Dictionary, now: float) -> void:
 	if threat_manager == null:
 		return
-	for w: Weapon in (_cycle_torpedoes if _in_decision_cycle else threat_manager.get_threats(faction)):
-		if w.phase != Weapon.Phase.DEAD and w.spec.is_torpedo() and not w.is_interceptor() and threat_manager.visible_to(u, w):
-			b["last_contact"] = w.position
+	for r: ThreatReport in (_cycle_torpedoes if _in_decision_cycle else threat_manager.reports(faction)):
+		if r.active() and r.category == "torpedo" and threat_manager.holds(u, r):
+			b["last_contact"] = r.position_at(now) if r.has_place() else r.bearing_origin + Geo.heading_to_vector(r.bearing_deg) * TORPEDO_BEARING_SEARCH_NM
 			b["last_contact_time"] = now
 			b["last_contact_domain"] = "subsurface"
 			return
@@ -615,7 +624,7 @@ func _inbound_on(u: Unit) -> Array:
 		picture = AirDefence.inbound_threats(unit_manager, threat_manager, faction, u)
 	var out: Array = []
 	for entry: Dictionary in picture:
-		if entry["target"] == u and threat_manager.visible_to(u, entry["weapon"]):
+		if entry["target"] == u and threat_manager.holds(u, entry["report"]):
 			out.append(entry)
 	return out
 
@@ -646,7 +655,7 @@ func _choose_state(u: Unit, b: Dictionary, hostiles: Array, unknowns: Array, inb
 
 static func _torpedo_among(inbound: Array) -> bool:
 	for entry: Dictionary in inbound:
-		if (entry["weapon"] as Weapon).spec.is_torpedo():
+		if (entry["report"] as ThreatReport).category == "torpedo":
 			return true
 	return false
 
@@ -745,8 +754,8 @@ func _pick_engagement(u: Unit, b: Dictionary, hostiles: Array, now: float, task 
 				bucket = THREAT_BUCKET
 			if bucket < 0:
 				continue  # neither the plan's business nor close enough to be a threat
-		if t.status != Track.Status.ACTIVE or t.confirmed_destroyed:
-			continue  # never shoot at a stale track, nor at one the side has already seen go down
+		if t.status != Track.Status.ACTIVE or t.confirmed_destroyed or t.presumed_lost():
+			continue  # never shoot at a stale track, nor at one the side has seen go down or reckons lost
 		if t.classification < Track.Classification.CLASS_KNOWN:
 			continue  # not confirmed hostile yet
 		# A cooldown is written only with the salvo it follows, so a contact never shot at has none
@@ -1078,8 +1087,9 @@ func _manage_battery(u: Unit, hostiles: Array, unknowns: Array) -> void:
 		return
 	var crowded := u.evasion_remaining_s > 0.0
 	if not crowded and threat_manager != null:
-		for w: Weapon in (_cycle_torpedoes if _in_decision_cycle else threat_manager.get_threats(faction)):
-			if w.phase != Weapon.Phase.DEAD and w.spec.is_torpedo() and threat_manager.visible_to(u, w) and w.position.distance_to(u.position) <= SNORKEL_CLEAR_NM:
+		for r: ThreatReport in (_cycle_torpedoes if _in_decision_cycle else threat_manager.reports(faction)):
+			# One with no range to it may be close.
+			if r.active() and r.category == "torpedo" and threat_manager.holds(u, r) and (not r.has_place() or r.position_at(threat_manager.now_s).distance_to(u.position) <= SNORKEL_CLEAR_NM):
 				crowded = true
 				break
 	if not crowded:
@@ -1193,8 +1203,7 @@ func _do_defend(u: Unit, b: Dictionary, inbound: Array, now: float) -> void:
 		return
 	var mean := Vector2.ZERO
 	for entry: Dictionary in inbound:
-		var w: Weapon = entry["weapon"]
-		mean += (w.position - u.position).normalized()
+		mean += Geo.heading_to_vector((entry["report"] as ThreatReport).bearing_from(u.position, now))
 	var away := Geo.vector_to_heading(-mean) if mean.length() > 0.001 else u.heading_deg
 	# An aircraft with a missile on it breaks hard, as the commander's own can be ordered to: the
 	# same manoeuvre, the same benefit against the seeker.
@@ -1548,7 +1557,7 @@ func _plan_target(p: AIPlan) -> Track:
 	var current: Track = null
 	var current_rank := 1 << 30
 	for t: Track in track_manager.get_tracks(faction):
-		if t.status == Track.Status.LOST or t.identity != "HOSTILE" or t.confirmed_destroyed:
+		if t.status == Track.Status.LOST or t.identity != "HOSTILE" or t.confirmed_destroyed or t.presumed_lost():
 			continue
 		var rank := p.priority_rank(t)
 		if rank < 0:
@@ -2317,8 +2326,10 @@ func _guiding_rounds(u: Unit) -> bool:
 	return false
 
 
-## An anti-radiation round this unit knows of, coming roughly its way and near enough to hear it.
+## A round this unit knows of that flies like an anti-radiation missile (ThreatReport), coming
+## roughly its way and near enough to hear it.
 const ARM_SHUTDOWN_CONE_DEG := 45.0  # GAMEPLAY_ESTIMATE
+const ARM_SHUTDOWN_NM := 45.0  # GAMEPLAY_ESTIMATE
 
 
 ## A ship with missiles to fight back or rounds to guide keeps radiating.
@@ -2332,12 +2343,13 @@ func _douse_for_inbound_arm(u: Unit) -> bool:
 		return false
 	if _can_shoot_missiles(u) or _guiding_rounds(u):
 		return false
-	for w: Weapon in (_cycle_arms if current else threat_manager.get_threats(faction)):
-		if w.phase == Weapon.Phase.DEAD or not w.spec.is_anti_radiation() or not threat_manager.visible_to(u, w):
+	for r: ThreatReport in (_cycle_arms if current else threat_manager.reports(faction)):
+		if not r.active() or not r.may_be_anti_radiation() or not threat_manager.holds(u, r):
 			continue
-		if w.position.distance_to(u.position) > w.spec.acquisition_radius_nm() * 1.5:
+		var at := r.position_at(threat_manager.now_s)
+		if at.distance_to(u.position) > ARM_SHUTDOWN_NM:
 			continue
-		if absf(Geo.heading_delta(w.heading_deg, Geo.bearing_deg(w.position, u.position))) <= ARM_SHUTDOWN_CONE_DEG:
+		if absf(Geo.heading_delta(r.course_deg, Geo.bearing_deg(at, u.position))) <= ARM_SHUTDOWN_CONE_DEG:
 			return true
 	return false
 

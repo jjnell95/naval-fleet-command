@@ -1345,6 +1345,9 @@ func _update_subject_label() -> void:
 			for e: Dictionary in _entries:
 				if e["key"] == key:
 					label = e.get("label", "")
+					var r: ThreatReport = e.get("report")
+					if r != null:
+						label = "%s, %s" % [r.label(), ThreatText.status_word(r)]
 					break
 		caption = event_caption(String(action.get("kind", "")), bool(action.get("own", false)), label)
 	elif track != null:

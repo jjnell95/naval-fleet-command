@@ -562,6 +562,9 @@ func _run(now: float, cycle: float, observers: Variant, closes: bool) -> void:
 		_buoy_pass(now)
 		Debug.time_add("sensors/buoys", Time.get_ticks_usec() - step)
 		step = Time.get_ticks_usec()
+		_effects_pass(now)
+		Debug.time_add("sensors/effects", Time.get_ticks_usec() - step)
+		step = Time.get_ticks_usec()
 		track_manager.tick(now, SENSOR_DT)
 		Debug.time_add("sensors/tracks", Time.get_ticks_usec() - step)
 		step = Time.get_ticks_usec()
@@ -987,6 +990,7 @@ func _report_visual(observer: Unit, target: Unit, d: float, slant: float, limit:
 	var c := SensorContact.make(target, target.position + Vector2(rng.randfn(0.0, error), rng.randfn(0.0, error)) if error > 0.1 else target.position, error, 1.0, 1.0, d, "visual", observer)
 	c.visual_identification = true
 	c.visual_named = slant <= limit * VISUAL_NAME_FRACTION
+	c.visible_damage = Detection.visible_damage(target)
 	c.sensor_id = "lookout"
 	c.sensor_name = "Visual recognition"
 	track_manager.observe_contact(observer.faction, c, now, SENSOR_DT)
@@ -1017,6 +1021,41 @@ func _buoy_pass(now: float) -> void:
 		for target: Unit in holds[faction]:
 			var buoys: Array = holds[faction][target]
 			_report_buoys(faction, target, buoys, now)
+
+
+## Who notices what has happened to somebody: every hit and loss still to be noticed is put to every
+## unit of the sides that hold the contact, then to the buoys, by one rule (Detection.effect_evidence)
+## for all of them. A dead unit is on no other pass's lists, so this is where a sinking is seen. The
+## strongest reports are filed first, in roster order, so a ship heard and seen to go down is one
+## report. Nothing is drawn from the random stream, and with nothing pending nothing is done.
+func _effects_pass(now: float) -> void:
+	if track_manager.pending_effects.is_empty():
+		return
+	for effect: Dictionary in track_manager.pending_effects:
+		var sides := track_manager.sides_holding(effect["unit"])
+		sides.erase(effect["side"])
+		if sides.is_empty():
+			continue
+		var fresh := now - float(effect["time"]) <= TrackManager.HIT_EFFECT_S
+		var reports: Array = []
+		for observer in unit_manager.tick_roster().active:
+			if not sides.has(observer.faction) or not observer.is_engageable():
+				continue
+			var on_radar := fresh and track_manager.held_on_radar(observer, effect["unit"], float(effect["time"]))
+			var evidence := Detection.effect_evidence(observer, effect, fresh, on_radar, now)
+			if not evidence.is_empty():
+				reports.append([observer.faction, observer, evidence, ""])
+		if fresh and aviation_manager != null:
+			for b in aviation_manager.sonobuoys:
+				if sides.has(b.faction) and b.alive_at(now):
+					var heard := Detection.heard_effect(b.position, effect)
+					if not heard.is_empty():
+						reports.append([b.faction, null, heard, "Sonobuoys"])
+		for rank in range(Track.ASSESSMENTS.size() - 1, 0, -1):
+			for r: Array in reports:
+				if Track.assessment_rank(r[2]["state"]) == rank:
+					track_manager.observe_effect(r[0], r[1], effect, r[2], now, r[3])
+	track_manager.settle_effects(now)
 
 
 func _report_buoys(faction: String, target: Unit, buoys: Array, now: float) -> void:
@@ -1072,7 +1111,7 @@ static func seeker_radiating(w: Weapon) -> bool:
 func _detect_weapons(now: float) -> void:
 	if threat_manager == null or weapon_manager == null:
 		return
-	threat_manager.begin_cycle()
+	threat_manager.begin_cycle(now)
 	if weapon_manager.in_flight.is_empty():
 		return
 	# Flatten the exact type/altitude range groups once. Do not rebuild each round's flight
@@ -1115,19 +1154,25 @@ func _detect_weapons(now: float) -> void:
 		group_noise.append(sqrt(maxf(spec.acoustic_signature, 0.01)))
 		torpedoes = torpedoes or group_torpedoes[group]
 	var water := Detection.sonar_environment_factor()
+	var filed := {}  # picture -> _RoundLooks
 	for observer in unit_manager.tick_roster().active:
 		if not observer.is_engageable():
 			continue
+		threat_manager.note_link(observer)
 		var radar_up := observer.radar_emitting()
 		var sonar_up := observer.has_sonar()
 		var surfaced := not observer.submerged()
 		if not radar_up and not sonar_up and not surfaced:
 			continue
 		var esm_root := -1.0
+		var esm_accuracy := 0.0
 		if surfaced:
 			for s in observer.sensors:
 				if s.kind == "esm":
-					esm_root = maxf(esm_root, sqrt(maxf(Detection.observer_height_m(observer, s), 0.0)))
+					var root := sqrt(maxf(Detection.observer_height_m(observer, s), 0.0))
+					if root > esm_root:
+						esm_root = root
+						esm_accuracy = s.bearing_accuracy_deg
 		var esm_efficiency := observer.sensor_efficiency()
 		# The observer's sets, once: Detection.best_weapon_detection_nm and torpedo_detection_nm
 		# weigh each of them against every group in the same order with the same arithmetic.
@@ -1140,11 +1185,13 @@ func _detect_weapons(now: float) -> void:
 					radar_air.append(s.range_air_nm)
 					radar_root.append(sqrt(maxf(s.antenna_height_m if height < 0.0 else height, 0.0)))
 		var sonar_gain := PackedFloat64Array()
+		var sonar_accuracy := INF  # of the best set listening
 		if sonar_up and torpedoes:
 			for s in observer.sensors:
 				if s.kind == "sonar" and s.passive_sensitivity_nm > 0.0 and Detection.sonar_sensor_ready(observer, s):
 					sonar_gain.append(s.passive_sensitivity_nm)
 					sonar_gain.append(Detection.self_noise_factor(observer, s))
+					sonar_accuracy = minf(sonar_accuracy, s.bearing_accuracy_deg)
 		var reaches := PackedFloat64Array()
 		var passive := PackedFloat64Array()  # the eye, and an intercept of a seeker that is transmitting
 		var intercept := PackedFloat64Array()
@@ -1168,6 +1215,13 @@ func _detect_weapons(now: float) -> void:
 		if furthest <= 0.0:
 			continue
 		var furthest_squared := furthest * furthest
+		# A raid seen by a whole force is looked at many times over, and only the nearest radar's look
+		# is worth filing. Each picture keeps, for every round, who holds it, the nearest such look so
+		# far and who hears its seeker; the looks are filed once every ship has had her turn.
+		var picture := ThreatManager.picture_key(observer)
+		if not filed.has(picture):
+			filed[picture] = _RoundLooks.new(weapons.size(), observer.faction)
+		var looks: _RoundLooks = filed[picture]
 		for i in weapons.size():
 			var w := weapons[i]
 			if w.faction == observer.faction or w.phase == Weapon.Phase.DEAD:
@@ -1181,15 +1235,100 @@ func _detect_weapons(now: float) -> void:
 			if held and not group_torpedoes[group]:
 				reach *= Detection.jam_penalty(observer, w.position)
 				held = reach > 0.0 and d_squared <= reach * reach
-			if not held:
-				# Neither needs the ship to transmit, and a jammer blinds neither.
-				held = d_squared <= passive[group] * passive[group]
-				if not held and radiating[i] == 1:
-					held = d_squared <= intercept[group] * intercept[group]
-			if not held:
+			# Neither the eye nor an intercept needs the ship to transmit, and a jammer blinds neither.
+			var seen := not held and d_squared <= passive[group] * passive[group]
+			var heard := radiating[i] == 1 and d_squared <= intercept[group] * intercept[group]
+			if not held and not seen and not heard:
 				continue
 			if Detection.terrain_hides_weapon(observer, w):
 				continue
-			threat_manager.mark_detected(observer.faction, w, now, observer)
-			if track_manager != null:
+			if held and not group_torpedoes[group] and d_squared > QUIET_SEEKER_NM * QUIET_SEEKER_NM:
+				if looks.holders[i] == null:
+					looks.holders[i] = threat_manager.holders(observer.faction, w, now)
+				(looks.holders[i] as Array).append(observer)
+				if d_squared < looks.nearest[i]:
+					looks.nearest[i] = d_squared
+					looks.who[i] = observer
+				if heard and looks.ears[i] == null:
+					looks.ears[i] = observer
+				if track_manager != null and w.time_alive_s <= 3.0:
+					track_manager.observe_hostile_launch(observer, w, now)
+				continue
+			threat_manager.mark_detected(observer.faction, w, now, observer,
+				_weapon_measurement(observer, w, sqrt(d_squared), group_altitudes[group], group_torpedoes[group], held, seen, heard, sonar_accuracy, esm_accuracy, esm_root >= 0.0))
+			if track_manager != null and (held or seen):
 				track_manager.observe_hostile_launch(observer, w, now)
+	for picture: String in filed:
+		var looks: _RoundLooks = filed[picture]
+		for i in weapons.size():
+			if looks.who[i] == null:
+				continue
+			var by: Unit = looks.who[i]
+			var m := _weapon_measurement(by, weapons[i], sqrt(looks.nearest[i]), group_altitudes[group_indices[i]], false, true, false, looks.ears[i] != null, 0.0, 0.0, false)
+			threat_manager.mark_detected(looks.faction, weapons[i], now, by, m)
+
+
+## One picture's looks at the rounds of a cycle, by the round's place in the cycle's list.
+class _RoundLooks:
+	var faction := ""
+	var nearest := PackedFloat64Array()
+	var who: Array = []
+	var ears: Array = []
+	var holders: Array = []
+
+	func _init(count: int, side: String) -> void:
+		faction = side
+		nearest.resize(count)
+		nearest.fill(INF)
+		for list: Array in [who, ears, holders]:
+			list.resize(count)
+
+
+## What this observer's set measured of one round, for ThreatReport.observe. GAMEPLAY_ESTIMATE.
+const RADAR_ROUND_ERROR_NM := 0.1
+const RADAR_ROUND_ERROR_PER_NM := 0.002
+const SIGHTED_ROUND_ERROR_NM := 0.2
+## An intercept is this strong only from a seeker this close.
+const STRONG_SEEKER_NM := 3.0
+## GAMEPLAY_ESTIMATE: a torpedo's screws inside this are loud enough to be taken as close.
+const LOUD_TORPEDO_NM := 3.0
+## Inside this a set hears a radar seeker, or the radar lighting its own ship up, whatever its
+## bearing. Hearing nothing there is itself a sign: the seeker is not a radar.
+const QUIET_SEEKER_NM := 5.0
+
+
+static func _weapon_measurement(observer: Unit, w: Weapon, d: float, altitude: float, torpedo: bool, held: bool, seen: bool, heard: bool, sonar_accuracy: float, esm_accuracy: float, listening: bool) -> Dictionary:
+	var m := {}
+	if torpedo:
+		m = _line(observer, w, "sonar", sonar_accuracy)
+		m["close"] = d <= LOUD_TORPEDO_NM
+	elif held:
+		m = {"source": "radar", "position": w.position, "error_nm": RADAR_ROUND_ERROR_NM + RADAR_ROUND_ERROR_PER_NM * d,
+			"altitude_m": w.spec.altitude_m if altitude < 0.0 else altitude}
+	elif seen:
+		m = {"source": "visual", "position": w.position, "error_nm": SIGHTED_ROUND_ERROR_NM,
+			"altitude_m": w.spec.altitude_m if altitude < 0.0 else altitude}
+	else:
+		m = _line(observer, w, "esm", esm_accuracy)
+		m["close"] = d <= STRONG_SEEKER_NM
+	if torpedo:
+		return m
+	if heard:
+		m["heard"] = true
+		m["type_name"] = w.spec.compact_name()
+		m["cue"] = "radar"
+	elif listening and d <= QUIET_SEEKER_NM:
+		# A round riding someone else's illumination sends nothing, but the ship lit up hears the beam.
+		var lit := w.spec.requires_radar_support() and w.shooter != null and w.shooter.radar_emitting() \
+				and w.target_track != null and w.target_track.truth == observer
+		m["cue"] = "radar" if lit else "quiet"
+	return m
+
+
+## A bearing with the set's own steady error on this round. The error is worked from who is
+## listening to what, never drawn: a saved engagement and its replay hear the same line.
+static func _line(observer: Unit, w: Weapon, source: String, accuracy: float) -> Dictionary:
+	var mixed := (w.id * 73856093) ^ (observer.id * 19349663)
+	var error := (float(mixed & 0xffff) / 65535.0 * 2.0 - 1.0) * accuracy
+	return {"source": source, "origin": observer.position, "accuracy_deg": accuracy,
+		"bearing_deg": fposmod(Geo.bearing_deg(observer.position, w.position) + error, 360.0)}

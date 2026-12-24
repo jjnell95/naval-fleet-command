@@ -526,6 +526,29 @@ static func ordnance_segments(pos: Vector2, heading_deg: float, spec: WeaponSpec
 	return points
 
 
+## A round known only by a report: the outline of its broad kind, open where the kind is all there is.
+static func threat_segments(pos: Vector2, r: ThreatReport) -> PackedVector2Array:
+	var f := Vector2(sin(deg_to_rad(r.course_deg)), -cos(deg_to_rad(r.course_deg)))
+	var side := f.orthogonal()
+	var points := PackedVector2Array()
+	if r.category == "torpedo" or not r.has_kinematics:
+		for i in 12:
+			points.append(pos + Vector2.from_angle(TAU * i / 12.0) * 3.0)
+			points.append(pos + Vector2.from_angle(TAU * (i + 1) / 12.0) * 3.0)
+		if r.has_kinematics:
+			points.append_array([pos - f * 6.0, pos + f * 3.0])
+		return points
+	if r.category == "shell":
+		return PackedVector2Array([pos - f * 4.0, pos + f * 4.0])
+	var nose := pos + f * 6.0
+	points.append_array([nose, pos - f * 4.0 + side * 3.5, nose, pos - f * 4.0 - side * 3.5])
+	if r.category == "ballistic":
+		points.append_array([pos - f * 7.0 + side * 3.5, pos - f * 7.0 - side * 3.5])
+	elif r.category == "air_missile":
+		points.append_array([pos - side * 4.0, pos + side * 4.0])
+	return points
+
+
 static func draw_ordnance(ci: CanvasItem, pos: Vector2, heading_deg: float, color: Color, spec: WeaponSpec) -> void:
 	ci.draw_multiline(ordnance_segments(pos, heading_deg, spec), color, 1.0, true)
 

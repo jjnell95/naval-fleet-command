@@ -64,7 +64,7 @@ func test_only_an_explicit_kill_report_survives_as_confirmed_on_restore() -> voi
 	assert_true(sim.load_scenario(PASSAGE))
 	var target := sim.unit_manager.get_faction_units("RED")[0]
 	sim.track_manager.observe("BLUE", target, target.position, 1.0, 1.0, 1.0, 1.0, 20.0)
-	sim.track_manager.record_kill(target)
+	see_destroyed(sim.track_manager.find_track("BLUE", target), 1.0)
 	var plot := sim.track_manager.find_track("BLUE", target)
 	var snapshot := SimSnapshot.capture(sim)
 	assert_eq(sim.restore_snapshot(snapshot), "")
@@ -74,10 +74,17 @@ func test_only_an_explicit_kill_report_survives_as_confirmed_on_restore() -> voi
 	for row: Dictionary in snapshot.tracks:
 		if row.id == plot.id and row.owner_faction == "BLUE":
 			row.erase("confirmed_destroyed")
+			# A save this old has none of the assessment either.
+			for field: String in row.keys():
+				if field.begins_with("assessment"):
+					row.erase(field)
 	assert_eq(sim.restore_snapshot(snapshot), "")
 	restored = sim.track_manager.find_track("BLUE", sim.unit_manager.get_faction_units("RED")[0])
 	assert_true(not restored.confirmed_destroyed)
 	assert_eq(restored.damage_estimate, 99.0)
-	assert_eq(DataDisplay.damage_text(restored), "99 (est)")
+	# Spec change (observed information): this read "99 (est)". The estimate is kept, with its source
+	# given as a report from before sources were kept.
+	assert_eq(restored.assessment_source, "earlier report")
+	assert_eq(DataDisplay.damage_text(restored), "hit, heavy damage (earlier report)")
 	sim.unit_manager.clear()
 	sim.free()

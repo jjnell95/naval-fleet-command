@@ -314,7 +314,9 @@ func _homing_on(wm: WeaponManager, tm: ThreatManager, spec: WeaponSpec, target: 
 
 ## A wake-homer follows the bubbles, not the noise. Over a hundred dice, neither the towed body nor
 ## a canister ever pulls a 53-65 off, and not one canister is wasted on it.
-func test_decoys_never_seduce_a_wake_homing_torpedo_or_get_spent_on_one() -> void:
+func test_decoys_never_seduce_a_wake_homing_torpedo() -> void:
+	# Spec change (observed information): no canister used to be fired at one, which told the
+	# commander what its seeker was. Nobody aboard can hear that, so the decoys go and do nothing.
 	var wake := DataDB.weapon("cw90_53_65")
 	assert_true(wake.seeker_band() != "acoustic", "the 53-65 is a wake-homer")
 	for seed_value in range(1, 101):
@@ -325,10 +327,10 @@ func test_decoys_never_seduce_a_wake_homing_torpedo_or_get_spent_on_one() -> voi
 		TorpedoDefence.run_cycle(wm.unit_manager, tm, wm, 0.0)
 		DefensiveResponse.run_cycle(wm.unit_manager, tm, wm)
 		assert_eq(torp.acquired, ship, "seed %d: the wake-homer keeps its lock" % seed_value)
-		assert_eq(ship.torpedo_decoys, 4, "seed %d: no canister is fired at it" % seed_value)
+		assert_eq(ship.torpedo_decoys, 3, "seed %d: the crew answers it as it would any torpedo" % seed_value)
 		tm.free()
 		_cleanup(wm)
-		if torp.acquired != ship or ship.torpedo_decoys != 4:
+		if torp.acquired != ship or ship.torpedo_decoys != 3:
 			return
 
 

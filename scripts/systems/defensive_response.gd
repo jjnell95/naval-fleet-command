@@ -68,23 +68,38 @@ static func try_active(u: Unit, w: Weapon, wm: WeaponManager) -> bool:
 	return false
 
 
+## Two separate things happen here. A crew on automatic countermeasures throws up chaff or flares
+## for a missile its picture has coming at it, close in, on what it has heard of the seeker; it does
+## not know whether the seeker has it. Then every pulse in the air has its chance at the seekers
+## that really are locked on the unit that fired it.
 static func run_cycle(um: UnitManager, tm: ThreatManager, wm: WeaponManager) -> void:
-	# Most seconds of most battles no seeker has locked anything. Asking each side's picture first
+	# Most seconds of most battles nothing is held near anyone. Asking each side's picture first
 	# (it is all the cycle reads, and reading it changes nothing) spares walking every unit for no
-	# answer; with a lock anywhere the cycle runs as it always has.
-	var any_lock := false
+	# answer.
+	var any := false
 	for faction: String in wm.roster_factions(um):
-		if not acquired_threats(tm, faction).is_empty():
-			any_lock = true
+		if not tm.get_threats(faction).is_empty():
+			any = true
 			break
-	if not any_lock:
+	if not any:
 		return
 	var pictures := {}
+	var closing := {}
 	for u in um.tick_roster().active:
 		if not u.is_engageable():
 			continue
 		if not pictures.has(u.faction):
 			pictures[u.faction] = acquired_threats(tm, u.faction)
+			closing[u.faction] = _closing_missiles(um, tm, u.faction)
+		if u.auto_countermeasures and closing[u.faction].has(u):
+			for r: ThreatReport in closing[u.faction][u]:
+				# One pulse to a round, whether or not it is seen to do anything; a pulse still in the air
+				# answers those that come after it too.
+				if not tm.holds(u, r) or u.rounds_answered.has(r.weapon_id):
+					continue
+				var kind := decoy_for(u, r)
+				if (u.countermeasure_kind == kind and u.countermeasure_remaining_s > 0.0) or deploy(u, kind, wm):
+					u.rounds_answered[r.weapon_id] = true
 		var by_target: Dictionary = pictures[u.faction]
 		if not by_target.has(u):
 			continue  # nothing has locked on: the usual case, and no list to make for it
@@ -93,13 +108,46 @@ static func run_cycle(um: UnitManager, tm: ThreatManager, wm: WeaponManager) -> 
 				continue
 			if w.acquired != u or not tm.visible_to(u, w) or w.is_interceptor():
 				continue
-			var band := w.spec.seeker_band()
-			# The automatic acoustic layer retains towed-decoy-first behaviour in TorpedoDefence.
-			if u.auto_countermeasures and band in ["radar", "infrared"] and not w.decoy_attempted \
-					and u.position.distance_to(w.position) <= MISSILE_RANGE_NM:
-				deploy(u, band, wm)
 			try_active(u, w, wm)
 			update_acquired_threat(pictures[u.faction], w, u)
+
+
+## Missiles held close in and seeming to come at each of a side's units: unit -> [ThreatReport].
+static func _closing_missiles(um: UnitManager, tm: ThreatManager, faction: String) -> Dictionary:
+	var out := {}
+	var known := {}
+	for r: ThreatReport in tm.reports(faction):
+		if not r.active() or not r.category in ["missile", "air_missile"] or not (r.placed_now() or r.close):
+			continue
+		if not known.has(r.picture):
+			known[r.picture] = AirDefence._known_units(um, faction, r.holder)
+		var units: Array[Unit] = known[r.picture]
+		var at := r.position_at(tm.now_s)
+		# Few rounds are this close to anyone: look before working out whom each is after.
+		if r.placed_now() and not _near_any(at, units):
+			continue
+		var u: Unit = AirDefence.assess(r, tm.now_s, units).get("unit")
+		if u != null and (not r.placed_now() or u.position.distance_to(at) <= MISSILE_RANGE_NM):
+			(out.get_or_add(u, []) as Array).append(r)
+	return out
+
+
+static func _near_any(at: Vector2, units: Array[Unit]) -> bool:
+	for u: Unit in units:
+		if absf(u.position.y - at.y) <= MISSILE_RANGE_NM and u.position.distance_squared_to(at) <= MISSILE_RANGE_NM * MISSILE_RANGE_NM:
+			return true
+	return false
+
+
+## Chaff for a seeker that has been heard, flares for one a listening set does not hear. With
+## nobody listening a ship guesses radar, as most that come at ships are, and an aircraft heat.
+static func decoy_for(u: Unit, r: ThreatReport) -> String:
+	match r.seeker_cue:
+		"radar":
+			return "radar"
+		"quiet":
+			return "infrared"
+	return "infrared" if u.is_aircraft() else "radar"
 
 
 ## Countermeasures only answer seekers locked on this unit. Partition each faction picture
@@ -131,16 +179,16 @@ static func update_acquired_threat(by_target: Dictionary, w: Weapon, previous: U
 static func start_evasion(u: Unit, um: UnitManager, tm: ThreatManager, mode := "auto") -> bool:
 	if not u.is_engageable() or u.spec.max_speed_kn <= 0.0 or (u.is_aircraft() and not u.airborne()):
 		return false
-	var incoming: Weapon = null
+	var incoming: ThreatReport = null
 	var least_time := INF
 	for entry: Dictionary in AirDefence.inbound_threats(um, tm, u.faction, u):
-		if entry["target"] == u and float(entry["time_s"]) < least_time:
-			incoming = entry["weapon"]
-			least_time = float(entry["time_s"])
+		if entry["target"] == u and (incoming == null or float(entry["rank_s"]) < least_time):
+			incoming = entry["report"]
+			least_time = float(entry["rank_s"])
 	if incoming == null:
 		return false  # unknown weapons cannot supply a magic bearing to the player or AI
-	var bearing := Geo.bearing_deg(u.position, incoming.position)
-	var run_away := mode == "away" or (mode == "auto" and incoming.spec.is_torpedo())
+	var bearing := incoming.bearing_from(u.position, tm.now_s)
+	var run_away := mode == "away" or (mode == "auto" and incoming.category == "torpedo")
 	var candidates: Array = [bearing + 180.0] if run_away else [bearing + 90.0, bearing - 90.0]
 	var best := u.heading_deg
 	var best_score := -INF

@@ -108,6 +108,12 @@ var _kills: PackedStringArray = []
 # after-action lists above separate, including across a save and reload.
 var _reported_losses := PackedStringArray()
 var _reported_kills := PackedStringArray()
+var _reported_probable: Dictionary = {}  # track id -> label, contacts reckoned lost and not yet seen to be
+## What the side came to know of its fire and when, for the debrief: {time_s, line}, oldest first.
+const MAX_OBSERVED := 400
+var _observed_effects: Array = []
+## Track id -> {"launch", "count"}: own rounds of the attack begun at that time whose end somebody saw.
+var _rounds_told: Dictionary = {}
 var _civilian_incidents: PackedStringArray = []
 ## What the debrief was shown with when the mission ended, so it can be opened again; empty while
 ## the mission runs.
@@ -134,9 +140,10 @@ var _round_reports: Dictionary = {}  # "weapon|target" -> {name, at, outcomes {w
 var _cancelled_rounds: Dictionary = {}  # "shooter|weapon|reason" -> {shooter, spec, reason, count, last}
 ## Inbound rounds the side has detected but the commander's picture does not hold yet (seen only by
 ## a consort off the link). Each is announced once, when it reaches the picture.
-var _unannounced: Array[Weapon] = []
-## Reported delivery rockets still in flight or searching underwater, keyed by the persistent round ID.
-var _reported_rockets: Array[int] = []
+var _unannounced: Array[int] = []
+## Whom each reported round was last coming at, by number, and those whose course had made it plain.
+var _coming_at: Dictionary = {}
+var _coming_at_sure: Dictionary = {}
 ## When gunfire on the force was last called; a shoot is called once, not round by round.
 const GUNFIRE_CALL_INTERVAL_S := 60.0
 var _gunfire_called_at := -INF
@@ -267,7 +274,7 @@ func _ready() -> void:
 	map.escort_station_move_requested.connect(_move_escort_station)
 	map.engage_requested.connect(_on_engage_requested)
 	map.attack_requested.connect(func(t: Track) -> void: _apply_order_to_selection(Order.attack(t)))
-	map.intercept_requested.connect(func(w: Weapon) -> void: _apply_order_to_selection(Order.intercept(w)))
+	map.intercept_requested.connect(func(r: ThreatReport) -> void: _apply_order_to_selection(Order.intercept_report(r)))
 	map.investigate_requested.connect(func(t: Track) -> void: _apply_order_to_selection(Order.investigate(t)))
 	map.waypoint_delete_requested.connect(_on_waypoint_delete_requested)
 	map.waypoint_move_requested.connect(_on_waypoint_move_requested)
@@ -320,6 +327,8 @@ func _ready() -> void:
 		if _briefing != null and _briefing.visible:
 			_briefing.refresh())
 	simulation.threat_manager.threat_detected.connect(_on_threat_detected)
+	simulation.threat_manager.threat_closed.connect(_on_threat_closed)
+	simulation.threat_manager.threat_lost.connect(_on_threat_lost)
 	simulation.aviation_manager.aircraft_launched.connect(func(a: Unit, parent: Unit) -> void:
 		if a.faction == simulation.player_faction:
 			_stats["sorties"] = int(_stats.get("sorties", 0)) + 1
@@ -394,7 +403,7 @@ func _ready() -> void:
 			radio.flash(message, "info" if good else "warn", g.lead if g.lead != null and g.lead.alive else null))
 	simulation.group_attack_manager.group_ended.connect(func(g: GroupAttack, reason: String) -> void:
 		if g.faction == simulation.player_faction and not simulation.ai_plays_player and g.members.all(func(u: Unit) -> bool: return _receives_report(u)):
-			radio.flash(g.note, "good" if reason in ["Target destroyed", "Targets destroyed"] else "info", g.lead if g.lead != null and g.lead.alive else null)
+			radio.flash(g.note, "good" if reason in ["Target destroyed", "Targets destroyed", UnitManager.PROBABLE_LOSS] else "info", g.lead if g.lead != null and g.lead.alive else null)
 		Debug.event("[Combat] group attack %d on %s ended: %s, %d of %d rounds fired" % [g.id, g.target_label(), reason, g.fired_total, g.budget]))
 	simulation.aviation_manager.aircraft_tanking.connect(func(a: Unit, tanker: Unit) -> void:
 		if a.faction == simulation.player_faction and not simulation.ai_plays_player:
@@ -442,6 +451,7 @@ func _ready() -> void:
 			_report_contact(t, "Track %s assumed hostile, %d knots and closing" % [DataDisplay.track_number_for_track(t), roundi(t.speed_kn / 10.0) * 10], "alert"))
 	_connect_private_contact_reports(simulation.track_manager)
 	simulation.track_manager.track_lost.connect(_on_track_lost)
+	simulation.track_manager.assessment_changed.connect(_on_assessment_changed)
 	# After the simulation's own step, which was connected first.
 	SimClock.tick.connect(_on_clock_tick)
 	simulation.unit_manager.order_issued.connect(func(u: Unit, o: Order) -> void:
@@ -490,6 +500,8 @@ func _ready() -> void:
 		var number := DataDisplay.track_number_for_track(t)
 		if reason == "Target destroyed":
 			radio.flash("Attack on track %s complete — target destroyed, %d rounds fired" % [number, u.attack_rounds_fired], "good", u)
+		elif reason == UnitManager.PROBABLE_LOSS:
+			radio.flash("Attack on track %s ended: probable loss, %d rounds fired. Look for wreckage to confirm" % [number, u.attack_rounds_fired], "good", u)
 		else:
 			# The kill itself is already spoken when the unit is destroyed; only a broken-off attack is said here.
 			radio.flash("Attack on track %s ended: %s" % [number, reason.to_lower()], "warn", u)
@@ -632,21 +644,29 @@ func _process(delta: float) -> void:
 	if SimClock.paused:
 		_flush_round_reports(false, true)
 	var threats := _commander_inbound()
-	var gunfire := not threats.is_empty() and threats.all(func(e: Dictionary) -> bool: return (e["weapon"] as Weapon).threat_class() == "shell")
-	_command_guide.refresh(simulation.unit_manager, options, not threats.is_empty(), map.selected_track, not threats.is_empty() and (threats[0]["weapon"] as Weapon).spec.is_torpedo(), simulation.mission_manager, gunfire)
+	_call_turned_rounds(threats)
+	var gunfire := not threats.is_empty() and threats.all(func(e: Dictionary) -> bool: return (e["report"] as ThreatReport).category == "shell")
+	_command_guide.refresh(simulation.unit_manager, options, not threats.is_empty(), map.selected_track, not threats.is_empty() and (threats[0]["report"] as ThreatReport).category == "torpedo", simulation.mission_manager, gunfire)
 	_sync_command_guide()
 	if threats.is_empty():
 		radio.set_alert("")
 	else:
 		# The banner, countdown, and click-to-focus all describe the same highest-priority threat.
 		var primary: Dictionary = threats[0]
-		var weapon: Weapon = primary["weapon"]
-		var label := _inbound_label(weapon, "MISSILE INBOUND")
+		var report: ThreatReport = primary["report"]
+		var label := _inbound_label(report, "MISSILE INBOUND")
 		# On manual missile defence the SAMs wait for the commander: say which key sends them, and
 		# for how many rounds, for as long as any round he holds is still waiting on the order.
 		var waiting := _uncleared_inbound(threats) if options.manual_missile_defence() else 0
 		var cue := " - X ENGAGES %d UNCLEARED" % waiting if waiting > 0 else ""
-		radio.set_alert("%s - %d - %d s%s" % [label, threats.size(), maxi(int(primary["time_s"]), 0), cue])
+		var time := ThreatText.arrival(report, primary["target"], SimClock.sim_time)
+		if not report.active():
+			time = "%s %s" % [ThreatText.status_word(report).to_upper(), Track._fmt_age(report.age_s(SimClock.sim_time))]
+		var held := threats.filter(func(e: Dictionary) -> bool: return (e["report"] as ThreatReport).active()).size()
+		var unseen := " - %d UNSEEN" % (threats.size() - held) if cue == "" and held > 0 and held < threats.size() else ""
+		# The line is cut at the pane's edge, so what he has to do comes first, and the count of those
+		# no longer seen gives way to it: half of that would read as another number.
+		radio.set_alert("%s - %d%s - %s%s" % [label, held if held > 0 else threats.size(), cue, time, unseen])
 	Debug.time_add("shell", Time.get_ticks_usec() - t0)
 
 
@@ -664,7 +684,7 @@ func _uncleared_inbound(threats: Array) -> int:
 			return 0
 	var count := 0
 	for entry: Dictionary in threats:
-		if waiting.has(entry["weapon"]):
+		if waiting.has(simulation.threat_manager.round_for(entry["report"])):
 			count += 1
 	return count
 
@@ -796,10 +816,14 @@ func _reset_command_screen(restoring := false) -> void:
 	_kills = PackedStringArray()
 	_reported_losses = PackedStringArray()
 	_reported_kills = PackedStringArray()
+	_reported_probable.clear()
+	_observed_effects.clear()
+	_rounds_told.clear()
 	_civilian_incidents = PackedStringArray()
 	_foundered.clear()
 	_unannounced.clear()
-	_reported_rockets.clear()
+	_coming_at.clear()
+	_coming_at_sure.clear()
 	_pending_sonar_cues.clear()
 	_gunfire_called_at = -INF
 	_dc_reported.clear()
@@ -1049,10 +1073,6 @@ func _capture_presentation() -> Dictionary:
 	var foundered := []
 	for u: Unit in _foundered:
 		foundered.append(u.id)
-	var pending := []
-	for w in _unannounced:
-		if w.phase != Weapon.Phase.DEAD:
-			pending.append(w.id)
 	var selected := []
 	for u: Unit in map.selected:
 		selected.append(u.id)
@@ -1067,11 +1087,13 @@ func _capture_presentation() -> Dictionary:
 		"unread_alerts": data_display.unread_alerts,
 		"orders_seen": map.tasking_notice.seen,
 		"stats": _stats.duplicate(),
-		"reported_rockets": _reported_rockets.duplicate(),
-		"pending_threats": pending,
+		"pending_reports": _unannounced.duplicate(),
 		"losses": _losses,
 		"kills": _kills,
 		"reported_kills": _reported_kills,
+		"reported_probable": _reported_probable.duplicate(),
+		"observed_effects": _observed_effects.duplicate(true),
+		"rounds_told": _rounds_told.duplicate(true),
 		"reported_losses": _reported_losses,
 		"civilian_incidents": _civilian_incidents,
 		"foundered": foundered,
@@ -1118,21 +1140,21 @@ func _restore_presentation(d: Dictionary) -> void:
 	var unread: Variant = d.get("unread_alerts", 0)
 	data_display.unread_alerts = maxi(0, int(unread)) if unread is int or unread is float else 0
 	_stats = EMPTY_STATS.merged(d.get("stats", {}), true)
-	_reported_rockets.assign(d.get("reported_rockets", []))
 	# A quiet boat may be the only listener so far. Detection fires only
 	# once, so keep the call pending across a save until the link returns.
-	_unannounced.clear()
-	var rounds := {}
-	for w in simulation.weapon_manager.in_flight:
-		rounds[w.id] = w
-	for id in d.get("pending_threats", []):
-		if rounds.has(id):
-			_unannounced.append(rounds[id])
-			rounds.erase(id)
+	_unannounced.assign(d.get("pending_reports", []))
+	# A save from before reports had numbers of their own named the rounds.
+	for id: int in d.get("pending_threats", []):
+		for r: ThreatReport in simulation.threat_manager.reports(simulation.player_faction):
+			if r.weapon_id == id and not _unannounced.has(r.number):
+				_unannounced.append(r.number)
 	_losses = PackedStringArray(d.get("losses", []))
 	_kills = PackedStringArray(d.get("kills", []))
 	# Older saves have no record of which events were witnessed.
 	_reported_kills = PackedStringArray(d.get("reported_kills", []))
+	_reported_probable = (d.get("reported_probable", {}) as Dictionary).duplicate()
+	_observed_effects = (d.get("observed_effects", []) as Array).duplicate(true)
+	_rounds_told = (d.get("rounds_told", {}) as Dictionary).duplicate(true)
 	_reported_losses = PackedStringArray(d.get("reported_losses", []))
 	_civilian_incidents = PackedStringArray(d.get("civilian_incidents", []))
 	_foundered.clear()
@@ -1299,7 +1321,7 @@ func _battle_assessment() -> Dictionary:
 				progress[o] = MissionReports.progress(o, simulation.unit_manager, mm.player_faction, SimClock.sim_time)
 		return {"assessment": mm.command_estimate(_reported_losses), "objectives": mm.victory_objectives,
 			"loss_conditions": mm.loss_objectives, "progress": progress, "any_task": mm.victory_mode == "any",
-			"kills": _reported_kills, "losses": _reported_losses}
+			"kills": _reported_kills, "probable": _reported_probable.values(), "losses": _reported_losses}
 	return {"assessment": mm.assessment(), "objectives": mm.victory_objectives, "kills": _kills, "losses": _losses}
 
 
@@ -3304,12 +3326,15 @@ func _focus_urgent_threat() -> void:
 		radio.advise("No inbound weapon is held on this picture")
 		return
 	var entry: Dictionary = threats[0]
-	var weapon: Weapon = entry["weapon"]
+	var r: ThreatReport = entry["report"]
 	var target: Unit = entry["target"]
 	map.set_follow_selection(false)
+	var now := SimClock.sim_time
 	var target_plot := SubmarineComms.reported_position(target)
-	map.fit_to((weapon.position + target_plot) * 0.5, maxf(weapon.position.distance_to(target_plot) * 1.55 + 4.0, 12.0))
-	radio.flash("FOCUS · %s inbound to %s · impact in ~%d s" % [weapon.spec.display_name, target.callsign, maxi(int(entry["time_s"]), 0)], "alert")
+	# A bearing has no far end: frame the listener's line.
+	var from := r.position_at(now) if r.has_place() else r.bearing_origin + Geo.heading_to_vector(r.bearing_deg) * TacticalMap.REPORT_LINE_NM
+	map.fit_to((from + target_plot) * 0.5, maxf(from.distance_to(target_plot) * 1.55 + 4.0, 12.0))
+	radio.flash("FOCUS · %s %s · %s · %s" % [r.label(), r.tag(), ThreatText.target(entry), ThreatText.arrival(r, target, now) if r.active() else ThreatText.seen(r, now)], "alert")
 
 
 func _on_round_fired(shooter: Unit, spec: WeaponSpec, _track: Track) -> void:
@@ -3358,83 +3383,127 @@ func _opens_engagement(key: String) -> bool:
 	return SimClock.sim_time - last > ENGAGEMENT_QUIET_S
 
 
-func _on_threat_detected(faction: String, w: Weapon) -> void:
-	if w.is_interceptor():
-		return  # the other side's SAM or anti-torpedo round, after one of ours: not inbound on us
+## A round the commander had no report of before, or one given up and seen again. The clock drops for
+## it at once and it is counted; the call may wait a second for a course, so that it can give a time.
+func _on_threat_detected(faction: String, r: ThreatReport) -> void:
 	if faction != simulation.player_faction:
 		return
-	if not _commander_sees_threat(w):
-		# The side's first sight of it came from a platform the commander does not hear from. Detection
-		# fires once, so remember it and announce it when it reaches the commander's own picture.
-		if not _unannounced.has(w):
-			_unannounced.append(w)
-		return
-	if w.delivery_spec != null:
-		_unannounced.erase(w)  # a pending call for the rocket is superseded by the torpedo
-	_announce_threat(w)
+	if r.linked_number > 0:
+		_unannounced.erase(r.linked_number)  # a pending call for the rocket is superseded by the torpedo
+	if not r.category in ["air_missile", "shell"]:
+		SimClock.drop_to_realtime()
+	# A rocket sighting and a later torpedo warning are two calls for one round.
+	if r.category != "air_missile" and r.linked_number <= 0 and not r.found_again:
+		_stats["hostile_rounds"] += 1
+	if not _unannounced.has(r.number):
+		_unannounced.append(r.number)
+	_announce_unannounced_threats()
 
 
+## Calls the rounds not yet called. The other side's anti-air missiles are called only when they seem
+## to be after an aircraft of ours: the rest are answering our own missiles.
 func _announce_unannounced_threats() -> void:
-	for w in _unannounced.duplicate():
-		if w.phase == Weapon.Phase.DEAD:
-			_unannounced.erase(w)
-		elif _commander_sees_threat(w):
-			_unannounced.erase(w)
-			_announce_threat(w)
+	if _unannounced.is_empty():
+		return
+	var held := {}
+	for r: ThreatReport in CommanderPicture.threats(simulation.threat_manager, simulation.player_faction):
+		held[r.number] = r
+	var inbound: Array = []
+	for number: int in _unannounced.duplicate():
+		if not held.has(number):
+			_unannounced.erase(number)
+			continue
+		var r: ThreatReport = held[number]
+		if r.active() and r.placed_now() and not r.has_kinematics:
+			continue
+		if inbound.is_empty():
+			inbound = _commander_inbound()
+		var entry := CommanderPicture.entry_for(inbound, r)
+		if r.category == "air_missile":
+			if entry.is_empty():
+				continue
+			_stats["hostile_rounds"] += 1
+		_unannounced.erase(number)
+		_announce_threat(r, entry)
+
+
+## Says when a round that was plainly coming at one ship turns and comes at another, whatever turned
+## it. Only the course it has been seen to take can say so.
+func _call_turned_rounds(inbound: Array) -> void:
+	var now_at := {}
+	for entry: Dictionary in inbound:
+		var r: ThreatReport = entry["report"]
+		var target: Unit = entry["target"]
+		var before: Variant = _coming_at.get(r.number)
+		if entry["confidence"] != "probable":
+			now_at[r.number] = before if before != null else target
+			continue
+		now_at[r.number] = target
+		if before is Unit and before != target and _coming_at_sure.has(r.number):
+			radio.flash("%s %s has turned: now coming at %s" % [r.label(), r.tag(), target.callsign], "alert")
+		_coming_at_sure[r.number] = true
+	_coming_at = now_at
+	for number: int in _coming_at_sure.keys():
+		if not now_at.has(number):
+			_coming_at_sure.erase(number)
 
 
 ## The banner's and the alarm's word for an inbound round of this kind; `missile` for a missile.
-static func _inbound_label(w: Weapon, missile: String) -> String:
-	match w.threat_class():
+static func _inbound_label(r: ThreatReport, missile: String) -> String:
+	match r.category:
 		"torpedo":
 			return "TORPEDO IN THE WATER"
 		"ballistic":
 			return "BALLISTIC INBOUND"
 		"shell":
 			return "UNDER GUNFIRE"
+		"air_missile":
+			return "MISSILE ON AIRCRAFT"
 	return missile
 
 
-func _announce_threat(w: Weapon) -> void:
-	# A rocket sighting and a later torpedo warning are two calls for one round.
-	if w.spec.delivery_payload_id != "":
-		_reported_rockets.append(w.id)
-	if w.delivery_spec == null or not _reported_rockets.has(w.id):
-		_stats["hostile_rounds"] += 1
-	if w.threat_class() == "shell":
+func _announce_threat(r: ThreatReport, entry: Dictionary) -> void:
+	var now := SimClock.sim_time
+	if r.category == "shell":
 		# A gun fires many rounds a minute: the first of a shoot is called, without the missile
 		# alarm, and the rest of it is not.
-		if SimClock.sim_time - _gunfire_called_at < GUNFIRE_CALL_INTERVAL_S:
+		if now - _gunfire_called_at < GUNFIRE_CALL_INTERVAL_S:
 			return
-		_gunfire_called_at = SimClock.sim_time
+		_gunfire_called_at = now
 		SimClock.drop_to_realtime()
-		radio.flash("UNDER GUNFIRE — %s" % w.spec.display_name, "alert")
-		Debug.event("[Defence] gunfire inbound from %s" % w.spec.display_name)
+		radio.flash("UNDER GUNFIRE%s" % (" — %s" % (entry["target"] as Unit).callsign if not entry.is_empty() else ""), "alert")
 		return
 	SimClock.drop_to_realtime()
-	var seconds := int(w.time_to_reach_s(_nearest_own_unit_pos(w)))
-	var label := _inbound_label(w, "ANTI-RADIATION MISSILE INBOUND" if w.spec.is_anti_radiation() else "INCOMING")
+	if r.found_again:
+		radio.flash("%s %s seen again (%s)" % [r.label(), r.tag(), r.source_text()], "alert")
+		return
+	var label := _inbound_label(r, "INCOMING")
+	var what: String = ThreatReport.CATEGORY_WORDS[r.category]
+	var by := r.source_text()
 	# A salvo is one call that counts up, not a line for each round: three lines of it used to push
 	# everything else the crew had said off the radio.
-	var call := "%s — %s" % [label, w.spec.display_name]
-	var now := SimClock.sim_time
+	var call := "%s — %s" % [label, what]
+	var seconds := float(entry.get("time_s", INF))
 	if _threat_call.get("call", "") == call and now >= float(_threat_call["last"]) and now - float(_threat_call["last"]) <= THREAT_SALVO_S and now - float(_threat_call["first"]) <= THREAT_CALL_MAX_S:
 		_threat_call["count"] += 1
 		_threat_call["last"] = now
 		_threat_call["impact"] = minf(_threat_call["impact"], now + seconds)
-		var line := "%s — %d × %s, first impact in ~%d s" % [label, _threat_call["count"], w.spec.display_name, int(maxf(_threat_call["impact"] - now, 0.0))]
+		var first := float(_threat_call["impact"]) - now
+		var line := "%s — %d × %s, %s" % [label, _threat_call["count"], what, "first impact in ~%d s" % int(maxf(first, 0.0)) if is_finite(first) else "time not known"]
 		if radio.amend(_threat_call["line"], line):
 			_threat_call["line"] = line
-			Debug.event("[Defence] inbound %s detected at %.1f nm" % [w.spec.display_name, w.position.distance_to(_nearest_own_unit_pos(w))])
 			return
-	var line := "%s, impact in ~%d s" % [call, seconds]
+	var time := "impact in ~%d s" % int(seconds) if is_finite(seconds) else "time not known"
+	if not r.active():
+		time = "last seen %s ago" % Track._fmt_age(r.age_s(now))
+	var line := "%s, %s (%s)" % [call, time, by]
 	_threat_call = {"call": call, "line": line, "count": 1, "first": now, "last": now, "impact": now + seconds}
 	radio.flash(line, "alert")
-	if w.spec.is_anti_radiation():
-		radio.advise("It homes on a radar that is transmitting. A silent ship that keeps moving is not where it remembers; a ship with SAMs can shoot it down instead.")
-	SoundFx.play("torpedo" if w.spec.is_torpedo() else "alarm", 1.0)
-	voice.say("torpedo_inbound" if w.spec.is_torpedo() else "inbound_missile", _nearest_own_unit(w))
-	Debug.event("[Defence] inbound %s detected at %.1f nm" % [w.spec.display_name, w.position.distance_to(_nearest_own_unit_pos(w))])
+	if r.may_be_anti_radiation():
+		radio.advise("High, fast and no seeker heard: it may be homing on a radar. A silent ship that keeps moving is not where it remembers; a ship with SAMs can shoot it down instead.")
+	SoundFx.play("torpedo" if r.category == "torpedo" else "alarm", 1.0)
+	voice.say("torpedo_inbound" if r.category == "torpedo" else "inbound_missile", r.observer if r.observer != null and _receives_report(r.observer) else _nearest_own_unit(r))
+	Debug.event("[Defence] inbound %s reported by %s" % [what, by])
 
 
 func _nearest_own_distance(pos: Vector2) -> float:
@@ -3444,28 +3513,17 @@ func _nearest_own_distance(pos: Vector2) -> float:
 	return 0.0 if best == INF else best
 
 
-## The own unit nearest an inbound round: the one whose watch calls it.
-func _nearest_own_unit(w: Weapon) -> Unit:
+## The own unit nearest a reported round: the one whose watch calls it when nobody else is named.
+func _nearest_own_unit(r: ThreatReport) -> Unit:
+	var at := r.position_at(SimClock.sim_time) if r.has_place() else r.bearing_origin
 	var best: Unit = null
 	var best_d := INF
 	for u in simulation.unit_manager.get_faction_units(simulation.player_faction):
 		if not _receives_report(u): continue
-		var d := w.position.distance_to(SubmarineComms.reported_position(u))
+		var d := at.distance_to(SubmarineComms.reported_position(u))
 		if d < best_d:
 			best_d = d
 			best = u
-	return best
-
-
-func _nearest_own_unit_pos(w: Weapon) -> Vector2:
-	var best := w.position
-	var best_d := INF
-	for u in simulation.unit_manager.get_faction_units(simulation.player_faction):
-		if not _receives_report(u): continue
-		var d := w.position.distance_to(SubmarineComms.reported_position(u))
-		if d < best_d:
-			best_d = d
-			best = SubmarineComms.reported_position(u)
 	return best
 
 
@@ -3479,27 +3537,44 @@ func _on_interceptor_launched(shooter: Unit, spec: WeaponSpec, threat: Weapon, r
 	Debug.event("[Defence] %s fires %d x %s at inbound %s (%.1f nm)" % [shooter.callsign, rounds, spec.display_name, threat.spec.display_name, shooter.position.distance_to(threat.position)])
 
 
+## What the after-action report counts. What the commander hears comes with the report (_on_threat_closed).
 func _on_weapon_defeated(threat: Weapon, reason: String, by_unit: Unit) -> void:
-	var own_defence := by_unit != null and by_unit.faction == simulation.player_faction
-	if own_defence:
+	if by_unit != null and by_unit.faction == simulation.player_faction:
 		if reason == "INTERCEPTED":
 			_stats["intercepted"] += 1
 		elif reason == "DECOYED":
 			_stats["decoyed"] += 1
-		if not _receives_report(by_unit): return
-		map.add_effect(threat.position, "intercept" if reason == "INTERCEPTED" else "decoy", true)
-		_world_view.add_effect(threat.position, "intercept" if reason == "INTERCEPTED" else "decoy", true, _effect_height(threat))
-		SoundFx.play(SoundFx.defeat_cue(reason), 0.3)
-		radio.flash("%s %s" % [threat.spec.display_name, reason.to_lower()], "good", by_unit)
-		if reason == "INTERCEPTED":
-			voice.say("interceptor_kill", by_unit)
 	Debug.event("[Defence] %s %s by %s" % [threat.spec.display_name, reason, by_unit.callsign if by_unit != null else "?"])
 
 
-## Where the 3D view draws what happened to a round: where it draws the round, or on the sea over a
-## torpedo.
-static func _effect_height(threat: Weapon) -> float:
-	return 0.0 if threat.spec.is_torpedo() else WorldPresentation.weapon_height_m(threat)
+## Somebody watching a round saw it end. A round that ends unseen says nothing: its report goes stale.
+func _on_threat_closed(faction: String, r: ThreatReport, outcome: String, by_unit: Unit) -> void:
+	if faction != simulation.player_faction:
+		return
+	if _unannounced.has(r.number):
+		# Over before the call could be made: say what there was to see.
+		_unannounced.erase(r.number)
+		if not r.category in ["shell", "air_missile"]:
+			radio.flash("%s — %s, first seen as it %s (%s)" % [_inbound_label(r, "INCOMING"), ThreatReport.CATEGORY_WORDS[r.category],
+				{"intercepted": "was shot down", "decoyed": "went wide", "impact": "struck"}.get(outcome, "ended its run"), r.source_text()], "alert")
+	if not outcome in ["intercepted", "decoyed"] or by_unit == null or by_unit.faction != faction or not _receives_report(by_unit):
+		return
+	var kind := "intercept" if outcome == "intercepted" else "decoy"
+	var at := r.position_at(SimClock.sim_time)
+	map.add_effect(at, kind, true)
+	_world_view.add_effect(at, kind, true, maxf(WorldPresentation.report_height_m(r), 0.0))
+	SoundFx.play(SoundFx.defeat_cue("INTERCEPTED" if outcome == "intercepted" else "DECOYED"), 0.3)
+	radio.flash("%s %s %s" % [str(ThreatReport.CATEGORY_WORDS[r.category]).capitalize(), r.tag(), outcome], "good", by_unit)
+	if outcome == "intercepted":
+		voice.say("interceptor_kill", by_unit)
+
+
+## A round nobody has seen for so long that its report is dropped. That is not a kill, and says so.
+func _on_threat_lost(faction: String, r: ThreatReport) -> void:
+	_unannounced.erase(r.number)
+	if faction != simulation.player_faction or r.category in ["shell", "air_missile"]:
+		return
+	radio.flash("%s %s dropped from the plot: not seen for %s, outcome not known" % [str(ThreatReport.CATEGORY_WORDS[r.category]).capitalize(), r.tag(), Track._fmt_age(r.age_s(SimClock.sim_time))], "info")
 
 
 func _on_decoys_spent(u: Unit, count: int) -> void:
@@ -3510,17 +3585,9 @@ func _on_decoys_spent(u: Unit, count: int) -> void:
 		_world_view.add_effect(u.position, "decoy", true, u.altitude_m if u.is_aircraft() else 10.0)
 
 
-## Decoys pulled a round off one ship and it found another. Worth saying out loud: the escort's
-## chaff has just handed the missile to whoever was behind it.
+## Decoys pulled a round off one ship and its seeker found another. Nobody aboard either can know that
+## yet: the call is made when the round is seen to turn (_call_turned_rounds).
 func _on_weapon_seduced(threat: Weapon, from_unit: Unit, to_unit: Unit) -> void:
-	var from_reports := from_unit.faction == simulation.player_faction and _receives_report(from_unit)
-	var to_reports := to_unit.faction == simulation.player_faction and _receives_report(to_unit)
-	if not from_reports and not to_reports and not _commander_sees_threat(threat): return
-	var own := to_reports
-	map.add_effect(threat.position, "decoy", own)
-	_world_view.add_effect(threat.position, "decoy", own, _effect_height(threat))
-	if from_reports or to_reports:
-		radio.flash("%s decoyed off %s — re-acquired %s" % [threat.spec.display_name, _radio_name(from_unit), _radio_name(to_unit)], "alert" if own else "warn")
 	Debug.event("[Defence] %s decoyed off %s, re-acquired %s" % [threat.spec.display_name, from_unit.callsign, to_unit.callsign])
 
 
@@ -3559,21 +3626,19 @@ func _connect_mine_reports(mines: MineManager) -> void:
 func _on_mine_struck(u: Unit, _mine: NavalMine) -> void:
 	var own := u.faction == simulation.player_faction
 	_stats["hits"] += 1
-	if own:
-		_stats["hits_taken"] += 1
-	if not _combat_observed(u, own):
+	# Another side's ship: whoever hears or sees it reports it (_on_assessment_changed).
+	if not own:
+		return
+	_stats["hits_taken"] += 1
+	if not _combat_observed(u, true):
 		return
 	SimClock.drop_to_realtime()
 	SoundFx.play("impact", 0.0)
-	map.add_effect(u.position, "hit", own, u)
-	_world_view.add_effect(u.position, "hit", own, -1.0, u)
-	if own and _receives_report(u):
+	map.add_effect(u.position, "hit", true, u)
+	_world_view.add_effect(u.position, "hit", true, -1.0, u)
+	if _receives_report(u):
 		radio.flash("MINE STRIKE — %s%s%s" % [Damage.condition_text(u).to_lower(), " · FIRE" if u.fire > 0.0 else "", " · FLOODING" if u.flooding > 0.0 else ""], "alert", u)
 		voice.say("own_ship_hit", u)
-	elif not own:
-		var t := _held_track(u)
-		if t != null:
-			radio.flash("Underwater explosion at %s" % t.label(), "alert", null, t.position)
 
 
 func _order_mine_clearance(area: Rect2) -> void:
@@ -3617,9 +3682,10 @@ func _on_casualty_event(u: Unit, event: String) -> void:
 			radio.flash(u.comms_initiative_report, "warn", u)
 
 
-## How one of the commander's own rounds ended without a hit, in plain words. A hit is reported by
-## _on_weapon_impact; this covers the rest, so no salvo ends in silence. Interceptors are the
-## defence board's business and are left out, and so is gunfire, which is judged by its hits.
+## How one of the commander's own rounds ended without a hit, in plain words, when somebody could
+## tell (_round_end_known). Of a round nobody watched there is nothing to say but that it was due,
+## and _on_assessment_changed says that once a salvo. Interceptors are the defence board's business
+## and are left out, and so is gunfire, which is judged by its hits.
 const ROUND_LOSS_WORDS := {
 	"RANGE EXHAUSTED": "ran out of fuel short of the target",
 	"NO ACQUISITION": "searched and found nothing",
@@ -3633,19 +3699,22 @@ const ROUND_LOSS_WORDS := {
 
 
 func _on_own_round_resolved(w: Weapon) -> void:
-	if w != null and not _reported_rockets.is_empty():
-		_reported_rockets.erase(w.id)
 	if w == null or w.faction != simulation.player_faction or w.is_interceptor():
 		return
 	if not ROUND_LOSS_WORDS.has(w.dead_reason) or w.spec.is_gun():
 		return
 	if w.shooter != null and not _receives_report(w.shooter):
 		return
-	if w.dead_reason == "MISS":
-		# A miss is known the way a hit is: someone saw it, or the plot holds the target.
-		if w.acquired == null or not _combat_observed(w.acquired, false):
-			return
-	else:
+	if not _round_end_known(w):
+		return
+	var fired_at := w.target_track
+	if fired_at != null:
+		var told: Dictionary = _rounds_told.get(fired_at.id, {})
+		if told.is_empty() or float(told["launch"]) != fired_at.attack_launch_s:
+			told = {"launch": fired_at.attack_launch_s, "count": 0}
+		told["count"] = int(told["count"]) + 1
+		_rounds_told[fired_at.id] = told
+	if w.dead_reason != "MISS":
 		map.add_effect(w.position, "refused")
 	var at := "track %s" % DataDisplay.track_number_for_track(w.target_track) if w.target_track != null else "its target"
 	var key := "%s|%s" % [w.spec.id, at]
@@ -3661,6 +3730,21 @@ func _on_own_round_resolved(w: Weapon) -> void:
 			var source := [w.shooter, spec, w.target_track]
 			if spec != null and not (entry["sources"] as Array).has(source):
 				(entry["sources"] as Array).append(source)
+
+
+## Whether the side can tell how this round of its own ended: the ship guiding it lost her hold on it,
+## or a lookout was near enough to watch. Anything else went on out of sight.
+func _round_end_known(w: Weapon) -> bool:
+	if w.dead_reason == "GUIDANCE LOST":
+		return w.shooter != null and w.shooter.alive
+	if w.dead_reason == "MISS":
+		return w.acquired != null and _combat_observed(w.acquired, false)
+	if w.spec.is_torpedo():
+		return false
+	for u: Unit in simulation.unit_manager.get_faction_units(simulation.player_faction):
+		if u.is_engageable() and not u.submerged() and _receives_report(u) and Detection.sight_line(u, w.position, w.flight_altitude_m(), SensorManager.WEAPON_SIGHTING_NM):
+			return true
+	return false
 
 
 ## A round report's salvo is still open while any of its shooters has a round of that weapon
@@ -3712,6 +3796,9 @@ func _flush_round_reports(all := false, stopped := false) -> void:
 		radio.flash(round_report_line(entry), "warn")
 
 
+## The referee's word that a round has struck or missed. It feeds the after-action totals and what
+## our own ships report of themselves; a hit on anyone else is news only when a unit of ours has
+## evidence of it (_on_assessment_changed).
 func _on_weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: bool) -> void:
 	var own_target := target.faction == simulation.player_faction
 	if hit:
@@ -3722,54 +3809,142 @@ func _on_weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: boo
 			# A hit on a neutral is a civilian incident in the debrief, never a hit scored.
 			_stats["hits_scored"] += 1
 	_stats["leaked"] += 1
-	# Internal after-action counts keep the result. The live watch receives only reports or
-	# independently witnessed effects; faction ownership alone cannot report a silent hit.
-	var observed := _combat_observed(target, own_target)
-	if not observed: return
+	Debug.event("[Combat] %s %s %s (%s, %.0f%%)" % [spec.display_name, "hit" if hit else "missed", target.callsign, Damage.condition_text(target), Damage.health_fraction(target) * 100.0])
+	if hit and not own_target:
+		return
+	if not _combat_observed(target, own_target):
+		return
 	if not hit:
 		map.add_effect(target.position, "miss", false, target)
 		_world_view.add_effect(target.position, "miss", false, -1.0, target)
-		Debug.event("[Combat] %s miss on %s" % [spec.display_name, target.callsign])
 		return
-	# The chart and the 3D view show only a hit someone could witness; the clock and the speaker
-	# keep to the same rule.
-	# Only what the plot holds: the contact's track, never its true name or health. A hit is never
-	# good news on a contact held as no enemy, nor on an unidentified one the round was not fired at.
-	var t := _held_track(target) if not own_target else null
-	var stray := t != null and t.identity != "HOSTILE" and faction == simulation.player_faction and _hit_off_target(spec, target)
-	var protected := t != null and (t.identity in ["NEUTRAL", "FRIENDLY"] or stray)
-	if observed:
-		# A hit taken always stops the clock, and so does one on a ship that was not the enemy's.
-		# The commander's own hits in an engagement already running are its routine.
-		var routine := t != null and not protected and faction == simulation.player_faction and not _opens_engagement(t.id)
-		if not routine:
+	SimClock.drop_to_realtime()
+	SoundFx.play("impact", 0.2)
+	map.add_effect(target.position, "hit", true, target)
+	_world_view.add_effect(target.position, "hit", true, -1.0, target)
+	var casualties := ""
+	if target.fire > 0.0:
+		casualties += " · FIRE"
+	if target.flooding > 0.0:
+		casualties += " · FLOODING"
+	radio.flash("Hit — %s%s" % [Damage.condition_text(target).to_lower(), casualties], "alert", target)
+	voice.say("own_ship_hit", target)
+
+
+# --- What the side has seen, heard or measured of its fire --------------------------------
+
+## One line of evidence about a contact, however it came in. The contact is named only as the plot
+## names it, and what is said is only what was observed.
+static func assessment_line(t: Track, event: Dictionary, now: float) -> String:
+	var number := DataDisplay.track_number_for_track(t)
+	var source := str(event["source"])
+	var by := str(event["by"])
+	var who := " (%s)" % (", ".join([source, by]) if by != "" else source)
+	var attacked := t.attack_launch_s > -1.0e8
+	var line := ""
+	match str(event["state"]):
+		"unobserved":
+			line = "Salvo on track %s due, %s" % [number, "no effect seen" if str(event["note"]).ends_with("no effect seen") else "result not observed"]
+		"possible":
+			if source == "track behaviour":
+				line = "Possible hit on track %s: slowed after the attack" % number
+			elif event["note"] == "contact held again":
+				line = "Track %s held again, not lost%s" % [number, who]
+			elif attacked or bool(event.get("by_us", false)):
+				line = "Possible hit on track %s%s" % [number, who]
+			else:
+				line = "Underwater explosion at track %s%s" % [number, who]
+		"hit":
+			line = "Hit seen on track %s%s" % [number, who]
+		"damaged":
+			line = "Track %s: %s%s" % [number, event["note"], who]
+		"probable_loss":
+			line = "Track %s: probable loss, %s%s" % [number, event["note"], who]
+		"destroyed":
+			line = "Track %s destroyed, %s%s" % [number, event["note"], who]
+	if bool(event.get("delayed", false)):
+		line += ", %s ago" % Track._fmt_age(maxf(now - float(event["time"]), 0.0))
+	return line
+
+
+func _on_assessment_changed(faction: String, t: Track, event: Dictionary) -> void:
+	if faction != simulation.player_faction or bool(event.get("local", false)):
+		return
+	var state := str(event["state"])
+	var by_us := bool(event.get("by_us", false))
+	var spec := DataDB.weapon(t.attack_weapon) if t.attack_weapon != "" else null
+	if state == "unobserved":
+		var told: Dictionary = _rounds_told.get(t.id, {})
+		if (spec != null and spec.is_gun()) or (not told.is_empty() and float(told["launch"]) == t.attack_launch_s and int(told["count"]) >= t.attack_rounds):
+			return  # gunfire is judged by its hits, and a salvo every round of which was seen to fail has been told
+	var line := assessment_line(t, event, SimClock.sim_time)
+	var at := t.position if not t.is_bearing_only() else Vector2.INF
+	_observed_effects.append({"time_s": SimClock.sim_time, "line": line})
+	if _observed_effects.size() > MAX_OBSERVED:
+		_observed_effects.pop_front()
+	_report.mark_replay_event(line, at)
+	Debug.event("[Assessment] %s" % line)
+	if state == "probable_loss":
+		_reported_probable[t.id] = t.label()
+	elif t.assessment != "probable_loss":
+		_reported_probable.erase(t.id)  # by what the plot now holds: a weaker report heard late changes nothing
+	if state == "destroyed":
+		_report_destroyed(t, event, line, at)
+		return
+	var protected := t.identity in ["NEUTRAL", "FRIENDLY"]
+	var struck: bool = state == "hit" or (state == "possible" and event["source"] == "sonar" and event["note"] != "contact held again")
+	# A round of ours that found a ship it was never fired at. An unidentified one is as bad as a neutral.
+	var stray := struck and bool(event.get("stray", false)) and t.identity != "HOSTILE"
+	if struck:
+		# A hit on a ship that was not the enemy's stops the clock. The commander's own hits in an
+		# engagement already running are its routine.
+		if protected or stray or not by_us or _opens_engagement(t.id):
 			SimClock.drop_to_realtime()
-		SoundFx.play("impact", 0.2)
-	map.add_effect(target.position, "hit", own_target, target)
-	_world_view.add_effect(target.position, "hit", own_target, -1.0, target)
-	if own_target and _receives_report(target):
-		var casualties := ""
-		if target.fire > 0.0:
-			casualties += " · FIRE"
-		if target.flooding > 0.0:
-			casualties += " · FLOODING"
-		radio.flash("Hit — %s%s" % [Damage.condition_text(target).to_lower(), casualties], "alert", target)
-		voice.say("own_ship_hit", target)
-	elif protected:
-		# Whoever fired: an own round on such a ship is the commander's to stop, and another side's
-		# is still an attack on shipping.
+		if not bool(event.get("delayed", false)):
+			SoundFx.play("impact", 0.2)
+			if state == "hit":
+				_draw_effect(t, "hit")
+	elif state == "probable_loss":
+		SimClock.drop_to_realtime()
+	if struck and (protected or stray):
 		var what := t.label() if t.identity == "UNKNOWN" else "%s %s" % [t.identity.to_lower(), t.label()]
 		var whose := ""
-		if faction == simulation.player_faction:
-			whose = " by our weapon — %s" % ("not the contact fired at" if stray else "check fire")
-		radio.flash("Hit on %s%s" % [what, whose], "alert", null, radio._reported_position(t))
-	elif t != null:
-		radio.flash("Hit", "good", t)
-		if t.identity == "HOSTILE" and target.alive and faction == simulation.player_faction:
-			_call_target_hit(t)
-	elif faction == simulation.player_faction:
-		radio.flash("Weapon hit", "good")
-	Debug.event("[Combat] %s hit %s (%s, %.0f%%)" % [spec.display_name, target.callsign, Damage.condition_text(target), Damage.health_fraction(target) * 100.0])
+		if by_us:
+			# An explosion only heard is not known to be ours, though it came when ours was due.
+			whose = "%s — %s" % [" by our weapon" if event["source"] == "lookout" else "", "not the contact fired at" if stray else "check fire"]
+		radio.flash("%s on %s%s (%s, %s)" % ["Hit" if state == "hit" else "Possible hit", what, whose, event["source"], event["by"]], "alert", null, at)
+		return
+	radio.flash(line, {"hit": "good", "probable_loss": "good", "possible": "warn"}.get(state, "info"), null, at)
+	if state == "hit" and t.identity == "HOSTILE" and by_us:
+		_call_target_hit(t)
+
+
+## A contact somebody has seen go down, or found the wreck of.
+func _report_destroyed(t: Track, event: Dictionary, line: String, at: Vector2) -> void:
+	var protected := t.identity in ["NEUTRAL", "FRIENDLY"]
+	var by_us := bool(event.get("by_us", false))
+	var attacked := by_us or t.attack_launch_s > -1.0e8
+	if not protected and (t.identity == "HOSTILE" or attacked):
+		_reported_kills.append(t.label())
+	SimClock.drop_to_realtime()
+	if event["note"] != "wreckage found" and not bool(event.get("delayed", false)):
+		SoundFx.play("impact", 0.0)
+		_draw_effect(t, "destroyed")
+	if protected:
+		if by_us and t.identity == "NEUTRAL":
+			# The debrief says for certain whose weapon it was.
+			radio.flash("CIVILIAN LOSS — a neutral vessel has gone down as our weapons were due on her", "alert", null, at)
+		radio.flash("%s vessel lost. %s" % [t.identity.capitalize(), line], "alert", null, at)
+		return
+	radio.flash(line, "good", null, at)
+	if attacked:
+		voice.say("target_destroyed", null, {"track": t})
+
+
+## A flash on both pictures, where the plot has the contact.
+func _draw_effect(t: Track, kind: String) -> void:
+	map.add_effect(t.position, kind, false, t.truth)
+	_world_view.add_effect(t.position, kind, false, -1.0, t.truth)
 
 
 ## The crew's word for a hit that did not finish the target; a kill is called as one instead. A salvo
@@ -3781,60 +3956,36 @@ func _call_target_hit(t: Track) -> void:
 		voice.say("target_hit", null, {"track": t})
 
 
-## Whether the own round that has just hit this unit was fired at some other contact: a seeker
-## that took the wrong ship. The round is still in the weapon manager's hands while its impact is
-## announced, and its track is matched to the unit it follows by the one sanctioned association.
-func _hit_off_target(spec: WeaponSpec, target: Unit) -> bool:
-	for w: Weapon in simulation.weapon_manager.in_flight:
-		if w.faction == simulation.player_faction and w.spec == spec and w.acquired == target and w.dead_reason == "HIT":
-			return w.target_track != null and w.target_track.truth != null and w.target_track.truth != target
-	return false
-
-
+## The referee's word that a unit is gone, for the after-action lists and our own losses. Somebody
+## else's loss is reported when one of ours has evidence of it (_on_assessment_changed).
 func _on_unit_destroyed(u: Unit, killer_faction: String) -> void:
 	var own := u.faction == simulation.player_faction
-	var neutral := simulation.track_manager.neutral_factions.has(u.faction)
-	# These are after-action facts; live radio/effects below still require a report or witness.
-	if own:
-		_losses.append(u.callsign)
-	elif killer_faction == simulation.player_faction:
-		if neutral: _civilian_incidents.append(_radio_name(u))
-		else: _kills.append(_radio_name(u))
-	if not _combat_observed(u, own): return
-	if own:
-		_reported_losses.append(u.callsign)
-	elif killer_faction == simulation.player_faction and not neutral:
-		_reported_kills.append(_radio_name(u))
+	Debug.event("[Combat] %s destroyed by %s" % [u.callsign, killer_faction])
+	if not own:
+		if killer_faction == simulation.player_faction:
+			if simulation.track_manager.neutral_factions.has(u.faction): _civilian_incidents.append(_radio_name(u))
+			else: _kills.append(_radio_name(u))
+		return
+	_losses.append(u.callsign)
+	if not _combat_observed(u, true): return
+	_reported_losses.append(u.callsign)
 	SimClock.drop_to_realtime()
 	SoundFx.play("impact", 0.0)
-	map.add_effect(u.position, "destroyed", own and _receives_report(u), u)
-	_world_view.add_effect(u.position, "destroyed", own and _receives_report(u), -1.0, u)
-	if own:
-		radio.flash("%s %s" % [u.callsign, "LOST TO FIRE AND FLOODING" if _foundered.has(u) else "DESTROYED"], "alert")
-		voice.say("unit_lost", null, {"name": u.callsign})
-	else:
-		if killer_faction == simulation.player_faction:
-			if neutral:
-				radio.flash("CIVILIAN LOSS — your force sank a neutral vessel", "alert")
-			else:
-				voice.say("target_destroyed", null, {"track": _held_track(u)})
-		var t := _held_track(u)
-		if t != null:
-			radio.flash("Neutral vessel lost" if neutral else "Destroyed", "alert" if neutral else "good", t)
-		elif killer_faction == simulation.player_faction and not neutral:
-			radio.flash("Target destroyed", "good")
-	Debug.event("[Combat] %s destroyed by %s" % [u.callsign, killer_faction])
+	map.add_effect(u.position, "destroyed", _receives_report(u), u)
+	_world_view.add_effect(u.position, "destroyed", _receives_report(u), -1.0, u)
+	radio.flash("%s %s" % [u.callsign, "LOST TO FIRE AND FLOODING" if _foundered.has(u) else "DESTROYED"], "alert")
+	voice.say("unit_lost", null, {"name": u.callsign})
 
 
 ## Combat hands the watch back at real time, and sounds, only for what the player's side could
-## know: its own shot, hit or loss, or one a lookout could see or the plot holds (the 3D view's own
-## witness rule). An enemy salvo nobody has detected must not announce itself by slowing the clock;
+## know: its own shot, hit or loss, or one a lookout could see. A contact held only on the plot has
+## been seen to do nothing. An enemy salvo nobody has detected must not announce itself by slowing the clock;
 ## when its rounds are detected, _on_threat_detected drops it then.
 func _combat_observed(subject: Unit, own_involved: bool) -> bool:
 	var own := simulation.unit_manager.get_faction_units(simulation.player_faction)
 	own = own.filter(func(u: Unit) -> bool: return _receives_report(u))
 	if subject != null and subject.faction == simulation.player_faction and not _receives_report(subject): own_involved = false
-	return WorldPresentation.combat_observed(subject, own_involved, own, simulation.track_manager.get_tracks(simulation.player_faction), Detection.environment)
+	return WorldPresentation.combat_observed(subject, own_involved, own, Detection.environment)
 
 
 static func _receives_report(u: Unit) -> bool:
@@ -3844,10 +3995,6 @@ static func _receives_report(u: Unit) -> bool:
 ## The commander's picture is the force's, never the hooked unit's: see CommanderPicture.
 func _commander_sees_track(t: Track) -> bool:
 	return CommanderPicture.holds(simulation.track_manager, simulation.unit_manager, simulation.player_faction, t)
-
-
-func _commander_sees_threat(w: Weapon) -> bool:
-	return CommanderPicture.sees_threat(simulation.unit_manager, simulation.threat_manager, simulation.player_faction, w)
 
 
 func _commander_inbound() -> Array:
@@ -3913,7 +4060,8 @@ func _on_mission_ended(result: String, summary: String) -> void:
 		var fleet: Variant = CampaignForce.outgoing(simulation.scenario_path, simulation.scenario, simulation.unit_manager.units, result, percent)
 		logged = CommanderLog.record(str(simulation.scenario.get("id", "")), result, percent, Time.get_datetime_string_from_system(false, true), fleet)
 	radio.flash("Mission effectiveness %d%%%s" % [int(assessment["percent"]), " — a new best" if bool(logged.get("improved", false)) and int(logged.get("attempts", 1)) > 1 else ""], "good" if int(assessment["percent"]) >= 50 else "warn")
-	_last_report = [result, summary, _stats.duplicate(), objectives, _losses.duplicate(), _kills.duplicate(), SimClock.sim_time, radio.journal.duplicate(), _civilian_incidents.duplicate(), mm.loss_objectives, radio.journal_omitted, assessment, logged, str(simulation.scenario.get("id", ""))]
+	_last_report = [result, summary, _stats.duplicate(), objectives, _losses.duplicate(), _kills.duplicate(), SimClock.sim_time, radio.journal.duplicate(), _civilian_incidents.duplicate(), mm.loss_objectives, radio.journal_omitted, assessment, logged, str(simulation.scenario.get("id", "")),
+		{"kills": _reported_kills.duplicate(), "probable": _reported_probable.values(), "effects": _observed_effects.duplicate(true)}]
 	_report.callv("show_report", _last_report)
 	SoundFx.play("victory" if result == "VICTORY" else "defeat")
 	Debug.event("[Mission] %s — %s" % [result, summary])
@@ -4029,10 +4177,10 @@ func _on_map_context(screen_pos: Vector2, context: Dictionary) -> void:
 			if _command_taken and simulation.mission_manager.result == MissionManager.Result.RUNNING:
 				items = CdsMenus.rescue_items(u, simulation.player_faction, simulation.air_mission_manager) + items
 		"weapon":
-			var w: Weapon = context.get("weapon")
-			if w == null:
+			var r: ThreatReport = context.get("report")
+			if r == null:
 				return
-			items = CdsMenus.weapon_items(w, map.selected, _all_controllable(map.selected), _all_movable(map.selected))
+			items = CdsMenus.weapon_items(r, map.selected, _all_controllable(map.selected), _all_movable(map.selected))
 		"track":
 			var t: Track = context.get("track")
 			if t == null:
@@ -4252,7 +4400,7 @@ func _apply_order_to_selection(order: Order) -> void:
 	# The intercept order is the one given with seconds to spare. With no missile-defence ship on
 	# the hook (nothing, a contact, a helicopter) it goes to the force rather than being refused.
 	if order.type == Order.Type.INTERCEPT and not map.selected.any(func(u: Unit) -> bool: return u.faction == simulation.player_faction and CdsMenus.carries_interceptors(u)):
-		_order_force_intercept(order.threat)
+		_order_force_intercept(order.threat_number)
 		return
 	var accepted := 0
 	var refused := 0
@@ -4334,11 +4482,16 @@ func _report_idle_countermeasures(units: Array[Unit], kind: String) -> void:
 	var reach := DefensiveResponse.ACOUSTIC_RANGE_NM if kind == "acoustic" else DefensiveResponse.MISSILE_RANGE_NM
 	var nearest := INF
 	for entry: Dictionary in _commander_inbound():
-		var w: Weapon = entry["weapon"]
-		if w.spec.seeker_band() != kind:
+		var r: ThreatReport = entry["report"]
+		var torpedo := r.category == "torpedo"
+		if torpedo != (kind == "acoustic") or r.seeker_cue == ("quiet" if kind == "radar" else "radar") or r.category == "shell":
+			continue
+		if r.close:
+			nearest = 0.0  # heard loud enough to be on top of them, with no range to it
+		if not r.has_place():
 			continue
 		for u: Unit in units:
-			nearest = minf(nearest, u.position.distance_to(w.position))
+			nearest = minf(nearest, u.position.distance_to(r.position_at(SimClock.sim_time)))
 	if nearest <= reach:
 		return
 	var what: String = {"radar": "Chaff", "infrared": "Flares", "acoustic": "Decoy"}.get(kind, "Countermeasures")
@@ -4411,7 +4564,7 @@ static func _refusal_reason(u: Unit, order: Order) -> String:
 
 ## The intercept order to every ship of the force that can take it: each clears the rounds its own
 ## picture holds (or the one named) and fires what is in reach now.
-func _order_force_intercept(threat: Weapon) -> void:
+func _order_force_intercept(number := 0) -> void:
 	var accepted := 0
 	var refusal := ""
 	var first: Unit = null
@@ -4419,7 +4572,8 @@ func _order_force_intercept(threat: Weapon) -> void:
 	for u: Unit in simulation.unit_manager.get_faction_units(simulation.player_faction):
 		if not u.alive or not _receives_report(u) or not CdsMenus.carries_interceptors(u):
 			continue
-		var order := Order.intercept(threat)
+		var order := Order.intercept()
+		order.threat_number = number
 		if simulation.unit_manager.issue_order(u, order):
 			accepted += 1
 			if first == null:
@@ -4431,7 +4585,7 @@ func _order_force_intercept(threat: Weapon) -> void:
 		return
 	SoundFx.play("click", 0.05)
 	var away := int(_stats.get("launched", 0)) - away_before
-	var what := "inbound #%d" % threat.id if threat != null else "inbound weapons"
+	var what := "inbound #%d" % number if number > 0 else "inbound weapons"
 	radio.flash("Force engaging %s · %d ship%s cleared%s" % [what, accepted, "" if accepted == 1 else "s", " · %d interceptor%s away" % [away, "" if away == 1 else "s"] if away > 0 else " · firing as they close"], "good")
 	voice.say("order_ack", first)
 
@@ -4620,7 +4774,7 @@ static func _order_acknowledgement(order: Order) -> String:
 		Order.Type.DEPLOY_SONOBUOY:
 			return "Sonobuoy listening · Hover over the ring for depth and time remaining"
 		Order.Type.INTERCEPT:
-			return "Engaging inbound #%d" % order.threat.id if order.threat != null else "Engaging inbound weapons"
+			return "Engaging inbound #%d" % order.threat_number if order.threat_number > 0 else "Engaging inbound weapons"
 	return order.describe().capitalize() + ", aye"
 
 

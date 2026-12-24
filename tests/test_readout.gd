@@ -142,6 +142,14 @@ func test_buoys_and_relayed_plots_say_so() -> void:
 
 # --- Battle damage assessment ---------------------------------------------------------------
 
+## A hit one of the side's own lookouts reports, the way the effects pass files it.
+func _seen_hit(tm: TrackManager, faction: String, weapon: WeaponSpec, target: Unit) -> void:
+	tm.pending_effects.clear()
+	tm.on_weapon_impact(faction, weapon, target, true)
+	var watch := _unit(_spec("Watch"), faction, Vector2(0, 8))
+	tm.observe_effect(faction, watch, tm.pending_effects[0], Detection.effect_evidence(watch, tm.pending_effects[0], true, false, tm.now_s), tm.now_s)
+
+
 func test_own_hit_raises_only_the_shooters_estimate_over_the_class_health() -> void:
 	var tm := TrackManager.new()
 	var target := _unit(DataDB.platform("rfn_cg_slava"), "RED", Vector2(0, 10))
@@ -149,17 +157,21 @@ func test_own_hit_raises_only_the_shooters_estimate_over_the_class_health() -> v
 	var green := _held("GREEN", target, tm)
 	blue.classification = Track.Classification.CLASS_KNOWN
 	blue.known_class = "CG Slava"
-	var weapon := WeaponSpec.new()
-	weapon.id = "test_asm"
-	weapon.damage = 35.0
+	var weapon := DataDB.weapon("rgm_84_harpoon")
 	tm.on_weapon_impact("BLUE", weapon, target, true)
+	# Spec change (observed information): the estimate used to rise with the hit itself, seen or not.
+	assert_near(blue.damage_estimate, 0.0, 1e-6, "a hit nobody saw assesses nothing")
+	# Spec change (observed information): whose hit it was came from the weapon itself; it is now worked out
+	# from a round of our own being due there.
+	round_due(blue, weapon.id, tm.now_s)
+	_seen_hit(tm, "BLUE", weapon, target)
 	var health := DataDB.platform("rfn_cg_slava").health
-	assert_near(blue.damage_estimate, 100.0 * 35.0 / health, 0.01, "damage over the reported class's catalogue health")
+	assert_near(blue.damage_estimate, 100.0 * weapon.damage / health, 0.01, "damage over the reported class's catalogue health")
 	assert_near(green.damage_estimate, 0.0, 1e-6, "a side that did not shoot learns nothing from the hit")
 	tm.on_weapon_impact("BLUE", weapon, target, false)
-	assert_near(blue.damage_estimate, 100.0 * 35.0 / health, 0.01, "a miss assesses nothing")
+	assert_near(blue.damage_estimate, 100.0 * weapon.damage / health, 0.01, "a miss assesses nothing")
 	for i in 10:
-		tm.on_weapon_impact("BLUE", weapon, target, true)
+		_seen_hit(tm, "BLUE", weapon, target)
 	assert_near(blue.damage_estimate, 99.0, 1e-6, "estimated hits cannot confirm a kill")
 	assert_true(target.health == DataDB.platform("rfn_cg_slava").health, "assessment never touches or reads the target's health")
 	tm.free()
@@ -170,11 +182,14 @@ func test_unclassified_contact_is_assessed_against_a_generic_pool() -> void:
 	var target := _unit(_spec("Secret", 400.0), "RED", Vector2(0, 10))
 	var t := _held("BLUE", target, tm)
 	assert_true(t.classification < Track.Classification.CLASS_KNOWN)
-	var weapon := WeaponSpec.new()
-	weapon.damage = 25.0
-	tm.record_hit("BLUE", weapon, target)
-	assert_near(t.damage_estimate, 100.0 * 25.0 / TrackManager.GENERIC_HEALTH, 1e-4, "not the true 400-point pool")
-	assert_true(_text(DataDisplay.track_rows(t, null, 1.0)).contains("%DAMAGE: 25 (est)"))
+	var weapon := DataDB.weapon("rgm_84_harpoon")
+	# Spec change (observed information): the plot now has to have a round due for the hit to be ours.
+	round_due(t, weapon.id, tm.now_s)
+	_seen_hit(tm, "BLUE", weapon, target)
+	assert_near(t.damage_estimate, 100.0 * weapon.damage / TrackManager.GENERIC_HEALTH, 1e-4, "not the true 400-point pool")
+	# Spec change (observed information): this read "25 (est)". An enemy's damage is given in words,
+	# with who saw it and how long ago.
+	assert_true(_text(DataDisplay.track_rows(t, null, 1.0)).contains("%%DAMAGE: hit, %s (lookout, 1s)" % DataDisplay.damage_band(t.damage_estimate)), _text(DataDisplay.track_rows(t, null, 1.0)))
 	tm.free()
 
 
@@ -183,10 +198,12 @@ func test_a_kill_the_plot_sees_reads_one_hundred() -> void:
 	var target := _unit(_spec("FFG Test"), "RED", Vector2(0, 10))
 	var t := _held("BLUE", target, tm)
 	tm.on_unit_destroyed(target, "BLUE")
+	# Spec change (observed information): a held plot used to be marked by the loss itself.
+	assert_near(t.damage_estimate, 0.0, 1e-6, "the loss alone tells the plot nothing")
+	var watch := _unit(_spec("Watch"), "BLUE", Vector2(0, 8))
+	tm.observe_effect("BLUE", watch, tm.pending_effects[0], Detection.effect_evidence(watch, tm.pending_effects[0], true, false, 0.0), 0.0)
 	assert_near(t.damage_estimate, 100.0, 1e-6)
-	var later_hit := WeaponSpec.new()
-	later_hit.damage = 35.0
-	tm.record_hit("BLUE", later_hit, target)
+	_seen_hit(tm, "BLUE", DataDB.weapon("rgm_84_harpoon"), target)
 	assert_eq(t.damage_estimate, 100.0, "a later impact report cannot undo a confirmed kill")
 	tm.free()
 
@@ -204,10 +221,10 @@ func test_estimated_damage_does_not_stop_an_attack_on_a_surviving_contact() -> v
 	var shooter := _unit(_spec("DDG Test"), "BLUE", Vector2.ZERO)
 	shooter.weapons.append(weapon)
 	shooter.magazines[weapon.id] = 4
-	tm.record_hit("BLUE", weapon, target)
+	_seen_hit(tm, "BLUE", weapon, target)
 	assert_true(Combat.check_engagement(shooter, weapon, t).ok, "the estimate alone does not end engagement")
 	assert_eq(UnitManager.attack_rejection(shooter, t), "")
-	tm.record_kill(target)
+	see_destroyed(t)
 	assert_eq(Combat.check_engagement(shooter, weapon, t).reason, "TARGET DESTROYED")
 	assert_eq(UnitManager.attack_rejection(shooter, t), "Target destroyed")
 	tm.free()
@@ -221,9 +238,13 @@ func test_simulation_wires_impacts_into_the_plot() -> void:
 	var weapon := WeaponSpec.new()
 	weapon.damage = 50.0
 	sim.weapon_manager.weapon_impact.emit("BLUE", weapon, target, true)
-	assert_near(t.damage_estimate, 50.0, 1e-4, "Simulation connects WeaponManager.weapon_impact")
+	# Spec change (observed information): both signals used to move the estimate. They now leave an
+	# effect for somebody to notice.
+	assert_eq(sim.track_manager.pending_effects.size(), 1, "Simulation connects WeaponManager.weapon_impact")
+	assert_eq(sim.track_manager.pending_effects[0]["kind"], "hit")
 	sim.weapon_manager.unit_destroyed.emit(target, "BLUE")
-	assert_near(t.damage_estimate, 100.0, 1e-4, "and unit_destroyed")
+	assert_eq(sim.track_manager.pending_effects.map(func(e: Dictionary) -> String: return e["kind"]), ["sunk"], "and unit_destroyed")
+	assert_eq(t.damage_estimate, 0.0)
 	sim.free()
 
 
@@ -340,7 +361,8 @@ func test_bearing_only_and_unassessed_damage_do_not_imply_measured_facts() -> vo
 	assert_true(not text.contains("99 KTS") and not text.contains("RANGE:"), "a bearing-only datum supplies neither speed nor measured range")
 	assert_eq(DataDisplay.damage_text(t), "not assessed")
 	t.damage_estimate = 35.0
-	assert_eq(DataDisplay.damage_text(t), "35 (est)", "reported hits remain estimates")
+	# Spec change (observed information): this read "35 (est)", a percentage with no source.
+	assert_eq(DataDisplay.damage_text(t), "moderate damage (earlier report)", "an estimate with no source says as much")
 
 
 func test_scaled_readout_wraps_coloured_long_text_without_losing_words() -> void:

@@ -69,15 +69,19 @@ func _ready() -> void:
 	weapon_manager.name = "WeaponManager"
 	weapon_manager.unit_manager = unit_manager
 	weapon_manager.track_manager = track_manager
+	weapon_manager.threat_manager = threat_manager
 	add_child(weapon_manager)
 	unit_manager.weapon_manager = weapon_manager
 	sensor_manager.weapon_manager = weapon_manager
-	weapon_manager.weapon_defeated.connect(func(w: Weapon, _r: String, _u: Unit) -> void: threat_manager.forget(w))
-	weapon_manager.weapon_resolved.connect(threat_manager.forget)
-	weapon_manager.payload_delivered.connect(threat_manager.forget)
-	# Battle damage assessment: each side's plot learns from its own hits and the kills it sees.
+	# A round that ends leaves the picture only where somebody was watching it.
+	weapon_manager.weapon_defeated.connect(threat_manager.on_weapon_defeated)
+	weapon_manager.weapon_resolved.connect(threat_manager.on_weapon_resolved)
+	weapon_manager.payload_delivered.connect(threat_manager.on_payload_delivered)
+	# Battle damage assessment. A hit or a loss leaves only a physical effect for somebody to notice
+	# (SensorManager's effects pass); a launch sets the time its result is due.
 	weapon_manager.weapon_impact.connect(track_manager.on_weapon_impact)
 	weapon_manager.unit_destroyed.connect(track_manager.on_unit_destroyed)
+	weapon_manager.weapon_fired.connect(track_manager.on_weapon_fired)
 	aviation_manager = AviationManager.new()
 	aviation_manager.name = "AviationManager"
 	aviation_manager.unit_manager = unit_manager
@@ -101,6 +105,7 @@ func _ready() -> void:
 	mine_manager.unit_manager = unit_manager
 	mine_manager.weapon_manager = weapon_manager
 	add_child(mine_manager)
+	mine_manager.mine_struck.connect(track_manager.on_mine_struck)
 	mission_manager = MissionManager.new()
 	mission_manager.name = "MissionManager"
 	mission_manager.unit_manager = unit_manager
@@ -307,6 +312,10 @@ func _on_order_issued(u: Unit, o: Order) -> void:
 			# the commander or the AI is always the platform's own fire.
 			var group := o.group_id if o.origin == "crew" else -1
 			o.execution_accepted = spec != null and weapon_manager.launch(u, spec, o.track, o.salvo, SimClock.sim_time, group)
+			if not o.execution_accepted and o.receipt == "" and spec != null and o.track != null:
+				# Guidance and channels are the launcher's to know, so its own answer is passed on.
+				var check := weapon_manager.engagement_check(u, spec, o.track, SimClock.sim_time)
+				o.receipt = "" if bool(check["ok"]) else str(check["reason"]).to_lower()
 		Order.Type.RESCUE:
 			o.execution_accepted = RescueFlight.dispatch(u, o, air_mission_manager)
 		Order.Type.AIRLIFT, Order.Type.EVACUATE:
@@ -338,7 +347,15 @@ func _on_order_issued(u: Unit, o: Order) -> void:
 		Order.Type.CANCEL_GROUP_ATTACK:
 			o.execution_accepted = group_attack_manager.cancel(o.group_id, u, o)
 		Order.Type.INTERCEPT:
-			var result := AirDefence.order_intercept(u, o.threat, unit_manager, threat_manager, weapon_manager, SimClock.sim_time)
+			var threat := o.threat
+			if o.threat_number > 0:
+				threat = threat_manager.round_for(threat_manager.numbered(u, o.threat_number))
+				if threat == null:
+					o.execution_accepted = false
+					o.receipt = AirDefence.NOT_HELD
+					CommandTraining.record_order(self, u, o)
+					return
+			var result := AirDefence.order_intercept(u, threat, unit_manager, threat_manager, weapon_manager, SimClock.sim_time)
 			o.execution_accepted = int(result["cleared"]) > 0
 			o.receipt = str(result["reason"])
 	CommandTraining.record_order(self, u, o)
@@ -372,6 +389,8 @@ func _update_light() -> void:
 func _step(dt: float) -> void:
 	var profile_at := Time.get_ticks_usec()
 	_update_light()
+	threat_manager.now_s = SimClock.sim_time
+	track_manager.now_s = SimClock.sim_time
 	_tick_operation_events(SimClock.sim_time)
 	unit_manager.tick(dt, SimClock.sim_time)
 	mine_manager.tick(dt, SimClock.sim_time)

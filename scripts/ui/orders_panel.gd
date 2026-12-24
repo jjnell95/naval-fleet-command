@@ -436,6 +436,9 @@ func _sync_defence() -> void:
 		_defence_summary.text += " / " + detail
 	if _units.is_empty():
 		_defence_summary.text = "Select a friendly platform to see its defence settings"
+	elif weapon_manager != null and weapon_manager.unit_manager != null and threat_manager != null:
+		# Under the settings, what is being done about the most urgent round and by whom, or why not.
+		_defence_summary.text += ThreatText.most_urgent(weapon_manager.unit_manager, threat_manager, weapon_manager, _units[0].faction, SimClock.sim_time)
 	_defence_summary.tooltip_text = _defence_summary.text
 
 
@@ -847,12 +850,14 @@ func _refresh_envelope() -> void:
 		_envelope.modulate = UITheme.COL_RED
 	elif ready > 0:
 		var tof := longest_flight
-		_envelope.text = "%s  RNG %.1f-%.1f nm · %s TOF · %d/%d ready" % [_target.id, nearest, farthest, _fmt_tof(tof), ready, carriers]
+		# The far end of a bearing is no place to measure a range or a time of flight to.
+		var solution := BearingText.UNRESOLVED if _target.is_bearing_only() else "RNG %.1f-%.1f nm · %s TOF" % [nearest, farthest, _fmt_tof(tof)]
+		_envelope.text = "%s  %s · %d/%d ready" % [_target.id, solution, ready, carriers]
 		if first_delay > 0.0:
 			_envelope.text += " · queue +%ds" % int(ceil(first_delay))
-		_envelope.modulate = UITheme.COL_GREEN if tof < 480.0 else UITheme.COL_AMBER
+		_envelope.modulate = UITheme.COL_GREEN if tof < 480.0 and not _target.is_bearing_only() else UITheme.COL_AMBER
 	else:
-		_envelope.text = "%s  RNG %.1f / %.0f nm  —  %s" % [_target.id, nearest, spec.max_range_nm, reason]
+		_envelope.text = "%s  %s  —  %s" % [_target.id, BearingText.UNRESOLVED if _target.is_bearing_only() else "RNG %.1f / %.0f nm" % [nearest, spec.max_range_nm], reason]
 		_envelope.modulate = UITheme.COL_RED
 	if queued > 0 or away > 0:
 		_envelope.text += " · %d queued / %d away" % [queued, away]

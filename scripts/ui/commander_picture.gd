@@ -91,23 +91,60 @@ static func track_on(track_manager: TrackManager, unit_manager: UnitManager, fac
 	return null
 
 
-## Whether the commander has been told of this inbound weapon: some unit he hears from holds it,
-## on the link or by its own sensors.
-static func sees_threat(unit_manager: UnitManager, threat_manager: ThreatManager, faction: String, w: Weapon) -> bool:
-	if unit_manager == null or threat_manager == null or not threat_manager.is_detected(faction, w):
-		return false
-	for u: Unit in unit_manager.units:
-		if u.faction == faction and u.alive and receives_report(u) and threat_manager.visible_to(u, w):
-			return true
-	return false
+## The incoming weapons the commander has been told of: the shared picture's reports, then those
+## held by a unit out of touch with the force that he still hears from. A silent boat's stay aboard
+## until she reports. One report to a round, the best he has: held rather than carried on, placed
+## rather than on a bearing, then the latest.
+static func threats(threat_manager: ThreatManager, faction: String) -> Array[ThreatReport]:
+	var best := {}
+	if threat_manager != null:
+		for r: ThreatReport in threat_manager.reports(faction):
+			if r.holder != null and not receives_report(r.holder):
+				continue
+			var known: ThreatReport = best.get(r.number)
+			if known == null or _better(r, known):
+				best[r.number] = r
+	var out: Array[ThreatReport] = []
+	out.assign(best.values())
+	return out
 
 
-## Inbound weapons on the commander's picture, most urgent first (AirDefence's ordering).
+static func _better(a: ThreatReport, b: ThreatReport) -> bool:
+	if a.status != b.status:
+		return a.status < b.status
+	if a.has_place() != b.has_place():
+		return a.has_place()
+	return a.last_seen_s > b.last_seen_s
+
+
+## Whether the commander has been told of the round with this number.
+static func sees_threat(threat_manager: ThreatManager, faction: String, number: int) -> bool:
+	return threats(threat_manager, faction).any(func(r: ThreatReport) -> bool: return r.number == number)
+
+
+## Inbound weapons on the commander's picture, most urgent first (AirDefence's ordering), then those
+## nobody sees any more: {report, target, confidence, time_s}. The round itself is not passed on.
 static func inbound(unit_manager: UnitManager, threat_manager: ThreatManager, faction: String) -> Array:
 	if unit_manager == null or threat_manager == null:
 		return []
-	return AirDefence.inbound_threats(unit_manager, threat_manager, faction).filter(func(e: Dictionary) -> bool:
-		return sees_threat(unit_manager, threat_manager, faction, e["weapon"]))
+	var out: Array = []
+	var unseen: Array = []
+	var told := threats(threat_manager, faction)
+	for entry: Dictionary in AirDefence.inbound_threats(unit_manager, threat_manager, faction, null, true):
+		if told.has(entry["report"]):
+			entry.erase("weapon")
+			(out if (entry["report"] as ThreatReport).active() else unseen).append(entry)
+	out.append_array(unseen)
+	return out
+
+
+## The entry for one report among those, or {} when it threatens nobody.
+static func entry_for(entries: Array, r: ThreatReport) -> Dictionary:
+	for entry: Dictionary in entries:
+		if entry["report"] == r:
+			return entry
+	return {}
+
 
 
 ## A warship on the link: the kind of unit a commander rides and reads ranges from. Never a

@@ -264,7 +264,7 @@ func test_rocket_delivery_needs_a_new_underwater_detection_and_can_hit() -> void
 	assert_true(wm.launch(ship, rocket, t, 1, 0))
 	var w: Weapon = wm.in_flight[0]
 	var calls := []
-	sim.threat_manager.threat_detected.connect(func(_side: String, threat: Weapon) -> void: calls.append(threat.threat_class()))
+	sim.threat_manager.threat_detected.connect(func(_side: String, threat: ThreatReport) -> void: calls.append(threat.category))
 	sim.threat_manager.mark_detected("RED", w, 0.0)
 	for i in range(1, 81):
 		wm.tick(0.25, i * 0.25)

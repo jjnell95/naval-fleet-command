@@ -68,7 +68,8 @@ func _expected_ids(main: Main) -> Array:
 
 func _hostile_rounds_held(main: Main) -> Array:
 	var sim := main.simulation
-	return AirDefence.inbound_threats(sim.unit_manager, sim.threat_manager, sim.player_faction)
+	# Spec change (observed information): rounds just lost from sight stay on the picture, marked as such.
+	return AirDefence.inbound_threats(sim.unit_manager, sim.threat_manager, sim.player_faction, null, true)
 
 
 ## Rounds announced on the radio: a salvo is one line that carries its count.
@@ -117,7 +118,7 @@ func _hormuz_watch(hook: String) -> void:
 			# With a merchant hooked the round's own glyph still waits on the chart's weapon filter.
 			for entry: Dictionary in side:
 				glyphs_checked += 1
-				assert_true(WorldPresentation.weapon_visible(entry["weapon"], sim.player_faction, main.map.reference_unit(), sim.threat_manager, sim.unit_manager), "[%s] the round is drawn" % hook)
+				assert_true(WorldPresentation.reports_shown(sim.threat_manager, main.map.reference_unit()).has(entry["report"]), "[%s] the round is drawn" % hook)
 	var plot: Array = sim.track_manager.get_tracks(sim.player_faction)
 	assert_true(plot.size() >= 2, "[%s] the force holds contacts by two minutes in (%d)" % [hook, plot.size()])
 	assert_eq(_ids(main.map._plotted_tracks()), _ids(plot), "[%s] the chart plots the force's networked tracks" % hook)
@@ -266,11 +267,13 @@ func test_classic_boat_out_of_contact_adds_nothing_until_it_reports() -> void:
 	fish.spec = victor.weapons[0] if not victor.weapons.is_empty() else null
 	if fish.spec != null:
 		sim.threat_manager.mark_detected(boat.faction, fish, sim.unit_manager.now_s, boat)
-		assert_true(not main._commander_sees_threat(fish), "the silent boat's own detection is not the commander's")
-		assert_true(not main.map._threat_visible(boat, fish), "nor on the chart with the boat hooked")
+		var number := sim.threat_manager.report_on(boat, fish).number
+		assert_true(not CommanderPicture.sees_threat(sim.threat_manager, boat.faction, number), "the silent boat's own detection is not the commander's")
+		assert_true(WorldPresentation.reports_shown(sim.threat_manager, boat).is_empty(), "nor on the chart with the boat hooked")
 		sim.threat_manager.mark_detected(ship.faction, fish, sim.unit_manager.now_s, ship)
-		assert_true(main._commander_sees_threat(fish), "the same weapon reported by a ship on the link is")
-		assert_true(main.map._threat_visible(boat, fish), "and the chart shows it even with the silent boat hooked")
+		number = sim.threat_manager.report_on(ship, fish).number  # the force's own number: the boat's was private
+		assert_true(CommanderPicture.sees_threat(sim.threat_manager, boat.faction, number), "the same weapon reported by a ship on the link is")
+		assert_true(WorldPresentation.reports_shown(sim.threat_manager, boat).any(func(r: ThreatReport) -> bool: return r.number == number), "and the chart shows it even with the silent boat hooked")
 	# At communications depth the boat reports what it holds.
 	boat.depth_m = 0.0
 	assert_true(Main._receives_report(boat))

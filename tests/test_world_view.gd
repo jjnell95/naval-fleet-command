@@ -260,9 +260,11 @@ func test_weapons_follow_the_threat_picture() -> void:
 	thm.mark_detected("BLUE", theirs, 10.0, own)
 	entries = WorldPresentation.weapon_entries(wm, thm, "BLUE", own)
 	assert_eq(entries.size(), 2, "detected, it appears")
-	var seen := _find(entries, "w:2")
+	var seen := _find(entries, "threat:1")
 	assert_eq(seen["color"], TacticalMap.COL_MISSILE_HOSTILE)
-	assert_eq(seen["height_m"], 12000.0)
+	assert_eq(seen["height_m"], 12000.0, "the height the radar measured")
+	# Spec change (observed information): the entry carried the round and its exact model.
+	assert_true(seen["weapon"] == null and seen["model"] == "", "an unidentified round is drawn as a generic one")
 	assert_eq(WorldPresentation.weapon_entries(wm, thm, "BLUE", null).size(), 1, "with no reference unit only our own rounds show")
 	wm.free()
 	thm.free()
@@ -275,16 +277,25 @@ func test_weapon_heights() -> void:
 	assert_near(WorldPresentation.ballistic_height_m(0.0, 200.0), 0.0, 0.001)
 	assert_true(WorldPresentation.ballistic_height_m(100.0, 200.0) > WorldPresentation.ballistic_height_m(50.0, 200.0), "a ballistic round climbs to mid-course")
 	assert_true(WorldPresentation.ballistic_height_m(150.0, 200.0) < WorldPresentation.ballistic_height_m(100.0, 200.0), "and comes down again")
+	# Spec change (observed information): it climbed to the round's own height, held or not. It
+	# climbs to the height reported for the round.
+	var own := _unit("cw90_ticonderoga", "BLUE", Vector2.ZERO)
+	var threats := ThreatManager.new()
 	var threat := Weapon.new()
+	threat.faction = "RED"
 	threat.spec = DataDB.weapon("cw90_kh22")
 	var sam := Weapon.new()
 	sam.spec = DataDB.weapon("cw90_sm2mr")
 	sam.intercept_target = threat
+	sam.faction = "BLUE"
+	sam.shooter = own
+	threats.mark_detected("BLUE", threat, 0.0, own)
 	sam.time_alive_s = 0.0
-	var low := WorldPresentation.weapon_height_m(sam)
+	var low := WorldPresentation.weapon_height_m(sam, 0.0, threats)
 	sam.time_alive_s = WorldPresentation.INTERCEPTOR_CLIMB_S
-	assert_true(WorldPresentation.weapon_height_m(sam) > low, "an interceptor climbs toward what it chases")
-	assert_near(WorldPresentation.weapon_height_m(sam), 12000.0, 0.001)
+	assert_true(WorldPresentation.weapon_height_m(sam, 0.0, threats) > low, "an interceptor climbs toward what it chases")
+	assert_near(WorldPresentation.weapon_height_m(sam, 0.0, threats), 12000.0, 0.001)
+	threats.free()
 
 
 # --- Focus, culling, axes ----------------------------------------------------------------
@@ -1456,13 +1467,13 @@ func test_paused_world_updates_detected_and_forgotten_missiles() -> void:
 	var view: WorldView = f["view"]
 	(f["map"] as TacticalMap).selected = [ship] as Array[Unit]
 	view._process(0.016)
-	assert_true(not view._scene.has_record("w:42"), "an undetected missile is absent")
+	assert_true(not view._scene.has_record("threat:1"), "an undetected missile is absent")
 	sim.threat_manager.mark_detected("BLUE", w, SimClock.sim_time, ship)
 	view._process(0.016)
-	assert_true(view._scene.has_record("w:42"), "a detection appears without waiting for another simulation tick")
+	assert_true(view._scene.has_record("threat:1"), "a detection appears without waiting for another simulation tick")
 	sim.threat_manager.forget(w)
 	view._process(0.016)
-	assert_true(not view._scene.has_record("w:42"), "a forgotten missile disappears while paused")
+	assert_true(not view._scene.has_record("threat:1"), "a forgotten missile disappears while paused")
 	sim.weapon_manager.free()
 	sim.threat_manager.free()
 	_free_view(f)
@@ -1513,10 +1524,10 @@ func test_paused_world_drops_shared_missiles_when_reference_goes_off_the_link() 
 	var view: WorldView = f["view"]
 	(f["map"] as TacticalMap).selected = [boat] as Array[Unit]
 	view._process(0.016)
-	assert_true(view._scene.has_record("w:42"), "the surfaced boat receives its escort's detection")
+	assert_true(view._scene.has_record("threat:1"), "the surfaced boat receives its escort's detection")
 	boat.depth_m = 100.0
 	view._process(0.016)
-	assert_true(not view._scene.has_record("w:42"), "going off the link removes another observer's missile from the paused pane")
+	assert_true(not view._scene.has_record("threat:1"), "going off the link removes another observer's missile from the paused pane")
 	sim.weapon_manager.free()
 	sim.threat_manager.free()
 	_free_view(f)
@@ -1814,7 +1825,7 @@ func test_an_undetected_enemy_round_never_becomes_an_action_event() -> void:
 	for i in 12:
 		view._process(0.25)
 	assert_true(view.rig._queue.is_empty() and view.rig.action().is_empty(), "an enemy round nobody of ours holds is never an Action event")
-	assert_true(not view._scene.has_record("w:42"), "nor drawn")
+	assert_true(not view._scene.has_record("threat:1"), "nor drawn")
 	view.set_camera_mode(WorldView.CAM_TETHER)
 	for i in 4:
 		view._process(0.25)
@@ -1824,11 +1835,11 @@ func test_an_undetected_enemy_round_never_becomes_an_action_event() -> void:
 	view._process(0.016)
 	view._process(0.016)
 	assert_eq(view.rig.action().get("kind", ""), "inbound", "once the plot holds it, it is an inbound launch")
-	assert_eq(view.rig.action_subject_key(), "w:42", "followed while it is held")
+	assert_eq(view.rig.action_subject_key(), "threat:1", "followed while it is held")
 	sim.threat_manager.forget(w)
 	view._process(0.016)
 	view._process(0.016)
-	assert_true(not view._scene.has_record("w:42"), "and gone from the view when the plot loses it")
+	assert_true(not view._scene.has_record("threat:1"), "and gone from the view when the plot loses it")
 	assert_eq(view.rig.action_subject_key(), "", "the camera stops following it")
 	sim.weapon_manager.free()
 	sim.threat_manager.free()

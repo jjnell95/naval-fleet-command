@@ -99,7 +99,98 @@ static func _links(record: Dictionary, fields: Dictionary) -> bool:
 	return true
 
 
+## Damage assessment on a track. Every field may be missing: older saves have none of them.
+static func _assessment_problem(t: Dictionary) -> String:
+	if not _finite(t.get("damage_estimate", 0.0)) or typeof(t.get("confirmed_destroyed", false)) != TYPE_BOOL or typeof(t.get("attack_open", false)) != TYPE_BOOL:
+		return "damage assessment"
+	for field in ["assessment_time", "attack_launch_s", "attack_first_due_s", "attack_due_s", "attack_rounds", "lookout_time", "attack_baseline_speed_kn"]:
+		if not _finite(t.get(field, 0.0)):
+			return "damage assessment time"
+	for field in ["assessment_by", "assessment_note", "attack_weapon"]:
+		if typeof(t.get(field, "")) != TYPE_STRING:
+			return "damage assessment"
+	if not _assessed(t.get("assessment", ""), t.get("assessment_source", ""), t.get("assessment_confidence", "")):
+		return "damage assessment state"
+	var log: Variant = t.get("assessment_log", [])
+	if not log is Array or log.size() > Track.ASSESSMENT_LOG_LENGTH:
+		return "damage assessment log"
+	for entry in log:
+		if not entry is Dictionary or not _finite(entry.get("time")) or typeof(entry.get("by")) != TYPE_STRING or typeof(entry.get("note")) != TYPE_STRING \
+				or not _assessed(entry.get("state"), entry.get("source"), entry.get("confidence")):
+			return "damage assessment log"
+	return ""
+
+
+static func _assessed(state: Variant, source: Variant, confidence: Variant) -> bool:
+	return Track.ASSESSMENTS.has(state) and Track.ASSESSMENT_SOURCES.has(source) and Track.ASSESSMENT_CONFIDENCES.has(confidence)
+
+
+## The effects waiting to be noticed, and what units off the link have yet to report.
+static func _effects_problem(plot: Dictionary) -> String:
+	var effects: Variant = plot.get("pending_effects", [])
+	if not effects is Array:
+		return "pending effects"
+	for e in effects:
+		if not e is Dictionary or not _marker(e.get("unit"), "$u") or not e.get("position") is Vector2 or not e["position"].is_finite() \
+				or not e.get("kind") in ["hit", "sunk"] or not e.get("credited") is Dictionary:
+			return "pending effect"
+		for field in ["time", "expires", "height_m"]:
+			if not _finite(e.get(field)):
+				return "pending effect"
+		for field in ["side", "domain", "weapon", "faction"]:
+			if typeof(e.get(field)) != TYPE_STRING:
+				return "pending effect"
+		for field in ["submerged", "airborne", "underwater"]:
+			if typeof(e.get(field)) != TYPE_BOOL:
+				return "pending effect"
+		for key in e["credited"]:
+			if typeof(key) != TYPE_STRING or typeof(e["credited"][key]) != TYPE_INT:
+				return "pending effect"
+	if not plot.get("_known_destroyed", {}) is Dictionary:
+		return "contacts destroyed"
+	var dropped: Variant = plot.get("_dropped_ids", {})
+	if not dropped is Dictionary:
+		return "dropped contacts"
+	for record in dropped.values():
+		if not record is Dictionary or not record.get("known", {}) is Dictionary or _assessment_problem(record.get("known", {})) != "":
+			return "dropped contact"
+	var keepers: Variant = _unit_pairs(plot.get("_private_reports", {}))
+	if keepers == null:
+		return "private reports"
+	for reports in keepers:
+		var by_contact: Variant = _unit_pairs(reports)
+		if by_contact == null:
+			return "private reports"
+		for r in by_contact:
+			if not r is Dictionary or not r.get("contact") is Dictionary or not _finite(r.get("time")) or not _finite(r.get("estimate")) or typeof(r.get("by_us")) != TYPE_BOOL or typeof(r.get("stray", false)) != TYPE_BOOL \
+					or typeof(r.get("by")) != TYPE_STRING or typeof(r.get("note")) != TYPE_STRING or not _assessed(r.get("state"), r.get("source"), r.get("confidence")):
+				return "private report"
+			var contact: Dictionary = r["contact"]
+			var fresh := Track.new()
+			for field in contact:
+				if not TrackManager.REPORTED_CONTACT.has(field) or typeof(contact[field]) != typeof(fresh.get(field)):
+					return "private report"
+	return ""
+
+
+## The values of a saved dictionary keyed by units, or null when it is anything else.
+static func _unit_pairs(saved: Variant) -> Variant:
+	if saved is Dictionary and saved.is_empty():
+		return []
+	if not _marker(saved, "$pairs") or not saved["$pairs"] is Array:
+		return null
+	var values := []
+	for pair in saved["$pairs"]:
+		if not pair is Array or pair.size() != 2 or not _marker(pair[0], "$u"):
+			return null
+		values.append(pair[1])
+	return values
+
+
 static func _queue_problem(managers: Dictionary) -> String:
+	var effects := _effects_problem(managers.get("TrackManager", {}))
+	if effects != "":
+		return effects
 	var plots: Variant = managers.get("TrackManager", {}).get("_tracks", {})
 	if not plots is Dictionary:
 		return "contact pictures"
@@ -165,7 +256,7 @@ static func _shape_problem(snap: Dictionary) -> String:
 	for key in ["units", "tracks", "weapons"]:
 		if typeof(snap[key]) != TYPE_ARRAY:
 			return "%s" % key
-	for key in ["air_missions", "sonobuoys", "mines", "group_attacks", "ai"]:
+	for key in ["air_missions", "sonobuoys", "mines", "threat_reports", "group_attacks", "ai"]:
 		if snap.has(key) and typeof(snap[key]) != TYPE_ARRAY:
 			return "%s" % key
 	for key in ["clock", "rng", "simulation", "managers", "objectives"]:
@@ -186,13 +277,23 @@ static func _shape_problem(snap: Dictionary) -> String:
 				var issue := _physical_record(d, pair[0] == "units")
 				if issue != "":
 					return "%s in %s #%d" % [issue, pair[0], d["id"]]
-	for key in ["tracks", "sonobuoys", "mines", "group_attacks"]:
+	for key in ["tracks", "sonobuoys", "mines", "threat_reports", "group_attacks"]:
 		for d in snap.get(key, []):
 			if typeof(d) != TYPE_DICTIONARY:
 				return "a record in %s" % key
+	for t: Dictionary in snap["tracks"]:
+		var assessment := _assessment_problem(t)
+		if assessment != "":
+			return assessment
 	for group in snap.get("group_attacks", []):
 		if not _references(group.get("members", []), "$u") or not _references(group.get("targets", []), "$t"):
 			return "group attack"
+		var salvos: Variant = group.get("target_salvo", {})
+		if not salvos is Dictionary:
+			return "group attack"
+		for salvo in salvos.values():
+			if not salvo is Array or salvo.size() != 3 or typeof(salvo[0]) != TYPE_INT or not _finite(salvo[1]) or not _finite(salvo[2]):
+				return "group attack"
 	for node in snap["managers"].values():
 		if typeof(node) != TYPE_DICTIONARY:
 			return "managers"
@@ -222,6 +323,9 @@ static func _shape_problem(snap: Dictionary) -> String:
 			return "mine position or kind"
 		if typeof(mine.get("faction")) != TYPE_STRING or typeof(mine.get("state")) != TYPE_INT or not mine.get("charted") is Dictionary or not mine.get("passed") is Dictionary:
 			return "mine settings"
+	var reports := _threat_report_problem(snap)
+	if reports != "":
+		return reports
 	var minefields := _minefield_problem(snap["managers"].get("MineManager", {}))
 	if minefields != "":
 		return minefields
@@ -314,6 +418,82 @@ static func _reference_problem(v: Variant, ids: Dictionary, track_count: int) ->
 				if bad != "":
 					return bad
 	return ""
+
+
+## Threat reports: whole records, numbered once per picture and never past the side's counter, and
+## the books ThreatManager keeps beside them.
+static func _threat_report_problem(snap: Dictionary) -> String:
+	var books: Dictionary = snap["managers"].get("ThreatManager", {})
+	var counters: Variant = books.get("_next_number", {})
+	if not counters is Dictionary or typeof(books.get("_next_private", 0)) != TYPE_INT or not _finite(books.get("now_s", 0.0)):
+		return "threat report counters"
+	for side in counters:
+		if typeof(side) != TYPE_STRING or typeof(counters[side]) != TYPE_INT:
+			return "threat report counters"
+	for book: String in ["_numbers", "_closed", "_dropped"]:
+		var sides: Variant = books.get(book, {})
+		if not sides is Dictionary:
+			return "threat report " + book
+		for side in sides:
+			if typeof(side) != TYPE_STRING or not sides[side] is Dictionary:
+				return "threat report " + book
+			for id in sides[side]:
+				var value: Variant = sides[side][id]
+				if typeof(id) != TYPE_INT or (typeof(value) != TYPE_INT if book == "_numbers" else (not _finite(value) if book == "_closed" else typeof(value) != TYPE_BOOL)):
+					return "threat report " + book
+	for flat: Array in [["_payloads", TYPE_STRING, TYPE_INT], ["_on_link", TYPE_INT, TYPE_BOOL]]:
+		var kept: Variant = books.get(flat[0], {})
+		if not kept is Dictionary:
+			return "threat report " + flat[0]
+		for key in kept:
+			if typeof(key) != flat[1] or typeof(kept[key]) != flat[2]:
+				return "threat report " + flat[0]
+	var seen := {}
+	for r: Dictionary in snap.get("threat_reports", []):
+		var number: Variant = r.get("number")
+		if typeof(number) != TYPE_INT or typeof(r.get("faction")) != TYPE_STRING or typeof(r.get("picture")) != TYPE_STRING:
+			return "threat report"
+		for whole: String in ["weapon_id", "ended_round", "looks", "linked_number", "_cycle_rank", "_bearing_unit_id", "status"]:
+			if typeof(r.get(whole)) != TYPE_INT:
+				return "threat report " + whole
+		for unit: String in ["holder", "observer"]:
+			var link: Variant = r.get(unit)
+			if link != null and (not link is Dictionary or link.keys() != ["$u"]):
+				return "threat report " + unit
+		if r["picture"] != (r["faction"] if r["holder"] == null else "local:%d" % r["holder"]["$u"]):
+			return "threat report picture"
+		var key := "%s|%d" % [r["picture"], number]
+		if number == 0 or (number < 0 and r["holder"] == null) or number > int(counters.get(r["faction"], 0)) or seen.has(key):
+			return "threat report number"
+		seen[key] = true
+		if not ThreatReport.CATEGORY_WORDS.has(r.get("category")) or r["status"] < 0 or r["status"] > ThreatReport.Status.LOST:
+			return "threat report category or status"
+		for at in ["position", "bearing_origin"]:
+			if not r.get(at) is Vector2 or not (r[at] as Vector2).is_finite():
+				return "threat report position"
+		for figure in ["first_seen_s", "last_seen_s", "fix_s", "error_nm", "altitude_m", "course_deg", "speed_kn", "turn_deg_s", "bearing_s", "bearing_deg", "bearing_accuracy_deg", "heard_s", "_cycle_s", "_measured_s", "_heard_at_s"]:
+			if not _finite(r.get(figure)):
+				return "threat report figures"
+		if not _rows(r.get("_fixes"), [TYPE_FLOAT, TYPE_VECTOR2, TYPE_BOOL]) or not _rows(r.get("_lines"), [TYPE_VECTOR2, TYPE_FLOAT, TYPE_FLOAT]):
+			return "threat report looks"
+		var listeners: Variant = r.get("listeners")
+		if not listeners is Dictionary or not listeners.keys().all(func(id: Variant) -> bool: return typeof(id) == TYPE_INT) \
+				or not _rows(listeners.values(), [TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_FLOAT, TYPE_BOOL]):
+			return "threat report listeners"
+	return ""
+
+
+## Whether `v` is an array of rows of exactly these types, every figure finite.
+static func _rows(v: Variant, types: Array) -> bool:
+	if not v is Array:
+		return false
+	for row in v:
+		if not row is Array or row.size() != types.size():
+			return false
+		for i in types.size():
+			if typeof(row[i]) != types[i] or (row[i] is float and not is_finite(row[i])) or (row[i] is Vector2 and not (row[i] as Vector2).is_finite()):
+				return false
+	return true
 
 
 ## The first catalogue id the snapshot names that DataDB does not know, or "".

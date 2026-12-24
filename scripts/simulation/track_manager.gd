@@ -13,6 +13,11 @@ signal track_lost(faction: String, track: Track)
 ## submarine's own contacts, which the shared plot never hears of until she reports.
 signal local_track_added(observer: Unit, track: Track)
 signal local_track_classified(observer: Unit, track: Track)
+## A side's belief about what has happened to a contact has gained an entry. `event` is the entry as
+## logged on the track, with `local` true for a picture one unit is keeping to itself off the link,
+## `by_us` true when it comes as this side's own rounds were due there, and `stray` when those were
+## fired at some other contact. Like the signals above, it fires inside the sensor cycle.
+signal assessment_changed(faction: String, track: Track, event: Dictionary)
 
 const BASE_ERROR_NM := 0.3
 const ERROR_PER_NM := 0.01
@@ -62,6 +67,32 @@ const HISTORY_INTERVAL_S := 30.0
 const HISTORY_LENGTH := 48
 ## Damage pool assumed for a contact whose class is not yet known, for battle damage assessment.
 const GENERIC_HEALTH := 100.0  # GAMEPLAY
+## What a hit by somebody else's weapon is reckoned to have done. GAMEPLAY_ESTIMATE.
+const GENERIC_HIT := 25.0
+## How much of a hit's figure an explosion that was only heard is credited with.
+const POSSIBLE_HIT_SHARE := 0.5
+## What a lookout's coarse description of a damaged ship is worth as an estimate.
+const VISIBLE_DAMAGE := {"smoke": [35.0, "smoke or fire seen"], "heavy": [70.0, "heavy damage seen"]}
+## A lighter description than the last is entered again only after this long, so a fire at the edge
+## of what can be made out does not fill the log.
+const VISIBLE_RELOG_S := 60.0
+## How long a hit can still be noticed after it happens, how long the sound or the empty radar
+## scope of a loss can, and how long wreckage marks the place. GAMEPLAY_ESTIMATE.
+const HIT_EFFECT_S := 5.0
+const AIR_LOSS_EFFECT_S := 30.0
+const WRECK_S := 1800.0
+## An effect is put down to the contact plotted within this of it, or within its ellipse.
+const EFFECT_ASSOCIATION_NM := 5.0
+## How far past its due time a salvo is given before its result is called unobserved.
+const UNOBSERVED_GRACE_S := 10.0
+## How far from where a round was aimed its seeker may have found another ship. GAMEPLAY_ESTIMATE.
+const STRAY_NM := 10.0
+## A ship that has lost this much of her speed within this long of an attack may have been hurt.
+const SLOWED_FRACTION := 0.6
+const SLOWED_WITHIN_S := 300.0
+const SLOWED_MIN_BASELINE_KN := 6.0
+## A contact reckoned lost and measured again this long afterwards was not lost.
+const CONTRADICTION_GRACE_S := 5.0
 ## The sources a signature library can match a class from.
 const SIGNATURE_SOURCES: Array[String] = ["esm", "sonar_passive", "sonar_active", "sonar_cz", "sonobuoy"]
 ## The same sources as a set, for the test made on every report filed.
@@ -88,8 +119,22 @@ var _track_ids: Dictionary = {}
 var _dropped_ids: Dictionary = {}
 ## What a plot remembers of a contact it has dropped, should it turn up again where it was.
 const REMEMBERED_FIELDS: Array[String] = ["classification", "identity", "domain", "known_class", "known_category", "known_callsign",
-	"class_is_probable", "class_evidence", "identity_evidence", "identity_designated", "assumption", "observation_time_s", "signature_time_s", "radar_recognition_s", "damage_estimate"]
+	"class_is_probable", "class_evidence", "identity_evidence", "identity_designated", "assumption", "observation_time_s", "signature_time_s", "radar_recognition_s", "damage_estimate",
+	"assessment", "assessment_source", "assessment_by", "assessment_time", "assessment_confidence", "assessment_note", "assessment_log",
+	"attack_open", "attack_launch_s", "attack_first_due_s", "attack_due_s", "attack_rounds", "attack_weapon", "attack_baseline_speed_kn"]
 var _next_number: Dictionary = {}  # faction -> int
+## Physical effects waiting for somebody to notice them: hits for a few seconds, losses for as long
+## as wreckage lies about. Referee data, which only SensorManager's effects pass may turn into
+## evidence: {unit, side, position, height_m, submerged, airborne, domain, kind, underwater, weapon,
+## faction, time, expires, credited}. `credited` is the strongest state each picture has had of it.
+var pending_effects: Array = []
+## What a unit off the link has concluded and not yet reported: unit -> contact's unit -> report.
+var _private_reports: Dictionary = {}
+## The contacts a side has recorded destroyed, by side and unit as in _track_ids, so that a report
+## made late cannot bring one back.
+var _known_destroyed: Dictionary = {}
+## The simulation's time, for signals that carry none. Set by Simulation at the start of each step.
+var now_s := 0.0
 ## How many times a report has been filed in a picture, and a range solution worked from a track's
 ## bearings, for tests and the measuring tools.
 var picture_filings := 0
@@ -107,6 +152,7 @@ const CYCLE_S := 1.0  # SensorManager.SENSOR_DT
 ## and sensor details always come from the listener's original report.
 var _bearing_geometry := SensorContact.new()
 const _EMPTY := {}
+const LOCAL_PREFIX := "local:"  # the picture key of a unit that keeps its own
 
 
 func _cycle_for(now: float) -> float:
@@ -201,7 +247,7 @@ func observe(faction: String, target: Unit, observed_pos: Vector2, quality: floa
 func observe_contact(faction: String, c: SensorContact, now: float, dt: float) -> void:
 	if keeps_own_picture(c.observer):
 		if not _local_keys.has(c.observer):
-			_local_keys[c.observer] = "local:%s" % _unit_key(c.observer)
+			_local_keys[c.observer] = LOCAL_PREFIX + _unit_key(c.observer)
 		_observe_picture(_local_keys[c.observer], faction, c, now, dt, false)
 	if c.observer == null or c.observer.datalink_connected():
 		_observe_picture(faction, faction, c, now, dt, true)
@@ -250,7 +296,8 @@ func _new_track(key: String, faction: String, target: Unit, position: Vector2, n
 			_track_ids[identity_key] = dropped["id"]
 			var known: Dictionary = dropped.get("known", {})
 			for field: String in known:
-				t.set(field, known[field])
+				var value: Variant = known[field]
+				t.set(field, (value as Array).duplicate(true) if value is Array else value)
 		else:
 			_track_ids[identity_key] = "T%d" % _next_id(faction)
 	t.id = _track_ids[identity_key]
@@ -300,6 +347,11 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 			_reset_kinematics(t)
 	var gain := t.record_contact(c, now, dt, shared)
 	_update_classification(faction, t, c, gain)
+	if not c.bearing_only:
+		if t.assessment == "probable_loss" and now - t.assessment_time >= CONTRADICTION_GRACE_S:
+			enter_assessment(key, t, "possible", c.report_source(), _callsign(c.observer), "medium", "contact held again", now, {"force": true})
+		if c.visible_damage != "" and t.assessment != "probable_loss":
+			_note_visible_damage(key, t, c, now)
 	var report := _EMPTY
 	if c.bearing_only and c.bearing_key != "":
 		report = BearingSolution.add(t.bearing_history, c, now, t._bearing_latest)
@@ -313,6 +365,8 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 	var raw := c
 	if c.bearing_only:
 		c = _bearing_plot(t, c, report, now, dt, is_new)
+		if not report.is_empty():
+			_note_bearing(t, raw, report, now)
 		if c == null:
 			return
 	var error := maxf(c.error_major_nm, c.error_minor_nm)
@@ -367,6 +421,8 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 	t.tma_quality = 1.0 if firm else c.solution_quality
 	t.bearing_only = c.bearing_only
 	t.bearing_origin = raw.bearing_origin if raw.bearing_only and raw.bearing_key != "" else Vector2.INF
+	if firm:
+		t.clear_bearing()
 	t.error_major_nm = c.error_major_nm + lag
 	t.error_minor_nm = c.error_minor_nm
 	t.error_axis_deg = c.error_axis_deg
@@ -402,6 +458,14 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 		track_added.emit(faction, t)
 	elif is_new and raw.observer != null and not raw.observer.datalink_connected():
 		local_track_added.emit(raw.observer, t)
+
+
+## Notes the bearing for the readouts. It is the holder's while the plot follows a line. While a fix
+## is plotted no one holds the line, so one listener is kept to by the same rule until it falls silent.
+func _note_bearing(t: Track, raw: SensorContact, report: Dictionary, now: float) -> void:
+	var holds := t.bearing_holder == raw.bearing_key and t.bearing_holder_time == now
+	if holds or t.bearing_key == raw.bearing_key or now - t.bearing_time > HOLDER_SILENT_S:
+		t.record_bearing(raw, float(report["smooth"]), now)
 
 
 ## The raw range solution the crew has from this track's bearings, empty when
@@ -546,8 +610,12 @@ func _range_carried(t: Track) -> bool:
 
 
 func tick(now: float, dt: float) -> void:
+	now_s = now
 	picture_revision += 1
 	var cycle := _cycle_for(now)
+	if not _private_reports.is_empty():
+		_deliver_private_reports()
+	_weigh_dropped_attacks(now)
 	for faction in _tracks.keys():
 		var list: Array = _tracks[faction]
 		for i in range(list.size() - 1, -1, -1):
@@ -559,10 +627,12 @@ func tick(now: float, dt: float) -> void:
 				list.remove_at(i)
 				if _by_target.has(faction):
 					_by_target[faction].erase(t.truth)
-				_release_number(t)
+				_release_number(t, not str(faction).begins_with(LOCAL_PREFIX))
 				if not t.confirmed_destroyed:
 					track_lost.emit(faction, t)
 				continue
+			if t.attack_due_s > 0.0:
+				_weigh_attack(faction, t, now)
 			if is_equal_approx(t.last_seen_time, now) or is_equal_approx(t._cycle_at, cycle):
 				continue  # looked at this cycle
 			if t.has_kinematics and t._last_est_time < t.last_seen_time and t.mover() == "air":
@@ -585,31 +655,336 @@ func tick(now: float, dt: float) -> void:
 			t.tma_quality = maxf(t.tma_quality - TMA_DECAY_PER_S * dt, 0.0)
 
 
-## Battle damage assessment. A hit by this side's own weapon on the unit one of its held tracks
-## follows raises that track's estimate by the round's damage over the class's catalogue health
-## when the class is known, else over a generic pool. Only the shooter's side learns anything,
-## and it learns it from its own hit, not from the target's true health.
-func record_hit(faction: String, spec: WeaponSpec, target: Unit) -> void:
-	if spec == null or target == null:
+# --- Battle damage assessment ------------------------------------------------------------
+#
+# What happens to a unit is decided by the referee; what a side believes of it comes from evidence.
+# A hit or a loss only leaves a record of a physical effect here. SensorManager's effects pass asks
+# who could have seen or heard it, and reports what they noticed through observe_effect. Nothing
+# below is told that a round hit, missed, was shot down or was decoyed.
+
+## A round has struck a unit. A miss leaves nothing to notice.
+func on_weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: bool) -> void:
+	if hit and target != null and target.spec != null:
+		_queue_effect(target, "hit", spec != null and spec.is_torpedo(), spec.id if spec != null else "", faction)
+
+
+func on_mine_struck(target: Unit, mine: NavalMine) -> void:
+	_queue_effect(target, "hit", true, "", mine.faction)
+
+
+func on_unit_destroyed(target: Unit, killer_faction: String) -> void:
+	if target == null or target.spec == null:
 		return
-	_mark_datum(faction, target)
-	var t := find_track(faction, target)
+	# Whoever would have noticed the last hit notices the loss instead.
+	pending_effects = pending_effects.filter(func(e: Dictionary) -> bool: return e["unit"] != target)
+	_queue_effect(target, "sunk", false, "", killer_faction)
+
+
+func _queue_effect(target: Unit, kind: String, underwater: bool, weapon: String, faction: String) -> void:
+	var life := HIT_EFFECT_S
+	if kind == "sunk":
+		life = AIR_LOSS_EFFECT_S if target.is_aircraft() else WRECK_S
+	pending_effects.append({"unit": target, "side": target.faction, "position": target.position, "height_m": Detection.mast_or_altitude_m(target),
+		"submerged": target.submerged(), "airborne": target.in_flight(), "domain": target.spec.domain, "kind": kind,
+		"underwater": underwater or target.submerged(), "weapon": weapon, "faction": faction,
+		"time": now_s, "expires": now_s + life, "credited": {}})
+
+
+## The sides that still have something to learn about an effect: those with a picture that holds
+## the unit and has not seen it destroyed. Empty once nobody has, and a wreck nobody plots needs no
+## further looking for.
+func sides_holding(target: Unit) -> Dictionary:
+	var out := {}
+	for key: String in _tracks:
+		var t := find_track(key, target)
+		if t != null and not t.confirmed_destroyed and t.status != Track.Status.LOST:
+			out[t.owner_faction] = true
+	return out
+
+
+## Whether this unit had the target on its own radar within two cycles of `at`.
+func held_on_radar(observer: Unit, target: Unit, at: float) -> bool:
+	for key: String in [observer.faction, _local_keys.get(observer, "")]:
+		var t := find_track(key, target)
+		if t != null and not t.is_bearing_only() and at - float(t.radar_looks.get(observer, -1.0e9)) <= 2.0 * CYCLE_S + 1e-6:
+			return true
+	return false
+
+
+## Evidence of an effect, from one unit of `faction` (null for a buoy, which is always relayed). It
+## goes to the unit's own picture when it keeps one and to the shared plot when it is on the link,
+## as any other observation does. `evidence` is Detection.effect_evidence's {state, source,
+## confidence, note}.
+func observe_effect(faction: String, observer: Unit, effect: Dictionary, evidence: Dictionary, now: float, by := "") -> void:
+	var name := by if observer == null else observer.callsign
+	if keeps_own_picture(observer):
+		_credit_effect(_local_keys.get(observer, ""), observer, effect, evidence, name, now)
+	if observer == null or observer.datalink_connected():
+		_credit_effect(faction, observer, effect, evidence, name, now)
+
+
+func _credit_effect(key: String, observer: Unit, effect: Dictionary, evidence: Dictionary, by: String, now: float) -> void:
+	var t := find_track(key, effect["unit"]) if key != "" else null
 	if t == null or t.status == Track.Status.LOST or t.confirmed_destroyed:
 		return
-	# Estimated damage cannot confirm destruction: catalogue health and actual damage can
-	# differ. Reserve the 100% readout for a confirmed loss.
-	t.damage_estimate = minf(t.damage_estimate + 100.0 * spec.damage / assessed_health(t, spec.id), 99.0)
+	var state := str(evidence["state"])
+	var credited: Dictionary = effect["credited"]
+	if Track.assessment_rank(state) <= int(credited.get(key, 0)):
+		return  # somebody has already reported as much of it
+	# Something seen or heard well away from the plot is not put down to this contact.
+	if not t.is_bearing_only() and t.position.distance_to(effect["position"]) > maxf(EFFECT_ASSOCIATION_NM, t.position_error_nm * 1.5):
+		return
+	# Whose doing it was is for the side to work out: its own if it comes when rounds of its own were
+	# due there. Wreckage found later says nothing of who made it.
+	var aimed_at: Track = null
+	if now - float(effect["time"]) <= HIT_EFFECT_S:
+		aimed_at = _own_attack_due(key, t, effect["position"], effect["time"])
+	if effect["kind"] == "hit":
+		var share := 1.0 if state == "hit" else POSSIBLE_HIT_SHARE
+		var spec := _warhead(aimed_at.attack_weapon) if aimed_at != null else null
+		# A sonar's report raised to a lookout's is one hit, not one and a half.
+		var had := POSSIBLE_HIT_SHARE if credited.has(key) else 0.0
+		t.damage_estimate = minf(t.damage_estimate + (share - had) * 100.0 * (spec.damage if spec != null else GENERIC_HIT) / assessed_health(t, spec.id if spec != null else ""), 99.0)
+	credited[key] = Track.assessment_rank(state)
+	if t.status == Track.Status.STALE or state == "probable_loss":
+		# Whatever was hit there is not sailing on at its old course and speed: a fixed datum from
+		# here, until someone looks again or it ages out.
+		_reset_kinematics(t)
+	enter_assessment(key, t, state, str(evidence["source"]), by, str(evidence["confidence"]), str(evidence["note"]), now, {"by_us": aimed_at != null, "stray": aimed_at != null and aimed_at != t})
 
 
-## A hit on a contact nobody is holding tells the shooter's side one thing: its round found
-## something where the plot was. Whatever that was is not sailing on at its old course and speed,
-## so every picture of that side that holds the contact only as a stale plot keeps it as a fixed
-## datum from here, until someone looks again or it ages out.
-func _mark_datum(faction: String, target: Unit) -> void:
-	for key in _by_target:
-		var t: Track = (_by_target[key] as Dictionary).get(target)
-		if t != null and t.owner_faction == faction and t.status == Track.Status.STALE:
-			_reset_kinematics(t)
+## The contact of this picture that rounds of the side were due at when something happened to `t`:
+## itself, or else another close by, whose rounds may have found `t` instead. Null for neither.
+func _own_attack_due(key: String, t: Track, place: Vector2, at: float) -> Track:
+	if t.own_rounds_expected(at):
+		return t
+	for other: Track in _tracks.get(key, []):
+		if other != t and other.own_rounds_expected(at) and other.position.distance_to(place) <= STRAY_NM:
+			return other
+	return null
+
+
+## The weapon that does the damage: for a rocket, the torpedo it drops.
+static func _warhead(id: String) -> WeaponSpec:
+	var spec := DataDB.weapon(id) if id != "" else null
+	if spec != null and spec.delivery_payload_id != "":
+		return DataDB.weapon(spec.delivery_payload_id)
+	return spec
+
+
+## Effects past noticing, and losses no picture has left to learn of, are let go.
+func settle_effects(now: float) -> void:
+	pending_effects = pending_effects.filter(func(e: Dictionary) -> bool:
+		return now <= float(e["expires"]) and (e["kind"] == "hit" or not sides_holding(e["unit"]).is_empty()))
+
+
+static func _callsign(u: Unit) -> String:
+	return u.callsign if u != null else "Sonobuoys"
+
+
+## The one place an assessment changes. A stronger or equal state replaces the one held; a weaker one
+## is only logged, unless `force` says the stronger has been disproved. `options` may also say
+## that it came as the side's own rounds were due (`by_us`), that they were aimed at another contact
+## (`stray`), and that it is a report made earlier off the link (`delayed`).
+func enter_assessment(key: String, t: Track, state: String, source: String, by: String, confidence: String, note: String, at: float, options := {}) -> void:
+	picture_revision += 1
+	var entry := {"time": at, "state": state, "source": source, "by": by, "confidence": confidence, "note": note}
+	t.assessment_log.append(entry)
+	while t.assessment_log.size() > Track.ASSESSMENT_LOG_LENGTH:
+		t.assessment_log.pop_front()
+	var held := Track.assessment_rank(t.assessment)
+	var rank := Track.assessment_rank(state)
+	if bool(options.get("force", false)) or rank > held or (rank == held and at >= t.assessment_time):
+		t.assessment = state
+		t.assessment_source = source
+		t.assessment_by = by
+		t.assessment_time = at
+		t.assessment_confidence = confidence
+		t.assessment_note = note
+	if state == "destroyed":
+		t.confirmed_destroyed = true
+		t.damage_estimate = 100.0
+	var private := key.begins_with(LOCAL_PREFIX)
+	if state == "destroyed" and not private and t.truth != null:
+		_known_destroyed["%s:%s" % [t.owner_faction, _unit_key(t.truth)]] = true
+	if private:
+		var keeper: Unit = _keeper(key)
+		if keeper == null or keeper.datalink_connected():
+			return  # the shared plot has the same report, and speaks for both
+		_file_private_report(keeper, t, bool(options.get("by_us", false)), bool(options.get("stray", false)))
+	var event := entry.duplicate()
+	event["local"] = private
+	event["by_us"] = bool(options.get("by_us", false))
+	event["stray"] = bool(options.get("stray", false))
+	event["delayed"] = bool(options.get("delayed", false))
+	assessment_changed.emit(t.owner_faction if private else key, t, event)
+
+
+## The unit whose own picture this is.
+func _keeper(key: String) -> Unit:
+	for u: Unit in _local_keys:
+		if _local_keys[u] == key:
+			return u
+	return null
+
+
+## A visible state, worked up from fire, list and wrecked upperworks, never from the hull's figures.
+## It may lower the estimate: what a lookout can see outranks what the hits added up to. The figure is
+## set when the description is made or changes, so hits seen while it stands are added to it.
+func _note_visible_damage(key: String, t: Track, c: SensorContact, now: float) -> void:
+	var reading: Array = VISIBLE_DAMAGE[c.visible_damage]
+	var lighter := t.assessment == "damaged" and float(reading[0]) < float(VISIBLE_DAMAGE["heavy"][0])
+	if t.assessment == "damaged" and (t.assessment_note == reading[1] or (lighter and now - t.assessment_time < VISIBLE_RELOG_S)):
+		if t.assessment_note == reading[1]:
+			t.assessment_time = now
+		return
+	t.damage_estimate = float(reading[0])
+	enter_assessment(key, t, "damaged", "lookout", _callsign(c.observer), "high", reading[1], now)
+
+
+# --- The attack clock
+
+## A round has left for a contact. Its time of flight comes from the aim point the crew laid it on,
+## which is the held plot; nothing later in its life is read here.
+func on_weapon_fired(w: Weapon) -> void:
+	if w == null or w.target_track == null or w.is_interceptor() or w.shooter == null:
+		return
+	var flight := planned_flight_s(w.spec, w.launch_range_nm)
+	if not is_finite(flight):
+		return
+	var linked := w.shooter.datalink_connected()
+	var tracks: Array[Track] = []
+	if linked or not w.target_track.networked:
+		tracks.append(w.target_track)
+	for key: String in [w.faction if linked else "", _local_keys.get(w.shooter, "")]:
+		var t := find_track(key, w.target_track.truth) if w.target_track.truth != null else null
+		if t != null and not tracks.has(t):
+			tracks.append(t)
+	for t in tracks:
+		if not t.attack_open:
+			t.attack_open = true
+			t.attack_launch_s = now_s
+			t.attack_due_s = -1.0e9
+			t.attack_first_due_s = INF
+			t.attack_rounds = 0
+			t.attack_baseline_speed_kn = t.speed_kn if t.has_kinematics and not t._obs_estimated and not t.is_bearing_only() else -1.0
+		t.attack_first_due_s = minf(t.attack_first_due_s, now_s + flight)
+		t.attack_due_s = maxf(t.attack_due_s, now_s + flight)
+		t.attack_rounds += 1
+		t.attack_weapon = w.spec.id
+
+
+## How long the crew allows a round to reach its aim point. A torpedo weaves as it searches, and one
+## a rocket drops goes round once on entry before it can be expected to have found anything.
+static func planned_flight_s(spec: WeaponSpec, range_nm: float) -> float:
+	var flight := Combat.time_of_flight_s(spec, range_nm)
+	if spec.is_torpedo():
+		flight /= WeaponManager.SNAKE_PROGRESS
+	elif spec.delivery_payload_id != "":
+		flight += WeaponManager.CIRCLE_PERIOD_S
+	return flight
+
+
+## The salvo's time has come. With nothing seen or heard since it left, that is all there is to say,
+## whatever became of it. For a few minutes after, a ship that has lost much of her speed may have
+## been hurt.
+func _weigh_attack(key: String, t: Track, now: float) -> void:
+	if t.attack_open:
+		if now < t.attack_due_s + UNOBSERVED_GRACE_S:
+			return
+		t.attack_open = false
+		if not t.effect_evidence_since(t.attack_launch_s):
+			# A lookout who has had her in sight all along can say a little more than nothing.
+			var watched := now - t.lookout_time <= 2.0 * CYCLE_S
+			enter_assessment(key, t, "unobserved", "weapon timing", "", "low", "salvo due, no effect seen" if watched else "salvo due, result not observed", now, {"by_us": true})
+	if t.attack_baseline_speed_kn < SLOWED_MIN_BASELINE_KN or now > t.attack_due_s + SLOWED_WITHIN_S:
+		return
+	if Track.assessment_rank(t.assessment) >= Track.assessment_rank("possible") or t.effect_evidence_since(t.attack_launch_s):
+		return
+	if t.status != Track.Status.ACTIVE or t.reported or t.bearing_only or t._obs_estimated or not t.has_kinematics or t.mover() != "surface":
+		return
+	if now - t.last_firm_time > 2.0 * CYCLE_S or t.speed_kn > t.attack_baseline_speed_kn * SLOWED_FRACTION:
+		return
+	enter_assessment(key, t, "possible", "track behaviour", "", "low", "slowed after the attack", now, {"by_us": true})
+
+
+## A salvo on its way to a contact the plot has since dropped is still due, and is reported under the
+## number it was fired at. Should the contact be found again first, its new plot takes the clock over.
+func _weigh_dropped_attacks(now: float) -> void:
+	for identity_key: String in _dropped_ids:
+		var dropped: Dictionary = _dropped_ids[identity_key]
+		var known: Dictionary = dropped.get("known", {})
+		if not bool(dropped.get("shared", false)) or not bool(known.get("attack_open", false)) or now < float(known["attack_due_s"]) + UNOBSERVED_GRACE_S:
+			continue
+		var t := Track.new()
+		for field: String in known:
+			t.set(field, known[field])
+		t.id = dropped["id"]
+		t.owner_faction = identity_key.get_slice(":", 0)
+		t.position = dropped["position"]
+		t.bearing_only = bool(dropped.get("bearing_only", false))
+		t.status = Track.Status.LOST
+		_weigh_attack(t.owner_faction, t, now)
+		for field in REMEMBERED_FIELDS:
+			known[field] = t.get(field)
+
+
+# --- Reports from a unit off the link
+
+const REPORTED_CONTACT: Array[String] = ["id", "owner_faction", "position", "position_error_nm", "domain", "classification", "identity", "known_class", "known_category", "known_callsign", "class_is_probable", "attack_launch_s"]
+
+
+## The unit's latest conclusion about a contact, kept as plain data until she can pass it on: her own
+## plot of a wreck is gone long before a boat's next communication window.
+func _file_private_report(keeper: Unit, t: Track, by_us: bool, stray := false) -> void:
+	var contact := {}
+	for field in REPORTED_CONTACT:
+		contact[field] = t.get(field)
+	if not _private_reports.has(keeper):
+		_private_reports[keeper] = {}
+	_private_reports[keeper][t.truth] = {"contact": contact, "by_us": by_us, "stray": stray, "estimate": t.damage_estimate, "state": t.assessment, "source": t.assessment_source,
+		"by": t.assessment_by, "confidence": t.assessment_confidence, "note": t.assessment_note, "time": t.assessment_time}
+
+
+## A unit back on the link passes on what she concluded while she was off it. Between her report and
+## what the shared plot has, the stronger stands, and a loss the plot has since been contradicted on
+## does not.
+func _deliver_private_reports() -> void:
+	for keeper: Unit in _private_reports.keys():
+		if not keeper.alive:
+			_private_reports.erase(keeper)
+			continue
+		if not keeper.datalink_connected():
+			continue
+		var reports: Dictionary = _private_reports[keeper]
+		_private_reports.erase(keeper)
+		for target: Unit in reports:
+			_deliver_report(keeper, target, reports[target])
+
+
+func _deliver_report(keeper: Unit, target: Unit, r: Dictionary) -> void:
+	if _known_destroyed.has("%s:%s" % [keeper.faction, _unit_key(target)]):
+		return  # the side has seen the end of it, whatever she heard at the time
+	var state := str(r["state"])
+	var note := str(r["note"])
+	var t := find_track(keeper.faction, target)
+	if t == null:
+		# Something the shared plot no longer has, or never had. The report is still worth hearing.
+		t = Track.new()
+		for field: String in r["contact"]:
+			t.set(field, r["contact"][field])
+		t.truth = target
+		t.status = Track.Status.LOST
+	elif state == "probable_loss" and t.last_firm_time >= float(r["time"]) + CONTRADICTION_GRACE_S:
+		state = "possible"
+		note = "contact held again"
+	if state == "unobserved" and t.assessment != "":
+		return
+	if Track.assessment_rank(state) >= Track.assessment_rank(t.assessment):
+		t.damage_estimate = maxf(t.damage_estimate, float(r["estimate"])) if state != "damaged" else float(r["estimate"])
+	if state == "probable_loss" and t.status != Track.Status.LOST:
+		_reset_kinematics(t)
+	enter_assessment(keeper.faction, t, state, str(r["source"]), str(r["by"]), str(r["confidence"]), note, float(r["time"]), {"by_us": bool(r["by_us"]), "stray": bool(r.get("stray", false)), "delayed": true})
 
 
 ## The damage pool a side assumes for a contact: the catalogue health of the class its track
@@ -622,30 +997,9 @@ static func assessed_health(t: Track, hint_id := "") -> float:
 	return GENERIC_HEALTH
 
 
-## Record a loss only on pictures with a current fix. A stale plot, bearing or unverified
-## intelligence report continues to age like any other unwitnessed contact.
-func record_kill(target: Unit) -> void:
-	picture_revision += 1
-	for key in _by_target:
-		var index: Dictionary = _by_target[key]
-		var t: Track = index.get(target)
-		if t != null and t.status == Track.Status.ACTIVE and not t.is_bearing_only() and not t.reported:
-			t.confirmed_destroyed = true
-			t.damage_estimate = 100.0
-
-
-func on_weapon_impact(faction: String, spec: WeaponSpec, target: Unit, hit: bool) -> void:
-	if hit:
-		record_hit(faction, spec, target)
-
-
-func on_unit_destroyed(target: Unit, _killer_faction: String) -> void:
-	record_kill(target)
-
-
 ## Gives up a dropped track's number once no picture of its side holds the contact any longer.
 ## A contact confirmed destroyed keeps its number: there is nothing left to find again.
-func _release_number(t: Track) -> void:
+func _release_number(t: Track, shared: bool) -> void:
 	if t.confirmed_destroyed or t.truth == null:
 		return
 	for key in _by_target:
@@ -658,7 +1012,7 @@ func _release_number(t: Track) -> void:
 		var known := {}
 		for field in REMEMBERED_FIELDS:
 			known[field] = t.get(field)
-		_dropped_ids[identity_key] = {"id": t.id, "position": t.position, "error": t.position_error_nm, "known": known}
+		_dropped_ids[identity_key] = {"id": t.id, "position": t.position, "error": t.position_error_nm, "known": known, "shared": shared, "bearing_only": t.is_bearing_only()}
 
 
 func _update_classification(faction: String, t: Track, c: SensorContact, gain: float) -> void:
@@ -808,13 +1162,19 @@ static func _fast_and_closing(t: Track, own: Array) -> bool:
 
 ## Attribute a visibly originating hostile weapon only when the launcher is held locally,
 ## accurately and freshly. Seeing a distant incoming missile does not reveal its hidden source.
+## A torpedo is only heard, on a bearing: one that starts up on the bearing of a contact the unit
+## already holds that well has come from it, and nobody can yet say which way it is going. With
+## another contact on that bearing it could be either's, so it is nobody's. One dropped by a rocket
+## enters the water far from whoever sent it and shows nothing.
 func observe_hostile_launch(observer: Unit, weapon: Weapon, now: float) -> void:
 	if observer == null or weapon.shooter == null or weapon.is_interceptor() or weapon.time_alive_s > 3.0:
 		return
 	if not _holds_launcher(observer, weapon, now):
 		return
+	if weapon.spec.is_torpedo() and (weapon.delivery_spec != null or _another_on_bearing(observer, weapon)):
+		return
 	var toward := Geo.bearing_deg(weapon.position, observer.position)
-	if absf(Geo.heading_delta(weapon.heading_deg, toward)) > 30.0:
+	if not weapon.spec.is_torpedo() and absf(Geo.heading_delta(weapon.heading_deg, toward)) > 30.0:
 		return
 	for key in [_local_keys.get(observer, ""), observer.faction if observer.datalink_connected() else ""]:
 		var t := find_track(key, weapon.shooter)
@@ -833,12 +1193,33 @@ func observe_hostile_launch(observer: Unit, weapon: Weapon, now: float) -> void:
 func _holds_launcher(observer: Unit, weapon: Weapon, now: float) -> bool:
 	if keeps_own_picture(observer):
 		var local := find_track(_local_keys.get(observer, ""), weapon.shooter)
-		return local != null and not local.is_bearing_only() and local.age_s(now) <= 2.0 and local.position_error_nm <= 1.0 and local.position.distance_to(weapon.position) <= 1.5
+		return local != null and not local.is_bearing_only() and local.age_s(now) <= 2.0 and local.position_error_nm <= 1.0 and _came_from(observer, weapon, local.position)
 	var t := find_track(observer.faction, weapon.shooter)
 	if t == null or not t.firm_looks.has(observer):
 		return false
 	var look: Array = t.firm_looks[observer]
-	return now - float(look[0]) <= 2.0 and float(look[2]) <= 1.0 and (look[1] as Vector2).distance_to(weapon.position) <= 1.5
+	return now - float(look[0]) <= 2.0 and float(look[2]) <= 1.0 and _came_from(observer, weapon, look[1])
+
+
+const LAUNCH_NM := 1.5
+const LAUNCH_BEARING_DEG := 10.0
+
+
+## Whether the unit's picture has another ship or boat, not known to be harmless, on the bearing.
+func _another_on_bearing(observer: Unit, weapon: Weapon) -> bool:
+	for t: Track in tracks_for(observer):
+		if t.truth == weapon.shooter or t.confirmed_destroyed or not t.domain in ["surface", "subsurface"] or t.identity in ["NEUTRAL", "FRIENDLY"]:
+			continue
+		var bearing: float = t.bearing_observation()["bearing_deg"] if t.is_bearing_only() else Geo.bearing_deg(observer.position, t.position)
+		if absf(Geo.heading_delta(Geo.bearing_deg(observer.position, weapon.position), bearing)) <= LAUNCH_BEARING_DEG:
+			return true
+	return false
+
+
+static func _came_from(observer: Unit, weapon: Weapon, plot: Vector2) -> bool:
+	if weapon.spec.is_torpedo():
+		return absf(Geo.heading_delta(Geo.bearing_deg(observer.position, weapon.position), Geo.bearing_deg(observer.position, plot))) <= LAUNCH_BEARING_DEG
+	return plot.distance_to(weapon.position) <= LAUNCH_NM
 
 
 func _update_kinematics(t: Track, now: float) -> void:
@@ -930,7 +1311,10 @@ func _reset_kinematics(t: Track) -> void:
 
 
 ## `cycle` is when the sensor cycle filing it began: a later look in that cycle moves its point.
+## A bare line's nominal end was never a place the contact was, so it leaves no point.
 func _record_history(t: Track, now: float, cycle: float) -> void:
+	if t.is_bearing_only():
+		return
 	if not t.history_times.is_empty():
 		if is_equal_approx(t.history_times[-1], now) or t.history_times[-1] >= cycle - 1e-6:
 			t.history_positions[-1] = t.position
@@ -958,4 +1342,8 @@ func clear() -> void:
 	_local_keys.clear()
 	_track_ids.clear()
 	_dropped_ids.clear()
+	pending_effects.clear()
+	_private_reports.clear()
+	_known_destroyed.clear()
+	now_s = 0.0
 	_next_number.clear()

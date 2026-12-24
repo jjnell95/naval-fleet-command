@@ -649,13 +649,13 @@ static func track_rows(t: Track, ref: Unit, now: float) -> Array:
 	rows.append(_kv("FIX", t.solution_text()))
 	if t.class_evidence != "": rows.append(_kv("CLASS EVIDENCE", class_evidence_readout(t)))
 	if t.identity_evidence != "": rows.append(_kv("IDENTITY EVIDENCE", t.identity_evidence))
-	rows.append(_kv("%DAMAGE", damage_text(t)))
+	rows.append(_kv("%DAMAGE", damage_text(t, now)))
+	if t.is_bearing_only():
+		rows.append(_kv("BEARING", BearingText.line(t, now)))
 	if ref != null and ref.alive:
-		var brg := Geo.format_bearing(Geo.bearing_deg(ref.position, t.position))
-		if t.is_bearing_only():
-			rows.append(_kv("BEARING", "%s from %s" % [brg, ref.callsign]))
-		else:
-			rows.append(_kv("RANGE", "~%.1f nm, bearing %s from %s" % [ref.position.distance_to(t.position), brg, ref.callsign]))
+		if not t.is_bearing_only():
+			var own := SubmarineComms.reported_position(ref)
+			rows.append(_kv("RANGE", "~%.1f nm, bearing %s from %s" % [own.distance_to(t.position), Geo.format_bearing(Geo.bearing_deg(own, t.position)), ref.callsign]))
 		# The relative-motion solution from the track as held: a planning aid, never truth.
 		var solution := RelativeMotion.solution(ref, t, now)
 		if bool(solution.get("valid", false)):
@@ -691,14 +691,38 @@ static func identity_key(identity: String) -> String:
 	return "unknown"
 
 
-## The battle damage assessment as the data display states it: an estimate from our own hits.
-static func damage_text(t: Track) -> String:
-	# No assessed hit is not evidence of an undamaged hull.
+## The battle damage assessment as the data display states it: what is believed, who says so and how
+## long ago. In words, because nobody measures an enemy's damage to the percent.
+static func damage_text(t: Track, now := SimClock.sim_time) -> String:
 	if t.confirmed_destroyed:
-		return "100 (destroyed)"
-	if t.damage_estimate <= 0.0:
-		return "not assessed"
-	return "%d (est)" % int(round(clampf(t.damage_estimate, 0.0, 99.0)))
+		return "destroyed" + _assessed_by(t, now)
+	match t.assessment:
+		"unobserved":
+			return "attacked, %s" % ("no effect seen" if t.assessment_note.ends_with("no effect seen") else "result not observed") if t.damage_estimate <= 0.0 else "%s, last salvo not observed" % damage_band(t.damage_estimate)
+		"possible":
+			return "possible hit" + _assessed_by(t, now)
+		"hit":
+			return "hit, %s%s" % [damage_band(t.damage_estimate), _assessed_by(t, now)]
+		"damaged":
+			return "%s%s" % [t.assessment_note if t.assessment_note != "" else damage_band(t.damage_estimate), _assessed_by(t, now)]
+		"probable_loss":
+			return "probable loss" + _assessed_by(t, now)
+	# No assessed hit is not evidence of an undamaged hull.
+	return "not assessed" if t.damage_estimate <= 0.0 else "%s (earlier report)" % damage_band(t.damage_estimate)
+
+
+static func damage_band(estimate: float) -> String:
+	if estimate < 34.0:
+		return "light damage"
+	return "moderate damage" if estimate < 67.0 else "heavy damage"
+
+
+static func _assessed_by(t: Track, now: float) -> String:
+	if t.assessment_source == "":
+		return ""
+	if t.assessment_source == "earlier report":
+		return " (earlier report)"
+	return " (%s, %s)" % [t.assessment_source, Track._fmt_age(maxf(now - t.assessment_time, 0.0))]
 
 
 ## Where the plot came from, as specifically as the side's records say: the observing platform's

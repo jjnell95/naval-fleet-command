@@ -25,6 +25,51 @@ func assert_near(a: float, b: float, tol := 1e-4, msg := "") -> void:
 		failures.append("assert_near: %s vs %s (tol %s) %s" % [a, b, tol, msg])
 
 
+## What the plot learns when a lookout reports a contact gone down, through the same method the
+## sensor cycle uses. For tests whose plots are made by hand, with no sensors to look.
+static func see_destroyed(t: Track, now := 0.0) -> void:
+	var tm := TrackManager.new()
+	tm.enter_assessment(t.owner_faction, t, "destroyed", "lookout", "Lookout", "high", "seen to go down", now)
+	tm.free()
+
+
+## Records on the plot that a round of the side's own was fired at a contact and is due at `at`, as
+## TrackManager.on_weapon_fired does at a launch. For tests that report the hit by hand.
+static func round_due(t: Track, weapon: String, at: float) -> void:
+	t.attack_launch_s = at - 60.0
+	t.attack_first_due_s = at
+	t.attack_due_s = at
+	t.attack_rounds = 1
+	t.attack_weapon = weapon
+
+
+## Stands in for a lookout with every contact under attack in sight: a live one held now is looked at
+## again, a sunk one is reported.
+static func keep_attacked_in_sight(um: UnitManager, now: float) -> void:
+	for u in um.units:
+		var t := u.attack_track
+		if t == null or t.truth == null or t.status != Track.Status.ACTIVE or t.confirmed_destroyed:
+			continue
+		if t.truth.alive:
+			t.last_seen_time = now
+		else:
+			see_destroyed(t, now)
+
+
+## Lets whoever is placed to notice what has just happened do so now, without running the clock on.
+static func notice(sim: Simulation) -> void:
+	sim.sensor_manager._effects_pass(SimClock.sim_time)
+
+
+## Puts a ship of the player's side four miles from a unit, with a lookout who can see it.
+static func put_lookout_by(sim: Simulation, u: Unit) -> Unit:
+	for own: Unit in sim.unit_manager.get_engageable_units(sim.player_faction):
+		if own.spec.domain == "surface" and own.datalink_connected():
+			own.position = u.position + Vector2(4, 0)
+			return own
+	return null
+
+
 ## A private, editable chart with an airfield, three aircraft and named stations.
 static func coastal_mission() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/coastal_mission.json"))

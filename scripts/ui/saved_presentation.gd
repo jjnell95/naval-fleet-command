@@ -25,7 +25,22 @@ static func _invalid_field(d: Dictionary) -> String:
 		var names: Variant = d.get(key, [])
 		if not names is PackedStringArray and not _list_of(names, TYPE_STRING):
 			return "after-action log"
-	for key in ["reported_rockets", "pending_threats"]:
+	var probable: Variant = d.get("reported_probable", {})
+	if not probable is Dictionary or not _list_of(probable.keys(), TYPE_STRING) or not _list_of(probable.values(), TYPE_STRING):
+		return "after-action log"
+	var effects: Variant = d.get("observed_effects", [])
+	if not effects is Array:
+		return "after-action log"
+	for effect: Variant in effects:
+		if not effect is Dictionary or not _finite(effect.get("time_s")) or typeof(effect.get("line")) != TYPE_STRING:
+			return "after-action log"
+	var told: Variant = d.get("rounds_told", {})
+	if not told is Dictionary or not _list_of(told.keys(), TYPE_STRING):
+		return "round reports"
+	for entry: Variant in told.values():
+		if not entry is Dictionary or not _finite(entry.get("launch")) or typeof(entry.get("count")) != TYPE_INT:
+			return "round reports"
+	for key in ["pending_reports", "pending_threats"]:
 		if not _list_of(d.get(key, []), TYPE_INT):
 			return "threat reports"
 	var stats: Variant = d.get("stats", {})

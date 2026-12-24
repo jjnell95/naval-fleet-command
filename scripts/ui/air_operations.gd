@@ -1324,7 +1324,8 @@ func _refresh_mission_plan(spec: PlatformSpec, ready: int, spots: int, deck_reas
 	var where := ""
 	if _mission_kind == AirMission.Kind.STRIKE:
 		if _target != null:
-			where = "TARGET: track %s  %s  ·  %.0f nm %s" % [_target.id, _target.description(), _base.position.distance_to(_target.position), Geo.format_bearing(Geo.bearing_deg(_base.position, _target.position))]
+			var bearing := BearingText.line(_target, SimClock.sim_time) if _target.is_bearing_only() else "%.0f nm %s" % [_base.position.distance_to(_target.position), Geo.format_bearing(Geo.bearing_deg(_base.position, _target.position))]
+			where = "TARGET: track %s  %s  ·  %s" % [_target.id, _target.description(), bearing]
 		else:
 			where = "TARGET: none — PICK TARGET, or open Air strike from a contact's menu"
 	elif _station.is_finite():

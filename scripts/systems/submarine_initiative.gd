@@ -13,10 +13,10 @@ static func run_cycle(um: UnitManager, tm: ThreatManager) -> void:
 	for u: Unit in um.tick_roster().active:
 		if not u.alive or not SubmarineComms.restricted(u) or SubmarineComms.connected(u) or not u.is_engageable():
 			continue
-		var torpedo := _torpedo_heard(u, tm)
+		var torpedo := _torpedo_heard(u, um, tm)
 		if torpedo != null and u.evasion_remaining_s <= 0.0:
 			if DefensiveResponse.start_evasion(u, um, tm):
-				note(u, um.now_s, "turned away from a torpedo bearing %03d" % int(round(Geo.bearing_deg(u.position, torpedo.position))))
+				note(u, um.now_s, "turned away from a torpedo bearing %03d" % (int(round(torpedo.bearing_from(u.position, tm.now_s))) % 360))
 		if torpedo == null and u.evasion_remaining_s <= 0.0 and SubmarinePower.fitted(u) and u.battery <= SubmarinePower.CRITICAL and SubmarinePower.snorkel_rejection(u, true) == "":
 			var order := Order.snorkel(true)
 			order.origin = "crew"
@@ -24,11 +24,11 @@ static func run_cycle(um: UnitManager, tm: ThreatManager) -> void:
 				note(u, um.now_s, "came up to snorkel at %d%% battery" % int(round(u.battery * 100.0)))
 
 
-## A torpedo homing on this boat that she hears herself. Off the link, her own ears are all she has.
-static func _torpedo_heard(u: Unit, tm: ThreatManager) -> Weapon:
-	for w: Weapon in tm.get_threats(u.faction):
-		if w.phase != Weapon.Phase.DEAD and w.spec != null and w.spec.is_torpedo() and w.acquired == u and tm.visible_to(u, w):
-			return w
+## A torpedo her own sonar has coming at her. Off the link, her own ears are all she has.
+static func _torpedo_heard(u: Unit, um: UnitManager, tm: ThreatManager) -> ThreatReport:
+	for entry: Dictionary in AirDefence.inbound_threats(um, tm, u.faction, u):
+		if entry["target"] == u and (entry["report"] as ThreatReport).category == "torpedo":
+			return entry["report"]
 	return null
 
 

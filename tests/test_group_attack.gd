@@ -127,6 +127,14 @@ func _kill(u: Unit, by := "BLUE") -> void:
 	u.health = 0.0
 	u.alive = false
 	_sim.weapon_manager.unit_destroyed.emit(u, by)
+	# Spec change (observed information): a contact used to be struck off the attack by the
+	# loss itself. These plots are miles from the unit, so the test says the loss was seen.
+	for t in _held:
+		if t.truth == u:
+			_held.erase(t)
+			see_destroyed(t, SimClock.sim_time)
+			SimClock.advance(1.0)
+			return
 
 
 func test_mixed_speed_volley_shares_one_budget_and_one_assessment() -> void:
@@ -150,7 +158,9 @@ func test_mixed_speed_volley_shares_one_budget_and_one_assessment() -> void:
 	assert_true(_in_flight_of("kalibr_asm") > 0, "the Kalibr pair is still on its way")
 	assert_eq(g.target_assess_until[0], -1.0, "no assessment while any round of the volley is still flying")
 	assert_eq(_spent(g), 4, "and nothing more is spent")
-	assert_true(_sim.group_attack_manager.phase(g).contains("away"), _sim.group_attack_manager.phase(g))
+	# Spec change (observed information): this counted the rounds still flying ("2 away"), which told of
+	# each one as it ended. It now gives the volley and when it is due.
+	assert_true(_sim.group_attack_manager.phase(g).contains("due in"), _sim.group_attack_manager.phase(g))
 	assert_true(_until(func() -> bool: return wm.group_rounds(g.id) == 0, 600.0), "the slow pair resolves")
 	SimClock.advance(1.0)
 	assert_true(g.target_assess_until[0] > SimClock.sim_time, "the shared assessment starts once every round has resolved")
@@ -277,7 +287,7 @@ func test_a_destroyed_contact_takes_no_more_rounds() -> void:
 	assert_true(queued > 0)
 	var nansen_left := nansen.magazine_count(NSM)
 	_kill(enemy)
-	assert_true(not g.active, "the attack is over the moment its contact is")
+	assert_true(not g.active, "the attack is over once its contact is seen to be")
 	assert_eq(g.ended_reason, "Target destroyed")
 	assert_eq(wm.group_rounds(g.id, "", true), 0, "nothing more leaves a launcher for it")
 	assert_eq(nansen.magazine_count(NSM), nansen_left + queued, "the queued rounds go back aboard")
@@ -307,7 +317,8 @@ func test_a_stale_contact_holds_fire_and_a_lost_one_ends_the_attack() -> void:
 	assert_true(g.active, "the attack holds rather than ends")
 	SimClock.advance(10.0)
 	assert_eq(g.fired_total, fired, "nothing fires at a stale plot")
-	assert_eq(_sim.group_attack_manager.phase(g).contains("awaiting solution") or _sim.group_attack_manager.phase(g).contains("away"), true, _sim.group_attack_manager.phase(g))
+	# Spec change (observed information): "away" is now "due in", as above.
+	assert_eq(_sim.group_attack_manager.phase(g).contains("awaiting solution") or _sim.group_attack_manager.phase(g).contains("due in"), true, _sim.group_attack_manager.phase(g))
 	_held.append(t)
 	t.status = Track.Status.ACTIVE
 	t.last_seen_time = SimClock.sim_time
@@ -432,7 +443,8 @@ func test_the_orders_line_and_the_group_rows_show_the_shared_budget() -> void:
 	var gam := _sim.group_attack_manager
 	var line := DataDisplay.orders_text(ignatius, wm, gam)
 	assert_true(line.begins_with("Group attack 1077 · 4 of 12 rounds · "), line)
-	assert_true(line.contains("queued") and line.contains("away"), line)
+	# Spec change (observed information): "away" is now "due in", as above.
+	assert_true(line.contains("queued") and line.contains("due in"), line)
 	assert_eq(DataDisplay.orders_text(nansen, wm, gam), line, "every member reads the same shared state")
 	var rows := DataDisplay.group_rows([ignatius, nansen], gam)
 	var text := ""
@@ -441,7 +453,10 @@ func test_the_orders_line_and_the_group_rows_show_the_shared_budget() -> void:
 			text += str(span[0])
 		text += "\n"
 	assert_true(text.contains("GROUP ATTACK 1077: 4 of 12 rds · "), text)
-	assert_true(_until(func() -> bool: return g.target_assess_until[0] >= 0.0, 600.0))
+	# Spec change (observed information): the look used to open when the last round ended,
+	# however it ended. It now opens when the volley was due, a moment later here.
+	assert_true(_until(func() -> bool: return g.target_assess_until[0] >= 0.0 and SimClock.sim_time >= t.attack_due_s, 600.0))
+	SimClock.advance(1.0)
 	line = DataDisplay.orders_text(ignatius, wm, gam)
 	assert_true(line.begins_with("Group attack 1077 · 4 of 12 rounds · assessing"), line)
 	assert_true(not DataDisplay.orders_text(ignatius, wm).begins_with("Group attack"), "without the group manager the line is the platform's own")

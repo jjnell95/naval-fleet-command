@@ -39,14 +39,27 @@ const BALLISTIC_RESERVE_ROUNDS := 8
 const RAID_QUIET_S := 120.0
 
 
-## Closest point of approach of `w` to `u`, as {cpa_nm, time_s}. Time is negative when the round
-## has already passed.
-static func closest_approach(u: Unit, w: Weapon) -> Dictionary:
-	var rel_pos := w.position - u.position
-	var wv := Geo.heading_to_vector(w.heading_deg) * w.speed_nm_per_s()
+## What a side can say of an unseen seeker: how far abeam of its course a round of each kind may
+## still find a ship, and how far off one is worth weighing at all. GAMEPLAY_ESTIMATE, by category:
+## the exact weapon is not known, so neither are its own figures.
+const SEEKER_BASKET_NM := {"missile": 6.0, "ballistic": 6.0, "air_missile": 5.0, "torpedo": 3.0, "shell": 3.0}
+const NOMINAL_REACH_NM := {"missile": 300.0, "ballistic": 800.0, "air_missile": 80.0, "torpedo": 25.0, "shell": 15.0}
+## A round placed once, with no course yet, is taken as coming at the nearest ship inside this.
+const FIRST_LOOK_NM := 40.0
+const SAME_LINE_NM := 0.5
+## A bearing moving slower than this has the listener on the round's track. A torpedo is slower and
+## its bearing with it.
+const STEADY_BEARING_DEG_S := {"torpedo": 0.015}
+const STEADY_BEARING_OTHER_DEG_S := 0.1
+const SURE_LOOKS := 3
+const NOT_HELD := "That weapon is not held on this unit's picture"
+
+
+## Closest point of approach of a reported round to `u`, as {cpa_nm, time_s}. Time is negative when
+## it has already passed.
+static func closest_approach(u: Unit, r: ThreatReport, now: float) -> Dictionary:
 	var uv := Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn)
-	var rel_vel := wv - uv
-	return _relative_approach(rel_pos, rel_vel)
+	return _relative_approach(r.position_at(now) - u.position, r.velocity() - uv)
 
 
 static func _relative_approach(rel_pos: Vector2, rel_vel: Vector2) -> Dictionary:
@@ -59,67 +72,181 @@ static func _relative_approach(rel_pos: Vector2, rel_vel: Vector2) -> Dictionary
 	return {"cpa_nm": (rel_pos + rel_vel * t).length(), "time_s": t}
 
 
-## Whether a round could physically still arrive at this unit. A missile is not a threat to
-## everything its current heading eventually points at: an air-to-air round fired two hundred
-## miles away, at an aircraft, has neither the legs nor the intention to reach a ship, and
-## treating it as inbound wastes the whole defensive cycle on it and fills the player's threat
-## board with rounds that were never coming. Reach is judged from where the round is now, which
-## is generous — it ignores fuel already spent — and that is deliberate.
-static func within_reach(u: Unit, w: Weapon) -> bool:
-	return u.position.distance_to(w.position) <= w.spec.max_range_nm
+## Whether a round of this kind could be meant for this unit at all. No anti-air missile can hurt a
+## ship, and nothing else chases an aircraft in flight.
+static func may_be_after(r: ThreatReport, u: Unit) -> bool:
+	match r.category:
+		"air_missile":
+			return u.in_flight()
+		"torpedo":
+			return u.needs_sea_room()
+	return not u.in_flight() and not u.submerged()
 
 
-## Which friendly ship a detected round is actually going for, or null if it threatens nobody.
-## A round with no lock yet threatens a ship its course brings inside its own seeker's reach, not
-## only one it is pointed at: a seeker opening a few miles abeam finds the hull all the same.
-static func threatened_unit(unit_manager: UnitManager, faction: String, w: Weapon, candidates: Array = [], velocities: Dictionary = {}) -> Unit:
-	if w.faction == faction or w.phase == Weapon.Phase.DEAD or w.is_interceptor():
-		return null
-	if w.acquired != null and w.acquired.is_engageable() and w.acquired.faction == faction:
-		return w.acquired
+## Which of a side's units a reported round seems to be coming for: {unit, confidence}, empty when it
+## threatens nobody. Worked from how it moves and nothing else. "probable" when its course runs in
+## on one ship and on no other nearly as well; "possible" for a first look, a bearing or a choice of
+## ships. `candidates` are the units the picture knows the places of.
+static func assess(r: ThreatReport, now: float, candidates: Array[Unit], velocities: Dictionary = {}) -> Dictionary:
+	if not r.has_place():
+		return _assess_bearing(r, candidates)
+	var at := r.position_at(now)
+	if not r.has_kinematics:
+		var nearest: Unit = null
+		var least := FIRST_LOOK_NM
+		for u: Unit in candidates:
+			if may_be_after(r, u) and u.position.distance_to(at) < least:
+				nearest = u
+				least = u.position.distance_to(at)
+		return {"unit": nearest, "confidence": "possible"} if nearest != null else {}
+	var gate := maxf(CPA_THREAT_NM, float(SEEKER_BASKET_NM.get(r.category, CPA_THREAT_NM)))
+	var reach := float(NOMINAL_REACH_NM.get(r.category, 300.0))
+	var velocity := r.velocity()
 	var best: Unit = null
-	var best_cpa := maxf(CPA_THREAT_NM, w.spec.acquisition_radius_nm())
-	var weapon_velocity := Geo.heading_to_vector(w.heading_deg) * w.speed_nm_per_s()
-	for u: Unit in (unit_manager.tick_roster().active if candidates.is_empty() else candidates):
-		if not u.alive or u.faction != faction or not u.is_engageable():
+	var best_cpa := INF
+	var best_time := INF
+	var next_cpa := INF
+	for u: Unit in candidates:
+		if not may_be_after(r, u) or u.position.distance_to(at) > reach:
 			continue
-		if not WeaponManager.can_target(w.spec, u):
+		var uv: Vector2 = velocities[u] if velocities.has(u) else Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn)
+		var cpa := _relative_approach(at - u.position, velocity - uv)
+		if float(cpa["time_s"]) <= 0.0:
 			continue
-		if not within_reach(u, w):
+		var miss := float(cpa["cpa_nm"])
+		if miss > gate:
+			next_cpa = minf(next_cpa, miss)
 			continue
-		var cpa := closest_approach(u, w) if not velocities.has(u) else _relative_approach(w.position - u.position, weapon_velocity - velocities[u])
-		if cpa["time_s"] > 0.0 and cpa["cpa_nm"] <= best_cpa:
+		# Of two ships about equally on its course, the one it comes to first.
+		if best == null or miss < best_cpa - SAME_LINE_NM or (miss < best_cpa + SAME_LINE_NM and float(cpa["time_s"]) < best_time):
+			next_cpa = minf(next_cpa, best_cpa)
 			best = u
-			best_cpa = cpa["cpa_nm"]
-	return best
+			best_cpa = miss
+			best_time = cpa["time_s"]
+		else:
+			next_cpa = minf(next_cpa, miss)
+	if best == null:
+		return {}
+	var sure := best_cpa <= CPA_THREAT_NM * 0.5 and next_cpa - best_cpa >= 1.0 and r.looks >= SURE_LOOKS and r.active()
+	return {"unit": best, "confidence": "probable" if sure else "possible"}
 
 
-## Detected rounds threatening this faction, most urgent first.
-static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatManager, faction: String, observer: Unit = null) -> Array:
-	var threats := threat_manager.get_threats(faction)
-	if threats.is_empty():
-		return []
-	var out: Array = []
-	var candidates: Array[Unit] = []
-	var velocities := {}
-	for u: Unit in unit_manager.tick_roster().active:
-		if u.faction == faction and u.is_engageable():
-			candidates.append(u)
-			velocities[u] = Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn)
-	var exposed := {}
-	for w in threats:
-		if observer != null and not threat_manager.visible_to(observer, w):
+## A bearing says nothing of range, but one that holds steady at a listener is what a round coming at
+## her sounds like. Of several listeners it is taken as after the one whose bearing moves least; one
+## heard loud is close enough to be hers whatever it does. Until anyone has listened long enough to
+## tell, the ship whose line is shown takes a missile as hers. A torpedo is minutes away and gives her
+## the time to listen first: a hunter that ran from each one she heard would never reach the boat that
+## is firing them at somebody else. When every bearing drifts it is passing.
+static func _assess_bearing(r: ThreatReport, candidates: Array[Unit]) -> Dictionary:
+	if r.bearing_s < 0.0:
+		return {}
+	var steady := float(STEADY_BEARING_DEG_S.get(r.category, STEADY_BEARING_OTHER_DEG_S))
+	var best: Unit = null
+	var least := INF
+	var too_soon: Unit = null
+	for u: Unit in candidates:
+		if not r.listeners.has(u.id) or not may_be_after(r, u):
 			continue
-		var victim := threatened_unit(unit_manager, faction, w, candidates, velocities)
-		if victim != null:
-			out.append({"weapon": w, "target": victim, "time_s": w.time_to_reach_s(victim.position)})
-			if not exposed.has(victim):
-				exposed[victim] = victim.defensive_weapons().is_empty()
-	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		# Imminent arrivals win first. Within one short arrival band a ship with nothing of its own
-		# to shoot with comes before one that can look after itself, then the high-value units.
-		var a_band := floori(float(a["time_s"]) / 15.0)
-		var b_band := floori(float(b["time_s"]) / 15.0)
+		var line: Array = r.listeners[u.id]
+		if r.last_seen_s - float(line[2]) > ThreatReport.HOLDER_SILENT_S:
+			continue
+		var drift := r.drift_deg_s(u.id)
+		if bool(line[4]):
+			drift = minf(drift, 0.0)
+		if is_inf(drift):
+			if r.category != "torpedo" and (too_soon == null or u.id == r._bearing_unit_id):
+				too_soon = u
+		elif drift <= steady and drift < least:
+			best = u
+			least = drift
+	if best == null:
+		best = too_soon
+	return {"unit": best, "confidence": "possible"} if best != null else {}
+
+
+## A torpedo known only by its bearing is put down to one ship. The others that hear it loud, each of
+## which has to act as if it were hers.
+static func others_hearing_loud(unit_manager: UnitManager, r: ThreatReport, first: Unit, faction: String) -> Array[Unit]:
+	var out: Array[Unit] = []
+	if r.category != "torpedo" or r.has_place() or r.listeners.size() < 2:
+		return out
+	for u: Unit in _known_units(unit_manager, faction, r.holder):
+		if u != first and may_be_after(r, u) and heard_loud(r, u):
+			out.append(u)
+	return out
+
+
+## Whether this unit is hearing the round loud.
+static func heard_loud(r: ThreatReport, u: Unit) -> bool:
+	var line: Array = r.listeners.get(u.id, [])
+	return not line.is_empty() and bool(line[4]) and r.last_seen_s - float(line[2]) <= ThreatReport.HOLDER_SILENT_S
+
+
+## Which of the faction's units a report threatens, or null.
+static func threatened_unit(unit_manager: UnitManager, faction: String, r: ThreatReport, now := 0.0) -> Unit:
+	return assess(r, now, _known_units(unit_manager, faction, r.holder)).get("unit")
+
+
+## Own units whose places a picture knows: for one unit's own, itself; for the shared one, everybody
+## but a boat below the surface and out of touch.
+static func _known_units(unit_manager: UnitManager, faction: String, holder: Unit = null) -> Array[Unit]:
+	var out: Array[Unit] = []
+	if holder != null:
+		if holder.is_engageable():
+			out.append(holder)
+		return out
+	for u: Unit in unit_manager.tick_roster().active:
+		if u.faction == faction and u.is_engageable() and (u.datalink_connected() or not u.submerged()):
+			out.append(u)
+	return out
+
+
+## Reported rounds threatening this faction, most urgent first: {report, weapon, target, confidence,
+## time_s}. `weapon` is the round itself, for launching at and nothing else; displays never see it.
+## `time_s` is INF while no place and speed are held. With `observer`, only what that unit has to go
+## by. Only rounds held this cycle count, unless `unseen` asks for the coasting and stale as well,
+## for the displays: nobody fires at a round he has lost.
+static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatManager, faction: String, observer: Unit = null, unseen := false) -> Array:
+	var held := threat_manager.reports(faction) if observer == null else threat_manager.reports_for(observer)
+	var out: Array = []
+	var known := {}  # picture -> the units it can weigh
+	var velocities := {}
+	var now := threat_manager.now_s
+	for r: ThreatReport in held:
+		if not r.active() and not unseen:
+			continue
+		if not known.has(r.picture):
+			known[r.picture] = _known_units(unit_manager, faction, r.holder)
+			for u: Unit in known[r.picture]:
+				velocities[u] = Geo.heading_to_vector(u.heading_deg) * Geo.knots_to_nm_per_s(u.speed_kn)
+		var seems := assess(r, now, known[r.picture], velocities)
+		if seems.is_empty():
+			continue
+		var victim: Unit = seems["unit"]
+		if observer != null and observer != victim and others_hearing_loud(unit_manager, r, victim, faction).has(observer):
+			victim = observer
+		var w := threat_manager.round_for(r)
+		if w == null and not unseen:
+			continue
+		out.append({"report": r, "weapon": w, "target": victim, "confidence": seems["confidence"], "time_s": r.likely_arrival_s(victim.position, now)})
+	_sort_by_urgency(out)
+	return out
+
+
+## Imminent arrivals win first. Within one short arrival band a ship with nothing of its own to
+## shoot with comes before one that can look after itself, then the high-value units. A round with no
+## arrival time yet is ranked as a minute out, or as close when its seeker is loud.
+static func _sort_by_urgency(entries: Array) -> void:
+	var exposed := {}
+	for e: Dictionary in entries:
+		var u: Unit = e["target"]
+		if not exposed.has(u):
+			exposed[u] = u.defensive_weapons().is_empty()
+		var t := float(e["time_s"])
+		e["rank_s"] = t if is_finite(t) else (5.0 if (e["report"] as ThreatReport).close else 60.0)
+	entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		var a_band := floori(float(a["rank_s"]) / 15.0)
+		var b_band := floori(float(b["rank_s"]) / 15.0)
 		if a_band != b_band:
 			return a_band < b_band
 		var a_target: Unit = a["target"]
@@ -128,8 +255,9 @@ static func inbound_threats(unit_manager: UnitManager, threat_manager: ThreatMan
 			return exposed[a_target]
 		if a_target.defence_priority != b_target.defence_priority:
 			return a_target.defence_priority > b_target.defence_priority
-		return a["time_s"] < b["time_s"])
-	return out
+		if a["rank_s"] != b["rank_s"]:
+			return a["rank_s"] < b["rank_s"]
+		return (a["report"] as ThreatReport).number < (b["report"] as ThreatReport).number)
 
 
 ## One defence cycle for every unit. Returns the number of interceptors launched.
@@ -164,86 +292,103 @@ static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, 
 		if not by_faction.has(u.faction):
 			by_faction[u.faction] = []
 		by_faction[u.faction].append(u)
-	var airborne := interceptors_airborne(weapon_manager)
 	for faction: String in by_faction:
-		var inbound := inbound_threats(unit_manager, threat_manager, faction)
-		_douse_defence_radars(by_faction[faction], inbound, unit_manager, now)
-		if inbound.is_empty():
-			continue
-		# Expiry and radar shutdown run even in a quiet cycle. Only the side
-		# with an inbound report needs firing ranges and sorted magazines.
-		var missiles := {}  # unit -> its missile layers with rounds left, innermost first
-		var guns := {}  # unit -> its close-in weapons with rounds left
-		var reaches := {}
+		# Ships on the link work the shared picture as one force. A ship off it has only what she
+		# sees herself, answers it herself and knows only of her own missiles.
+		var linked: Array = by_faction[faction].filter(func(u: Unit) -> bool: return u.datalink_connected())
+		launched += _defend(linked, faction, null, unit_manager, threat_manager, weapon_manager, now)
 		for u: Unit in by_faction[faction]:
-			var layers: Array[WeaponSpec] = []
-			var close_in: Array[WeaponSpec] = []
-			var reach := 0.0
-			for spec: WeaponSpec in u.defensive_weapons():
-				reach = maxf(reach, spec.max_range_nm)
-				if spec.type == "ciws":
-					close_in.append(spec)
-				else:
-					layers.push_front(spec)
-			missiles[u] = layers
-			guns[u] = close_in
-			reaches[u] = reach * reach
-		var ballistic_held := false
-		for entry in inbound:
-			if (entry["weapon"] as Weapon).threat_class() == "ballistic":
-				ballistic_held = true
-		_carry_raid_clearances(by_faction[faction], inbound, threat_manager, now)
-		for pass_index in 2:
-			var first_pass := pass_index == 0
-			for entry in inbound:
-				var w: Weapon = entry["weapon"]
-				if w.phase == Weapon.Phase.DEAD:
-					continue
-				var defenders: Array = []
-				for u: Unit in _rank_defenders(by_faction[faction], w, reaches, weapon_manager):
-					if w.phase == Weapon.Phase.DEAD or not threat_manager.visible_to(u, w):
-						continue
-					# Chaff and flares were answered by DefensiveResponse earlier in the same step.
-					# A radar the commander switched off is lit by the crew only for a round coming
-					# at the ship herself, not to cover a consort.
-					if first_pass:
-						if not u.radar_on and entry["target"] == u:
-							_light_radar_to_defend(u, w, unit_manager, weapon_manager, now)
-					# Weapons hold is an order not to attack. A ship holding fire still defends itself
-					# and its consorts against a round on its way in.
-					if u.can_fire():
-						defenders.append(u)
-				# A missile chasing an aircraft is the aircraft's to beat with countermeasures and a
-				# hard turn; a ship spending interceptors on it is shooting at the wrong thing.
-				if w.phase == Weapon.Phase.DEAD or (entry["target"] as Unit).is_aircraft():
-					continue
-				var tti := float(entry["time_s"])
-				var up: Dictionary = airborne.get(w.id, {})
-				var count := int(up.get("count", 0))
-				# On the first pass the rounds nobody has answered come before any top-up.
-				if count == 0 or not first_pass:
-					var shot := _missile_shot(defenders, w, tti, count, float(up.get("resolve_s", 0.0)), missiles, ballistic_held, weapon_manager, now)
-					if not shot.is_empty() and weapon_manager.launch_interceptor(shot["unit"], shot["spec"], w, 1, now) > 0:
-						airborne[w.id] = {"count": count + 1, "resolve_s": maxf(float(up.get("resolve_s", 0.0)), float(shot["meet_s"]))}
-						launched += 1
-				if not first_pass:
-					for u: Unit in defenders:
-						launched += _close_in_burst(u, w, guns[u], weapon_manager, now)
+			if not u.datalink_connected():
+				launched += _defend([u], faction, u, unit_manager, threat_manager, weapon_manager, now)
 	weapon_manager.end_channel_batch()
 	return launched
+
+
+## The cycle for the ships that share one picture: the linked force, or one ship alone.
+static func _defend(force: Array, faction: String, alone: Unit, unit_manager: UnitManager, threat_manager: ThreatManager, weapon_manager: WeaponManager, now: float) -> int:
+	if force.is_empty():
+		return 0
+	var inbound := inbound_threats(unit_manager, threat_manager, faction, alone if alone != null else force[0])
+	_douse_defence_radars(force, inbound, unit_manager, now)
+	if inbound.is_empty():
+		return 0
+	var launched := 0
+	# Expiry and radar shutdown run even in a quiet cycle. Only the side
+	# with an inbound report needs firing ranges and sorted magazines.
+	var airborne := interceptors_airborne(weapon_manager, threat_manager, faction, alone)
+	var missiles := {}  # unit -> its missile layers with rounds left, innermost first
+	var guns := {}  # unit -> its close-in weapons with rounds left
+	var reaches := {}
+	for u: Unit in force:
+		var layers: Array[WeaponSpec] = []
+		var close_in: Array[WeaponSpec] = []
+		var reach := 0.0
+		for spec: WeaponSpec in u.defensive_weapons():
+			reach = maxf(reach, spec.max_range_nm)
+			if spec.type == "ciws":
+				close_in.append(spec)
+			else:
+				layers.push_front(spec)
+		missiles[u] = layers
+		guns[u] = close_in
+		reaches[u] = reach * reach
+	var ballistic_held := _ballistic_among(inbound)
+	_carry_raid_clearances(force, inbound, threat_manager, now)
+	for pass_index in 2:
+		var first_pass := pass_index == 0
+		for entry: Dictionary in inbound:
+			var w: Weapon = entry["weapon"]
+			var r: ThreatReport = entry["report"]
+			var target: Unit = entry["target"]
+			if w.phase == Weapon.Phase.DEAD:
+				continue
+			# Chaff and flares were answered by DefensiveResponse earlier in the same step.
+			# A radar the commander switched off is lit by the crew only for a round coming
+			# at the ship herself, not to cover a consort.
+			if first_pass and not target.radar_on and force.has(target):
+				_light_radar_to_defend(target, r, w, unit_manager, weapon_manager, now)
+			# A missile chasing an aircraft is the aircraft's to beat with countermeasures and a
+			# hard turn; a ship spending interceptors on it is shooting at the wrong thing. And a
+			# bearing is nothing to shoot along.
+			if target.is_aircraft() or not r.placed_now():
+				continue
+			# Weapons hold is an order not to attack. A ship holding fire still defends itself
+			# and its consorts against a round on its way in.
+			var defenders: Array = _rank_defenders(force, r.position_at(now), w, reaches, weapon_manager).filter(func(u: Unit) -> bool: return u.can_fire())
+			var tti := float(entry["time_s"])
+			var up: Dictionary = airborne.get(w.id, {})
+			var count := int(up.get("count", 0))
+			# On the first pass the rounds nobody has answered come before any top-up.
+			if r.has_kinematics and r.altitude_m >= 0.0 and (count == 0 or not first_pass):
+				var shot := _missile_shot(defenders, r, w, tti, count, float(up.get("resolve_s", 0.0)), missiles, ballistic_held, weapon_manager, now)
+				if not shot.is_empty() and weapon_manager.launch_interceptor(shot["unit"], shot["spec"], w, 1, now) > 0:
+					airborne[w.id] = {"count": count + 1, "resolve_s": maxf(float(up.get("resolve_s", 0.0)), float(shot["meet_s"]))}
+					launched += 1
+			if not first_pass:
+				for u: Unit in defenders:
+					launched += _close_in_burst(u, r, w, guns[u], weapon_manager, now)
+	return launched
+
+
+static func _ballistic_among(inbound: Array) -> bool:
+	for entry: Dictionary in inbound:
+		if (entry["report"] as ThreatReport).category == "ballistic":
+			return true
+	return false
 
 
 ## A ship with its radar off that has the round inside a missile layer guided by that radar.
 ## Unless the commander ordered it radar silent, the crew lights the radar and fights, as any crew
 ## would with a missile on its way in; under the silent order it holds fire and says so once a raid.
-static func _light_radar_to_defend(u: Unit, w: Weapon, unit_manager: UnitManager, weapon_manager: WeaponManager, now: float) -> void:
+## A seeker heard on a bearing is lit up for whatever its range: it is transmitting, so it is near.
+static func _light_radar_to_defend(u: Unit, r: ThreatReport, w: Weapon, unit_manager: UnitManager, weapon_manager: WeaponManager, now: float) -> void:
 	if not u.has_radar() or u.submerged() or not u.can_fire() or float(u.components.get("sensors", 1.0)) <= 0.15:
 		return
-	var d := u.position.distance_to(w.position)
+	var d := u.position.distance_to(r.position_at(now)) if r.has_place() else -1.0
 	var wanted := false
 	for spec: WeaponSpec in u.defensive_weapons():
-		if spec.requires_radar_support() and _can_intercept(spec, w) and engages_guided(u, w, spec) \
-				and d >= spec.min_range_nm and d <= spec.max_range_nm:
+		if spec.requires_radar_support() and built_for(spec, r) and engages_guided(u, w, spec) \
+				and (d < 0.0 or (d >= spec.min_range_nm and d <= spec.max_range_nm)):
 			wanted = true
 			break
 	if not wanted:
@@ -308,7 +453,7 @@ static func _douse_defence_radars(force: Array, inbound: Array, unit_manager: Un
 		if u.radar_lit_for_defence_s < 0.0:
 			continue
 		for entry: Dictionary in inbound:
-			if entry["target"] == u and (entry["weapon"] as Weapon).phase != Weapon.Phase.DEAD:
+			if entry["target"] == u:
 				u.radar_lit_for_defence_s = now
 				break
 		if now - u.radar_lit_for_defence_s < DEFENCE_RADAR_QUIET_S:
@@ -323,28 +468,33 @@ static func _douse_defence_radars(force: Array, inbound: Array, unit_manager: Un
 ## Defenders that can reach this round, best placed first: a ship already guiding against it or
 ## with a guidance channel free comes before a saturated one, then the nearest. Channel state is
 ## read from the cycle's cache, so this costs nothing extra per shot.
-static func _rank_defenders(force: Array, w: Weapon, reaches: Dictionary, weapon_manager: WeaponManager) -> Array:
+static func _rank_defenders(force: Array, at: Vector2, w: Weapon, reaches: Dictionary, weapon_manager: WeaponManager) -> Array:
 	var out: Array = []
 	var free := {}
 	for u: Unit in force:
-		if u.position.distance_squared_to(w.position) <= float(reaches[u]):
+		if u.position.distance_squared_to(at) <= float(reaches[u]):
 			out.append(u)
 			free[u] = weapon_manager.channel_available(u, w)
 	out.sort_custom(func(a: Unit, b: Unit) -> bool:
 		if free[a] != free[b]:
 			return free[a]
-		return a.position.distance_squared_to(w.position) < b.position.distance_squared_to(w.position))
+		return a.position.distance_squared_to(at) < b.position.distance_squared_to(at))
 	return out
 
 
-## Which ships currently have interceptors in the air against this round, nearest first. For the
-## threat board: the commander sees who has the round, not only how many are up.
-static func engaging_units(weapon_manager: WeaponManager, threat: Weapon) -> Array[Unit]:
+## Which of a side's ships currently have interceptors in the air against a reported round, in the
+## order they fired. For the threat board: the commander sees who has it, not only how many are up.
+static func engaging_units(weapon_manager: WeaponManager, r: ThreatReport) -> Array[Unit]:
 	var out: Array[Unit] = []
 	for w in weapon_manager.in_flight:
-		if w.phase != Weapon.Phase.DEAD and w.intercept_target == threat and w.shooter != null and not out.has(w.shooter):
+		if w.phase != Weapon.Phase.DEAD and w.faction == r.faction and r.chased_by(w) and shares(r, w.shooter) and not out.has(w.shooter):
 			out.append(w.shooter)
 	return out
+
+
+## Whether whoever has this report also hears from this ship, and so knows what she has fired.
+static func shares(r: ThreatReport, shooter: Unit) -> bool:
+	return shooter != null and (shooter.datalink_connected() if r.holder == null else shooter == r.holder)
 
 
 ## The rounds of each missile type a ship keeps back for missiles rather than spend on aircraft,
@@ -452,10 +602,8 @@ static func _carry_raid_clearances(force: Array, inbound: Array, threat_manager:
 			continue
 		for entry: Dictionary in inbound:
 			var w: Weapon = entry["weapon"]
-			if not threat_manager.visible_to(u, w):
-				continue
 			u.raid_clearance_until_s = now + RAID_QUIET_S
-			if not w.intercept_cleared.has(u.id) and threat_rejection(u, w, threat_manager) == "":
+			if not w.intercept_cleared.has(u.id) and threat_rejection(u, entry["report"], threat_manager) == "":
 				w.intercept_cleared.append(u.id)
 
 
@@ -478,7 +626,7 @@ static func awaiting_clearance(unit_manager: UnitManager, threat_manager: Threat
 		# cannot answer this round for a consort that still has it on the plot.
 		var waiting := false
 		for u: Unit in manual:
-			if not threat_manager.visible_to(u, w) or not _waits_for_orders(u, w):
+			if not threat_manager.holds(u, entry["report"]) or not _waits_for_orders(u, entry["report"]):
 				continue
 			if w.intercept_cleared.has(u.id):
 				waiting = false
@@ -489,9 +637,9 @@ static func awaiting_clearance(unit_manager: UnitManager, threat_manager: Threat
 	return out
 
 
-static func _waits_for_orders(u: Unit, w: Weapon) -> bool:
+static func _waits_for_orders(u: Unit, r: ThreatReport) -> bool:
 	for spec: WeaponSpec in u.defensive_weapons():
-		if not spec.is_self_defence() and _can_intercept(spec, w):
+		if not spec.is_self_defence() and built_for(spec, r):
 			return true
 	return false
 
@@ -520,18 +668,15 @@ static func intercept_rejection(u: Unit) -> String:
 
 
 ## Why this unit cannot be ordered to intercept this round, or "". Only rounds the unit's own
-## picture holds can be named, and only ones its interceptors are built for.
-static func threat_rejection(u: Unit, w: Weapon, threat_manager: ThreatManager) -> String:
-	if w == null or w.phase == Weapon.Phase.DEAD:
-		return "That weapon is gone"
-	if w.faction == u.faction or w.is_interceptor():
-		return "Not an inbound weapon"
-	if threat_manager == null or not threat_manager.visible_to(u, w):
-		return "That weapon is not held on this unit's picture"
+## picture holds can be named, and only ones its interceptors are built for. Nothing here says
+## whether a round it has lost is still flying.
+static func threat_rejection(u: Unit, r: ThreatReport, threat_manager: ThreatManager) -> String:
+	if r == null or threat_manager == null or not threat_manager.holds(u, r) or not r.active():
+		return NOT_HELD
 	for spec: WeaponSpec in u.defensive_weapons():
-		if _can_intercept(spec, w):
+		if built_for(spec, r):
 			return ""
-	return "No interceptor aboard can engage a %s" % ("torpedo" if w.spec.is_torpedo() else w.threat_class() + " at that height")
+	return "No interceptor aboard can engage a %s" % ("torpedo" if r.category == "torpedo" else r.target_class() + " at that height")
 
 
 ## The commander's intercept order for one unit: clears it to engage `threat`, or with none named
@@ -545,28 +690,28 @@ static func order_intercept(u: Unit, threat: Weapon, unit_manager: UnitManager, 
 	if why != "":
 		return {"cleared": 0, "fired": 0, "reason": why}
 	var targets: Array[Weapon] = []
+	var inbound := inbound_threats(unit_manager, threat_manager, u.faction, u)
 	if threat != null:
-		why = threat_rejection(u, threat, threat_manager)
+		if threat.faction == u.faction:
+			return {"cleared": 0, "fired": 0, "reason": "Not an inbound weapon"}
+		why = threat_rejection(u, threat_manager.report_on(u, threat), threat_manager)
 		if why != "":
 			return {"cleared": 0, "fired": 0, "reason": why}
 		targets.append(threat)
 	else:
-		for entry: Dictionary in inbound_threats(unit_manager, threat_manager, u.faction, u):
-			var w: Weapon = entry["weapon"]
-			if threat_rejection(u, w, threat_manager) == "":
-				targets.append(w)
+		for entry: Dictionary in inbound:
+			if threat_rejection(u, entry["report"], threat_manager) == "":
+				targets.append(entry["weapon"])
 		if targets.is_empty():
 			return {"cleared": 0, "fired": 0, "reason": "No inbound weapon this unit can engage is held"}
 		if not u.auto_air_defence:
 			u.raid_clearance_until_s = now + RAID_QUIET_S
 	var fired := 0
-	var airborne := interceptors_airborne(weapon_manager)
+	var airborne := interceptors_airborne(weapon_manager, threat_manager, u.faction, null if u.datalink_connected() else u)
 	var victims := {}
-	var ballistic_held := false
-	for entry: Dictionary in inbound_threats(unit_manager, threat_manager, u.faction, u):
+	var ballistic_held := _ballistic_among(inbound)
+	for entry: Dictionary in inbound:
 		victims[entry["weapon"]] = float(entry["time_s"])
-		if (entry["weapon"] as Weapon).threat_class() == "ballistic":
-			ballistic_held = true
 	var layers: Array[WeaponSpec] = []
 	var guns: Array[WeaponSpec] = []
 	for spec: WeaponSpec in u.defensive_weapons():
@@ -577,12 +722,16 @@ static func order_intercept(u: Unit, threat: Weapon, unit_manager: UnitManager, 
 	for w: Weapon in targets:
 		if not w.intercept_cleared.has(u.id):
 			w.intercept_cleared.append(u.id)
-		var tti := float(victims.get(w, w.time_to_reach_s(u.position)))
+		var r := threat_manager.report_on(u, w)
+		if r == null or not r.placed_now():
+			continue  # cleared, and shot at as soon as it is more than a bearing
+		var tti := float(victims.get(w, r.likely_arrival_s(u.position, now)))
 		var up: Dictionary = airborne.get(w.id, {})
-		var shot := _missile_shot([u], w, tti, int(up.get("count", 0)), float(up.get("resolve_s", 0.0)), {u: layers}, ballistic_held, weapon_manager, now)
-		if not shot.is_empty():
-			fired += weapon_manager.launch_interceptor(u, shot["spec"], w, 1, now)
-		fired += _close_in_burst(u, w, guns, weapon_manager, now)
+		if r.has_kinematics and r.altitude_m >= 0.0:
+			var shot := _missile_shot([u], r, w, tti, int(up.get("count", 0)), float(up.get("resolve_s", 0.0)), {u: layers}, ballistic_held, weapon_manager, now)
+			if not shot.is_empty():
+				fired += weapon_manager.launch_interceptor(u, shot["spec"], w, 1, now)
+		fired += _close_in_burst(u, r, w, guns, weapon_manager, now)
 	return {"cleared": targets.size(), "fired": fired, "reason": ""}
 
 
@@ -596,47 +745,43 @@ static func guided_budget(u: Unit, tti_s: float) -> int:
 	return MAX_INTERCEPTORS_PER_THREAT
 
 
-## Missiles in the air at each inbound round, keyed by the round's id.
-static func _count_committed(weapon_manager: WeaponManager) -> Dictionary:
+## Missiles a side has in the air at each round, and the time the last of them needs to reach it on
+## the course held for it: round id -> {count, resolve_s}. A ship out of touch knows only her own.
+static func interceptors_airborne(weapon_manager: WeaponManager, threat_manager: ThreatManager, faction: String, alone: Unit = null) -> Dictionary:
 	var out: Dictionary = {}
 	for w in weapon_manager.in_flight:
-		if w.phase != Weapon.Phase.DEAD and w.intercept_target != null and w.spec.type == "sam":
-			out[w.intercept_target.id] = int(out.get(w.intercept_target.id, 0)) + 1
-	return out
-
-
-## The same with the time the last of them needs to reach its round: id -> {count, resolve_s}.
-static func interceptors_airborne(weapon_manager: WeaponManager) -> Dictionary:
-	var out: Dictionary = {}
-	for w in weapon_manager.in_flight:
-		if w.phase == Weapon.Phase.DEAD or w.intercept_target == null or w.spec.type != "sam":
+		if w.phase == Weapon.Phase.DEAD or w.intercept_target == null or w.spec.type != "sam" or w.faction != faction:
+			continue
+		if w.shooter == null or (w.shooter != alone if alone != null else not w.shooter.datalink_connected()):
 			continue
 		var threat := w.intercept_target
 		var entry: Dictionary = out.get(threat.id, {"count": 0, "resolve_s": 0.0})
 		entry["count"] = int(entry["count"]) + 1
-		entry["resolve_s"] = maxf(float(entry["resolve_s"]), meet_time_s(w.position, w.spec, threat))
+		var r := threat_manager.report_chased(w)
+		if r != null and r.has_place():
+			entry["resolve_s"] = maxf(float(entry["resolve_s"]), meet_time_s(w.position, w.spec, r, threat_manager.now_s))
 		out[threat.id] = entry
 	return out
 
 
-## Seconds an interceptor of this type needs from `from` to meet the round on its present course.
-## INF when it cannot catch it.
-static func meet_time_s(from: Vector2, spec: WeaponSpec, threat: Weapon) -> float:
+## Seconds an interceptor of this type needs from `from` to meet the round on the course held for
+## it. INF when it cannot catch it.
+static func meet_time_s(from: Vector2, spec: WeaponSpec, r: ThreatReport, now: float) -> float:
 	var speed := Geo.knots_to_nm_per_s(spec.speed_kn)
 	if speed <= 0.0:
 		return INF
-	var point := Combat.intercept_point(from, spec.speed_kn, threat.position, threat.heading_deg, threat.spec.speed_kn, true)
+	var point := Combat.intercept_point(from, spec.speed_kn, r.position_at(now), r.course_deg, r.speed_kn, r.has_kinematics)
 	return from.distance_to(point) / speed if point.is_finite() else INF
 
 
 ## Seconds until the round, held on its present course, comes within `range_nm` of `from`. Zero
 ## when it is inside already, INF when its course never brings it that close.
-static func _time_to_enter_s(from: Vector2, range_nm: float, threat: Weapon) -> float:
-	var offset := threat.position - from
+static func _time_to_enter_s(from: Vector2, range_nm: float, r: ThreatReport, now: float) -> float:
+	var offset := r.position_at(now) - from
 	var c := offset.length_squared() - range_nm * range_nm
 	if c <= 0.0:
 		return 0.0
-	var velocity := Geo.heading_to_vector(threat.heading_deg) * threat.speed_nm_per_s()
+	var velocity := r.velocity()
 	var a := velocity.length_squared()
 	var b := offset.dot(velocity)
 	if a <= 1e-12 or b >= 0.0:
@@ -647,8 +792,16 @@ static func _time_to_enter_s(from: Vector2, range_nm: float, threat: Weapon) -> 
 
 ## Data decides what an interceptor can shoot at. The air-defence layers list "missile" and
 ## "ballistic"; the one weapon that lists "torpedo" (Paket-NK) is fired by TorpedoDefence, not here.
+## This is the round itself, for the launcher and for the interceptor in flight.
 static func _can_intercept(spec: WeaponSpec, threat: Weapon) -> bool:
 	return spec.target_types.has(threat.threat_class()) and threat.flight_altitude_m() >= spec.intercept_min_altitude_m and threat.flight_altitude_m() <= spec.intercept_max_altitude_m
+
+
+## The same as far as a report goes, for deciding: a height nobody has measured rules nothing out.
+static func built_for(spec: WeaponSpec, r: ThreatReport) -> bool:
+	if not spec.target_types.has(r.target_class()):
+		return false
+	return r.altitude_m < 0.0 or (r.altitude_m >= spec.intercept_min_altitude_m and r.altitude_m <= spec.intercept_max_altitude_m)
 
 
 ## The force's next missile at one round, as {unit, spec, meet_s}, or {} when none should go now.
@@ -658,7 +811,7 @@ static func _can_intercept(spec: WeaponSpec, threat: Weapon) -> bool:
 ## time for another look comes first, then a point-defence layer before an area one, then the
 ## best placed. An area missile waits while some ship's point layer will have the round in reach
 ## with time to shoot twice.
-static func _missile_shot(defenders: Array, w: Weapon, tti: float, up: int, resolve_s: float, missiles: Dictionary, ballistic_held: bool, weapon_manager: WeaponManager, now: float) -> Dictionary:
+static func _missile_shot(defenders: Array, r: ThreatReport, w: Weapon, tti: float, up: int, resolve_s: float, missiles: Dictionary, ballistic_held: bool, weapon_manager: WeaponManager, now: float) -> Dictionary:
 	var look_pending := up > 0 and tti - resolve_s >= SECOND_LOOK_S
 	var best := {}
 	var best_score := -1
@@ -667,7 +820,7 @@ static func _missile_shot(defenders: Array, w: Weapon, tti: float, up: int, reso
 		var cap := guided_budget(u, tti)
 		if up >= (maxi(cap - 1, 1) if look_pending else cap):
 			continue
-		var plan := _ship_plan(u, w, tti, missiles[u], ballistic_held, weapon_manager, now)
+		var plan := _ship_plan(u, r, w, tti, missiles[u], ballistic_held, weapon_manager, now)
 		if plan.is_empty():
 			continue
 		if not bool(plan["now"]):
@@ -688,16 +841,16 @@ static func _missile_shot(defenders: Array, w: Weapon, tti: float, up: int, reso
 ## takes the shot; `now` false says a point-defence layer will have the round in reach, with that
 ## time in hand, later on, which is what an area missile waits for. With no time for a look left
 ## the ship fires the cheapest thing that bears.
-static func _ship_plan(u: Unit, w: Weapon, tti: float, layers: Array, ballistic_held: bool, weapon_manager: WeaponManager, now: float) -> Dictionary:
-	var d := u.position.distance_to(w.position)
+static func _ship_plan(u: Unit, r: ThreatReport, w: Weapon, tti: float, layers: Array, ballistic_held: bool, weapon_manager: WeaponManager, now: float) -> Dictionary:
+	var d := u.position.distance_to(r.position_at(now))
 	var shot := {}
 	var last_chance := {}
 	var point_later := {}
 	# Layers are sorted once per raid. An earlier shot may have emptied one already.
 	for spec: WeaponSpec in layers:
-		if u.magazine_count(spec.id) <= 0 or not _can_intercept(spec, w) or not engages_guided(u, w, spec):
+		if u.magazine_count(spec.id) <= 0 or not built_for(spec, r) or not engages_guided(u, w, spec):
 			continue
-		if d < spec.min_range_nm or _kept_for_ballistic(u, spec, w, layers, ballistic_held):
+		if d < spec.min_range_nm or _kept_for_ballistic(u, spec, r, layers, ballistic_held):
 			continue
 		var area := spec.defensive_layer() == "area"
 		if d > spec.max_range_nm:
@@ -705,15 +858,15 @@ static func _ship_plan(u: Unit, w: Weapon, tti: float, layers: Array, ballistic_
 				continue
 			# Only a round coming well inside the envelope: one that clips its edge on the way to
 			# a consort gives the layer no shot worth waiting for.
-			if float(closest_approach(u, w)["cpa_nm"]) > spec.max_range_nm * 0.5:
+			if float(closest_approach(u, r, now)["cpa_nm"]) > spec.max_range_nm * 0.5:
 				continue
-			var enters := _time_to_enter_s(u.position, spec.max_range_nm, w)
-			var flight := spec.max_range_nm / maxf(Geo.knots_to_nm_per_s(spec.speed_kn) + w.speed_nm_per_s(), 1e-6)
+			var enters := _time_to_enter_s(u.position, spec.max_range_nm, r, now)
+			var flight := spec.max_range_nm / maxf(Geo.knots_to_nm_per_s(spec.speed_kn + r.speed_kn), 1e-6)
 			if tti - enters - flight >= SECOND_LOOK_S:
 				point_later = {"spec": spec, "now": false, "look": true, "area": false, "meet_s": 0.0}
 			continue
 		var wait_s := weapon_manager.interceptor_wait_s(u, spec, w, now)
-		var meet_s := meet_time_s(u.position, spec, w)
+		var meet_s := meet_time_s(u.position, spec, r, now)
 		# A round going away is met, if at all, beyond the missile's own legs.
 		if is_inf(wait_s) or meet_s * Geo.knots_to_nm_per_s(spec.speed_kn) > spec.max_range_nm:
 			continue
@@ -739,13 +892,13 @@ static func _ship_plan(u: Unit, w: Weapon, tti: float, layers: Array, ballistic_
 ## A missile that can take a ballistic round is not spent on a cruise missile while the force
 ## holds a ballistic round or the magazine is down to its reserve, unless it is all the ship has
 ## that can engage the round at all: then the ship defends itself with what is aboard.
-static func _kept_for_ballistic(u: Unit, spec: WeaponSpec, w: Weapon, layers: Array, ballistic_held: bool) -> bool:
-	if w.threat_class() == "ballistic" or not spec.target_types.has("ballistic"):
+static func _kept_for_ballistic(u: Unit, spec: WeaponSpec, r: ThreatReport, layers: Array, ballistic_held: bool) -> bool:
+	if r.category == "ballistic" or not spec.target_types.has("ballistic"):
 		return false
 	if not ballistic_held and u.magazine_count(spec.id) > BALLISTIC_RESERVE_ROUNDS:
 		return false
 	for other: WeaponSpec in layers:
-		if other != spec and not other.target_types.has("ballistic") and u.magazine_count(other.id) > 0 and _can_intercept(other, w):
+		if other != spec and not other.target_types.has("ballistic") and u.magazine_count(other.id) > 0 and built_for(other, r):
 			return true
 	return false
 
@@ -753,13 +906,13 @@ static func _kept_for_ballistic(u: Unit, spec: WeaponSpec, w: Weapon, layers: Ar
 ## Close-in weapons are the last-ditch layer: self-contained, so they neither take a guidance
 ## channel nor count against the missiles in the air, and a mount fires every time it has cycled
 ## while the round is inside its envelope.
-static func _close_in_burst(u: Unit, threat: Weapon, guns: Array, weapon_manager: WeaponManager, now: float) -> int:
-	var d := u.position.distance_to(threat.position)
+static func _close_in_burst(u: Unit, r: ThreatReport, threat: Weapon, guns: Array, weapon_manager: WeaponManager, now: float) -> int:
+	var d := u.position.distance_to(r.position_at(now))
 	var fired := 0
 	for spec: WeaponSpec in guns:
 		if threat.phase == Weapon.Phase.DEAD:
 			break
-		if d > spec.max_range_nm or d < spec.min_range_nm or not _can_intercept(spec, threat):
+		if d > spec.max_range_nm or d < spec.min_range_nm or not built_for(spec, r):
 			continue
 		fired += weapon_manager.launch_interceptor(u, spec, threat, mini(spec.salvo_default, u.magazine_count(spec.id)), now)
 	return fired

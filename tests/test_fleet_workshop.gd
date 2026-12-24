@@ -910,9 +910,14 @@ func test_chart_cached_geometry_updates_observer_and_new_detections_while_paused
 	chart.selected = [victim]
 	chart._refresh_threats()
 	assert_eq(chart._threats.size(), 1, "a new detection invalidates geometry even while paused")
+	# Spec change (observed information): a dead round vanished at once, seen or not. It goes when
+	# somebody watching it saw it end; `close` is what the simulation calls when one does.
 	w.phase = Weapon.Phase.DEAD
 	chart._refresh_threats()
-	assert_eq(chart._threats.size(), 0, "a resolved round vanishes immediately")
+	assert_eq(chart._threats.size(), 1, "the chart is not told by the round itself")
+	h[1].close(w, "ended")
+	chart._refresh_threats()
+	assert_eq(chart._threats.size(), 0, "a round seen to end goes immediately")
 	chart.free()
 	_clean(h)
 

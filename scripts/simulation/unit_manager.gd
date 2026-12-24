@@ -67,6 +67,12 @@ const ATTACK_SCREEN_RELEASE := 0.8
 const ATTACK_MIN_CLOSING_KN := 1.0
 const NO_SEA_ROUTE_TO_CONTACT := "No sea route to the contact"
 const NO_ASSESSMENT := "Salvo expended on an old plot: no damage assessment"
+const EFFECT_NOT_OBSERVED := "Salvo expended: effect not observed"
+const PROBABLE_LOSS := "Probable loss"
+## A look this long after a salvo's time still belongs to the moment it arrived.
+const ATTACK_LOOK_MARGIN_S := 2.0
+## With nothing left to fire there is no pause to take, only time for the last salvo's result.
+const ATTACK_LAST_LOOK_S := 3.0
 const NO_SEA_ROUTE_TO_FIRE := "No sea route to a firing position"
 const SCREEN_HELD := "Out of reach from her screen station"
 const SCREEN_HELD_PHASE := "Holding station · contact out of reach"
@@ -113,11 +119,11 @@ var _tick_roster: TickRoster
 ## steer an attack but never shoots.
 var weapon_manager: WeaponManager:
 	set(value):
-		if weapon_manager != null and weapon_manager.unit_destroyed.is_connected(_on_unit_destroyed):
-			weapon_manager.unit_destroyed.disconnect(_on_unit_destroyed)
+		if weapon_manager != null and weapon_manager.weapon_fired.is_connected(_on_weapon_fired):
+			weapon_manager.weapon_fired.disconnect(_on_weapon_fired)
 		weapon_manager = value
 		if weapon_manager != null:
-			weapon_manager.unit_destroyed.connect(_on_unit_destroyed)
+			weapon_manager.weapon_fired.connect(_on_weapon_fired)
 ## Simulation time as of the last tick, for the attack task's firing checks and salvo pacing.
 var now_s := 0.0
 ## Sides whose platforms attack a contact their own investigation has just identified as hostile,
@@ -596,8 +602,9 @@ static func investigation_rejection(u: Unit, track: Track, planning := true) -> 
 	if track.is_bearing_only():
 		return "Contact range unresolved"
 	# A probable class from an emitter or a sound is not an identity: a contact still UNKNOWN is
-	# worth closing to look at whatever the library made of it.
-	if track.classification >= Track.Classification.CLASS_KNOWN and track.identity != "UNKNOWN" and track.assumption != "assumed":
+	# worth closing to look at whatever the library made of it. So is one that has been fired on and
+	# has dropped off the plot, to find out what became of it.
+	if not result_in_doubt(track) and track.classification >= Track.Classification.CLASS_KNOWN and track.identity != "UNKNOWN" and track.assumption != "assumed":
 		return "Contact classified"
 	if not track.position.is_finite():
 		return "Contact position unavailable"
@@ -606,6 +613,12 @@ static func investigation_rejection(u: Unit, track: Track, planning := true) -> 
 	if planning and u.needs_sea_room() and not Terrain.reachable_by_sea(u.position, track.position):
 		return NO_SEA_ROUTE_TO_CONTACT
 	return ""
+
+
+## Whether a contact this side has fired on, or believes hurt or lost, is out of sight with nothing
+## settled about it.
+static func result_in_doubt(track: Track) -> bool:
+	return track.status == Track.Status.STALE and track.assessment in ["unobserved", "possible", "hit", "probable_loss"]
 
 
 func _step_investigation(u: Unit, dt: float) -> void:
@@ -762,9 +775,10 @@ func _step_attack(u: Unit, dt: float) -> void:
 		return
 	var away := _rounds_away(u, track)
 	var reason := attack_rejection(u, track, u.attack_weapon_id)
-	# Empty racks do not end support for the final salvo. All other refusals (ROE, lost
-	# contact, a reported kill) still end the task immediately.
-	if reason != "" and not (away > 0 and reason in ["Magazine empty", "Magazines empty"]):
+	# Empty racks do not end support for the final salvo, nor the look at what it did. All other
+	# refusals (ROE, lost contact, a reported kill) still end the task immediately.
+	var spent := reason in ["Magazine empty", "Magazines empty"]
+	if reason != "" and not (spent and (away > 0 or u.attack_rounds_fired > 0)):
 		_end_attack(u, track, reason)
 		return
 	# A site ashore is still where it was plotted, so an old plot of one can be fired on.
@@ -778,23 +792,38 @@ func _step_attack(u: Unit, dt: float) -> void:
 		return  # evasion outranks the task and hands back to it afterwards
 	if _localise_from_the_dip(u, track, dt):
 		return
-	if away > 0:
-		u.attack_phase = "Engaging track · %d round%s away" % [away, "" if away == 1 else "s"]
+	# Her own rounds set the pace, not a consort's: one ship's guns do not wait for another's missile.
+	var due := u.salvo_due_s if u.salvo_key == WeaponManager.contact_key(track) else -1.0e9
+	# Rounds she sent before this order count as on their way until they are due, whatever became of them.
+	if away > 0 or (u.attack_rounds_fired == 0 and now_s < due):
+		u.attack_phase = _salvo_phase(u, track, due)
 		u.attack_assess_until_s = -1.0
 		_keep_geometry(u, track, u.attack_standoff_nm, dt)
 		return
 	if u.attack_rounds_fired > 0:
-		# The salvo has arrived. Read the plot for a moment before spending more.
+		if probable_loss_since(track, u.attack_started_s):
+			_end_attack(u, track, PROBABLE_LOSS)
+			return
+		# The salvo has arrived. Read the plot for a moment before spending more. The moment starts no
+		# earlier than the salvo was due, so a round shot down on the way does not show in the pacing.
 		if u.attack_assess_until_s < 0.0:
-			u.attack_assess_until_s = now_s + ATTACK_ASSESS_S
+			u.attack_assess_until_s = maxf(now_s, due) + (ATTACK_LAST_LOOK_S if spent else ATTACK_ASSESS_S)
 		if now_s < u.attack_assess_until_s:
-			u.attack_phase = "Engaging track · assessing"
+			u.attack_phase = _salvo_phase(u, track, due)
 			_keep_geometry(u, track, u.attack_standoff_nm, dt)
+			return
+		if spent:
+			_end_attack(u, track, reason)
 			return
 		if stale and ashore:
 			# Nothing is looking at the site, so nothing can say whether the salvo did its work. One
 			# is a fair shot at an old plot; emptying the magazine at what may be rubble is not.
 			_end_attack(u, track, NO_ASSESSMENT)
+			return
+		if unseen_since(track, u.attack_assess_until_s - ATTACK_ASSESS_S):
+			# The same for anything else nobody has had a look at since the salvo was due. A contact
+			# still being looked at has not been stopped, and the attack goes on.
+			_end_attack(u, track, EFFECT_NOT_OBSERVED)
 			return
 	var solution := _attack_solution(u, track)
 	var spec: WeaponSpec = solution["spec"]
@@ -816,6 +845,8 @@ func _step_attack(u: Unit, dt: float) -> void:
 		# what the plot says is left of the contact.
 		var salvo := mini(maxi(spec.salvo_default, 1), u.magazine_count(spec.id)) if u.attack_weapon_id != "" else u.salvo_for_track(spec, track)
 		if weapon_manager != null and weapon_manager.launch(u, spec, track, salvo, now_s):
+			if u.attack_rounds_fired == 0:
+				u.attack_started_s = now_s
 			u.attack_rounds_fired += salvo
 			u.attack_assess_until_s = -1.0
 			u.attack_stall_s = 0.0
@@ -896,6 +927,17 @@ func _step_attack(u: Unit, dt: float) -> void:
 			u.attack_phase = "Attack track · " + why.to_lower()
 			_keep_geometry(u, track, standoff, dt)
 	_count_stall(u, track, goal, why, dt)
+
+
+## Whether the plot has come to reckon the contact lost since an attack on it began. An assessment
+## from before does not count: the commander may order fire at a contact he is not sure of.
+static func probable_loss_since(track: Track, began_s: float) -> bool:
+	return track.presumed_lost() and track.assessment_time >= began_s
+
+
+## Whether no sensor of the side has had any look at the contact since its rounds arrived.
+static func unseen_since(track: Track, arrived_s: float) -> bool:
+	return track.last_seen_time <= arrived_s + ATTACK_LOOK_MARGIN_S
 
 
 ## Whether a consort that keeps a screen station is held to it for this shot: the nearest point
@@ -1035,6 +1077,48 @@ func _attack_solution(u: Unit, track: Track) -> Dictionary:
 
 
 ## Own rounds queued or flying at this contact.
+## Keeps the time a unit's own rounds are due at a contact, from the aim they left with.
+func _on_weapon_fired(w: Weapon) -> void:
+	if w.shooter == null or w.target_track == null or w.is_interceptor():
+		return
+	var flight := TrackManager.planned_flight_s(w.spec, w.launch_range_nm)
+	if not is_finite(flight):
+		return
+	var u := w.shooter
+	var now := weapon_manager.now_s
+	var key := WeaponManager.contact_key(w.target_track)
+	# This round is already counted among those away: with no other, and the last lot's time past, a
+	# new salvo begins.
+	if u.salvo_key != key or (now >= u.salvo_due_s and _rounds_away(u, w.target_track) <= 1):
+		u.salvo_key = key
+		u.salvo_rounds = 0
+		u.salvo_due_s = -1.0e9
+	u.salvo_rounds += 1
+	u.salvo_due_s = maxf(u.salvo_due_s, now + flight)
+
+
+## What the orders line says of a salvo: what was fired, what has yet to leave and when the last is
+## due. It never counts down the rounds still flying, which would tell each one's end as it happened.
+func _salvo_phase(u: Unit, track: Track, due: float) -> String:
+	var queued := 0
+	for spec: WeaponSpec in u.weapons:
+		queued += weapon_manager.committed_rounds(u, spec, track, true) if weapon_manager != null else 0
+	var parts := PackedStringArray()
+	if (now_s < due or queued > 0) and u.salvo_key == WeaponManager.contact_key(track) and u.salvo_rounds > 0:
+		parts.append("%d round%s fired" % [u.salvo_rounds, "" if u.salvo_rounds == 1 else "s"])
+	if queued > 0:
+		parts.append("%d on the launcher" % queued)
+	if now_s < due:
+		parts.append("due in %s" % time_to_go(due - now_s))
+	return "Engaging track · " + ("assessing" if parts.is_empty() else ", ".join(parts))
+
+
+static func time_to_go(seconds: float) -> String:
+	var s := ceili(seconds)
+	@warning_ignore("integer_division")
+	return "%ds" % s if s < 60 else "%dm %02ds" % [s / 60, s % 60]
+
+
 func _rounds_away(u: Unit, track: Track) -> int:
 	if weapon_manager == null:
 		return 0
@@ -1215,15 +1299,6 @@ func _end_attack(u: Unit, track: Track, reason: String) -> void:
 	u.attack_holding = false
 	attack_ended.emit(u, track, reason)
 	_finish_task(u, started, reason)
-
-
-## The plot does not expire a track just because the ship under it sank, so the attack is ended
-## here, by the manager that owns the ground truth, for every platform attacking that unit. The
-## task's own steps never read the association; this is the one place it is consulted.
-func _on_unit_destroyed(target: Unit, _killer_faction: String) -> void:
-	for u in units:
-		if u.alive and u.attack_track != null and u.attack_track.truth == target:
-			_end_attack(u, u.attack_track, "Target destroyed")
 
 
 ## Validate the entire circuit before changing any standing order. No partial patrol over land.

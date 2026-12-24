@@ -36,8 +36,9 @@ const FIRE_CONTROL_SOLUTION_QUALITY := 0.5
 ## Once the ellipse of an unseen contact is this long, moving the plot along its last course is
 ## no better than leaving it where it is.
 const COAST_LIMIT_NM := 5.0
-## A unit this close to where a bearing was taken from is the unit that took it.
-const BEARING_UNIT_NM := 0.5
+## A look further than this many of its set's own errors from the averaged line is no scatter: the
+## contact is crossing faster than the average can follow.
+const STEADY_SIGMAS := 3.0
 
 var id := ""
 var owner_faction := ""
@@ -68,6 +69,18 @@ var bearing_origin := Vector2.INF
 ## between them.
 var bearing_holder := ""
 var bearing_holder_time := -1.0e9
+## The last bearing taken by the listener the line follows: the bearing (-1 for none; see
+## steadied_bearing), from where and when, by whom, how good, and that listener's key. Kept up while
+## a range worked from bearings is plotted too, since the plot can fall back to a bare line with no
+## new report, and `error_axis_deg` is by then the axis of an ellipse. Read through
+## bearing_observation().
+var bearing_deg := -1.0
+var bearing_from := Vector2.INF
+var bearing_time := -1.0e9
+var bearing_by := ""  # the unit's callsign, or the buoy's sensor name
+var bearing_unit_id := -1  # -1 for a buoy
+var bearing_accuracy := 0.0
+var bearing_key := ""
 var domain := ""  # "surface" or "subsurface", known once the contact is classified
 var altitude_m := -1.0  # held radar altitude; -1 means not measured
 var source := "radar"  # sensor that last held it
@@ -82,18 +95,48 @@ var source_sensor_id := ""
 ## allied patrol aircraft): a datum to go and look at, never a firing solution. The first plot
 ## from the side's own sensors replaces it and clears this.
 var reported := false
-## Battle damage assessment, 0..100: what this side's own hits on the contact suggest, and 100
-## once the plot sees it destroyed. Never a read of the target's true condition; see
-## TrackManager.record_hit.
+## Battle damage assessment, 0..100: how much of the contact this side reckons it has knocked out,
+## the number a salvo is sized by. It moves only with evidence (TrackManager.observe_effect and the
+## lookouts' reports), never with a hit nobody saw, and is never a read of the true condition.
 var damage_estimate := 0.0
-## A recorded destruction on this picture. Earlier saves could estimate 100 on a surviving unit.
+## A recorded destruction on this picture, set only with the assessment "destroyed". Earlier saves
+## could estimate 100 on a surviving unit.
 var confirmed_destroyed := false
+## What this side believes its fire, or anyone's, has done to the contact, weakest first. Every
+## step up rests on something a unit of ours saw, heard or measured.
+const ASSESSMENTS: Array[String] = ["", "unobserved", "possible", "hit", "damaged", "probable_loss", "destroyed"]
+const ASSESSMENT_SOURCES: Array[String] = ["", "lookout", "sonar", "radar", "track behaviour", "weapon timing", "earlier report"]
+const ASSESSMENT_CONFIDENCES: Array[String] = ["", "low", "medium", "high"]
+const ASSESSMENT_LOG_LENGTH := 16
+var assessment := ""
+var assessment_source := ""
+var assessment_by := ""  # callsign of the unit that reported it
+var assessment_time := -1.0e9
+var assessment_confidence := ""
+var assessment_note := ""
+## How the assessment came about: {time, state, source, by, confidence, note}, oldest first.
+var assessment_log: Array = []
+## The attack this side has rounds on the way for: when its first round left, when the last is due
+## from the held range and the round's speed, and whether that time has still to be reckoned with.
+## Worked out at launch and never from what became of a round.
+var attack_open := false
+var attack_launch_s := -1.0e9
+var attack_due_s := -1.0e9
+var attack_first_due_s := -1.0e9  # when the earliest of them is
+var attack_rounds := 0  # how many have left
+var attack_weapon := ""  # catalogue id of the last round fired
+## The speed the plot gave the contact when the attack opened, or -1 with no measured course.
+var attack_baseline_speed_kn := -1.0
+## When a lookout last had the contact in sight.
+var lookout_time := -1.0e9
 ## Which of our own units have contributed to this track, and whether any of them is on the
 ## network. A contact held only by something off the link is ours alone until it reconnects.
 var contributors: Dictionary = {}
 ## Unit -> [time, position, error] of the last measured plot each own unit made of the contact,
 ## kept on the shared plot for a unit that has no picture of its own (TrackManager.keeps_own_picture).
 var firm_looks: Dictionary = {}
+## Unit -> when it last held the contact on its own radar: whose scope a return can vanish from.
+var radar_looks: Dictionary = {}
 var networked := true
 var course_deg := 0.0
 var speed_kn := 0.0
@@ -187,6 +230,8 @@ func record_contact(c: SensorContact, now: float, dt: float, shared: bool) -> fl
 		if shared and not c.bearing_only and not TrackManager.keeps_own_picture(observer):
 			# What this unit itself last measured, for a unit with no picture of its own to say so.
 			firm_looks[observer] = [now, c.position, maxf(c.error_major_nm, c.error_minor_nm)]
+		if c.source == "radar":
+			radar_looks[observer] = now
 	networked = shared
 	if c.altitude_m >= 0.0:
 		altitude_m = c.altitude_m
@@ -194,6 +239,8 @@ func record_contact(c: SensorContact, now: float, dt: float, shared: bool) -> fl
 	last_seen_time = now
 	if c.source == "esm":
 		last_esm_time = now
+	elif c.source == "visual":
+		lookout_time = now
 	return gain
 
 
@@ -230,6 +277,33 @@ func range_text_from(origin: Vector2) -> String:
 
 func age_s(now: float) -> float:
 	return maxf(now - last_seen_time, 0.0)
+
+
+static func assessment_rank(state: String) -> int:
+	return maxi(ASSESSMENTS.find(state), 0)
+
+
+## Reckoned lost, and not held firmly since: nothing worth another salvo until somebody looks.
+func presumed_lost() -> bool:
+	return assessment == "probable_loss" and last_firm_time <= assessment_time
+
+
+## Whether anything has been seen, heard or measured of the contact's damage since `since`. The
+## weapon clock running out is not evidence.
+func effect_evidence_since(since: float) -> bool:
+	for entry: Dictionary in assessment_log:
+		if float(entry["time"]) >= since and str(entry["state"]) != "unobserved":
+			return true
+	return false
+
+
+## Whether something that happens to the contact at `at` comes when this side's own rounds are expected
+## there: from halfway through the first round's flight to half a flight past the last one's time. This
+## is all a side has to tell its own hits by.
+func own_rounds_expected(at: float) -> bool:
+	if attack_launch_s < -1.0e8 or attack_first_due_s < attack_launch_s:
+		return false
+	return at >= lerpf(attack_launch_s, attack_first_due_s, 0.5) and at <= attack_due_s + maxf(TrackManager.UNOBSERVED_GRACE_S, 0.5 * (attack_due_s - attack_launch_s))
 
 
 ## The most recent sensor position with measured range. The chart can contrast this
@@ -274,13 +348,81 @@ func is_bearing_only() -> bool:
 	return bearing_only and tma_quality < RANGE_HELD_QUALITY
 
 
-## The own unit whose bearing the plot is following: the contributor still where the last bearing
-## was taken from. Null for a line from a buoy, or once that unit has moved on or been lost.
+## Files a bearing as the one the plot stands on. Values only: the sensor pass reuses its report.
+func record_bearing(raw: SensorContact, average_deg: float, now: float) -> void:
+	var steadied := steadied_bearing(raw.error_axis_deg, average_deg, raw.bearing_accuracy_deg)
+	bearing_deg = steadied.x
+	bearing_from = raw.bearing_origin
+	bearing_time = now
+	bearing_by = raw.observer.callsign if raw.observer != null else raw.sensor_name
+	bearing_unit_id = raw.observer.id if raw.observer != null else -1
+	bearing_accuracy = steadied.y
+	bearing_key = raw.bearing_key
+
+
+## The bearing to show for a look and the running average behind it, and one standard deviation for
+## it. The average keeps the line from jumping with every look, but trails a contact that crosses
+## quickly: then the look itself is shown. Two deviations always reach the look.
+static func steadied_bearing(look_deg: float, average_deg: float, sigma_deg: float) -> Vector2:
+	var off := absf(Geo.heading_delta(average_deg, look_deg))
+	if off > STEADY_SIGMAS * sigma_deg:
+		return Vector2(fposmod(look_deg, 360.0), sigma_deg)
+	return Vector2(fposmod(average_deg, 360.0), maxf(sigma_deg, off * 0.5))
+
+
+func clear_bearing() -> void:
+	bearing_deg = -1.0
+	bearing_from = Vector2.INF
+	bearing_time = -1.0e9
+	bearing_by = ""
+	bearing_unit_id = -1
+	bearing_accuracy = 0.0
+	bearing_key = ""
+
+
+## The bearing the contact is held on, as it was taken. Not valid for a contact held on a measured
+## plot, or one with no record of who heard it: nothing may be worked out in its place.
+func bearing_observation() -> Dictionary:
+	if bearing_only and bearing_deg >= 0.0:
+		return {"valid": true, "bearing_deg": bearing_deg, "origin": bearing_from, "time": bearing_time,
+			"by": bearing_by, "unit_id": bearing_unit_id, "accuracy_deg": bearing_accuracy}
+	var sample := _saved_bearing() if bearing_only else {}
+	if sample.is_empty():
+		return {"valid": false, "bearing_deg": -1.0, "origin": Vector2.INF, "time": -1.0e9, "by": "", "unit_id": -1, "accuracy_deg": 0.0}
+	var listener := _listener_of(String(sample["key"]))
+	var steadied := steadied_bearing(float(sample["bearing"]), float(sample.get("smooth", sample["bearing"])), float(sample.get("sigma", 0.0)))
+	return {"valid": true, "bearing_deg": steadied.x, "origin": sample["origin"],
+		"time": float(sample["time"]), "by": listener.callsign if listener != null else ("Sonobuoy" if String(sample["key"]).begins_with("buoy:") else ""),
+		"unit_id": listener.id if listener != null else -1, "accuracy_deg": steadied.y}
+
+
+## An older save has no bearing_deg. Its history still holds what each listener measured: take the
+## newest from the one the line was following, else from where the last bearing was taken.
+func _saved_bearing() -> Dictionary:
+	for i in range(bearing_history.size() - 1, -1, -1):
+		if bearing_holder != "" and bearing_history[i]["key"] == bearing_holder:
+			return bearing_history[i]
+	for i in range(bearing_history.size() - 1, -1, -1):
+		if bearing_origin.is_finite() and bearing_history[i]["origin"] == bearing_origin:
+			return bearing_history[i]
+	return {}
+
+
+func _listener_of(key: String) -> Unit:
+	for u: Unit in contributors:
+		if u != null and key.begins_with("unit:%s:" % TrackManager._unit_key(u)):
+			return u
+	return null
+
+
+## The own unit whose bearing the plot is following, wherever it has gone since. Null for a line
+## from a buoy, or once that unit has been lost.
 func bearing_unit() -> Unit:
-	if not bearing_origin.is_finite():
+	var seen := bearing_observation()
+	if not seen["valid"]:
 		return null
 	for u: Unit in contributors:
-		if u != null and u.alive and u.position.distance_to(bearing_origin) <= BEARING_UNIT_NM:
+		if u != null and u.alive and u.id == int(seen["unit_id"]) and u.callsign == seen["by"]:
 			return u
 	return null
 

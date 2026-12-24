@@ -44,6 +44,7 @@ const WEAPON_SKIP := {}
 const MISSION_SKIP := {}
 const BUOY_SKIP := {}
 const MINE_SKIP := {}
+const THREAT_SKIP := {}
 ## An AI mission plan (AIPlan), saved whole: what the author wrote and how far its commander has got.
 const PLAN_SKIP := {}
 const GROUP_SKIP := {}
@@ -52,9 +53,9 @@ const GROUP_SKIP := {}
 ## once in Simulation._ready), catalogue data, or recomputed within a single tick.
 const MANAGER_FIELDS := {
 	"UnitManager": ["now_s", "_next_id", "engage_on_hostile_id"],
-	"TrackManager": ["_tracks", "_by_target", "_local_keys", "_track_ids", "_dropped_ids", "_next_number", "assume_fast_air"],
+	"TrackManager": ["_tracks", "_by_target", "_local_keys", "_track_ids", "_dropped_ids", "_next_number", "assume_fast_air", "pending_effects", "_private_reports", "_known_destroyed"],
 	"SensorManager": ["_accum", "_slice", "_cycle_at", "_plan", "_work"],
-	"ThreatManager": ["_observers", "_detected", "_first_seen"],
+	"ThreatManager": ["_observers", "_detected", "_first_seen", "_numbers", "_next_number", "_next_private", "_closed", "_dropped", "_payloads", "_on_link", "now_s"],
 	"WeaponManager": ["in_flight", "_next_id", "_launcher_ready_at", "now_s", "_pending", "_pending_dirty"],
 	"AviationManager": ["_accum", "_next_buoy_id"],
 	"AirMissionManager": ["now_s", "_next_id", "_accum"],
@@ -66,19 +67,21 @@ const MANAGER_FIELDS := {
 }
 ## Manager variables that are deliberately not saved, and why. SensorManager.reference_path is a
 ## development switch between two cycles that produce the same tracks, not engagement state, and
-## its two counters measure work. TrackManager.cycle_at is set by the sensor cycle before each of
-## its slices from the SensorManager's own saved cycle time, and SensorManager._fits is read from
-## the units' specs and fitted sets whenever the unit list changes. The tick roster, faction
+## its two counters measure work. TrackManager.now_s is the clock's time, set at every step and on
+## restore; its cycle_at is set by the sensor cycle before each of its slices from the
+## SensorManager's own saved cycle time, and SensorManager._fits is read from the units' specs and
+## fitted sets whenever the unit list changes. The tick roster, faction
 ## list and screening ships are all derived from the restored units. The AIController's
 ## _cycle_ fields live only within one decision cycle. An older save that still carries the
 ## removed _last_heading and _manoeuvre is restored without them, as restore skips names a manager
 ## does not have.
 const MANAGER_TRANSIENT := {
 	"UnitManager": ["units", "weapon_manager", "_tick_roster"],
-	"TrackManager": ["neutral_factions", "recognition_affiliations", "picture_filings", "picture_revision", "bearing_solutions_worked", "cycle_at", "_bearing_geometry"],
+	"TrackManager": ["neutral_factions", "recognition_affiliations", "picture_filings", "picture_revision", "bearing_solutions_worked", "cycle_at", "now_s", "_bearing_geometry"],
 	"SensorManager": ["unit_manager", "track_manager", "threat_manager", "weapon_manager", "aviation_manager", "rng", "reference_path", "sonar_pairs_weighed", "lookout_pairs_weighed", "_fits"],
-	"ThreatManager": ["revision"],
-	"WeaponManager": ["unit_manager", "track_manager", "rng", "revision", "_channel_batch", "_channel_cache", "_factions", "_factions_roster", "_factions_roster_size", "_factions_roster_last"],
+	# The reports are records of their own, saved below, and the index by round is rebuilt from them.
+	"ThreatManager": ["_reports", "_by_weapon", "revision"],
+	"WeaponManager": ["unit_manager", "track_manager", "threat_manager", "rng", "revision", "_channel_batch", "_channel_cache", "_factions", "_factions_roster", "_factions_roster_size", "_factions_roster_last"],
 	"AviationManager": ["unit_manager", "sonobuoys", "map_center", "map_extent_nm"],
 	"AirMissionManager": ["unit_manager", "aviation_manager", "track_manager", "threat_manager", "missions"],
 	# The group attack records are saved on their own, below; their rounds' tags are on the
@@ -268,6 +271,9 @@ static func capture(sim: Simulation) -> Dictionary:
 	var mines := []
 	for mine in sim.mine_manager.mines:
 		mines.append(fields_of(mine, MINE_SKIP, refs))
+	var threat_reports := []
+	for r in sim.threat_manager.all_reports():
+		threat_reports.append(fields_of(r, THREAT_SKIP, refs))
 	# Group attacks, ended ones too, in the order they were ordered: members by unit id, contacts as
 	# track references (a contact already lost from every picture is saved with them). What each
 	# has queued and in the air is not stored here; it is counted from the tags on the saved queue
@@ -317,6 +323,7 @@ static func capture(sim: Simulation) -> Dictionary:
 		"air_missions": missions,
 		"sonobuoys": buoys,
 		"mines": mines,
+		"threat_reports": threat_reports,
 		"group_attacks": groups,
 		"managers": managers,
 		"ai": ai,
@@ -491,6 +498,12 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 		_fill(track, snap["tracks"][i], refs, TRACK_SKIP)
 		# A legacy 100% estimate alone cannot distinguish a recorded loss from an overestimate.
 		track.damage_estimate = 100.0 if track.confirmed_destroyed else minf(track.damage_estimate, 99.0)
+		if track.assessment == "" and track.damage_estimate > 0.0:
+			# Written before an estimate had to say where it came from.
+			track.assessment = "destroyed" if track.confirmed_destroyed else "hit"
+			track.assessment_source = "earlier report"
+			track.assessment_confidence = "high" if track.confirmed_destroyed else "low"
+			track.assessment_time = track.last_seen_time
 	for d: Dictionary in snap["weapons"]:
 		_fill(refs.weapons_by_id[int(d["id"])], d, refs, WEAPON_SKIP)
 	for d: Dictionary in snap.get("air_missions", []):
@@ -515,6 +528,15 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 	sim.track_manager.assume_fast_air = {}
 	for node: Node in _managers(sim):
 		_fill_manager(node, managers.get(_manager_name(node), {}), refs)
+	if snap.has("threat_reports"):
+		var reports: Array[ThreatReport] = []
+		for d: Dictionary in snap["threat_reports"]:
+			var r := ThreatReport.new()
+			_fill(r, d, refs, THREAT_SKIP)
+			reports.append(r)
+		sim.threat_manager.restore_reports(reports)
+	else:
+		sim.threat_manager.seed_reports(float(snap["clock"]["sim_time"]))
 	# The operation's events, then the tasking changes they made, then every objective's progress:
 	# the changes have to be in place before the saved progress can line up with the objectives.
 	var director := sim.director
@@ -574,6 +596,7 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 	var clock: Dictionary = snap["clock"]
 	SimClock.reset(int(clock["start_unix_time"]))
 	SimClock.sim_time = float(clock["sim_time"])
+	sim.track_manager.now_s = SimClock.sim_time
 	return "" if refs.errors.is_empty() else "Saved engagement could not be restored: " + ", ".join(refs.errors)
 
 

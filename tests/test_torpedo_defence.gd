@@ -126,6 +126,7 @@ func test_the_towed_decoy_needs_way_on_and_waits_for_the_torpedo_to_close() -> v
 	assert_eq(torp.acquired, ship, "a ship lying stopped trails nothing useful")
 	ship.speed_kn = 12.0
 	torp.position = Vector2(0.0, DefensiveResponse.ACOUSTIC_RANGE_NM + 1.0)
+	(h[1] as ThreatManager).mark_detected("BLUE", torp, 1.0, ship)
 	TorpedoDefence.run_cycle(h[0], h[1], h[2], 0.0)
 	assert_true(not torp.acoustic_decoy_tried.has(ship.id), "outside decoy range nothing is tried yet")
 	_cleanup(h)
@@ -209,12 +210,15 @@ func test_a_failed_manual_acoustic_attempt_holds_the_automatic_canister_until_th
 
 
 func test_a_torpedo_decoyed_onto_a_consort_meets_the_consorts_own_countermeasures() -> void:
-	var first := _ship(_hull(false, 2, 10.0), Vector2.ZERO)
-	var second := _ship(_hull(false, 2, 10.0), Vector2(0.0, -0.6))
+	# Spec change (observed information): the consort answered because the torpedo's seeker had her.
+	# She answers when its course is seen to run on her.
+	var first := _ship(_hull(false, 2, 10.0), Vector2.ZERO, 0.0)
+	var second := _ship(_hull(false, 2, 10.0), Vector2(0.9, -0.4), 0.0)
 	var h := _harness([first, second], _lucky_seed())
 	var torp := _homing(h, first, Vector2(0.0, 1.2))
 	torp.acoustic_decoy_tried[first.id] = true  # the first ship has had its try
 	torp.acquired = second
+	torp.heading_deg = Geo.bearing_deg(torp.position, second.position)
 	(h[1] as ThreatManager).mark_detected("BLUE", torp, 0.0, second)
 	TorpedoDefence.run_cycle(h[0], h[1], h[2], 0.0)
 	assert_true(torp.acoustic_decoy_tried.has(second.id), "the new target gets its own try")
@@ -223,9 +227,10 @@ func test_a_torpedo_decoyed_onto_a_consort_meets_the_consorts_own_countermeasure
 	_cleanup(h)
 
 
-func test_a_seeker_retargeted_during_the_cycle_gets_the_consorts_response_immediately() -> void:
-	var first := _ship(_hull(false, 2, 10.0), Vector2.ZERO)
-	var second := _ship(_hull(false, 2, 10.0), Vector2(0.0, -0.6))
+## Spec change (observed information): the consort used to answer in the same cycle, on the lock alone.
+func test_a_seeker_retargeted_onto_a_consort_is_answered_once_it_turns_on_her() -> void:
+	var first := _ship(_hull(false, 2, 10.0), Vector2.ZERO, 0.0)
+	var second := _ship(_hull(false, 2, 10.0), Vector2(0.9, -0.4), 0.0)
 	var retarget_seed := 1
 	var probe := RandomNumberGenerator.new()
 	for seed_value in range(1, 200):
@@ -234,10 +239,16 @@ func test_a_seeker_retargeted_during_the_cycle_gets_the_consorts_response_immedi
 			retarget_seed = seed_value
 			break
 	var h := _harness([first, second], retarget_seed)
-	_homing(h, first, Vector2(0.0, 1.2))
+	var torp := _homing(h, first, Vector2(0.0, 1.2))
 	TorpedoDefence.run_cycle(h[0], h[1], h[2], 0.0)
 	assert_eq(first.torpedo_decoys, 1)
-	assert_eq(second.torpedo_decoys, 1, "a changed seeker lock updates the cycle's target grouping")
+	assert_eq(torp.acquired, second, "it has the consort now")
+	assert_eq(second.torpedo_decoys, 2, "which nobody aboard either ship can know")
+	torp.heading_deg = Geo.bearing_deg(torp.position, second.position)
+	(h[1] as ThreatManager).begin_cycle(20.0)
+	(h[1] as ThreatManager).mark_detected("BLUE", torp, 20.0, second)
+	TorpedoDefence.run_cycle(h[0], h[1], h[2], 20.0)
+	assert_eq(second.torpedo_decoys, 1, "until it is seen to come on at her")
 	_cleanup(h)
 
 
@@ -264,6 +275,7 @@ func test_paket_nk_fires_at_a_torpedo_homing_on_the_ship_inside_its_reach() -> v
 	TorpedoDefence.run_cycle(h[0], h[1], h[2], 0.0)
 	assert_eq(ship.magazine_count(paket.id), 8, "not yet: it is launched only once the torpedo is close")
 	torp.position = Vector2(0.0, 1.2)
+	(h[1] as ThreatManager).mark_detected("BLUE", torp, 1.0, ship)
 	TorpedoDefence.run_cycle(h[0], h[1], h[2], 0.0)
 	assert_eq(ship.magazine_count(paket.id), 7, "one anti-torpedo round")
 	var round_out: Weapon = null
@@ -315,15 +327,27 @@ func test_which_navies_fit_what() -> void:
 
 
 func test_the_defence_board_says_what_a_ship_has_against_a_torpedo() -> void:
-	assert_eq(DefenceBoard.torpedo_answer(_ship(_hull(false, 0))), "EVADE", "nothing but her speed")
-	assert_eq(DefenceBoard.torpedo_answer(_ship(_hull(true, 0))), "DECOY")
+	var says := func(ship: Unit, range_nm := 1.2) -> String:
+		var h := _harness([ship])
+		_homing(h, ship, Vector2(0.0, range_nm))
+		var short: String = DefenceAnswer.force(h[0], h[1], h[2], (h[1] as ThreatManager).reports("BLUE")[0], ship, 0.0)["state"] + " " \
+				+ DefenceAnswer.force(h[0], h[1], h[2], (h[1] as ThreatManager).reports("BLUE")[0], ship, 0.0)["short"]
+		_cleanup(h)
+		return short
+	assert_eq(says.call(_ship(_hull(false, 0))), "blocked EVADE", "nothing but her speed")
+	assert_eq(says.call(_ship(_hull(true, 0))), "ready DECOY")
+	assert_eq(says.call(_ship(_hull(false, 2)), 2.8), "queued DECOY", "too far off yet")
+	var by_hand := _ship(_hull(false, 2))
+	by_hand.auto_countermeasures = false
+	assert_eq(says.call(by_hand), "awaiting DECOY ON ORDER", "on manual countermeasures it is the commander's to give")
 	var ship := _ship(_hull(false, 0))
 	var paket := DataDB.weapon("paket_nk")
 	ship.weapons.append(paket)
 	ship.magazines[paket.id] = 8
-	assert_eq(DefenceBoard.torpedo_answer(ship), "ATT")
+	assert_eq(says.call(ship), "ready ATT")
+	assert_eq(says.call(ship, 1.8), "queued ATT", "judged by her own round's reach, not the decoys'")
 	ship.magazines[paket.id] = 0
-	assert_eq(DefenceBoard.torpedo_answer(ship), "EVADE", "an empty magazine is no answer")
+	assert_eq(says.call(ship), "blocked EVADE", "an empty magazine is no answer")
 
 
 func test_paket_nk_is_not_fired_through_land() -> void:
@@ -393,7 +417,7 @@ func test_an_anti_torpedo_round_is_not_a_submarine_datum() -> void:
 	ai._note_torpedo_datum(listener, b, 10.0)
 	assert_true(not b.has("last_contact"), "it says where a surface ship is, not a submarine")
 	var torp := _homing(h, listener, Vector2(0.0, 2.0))
-	(h[1] as ThreatManager).mark_detected("BLUE", torp, 0.0, listener)
+	(h[1] as ThreatManager).mark_detected("BLUE", torp, 10.0, listener)
 	ai._note_torpedo_datum(listener, b, 10.0)
 	assert_eq(b.get("last_contact"), torp.position, "a torpedo running at us is")
 	ai.free()

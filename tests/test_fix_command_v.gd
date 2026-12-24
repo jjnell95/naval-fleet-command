@@ -165,11 +165,13 @@ func test_a_salvo_shot_down_over_minutes_is_one_radio_line() -> void:
 			SimClock.set_paused(true)
 			main._process(0.016)
 	var lines := main.radio.journal.slice(from).filter(func(l: String) -> bool: return l.contains("Tomahawk at track") and not l.contains("away"))
+	var due := main.radio.journal.slice(from).filter(func(l: String) -> bool: return l.contains("due, result not observed"))
 	assert_true(lost.size() >= 4, "the cruiser defeats most of the salvo: %d" % lost.size())
 	assert_true(lost.max() - lost.min() > 30.0, "over a long interval (%.0f s), not in one instant" % (lost.max() - lost.min()))
-	assert_eq(lines.size(), 1, "the salvo is one line on the radio: %s" % str(lines))
-	if lines.size() == 1:
-		assert_true(str(lines[0]).contains("%d × Tomahawk at track" % lost.size()), "naming every round lost: %s" % lines[0])
+	# Spec change (observed information): this was one line naming how many were shot down, thirty miles
+	# from anyone of ours. It is still one line, and says only that the salvo was due.
+	assert_eq(lines.size(), 0, "nobody saw what became of them: %s" % str(lines))
+	assert_eq(due.size(), 1, "the salvo is one line on the radio: %s" % str(due))
 	_close(main)
 
 
@@ -206,9 +208,8 @@ func test_an_enemy_gun_shoot_is_called_gunfire_everywhere_the_commander_reads() 
 			if main.data_display.threat_text != "":
 				banner = main.data_display.threat_text
 				guide = main._command_guide._body.text
-				for w: Weapon in sim.weapon_manager.in_flight:
-					if w.faction == "RED":
-						kind = DefenceBoard.threat_kind(w)
+				for r: ThreatReport in sim.threat_manager.reports("BLUE"):
+					kind = ThreatText.short_label(r)
 				break
 		var said := " | ".join(main.radio.journal.slice(from))
 		var mode := "manual" if manual else "automatic"
