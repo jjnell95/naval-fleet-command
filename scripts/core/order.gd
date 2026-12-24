@@ -84,6 +84,9 @@ var volley := 0
 var group_id := -1
 ## INTERCEPT: the inbound weapon to engage, or null for every inbound round the unit holds.
 var threat: Weapon
+## INTERCEPT from the display: the side's own number for the report the commander picked. Each ship
+## resolves it on its own picture when the order reaches it. 0 for none.
+var threat_number := 0
 ## INVESTIGATE: identify only, never chain into an attack (an air mission's look, whose mission
 ## decides itself what to attack, if anything). PATROL: the station is a reconnaissance one, where
 ## nothing identified is attacked without the commander's own order.
@@ -171,6 +174,13 @@ static func intercept(weapon: Weapon = null) -> Order:
 	var o := Order.new()
 	o.type = Type.INTERCEPT
 	o.threat = weapon
+	return o
+
+
+## The same, naming the round as the commander knows it: by his side's report on it.
+static func intercept_report(report: ThreatReport) -> Order:
+	var o := intercept()
+	o.threat_number = report.number
 	return o
 
 
@@ -592,7 +602,7 @@ func describe() -> String:
 		Type.SET_AIR_DEFENCE_MODE:
 			return "MISSILE DEFENCE %s" % ("AUTO" if automatic else "MANUAL")
 		Type.INTERCEPT:
-			return "INTERCEPT %s" % ("INBOUND #%d" % threat.id if threat != null else "INBOUND WEAPONS")
+			return "INTERCEPT %s" % ("INBOUND #%d" % threat_number if threat_number > 0 else ("INBOUND WEAPON" if threat != null else "INBOUND WEAPONS"))
 		Type.AIR_MISSION:
 			return "AIR MISSION %s: %d x %s" % [AirMission.KIND_NAMES[clampi(mission_kind, 0, 3)], aircraft_count, aircraft_id]
 		Type.CANCEL_AIR_MISSION:

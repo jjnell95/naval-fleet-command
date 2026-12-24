@@ -337,13 +337,16 @@ func test_the_terminal_dive_is_drawn_only() -> void:
 
 
 func test_an_intercept_bursts_at_the_drawn_round() -> void:
+	# Spec change (observed information): the burst was put at the round's own height. It is put
+	# where the report draws it, which is what the commander was looking at.
 	for id: String in ["pla_yj21", "pla_df21d", "cw90_kh22", "cw90_harpoon"]:
 		for go: float in [40.0, 5.0]:
 			var w := _round(id, 55.0, go)
-			assert_near(Main._effect_height(w), WorldPresentation.weapon_height_m(w), 0.01, "%s with %.0f nm to go" % [id, go])
+			var r := ThreatReport.exact(w)
+			assert_near(WorldPresentation.report_height_m(r), w.flight_altitude_m(), 0.01, "%s with %.0f nm to go" % [id, go])
 	var fish := Weapon.new()
 	fish.spec = DataDB.weapon("cw90_mk46")
-	assert_eq(Main._effect_height(fish), 0.0, "a torpedo's end is seen on the surface")
+	assert_eq(maxf(WorldPresentation.report_height_m(ThreatReport.exact(fish)), 0.0), 0.0, "a torpedo's end is seen on the surface")
 
 
 # --- observer-3: the Action camera on an intercept -----------------------------------------
@@ -484,14 +487,23 @@ func test_a_decoyed_missile_does_not_sound_like_a_kill() -> void:
 	var threat := _round("cw90_harpoon", 40.0, 2.0)
 	threat.position = ship.position + Vector2(2, 0)
 	threat.aim_point = ship.position
+	# Spec change (observed information): the sound came with the round's death. It now comes with
+	# somebody seeing it, so the round has to be held.
+	var tm := main.simulation.threat_manager
+	threat.faction = "RED"
+	threat.id = 990
+	tm.mark_detected(ship.faction, threat, SimClock.sim_time, ship)
 	var saved: Dictionary = SoundFx._last_played.duplicate()
 	SoundFx._last_played.clear()
-	main._on_weapon_defeated(threat, "DECOYED", ship)
+	tm.on_weapon_defeated(threat, "DECOYED", ship)
 	assert_true(not SoundFx._last_played.has("intercept"), "nothing blew up")
 	for launch: String in ["launch", "release", "gun", "torpedo_launch", "impact"]:
 		assert_true(not SoundFx._last_played.has(launch), "and it is not taken for a %s" % launch)
 	SoundFx._last_played.clear()
-	main._on_weapon_defeated(threat, "INTERCEPTED", ship)
+	tm.on_weapon_defeated(threat, "INTERCEPTED", ship)
+	assert_true(not SoundFx._last_played.has("intercept"), "a round nobody holds is not heard to die")
+	tm.mark_detected(ship.faction, threat, SimClock.sim_time, ship)
+	tm.on_weapon_defeated(threat, "INTERCEPTED", ship)
 	assert_true(SoundFx._last_played.has("intercept"), "a missile shot down is heard")
 	SoundFx._last_played = saved
 	for p: AudioStreamPlayer in SoundFx._players:
@@ -523,29 +535,48 @@ func test_a_hit_on_an_enemy_that_survives_is_called_once_a_salvo() -> void:
 	t.owner_faction = sim.player_faction
 	sim.track_manager._tracks = {sim.player_faction: [t]}
 	var spec := DataDB.weapon("cw90_harpoon")
+	# Spec change (observed information): a held plot used to be enough for the crew to call a hit or a
+	# kill. They call what a lookout reports, so one is put within sight.
+	put_lookout_by(sim, foe)
+	# Spec change (observed information): whose hit it was used to come from the weapon itself. It is ours
+	# when the plot has a round of our own due.
+	round_due(t, spec.id, SimClock.sim_time)
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, foe, true)
+	notice(sim)
 	now[0] += 3.0
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, foe, true)
+	notice(sim)
 	main.voice._process_frame(0.0)
 	assert_eq(heard, ["target_hit"] as Array[String], "two hits of one salvo are one call")
 	SimClock.sim_time += 60.0
+	sim.track_manager.now_s = SimClock.sim_time
 	now[0] += 60.0
+	round_due(t, spec.id, SimClock.sim_time)
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, foe, true)
+	notice(sim)
 	assert_eq(heard.size(), 2, "a later strike is called again")
 	SimClock.sim_time += 60.0
+	sim.track_manager.now_s = SimClock.sim_time
 	now[0] += 60.0
 	heard.clear()
+	round_due(t, spec.id, SimClock.sim_time)
 	t.identity = "NEUTRAL"
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, foe, true)
+	notice(sim)
 	t.identity = "UNKNOWN"
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, foe, true)
+	notice(sim)
 	t.identity = "HOSTILE"
+	round_due(t, spec.id, -1000.0)
 	sim.weapon_manager.weapon_impact.emit(foe.faction, spec, foe, true)
+	notice(sim)
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, foe, false)
 	assert_true(heard.is_empty(), "no good word for a hit on a neutral or an unknown, another side's hit, or a miss")
+	round_due(t, spec.id, SimClock.sim_time)
 	Damage.apply(foe, 99999.0, "asm", sim.player_faction)
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, foe, true)
 	sim.weapon_manager.unit_destroyed.emit(foe, sim.player_faction)
+	notice(sim)
 	assert_eq(heard, ["target_destroyed"] as Array[String], "a kill is called as a kill")
 	_close(main)
 

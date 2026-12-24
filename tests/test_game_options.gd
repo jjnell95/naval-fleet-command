@@ -403,7 +403,7 @@ func test_the_intercept_order_respects_weapons_hold_magazines_and_the_picture() 
 	var h := _harness([ship])
 	var tm: ThreatManager = h[1]
 	var w := _incoming(h[2], "RED", Vector2(0, 10), ship)
-	assert_eq(AirDefence.threat_rejection(ship, w, tm), "That weapon is not held on this unit's picture", "a round the plot does not hold cannot be named")
+	assert_eq(AirDefence.threat_rejection(ship, tm.report_on(ship, w), tm), "That weapon is not held on this unit's picture", "a round the plot does not hold cannot be named")
 	tm.mark_detected("BLUE", w, 0.0, ship)
 	h[0].issue_order(ship, Order.set_roe(Unit.Roe.HOLD))
 	assert_true(not UnitManager.can_accept_order(ship, Order.intercept(w)), "weapons hold refuses the order")
@@ -418,7 +418,8 @@ func test_the_intercept_order_respects_weapons_hold_magazines_and_the_picture() 
 	assert_eq(int(result["fired"]), 1, "one round aboard, one round away")
 	assert_eq(ship.magazine_count("essm"), 0, "the magazine is spent, not refilled")
 	var own := _incoming(h[2], "BLUE", Vector2(0, 5), ship, 902)
-	assert_eq(AirDefence.threat_rejection(ship, own, tm), "Not an inbound weapon")
+	ship.magazines["essm"] = 1
+	assert_eq(AirDefence.order_intercept(ship, own, h[0], tm, h[2], 0.0)["reason"], "Not an inbound weapon")
 	_cleanup(h)
 
 
@@ -482,16 +483,19 @@ func test_a_held_inbound_round_on_the_chart_is_intercepted_by_a_right_click() ->
 	tm.mark_detected("BLUE", w, 0.0, ship)
 	var ctx := map.context_at(at)
 	assert_eq(ctx["kind"], "weapon")
-	assert_true(ctx["weapon"] == w)
+	# Spec change (observed information): the menu used to be handed the round itself. It gets the
+	# side's report on it, with the side's own number.
+	var report := tm.report_on(ship, w)
+	assert_true(ctx["report"] == report and not ctx.has("weapon"))
 	# One of our own rounds right beside it (an interceptor closing) never takes the click.
 	var mine := _incoming(h[2], "BLUE", w.position + Vector2(0.4, 0), ship, 950)
 	var beside := map.context_at(at + Vector2(1.0, 0))
 	assert_eq(beside["kind"], "weapon", "our own round is not the inbound one")
-	assert_true(beside["weapon"] == w)
+	assert_true(beside["report"] == report)
 	h[2].in_flight.erase(mine)
 	var asked: Array = []
 	var menus: Array = []
-	map.intercept_requested.connect(func(x: Weapon) -> void: asked.append(x))
+	map.intercept_requested.connect(func(x: ThreatReport) -> void: asked.append(x))
 	map.context_menu_requested.connect(func(_at: Vector2, c: Dictionary) -> void: menus.append(c))
 	for pressed: bool in [true, false]:
 		var e := InputEventMouseButton.new()
@@ -508,13 +512,13 @@ func test_a_held_inbound_round_on_the_chart_is_intercepted_by_a_right_click() ->
 		e.position = at
 		map._gui_input(e)
 	assert_eq(asked.size(), 1, "a ship hooked: a bare right-click intercepts the round")
-	var items := CdsMenus.weapon_items(w, [ship], true, true)
+	var items := CdsMenus.weapon_items(report, [ship], true, true)
 	var engage: Dictionary = items[1]
 	assert_true(not bool(engage["disabled"]))
 	var order: Order = engage["action"]["order"]
-	assert_true(order.type == Order.Type.INTERCEPT and order.threat == w)
+	assert_true(order.type == Order.Type.INTERCEPT and order.threat == null and order.threat_number == report.number)
 	ship.roe = Unit.Roe.HOLD
-	assert_true(bool(CdsMenus.weapon_items(w, [ship], true, true)[1]["disabled"]), "weapons hold greys the intercept")
+	assert_true(bool(CdsMenus.weapon_items(report, [ship], true, true)[1]["disabled"]), "weapons hold greys the intercept")
 	map.track_manager.free()
 	map.free()
 	_cleanup(h)
@@ -698,19 +702,13 @@ func test_only_combat_the_player_could_see_drops_the_clock() -> void:
 	var own := _ship("BLUE", Vector2.ZERO, [])
 	var enemy := _ship("RED", Vector2(150, 0), [])
 	var env := {"visibility_nm": 10.0}
-	assert_true(not WorldPresentation.combat_observed(enemy, false, [own], [], env), "an unseen enemy salvo stays unseen")
-	assert_true(WorldPresentation.combat_observed(enemy, true, [own], [], env), "a round of ours, or a hit on one of ours, is always known")
-	var held := Track.new()
-	held.owner_faction = "BLUE"
-	held.truth = enemy
-	held.position = enemy.position
-	held.status = Track.Status.ACTIVE
-	assert_true(WorldPresentation.combat_observed(enemy, false, [own], [held], env), "a contact the plot holds")
-	held.status = Track.Status.LOST
-	assert_true(not WorldPresentation.combat_observed(enemy, false, [own], [held], env), "a lost track holds nothing")
+	assert_true(not WorldPresentation.combat_observed(enemy, false, [own], env), "an unseen enemy salvo stays unseen")
+	assert_true(WorldPresentation.combat_observed(enemy, true, [own], env), "a round of ours, or a hit on one of ours, is always known")
+	# Spec change (observed information): a contact merely held on the plot used to count as seen to
+	# fire or be hit. The witness test no longer takes the plot at all: only a lookout sees an event.
 	var close := _ship("RED", Vector2(3, 0), [])
-	assert_true(WorldPresentation.combat_observed(close, false, [own], [], env), "within sight of a lookout")
-	assert_true(not WorldPresentation.combat_observed(null, false, [own], [], env))
+	assert_true(WorldPresentation.combat_observed(close, false, [own], env), "within sight of a lookout")
+	assert_true(not WorldPresentation.combat_observed(null, false, [own], env))
 
 
 func test_the_briefing_names_the_preset_at_every_screen_size() -> void:

@@ -86,40 +86,46 @@ func test_a_cut_message_says_it_was_cut() -> void:
 	map.free()
 
 
-func _inbound(spec: WeaponSpec, at: Vector2) -> Weapon:
+## A round coming straight at `ship` from `d` nm east of it, reported by the ship.
+func _inbound(main: Main, spec: WeaponSpec, ship: Unit, d: float, id: int) -> void:
 	var w := Weapon.new()
+	w.id = id
 	w.spec = spec
-	w.position = at
+	w.position = ship.position + Vector2(d, 0)
+	w.heading_deg = 270.0
 	w.faction = "RED"
-	return w
+	main.simulation.threat_manager.mark_detected("BLUE", w, SimClock.sim_time, ship)
 
 
+## Spec change (observed information): the call named the exact missile and timed it to the
+## nearest ship at its catalogue speed. It names the kind and gives the time the report supports.
 func test_a_salvo_is_one_call_that_counts_up() -> void:
 	var main := _open("cold_war_03_carrier.json")
 	main.radio.clear()
 	main.map._radio.clear()
 	main.radio.flash("Fire is out", "good")
 	var spec := DataDB.weapon("cw90_p500")
-	var near := main._nearest_own_unit_pos(_inbound(spec, Vector2.ZERO))
+	var ship: Unit = null
+	for u: Unit in main.simulation.unit_manager.get_engageable_units("BLUE"):
+		if u.spec.domain == "surface" and (ship == null or u.position.x > ship.position.x):
+			ship = u
 	var before := int(main._stats["hostile_rounds"])
 	var alerts := main.data_display.unread_alerts
+	var next := 970
 	for d: float in [40.0, 38.0, 41.0]:
-		main._announce_threat(_inbound(spec, near + Vector2(d, 0)))
+		_inbound(main, spec, ship, d, next)
+		next += 1
 	var lines: Array = main.map._radio.entries.map(func(e: Dictionary) -> String: return e.text)
 	assert_eq(lines.size(), 2, "the salvo takes one line: %s" % [lines])
 	assert_true(lines[0] == "Fire is out", "and leaves the line before it up")
-	assert_true(str(lines.back()).contains("3 ×") and str(lines.back()).contains(spec.display_name), str(lines.back()))
+	assert_true(str(lines.back()).contains("3 × missile") and not str(lines.back()).contains(spec.display_name), str(lines.back()))
 	assert_eq(int(main._stats["hostile_rounds"]) - before, 3, "each round is still counted")
 	assert_eq(main.data_display.unread_alerts - alerts, 1)
 	assert_true(main.radio.journal.back().contains("3 ×") and main.radio.journal.size() == 2, "the debrief keeps the full count once")
 	assert_true(str(main.status_boards._messages.front().line).contains("3 ×") and main.status_boards._messages.size() == 2, "and so does COMMS")
-	var soonest := 9999
-	for d: float in [40.0, 38.0, 41.0]:
-		var w := _inbound(spec, near + Vector2(d, 0))
-		soonest = mini(soonest, int(w.time_to_reach_s(main._nearest_own_unit_pos(w))))
-	assert_true(str(lines.back()).contains("~%d s" % soonest), "the time is the first round's: %s" % lines.back())
+	assert_true(str(lines.back()).contains("~%d s" % int(38.0 / Geo.knots_to_nm_per_s(spec.speed_kn))), "the time is the first round's: %s" % lines.back())
 	SimClock.sim_time += 30.0
-	main._announce_threat(_inbound(spec, near + Vector2(40, 0)))
+	_inbound(main, spec, ship, 40.0, next)
 	assert_eq(main.map._radio.entries.size(), 3, "a later raid is a new call")
 	_close(main)
 

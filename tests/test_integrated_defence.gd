@@ -138,7 +138,7 @@ func test_a_ship_with_a_free_channel_is_asked_before_a_nearer_saturated_one() ->
 	var round := _incoming(h[2], "RED", Vector2(0, 25), far, 904)
 	h[1].mark_detected("BLUE", round, 0.0)
 	AirDefence.run_cycle(h[0], h[1], h[2], 5.0)
-	assert_eq(AirDefence.engaging_units(h[2], round), [far] as Array[Unit], "the ship with a channel took it")
+	assert_eq(AirDefence.engaging_units(h[2], (h[1] as ThreatManager).report_on(far, round)), [far] as Array[Unit], "the ship with a channel took it")
 	_cleanup(h)
 
 

@@ -80,7 +80,9 @@ func test_escort_attacking_in_northern_passage_fires_from_the_screen_and_never_l
 	var furthest := 0.0
 	# The other ship now stays to fight with what she has left, so the gunnery can outlast the first
 	# quarter of an hour. The screen is judged when the task is over.
-	while (SimClock.sim_time < 900.0 or (frigate.attack_track != null and SimClock.sim_time < 3000.0)) and frigate.alive:
+	# The gun duel can also outlast the fiftieth minute, as it does on this seed: the task then alternates
+	# between closing and holding her station, and it is the holding that is looked at.
+	while (SimClock.sim_time < 900.0 or (frigate.attack_track != null and (SimClock.sim_time < 3000.0 or not frigate.in_formation()) and SimClock.sim_time < 4200.0)) and frigate.alive:
 		SimClock.advance(1.0)
 		if not ordered and SimClock.sim_time >= 186.0:
 			for t: Track in sim.track_manager.tracks_for(frigate):

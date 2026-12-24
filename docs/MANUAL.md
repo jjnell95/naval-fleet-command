@@ -113,14 +113,55 @@ Aircraft bank, pitch and lower their gear in the 3D view. Open **Air Operations*
 
 The [four-pane command display](command-view.jpg) puts the tactical chart across the top two-thirds of the screen. Below it are the regional map, a 3D view of the selected unit and its data display.
 
-1. **Build the picture.** Contacts arrive as uncertain plots or bare bearings. Radar gives a position and a domain; ESM and sonar library matches suggest a class; a visual sighting or the operation's recognition brief gives an identity. A passive bearing has no measured range: manoeuvre, or cross it with another bearing.
+1. **Build the picture.** Contacts arrive as uncertain plots or bare bearings. Radar gives a position and a domain; ESM and sonar library matches suggest a class; a visual sighting or the operation's recognition brief gives an identity. A passive bearing has no measured range: manoeuvre, or cross it with another bearing. Every display names the unit that took the bearing and how long ago, whichever unit you have selected, and the line on the chart stays where it was taken.
 2. **Decide what it is.** Right-click a contact of unknown allegiance and the hooked platforms close it until it is classified or lost. A reconnaissance aircraft can do the looking while the escorts keep station. **Designate** in a contact's menu enters it as hostile, neutral, friendly or unknown on your own judgement, and the call stands until you change it.
 3. **Position.** Move, patrol, form a screen, put a combat air patrol up. A patrol, a formation slot or an air station is a standing assignment: an investigation, attack or refuelling interrupts it, and **S** sends the platform back.
-4. **Engage.** Right-click a hostile and the hooked platforms close to their best weapon's range, fire, wait for the salvo to land and read the plot, and fire again until the contact is destroyed or lost, the magazines are empty or weapons are put on hold. Shift+right-click a contact for a finite salvo, a chosen weapon, a group attack under one round budget or an air strike. No missile or gun is fired on a stale plot (torpedoes, anti-radiation missiles and sites ashore may still use one), and nothing is fired with a held neutral in the seeker's basket.
-5. **Defend.** Detected inbound rounds are drawn on the chart. Interceptors fire by themselves under Normal rules; under manual missile defence the area SAMs wait for **X**, while point-defence missiles and close-in guns still fire by themselves. Chaff, flares, acoustic decoys and evasion are under **Defence** in a platform's menu.
-6. **Assess and reposition.** Watch the radio traffic along the bottom of the chart. **A** opens the orders, task group, track file, COMMS and Assessment boards. A loss reaches the live board when your force receives a report, has a current fix or witnesses it.
+4. **Engage.** Right-click a hostile and the hooked platforms close to their best weapon's range, fire, wait for the salvo to land and read the plot, and fire again until the contact is destroyed, reckoned lost or out of sight, the magazines are empty or weapons are put on hold. See [Did we hit it?](#did-we-hit-it). Shift+right-click a contact for a finite salvo, a chosen weapon, a group attack under one round budget or an air strike. No missile or gun is fired on a stale plot (torpedoes, anti-radiation missiles and sites ashore may still use one), and nothing is fired with a held neutral in the seeker's basket.
+5. **Defend.** Reported inbound rounds are drawn on the chart. Interceptors fire by themselves under Normal rules; under manual missile defence the area SAMs wait for **X**, while point-defence missiles and close-in guns still fire by themselves. Chaff, flares, acoustic decoys and evasion are under **Defence** in a platform's menu. See [Inbound weapons](#inbound-weapons).
+6. **Assess and reposition.** Watch the radio traffic along the bottom of the chart. **A** opens the orders, task group, track file, COMMS and Assessment boards. An enemy loss reaches the live board when somebody has seen or confirmed it. Probable losses are listed beside it.
 
 ![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](2026-12-12-carrier-watch.png)
+
+### Inbound weapons
+
+What you see of an incoming weapon is a report: what your ships and aircraft have measured, and when. The other side's defences work from the same kind of report.
+
+- **Radar** places a round. One look gives a place, and the second look, a second later, gives a course, a speed and a time to arrival.
+- **ESM** hears a missile's own radar and **sonar** hears a torpedo. Each gives a bearing with no range, drawn as a dashed line from where it was heard. Two listeners' bearings cross to give a place. A torpedo-defence fit places a torpedo inside three miles.
+- **A lookout** places a round inside three miles, less at night or in thick weather.
+
+Every round has your side's own number and a broad kind: missile, ballistic missile, torpedo, gunfire or anti-air missile. An ESM set that has listened to a missile's radar for ten seconds adds a probable type.
+
+The ship named as the target is a judgement from the round's course. A **?** marks a guess, and a round that turns may turn out to be for someone else. A ship that hears a torpedo listens for a few seconds before she takes it as meant for her. A time such as **30-50s** shows how much the report allows, and **--** means nobody has measured a range and speed.
+
+When nobody can see a round it is marked **COASTING** and carried along its last course inside a growing circle. Then it goes **STALE** and is dropped. That is not a kill. Your side calls a round intercepted or decoyed only when somebody was watching it end. A round found again keeps its number.
+
+The Air Defence board in the **Track File** lists each round with its target, its time and who has it. When nobody does, it says why: **X TO ENGAGE**, **RADAR SILENT**, **CHANNELS FULL**, **CYCLING 3s**, **REACH IN 40s**, **BELOW HORIZON** and so on. Hover over a round on the chart for the same in full. The **Defence** tab of the orders board shows it for the most urgent round.
+
+A ship out of touch with the force defends herself on what she sees and passes on her reports when she is back. Automatic decoys follow what was heard: chaff against a radar seeker, flares when a listening set hears none. Nobody can hear what guides a torpedo, so noise decoys also go out against a wake-homer, which ignores them.
+
+### Did we hit it?
+
+Nobody is told the result of a shot. The **%DAMAGE** line, the radio and the Assessment board say what your side has evidence for, who supplied it and how old it is.
+
+| What you read | What it rests on |
+|---|---|
+| Attacked, result not observed | The salvo was due and nobody saw or heard anything |
+| Possible hit | Sonar heard an underwater explosion, or a tracked ship slowed sharply after the attack |
+| Hit, with light, moderate or heavy damage | A lookout saw it |
+| Smoke or fire seen, heavy damage seen | A lookout can see smoke, fire or a list |
+| Probable loss | The radar return vanished, or sonar heard a hull breaking up |
+| Destroyed | A lookout saw it go or found the wreckage, or an aircraft fell on radar |
+
+- The orders line shows how many rounds are fired and when they are due, not how many are still flying. The next salvo waits for that time and a short look.
+- A long-range salvo at a contact nobody is watching ends with its result not observed. The attack stops there instead of emptying the magazines. Keep a helicopter or a patrol aircraft in sight of the target if you want to know.
+- To settle a probable loss, send someone to look. Wreckage stays about half an hour. A contact that is picked up again goes back to a possible hit.
+- A submarine out of touch keeps her own conclusions until she checks in.
+- Whose hit it was is a judgement too: it is put down to you when it comes as your rounds were due.
+- One of your own missiles still leaves the chart when it is shot down out of sight.
+- Mission objectives are the exception. The exercise staff announce them from what really happened.
+
+The after-action report lists what you observed during the action first, then the actual results under **Post-mission adjudication**. Chart Replay marks each assessment at the time it was made.
 
 ### Jamming
 

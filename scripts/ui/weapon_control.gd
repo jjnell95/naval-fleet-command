@@ -234,8 +234,9 @@ func refresh() -> void:
 			item.set_text(4, "--" if disconnected else str(wm.committed_rounds(u, spec, target) - queued))
 			# The near figure is the range a shot is refused inside: for a torpedo, beyond its enable run.
 			item.set_text(5, "%.1f - %s" % [Combat.minimum_range_nm(spec), Geo.format_nm(Combat.effective_range_nm(u, spec))])
-			item.set_text(6, "%ds" % int(check.get("flight_time_s", 0.0)) if check.has("flight_time_s") else "--")
-			if spec.delivery_payload_id != "" and check.has("flight_time_s"):
+			var timed: bool = check.has("flight_time_s") and not target.is_bearing_only()
+			item.set_text(6, "%ds" % int(check["flight_time_s"]) if timed else "--")
+			if spec.delivery_payload_id != "" and timed:
 				item.set_tooltip_text(6, "Time to splashdown. The torpedo then searches underwater.")
 			var state: String = str(check.reason)
 			if check.ok:
@@ -432,8 +433,8 @@ func _update_group_status() -> void:
 static func group_line(g: GroupAttack, status: Dictionary) -> String:
 	var waiting := PackedStringArray()
 	for part: String in str(status["phase"]).split(", ", false):
-		# The phase repeats the queued and airborne counts in words; the columns already hold them.
-		if not (part.ends_with(" queued") or part.ends_with(" away")):
+		# The phase repeats the queued count in words; the columns already hold it.
+		if not part.ends_with(" queued"):
 			waiting.append(part)
 	var line := "Group %d on %s · budget %d · fired %d · %d on the launcher · %d in flight" % [g.id, g.target_label(), g.budget, int(status["fired"]), int(status["queued"]), int(status["airborne"])]
 	if not waiting.is_empty():

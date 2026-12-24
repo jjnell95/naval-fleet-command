@@ -2,6 +2,17 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## What your ships have seen, December 2026
+
+- **Incoming weapons are reports.** You see what your radars, ESM sets, sonars and lookouts have measured: a number, a broad kind, a place or only a bearing, who it seems to be coming at and how long you have. A **?** marks a guess. The other side's crews now work from the same kind of report. Neither side is told the exact missile or whom its seeker has.
+- **A round out of sight is not a kill.** It coasts along its last course, goes stale and is dropped, unless somebody was watching it end. If it is seen again it keeps its number.
+- **The Air Defence board says why nobody is firing.** Waiting for your order, radar silent, channels full, launcher cycling, below the horizon or in reach in 40 seconds. Hover over a round for the full reason. The **Defence** tab shows it for the most urgent round.
+- **Damage is assessed from evidence.** A hit nobody saw changes nothing on your plot, and a salvo reports only that its result was not observed. Lookouts, sonar and radar can each tell you something. A ship whose radar return vanishes is a probable loss. Send somebody to look for wreckage to be sure.
+- **Attacks stop when there is nothing more to learn.** A ship no longer empties her magazines at a contact that nobody can see, nor stops the instant it sinks out of sight.
+- **A bearing belongs to the ship that took it.** Every display names that ship, says how old the bearing is and leaves the range unresolved, whichever unit you have selected.
+- **Torpedoes are held back from neutrals beside the target.** Your crews used to check only where the target was heading, so one bad fix could let a shot go with a fishing boat right next to a submarine.
+- The after-action report separates what you knew during the action from what really happened. Older saves load.
+
 ## Assume fast aircraft hostile, December 2026
 
 - Turn on **Assume fast aircraft hostile** in Options to have unidentified aircraft above 500 knots, closing on your ships or bases, marked for you. It is off in both presets.

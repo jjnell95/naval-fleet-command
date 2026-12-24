@@ -365,7 +365,7 @@ static func defence_items(units: Array, movable: bool) -> Array:
 
 
 ## A detected inbound weapon under the cursor: intercept it with the hooked ships, or turn away.
-static func weapon_items(w: Weapon, units: Array, controllable: bool, movable: bool) -> Array:
+static func weapon_items(r: ThreatReport, units: Array, controllable: bool, movable: bool) -> Array:
 	# With no missile-defence ship hooked the order is the force's, and Main sends it there.
 	var hooked := units.any(func(u: Unit) -> bool: return carries_interceptors(u))
 	var why := ""
@@ -376,8 +376,8 @@ static func weapon_items(w: Weapon, units: Array, controllable: bool, movable: b
 				why = ""
 				break
 	return [
-		{"text": "Inbound #%d  %s" % [w.id, w.spec.display_name], "disabled": true},
-		item("Engage with interceptors  [X]", order_action(Order.intercept(w)), why != "", why if why != "" else ("Fire interceptors at this round from the hooked ships, within their channels and magazines." if hooked else "No missile-defence ship is hooked: every ship of the force that holds this round engages it.")),
+		{"text": "Inbound %s  %s (%s)" % [r.tag(), r.label(), ThreatText.status_word(r)], "disabled": true},
+		item("Engage with interceptors  [X]", order_action(Order.intercept_report(r)), why != "", why if why != "" else ("Fire interceptors at this round from the hooked ships, within their channels and magazines." if hooked else "No missile-defence ship is hooked: every ship of the force that holds this round engages it.")),
 		item("Evade  [V]", order_action(Order.evade()), not movable, "Turn the hooked ships to open the round's approach; the route resumes after."),
 		item("Defence commands", {"kind": "palette", "id": "open_defence"}, not controllable),
 	]

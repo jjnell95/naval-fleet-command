@@ -116,10 +116,13 @@ class Harness:
 	var now := 0.0
 	var ended: Array = []
 
+	# Spec change (observed information): attacks used to end on the unit's true
+	# death with nobody looking. The harness has no sensors, so a stand-in lookout reports.
 	func advance(seconds: float) -> void:
 		var steps := int(round(seconds / 0.25))
 		for i in steps:
 			now += 0.25
+			TestCase.keep_attacked_in_sight(um, now)
 			um.tick(0.25, now)
 			wm.tick(0.25, now)
 
@@ -130,6 +133,7 @@ class Harness:
 			if predicate.call():
 				return true
 			now += 0.25
+			TestCase.keep_attacked_in_sight(um, now)
 			um.tick(0.25, now)
 			wm.tick(0.25, now)
 		return predicate.call()
@@ -168,8 +172,14 @@ func test_confirmed_loss_retires_contact_and_refuses_followup_orders() -> void:
 	t.damage_estimate = 100.0
 	assert_true(h.um.issue_order(shooter, Order.attack(t)), "a damage estimate is not a kill report")
 	assert_true(h.wm.engagement_check(shooter, spec, t, 1.0).ok)
+	# Spec change (observed information): the loss itself used to end the attack and mark
+	# the plot. It now leaves both alone until somebody reports it.
 	h.wm.unit_destroyed.connect(tm.on_unit_destroyed)
 	h.wm.unit_destroyed.emit(target, "BLUE")
+	assert_eq(shooter.attack_track, t, "nobody has seen it go down")
+	assert_true(not t.confirmed_destroyed)
+	see_destroyed(t, 1.0)
+	h.um.tick(0.25, 1.25)
 	assert_eq(shooter.attack_track, null)
 	assert_true(t.confirmed_destroyed)
 	assert_eq(TacticalMap.default_contact_verb(t), "")
@@ -236,10 +246,14 @@ func test_in_range_attack_fires_at_once_holds_station_and_assesses_between_salvo
 	assert_eq(shooter.ordered_speed_kn, 0.0, "the ship holds station inside the envelope")
 	assert_eq(shooter.attack_phase, "Engaging track")
 	h.advance(DT)
-	assert_true(shooter.attack_phase.begins_with("Engaging track · ") and shooter.attack_phase.ends_with(" away"), shooter.attack_phase)
+	# Spec change (observed information): the line counted the rounds still flying ("2 rounds away"),
+	# which told of each one as it ended. It gives what was fired and when it is due.
+	assert_true(shooter.attack_phase.begins_with("Engaging track · 1 round fired, ") and shooter.attack_phase.contains("due in "), shooter.attack_phase)
 	var arrived := h.until(func() -> bool: return h.wm.in_flight.all(func(w: Weapon) -> bool: return w.phase == Weapon.Phase.DEAD), 900.0)
 	assert_true(arrived, "the salvo resolves")
-	h.advance(DT)
+	# Spec change (observed information): the look used to open as the last round ended. It opens when
+	# the salvo was due, a second later here.
+	h.advance(maxf(shooter.salvo_due_s - h.now, 0.0) + DT)
 	assert_eq(shooter.attack_rounds_fired, 2, "no second salvo until the plot has been read")
 	assert_eq(shooter.attack_phase, "Engaging track · assessing")
 	h.advance(UnitManager.ATTACK_ASSESS_S + DT)
@@ -492,6 +506,9 @@ func test_a_sunk_target_ends_every_attack_on_it_even_by_another_shooter() -> voi
 	h.advance(1.0)
 	Damage.apply(target, 1000.0, "asm", "GREEN")
 	h.wm.unit_destroyed.emit(target, "GREEN")
+	# Spec change (observed information): the attacks used to end at the kill, unseen.
+	assert_true(h.ended.is_empty(), "not before it is seen")
+	h.advance(0.25)
 	assert_eq(h.ended.size(), 2, "both attacks end")
 	assert_eq(h.ended[0][2], "Target destroyed")
 	assert_eq(one.attack_track, null)
@@ -551,7 +568,8 @@ func test_repeating_the_attack_order_keeps_the_task_and_its_assessment() -> void
 	assert_eq(shooter.attack_rounds_fired, 2)
 	var arrived := h.until(func() -> bool: return h.wm.in_flight.all(func(w: Weapon) -> bool: return w.phase == Weapon.Phase.DEAD), 900.0)
 	assert_true(arrived)
-	h.advance(DT)
+	# Spec change (observed information): the look opens when the salvo was due, not as it ends.
+	h.advance(maxf(shooter.salvo_due_s - h.now, 0.0) + DT)
 	assert_eq(shooter.attack_phase, "Engaging track · assessing")
 	assert_true(h.um.issue_order(shooter, Order.attack(t)), "a second right-click is accepted")
 	assert_eq(shooter.attack_rounds_fired, 2, "without resetting the task's count")
@@ -654,13 +672,14 @@ func test_an_attack_that_can_neither_fire_nor_move_ends_with_the_reason() -> voi
 	h.um.issue_order(shooter, Order.attack(t))
 	h.advance(DT)
 	assert_eq(shooter.attack_rounds_fired, 0, "with its radar off the ship cannot guide the round")
-	assert_eq(shooter.attack_phase, "Attack track · radar guidance unavailable")
+	# Spec change (observed information): the reason now names which part of the guidance is missing.
+	assert_eq(shooter.attack_phase, "Attack track · radar guidance unavailable: radar off")
 	assert_true(shooter.waypoints.is_empty(), "it is inside the envelope, so it holds")
 	h.advance(UnitManager.ATTACK_STALL_S - 10.0)
 	assert_true(h.ended.is_empty(), "a passing problem gets time to clear")
 	var ended := h.until(func() -> bool: return not h.ended.is_empty(), 20.0)
 	assert_true(ended, "but the task does not park the ship forever")
-	assert_eq(h.ended[0][2], "Cannot engage: radar guidance unavailable")
+	assert_eq(h.ended[0][2], "Cannot engage: radar guidance unavailable: radar off")
 	h.free_all()
 
 

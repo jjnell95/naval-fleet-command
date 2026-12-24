@@ -328,16 +328,26 @@ func test_weapon_trails_do_not_reveal_unobserved_history() -> void:
 	w.position = Vector2(12, 8)
 	tm.mark_detected("BLUE", w, 1, observer)
 	map._record_weapon_trails()
-	assert_eq(map._weapon_trails[w.id].size(), 1, "first detection has one observed point")
-	assert_eq(map._weapon_trails[w.id][0], w.position, "no pre-detection launch position appears")
+	assert_eq(map._weapon_trails["#1"].size(), 1, "first detection has one observed point")
+	assert_eq(map._weapon_trails["#1"][0], w.position, "no pre-detection launch position appears")
 	map.selected = [other]
 	map._record_weapon_trails()
-	assert_true(map._weapon_trails.is_empty(), "switching consoles clears a private trail")
+	# Spec change (observed information): the trail went with the console. The unlinked ship still
+	# talks to the commander, so his chart shows her report whatever is hooked, as the banner does.
+	assert_true(map._weapon_trails.has("#1"), "a round the commander has been told of is on every console")
 	map.selected = [observer]
 	map._record_weapon_trails()
 	tm.begin_cycle()
 	map._record_weapon_trails()
-	assert_true(map._weapon_trails.is_empty(), "lost detection drops the live weapon trail")
+	# Spec change (observed information): the trail used to vanish the second a round was not seen,
+	# which also said the moment one died unseen. It now stops growing and goes with its report.
+	w.position = Vector2(12, 6)
+	SimClock.sim_time += 1.0
+	map._record_weapon_trails()
+	assert_eq(map._weapon_trails["#1"].size(), 1, "a round nobody sees leaves no new mark")
+	tm.begin_cycle(1.0 + ThreatReport.LOST_S["missile"] + 1.0)
+	map._record_weapon_trails()
+	assert_true(map._weapon_trails.is_empty(), "a dropped report takes its trail with it")
 	map.free()
 	tm.free()
 	wm.free()

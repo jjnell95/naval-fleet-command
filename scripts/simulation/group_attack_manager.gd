@@ -18,8 +18,8 @@ extends Node
 ##
 ## The group fires from where its shooters are and never steers them: closing to range stays with
 ## the commander, or with a platform's own standing attack, whose rounds are its own and not the
-## group's. The manager reads only the faction's track picture; the one association with ground
-## truth is the destroyed-target check UnitManager makes for the standing attack.
+## group's. The manager reads only the faction's track picture: a contact is finished with when the
+## plot has it destroyed or reckons it lost, not when the unit under it sinks.
 
 signal group_report(group: GroupAttack, message: String, good: bool)
 signal group_ended(group: GroupAttack, reason: String)
@@ -360,7 +360,7 @@ func _step(g: GroupAttack) -> void:
 	var share_left := 0
 	for ti in g.live_targets():
 		live += weapon_manager.group_rounds(g.id, g.target_keys[ti])
-		assessing = assessing or g.target_assess_until[ti] >= 0.0
+		assessing = assessing or g.target_assess_until[ti] >= 0.0 or (g.target_mark[ti] >= 0 and now_s < _due(g, ti))
 		share_left += _share_left(g, ti)
 	if live > 0 or assessing:
 		g.stall_s = 0.0
@@ -383,6 +383,10 @@ func _step(g: GroupAttack) -> void:
 func _step_target(g: GroupAttack, ti: int, tally: Dictionary) -> void:
 	var t := g.targets[ti]
 	var key := g.target_keys[ti]
+	# Before the lost check: a contact seen destroyed leaves the plot at once, as a lost one does.
+	if t.confirmed_destroyed:
+		_close_target(g, ti, "Target destroyed")
+		return
 	if t.status == Track.Status.LOST:
 		_close_target(g, ti, "Contact lost")
 		return
@@ -399,32 +403,44 @@ func _step_target(g: GroupAttack, ti: int, tally: Dictionary) -> void:
 				weapon_manager.cancel_group(g.id, u, key, "CONTACT STALE" if held != null else "TRACK NOT HELD")
 	if g.target_mark[ti] >= 0:
 		var live := weapon_manager.group_rounds(g.id, key)
-		if live == 0 and g.target_volley_fired[ti] > 0:
-			# The volley has arrived. Read the plot before anyone spends more on it, unless there
-			# is nothing more to spend. Checked before the volley is topped up: a round it is still
+		# Until the first round is due nobody can know that any has ended, so nothing changes for one
+		# that has.
+		var arriving := now_s >= _due(g, ti, true)
+		if live == 0 and g.target_volley_fired[ti] > 0 and arriving:
+			# The volley has arrived. Read the plot before anyone spends more on it, or for a moment
+			# to see what it did when there is nothing more to spend. Checked before the volley is topped up: a round it is still
 			# short of, fired now, would be more expenditure without a look.
 			g.target_mark[ti] = -1
 			g.target_volley_fired[ti] = 0
-			if _volley_size(g, ti) <= 0:
-				_close_target(g, ti, "Budget fired" if _budget_left(g) <= 0 else "Allocation fired")
-			else:
-				g.target_assess_until[ti] = now_s + ASSESS_S
+			# The look starts no earlier than the volley was due, so one shot down on the way does not
+			# show in the pacing.
+			g.target_assess_until[ti] = maxf(now_s, _due(g, ti)) + (UnitManager.ATTACK_LAST_LOOK_S if _volley_size(g, ti) <= 0 else ASSESS_S)
 			return
 		# Part of the volley has already arrived and the rest is still on its way. A round the
 		# volley is short of (a shooter late into range, a share handed back) waits for the shared
 		# look too, rather than going on top of rounds whose result is not yet read.
 		var away := live - weapon_manager.group_rounds(g.id, key, true)
-		if g.target_volley_fired[ti] > away:
+		if g.target_volley_fired[ti] > away and arriving:
 			return
 		_fill(g, ti, tally)
+		return
+	if g.target_fired[ti] > 0 and UnitManager.probable_loss_since(t, g.created_at_s):
+		_close_target(g, ti, UnitManager.PROBABLE_LOSS)
 		return
 	if g.target_assess_until[ti] >= 0.0:
 		if now_s < g.target_assess_until[ti]:
 			return
+		var arrived := g.target_assess_until[ti] - ASSESS_S
 		g.target_assess_until[ti] = -1.0
+		if _volley_size(g, ti) <= 0:
+			_close_target(g, ti, "Budget fired" if _budget_left(g) <= 0 else "Allocation fired")
+			return
 		if t.domain == "land" and t.status != Track.Status.ACTIVE:
 			# Nothing is watching the site, so nothing can say what the volley did to it.
 			_close_target(g, ti, UnitManager.NO_ASSESSMENT)
+			return
+		if UnitManager.unseen_since(t, arrived):
+			_close_target(g, ti, UnitManager.EFFECT_NOT_OBSERVED)
 			return
 	var size := _volley_size(g, ti)
 	if size <= 0:
@@ -437,7 +453,14 @@ func _step_target(g: GroupAttack, ti: int, tally: Dictionary) -> void:
 func _open_volley(g: GroupAttack, ti: int, size: int) -> void:
 	g.target_mark[ti] = _spent_at(g, ti) + maxi(size, 0)
 	g.target_volley_fired[ti] = 0
+	g.target_salvo.erase(g.target_keys[ti])
 	g.volleys_opened += 1
+
+
+## When the last round of the volley at a contact is due, or its first.
+func _due(g: GroupAttack, ti: int, first := false) -> float:
+	var salvo: Array = g.target_salvo.get(g.target_keys[ti], [])
+	return -1.0e9 if salvo.is_empty() else float(salvo[1 if first else 2])
 
 
 ## The rounds the next volley on a contact may take: the group's volley size, or the contact's
@@ -794,37 +817,47 @@ static func _placed_by(tally: Dictionary, mi: int) -> bool:
 	return false
 
 
-## Live counts for the boards: what the group may fire, has fired, has queued and has in the air.
+## Counts for the boards: what the group may fire, has fired, has queued and has in the air. A round
+## counts as in the air until its volley is due, whatever has become of it out of sight.
 func status(g: GroupAttack) -> Dictionary:
 	var queued := weapon_manager.group_rounds(g.id, "", true)
-	var live := weapon_manager.group_rounds(g.id)
-	return {"budget": g.budget, "fired": g.fired_total, "queued": queued, "airborne": live - queued, "spent": g.fired_total + queued, "phase": phase(g)}
+	var airborne := 0
+	for ti in g.targets.size():
+		if now_s < _due(g, ti):
+			airborne += int(g.target_salvo[g.target_keys[ti]][0])
+	return {"budget": g.budget, "fired": g.fired_total, "queued": queued, "airborne": airborne, "spent": g.fired_total + queued, "phase": phase(g)}
 
 
-## What the group is doing, in the operator's words: "2 queued, 3 away", "assessing 14 s",
+## What the group is doing, in the operator's words: "2 queued, salvo of 3 due in 1m 05s", "assessing 14s",
 ## "awaiting solution".
 func phase(g: GroupAttack) -> String:
 	if not g.active:
 		return g.ended_reason.to_lower()
 	var queued := weapon_manager.group_rounds(g.id, "", true)
-	var away := weapon_manager.group_rounds(g.id) - queued
 	var parts := PackedStringArray()
 	if queued > 0:
 		parts.append("%d queued" % queued)
-	if away > 0:
-		parts.append("%d away" % away)
+	var rounds := 0
+	var due := -1.0
 	var wait := -1.0
 	for ti in g.live_targets():
 		if g.target_assess_until[ti] >= 0.0:
 			wait = maxf(wait, g.target_assess_until[ti] - now_s)
-	if wait >= 0.0:
+		if now_s < _due(g, ti):
+			rounds += int(g.target_salvo[g.target_keys[ti]][0])
+			due = maxf(due, _due(g, ti) - now_s)
+	if rounds > 0:
+		parts.append("salvo of %d due in %s" % [rounds, UnitManager.time_to_go(due)])
+	elif wait < 0.0 and weapon_manager.group_rounds(g.id) > queued:
+		parts.append("assessing")
+	elif wait >= 0.0:
 		parts.append("assessing %ds" % int(ceil(wait)))
 	if parts.is_empty():
 		return "awaiting solution"
 	return ", ".join(parts)
 
 
-## The orders line of a platform in a group attack: "Group attack 1077 · 5 of 12 rounds · 3 away".
+## The orders line of a platform in a group attack: "Group attack 1077 · 5 of 12 rounds · salvo of 3 due in 48s".
 func orders_line(u: Unit) -> String:
 	var g := group_for(u)
 	if g == null:
@@ -937,6 +970,11 @@ func _on_weapon_fired(w: Weapon) -> void:
 	if ti >= 0:
 		g.target_fired[ti] += 1
 		g.target_volley_fired[ti] += 1
+		var flight := TrackManager.planned_flight_s(w.spec, w.launch_range_nm)
+		if is_finite(flight):
+			var due := weapon_manager.now_s + flight
+			var salvo: Array = g.target_salvo.get(g.target_keys[ti], [0, due, due])
+			g.target_salvo[g.target_keys[ti]] = [int(salvo[0]) + 1, minf(salvo[1], due), maxf(salvo[2], due)]
 
 
 func _on_round_dropped(_shooter: Unit, _spec: WeaponSpec, _track: Track, group_id: int, refunded: bool, _reason: String) -> void:
@@ -951,10 +989,8 @@ func _on_round_dropped(_shooter: Unit, _spec: WeaponSpec, _track: Track, group_i
 		g.lost_total += 1
 
 
-## A member sunk or shot down leaves the attack and its unfired rounds return to the pool. A
-## contact destroyed takes no more rounds. That needs the plot's association with the unit under
-## it, the same one UnitManager consults to end a standing attack on a sunk target; nothing else
-## here reads it.
+## A member sunk or shot down leaves the attack and its unfired rounds return to the pool. Own
+## losses only: what has become of a contact is for the plot to say (_step_target).
 func _on_unit_destroyed(unit: Unit, _killer_faction: String) -> void:
 	for g in groups:
 		if not g.active:
@@ -962,13 +998,6 @@ func _on_unit_destroyed(unit: Unit, _killer_faction: String) -> void:
 		var mi := g.member_index(unit)
 		if mi >= 0 and g.member_withdrawn[mi] == "":
 			_lose_member(g, mi)
-		if not g.active:
-			continue
-		for ti in g.targets.size():
-			if g.target_done[ti] == "" and g.targets[ti].truth == unit:
-				_close_target(g, ti, "Target destroyed")
-		if g.live_targets().is_empty():
-			_end(g, _targets_done_reason(g))
 
 
 func _report(g: GroupAttack, message: String, good: bool) -> void:

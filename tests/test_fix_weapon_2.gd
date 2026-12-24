@@ -194,7 +194,7 @@ func test_every_ship_whose_gun_bears_fires_it() -> void:
 	_run(h, 40.0)
 	assert_true(first.magazine_count("gun") <= 55, "the ship under attack fired more than two bursts")
 	assert_true(second.magazine_count("gun") <= 55, "and so did its consort alongside")
-	assert_true(AirDefence._count_committed(h[2]).is_empty(), "gun bursts are not missiles in the air")
+	assert_true(AirDefence.interceptors_airborne(h[2], h[1], "BLUE").is_empty(), "gun bursts are not missiles in the air")
 	_cleanup(h)
 
 
@@ -641,7 +641,7 @@ func test_a_round_aimed_a_few_miles_abeam_is_engaged_as_soon_as_it_is_seen() -> 
 	var ship := _ship("BLUE", Vector2.ZERO, [_sam("area", 60.0, 1.0)])
 	var h := _harness([ship])
 	var w := _unlocked(h[2], ship, 3.6)
-	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", w), ship, "its seeker opens with the hull inside the basket")
+	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(w)), ship, "its seeker opens with the hull inside the basket")
 	h[1].mark_detected("BLUE", w, 0.0, ship)
 	assert_eq(AirDefence.run_cycle(h[0], h[1], h[2], 0.0), 1, "the first missile goes on detection, not when the seeker locks")
 	_cleanup(h)
@@ -651,7 +651,7 @@ func test_a_round_whose_seeker_will_never_see_the_ship_is_not_charged_to_it() ->
 	var ship := _ship("BLUE", Vector2.ZERO)
 	var h := _harness([ship])
 	var w := _unlocked(h[2], ship, 12.0)
-	assert_true(AirDefence.threatened_unit(h[0], "BLUE", w) == null, "passing 12 nm clear with an 8 nm seeker")
+	assert_true(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(w)) == null, "passing 12 nm clear with an 8 nm seeker")
 	_cleanup(h)
 
 
@@ -887,7 +887,7 @@ func test_a_seeker_lock_from_final_approach_expires_when_the_flight_lands() -> v
 	sam.target_types = PackedStringArray(["air"])
 	var missile := _incoming(h[2], sam, Vector2(0, 5), plane)
 	h[1].mark_detected("BLUE", missile, 1.0)
-	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", missile), plane)
+	assert_eq(AirDefence.threatened_unit(h[0], "BLUE", ThreatReport.exact(missile)), plane)
 	plane.flight_state = Unit.FlightState.TURNAROUND
 	assert_true(AirDefence.inbound_threats(h[0], h[1], "BLUE").is_empty())
 	_cleanup(h)

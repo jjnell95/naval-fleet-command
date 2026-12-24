@@ -215,7 +215,7 @@ func cycle_visible_track(step: int, browse_file := false) -> Track:
 		map.set_follow_selection(false)
 		map.select_track(next)
 		if plotted:
-			map.center_on(next.position)
+			map.center_on(TacticalMap.symbol_position(next))
 		if is_visible_in_tree():
 			if _shown_selection_id != next.get_instance_id() or _rows != tracks:
 				refresh()
@@ -241,7 +241,7 @@ func _focus_current() -> void:
 func _on_item_activated(index: int) -> void:
 	var track := _choose_row(index)
 	if track != null and map != null and map.identity_shown(track.identity):
-		track_located.emit(track.position)
+		track_located.emit(TacticalMap.symbol_position(track))
 
 
 func _process(delta: float) -> void:
@@ -298,13 +298,14 @@ func refresh() -> void:
 	var sel_idx := -1
 	for i in tracks.size():
 		var t: Track = tracks[i]
-		var brg := "---"
-		var rng := "--"
-		if ref != null:
-			brg = Geo.format_bearing(Geo.bearing_deg(ref.position, t.position))
-			rng = "?" if t.is_bearing_only() else "~%.0f" % Geo.distance_nm(ref.position, t.position)
-		if t.is_bearing_only() and t.bearing_origin.is_finite():
-			brg = Geo.format_bearing(t.error_axis_deg)  # the bearing as taken, from whoever took it
+		var where := "---  /  -- nm"
+		var full := ""  # the row in full, for the tooltip, where the list has room only for a short name
+		if t.is_bearing_only():
+			where = BearingText.line(t, now, true)
+			full = BearingText.line(t, now)
+		elif ref != null:
+			var own := SubmarineComms.reported_position(ref)
+			where = "%s  /  ~%.0f nm" % [Geo.format_bearing(Geo.bearing_deg(own, t.position)), own.distance_to(t.position)]
 		var dom := "·"
 		if t.domain == "air":
 			dom = "A"
@@ -312,16 +313,16 @@ func refresh() -> void:
 			dom = "S"
 		elif t.domain == "surface":
 			dom = "U"
-		var title := "%s  %s  %s" % [t.id, dom, t.class_short()]
-		var detail := "%s  /  %s nm  ·  %s" % [brg, rng, t.status_short(now)]
+		# The status goes by the number, where neither a long class name nor a bearing cuts it off.
+		var title := "%s  %s  %s  %s" % [t.id, t.status_short(now), dom, t.class_short()]
 		var col := map.track_color(t) if map != null else TacticalMap.COL_UNKNOWN
 		if t.status == Track.Status.STALE:
 			col.a = 0.6
 		if rebuild_rows:
-			_list.add_row(title, detail, col)
+			_list.add_row(title, where, col)
 		else:
-			_list.set_row(i, title, detail, col)
-		var tip := title + "\n" + detail + "\n" + t.identity
+			_list.set_row(i, title, where, col)
+		var tip := title + "\n" + (full if full != "" else where) + "\n" + t.identity
 		if _list.get_item_tooltip(i) != tip:
 			_list.set_item_tooltip(i, tip)
 		if selected == t:
@@ -367,7 +368,6 @@ func _detail_text(t: Track, ref: Unit, now: float) -> String:
 	lines.append(_kv("%DAMAGE", DataDisplay.damage_text(t)))
 	if t.is_bearing_only():
 		lines.append(_kv("RANGE", "[color=%s]UNRESOLVED · bearing only[/color]" % UITheme.HEX_AMBER))
-		lines.append(_kv("", "±%.1f nm along %s, ±%.1f across" % [t.error_major_nm, Geo.format_bearing(t.error_axis_deg), t.error_minor_nm]))
 		lines.append(_kv("SOLUTION", "%.0f%%%s" % [t.tma_quality * 100.0, "  [color=%s]manoeuvre to refine[/color]" % UITheme.HEX_AMBER if t.tma_quality < 0.6 else ""]))
 	else:
 		lines.append(_kv("POS", "%s  %s  ±%.1f nm" % [Geo.format_axis(t.position.x, "E", "W"), Geo.format_axis(t.position.y, "N", "S"), t.position_error_nm]))
@@ -377,19 +377,22 @@ func _detail_text(t: Track, ref: Unit, now: float) -> String:
 		lines.append(_kv("CSE/SPD", "fixed site"))
 	else:
 		lines.append(_kv("CSE/SPD", "[color=%s]estimating…[/color]" % UITheme.HEX_DIM))
-	if t.is_bearing_only() and t.bearing_origin.is_finite():
+	if t.is_bearing_only():
 		# A bearing belongs to the unit that took it; from anywhere else it points at nothing.
-		var holder := t.bearing_unit()
-		lines.append(_kv("FROM", "%s: BRG %s" % [holder.callsign if holder != null else (t.source_sensor if t.source_sensor != "" else "the reporting unit"), Geo.format_bearing(t.error_axis_deg)]))
+		lines.append(_kv("FROM", BearingText.line(t, now)))
+		var seen := t.bearing_observation()
+		if seen["valid"]:
+			lines.append(_kv("ACCURACY", "±%.1f° (two sigma)" % (2.0 * float(seen["accuracy_deg"]))))
 	elif ref != null:
-		lines.append(_kv("FROM", "%s: BRG %s" % [ref.callsign, Geo.format_bearing(Geo.bearing_deg(ref.position, t.position))]))
+		var own := SubmarineComms.reported_position(ref)
+		lines.append(_kv("FROM", "%s: BRG %s" % [ref.callsign, Geo.format_bearing(Geo.bearing_deg(own, t.position))]))
+		lines.append(_kv("RANGE", t.range_text_from(own)))
 	if ref != null:
-		lines.append(_kv("RANGE", t.range_text_from(ref.position)))
 		var motion := RelativeMotion.solution(ref, t, now)
 		if motion.valid:
 			lines.append(_kv("CPA", "~%.1f nm in %s (est)" % [motion.distance_nm, Track._fmt_age(motion.time_s)]))
 			lines.append(_kv("CLOSING", "%.0f kn · constant course" % motion.closing_kn))
-		if ref.radar_emitting() and Detection.is_jammed_toward(ref, t.position):
+		if not t.is_bearing_only() and SubmarineComms.connected(ref) and ref.radar_emitting() and Detection.is_jammed_toward(ref, t.position):
 			lines.append(_kv("EW", "[color=%s]radar jammed on this bearing[/color]" % UITheme.HEX_EW))
 	lines.append(_kv("OBS TIME", Track._fmt_age(t.observation_time_s)))
 	if t.classification < Track.Classification.CLASS_KNOWN:

@@ -11,8 +11,8 @@ class_name TorpedoDefence
 ##    while it is still running at her she then lays expendable acoustic pulses, one each time
 ##    the launcher has reloaded (DefensiveResponse.RELOAD_SECONDS), until she has none left. Each
 ##    pulse covers nearby compatible seekers and gets its own try, and uses the same reload as a
-##    manual deployment. A torpedo pulled off searches on along its heading, and may find another
-##    ship; that ship's countermeasures then get their own try (WeaponManager.seduce).
+##    manual deployment. A torpedo pulled off searches on, and may find another ship; that ship
+##    answers it once its course is seen to run on her (WeaponManager.seduce).
 ##
 ## A ship fitted with a torpedo-defence system has that system's own short-range warning
 ## (TDS_WARNING_NM), sonar or none. On automatic countermeasures a surface ship turns away and
@@ -29,6 +29,9 @@ const TOWED_MIN_SPEED_KN := 4.0
 ## A torpedo-defence fit hears a running torpedo this close, whatever the ship's hull sonar can do.
 ## GAMEPLAY_ESTIMATE.
 const TDS_WARNING_NM := 3.0
+## A torpedo whose measured course is swinging faster than this is searching, not running in.
+const CIRCLING_DEG_S := 1.0  # GAMEPLAY_ESTIMATE
+const WARNING_ERROR_NM := 0.3  # GAMEPLAY_ESTIMATE
 
 
 ## One cycle for every ship. Returns the number of countermeasures used (decoys and rounds).
@@ -36,31 +39,31 @@ static func run_cycle(unit_manager: UnitManager, threat_manager: ThreatManager, 
 	var used := 0
 	if not _warn(unit_manager, threat_manager, weapon_manager, now):
 		return 0  # nothing in the water
-	var pictures := {}
 	var running := {}
 	for u in unit_manager.tick_roster().active:
 		if not u.is_engageable() or u.in_flight():
 			continue
-		if not pictures.has(u.faction):
-			pictures[u.faction] = DefensiveResponse.acquired_threats(threat_manager, u.faction, true)
+		if not running.has(u.faction):
 			running[u.faction] = _torpedoes_inbound(unit_manager, threat_manager, u.faction)
 		# A torpedo held coming at her, homing or still searching its way in: she runs from it now,
 		# not once it has her, and keeps running while it does.
 		if u.auto_countermeasures and not u.is_submarine() and u.evasion_remaining_s <= 0.0:
-			for w: Weapon in running[u.faction].get(u, []):
-				if w.phase != Weapon.Phase.DEAD and threat_manager.visible_to(u, w):
+			for r: ThreatReport in running[u.faction].get(u, []):
+				if r.active() and threat_manager.holds(u, r):
 					DefensiveResponse.start_evasion(u, unit_manager, threat_manager, "away")
 					break
-		for w: Weapon in pictures[u.faction].get(u, []):
-			if w.phase == Weapon.Phase.DEAD or w.is_interceptor() or not w.spec.is_torpedo() or w.acquired != u:
-				continue
-			if not threat_manager.visible_to(u, w):
+		for r: ThreatReport in running[u.faction].get(u, []):
+			var w := threat_manager.round_for(r)
+			if w == null or not threat_manager.holds(u, r):
 				continue
 			w.heard_by[u.id] = true
-			used += _hard_kill(u, w, weapon_manager, now)
+			# Her answers are fired on a range, which only her own warning set or crossed bearings give.
+			if not r.placed_now():
+				continue
+			var range_nm := u.position.distance_to(r.position_at(threat_manager.now_s))
+			used += _hard_kill(u, w, range_nm, weapon_manager, now)
 			if w.phase != Weapon.Phase.DEAD:
-				used += _soft_kill(u, w, weapon_manager)
-			DefensiveResponse.update_acquired_threat(pictures[u.faction], w, u)
+				used += _soft_kill(u, w, r, range_nm, weapon_manager)
 	return used
 
 
@@ -75,22 +78,22 @@ static func fitted(u: Unit) -> bool:
 	return false
 
 
-## Torpedoes this side holds running at each of its units, homing or not: unit -> [Weapon].
+## Torpedoes this side holds that seem to be running at each of its units: unit -> [ThreatReport].
 static func _torpedoes_inbound(unit_manager: UnitManager, threat_manager: ThreatManager, faction: String) -> Dictionary:
 	var by_target := {}
 	for entry: Dictionary in AirDefence.inbound_threats(unit_manager, threat_manager, faction):
-		var w: Weapon = entry["weapon"]
-		if not w.spec.is_torpedo():
+		var r: ThreatReport = entry["report"]
+		if r.category != "torpedo":
 			continue
 		var u: Unit = entry["target"]
-		if not by_target.has(u):
-			by_target[u] = []
-		by_target[u].append(w)
+		(by_target.get_or_add(u, []) as Array).append(r)
+		for other: Unit in AirDefence.others_hearing_loud(unit_manager, r, u, faction):
+			(by_target.get_or_add(other, []) as Array).append(r)
 	return by_target
 
 
 ## The fit's own warning: any other side's torpedo running inside TDS_WARNING_NM of a fitted ship
-## is held by her side, as her sonar would hold it, for this cycle. Whether any torpedo is running.
+## is placed by it for this cycle, to WARNING_ERROR_NM. Whether any torpedo is running.
 static func _warn(unit_manager: UnitManager, threat_manager: ThreatManager, weapon_manager: WeaponManager, now: float) -> bool:
 	var torpedoes: Array[Weapon] = []
 	for w: Weapon in weapon_manager.in_flight:
@@ -105,7 +108,7 @@ static func _warn(unit_manager: UnitManager, threat_manager: ThreatManager, weap
 			if w.faction == u.faction or u.position.distance_squared_to(w.position) > TDS_WARNING_NM * TDS_WARNING_NM:
 				continue
 			if not Detection.terrain_hides_weapon(u, w):
-				threat_manager.mark_detected(u.faction, w, now, u)
+				threat_manager.mark_detected(u.faction, w, now, u, {"source": "torpedo_warning", "position": w.position, "error_nm": WARNING_ERROR_NM})
 	return true
 
 
@@ -117,14 +120,13 @@ static func hard_kill_weapon(u: Unit) -> WeaponSpec:
 	return null
 
 
-static func _hard_kill(u: Unit, w: Weapon, weapon_manager: WeaponManager, now: float) -> int:
+static func _hard_kill(u: Unit, w: Weapon, d: float, weapon_manager: WeaponManager, now: float) -> int:
 	# Weapons hold is an order not to attack; the ship still shoots at a torpedo homing on it.
 	if not u.can_fire() or w.hard_kill_shots >= MAX_HARD_KILL_SHOTS:
 		return 0
 	var spec := hard_kill_weapon(u)
 	if spec == null:
 		return 0
-	var d := u.position.distance_to(w.position)
 	if d > minf(spec.max_range_nm, HARD_KILL_RANGE_NM) or d < spec.min_range_nm:
 		return 0
 	if Detection.terrain_hides_weapon(u, w):
@@ -134,11 +136,14 @@ static func _hard_kill(u: Unit, w: Weapon, weapon_manager: WeaponManager, now: f
 	return fired
 
 
-static func _soft_kill(u: Unit, w: Weapon, weapon_manager: WeaponManager) -> int:
-	if not u.auto_countermeasures or u.position.distance_to(w.position) > DefensiveResponse.ACOUSTIC_RANGE_NM:
+static func _soft_kill(u: Unit, w: Weapon, r: ThreatReport, range_nm: float, weapon_manager: WeaponManager) -> int:
+	if not u.auto_countermeasures or range_nm > DefensiveResponse.ACOUSTIC_RANGE_NM:
 		return 0
-	# Noise is no use against a seeker that is not listening: a wake-homer follows the bubbles.
-	if w.spec.seeker_band() != "acoustic":
+	# Noise is no use against a seeker that is not listening, but nobody aboard can tell a wake-homer
+	# from its sound: the decoys go out all the same, and it follows the bubbles past them.
+	var fooled := w.spec.seeker_band() == "acoustic" and w.acquired == u
+	# One seen to be circling has lost its way for now: the canisters are kept for when it comes on again.
+	if absf(r.turn_deg_s) > CIRCLING_DEG_S:
 		return 0
 	var active := u.countermeasure_kind == "acoustic" and u.countermeasure_remaining_s > 0.0
 	var towed := u.spec.towed_torpedo_decoy and u.speed_kn >= TOWED_MIN_SPEED_KN
@@ -146,9 +151,9 @@ static func _soft_kill(u: Unit, w: Weapon, weapon_manager: WeaponManager) -> int
 		return 0
 	# An expendable-only ship has answered. A ship with a tow still has a chance to stream
 	# it when she gains speed, even if she has already fired an expendable.
-	if (towed or not u.spec.towed_torpedo_decoy) and not w.acoustic_decoy_tried.has(u.id):
+	if (towed or not u.spec.towed_torpedo_decoy) and w.acquired == u and not w.acoustic_decoy_tried.has(u.id):
 		w.acoustic_decoy_tried[u.id] = true
-		if towed and weapon_manager.rng.randf() < decoy_chance(u.spec, w.spec):
+		if towed and fooled and weapon_manager.rng.randf() < decoy_chance(u.spec, w.spec):
 			weapon_manager.seduce(w, u)
 			return 0
 	# Manual and automatic expendables share a pulse, its reload and its attempt record. While the

@@ -66,7 +66,13 @@ var attack_result := ""  # how the last attack ended, readable until other navig
 var attack_speed_kn := 0.0
 var attack_standoff_nm := 0.0  # where the shooter holds once inside the envelope
 var attack_rounds_fired := 0
+var attack_started_s := 0.0  # when its first salvo was ordered
 var attack_assess_until_s := -1.0  # a pause between salvos to read the plot again
+## The rounds this unit last sent at one contact: which contact (WeaponManager.contact_key), how many,
+## and when the last is due from the held range. Kept through a change of orders, as the rounds are.
+var salvo_key := ""
+var salvo_rounds := 0
+var salvo_due_s := -1.0e9
 var attack_stall_s := 0.0  # time held unable to fire; past UnitManager.ATTACK_STALL_S the task ends
 var attack_stale_s := 0.0  # uninterrupted time without a fresh plot, even while closing
 ## The commander gave a speed while the attack ran: it stands for the closing leg and the hold alike.
@@ -223,6 +229,7 @@ var aviation_stores: Dictionary = {}  # host reload rounds, separate from its ow
 var aviation_buoys := 0
 var decoys := 0
 var auto_countermeasures := true
+var rounds_answered: Dictionary = {}  # rounds the crew has thrown up a decoy pulse for, by id
 ## Area and point SAMs engage inbound missiles by themselves. Off (manual missile defence), they
 ## fire only at rounds the commander has ordered intercepted (Weapon.intercept_cleared); the
 ## close-in guns, chaff and flares keep their own rules either way.
@@ -1229,6 +1236,7 @@ func clear_attack(keep_plan := false) -> void:
 	attack_speed_kn = 0.0
 	attack_standoff_nm = 0.0
 	attack_rounds_fired = 0
+	attack_started_s = 0.0
 	attack_assess_until_s = -1.0
 	attack_stall_s = 0.0
 	attack_stale_s = 0.0

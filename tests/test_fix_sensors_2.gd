@@ -146,6 +146,52 @@ func test_a_unit_always_on_the_link_files_each_report_once() -> void:
 
 ## Launch attribution needs the watching unit itself to hold the launcher firmly and freshly. A unit
 ## with no picture of its own is judged on its own last measured plot in the shared one.
+## A torpedo is only heard, so it is tied to the contact whose bearing it started up on.
+func test_a_torpedo_starting_on_a_held_contacts_bearing_shows_who_fired_it() -> void:
+	for off_deg: float in [30.0, 2.0]:
+		var world := _world([
+			{"platform": "usn_ddg_burke_iii", "callsign": "Burke", "faction": "BLUE", "position_nm": [0, 0], "heading_deg": 90, "speed_kn": 10},
+			{"platform": "pla_ddg_type055", "callsign": "Nanchang", "faction": "RED", "position_nm": [10, 0], "heading_deg": 270, "speed_kn": 16},
+		])
+		var tm: TrackManager = world[1]
+		var burke := _named(world[0], "Burke")
+		var shooter := _named(world[0], "Nanchang")
+		(world[2] as SensorManager).run_cycle(10.0)
+		var w := Weapon.new()
+		w.spec = DataDB.weapon("cw90_53_65")
+		w.shooter = shooter
+		w.position = Geo.heading_to_vector(90.0 + off_deg) * 10.0
+		w.heading_deg = 0.0
+		w.time_alive_s = 1.0
+		tm.observe_hostile_launch(burke, w, 11.0)
+		assert_eq(tm.find_track("BLUE", shooter).identity, "HOSTILE" if off_deg < 10.0 else "UNKNOWN", "%d degrees off her bearing" % int(off_deg))
+		_free(world)
+
+
+## Two contacts on one bearing: which of them fired is not known. Nor is it for one a rocket dropped.
+func test_a_torpedo_two_contacts_could_have_fired_is_put_down_to_neither() -> void:
+	for case: String in ["alone", "another", "neutral", "rocket"]:
+		var world := _world([
+			{"platform": "usn_ddg_burke_iii", "callsign": "Burke", "faction": "BLUE", "position_nm": [0, 0], "heading_deg": 90, "speed_kn": 10},
+			{"platform": "pla_ddg_type055", "callsign": "Far", "faction": "RED", "position_nm": [9, 0], "heading_deg": 270, "speed_kn": 16},
+			{"platform": "pla_ddg_type055", "callsign": "Near", "faction": "RED", "position_nm": [5, 0.2] if case in ["another", "neutral"] else [0, 12], "heading_deg": 270, "speed_kn": 16},
+		])
+		var tm: TrackManager = world[1]
+		(world[2] as SensorManager).run_cycle(10.0)
+		if case == "neutral":
+			tm.find_track("BLUE", _named(world[0], "Near")).identity = "NEUTRAL"
+		var w := Weapon.new()
+		w.spec = DataDB.weapon("cw90_53_65")
+		w.shooter = _named(world[0], "Far")
+		w.position = Vector2(8.8, 0)
+		w.time_alive_s = 1.0
+		if case == "rocket":
+			w.delivery_spec = w.spec
+		tm.observe_hostile_launch(_named(world[0], "Burke"), w, 11.0)
+		assert_eq(tm.find_track("BLUE", w.shooter).identity, "HOSTILE" if case in ["alone", "neutral"] else "UNKNOWN", case)
+		_free(world)
+
+
 func test_a_linked_ship_still_attributes_a_launch_it_watched() -> void:
 	var world := _world([
 		{"platform": "usn_ddg_burke_iii", "callsign": "Burke", "faction": "BLUE", "position_nm": [0, 0], "heading_deg": 90, "speed_kn": 10},
@@ -160,6 +206,7 @@ func test_a_linked_ship_still_attributes_a_launch_it_watched() -> void:
 	var t := tm.find_track("BLUE", shooter)
 	assert_true(t != null and not t.is_bearing_only() and t.firm_looks.has(burke), "the destroyer's radar holds the launcher")
 	var w := Weapon.new()
+	w.spec = DataDB.weapon("cw90_harpoon")
 	w.shooter = shooter
 	w.position = shooter.position + Vector2(-0.2, 0.0)
 	w.heading_deg = 270.0

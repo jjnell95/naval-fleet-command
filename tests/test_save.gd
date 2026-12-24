@@ -632,7 +632,7 @@ func test_a_save_restores_over_a_different_operation() -> void:
 ## reason, so state added later cannot silently fall out of a save.
 func test_every_simulation_field_is_saved_or_declared_transient() -> void:
 	_fresh(CARRIER_WATCH, 31)
-	for pair: Array in [[Unit.new(), SimSnapshot.UNIT_SKIP], [Track.new(), SimSnapshot.TRACK_SKIP], [Weapon.new(), SimSnapshot.WEAPON_SKIP], [AirMission.new(), SimSnapshot.MISSION_SKIP], [Sonobuoy.new(), SimSnapshot.BUOY_SKIP], [AIPlan.new(), SimSnapshot.PLAN_SKIP], [GroupAttack.new(), SimSnapshot.GROUP_SKIP]]:
+	for pair: Array in [[Unit.new(), SimSnapshot.UNIT_SKIP], [Track.new(), SimSnapshot.TRACK_SKIP], [Weapon.new(), SimSnapshot.WEAPON_SKIP], [AirMission.new(), SimSnapshot.MISSION_SKIP], [Sonobuoy.new(), SimSnapshot.BUOY_SKIP], [AIPlan.new(), SimSnapshot.PLAN_SKIP], [ThreatReport.new(), SimSnapshot.THREAT_SKIP], [GroupAttack.new(), SimSnapshot.GROUP_SKIP]]:
 		# Reflective classes: everything is saved except what the skip list names, and the skip
 		# list names only real fields.
 		var names := SimSnapshot.script_variables(pair[0])
@@ -670,7 +670,7 @@ func _intercept_inbound() -> void:
 		var ships: Array = [entry["target"]]
 		ships.append_array(um.get_faction_units("BLUE"))
 		for u: Unit in ships:
-			if AirDefence.intercept_rejection(u) == "" and AirDefence.threat_rejection(u, w, _sim.threat_manager) == "" and um.issue_order(u, Order.intercept(w)):
+			if AirDefence.intercept_rejection(u) == "" and AirDefence.threat_rejection(u, _sim.threat_manager.report_on(u, w), _sim.threat_manager) == "" and um.issue_order(u, Order.intercept(w)):
 				break
 
 

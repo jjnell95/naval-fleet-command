@@ -328,12 +328,16 @@ func test_an_unarmed_radar_shuts_down_under_one_and_an_armed_ship_fights_it() ->
 	assert_true(site.radar_on, "a ship that can engage the round keeps radiating")
 	# And an ordinary missile is no reason to go blind.
 	site.weapons.clear()
-	w.spec.guidance = "inertial_active"
+	# Spec change (observed information): the exact seeker used to decide this. What the crew has is
+	# how the round flies and whether anyone hears a radar in it.
+	w.spec.altitude_m = 15.0
+	h.threats.mark_detected("RED", w, 2.0, site)
 	h.ai._manage_emissions(site, true)
 	assert_true(site.radar_on, "chaff and guns want the radar on against an ordinary missile")
 	# One flying away is no threat either.
-	w.spec.guidance = "passive_radar_homing"
+	w.spec.altitude_m = 9000.0
 	w.heading_deg = 180.0
+	h.threats.mark_detected("RED", w, 3.0, site)
 	h.ai._manage_emissions(site, true)
 	assert_true(site.radar_on, "a round going the other way is not coming for this radar")
 	h.wm.in_flight.clear()
@@ -370,8 +374,10 @@ func test_inbound_reports_keep_priority_within_each_ships_picture() -> void:
 	for target: Unit in [lead, escort, lead]:
 		var w := _round(target.position)
 		w.id = 200 + rounds.size()
-		w.position = Vector2(0, 6 * rounds.size())
-		w.acquired = target
+		# Spec change (observed information): whom a round was for came from its seeker's lock. It now
+		# comes from its course, so each is flown at the ship it is meant for.
+		w.position = Vector2(target.position.x, 6 * rounds.size())
+		w.heading_deg = 0.0
 		h.threats.mark_detected("RED", w, 1.0, target)
 		rounds.append(w)
 	h.ai._in_decision_cycle = true

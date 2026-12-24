@@ -44,6 +44,9 @@ var target_mark: Array[int] = []
 ## Rounds fired in the open volley. A volley that has fired and has nothing left queued or in the
 ## air is over, and the shared assessment starts.
 var target_volley_fired: Array[int] = []
+## Contact key -> [rounds fired in the volley, when the first is due, when the last is], from the held
+## range at launch. What the group is told of its rounds until they are due.
+var target_salvo: Dictionary = {}
 ## When the shared look at this contact ends, or -1 when no assessment is running.
 var target_assess_until: Array[float] = []
 ## "" while the contact is under attack; otherwise why no more rounds go to it.

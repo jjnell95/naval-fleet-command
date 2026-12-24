@@ -43,7 +43,7 @@ var _fit_queued := false
 var _assessment: RichTextLabel
 var _assessment_accum := 0.0
 ## Returns the running battle assessment: {"assessment": MissionManager.command_estimate(),
-## "objectives": [MissionObjective], "kills": [String], "losses": [String]}. Main supplies it.
+## "objectives": [MissionObjective], "kills": [String], "probable": [String], "losses": [String]}. Main supplies it.
 var assessment_source: Callable
 
 
@@ -239,6 +239,11 @@ func render_assessment() -> void:
 	var losses: Array = d.get("losses", [])
 	left.append("\n" + UITheme.section_bb("ENEMY LOSSES  %d" % kills.size(), true))
 	left.append(_listing(kills, "None confirmed"))
+	# Running boards only: at the debrief the referee has settled every one of them.
+	if d.has("probable"):
+		var probable: Array = d["probable"]
+		left.append("\n" + UITheme.section_bb("PROBABLE LOSSES  %d" % probable.size(), true))
+		left.append(_listing(probable, "None"))
 	left.append("\n" + UITheme.section_bb("OWN LOSSES  %d" % losses.size(), true))
 	left.append(_listing(losses, "None reported"))
 	var right := _task_summary(d)

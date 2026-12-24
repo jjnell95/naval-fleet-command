@@ -96,7 +96,7 @@ func _ready() -> void:
 	var tiles := HBoxContainer.new()
 	tiles.add_theme_constant_override("separation", 10)
 	v.add_child(tiles)
-	for entry in [["effectiveness", "Mission effectiveness"], ["defended", "Rounds stopped"], ["hits_taken", "Hits taken"], ["hits_scored", "Hits scored"], ["losses", "Units lost"]]:
+	for entry in [["effectiveness", "Mission effectiveness"], ["defended", "Rounds stopped"], ["hits_taken", "Hits taken"], ["hits_scored", "Hits scored (adjudicated)"], ["losses", "Units lost"]]:
 		var tile := PanelContainer.new()
 		tile.theme_type_variation = "CardPanel"
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -320,9 +320,30 @@ static func campaign_line(scenario_id: String, log: Dictionary) -> String:
 	return "[color=%s]%s: win at %d%% or better %s.[/color]" % [UITheme.HEX_INK_AMBER, _safe(head), gate, _safe(then)]
 
 
+## The newest of the evidence is listed here; the whole of it is in the timeline below.
+const MAX_OBSERVED_LINES := 8
+
+
+## What the force knew of its own fire while it was fighting, from its damage assessments. `observed`
+## is {kills, probable, effects}; a report from before it was kept has none.
+static func _observed_text(observed: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray([GAP + UITheme.section_bb("Observed during the action", true)])
+	var kills: Array = observed.get("kills", [])
+	var probable: Array = observed.get("probable", [])
+	var effects: Array = observed.get("effects", [])
+	out.append("Seen destroyed  %s" % ("none" if kills.is_empty() else _safe(", ".join(PackedStringArray(kills)))))
+	out.append("Probable losses  %s" % ("none" if probable.is_empty() else _safe(", ".join(PackedStringArray(probable)))))
+	var from := maxi(effects.size() - MAX_OBSERVED_LINES, 0)
+	if from > 0:
+		out.append("[color=%s]%d earlier reports, in the timeline below[/color]" % [UITheme.HEX_INK_DIM, from])
+	for e: Dictionary in effects.slice(from):
+		out.append("%s   %s" % [Geo.format_duration(float(e["time_s"])), _safe(str(e["line"]))])
+	return out
+
+
 ## `assessment` is MissionManager.assessment() at the end; `log_entry` what CommanderLog.record
 ## returned for it. Both optional, so the harness's direct calls keep working.
-func show_report(result: String, summary: String, stats: Dictionary, objectives: Array, losses: Array, kills: Array, elapsed_s: float, timeline: Array[String] = [], civilian_incidents: PackedStringArray = [], loss_objectives: Array = [], omitted_events := 0, assessment: Dictionary = {}, log_entry: Dictionary = {}, scenario_id := "") -> void:
+func show_report(result: String, summary: String, stats: Dictionary, objectives: Array, losses: Array, kills: Array, elapsed_s: float, timeline: Array[String] = [], civilian_incidents: PackedStringArray = [], loss_objectives: Array = [], omitted_events := 0, assessment: Dictionary = {}, log_entry: Dictionary = {}, scenario_id := "", observed: Dictionary = {}) -> void:
 	if SimClock.tick.is_connected(_record_tick):
 		SimClock.tick.disconnect(_record_tick)
 		_record.capture(_chart, elapsed_s, _radio, true)
@@ -382,7 +403,9 @@ func show_report(result: String, summary: String, stats: Dictionary, objectives:
 	record.append(UITheme.section_bb("Ammunition expenditure", true))
 	record.append("Rounds fired  %d total · %d offensive · %d defensive" % [offensive + defensive, offensive, defensive])
 	record.append("Decoys expended  %d" % int(stats.get("decoys_used", 0)))
-	record.append(GAP + UITheme.section_bb("Combat results", true))
+	record.append_array(_observed_text(observed))
+	record.append(GAP + UITheme.section_bb("Post-mission adjudication", true))
+	record.append("[color=%s]What the rounds did, whether or not anyone saw it.[/color]" % UITheme.HEX_INK_DIM)
 	record.append("Inbound rounds reported to command  %d" % reported_inbound)
 	record.append("Intercepted  %d · Decoyed  %d" % [intercepted, decoyed])
 	record.append("Hits taken  %d · Hits scored  %d" % [stats.get("hits_taken", 0), stats.get("hits_scored", 0)])

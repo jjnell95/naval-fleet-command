@@ -643,3 +643,107 @@ static func terrain_hides_weapon(observer: Unit, w: Weapon) -> bool:
 	if w.spec.is_torpedo():
 		return Terrain.blocks_path(observer.position, w.position)
 	return Terrain.masks_line_of_sight(observer.position, mast_or_altitude_m(observer), w.position, w.flight_altitude_m())
+
+
+# --- What a hit or a loss can be noticed by ----------------------------------------------
+
+## How far off a lookout can make out an explosion, a fire or a ship going down on a clear day: well
+## past where he could say what she is. GAMEPLAY_ESTIMATE.
+const EFFECT_SIGHTING_NM := 12.0
+## How close he has to come to find wreckage afterwards, and the oil and debris that come up from a
+## boat, once they have had time to. GAMEPLAY_ESTIMATE.
+const WRECKAGE_SIGHTING_NM := 4.0
+const DEBRIS_SIGHTING_NM := 2.0
+const DEBRIS_RISES_S := 60.0
+## How far a sonar carries an underwater explosion, and a hull breaking up on its way down, in still
+## water. Both are far louder than any ship under way. GAMEPLAY_ESTIMATE.
+const EXPLOSION_HEARD_NM := 20.0
+const BREAKING_UP_HEARD_NM := 15.0
+## Smoke, flame or a list that shows from outside the ship, and what looks like a wreck of one.
+## Fractions of Unit.fire and Unit.flooding. GAMEPLAY_ESTIMATE.
+const SMOKE_SHOWS := 0.08
+const LIST_SHOWS := 0.2
+const FIRE_HEAVY := 0.5
+const LIST_HEAVY := 0.5
+
+
+## What one observer makes of an effect (TrackManager.pending_effects), as {state, source, confidence,
+## note}, or {} for nothing. The same rule for every side. `fresh` is whether it is happening now;
+## after that only wreckage is left. `on_radar` is whether the observer itself held the unit on its
+## radar at the time. A radar shows nothing of a hit on a ship: only a return that has gone.
+static func effect_evidence(observer: Unit, effect: Dictionary, fresh: bool, on_radar: bool, now: float) -> Dictionary:
+	var sunk: bool = effect["kind"] == "sunk"
+	if effect_seen(observer, effect, fresh, now):
+		var note := "hit seen"
+		if sunk:
+			note = ("seen to fall" if effect["airborne"] else "seen to go down" if effect["domain"] != "land" else "seen destroyed") if fresh else "wreckage found"
+		return {"state": "destroyed" if sunk else "hit", "source": "lookout", "confidence": "high", "note": note}
+	if not fresh:
+		return {}
+	if sunk and on_radar and observer.radar_emitting():
+		if effect["airborne"]:
+			return {"state": "destroyed", "source": "radar", "confidence": "high", "note": "fell on radar"}
+		return {"state": "probable_loss", "source": "radar", "confidence": "medium", "note": "radar contact gone"}
+	var ready := false
+	for s in observer.sensors:
+		if s.kind == "sonar" and s.passive_sensitivity_nm > 0.0 and sonar_sensor_ready(observer, s, true):
+			ready = true
+			break
+	return heard_effect(observer.position, effect) if ready else {}
+
+
+## What a listener at `from`, a ship's sonar or a buoy, hears of an effect as it happens.
+static func heard_effect(from: Vector2, effect: Dictionary) -> Dictionary:
+	if effect["airborne"] or effect["domain"] == "land":
+		return {}
+	var sunk: bool = effect["kind"] == "sunk"
+	if not sunk and not effect["underwater"]:
+		return {}
+	var at: Vector2 = effect["position"]
+	if from.distance_to(at) > (BREAKING_UP_HEARD_NM if sunk else EXPLOSION_HEARD_NM) * sonar_environment_factor():
+		return {}
+	if not Terrain.is_empty() and Terrain.blocks_path(from, at):
+		return {}
+	if sunk:
+		return {"state": "probable_loss", "source": "sonar", "confidence": "medium", "note": "breaking-up noises"}
+	return {"state": "possible", "source": "sonar", "confidence": "medium", "note": "underwater explosion"}
+
+
+## Whether a lookout aboard `observer` can see an effect, or what is left of it.
+static func effect_seen(observer: Unit, effect: Dictionary, fresh: bool, now: float) -> bool:
+	if observer.submerged():
+		return false
+	var limit := EFFECT_SIGHTING_NM
+	var height := float(effect["height_m"])
+	if effect["submerged"]:
+		if effect["kind"] != "sunk" or now - float(effect["time"]) < DEBRIS_RISES_S:
+			return false
+		limit = DEBRIS_SIGHTING_NM
+		height = 1.0
+	elif not fresh:
+		if effect["kind"] != "sunk" or effect["airborne"]:
+			return false
+		limit = WRECKAGE_SIGHTING_NM
+	return sight_line(observer, effect["position"], height, limit)
+
+
+## Whether somebody aboard can see something at a place, `limit_nm` off at most in clear daylight:
+## the light, the weather, the horizon, the cloud and the ground all have their say.
+static func sight_line(observer: Unit, at: Vector2, height_m: float, limit_nm: float) -> bool:
+	var d := observer.position.distance_to(at)
+	if d > minf(limit_nm * visual_light_factor(), float(environment.get("visibility_nm", 12.0))):
+		return false
+	var own_height := mast_or_altitude_m(observer)
+	if d > radar_horizon_nm(own_height, height_m) or cloud_between(own_height, height_m):
+		return false
+	return Terrain.is_empty() or not Terrain.masks_line_of_sight(observer.position, own_height, at, height_m)
+
+
+## The state a lookout can put into words for a ship or a site: "", "smoke" or "heavy". Never asked of
+## an aircraft or a boat, and never the condition itself.
+static func visible_damage(u: Unit) -> String:
+	if u.is_aircraft() or u.is_submarine():
+		return ""
+	if u.fire >= FIRE_HEAVY or u.flooding >= LIST_HEAVY:
+		return "heavy"
+	return "smoke" if u.fire >= SMOKE_SHOWS or u.flooding >= LIST_SHOWS else ""

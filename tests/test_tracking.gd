@@ -44,7 +44,7 @@ func test_unwitnessed_loss_does_not_remove_a_stale_bearing_or_intel_report() -> 
 	tm.observe_contact("GREEN", _bearing(target, Vector2(10, 0)), 80.0, 1.0)
 	var bearing := tm.find_track("GREEN", target)
 	var intel := tm.report_intel("ORANGE", target, Vector2.ZERO, 15.0, 80.0, "Exercise report")
-	tm.record_kill(target)
+	tm.on_unit_destroyed(target, "BLUE")
 	tm.tick(81.0, 1.0)
 	for track: Track in [stale, bearing, intel]:
 		assert_true(not track.confirmed_destroyed)
@@ -255,6 +255,7 @@ func test_distant_incoming_weapon_does_not_disclose_its_launcher() -> void:
 	var c := SensorContact.make(target, target.position, 0.3, 1.0, 1.0, 20.0, "radar", observer)
 	tm.observe_contact("BLUE", c, 10.0, 1.0)
 	var w := Weapon.new()
+	w.spec = DataDB.weapon("cw90_harpoon")
 	w.shooter = target
 	w.position = Vector2(0, 5)
 	w.heading_deg = 180.0

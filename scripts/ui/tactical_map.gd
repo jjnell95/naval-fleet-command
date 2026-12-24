@@ -32,7 +32,7 @@ signal mine_clearance_requested(area: Rect2)
 ## the hooked platforms, on an unidentified one investigates it. Main issues the orders.
 signal attack_requested(track: Track)
 ## A bare right-click on a detected inbound weapon with own ships hooked: intercept it.
-signal intercept_requested(weapon: Weapon)
+signal intercept_requested(report: ThreatReport)
 signal investigate_requested(track: Track)
 ## Emitted by the shell's "Delete leg" menu item via request_waypoint_delete(); the chart no longer
 ## deletes a leg on a bare right-click.
@@ -315,7 +315,7 @@ var _threats: Array = []
 var _threat_candidates: Array = []
 var _threat_cache_time := -1.0
 var _threat_cache_revision := -1
-var _weapon_trails: Dictionary = {}  # weapon id -> PackedVector2Array of recent positions
+var _weapon_trails: Dictionary = {}  # own weapon id, or "#n" for a report -> PackedVector2Array of recent positions
 var _weapon_trail_time := -1.0
 var _weapon_trail_revision := -1
 var _weapon_trail_threat_revision := -1
@@ -540,7 +540,7 @@ func toggle_range_circle() -> RangeCircle:
 	match range_circle:
 		RangeCircle.OFF:
 			_range_unit = selected[0] if not selected.is_empty() else null
-			_range_track = selected_track if _range_unit == null else null
+			_range_track = selected_track if _range_unit == null and selected_track != null and not selected_track.is_bearing_only() else null
 			if _range_unit != null or _range_track != null:
 				range_circle = RangeCircle.ARMED
 				_range_radius_nm = _range_centre().distance_to(screen_to_world(_mouse))
@@ -772,7 +772,7 @@ func _process(delta: float) -> void:
 	_prune_selection()
 	if follow_selection and _drag_mode == DragMode.NONE:
 		if inspection_track() != null:
-			_center_world_in_chart(inspection_track().position)
+			_center_world_in_chart(symbol_position(inspection_track()))
 		elif selected.size() == 1:
 			_center_world_in_chart(SubmarineComms.reported_position(selected[0] as Unit))
 	_record_trails()
@@ -781,7 +781,7 @@ func _process(delta: float) -> void:
 	# refresh as the chart instead of polling every airframe each frame.
 	if SimClock.sim_time != _wreck_sample_time or _anim - _wreck_sample_at >= IDLE_REFRESH_S:
 		_record_wrecks()
-	if (_range_unit != null and not _range_unit.alive) or (_range_track != null and _range_track.status == Track.Status.LOST):
+	if (_range_unit != null and not _range_unit.alive) or (_range_track != null and (_range_track.status == Track.Status.LOST or _range_track.is_bearing_only())):
 		_clear_range_circle()
 	_expire_effects()
 	var plot_due := plot_redraw_due()
@@ -889,7 +889,7 @@ func _record_weapon_trails() -> void:
 	for w: Weapon in weapon_manager.in_flight:
 		if w.phase == Weapon.Phase.DEAD:
 			continue
-		if not Debug.enabled and not WorldPresentation.weapon_visible(w, player_faction, ref, threat_manager, unit_manager):
+		if not Debug.enabled and not WorldPresentation.own_round_shown(w, player_faction, ref, threat_manager):
 			continue
 		live[w.id] = true
 		var arr: PackedVector2Array = _weapon_trails.get(w.id, PackedVector2Array())
@@ -898,6 +898,18 @@ func _record_weapon_trails() -> void:
 			if arr.size() > 36:
 				arr.remove_at(0)
 			_weapon_trails[w.id] = arr
+	# A reported round leaves a mark at each place it was measured, none while it is only carried on.
+	for r: ThreatReport in WorldPresentation.reports_shown(threat_manager, ref):
+		if not r.has_place():
+			continue
+		var key := "#%d" % r.number
+		live[key] = true
+		var arr: PackedVector2Array = _weapon_trails.get(key, PackedVector2Array())
+		if arr.is_empty() or arr[-1].distance_to(r.position) > 0.02:
+			arr.append(r.position)
+			if arr.size() > 36:
+				arr.remove_at(0)
+			_weapon_trails[key] = arr
 	for id in _weapon_trails.keys():
 		if not live.has(id):
 			_weapon_trails.erase(id)
@@ -1161,7 +1173,7 @@ func _center_world_in_chart(world_pos: Vector2) -> void:
 func center_on_selection() -> void:
 	if selected.is_empty():
 		if selected_track != null:
-			center_on(selected_track.position)
+			center_on(symbol_position(selected_track))
 		else:
 			fit_to_fleet()
 		return
@@ -1172,7 +1184,7 @@ func center_on_selection() -> void:
 	for u: Unit in selected:
 		points.append(SubmarineComms.reported_position(u))
 	if selected_track != null:
-		points.append(selected_track.position)
+		points.append(symbol_position(selected_track))
 	_fit_points(points)
 
 
@@ -1310,45 +1322,67 @@ func _get_tooltip(at: Vector2) -> String:
 	var handle := station_handle_at(at, _hover_sample())
 	if not handle.is_empty():
 		return "Drag to resize the area; Escape or right-click cancels." if handle["mode"] == DragMode.RADIUS else "Drag to move this station, keeping assigned units. Escape or right-click cancels."
-	var w := _weapon_at(at)
-	if w == null:
+	var hit := _weapon_at(at)
+	if hit is ThreatReport:
+		var r := hit as ThreatReport
+		var entry := CommanderPicture.entry_for(_threats, r)
+		var answer := DefenceAnswer.force(unit_manager, threat_manager, weapon_manager, r, entry["target"], SimClock.sim_time) if not entry.is_empty() else {}
+		return "\n".join(ThreatText.card(r, entry, SimClock.sim_time, DefenceAnswer.line(answer)))
+	if hit == null:
 		return ""
-	var own := w.faction == player_faction
-	var lines := PackedStringArray(["%s #%d — %s" % ["OWN WEAPON" if own else "DETECTED WEAPON", w.id, w.spec.display_name]])
+	var w := hit as Weapon
+	var lines := PackedStringArray(["OWN WEAPON #%d — %s" % [w.id, w.spec.display_name]])
 	lines.append("Course %03d° · Speed %d kn" % [int(roundf(w.heading_deg)) % 360, int(w.spec.speed_kn)])
-	if own:
-		if w.shooter != null:
-			lines.append("Fired by %s" % w.shooter.callsign)
-		if w.is_interceptor():
-			lines.append("Intercepting weapon #%d · estimated %s" % [w.intercept_target.id, Track._fmt_age(w.time_to_reach_s(w.intercept_target.position))])
-		elif w.target_track != null:
-			lines.append("Target %s · estimated %s to aim point" % [w.target_track.label(), Track._fmt_age(w.time_to_reach_s(w.aim_point))])
-		lines.append("%s · %.1f nm range remaining" % ["Terminal" if w.phase == Weapon.Phase.TERMINAL else "Cruise", maxf(w.spec.max_range_nm - w.distance_flown_nm, 0.0)])
-	else:
-		lines.append("%s · visible to the current platform" % w.threat_class().capitalize())
+	if w.shooter != null:
+		lines.append("Fired by %s" % w.shooter.callsign)
+	if w.is_interceptor():
+		var against := threat_manager.report_chased(w) if threat_manager != null else null
+		if against != null and against.has_place():
+			lines.append("Intercepting weapon %s · estimated %s" % [against.tag(), Track._fmt_age(w.time_to_reach_s(against.position_at(SimClock.sim_time)))])
+		else:
+			lines.append("Intercepting a weapon no longer held")
+	elif w.target_track != null:
+		lines.append("Target %s · estimated %s to aim point" % [w.target_track.label(), Track._fmt_age(w.time_to_reach_s(w.aim_point))])
+	lines.append("%s · %.1f nm range remaining" % ["Terminal" if w.phase == Weapon.Phase.TERMINAL else "Cruise", maxf(w.spec.max_range_nm - w.distance_flown_nm, 0.0)])
 	return "\n".join(lines)
 
 
-## The plotted round nearest the cursor. `inbound_only` skips our own rounds and every
-## interceptor, so an own SAM closing on a round never stands in front of it for a right-click.
-func _weapon_at(screen_pos: Vector2, inbound_only := false) -> Weapon:
+## The plotted round nearest the cursor: one of our own (a Weapon), or a reported one (a
+## ThreatReport), where the report puts it. `inbound_only` skips our own, so an own SAM closing on a
+## round never stands in front of it for a right-click.
+func _weapon_at(screen_pos: Vector2, inbound_only := false) -> RefCounted:
 	if weapon_manager == null or not _chart_accepts_point(screen_pos):
 		return null
 	var observer := reference_unit()
-	var best: Weapon = null
+	var best: RefCounted = null
 	var distance_sq := 12.0 * 12.0
-	for w: Weapon in weapon_manager.in_flight:
-		if w.phase == Weapon.Phase.DEAD:
+	if not inbound_only:
+		for w: Weapon in weapon_manager.in_flight:
+			if not WorldPresentation.own_round_shown(w, player_faction, observer, threat_manager):
+				continue
+			var d := world_to_screen(w.position).distance_squared_to(screen_pos)
+			if d < distance_sq:
+				best = w
+				distance_sq = d
+	for r: ThreatReport in WorldPresentation.reports_shown(threat_manager, observer):
+		if inbound_only and r.category == "air_missile" and CommanderPicture.entry_for(_threats, r).is_empty():
 			continue
-		if inbound_only and (w.faction == player_faction or w.is_interceptor()):
-			continue
-		if not WorldPresentation.weapon_visible(w, player_faction, observer, threat_manager, unit_manager):
-			continue
-		var d := world_to_screen(w.position).distance_squared_to(screen_pos)
+		var d := _report_mark(r).distance_squared_to(screen_pos)
 		if d < distance_sq:
-			best = w
+			best = r
 			distance_sq = d
 	return best
+
+
+## Where a report's mark is on the chart: its place, or the end of its bearing line.
+func _report_mark(r: ThreatReport) -> Vector2:
+	if r.has_place():
+		return world_to_screen(r.position_at(SimClock.sim_time))
+	return world_to_screen(r.bearing_origin + Geo.heading_to_vector(r.bearing_deg) * REPORT_LINE_NM)
+
+
+## How far a bearing on a round is drawn. It says nothing of the range.
+const REPORT_LINE_NM := 12.0
 
 
 func _handle_mouse_button(e: InputEventMouseButton) -> void:
@@ -1552,7 +1586,7 @@ func _right_click(e: InputEventMouseButton) -> void:
 	match String(ctx["kind"]):
 		"weapon":
 			if not e.shift_pressed and _has_controllable_selection():
-				intercept_requested.emit(ctx["weapon"])
+				intercept_requested.emit(ctx["report"])
 				return
 		"track":
 			var t: Track = ctx["track"]
@@ -1611,7 +1645,7 @@ func hover_cursor_shape(screen_pos: Vector2) -> Control.CursorShape:
 		return Control.CURSOR_DRAG
 	if not _has_controllable_selection():
 		return Control.CURSOR_ARROW
-	if hit is Weapon:
+	if hit is ThreatReport:
 		return Control.CURSOR_CROSS
 	match default_contact_verb(hit as Track):
 		"attack":
@@ -1626,15 +1660,15 @@ func hover_cursor_shape(screen_pos: Vector2) -> Control.CursorShape:
 ## the chart shows). The nearest plotted symbol wins over a waypoint.
 func context_at(screen_pos: Vector2) -> Dictionary:
 	var world := screen_to_world(screen_pos)
-	var ctx := {"kind": "water", "unit": null, "weapon": null, "track": null, "waypoint_unit": null, "waypoint_index": -1, "world_pos": world}
+	var ctx := {"kind": "water", "unit": null, "report": null, "track": null, "waypoint_unit": null, "waypoint_index": -1, "world_pos": world}
 	var hit := _symbol_at(screen_pos, true)
 	if hit is Unit:
 		ctx["kind"] = "own_unit"
 		ctx["unit"] = hit
 		return ctx
-	if hit is Weapon:
+	if hit is ThreatReport:
 		ctx["kind"] = "weapon"
-		ctx["weapon"] = hit
+		ctx["report"] = hit
 		return ctx
 	if hit is Track:
 		ctx["kind"] = "track"
@@ -1904,12 +1938,6 @@ func _visible_tracks() -> Array:
 	return CommanderPicture.tracks(track_manager, unit_manager, player_faction)
 
 
-func _threat_visible(_observer: Unit, weapon: Weapon) -> bool:
-	# The hooked unit never decides this. A silent boat's own torpedo detections stay aboard
-	# until it reports, and everything the rest of the force reports is shown regardless.
-	return CommanderPicture.sees_threat(unit_manager, threat_manager, player_faction, weapon)
-
-
 ## Priority navigation keeps a busy watch actionable: confirmed hostiles first, then unknowns,
 ## fresh plots before stale ones, and the nearest problem before a remote one.
 func priority_tracks() -> Array:
@@ -1945,7 +1973,7 @@ func cycle_priority_track(step := 1) -> Track:
 	var next := tracks[index] as Track
 	select_track(next)
 	set_follow_selection(false)
-	center_on(next.position)
+	center_on(symbol_position(next))
 	return next
 
 
@@ -2000,7 +2028,7 @@ func _track_at(screen_pos: Vector2, sample: ChartHover = null) -> Track:
 	for t: Track in (sample.reports if sample != null else _plotted_tracks()):
 		if t.confirmed_destroyed or t.status == Track.Status.LOST or not identity_shown(t.identity):
 			continue
-		var d := world_to_screen(t.position).distance_to(screen_pos)
+		var d := world_to_screen(symbol_position(t)).distance_to(screen_pos)
 		if d <= best_d:
 			best = t
 			best_d = d
@@ -2024,7 +2052,7 @@ func _symbols_at_click(screen_pos: Vector2, full_radius := false, sample: ChartH
 	for t: Track in (sample.reports if sample != null else _plotted_tracks()):
 		if t.confirmed_destroyed or t.status == Track.Status.LOST or not identity_shown(t.identity):
 			continue
-		var d := world_to_screen(t.position).distance_to(screen_pos)
+		var d := world_to_screen(symbol_position(t)).distance_to(screen_pos)
 		if d <= CLICK_RADIUS_PX:
 			distances[t] = d
 			nearest = minf(nearest, d)
@@ -2054,11 +2082,11 @@ func _symbol_at(screen_pos: Vector2, include_inbound := false, sample: ChartHove
 	var closest: RefCounted = _track_at(screen_pos, sample)
 	var distance := INF
 	if closest is Track:
-		distance = world_to_screen((closest as Track).position).distance_squared_to(screen_pos)
+		distance = world_to_screen(symbol_position(closest as Track)).distance_squared_to(screen_pos)
 	if include_inbound:
-		var inbound := _weapon_at(screen_pos, true)
+		var inbound := _weapon_at(screen_pos, true) as ThreatReport
 		if inbound != null:
-			var d := world_to_screen(inbound.position).distance_squared_to(screen_pos)
+			var d := _report_mark(inbound).distance_squared_to(screen_pos)
 			if d <= distance:
 				closest = inbound
 				distance = d
@@ -2112,7 +2140,7 @@ func _check_double_click(screen_pos: Vector2) -> void:
 		elif hit is Unit:
 			center_on(SubmarineComms.reported_position(hit))
 		elif hit is Track:
-			center_on((hit as Track).position)
+			center_on(symbol_position(hit as Track))
 		_last_click_ms = -1000000
 	else:
 		_last_click_ms = now
@@ -2475,21 +2503,18 @@ func reference_unit() -> Unit:
 
 # --- Drawing ----------------------------------------------------------------------------
 
-## Geometry changes on simulation ticks or new detections. Visibility still follows the
-## selected observer every frame, so a disconnected ship cannot inherit another sensor picture.
+## Geometry changes on simulation ticks or new detections. This is the commander's picture, whatever
+## is hooked: a silent boat's own detections stay aboard, everything else reported is shown.
 func _refresh_threats() -> void:
 	_threats.clear()
 	if unit_manager == null or threat_manager == null:
 		return
 	if _threat_cache_time != SimClock.sim_time or _threat_cache_revision != threat_manager.revision:
-		_threat_candidates = AirDefence.inbound_threats(unit_manager, threat_manager, player_faction)
+		_threat_candidates = CommanderPicture.inbound(unit_manager, threat_manager, player_faction)
 		_threat_cache_time = SimClock.sim_time
 		_threat_cache_revision = threat_manager.revision
-	var observer := reference_unit()
 	for entry: Dictionary in _threat_candidates:
-		var w: Weapon = entry["weapon"]
-		var victim: Unit = entry["target"]
-		if w.phase != Weapon.Phase.DEAD and victim.alive and (observer == null or _threat_visible(observer, w)):
+		if (entry["target"] as Unit).alive:
 			_threats.append(entry)
 
 
@@ -3238,7 +3263,7 @@ func _draw_air_missions() -> void:
 		if mission_on_contact(m):
 			if m.target == null or m.base == null or not m.base.alive:
 				continue
-			var tp := world_to_screen(m.target.position)
+			var tp := world_to_screen(symbol_position(m.target))
 			_draw_chart_dashes(world_to_screen(m.base.position), tp, col, 1.0, 8.0)
 			_queue_caption(tp + Vector2(0.0, -18.0), contact_mission_caption(m), 11, COL_READOUT, true)
 			continue
@@ -3632,10 +3657,11 @@ func _draw_weapon_ring() -> void:
 		if not traffic.is_empty():
 			warning += " / TRAFFIC RISK"
 			for contact: Track in traffic:
-				draw_arc(world_to_screen(contact.position), 14.0, 0.0, TAU, 24, Color("ffb45b"), 2.0, true)
-		var solution_label := "SEARCH" if selected_track.is_bearing_only() else "INTERCEPT"
+				draw_arc(world_to_screen(symbol_position(contact)), 14.0, 0.0, TAU, 24, Color("ffb45b"), 2.0, true)
+		# The run down a bearing ends wherever the contact is, so it has no time to give.
+		var solution_label := "SEARCH, " + BearingText.UNRESOLVED if selected_track.is_bearing_only() else "INTERCEPT %ds" % int(check.flight_time_s)
 		if u == reference_unit():
-			_queue_caption(ap + Vector2(10, -8), "%s %ds%s" % [solution_label, int(check.flight_time_s), warning], 11, col)
+			_queue_caption(ap + Vector2(10, -8), solution_label + warning, 11, col)
 
 
 ## A drop can expire between deck cycles, before AviationManager removes it.
@@ -3787,16 +3813,29 @@ static func stale_alpha(t: Track, now: float) -> float:
 	return lerpf(STALE_ALPHA, STALE_FLOOR_ALPHA, clampf(age / STALE_FADE_S, 0.0, 1.0))
 
 
-## Where a bearing-only contact's line starts: the symbol of the unit that took the bearing (for
-## a boat out of touch, where it last reported from), else the place it was taken from. Only a
-## plot with no record of that falls back on the reference unit.
-static func bearing_line_start(t: Track, ref: Unit) -> Vector2:
-	var holder := t.bearing_unit()
-	if holder != null:
-		return SubmarineComms.reported_position(holder)
-	if t.bearing_origin.is_finite():
-		return t.bearing_origin
-	return SubmarineComms.reported_position(ref) if ref != null else Vector2.INF
+## Where a bearing-only contact's line starts: the place the bearing was taken from, which stays put
+## when the unit that took it steams on. Not finite, and no line, without a record of one.
+static func bearing_line_start(t: Track) -> Vector2:
+	return t.bearing_observation()["origin"]
+
+
+## Where the chart draws a contact, and so where it is clicked and centred on: its plot, or for a
+## bearing the far end of the line, as far along it as the plot is carried. The plot itself closes
+## on each new bearing gradually, and can stand well off the line when another unit takes it over.
+static func symbol_position(t: Track) -> Vector2:
+	if not t.is_bearing_only():
+		return t.position
+	var seen := t.bearing_observation()
+	if not seen["valid"]:
+		return t.position
+	var origin: Vector2 = seen["origin"]
+	var along := Geo.heading_to_vector(seen["bearing_deg"])
+	return origin + along * maxf((t.position - origin).dot(along), TrackManager.MIN_BEARING_RANGE_NM)
+
+
+## Where the line for a jammer aimed at one contact runs, from and to.
+static func jam_line(u: Unit) -> Array[Vector2]:
+	return [SubmarineComms.reported_position(u), symbol_position(u.jam_track)]
 
 
 ## Which contact each own jammer is aimed at: a dashed line to it and a dot under its symbol.
@@ -3804,25 +3843,25 @@ func _draw_jamming() -> void:
 	for u in _own_units():
 		if u.jam_track == null or not u.jamming():
 			continue
-		var target := world_to_screen(u.jam_track.position)
-		_draw_chart_dashes(world_to_screen(u.position), target, UITheme.COL_EW, 2.0, 8.0)
+		var ends := jam_line(u)
+		var target := world_to_screen(ends[1])
+		_draw_chart_dashes(world_to_screen(ends[0]), target, UITheme.COL_EW, 2.0, 8.0)
 		if Rect2(Vector2.ZERO, size).has_point(target):
 			draw_circle(target + Vector2(0.0, 15.0), 3.0, UITheme.COL_EW)
 
 
 func _draw_tracks() -> void:
-	var ref := reference_unit()
 	var view := Rect2(Vector2.ZERO, size).grow(64.0)
 	for t: Track in _plotted_tracks():
 		_hover.reports.append(t)
-		var sp := world_to_screen(t.position)
+		var sp := world_to_screen(symbol_position(t))
 		var col := track_color(t)
 		if t.status == Track.Status.STALE:
 			col.a = stale_alpha(t, SimClock.sim_time)
 		if t.is_bearing_only():
 			# A bearing is all this is: a line from the unit that took it, with the contact's number
 			# at its far end. No symbol and no ellipse, because there is no place to put either.
-			var from := bearing_line_start(t, ref)
+			var from := bearing_line_start(t)
 			var end_bar := Vector2.ZERO
 			if from.is_finite():
 				var start := world_to_screen(from)
@@ -4411,15 +4450,24 @@ func _draw_casualty_ticks(u: Unit, sp: Vector2, extent: float) -> void:
 		draw_line(Vector2(x, sp.y - 7.0), Vector2(x, sp.y - 1.0), COL_HOSTILE, 2.0)
 
 
-## Rounds detected inbound on one ship (its `entries` in the threat picture): a pulsing ring, a
-## line back to the round and its time to go.
+## Rounds reported inbound on one ship (its `entries` in the threat picture): a pulsing ring, a
+## line back to the round and its time to go. The line is dashed, and the time marked "?", while who
+## it is meant for is a guess or nobody sees the round any more. A bearing has its own line already.
 func _draw_threat_marks(sp: Vector2, entries: Array) -> void:
 	for entry: Dictionary in entries:
-		var w: Weapon = entry["weapon"]
+		var r: ThreatReport = entry["report"]
+		if r.status == ThreatReport.Status.STALE:
+			continue
 		_threat_ring_points.append(sp)
-		var wp := world_to_screen(w.position)
-		draw_line(wp, sp, Color(COL_HOSTILE, 0.35), 1.0, true)
-		var time_to_go := "%ds" % int(entry["time_s"])
+		if not r.has_place():
+			continue
+		var wp := _report_mark(r)
+		var sure: bool = entry["confidence"] == "probable" and r.active()
+		if sure:
+			draw_line(wp, sp, Color(COL_HOSTILE, 0.35), 1.0, true)
+		else:
+			_draw_chart_dashes(wp, sp, Color(COL_HOSTILE, 0.35), 1.0, 5.0)
+		var time_to_go := ThreatText.short_arrival(r, entry["target"], SimClock.sim_time) + ("" if sure else "?")
 		_queue_caption((wp + sp) * 0.5 + Vector2(4.0, -4.0), time_to_go, 11, COL_READOUT, false, Vector2.INF, _corner_alts(time_to_go, 11, 4.0))
 
 
@@ -4444,8 +4492,8 @@ func _draw_relative_motion() -> void:
 	_queue_caption(middle + Vector2(4, -4), cpa, 11, COL_READOUT, false, Vector2.INF, _corner_alts(cpa, 11, 4.0))
 
 
-## Rounds in flight: own ones always, an opposing one only while the plot holds it. Each is a small
-## filled arrowhead (a dot for a torpedo) in its identity colour with a thin fading trail.
+## Rounds in flight: own ones always, an opposing one as it is reported (_draw_reported_rounds). Each
+## is a small arrowhead (a dot for a torpedo) in its identity colour with a thin fading trail.
 func _draw_weapons() -> void:
 	if weapon_manager == null:
 		return
@@ -4453,7 +4501,6 @@ func _draw_weapons() -> void:
 	var labelled: Dictionary = {}
 	var label_slots: Dictionary = {}
 	var friendly_glyphs := PackedVector2Array()
-	var hostile_glyphs := PackedVector2Array()
 	var trail_points := PackedVector2Array()
 	var trail_colors := PackedColorArray()
 	var visible_chart := Rect2(Vector2(-20, -20), size + Vector2(40, 40))
@@ -4462,7 +4509,7 @@ func _draw_weapons() -> void:
 		if w.phase == Weapon.Phase.DEAD:
 			continue
 		var own := w.faction == player_faction
-		if not Debug.enabled and not WorldPresentation.weapon_visible(w, player_faction, ref, threat_manager, unit_manager):
+		if not Debug.enabled and not WorldPresentation.own_round_shown(w, player_faction, ref, threat_manager):
 			continue  # an undetected round is invisible, which is the whole problem
 		var sp := world_to_screen(w.position)
 		if not visible_chart.has_point(sp):
@@ -4471,29 +4518,17 @@ func _draw_weapons() -> void:
 		# Detailed guidance lines belong to the hooked engagement. Drawing one long dashed
 		# solution for every round in a massed salvo obscures the fleet and dominates redraws.
 		var hooked := selected.has(w.shooter)
-		if w.is_interceptor() and w.intercept_target != null and (hooked or selected.has(w.intercept_target.acquired)):
-			draw_line(sp, world_to_screen(w.intercept_target.position), Color(col, 0.3), 1.0, true)
+		if own and w.is_interceptor():
+			var against := threat_manager.report_chased(w) if threat_manager != null else null
+			if against != null and against.has_place() and (hooked or selected.has(CommanderPicture.entry_for(_threats, against).get("target"))):
+				draw_line(sp, _report_mark(against), Color(col, 0.3), 1.0, true)
 		elif own and hooked and w.target_track != null and w.phase == Weapon.Phase.CRUISE:
 			_draw_chart_dashes(sp, world_to_screen(w.aim_point), Color(col, 0.3), 1.0, 5.0)
-		if _weapon_trails.has(w.id):
-			var arr: PackedVector2Array = _weapon_trails[w.id]
-			var points := PackedVector2Array()
-			var colors := PackedColorArray()
-			for i in arr.size():
-				var point := world_to_screen(arr[i])
-				if not points.is_empty() and point.distance_squared_to(points[-1]) < (64.0 if dense and not hooked else 4.0) and i < arr.size() - 1:
-					continue
-				points.append(point)
-				colors.append(Color(col, 0.05 + 0.35 * float(i + 1) / float(arr.size())))
-			if points.size() >= 2:
-				for i in range(1, points.size()):
-					trail_points.append(points[i - 1])
-					trail_points.append(points[i])
-					trail_colors.append(colors[i])
+		_append_trail(w.id, col, 64.0 if dense and not hooked else 4.0, trail_points, trail_colors)
 		if own:
 			friendly_glyphs.append_array(MapSymbols.ordnance_segments(sp, w.heading_deg, w.spec))
 		else:
-			hostile_glyphs.append_array(MapSymbols.ordnance_segments(sp, w.heading_deg, w.spec))
+			draw_multiline(MapSymbols.ordnance_segments(sp, w.heading_deg, w.spec), COL_HOSTILE, 1.0, true)  # debug only
 		if own and hooked and labelled.size() < 10:
 			var label_key := "%d:%s" % [w.shooter.id if w.shooter != null else -1, w.spec.id]
 			if not labelled.has(label_key):
@@ -4505,12 +4540,57 @@ func _draw_weapons() -> void:
 		if Debug.enabled:
 			_draw_chart_dashes(sp, world_to_screen(w.aim_point), Color(col, 0.4), 1.0, 5.0)
 
+	_draw_reported_rounds(ref, visible_chart, trail_points, trail_colors)
 	if not trail_points.is_empty():
 		draw_multiline_colors(trail_points, trail_colors, 1.0, true)
 	if not friendly_glyphs.is_empty():
 		draw_multiline(friendly_glyphs, COL_FRIENDLY, 1.0, true)
-	if not hostile_glyphs.is_empty():
-		draw_multiline(hostile_glyphs, COL_HOSTILE, 1.0, true)
+
+
+func _append_trail(key: Variant, col: Color, least_px_sq: float, points: PackedVector2Array, colors: PackedColorArray) -> void:
+	if not _weapon_trails.has(key):
+		return
+	var arr: PackedVector2Array = _weapon_trails[key]
+	var from := Vector2.INF
+	for i in arr.size():
+		var point := world_to_screen(arr[i])
+		if from != Vector2.INF:
+			if point.distance_squared_to(from) < least_px_sq and i < arr.size() - 1:
+				continue
+			points.append(from)
+			points.append(point)
+			colors.append(Color(col, 0.05 + 0.35 * float(i + 1) / float(arr.size())))
+		from = point
+
+
+## The other side's rounds, as reported: solid while held, faded and circled by the growing error
+## while carried on unseen, dashed once stale. One held only on a bearing is a line from where the
+## bearing was taken, with who took it.
+func _draw_reported_rounds(ref: Unit, visible_chart: Rect2, trail_points: PackedVector2Array, trail_colors: PackedColorArray) -> void:
+	var now := SimClock.sim_time
+	var held := PackedVector2Array()
+	for r: ThreatReport in WorldPresentation.reports_shown(threat_manager, ref):
+		var sp := _report_mark(r)
+		if not r.has_place():
+			var from := world_to_screen(r.bearing_origin)
+			_draw_chart_dashes(from, sp, Color(COL_HOSTILE, 0.6 if r.active() else 0.25), 1.0, 7.0)
+			if visible_chart.has_point(sp):
+				_queue_caption(sp + Vector2(6.0, 4.0), "%s BRG %s %s%s" % [ThreatText.short_label(r), Geo.format_bearing(r.bearing_deg), r.bearing_by, "" if r.active() else " %s AGO" % Track._fmt_age(r.age_s(now)).to_upper()], 10, COL_HOSTILE)
+			continue
+		if not visible_chart.has_point(sp):
+			continue
+		_append_trail("#%d" % r.number, COL_HOSTILE, 4.0, trail_points, trail_colors)
+		var glyph := MapSymbols.threat_segments(sp, r)
+		if r.active():
+			held.append_array(glyph)
+		else:
+			draw_multiline(glyph, Color(COL_HOSTILE, 0.5 if r.status == ThreatReport.Status.COASTING else 0.25), 1.0, true)
+			_queue_caption(sp + Vector2(9.0, 12.0), "%s %s" % [ThreatText.status_word(r).to_upper(), Track._fmt_age(r.age_s(now))], 10, COL_HOSTILE)
+		var error_px := r.error_at(now) * ppn
+		if error_px > 9.0:
+			draw_arc(sp, error_px, 0.0, TAU, 32, Color(COL_HOSTILE, 0.35), 1.0, true)
+	if not held.is_empty():
+		draw_multiline(held, COL_HOSTILE, 1.0, true)
 
 
 ## The commander's plotting aids, under the plot so no symbol is hidden by one. Their labels are
@@ -4581,7 +4661,7 @@ func _queue_annotation_captions() -> void:
 func _draw_range_circle() -> void:
 	if range_circle == RangeCircle.OFF:
 		return
-	if _range_track != null and (not identity_shown(_range_track.identity) or not _visible_tracks().has(_range_track)):
+	if _range_track != null and (_range_track.is_bearing_only() or not identity_shown(_range_track.identity) or not _visible_tracks().has(_range_track)):
 		return
 	var c := world_to_screen(_range_centre())
 	var nm := range_circle_nm()
@@ -4943,7 +5023,7 @@ func _draw_speaker_rings() -> void:
 		if s is Unit and (s as Unit).alive and own.has(s):
 			at = world_to_screen(SubmarineComms.reported_position(s as Unit))
 		elif s is Track and tracks.has(s):
-			at = world_to_screen((s as Track).position)
+			at = world_to_screen(symbol_position(s as Track))
 		if at != Vector2.INF:
 			draw_arc(at, SPEAKER_RING_PX, 0.0, TAU, 40, COL_READOUT, 1.5, true)
 
@@ -5142,9 +5222,9 @@ func track_hover_lines(t: Track) -> PackedStringArray:
 		lines.append("Fixed site  ·  damage %s" % DataDisplay.damage_text(t))
 	else:
 		lines.append("Kinematics estimating  ·  damage %s" % DataDisplay.damage_text(t))
-	lines.append("Bearing only - range unresolved" if t.is_bearing_only() else "+/-%.1f nm (sensor estimate)" % t.position_error_nm)
+	lines.append(BearingText.line(t, SimClock.sim_time) if t.is_bearing_only() else "+/-%.1f nm (sensor estimate)" % t.position_error_nm)
 	var ref := reference_unit()
-	if ref != null and SubmarineComms.connected(ref) and ref.radar_emitting() and Detection.is_jammed_toward(ref, t.position):
+	if ref != null and not t.is_bearing_only() and SubmarineComms.connected(ref) and ref.radar_emitting() and Detection.is_jammed_toward(ref, t.position):
 		lines.append("Radar jammed on this bearing")
 	lines.append(contact_hint(default_contact_verb(t) if _has_controllable_selection() else ""))
 	return lines

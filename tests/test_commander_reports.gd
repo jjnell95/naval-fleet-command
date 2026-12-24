@@ -139,12 +139,16 @@ func test_a_local_picture_joins_the_plot_only_while_its_owner_can_report() -> vo
 func test_private_detection_waits_then_announces_once_when_checkin_reports_it() -> void:
 	_setup()
 	var threat := _torpedo()
+	_main.simulation.threat_manager.threat_detected.connect(_main._on_threat_detected)
 	_main.simulation.threat_manager.mark_detected("BLUE", threat, SimClock.sim_time, _boat)
-	_main._on_threat_detected("BLUE", threat)
+	# Spec change (observed information): the side's detection was signalled at once and held back
+	# here. Now nothing outside the boat is told, not even that the side has given out a number.
 	_assert_no_live_reports()
-	assert_eq(_main._unannounced.size(), 1)
+	assert_eq(_main._unannounced.size(), 0)
+	assert_true(_main.simulation.threat_manager.report_on(_boat, threat).number < 0)
 	_boat.depth_m = SubmarineComms.DEPTH_M
-	_main._announce_unannounced_threats()
+	_main.simulation.threat_manager.begin_cycle(SimClock.sim_time)
+	assert_eq(_main.simulation.threat_manager.report_on(_boat, threat).number, 1)
 	assert_true(_main.radio.journal.size() == 1 and _main.radio.journal[0].contains("TORPEDO IN THE WATER"))
 	assert_eq(_main._unannounced.size(), 0)
 	assert_eq(_voice.reported_events, ["torpedo_inbound"])
@@ -183,11 +187,12 @@ func test_shared_detection_still_reaches_commander_while_silent_boat_is_selected
 	_main.simulation.unit_manager.add_unit(escort)
 	var threat := _torpedo()
 	_main.simulation.threat_manager.mark_detected("BLUE", threat, 0.0, escort)
-	_main._on_threat_detected("BLUE", threat)
+	var report := _main.simulation.threat_manager.report_on(escort, threat)
+	_main._on_threat_detected("BLUE", report)
 	assert_eq(_main.radio.journal.size(), 1)
 	assert_true(_main._unannounced.is_empty())
-	assert_true(WorldPresentation.weapon_visible(threat, "BLUE", _boat, _main.simulation.threat_manager, _main.simulation.unit_manager))
-	assert_eq(_main._nearest_own_unit(threat), escort, "the connected watch makes the report")
+	assert_true(WorldPresentation.reports_shown(_main.simulation.threat_manager, _boat).has(report))
+	assert_eq(_main._nearest_own_unit(report), escort, "the connected watch makes the report")
 	_done()
 
 
@@ -305,7 +310,7 @@ func test_rocket_splashdown_calls_the_torpedo_once_but_counts_one_inbound_round(
 		if reported:
 			_boat.depth_m = SubmarineComms.DEPTH_M
 		tm.mark_detected("BLUE", w, 0.0, _boat)
-		tm.forget(w)
+		tm.on_payload_delivered(w)
 		w.delivery_spec = w.spec
 		w.spec = DataDB.weapon(w.delivery_spec.delivery_payload_id)
 		_boat.depth_m = SubmarineComms.DEPTH_M
@@ -323,38 +328,41 @@ func test_save_between_rocket_alarm_and_payload_keeps_one_inbound_round() -> voi
 	(Engine.get_main_loop() as SceneTree).root.add_child(main)
 	main.start_scenario("res://data/scenarios/cold_war_01_convoy.json")
 	main._on_briefing_start(true)
+	var tm := main.simulation.threat_manager
+	var own: Unit = main.simulation.unit_manager.get_engageable_units("BLUE")[0]
 	var w := Weapon.new()
 	w.id = 42
 	w.spec = DataDB.weapon("rgm_139_vla")
 	w.faction = "RED"
-	main._announce_threat(w)
-	var remote := Weapon.new()
-	remote.id = w.id + 1
-	remote.spec = DataDB.weapon("cw90_mk46")
-	remote.faction = "RED"
-	main._unannounced.append(remote)
+	w.position = own.position + Vector2(0, 3)
+	w.heading_deg = 180.0
+	tm.mark_detected("BLUE", w, SimClock.sim_time)
+	assert_eq(main._stats.hostile_rounds, 1, "the rocket is called")
+	# Spec change (observed information): a pending call was saved as a round's own id and
+	# restored as the round. It is the report's number now, and the reports are saved with the battle.
+	main._unannounced.append(77)
 	var screen: Dictionary = bytes_to_var(var_to_bytes(main._capture_presentation()))
 	assert_eq(Main.SavedPresentation.validate(screen), "")
-	main._on_own_round_resolved(w)
-	assert_true(main._reported_rockets.is_empty())
-	var restored := Weapon.new()
-	restored.id = remote.id
-	restored.spec = remote.spec
-	restored.faction = remote.faction
-	main.simulation.weapon_manager.in_flight.append(restored)
+	main._unannounced.clear()
 	main._restore_presentation(screen)
-	assert_eq(main._unannounced, [restored], "deferred call uses the restored weapon instance")
+	assert_eq(main._unannounced, [77] as Array[int], "the deferred call is still pending")
+	main._unannounced.clear()
+	tm.on_payload_delivered(w)
 	w.delivery_spec = w.spec
 	w.spec = DataDB.weapon(w.delivery_spec.delivery_payload_id)
-	main._announce_threat(w)
+	tm.mark_detected("BLUE", w, SimClock.sim_time)
+	assert_true(tm.report_on(own, w).linked_number > 0, "the torpedo is tied to the rocket it was seen to come from")
 	assert_eq(main._stats.hostile_rounds, 1)
-	screen.reported_rockets = ["bad ID"]
+	screen.pending_reports = ["bad ID"]
 	assert_true(not Main.SavedPresentation.validate(screen).is_empty())
-	screen.erase("reported_rockets")
+	# A save from before reports had numbers names the round.
+	screen.erase("pending_reports")
+	screen.pending_threats = [42]
+	main._restore_presentation(screen)
+	assert_eq(main._unannounced, [tm.report_on(own, w).number] as Array[int])
 	screen.erase("pending_threats")
 	main._restore_presentation(screen)
 	assert_true(main._unannounced.is_empty())
-	assert_true(main._reported_rockets.is_empty())
 	main.free()
 	SimClock.set_speeds(scales)
 	SimClock.set_speed_index(rate)

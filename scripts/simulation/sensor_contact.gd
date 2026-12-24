@@ -30,6 +30,8 @@ var placed := false
 var visual_identification := false
 ## Whether the look was close enough to read a name as well as recognise a class.
 var visual_named := true
+## What a lookout makes out of a ship's damage: "", "smoke" or "heavy" (Detection.visible_damage).
+var visible_damage := ""
 var altitude_m := -1.0
 var source := "radar"  # radar | sonar_passive | sonar_active | sonar_cz | esm | sonobuoy
 ## The set that made this observation: its catalogue id and display name. Empty when it came from
@@ -53,6 +55,13 @@ static func make(target_unit: Unit, pos: Vector2, error_nm: float, quality_value
 	if source_name == "radar" and target_unit.in_flight():
 		c.altitude_m = target_unit.altitude_m
 	return c
+
+
+## Which of the assessment's sources this look counts as.
+func report_source() -> String:
+	if source == "visual":
+		return "lookout"
+	return "radar" if source == "radar" else "sonar"
 
 
 func set_sensor(sensor: SensorSpec) -> void:

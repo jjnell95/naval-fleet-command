@@ -100,7 +100,15 @@ func test_a_hit_on_a_track_held_neutral_is_an_alert_and_never_a_good_hit() -> vo
 	t.identity = "NEUTRAL"
 	var spec: WeaponSpec = main.map.selected[0].weapons[0]
 	var before := main.radio.journal.size()
+	# Spec change (observed information): the plot holding her was enough for the hit to be reported.
+	# It now takes somebody who saw it.
+	for u: Unit in sim.unit_manager.get_faction_units(sim.player_faction):
+		u.position = t.truth.position + Vector2(30, 0)
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, t.truth, true)
+	notice(sim)
+	assert_eq(main.radio.journal.size(), before, "held on the plot alone, nothing is known of the hit")
+	put_lookout_by(sim, t.truth)
+	notice(sim)
 	var lines: Array = main.radio.journal.slice(before)
 	assert_eq(lines.size(), 1, "one line for the hit: %s" % str(lines))
 	assert_true(str(lines[0]).contains("Hit on neutral"), "it says a neutral was hit: %s" % str(lines))
@@ -111,8 +119,12 @@ func test_a_hit_on_a_track_held_neutral_is_an_alert_and_never_a_good_hit() -> vo
 	assert_true(h != null, "the plot holds a contact of the other side")
 	if h != null:
 		before = main.radio.journal.size()
+		h.identity = "HOSTILE"
+		put_lookout_by(sim, h.truth)
 		sim.weapon_manager.weapon_impact.emit(sim.player_faction, spec, h.truth, true)
-		assert_true(str(main.radio.journal[-1]).ends_with("Hit"), "a hit on any other contact reads as before: %s" % str(main.radio.journal.slice(before)))
+		notice(sim)
+		# Spec change (observed information): the line was a bare "Hit"; it now names who saw it.
+		assert_true(str(main.radio.journal[-1]).contains("Hit seen on track %s (lookout, " % DataDisplay.track_number_for_track(h)), "a hit on any other contact is good news: %s" % str(main.radio.journal.slice(before)))
 		assert_eq(str(main.map._radio.entries[-1]["severity"]), "good")
 	_close(main)
 
@@ -226,28 +238,34 @@ func test_space_does_not_dismiss_the_debrief_and_it_reopens() -> void:
 func _classic_raid(main: Main) -> Array:
 	for step in 340:
 		SimClock.advance(5.0)
-		var held: Array = main._commander_inbound().filter(func(e: Dictionary) -> bool: return not (e["weapon"] as Weapon).spec.is_torpedo())
+		var held: Array = main._commander_inbound().filter(func(e: Dictionary) -> bool: return (e["report"] as ThreatReport).active() and (e["report"] as ThreatReport).category != "torpedo")
 		if held.size() >= 2:
 			return held
 	return []
 
 
-func _cleared(w: Weapon) -> bool:
-	return not w.intercept_cleared.is_empty()
+## The clearance is kept with the round, which only the simulation can reach from a report.
+func _round(main: Main, e: Dictionary) -> Weapon:
+	return main.simulation.threat_manager.round_for(e["report"])
+
+
+func _cleared(main: Main, e: Dictionary) -> bool:
+	var w := _round(main, e)
+	return w != null and not w.intercept_cleared.is_empty()
 
 
 func test_classic_x_with_nothing_hooked_orders_the_force_to_engage() -> void:
 	var main := _open("gulf_01_hormuz.json", GameOptions.classic())
 	var held := _classic_raid(main)
 	assert_true(held.size() >= 2, "the raid is held (%d rounds)" % held.size())
-	assert_true(held.all(func(e: Dictionary) -> bool: return not _cleared(e["weapon"])), "manual defence: no SAM is cleared before the order")
+	assert_true(held.all(func(e: Dictionary) -> bool: return not _cleared(main, e)), "manual defence: no SAM is cleared before the order")
 	var sams_before := int(main._stats["launched"])
 	main._process(1.0)
 	assert_true(main.data_display.threat_text.contains("X ENGAGES %d UNCLEARED" % held.size()), "the banner says X engages, and how many wait: %s" % main.data_display.threat_text)
 	main.map.clear_selection()
 	_key(main, KEY_X)
 	assert_true(main.radio.last_advice != "Select a controllable platform first", "the order is not refused for want of a hook")
-	assert_true(held.any(func(e: Dictionary) -> bool: return _cleared(e["weapon"])), "the force's ships are cleared on the rounds they hold")
+	assert_true(held.any(func(e: Dictionary) -> bool: return _cleared(main, e)), "the force's ships are cleared on the rounds they hold")
 	assert_true(_journal(main, ["Force engaging inbound weapons"]).size() == 1, "one receipt for the force: %s" % main.radio.latest_text)
 	SimClock.advance(10.0)
 	assert_true(int(main._stats["launched"]) > sams_before, "and interceptors are away (%d)" % (int(main._stats["launched"]) - sams_before))
@@ -266,7 +284,7 @@ func test_classic_x_with_a_helicopter_or_a_contact_hooked_still_reaches_the_forc
 	assert_true(bystander != null, "the force has a unit with no anti-missile weapons (the tanker)")
 	main.map.select_units([bystander])
 	_key(main, KEY_X)
-	assert_true(held.any(func(e: Dictionary) -> bool: return _cleared(e["weapon"])), "X with %s hooked goes to the ships that can engage" % bystander.callsign)
+	assert_true(held.any(func(e: Dictionary) -> bool: return _cleared(main, e)), "X with %s hooked goes to the ships that can engage" % bystander.callsign)
 	_close(main)
 
 
@@ -283,7 +301,7 @@ func test_a_hooked_ship_that_refuses_the_intercept_still_says_why() -> void:
 	main.map.select_units([ship])
 	_key(main, KEY_X)
 	assert_eq(main.radio.last_advice, "Cannot intercept: weapons hold", "a hooked missile-defence ship keeps her own answer")
-	assert_true(held.all(func(e: Dictionary) -> bool: return not _cleared(e["weapon"])), "and nobody else fires for her")
+	assert_true(held.all(func(e: Dictionary) -> bool: return not _cleared(main, e)), "and nobody else fires for her")
 	_close(main)
 
 
@@ -297,15 +315,18 @@ func test_the_x_cue_counts_every_uncleared_round_not_only_the_first() -> void:
 			ship = u
 			break
 	# The most urgent round was cleared by an earlier order; the ones behind it were not.
-	var first: Weapon = main._commander_inbound()[0]["weapon"]
+	var first: Weapon = _round(main, main._commander_inbound()[0])
 	first.intercept_cleared.append(ship.id)
 	main._process(1.0)
-	var waiting: int = main._commander_inbound().filter(func(e: Dictionary) -> bool: return not (e["weapon"] as Weapon).spec.is_torpedo() and not _cleared(e["weapon"])).size()
+	var waiting: int = main._commander_inbound().filter(func(e: Dictionary) -> bool: return (e["report"] as ThreatReport).active() and (e["report"] as ThreatReport).category != "torpedo" and not _cleared(main, e)).size()
 	assert_true(waiting >= 1)
+	assert_eq(main.data_display.threat_text.get_slice(" - ", 2), "X ENGAGES %d UNCLEARED" % waiting, "straight after the count, where a narrow pane does not cut it")
+	assert_true(not main.data_display.threat_text.contains("UNSEEN"), "and nothing after the time")
 	assert_true(main.data_display.threat_text.contains("X ENGAGES %d UNCLEARED" % waiting), "the cue stays for the %d rounds still waiting: %s" % [waiting, main.data_display.threat_text])
 	for e: Dictionary in main._commander_inbound():
-		if not (e["weapon"] as Weapon).intercept_cleared.has(ship.id):
-			(e["weapon"] as Weapon).intercept_cleared.append(ship.id)
+		var w := _round(main, e)
+		if w != null and not w.intercept_cleared.has(ship.id):
+			w.intercept_cleared.append(ship.id)
 	main._process(1.0)
 	assert_true(not main.data_display.threat_text.contains("X ENGAGES"), "and goes once every held round is cleared: %s" % main.data_display.threat_text)
 	_close(main)
@@ -452,7 +473,10 @@ func test_a_salvo_shot_down_is_reported_in_one_line() -> void:
 	var rounds := _own_rounds(main)
 	assert_eq(rounds.size(), 3, "three rounds are in the air")
 	var before := main.radio.journal.size()
+	# Spec change (observed information): the salvo used to be reported shot down wherever it was.
+	# These are shot down within sight of our own ship; one out of sight is only said to be due.
 	for w: Weapon in rounds:
+		w.position = f["own"][0].position + Vector2(1, 0)
 		wm.defeat_weapon(w, "INTERCEPTED", f["enemy"])
 	SimClock.advance(6.0)
 	var said: Array = main.radio.journal.slice(before)
@@ -478,9 +502,11 @@ func test_a_miss_the_plot_can_see_is_reported() -> void:
 	w.acquired = f["enemy"]
 	w.phase = Weapon.Phase.DEAD
 	w.dead_reason = "MISS"
+	# Spec change (observed information): a plot of the target used to be enough to see the miss.
+	put_lookout_by(main.simulation, f["enemy"])
 	SimClock.advance(6.0)
 	var said: Array = main.radio.journal.slice(before)
-	assert_true(said.size() == 1 and str(said[0]).ends_with("at track %s missed" % DataDisplay.track_number_for_track(f["track"])), "the miss is said: %s" % str(said))
+	assert_true(said.any(func(l: String) -> bool: return l.ends_with("at track %s missed" % DataDisplay.track_number_for_track(f["track"]))), "the miss is said: %s" % str(said))
 	_close(main)
 
 
@@ -590,6 +616,7 @@ func test_chaff_ordered_with_no_seeker_in_reach_says_so() -> void:
 	# With the seeker inside the reach of chaff there is nothing to add.
 	ship.countermeasure_reload_s = 0.0
 	w.position = ship.position + Vector2(0, 2.0)
+	main.simulation.threat_manager.mark_detected("BLUE", w, SimClock.sim_time, ship)
 	before = main.radio.journal.size()
 	_key(main, KEY_D)
 	assert_eq(ship.decoys, packs - 2)
@@ -778,14 +805,22 @@ func test_an_own_round_that_hits_an_unidentified_ship_it_was_not_fired_at_is_an_
 	w.dead_reason = "HIT"
 	var fast := SimClock.speeds().size() - 1
 	SimClock.set_speed_index(fast)
+	# Spec change (observed information): the alert came from the impact itself; now from the lookout.
+	# Spec change (observed information): the round's own target used to say it had strayed. The plot now has to
+	# have a round due at another contact near by.
+	round_due(f["track"], MISSILE, SimClock.sim_time)
+	put_lookout_by(sim, merchant)
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, w.spec, merchant, true)
+	notice(sim)
 	var line := str(main.radio.journal[-1])
 	assert_true(line.contains("Hit on %s" % bystander.label()) and line.contains("not the contact fired at"), "the radio says the round took another ship: %s" % line)
 	assert_eq(str(main.map._radio.entries[-1]["severity"]), "alert", "as an alert, not a good hit")
 	assert_eq(SimClock.speed_index, 0, "and the clock stops for it")
 	# The same weapon on the contact it was fired at is the good line.
+	put_lookout_by(sim, f["enemy"])
 	sim.weapon_manager.weapon_impact.emit(sim.player_faction, w.spec, f["enemy"], true)
-	assert_true(str(main.radio.journal[-1]).ends_with("Hit"), str(main.radio.journal[-1]))
+	notice(sim)
+	assert_true(str(main.radio.journal[-1]).contains("Hit seen on track"), str(main.radio.journal[-1]))
 	assert_eq(str(main.map._radio.entries[-1]["severity"]), "good")
 	_close(main)
 

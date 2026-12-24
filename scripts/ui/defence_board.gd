@@ -1,7 +1,7 @@
 class_name DefenceBoard
 extends Control
-## Threat evaluation and weapons assignment board. Reads only friendly readiness and already
-## detected threats: no ground-truth enemy access.
+## Threat evaluation and weapons assignment board. Reads only friendly readiness and what the
+## force has reported of the rounds coming at it (ThreatReport): no ground-truth enemy access.
 
 var contacts: ContactPanel
 var _timer := 0.0
@@ -10,7 +10,7 @@ var _font: Font
 
 func _ready() -> void:
 	_font = UITheme.body_font()
-	tooltip_text = "Detected inbound weapons only. Channel load counts anti-aircraft and missile interception engagements. Magazine counts are rounds, not VLS cells. Emissions and damage affect readiness."
+	tooltip_text = "Reported inbound weapons only: what your ships have measured, with '?' on a target that is a guess and '--' where no range is held. Channel load counts anti-aircraft and missile interception engagements. Magazine counts are rounds, not VLS cells. Emissions and damage affect readiness."
 	visibility_changed.connect(_sync_visibility)
 	_sync_visibility()
 
@@ -139,27 +139,31 @@ func layout() -> Dictionary:
 	var rows: Array = []
 	var fit := maxi(1, int(floor((size.y - 44.0 - ROWS_RESERVE) / ROW_H)))
 	var shown := threats.size() if threats.size() <= fit else maxi(1, fit - 1)
-	var committed := AirDefence._count_committed(m.weapon_manager)
+	var now := SimClock.sim_time
 	var name_w := size.x * 0.42 - 20.0
 	for i in mini(shown, threats.size()):
 		var t: Dictionary = threats[i]
-		var w: Weapon = t["weapon"]
+		var r: ThreatReport = t["report"]
+		var target: Unit = t["target"]
 		var tti := float(t["time_s"])
-		var tail := "%ds · %d up" % [int(tti), int(committed.get(w.id, 0))]
-		var engaging := AirDefence.engaging_units(m.weapon_manager, w)
+		# When it could arrive, then who has it or why nobody does. One no longer seen says so first.
+		var when := ThreatText.short_arrival(r, target, now) if r.active() else "%s %s" % [ThreatText.status_word(r).to_upper(), Track._fmt_age(r.age_s(now))]
+		var what := ""
+		var engaging := AirDefence.engaging_units(m.weapon_manager, r)
 		if not engaging.is_empty():
 			# Who has the round: the first shooter, and how many more ships are on it.
 			var who := fit_words(_short_name(engaging[0].callsign), 80.0, 10)
-			tail = "%ds · %s%s" % [int(tti), who, "" if engaging.size() == 1 else " +%d" % (engaging.size() - 1)]
-		if w.spec.is_torpedo():
-			tail = "%ds · %s" % [int(tti), torpedo_answer(t["target"])]
+			what = "%s%s" % [who, "" if engaging.size() == 1 else " +%d" % (engaging.size() - 1)]
+		elif r.active():
+			what = DefenceAnswer.force(m.unit_manager, m.threat_manager, m.weapon_manager, r, target, now)["short"]
+		var tail := when if what == "" else "%s · %s" % [when, what]
 		var tw := _font.get_string_size(tail, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
 		var target_w := size.x - size.x * 0.44 - tw - 20.0
 		rows.append({
-			"weapon": fit_words("%s %s" % [threat_kind(w), w.spec.compact_name()], name_w, 11),
-			"target": fit_words("→ %s" % _short_name((t["target"] as Unit).callsign), target_w, 10),
+			"weapon": fit_words("%s %s" % [r.tag(), ThreatText.short_label(r)], name_w, 11),
+			"target": _target_text(target, t["confidence"] == "probable", target_w),
 			"tail": tail,
-			"colour": UITheme.COL_RED if tti < 30.0 else UITheme.COL_AMBER,
+			"colour": UITheme.COL_DIM if not r.active() else (UITheme.COL_RED if tti < 30.0 or (is_inf(tti) and r.close) else UITheme.COL_AMBER),
 		})
 	var networked := 0
 	for u: Unit in ships:
@@ -181,20 +185,16 @@ func layout() -> Dictionary:
 	}
 
 
-## The short word for what a round is, for the threat row.
-static func threat_kind(w: Weapon) -> String:
-	match w.threat_class():
-		"ballistic":
-			return "BM"
-		"torpedo":
-			return "TORP"
-		"shell":
-			return "GUN"
-	return "MSL"
-
-
 ## As much of `text` as fits `width` px, cut between words: a hull number in brackets goes first,
 ## then words from the end; a single word too long for the space ends in an ellipsis.
+## The ship it seems to be after. The mark of a guess stays however short the name has to be.
+func _target_text(target: Unit, sure: bool, width: float) -> String:
+	var mark := "" if sure else "?"
+	if _font == null:
+		_font = UITheme.body_font()
+	return fit_words("→ %s" % _short_name(target.callsign), width - _font.get_string_size(mark, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x, 10) + mark
+
+
 func fit_words(text: String, width: float, font_size: int) -> String:
 	if _font == null:
 		_font = UITheme.body_font()
@@ -211,15 +211,3 @@ func fit_words(text: String, width: float, font_size: int) -> String:
 	while word.length() > 1 and not fits.call(word + "…"):
 		word = word.left(-1)
 	return word + "…"
-
-
-## What the ship a torpedo is running at has against it, in a word for the threat row: no SAM is ever
-## "up" against a torpedo, so the row says whether anti-torpedo rounds, decoys or only her speed are.
-static func torpedo_answer(u: Unit) -> String:
-	if u == null:
-		return "EVADE"
-	if TorpedoDefence.hard_kill_weapon(u) != null:
-		return "ATT + DECOY" if u.spec.towed_torpedo_decoy or u.torpedo_decoys > 0 else "ATT"
-	if u.spec.towed_torpedo_decoy or u.torpedo_decoys > 0:
-		return "DECOY"
-	return "EVADE"

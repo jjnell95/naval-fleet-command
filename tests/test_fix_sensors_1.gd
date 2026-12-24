@@ -324,14 +324,20 @@ func test_a_bearing_line_starts_at_the_unit_that_hears_the_contact() -> void:
 		return
 	var moved := 0.0
 	var last := t.position
+	var swung := 0.0
+	var last_bearing := float(t.bearing_observation()["bearing_deg"])
 	for second in 60:
 		_run(1.0)
+		var bearing := float(t.bearing_observation()["bearing_deg"])
+		swung += absf(Geo.heading_delta(last_bearing, bearing))
+		last_bearing = bearing
 		# Sideways movement of the line's end, not the aircraft carrying the line along with it.
 		moved += maxf(last.distance_to(t.position) - Geo.knots_to_nm_per_s(p8.speed_kn), 0.0)
 		last = t.position
 	assert_true(moved / 60.0 < 0.3, "the line does not jitter with every look (%.2f nm a second)" % (moved / 60.0))
+	assert_true(swung / 60.0 < 0.5 * t.bearing_accuracy, "nor does the bearing as shown (%.2f degrees a second)" % (swung / 60.0))
 	assert_eq(t.bearing_unit(), p8, "the plot knows whose bearing it is")
-	var start := TacticalMap.bearing_line_start(t, burke)
+	var start := TacticalMap.bearing_line_start(t)
 	assert_true(start.distance_to(p8.position) < 0.5, "the chart draws the line from the aircraft, not from the reference ship (%.0f nm from the aircraft)" % start.distance_to(p8.position))
 	var true_bearing := Geo.bearing_deg(p8.position, ship.position)
 	var drawn := Geo.bearing_deg(start, t.position)
@@ -488,7 +494,8 @@ func test_a_lost_ship_is_kept_ten_minutes_and_a_submarine_thirty() -> void:
 	tm.free()
 
 
-## A missile sent at a plot five minutes old finds the ship. Nobody is watching; the plot was moving.
+## A missile sent at a plot five minutes old finds the ship. The plot was moving, and stops only when
+## somebody reports the hit.
 func test_a_hit_on_a_stale_plot_leaves_a_fixed_datum() -> void:
 	var held := _held_then_lost("surface", 28.0, -1.0)
 	var tm: TrackManager = held[0]
@@ -501,9 +508,20 @@ func test_a_hit_on_a_stale_plot_leaves_a_fixed_datum() -> void:
 	tm.on_weapon_impact("BLUE", round, u, true)
 	u.alive = false
 	tm.on_unit_destroyed(u, "BLUE")
+	# Spec change (observed information): an unseen hit used to stop the plot dead, which told the
+	# shooter it had landed.
+	assert_true(t.has_kinematics and t.assessment == "", "nobody saw it, and the plot says nothing of it")
+	tm.enter_assessment("BLUE", t, "unobserved", "weapon timing", "", "low", "", 300.0)
+	assert_true(t.has_kinematics, "nor is a salvo falling due a reason to stop it")
+	var watch := Unit.new()
+	watch.faction = "BLUE"
+	watch.spec = PlatformSpec.new()
+	watch.spec.has_datalink = true
+	tm.pending_effects[0]["position"] = t.position
+	tm.observe_effect("BLUE", watch, tm.pending_effects[0], {"state": "probable_loss", "source": "sonar", "confidence": "medium", "note": "breaking-up noises"}, 300.0)
 	var at := t.position
 	_coast(tm, 301, 500)
-	assert_true(tm.find_track("BLUE", u) == t, "the plot is kept: nobody saw what the round did")
+	assert_true(tm.find_track("BLUE", u) == t, "the plot is kept: nobody saw the wreck")
 	assert_near(t.position.distance_to(at), 0.0, 0.01, "but it is a datum where the round went in, not a ship sailing on")
 	assert_true(not t.has_kinematics, "with no course and speed")
 	tm.free()

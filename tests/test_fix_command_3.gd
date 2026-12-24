@@ -257,11 +257,11 @@ func _raid(main: Main, at: Unit, spec_id: String, count: int, first_id := 99100)
 		w.spec = DataDB.weapon(spec_id)
 		w.faction = enemy
 		w.position = at.position + Vector2(0.4 * i, 8.0 + 0.5 * i)
-		w.heading_deg = 0
+		w.heading_deg = Geo.bearing_deg(w.position, at.position)
 		w.acquired = at
 		w.phase = Weapon.Phase.TERMINAL
 		sim.weapon_manager.in_flight.append(w)
-		sim.threat_manager.mark_detected(sim.player_faction, w, 0, at)
+		sim.threat_manager.mark_detected(sim.player_faction, w, SimClock.sim_time, at)
 		out.append(w)
 	return out
 
@@ -282,8 +282,10 @@ func test_the_air_defence_board_names_rounds_short_lists_what_fits_and_counts_bm
 	assert_true(rows.size() > 4, "the board lists every row its height has room for, not four: %d" % rows.size())
 	assert_eq(rows.size() + int(shown["more"]), 9, "and counts the rest")
 	for row: Dictionary in rows:
-		assert_true(str(row["weapon"]).begins_with("MSL Qader"), "the round goes by its short name: %s" % row["weapon"])
-		assert_true(str(row["target"]) in ["→ Paul Ignatius (DDG 117)", "→ Paul Ignatius", "→ Paul"], "the ship's name is not cut inside a word: %s" % row["target"])
+		# Spec change (observed information): the row named the exact missile at first sight. It names
+		# the kind, under the side's own number, until a seeker has been listened to.
+		assert_true(str(row["weapon"]).begins_with("#") and str(row["weapon"]).ends_with(" MSL"), "the round goes by its number and kind: %s" % row["weapon"])
+		assert_true(str(row["target"]).trim_suffix("?") in ["→ Paul Ignatius (DDG 117)", "→ Paul Ignatius", "→ Paul"], "the ship's name is not cut inside a word: %s" % row["target"])
 	# A tall board lists all nine.
 	board.size = Vector2(560, 460)
 	shown = board.layout()
@@ -293,6 +295,8 @@ func test_the_air_defence_board_names_rounds_short_lists_what_fits_and_counts_bm
 	assert_true(interceptors.contains(" SAM / ") and interceptors.ends_with(" BMD"), "a force with ballistic-capable rounds counts them beside the SAMs: %s" % interceptors)
 	# A narrow board cuts at a word, never inside one.
 	assert_eq(board.fit_words("→ Paul Ignatius (DDG 117)", 60.0, 10), "→ Paul", "a tight column keeps whole words")
+	assert_eq(board._target_text(target, false, 60.0), "→ Paul?", "and a guess is still marked as one")
+	assert_eq(board._target_text(target, true, 60.0), "→ Paul")
 	_close(main)
 
 
@@ -301,8 +305,8 @@ func test_a_gun_round_reads_as_gunfire_on_the_board() -> void:
 	var target := _own(main, "Paul Ignatius")
 	assert_true(DataDB.weapon("a190_100mm_gun").is_gun(), "the round is a gun's")
 	var rounds := _raid(main, target, "a190_100mm_gun", 1)
-	assert_eq(DefenceBoard.threat_kind(rounds[0]), "GUN", "a shell is gunfire, not a missile")
-	assert_eq(DefenceBoard.threat_kind(_raid(main, target, "irn_qader", 1, 99200)[0]), "MSL")
+	assert_eq(ThreatText.short_label(ThreatReport.exact(rounds[0])), "GUN", "a shell is gunfire, not a missile")
+	assert_eq(ThreatText.short_label(ThreatReport.exact(_raid(main, target, "irn_qader", 1, 99200)[0])), "MSL")
 	_close(main)
 
 
@@ -356,9 +360,13 @@ func test_the_assessment_board_shows_effectiveness_losses_and_tasks_while_the_mi
 	var enemy := _enemy_ship(main)
 	var fix := SensorContact.make(enemy, enemy.position, 0.2, 1.0, 1.0, 12.0)
 	sim.track_manager.observe_contact(sim.player_faction, fix, SimClock.sim_time, 1.0)
-	assert_true(main._combat_observed(enemy, false))
+	sim.track_manager.find_track(sim.player_faction, enemy).identity = "HOSTILE"
+	# Spec change (observed information): a radar plot of her used to be enough to count the kill.
+	assert_true(not main._combat_observed(enemy, false))
+	put_lookout_by(sim, enemy)
 	enemy.alive = false
 	sim.weapon_manager.unit_destroyed.emit(enemy, sim.player_faction)
+	notice(sim)
 	var own := _own(main, "Duncan")
 	own.alive = false
 	sim.weapon_manager.unit_destroyed.emit(own, "RED")
@@ -652,9 +660,7 @@ func test_gunfire_is_called_as_gunfire_once_without_the_missile_alarm() -> void:
 	var main := _open("gulf_01_hormuz.json")
 	var target := _own(main, "Paul Ignatius")
 	var from := main.radio.journal.size()
-	var shells := _raid(main, target, "a190_100mm_gun", 4)
-	for w: Weapon in shells:
-		main._announce_threat(w)
+	_raid(main, target, "a190_100mm_gun", 4)  # each is called as it is reported
 	var called := main.radio.journal.slice(from).filter(func(l: String) -> bool: return l.contains("UNDER GUNFIRE"))
 	assert_eq(called.size(), 1, "a shoot is called once: %s" % str(main.radio.journal.slice(from)))
 	assert_true(not _said(main, "INCOMING", from) and not _said(main, "MISSILE", from), "and never as a missile")

@@ -74,6 +74,8 @@ var unit_manager: UnitManager:
 
 ## The plot this engagement is fought on. Wiring it also makes it the plot launch discipline is
 ## checked against by callers that reach Combat directly.
+## For telling whether the side that fired an interceptor has seen what became of its round.
+var threat_manager: ThreatManager
 var track_manager: TrackManager:
 	set(value):
 		track_manager = value
@@ -232,10 +234,10 @@ func engagement_check(shooter: Unit, spec: WeaponSpec, track: Track, now: float,
 		return check
 	if not track_guidance_available(shooter, spec, track):
 		check.ok = false
-		check.reason = "RADAR GUIDANCE UNAVAILABLE"
+		check.reason = "RADAR GUIDANCE UNAVAILABLE: %s" % guidance_fault(shooter, spec, track)
 	elif not reserved_round and spec.requires_fire_control_channel() and track.domain == "air" and not channel_available(shooter, track):
 		check.ok = false
-		check.reason = "FIRE CONTROL SATURATED"
+		check.reason = "FIRE CONTROL SATURATED: %d OF %d CHANNELS BUSY" % [channel_targets(shooter).size(), shooter.spec.fire_control_channels]
 	if not reserved_round:
 		check["ready_in_s"] = ready_in_s(shooter, spec, now)
 	return check
@@ -792,8 +794,29 @@ func _hits_terrain(w: Weapon, travel: float) -> bool:
 	return Terrain.first_land_contact(w.position - Geo.heading_to_vector(w.heading_deg) * travel, w.position) >= 0.0
 
 
+## Whether this interceptor's round is gone, dead or turned into the torpedo it carried, and the side
+## that fired it still has the round on its picture because nobody saw it happen.
+func _fate_unknown(w: Weapon) -> bool:
+	var threat := w.intercept_target
+	if threat.phase != Weapon.Phase.DEAD and (threat.delivery_spec == null or w.spec.target_types.has("torpedo")):
+		return false
+	return threat_manager != null and threat_manager.report_chased(w) != null
+
+
 func _step_interceptor(w: Weapon, dt: float) -> void:
 	var threat := w.intercept_target
+	if _fate_unknown(w):
+		# Whoever fired it has not seen what became of the round, so nothing about this missile may say:
+		# it flies out its last solution as it would after one still running somewhere out of sight.
+		if not radar_support_available(w.shooter, w.spec):
+			w.unguided_s += dt
+		var run := minf(w.speed_nm_per_s() * dt, maxf(w.spec.max_range_nm - w.distance_flown_nm, 0.0))
+		w.position += Geo.heading_to_vector(w.heading_deg) * run
+		w.distance_flown_nm += run
+		if w.unguided_s > INTERCEPT_COAST_S or w.distance_flown_nm >= w.spec.max_range_nm:
+			w.phase = Weapon.Phase.DEAD
+			w.dead_reason = "GUIDANCE LOST" if w.unguided_s > INTERCEPT_COAST_S else "RANGE EXHAUSTED"
+		return
 	if threat.phase == Weapon.Phase.DEAD:
 		w.phase = Weapon.Phase.DEAD
 		w.dead_reason = "THREAT ALREADY DEFEATED"
@@ -1190,14 +1213,14 @@ func channel_targets(shooter: Unit) -> Dictionary:
 	if _channel_batch:
 		var held: Dictionary = _channel_cache.get(shooter, {})
 		for target in held.keys():
-			if target is Weapon and target.phase == Weapon.Phase.DEAD:
+			if target is Weapon and target.phase == Weapon.Phase.DEAD and not _still_chased(shooter, target):
 				held.erase(target)
 		return held
 	var targets := {}
 	for w in in_flight:
 		if w.shooter != shooter or w.phase == Weapon.Phase.DEAD or not w.spec.requires_fire_control_channel():
 			continue
-		if w.intercept_target != null and w.intercept_target.phase != Weapon.Phase.DEAD:
+		if w.intercept_target != null and (w.intercept_target.phase != Weapon.Phase.DEAD or _fate_unknown(w)):
 			targets[w.intercept_target] = true
 		elif w.target_track != null and w.target_track.domain == "air":
 			targets[w.target_track] = true
@@ -1205,6 +1228,10 @@ func channel_targets(shooter: Unit) -> Dictionary:
 		if p["shooter"] == shooter and p["spec"].requires_fire_control_channel() and p["track"].domain == "air":
 			targets[p["track"]] = true
 	return targets
+
+
+func _still_chased(shooter: Unit, target: Weapon) -> bool:
+	return threat_manager != null and in_flight.any(func(w: Weapon) -> bool: return w.shooter == shooter and w.intercept_target == target and w.phase != Weapon.Phase.DEAD and _fate_unknown(w))
 
 
 func channel_available(shooter: Unit, target: RefCounted) -> bool:
@@ -1247,7 +1274,7 @@ func _all_channel_targets() -> Dictionary:
 		if w.shooter == null or w.phase == Weapon.Phase.DEAD or not w.spec.requires_fire_control_channel():
 			continue
 		var target: RefCounted = w.intercept_target if w.intercept_target != null else w.target_track
-		if target == null or (target is Weapon and target.phase == Weapon.Phase.DEAD) or (target is Track and target.domain != "air"):
+		if target == null or (target is Weapon and target.phase == Weapon.Phase.DEAD and not _fate_unknown(w)) or (target is Track and target.domain != "air"):
 			continue
 		var held: Dictionary = all.get(w.shooter, {})
 		held[target] = true
@@ -1306,6 +1333,17 @@ static func track_support_available(shooter: Unit, spec: WeaponSpec, track: Trac
 	return shooter.position.distance_to(track.position) <= horizon and not Terrain.masks_line_of_sight(shooter.position, Detection.mast_or_altitude_m(shooter), track.position, altitude)
 
 
+## Which of those tests failed, in the commander's words and in the same order. Reads the plot only.
+static func guidance_fault(shooter: Unit, spec: WeaponSpec, track: Track) -> String:
+	if not radar_support_available(shooter, spec):
+		if float(shooter.components.get("sensors", 1.0)) <= 0.15:
+			return "RADAR OUT OF ACTION"
+		return "RADAR SILENT BY ORDER" if shooter.emcon == Unit.Emcon.SILENT else "RADAR OFF"
+	if track != null and Detection.guidance_jammed(shooter, track.position, 1.0):
+		return "JAMMED ON THAT BEARING"
+	return "CONTACT BELOW THE HORIZON OR BEHIND LAND"
+
+
 ## Whether this interceptor can be guided onto this round: by the shooter's own fire control, or
 ## over the link by a consort's (`network_guide`).
 func guidance_available(shooter: Unit, spec: WeaponSpec, threat: Weapon) -> bool:
@@ -1323,6 +1361,12 @@ func network_guide(shooter: Unit, spec: WeaponSpec, threat: Weapon) -> Unit:
 		if _networked_consort(shooter, u) and interceptor_support_available(u, spec, threat):
 			return u
 	return null
+
+
+## Whether some consort fitted to carry this ship's shot passes `able`. For the displays, which judge a
+## round by the report on it.
+func consort_covers(shooter: Unit, spec: WeaponSpec, able: Callable) -> bool:
+	return _networked_shooter(shooter, spec) and unit_manager.tick_roster().active.any(func(u: Unit) -> bool: return _networked_consort(shooter, u) and able.call(u))
 
 
 ## The same for a shot at an aircraft on the plot.

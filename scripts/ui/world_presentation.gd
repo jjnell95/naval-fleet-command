@@ -350,49 +350,72 @@ static func contact_caption(t: Track, sighted: bool) -> String:
 
 # --- Weapons and buoys -------------------------------------------------------------------
 
-## Rounds in flight: our own always; anyone else's only when the reference unit's picture holds
-## it. With no reference unit there is no picture, so only our own rounds show.
+## Rounds in flight: our own as they fly; anyone else's as the reference unit's picture has reported
+## them, where it says they are and as what it says they are. With no reference unit there is no
+## picture, so only our own rounds show. A round held on a bearing alone has no place to draw it.
 static func weapon_entries(weapon_manager: WeaponManager, threat_manager: ThreatManager, player_faction: String, reference: Unit) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if weapon_manager == null:
 		return out
 	for w: Weapon in weapon_manager.in_flight:
-		if w.phase == Weapon.Phase.DEAD:
+		if not own_round_shown(w, player_faction, reference, threat_manager):
 			continue
-		var own := w.faction == player_faction
-		if not weapon_visible(w, player_faction, reference, threat_manager, weapon_manager.unit_manager):
-			continue
-		var torpedo := w.spec.is_torpedo()
 		var gun := w.spec.type == "gun" or w.spec.type == "ciws"
-		var color := TacticalMap.COL_MISSILE if own else TacticalMap.COL_MISSILE_HOSTILE
-		if w.is_interceptor():
-			color = TacticalMap.COL_INTERCEPTOR
 		out.append({
 			"kind": "weapon", "key": "w:%d" % w.id, "model": w.spec.id,
 			"position": w.position, "heading_deg": w.heading_deg, "has_heading": true,
-			"height_m": weapon_height_m(w), "domain": "weapon", "length_m": TRACER_LENGTH_M if gun else WEAPON_LENGTH_M,
-			"label": "", "sublabel": "", "color": color, "unit": null, "track": null,
-			"weapon": w, "own": own, "torpedo": torpedo, "gun": gun, "interceptor": w.is_interceptor(),
+			"height_m": weapon_height_m(w, 0.0, threat_manager), "domain": "weapon", "length_m": TRACER_LENGTH_M if gun else WEAPON_LENGTH_M,
+			"label": "", "sublabel": "", "color": TacticalMap.COL_INTERCEPTOR if w.is_interceptor() else TacticalMap.COL_MISSILE, "unit": null, "track": null,
+			"weapon": w, "report": null, "speed_kn": w.spec.speed_kn, "own": true, "torpedo": w.spec.is_torpedo(), "gun": gun, "interceptor": w.is_interceptor(),
 			"ballistic": w.spec.profile == "ballistic" and not w.is_interceptor(),
+		})
+	if threat_manager == null:
+		return out
+	for r: ThreatReport in reports_shown(threat_manager, reference):
+		if not r.has_place() or r.status > ThreatReport.Status.COASTING:
+			continue
+		var shell := r.category == "shell"
+		out.append({
+			"kind": "weapon", "key": "threat:%d" % r.number, "model": "",
+			"position": r.position_at(threat_manager.now_s), "heading_deg": r.course_deg, "has_heading": r.has_kinematics,
+			"height_m": report_height_m(r), "domain": "weapon", "length_m": TRACER_LENGTH_M if shell else WEAPON_LENGTH_M,
+			"label": "", "sublabel": "", "color": TacticalMap.COL_MISSILE_HOSTILE, "unit": null, "track": null,
+			"weapon": null, "report": r, "speed_kn": r.speed_kn if r.has_kinematics else 0.0, "own": false, "torpedo": r.category == "torpedo", "gun": shell,
+			"interceptor": r.category == "air_missile", "ballistic": r.category == "ballistic",
 		})
 	return out
 
 
-## Ownership is not a live telemetry channel from a submarine below communication depth.
-## A connected observer may still report the weapon independently. A private detection aboard
-## the selected disconnected boat never reaches either the chart or the 3D view.
-static func weapon_visible(w: Weapon, faction: String, reference: Unit, threats: ThreatManager, units: UnitManager = null) -> bool:
-	if w == null or w.phase == Weapon.Phase.DEAD: return false
-	if w.faction == faction and (w.shooter == null or not SubmarineComms.restricted(w.shooter) or SubmarineComms.connected(w.shooter)):
+## The reports the reference unit's place in the net gives the display: everything the commander has
+## been told while it is on the link, and only its own when it fights alone. For a boat out of touch it
+## is the commander's picture too: her own private detections reach neither the chart nor the 3D view.
+static func reports_shown(threats: ThreatManager, reference: Unit) -> Array[ThreatReport]:
+	var out: Array[ThreatReport] = []
+	if threats == null or reference == null:
+		return out
+	if not reference.datalink_connected() and not ThreatManager.silent(reference):
+		return threats.reports_for(reference)
+	return CommanderPicture.threats(threats, reference.faction)
+
+
+## Ownership is not a live telemetry channel from a submarine below communication depth: her rounds
+## show only while somebody else on the link holds them.
+static func own_round_shown(w: Weapon, faction: String, reference: Unit, threats: ThreatManager) -> bool:
+	if w == null or w.phase == Weapon.Phase.DEAD or w.faction != faction:
+		return false
+	if w.shooter == null or not SubmarineComms.restricted(w.shooter) or SubmarineComms.connected(w.shooter):
 		return true
-	if threats == null: return false
-	if reference != null and (not SubmarineComms.restricted(reference) or SubmarineComms.connected(reference)):
-		return threats.visible_to(reference, w)
-	if reference != null and units != null:
-		for observer: Unit in units.get_faction_units(faction):
-			if SubmarineComms.connected(observer) and observer.datalink_connected() and threats.visible_to(observer, w):
-				return true
-	return false
+	return threats != null and reference != null and threats.held_on_link(faction, w)
+
+
+## Where a reported round is drawn in the vertical: at its measured height, or where its kind flies.
+const REPORT_HEIGHT_M := {"missile": 15.0, "air_missile": 3000.0, "ballistic": 20000.0, "shell": 60.0}
+
+
+static func report_height_m(r: ThreatReport) -> float:
+	if r.category == "torpedo":
+		return -TORPEDO_DEPTH_M
+	return r.altitude_m if r.altitude_m >= 0.0 else float(REPORT_HEIGHT_M.get(r.category, 15.0))
 
 
 ## Where a round is in the vertical. A torpedo runs a few metres down; a ballistic round arcs to
@@ -401,11 +424,13 @@ static func weapon_visible(w: Weapon, faction: String, reference: Unit, threats:
 ## everything else flies at the altitude its detection geometry already assumes. The arc, the dive
 ## and the climb are for the eye: Weapon.flight_altitude_m is what sensors and defences go by.
 ## `ahead_s` carries the round on along its run, for the part of a tick since it last moved.
-static func weapon_height_m(w: Weapon, ahead_s := 0.0) -> float:
+## An interceptor climbs toward the height reported for its round, not the round's own.
+static func weapon_height_m(w: Weapon, ahead_s := 0.0, threats: ThreatManager = null) -> float:
 	if w.spec.is_torpedo():
 		return -TORPEDO_DEPTH_M
 	if w.intercept_target != null:
-		var goal := maxf(weapon_height_m(w.intercept_target, ahead_s), 0.0) if w.intercept_target.spec != null else 0.0
+		var r := threats.report_chased(w) if threats != null else null
+		var goal := maxf(report_height_m(r), 0.0) if r != null else w.spec.altitude_m
 		var climb := clampf((w.time_alive_s + ahead_s) / INTERCEPTOR_CLIMB_S, 0.0, 1.0)
 		return maxf(w.spec.altitude_m, lerpf(w.spec.altitude_m, goal, climb))
 	var ahead_nm := w.speed_nm_per_s() * ahead_s
@@ -478,7 +503,8 @@ static func buoy_entries(aviation_manager: AviationManager, player_faction: Stri
 
 # --- Events ------------------------------------------------------------------------------
 
-## Where the player could witness an event at `pos`, or Vector2.INF when they could not.
+## Where to draw an event at `pos`, or Vector2.INF for nowhere. This places an event the side already
+## knows of; whether it knows is for the evidence to say (TrackManager.assessment_changed).
 ##
 ## With the `target` it happened to (a hit, a miss or a kill), the flash is seen where it happens
 ## when the target is one of ours, or when a lookout of ours could see it: within visual range and
@@ -518,16 +544,21 @@ static func witness_point(pos: Vector2, own_units: Array, tracks: Array, env: Di
 	return best
 
 
-## Whether the player's side could know a combat event happened to (or was fired by) `subject`:
-## one of its own units was involved, or the same witness rule as the 3D view's says it was seen
-## or is on a held contact. Main drops the watch to real time only for these, so the clock never
-## announces a salvo, a hit or a kill the plot does not hold.
-static func combat_observed(subject: Unit, own_involved: bool, own_units: Array, tracks: Array, env: Dictionary) -> bool:
+## Whether the player's side could see for itself a combat event that happened to (or was fired by)
+## `subject`: one of its own units was involved, or a lookout of its own has the subject in sight. A
+## contact on the plot is not a witness: a radar shows where a ship is, not that she has fired or been
+## hit. Main drops the watch to real time only for these and for evidence that has come in, so the
+## clock never announces a salvo or a hit nobody has seen.
+static func combat_observed(subject: Unit, own_involved: bool, own_units: Array, env: Dictionary) -> bool:
 	if own_involved:
 		return true
 	if subject == null:
 		return false
-	return witness_point(subject.position, own_units, tracks, env, subject) != Vector2.INF
+	return own_units.has(subject) or in_visual_range(own_units.filter(_lookout), subject, env)
+
+
+static func _lookout(u: Unit) -> bool:
+	return u != null and u.is_engageable() and (not SubmarineComms.restricted(u) or SubmarineComms.connected(u))
 
 
 ## What an event at `at` happened to, as the view draws it: the entry of a unit of ours or one a

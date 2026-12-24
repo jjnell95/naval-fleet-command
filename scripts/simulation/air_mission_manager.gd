@@ -833,7 +833,9 @@ func _break_from_missiles() -> void:
 			var a: Unit = entry["target"]
 			if not a.is_aircraft() or a.spec.can_hover or not a.airborne() or a.evasion_remaining_s > 0.0:
 				continue
-			if float(entry["time_s"]) > MISSILE_BREAK_S or not threat_manager.visible_to(a, entry["weapon"]):
+			# A seeker heard close by with no range to it is not waited on for one.
+			var r: ThreatReport = entry["report"]
+			if (float(entry["time_s"]) > MISSILE_BREAK_S and not r.close) or not threat_manager.holds(a, r):
 				continue
 			var m := mission_for(a)
 			if m == null or m.kind != AirMission.Kind.CAP:

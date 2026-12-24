@@ -673,8 +673,7 @@ func _render_position(e: Dictionary) -> Vector2:
 			var u: Unit = e.get("unit")
 			speed_nm_s = u.speed_kn / 3600.0 if u != null else 0.0
 		"weapon":
-			var w: Weapon = e.get("weapon")
-			speed_nm_s = w.speed_nm_per_s() if w != null else 0.0
+			speed_nm_s = Geo.knots_to_nm_per_s(float(e.get("speed_kn", 0.0)))
 	return pos + Geo.heading_to_vector(e["heading_deg"]) * speed_nm_s * lead_s
 
 
@@ -1194,7 +1193,8 @@ func _apply_look(rec: Dictionary, e: Dictionary, _focus_key: String) -> void:
 		_set_tint(rec, tint)
 	# A plotted contact is an estimate; the ring on the water says how good one.
 	var ring: MeshInstance3D = rec["ring"]
-	if kind == "plotted":
+	var report: ThreatReport = e.get("report")
+	if kind == "plotted" or report != null:
 		if ring == null:
 			ring = MeshInstance3D.new()
 			ring.mesh = _ring_mesh
@@ -1205,6 +1205,8 @@ func _apply_look(rec: Dictionary, e: Dictionary, _focus_key: String) -> void:
 		var track: Track = e.get("track")
 		if track != null:
 			radius = clampf(maxf(radius, track.position_error_nm * WorldPresentation.NM_TO_M), radius, 3.0 * WorldPresentation.NM_TO_M)
+		if report != null:
+			radius = clampf(report.error_at(sim_now) * WorldPresentation.NM_TO_M, radius, 3.0 * WorldPresentation.NM_TO_M)
 		var root: Node3D = rec["root"]
 		var at := Vector3(root.position.x, 0.0, root.position.z)
 		if e["domain"] == "land":
@@ -1432,7 +1434,7 @@ func _apply_trails(rec: Dictionary, e: Dictionary, base: Vector3, heading: float
 		# A stopped or no longer observed hull must not trail a line back to
 		# a previous position if it is subsequently seen moving elsewhere.
 		_trails.erase(key)
-	if kind == "weapon" and not e.get("torpedo", false) and not e.get("gun", false):
+	if _burns(e):
 		effects.trail_extend(key, pos, float(rec["drawn_m"]), _trail_spacing(e))
 	elif kind == "weapon" and e.get("gun", false) and _warm:
 		_gun_burst(e)
@@ -1460,8 +1462,7 @@ func _speed_kn(e: Dictionary) -> float:
 	var unit: Unit = e.get("unit")
 	if unit != null:
 		return unit.speed_kn
-	var w: Weapon = e.get("weapon")
-	return w.spec.speed_kn if w != null else 0.0
+	return float(e.get("speed_kn", 0.0))
 
 
 ## The view often opens on something that has been under way for an hour. A wake laid straight
@@ -1599,6 +1600,14 @@ func _build_wake(rec: Dictionary, stern: Vector3, astern: Vector3, beam: float, 
 
 # --- Emitters ------------------------------------------------------------------------------
 
+static func _burns(e: Dictionary) -> bool:
+	if e["kind"] != "weapon" or e.get("torpedo", false) or e.get("gun", false):
+		return false
+	var r: ThreatReport = e.get("report")
+	return r == null or (r.source == "visual" and r.active())
+
+
+
 ## Fire and black smoke aboard, a missile's exhaust, an aircraft's engine glow and the downwash
 ## under a hovering helicopter.
 func _apply_emitters(rec: Dictionary, e: Dictionary, at: Vector3, heading: float) -> void:
@@ -1607,11 +1616,10 @@ func _apply_emitters(rec: Dictionary, e: Dictionary, at: Vector3, heading: float
 	var length: float = e["length_m"]
 	var fwd := WorldPresentation.heading_vector(heading)
 	var speed_mps := 0.0
-	var w: Weapon = e.get("weapon")
 	if unit != null:
 		speed_mps = unit.speed_kn * 0.5144
-	elif w != null:
-		speed_mps = w.spec.speed_kn * 0.5144
+	else:
+		speed_mps = float(e.get("speed_kn", 0.0)) * 0.5144
 	var velocity := fwd * speed_mps
 	var eye := camera.global_position if camera != null else Vector3.ZERO
 	var burning: bool = unit != null and unit.fire > 0.0 and (kind == "own" or kind == "visual") and e["domain"] != "air"
@@ -1622,7 +1630,8 @@ func _apply_emitters(rec: Dictionary, e: Dictionary, at: Vector3, heading: float
 	elif rec["fire"] != null and rec["dying_since"] < 0.0:
 		effects.release_fire(rec["fire"])
 		rec["fire"] = null
-	if kind == "weapon" and not e.get("torpedo", false) and not e.get("gun", false):
+	# Smoke and flame are drawn for what is seen to burn: our own rounds, and one a lookout has in sight.
+	if _burns(e):
 		if rec["plume"] == null:
 			rec["plume"] = effects.acquire_plume()
 		var nozzle := at - fwd * length * 0.5

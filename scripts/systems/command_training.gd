@@ -37,7 +37,7 @@ static func record_order(sim: Simulation, u: Unit, order: Order) -> void:
 			if _available(sim, task) and not u.auto_air_defence:
 				var ids: Array = []
 				for weapon: Weapon in sim.threat_manager.get_threats(u.faction):
-					if sim.threat_manager.visible_to(u, weapon) and (order.threat == null or weapon == order.threat): ids.append(weapon.id)
+					if sim.threat_manager.visible_to(u, weapon) and (order.threat_number <= 0 or sim.threat_manager.report_on(u, weapon) == sim.threat_manager.numbered(u, order.threat_number)) and (order.threat == null or weapon == order.threat): ids.append(weapon.id)
 				if not ids.is_empty():
 					task.practice_state["weapon_ids"] = ids
 					task.practice_state["unit_id"] = u.id

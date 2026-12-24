@@ -137,6 +137,9 @@ class Harness:
 				t.course_deg = t.truth.heading_deg
 				t.speed_kn = t.truth.speed_kn
 				t.has_kinematics = true
+		# Spec change (observed information): attacks used to end on the unit's true
+		# death with nobody looking. The harness has no sensors, so a stand-in lookout reports.
+		TestCase.keep_attacked_in_sight(um, now)
 		um.tick(0.25, now)
 		wm.tick(0.25, now)
 
