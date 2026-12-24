@@ -7,7 +7,7 @@ extends RefCounted
 ## so members are only ever appended and none is removed. RETIRED_45 holds the number of an order
 ## for exercise equipment the game no longer has: nothing creates it and no unit acts on it, and it
 ## stays so that SET_REPAIR_PRIORITY and WITHDRAW_SUB_ORDER keep the numbers saved engagements hold.
-enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, RETIRED_45, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER, SET_AIR_INITIATIVE, SET_AUTO_ARRAY, PREPARE_AIRCRAFT, AIRLIFT, RESCUE, EVACUATE }
+enum Type { MOVE, SET_COURSE, SET_SPEED, STOP, CLEAR_WAYPOINTS, ACTIVATE_RADAR, SILENCE_RADAR, ENGAGE, SET_DEPTH, ACTIVE_SONAR, PASSIVE_SONAR, SET_ALTITUDE, LAUNCH_AIRCRAFT, RETURN_TO_BASE, DEPLOY_SONOBUOY, SET_EMCON, SET_ROE, FORM_UP, BREAK_FORMATION, DEPLOY_COUNTERMEASURES, EVADE, RESUME_PLAN, SET_DEFENCE_POLICY, SET_AUTO_COUNTERMEASURES, CANCEL_FIRE, PATROL, INVESTIGATE, ATTACK, RETURN_TO_STATION, SET_AUTO_RETURN, AIR_MISSION, CANCEL_AIR_MISSION, GROUP_ATTACK, CANCEL_GROUP_ATTACK, SET_AIR_DEFENCE_MODE, INTERCEPT, DEPLOY_DIPPING_SONAR, RECOVER_DIPPING_SONAR, SET_SUB_COMMS_INTERVAL, REQUEST_SUB_CHECKIN, ASW_SEARCH, RECOVER_TOWED_ARRAY, SET_READY_ALERT, SNORKEL, DESIGNATE, RETIRED_45, SET_REPAIR_PRIORITY, WITHDRAW_SUB_ORDER, SET_AIR_INITIATIVE, SET_AUTO_ARRAY, PREPARE_AIRCRAFT, AIRLIFT, RESCUE, EVACUATE, JAM }
 
 var type: Type = Type.STOP
 var target_pos := Vector2.ZERO
@@ -96,6 +96,14 @@ static func designate(target: Track, identity: String) -> Order:
 	o.type = Type.DESIGNATE
 	o.track = target
 	o.designation = identity
+	return o
+
+
+## Aim a jammer at one contact's radar, or with no contact spread it over every radar in reach again.
+static func jam(target: Track = null) -> Order:
+	var o := Order.new()
+	o.type = Type.JAM
+	o.track = target
 	return o
 
 
@@ -609,6 +617,8 @@ func describe() -> String:
 			return "DESIGNATE %s %s" % [track.id if track != null else "?", designation]
 		Type.ATTACK:
 			return "ATTACK %s%s" % [track.id if track != null else "?", " with " + weapon_id if weapon_id != "" else ""]
+		Type.JAM:
+			return "JAM %s" % (track.id if track != null else "ALL IN REACH")
 		Type.SET_COURSE:
 			return "COURSE %s" % Geo.format_bearing(heading_deg)
 		Type.SET_SPEED:

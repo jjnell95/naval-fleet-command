@@ -13,6 +13,7 @@ signal investigation_ended(unit: Unit, track: Track, reason: String)
 signal attack_ended(unit: Unit, track: Track, reason: String)
 ## The platform went back to its standing assignment by itself: after a task ("Contact classified",
 ## "Target destroyed") or after refuelling. A return the commander ordered is an ordinary order.
+signal jamming_ended(unit: Unit, track: Track, reason: String)
 signal station_resumed(unit: Unit, reason: String)
 ## A return to station could not be made: the guide was lost, the circuit is blocked, the airframe
 ## is committed to recovery. The platform keeps its present orders.
@@ -186,6 +187,8 @@ func tick(dt: float, now := -1.0) -> void:
 		if u.formation_leader != null:
 			top_speed = u.effective_max_speed()
 			Formation.step(u, top_speed, axes)
+		if u.jam_track != null:
+			_step_jamming(u)
 		var was_blocked := u.coast_blocked
 		Movement.step(u, dt, top_speed)
 		if u.coast_blocked and not was_blocked:
@@ -203,6 +206,45 @@ func tick(dt: float, now := -1.0) -> void:
 		if TickRoster.idle(a):
 			_invalidate_roster()
 			break
+
+
+## An aimed jammer keeps its beam on the plot. When the contact is gone it goes back to covering
+## every radar in reach; silenced or landed, it has simply stopped.
+func _step_jamming(u: Unit) -> void:
+	var t := u.jam_track
+	var reason := ""
+	if not u.jamming():
+		u.jam_track = null
+		return
+	if t.confirmed_destroyed:
+		reason = "Target destroyed"
+	elif t.status == Track.Status.LOST:
+		reason = "Contact lost"
+	elif t.identity in ["FRIENDLY", "NEUTRAL"]:
+		reason = "Contact is not hostile"
+	if reason != "":
+		u.jam_track = null
+		jamming_ended.emit(u, t, reason)
+
+
+## Why this platform cannot aim a jammer at this contact, or "". Judged from the plot alone: whether
+## the contact has a radar, and whether it is on, is for ESM to say.
+static func jam_rejection(u: Unit, track: Track) -> String:
+	if u == null or not u.alive or not u.has_jammer():
+		return "No jammer aboard"
+	if not u.is_engageable() or u.submerged():
+		return "Must be airborne to jam" if u.is_aircraft() else "Cannot jam while submerged"
+	if track == null:
+		return "" if u.jam_track != null else "Already jamming every radar in reach"
+	if track.status == Track.Status.LOST or track.confirmed_destroyed:
+		return "Contact lost"
+	if track.identity in ["FRIENDLY", "NEUTRAL"]:
+		return "Contact is not hostile"
+	if track.domain == "subsurface":
+		return "No radar to jam on a submerged contact"
+	if not track.is_bearing_only() and u.position.distance_to(track.position) > u.jam_reach_nm():
+		return "Out of jamming reach, %.0f nm" % u.jam_reach_nm()
+	return ""
 
 
 ## A task received over the link continues on the boat's own sensor picture once it dives.
@@ -346,6 +388,8 @@ static func can_accept_order(u: Unit, order: Order) -> bool:
 			return TowedArray.capable(u) and (u.array_search_active or u.array_phase != TowedArray.Phase.STOWED)
 		Order.Type.SNORKEL:
 			return SubmarinePower.snorkel_rejection(u, order.automatic) == ""
+		Order.Type.JAM:
+			return jam_rejection(u, order.track) == ""
 		Order.Type.INVESTIGATE:
 			return investigation_rejection(u, order.track) == ""
 		Order.Type.ATTACK:
@@ -1246,6 +1290,7 @@ func clear() -> void:
 			u.deployment_changed.disconnect(_invalidate_roster)
 		u.clear_investigation()
 		u.clear_attack()
+		u.jam_track = null
 		u.home = null
 		u.rescue_ship = null
 		u.recovery_base = null

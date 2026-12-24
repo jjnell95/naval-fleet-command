@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Aimed jamming, December 2026
+
+- Aim a Growler at one radar. Right-click a contact, a bearing included, and choose **Jam this radar**. It loses far more reach than under general jamming and can no longer guide missiles onto distant or small targets. Every other radar is left clear.
+- A dashed line on the chart and the data display show what each Growler is jamming. **Sensors → Jam every radar in reach** goes back to general jamming, which is unchanged.
+
 ## Mines, December 2026
 
 - Fight a minefield. Moored contact mines, moored influence mines and bottom mines lie where a mission puts them, and nobody sees one until a sonar finds it. A contact mine needs a hull deep enough to touch it. An influence mine is likelier to fire for a big ship at speed.

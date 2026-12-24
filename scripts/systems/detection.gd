@@ -42,7 +42,13 @@ static var light := 1.0
 
 ## Electronic attack. A jammer degrades every hostile radar within its reach, but only against
 ## targets lying roughly in the jammer's direction: the noise comes down one bearing.
+##
+## Left alone it covers every hostile radar in reach (barrage). Aimed at one contact, all its power
+## goes into that radar: far deeper on the jammer's bearing, a lesser loss all round it, and its
+## missile guidance suffers with its search. Every other radar is then clear. GAMEPLAY_ESTIMATE.
 const JAM_CONE_DEG := 35.0
+const JAM_AIMED_GAIN := 2.5  # times the set's strength, on the jammer's bearing
+const JAM_AIMED_ALL_ROUND := 0.5  # and off it
 static var jammers: Array = []
 static var _jam_batch := false
 static var _jam_lobes: Dictionary = {}
@@ -122,23 +128,31 @@ static func end_jamming_batch() -> void:
 	_jam_lobes.clear()
 
 
-static func jamming_lobes(observer: Unit) -> Array[Vector2]:
-	var lobes: Array[Vector2] = []
+## One lobe for each jammer working on this observer: its bearing, the share of radar reach left
+## inside the cone about it, and the share left everywhere else.
+static func jamming_lobes(observer: Unit) -> Array[Vector3]:
+	var lobes: Array[Vector3] = []
 	for j: Unit in jammers:
 		if j.faction == observer.faction:
 			continue
+		var aimed := j.jam_track != null
+		if aimed and j.jam_track.truth != observer:
+			continue  # all of it is going into some other radar
 		var distance := observer.position.distance_to(j.position)
 		var bearing := Geo.bearing_deg(observer.position, j.position)
 		for sensor: SensorSpec in j.sensors:
 			if sensor.kind == "jammer" and sensor.jam_range_nm >= distance:
-				lobes.append(Vector2(bearing, 1.0 / (1.0 + sensor.jam_strength)))
+				if aimed:
+					lobes.append(Vector3(bearing, 1.0 / (1.0 + sensor.jam_strength * JAM_AIMED_GAIN), 1.0 / (1.0 + sensor.jam_strength * JAM_AIMED_ALL_ROUND)))
+				else:
+					lobes.append(Vector3(bearing, 1.0 / (1.0 + sensor.jam_strength), 1.0))
 	return lobes
 
 
 static func jam_penalty(observer: Unit, target_pos: Vector2) -> float:
 	if jammers.is_empty():
 		return 1.0
-	var lobes: Array[Vector2]
+	var lobes: Array[Vector3]
 	if _jam_batch:
 		if not _jam_lobes.has(observer):
 			_jam_lobes[observer] = jamming_lobes(observer)
@@ -149,10 +163,24 @@ static func jam_penalty(observer: Unit, target_pos: Vector2) -> float:
 		return 1.0  # every jammer is friendly or out of reach: no bearing to take
 	var factor := 1.0
 	var bearing := Geo.bearing_deg(observer.position, target_pos)
-	for lobe: Vector2 in lobes:
-		if absf(Geo.heading_delta(bearing, lobe.x)) <= JAM_CONE_DEG:
-			factor = minf(factor, lobe.y)
+	for lobe: Vector3 in lobes:
+		factor = minf(factor, lobe.y if absf(Geo.heading_delta(bearing, lobe.x)) <= JAM_CONE_DEG else lobe.z)
 	return factor
+
+
+## Whether aimed jamming has broken this shooter's radar guidance onto something of this size there.
+## Close enough in, the radar burns through and guides again. Barrage noise does not reach this far.
+static func guidance_jammed(shooter: Unit, target_pos: Vector2, signature: float) -> bool:
+	var aimed := false
+	for j: Unit in jammers:
+		aimed = aimed or (j.jam_track != null and j.jam_track.truth == shooter)
+	if not aimed:
+		return false
+	var best := 0.0
+	for s in shooter.sensors:
+		if s.kind == "radar":
+			best = maxf(best, s.range_air_nm)
+	return shooter.position.distance_to(target_pos) > best * signature * shooter.sensor_efficiency() * jam_penalty(shooter, target_pos)
 
 
 ## Whether a radar's picture toward that point is currently degraded, for the display.

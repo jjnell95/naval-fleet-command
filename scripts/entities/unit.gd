@@ -57,6 +57,9 @@ var investigation_identify_only := false
 ## steps it; the fields are the task as the crew would report it. No truth lookup here either.
 var attack_track: Track
 var attack_track_id := ""
+## The one contact whose radar this platform's jammer is aimed at, or null: every hostile radar in
+## reach. See Detection.jamming_lobes.
+var jam_track: Track
 var attack_weapon_id := ""  # a named weapon, or "" for the best one aboard with rounds left
 var attack_phase := ""  # "Intercept track", "Engaging track" ... for the ORDERS line
 var attack_result := ""  # how the last attack ended, readable until other navigation
@@ -655,6 +658,14 @@ func clearing_mines() -> bool:
 	return patrol_active and station_label == Order.MINE_CLEARANCE
 
 
+func jam_reach_nm() -> float:
+	var reach := 0.0
+	for s in sensors:
+		if s.kind == "jammer":
+			reach = maxf(reach, s.jam_range_nm)
+	return reach
+
+
 func jamming() -> bool:
 	return is_engageable() and radar_on and has_jammer() and not submerged()
 
@@ -871,6 +882,12 @@ func apply_order(order: Order) -> void:
 			radar_on = true
 		Order.Type.SILENCE_RADAR:
 			radar_on = false
+		Order.Type.JAM:
+			jam_track = order.track
+			if order.track != null:
+				# Told to jam, she transmits, whatever emission control said before.
+				emcon = Emcon.FREE
+				radar_on = true
 		Order.Type.ENGAGE:
 			pass  # routed to WeaponManager by Simulation
 		Order.Type.SET_DEPTH:

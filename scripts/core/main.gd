@@ -477,6 +477,9 @@ func _ready() -> void:
 		if from_unit == null or from_unit.faction != simulation.player_faction or simulation.ai_plays_player or not _receives_report(from_unit):
 			return
 		radio.flash("Torpedo decoyed, searching", "good", from_unit))
+	simulation.unit_manager.jamming_ended.connect(func(u: Unit, t: Track, reason: String) -> void:
+		if u.faction == simulation.player_faction and not simulation.ai_plays_player and _receives_report(u):
+			radio.flash("Jamming on track %s ended: %s. Covering every radar in reach" % [DataDisplay.track_number_for_track(t), reason.to_lower()], "warn", u))
 	simulation.unit_manager.attack_ended.connect(func(u: Unit, t: Track, reason: String) -> void:
 		if u.faction != simulation.player_faction or simulation.ai_plays_player or not _receives_report(u):
 			return
@@ -2203,6 +2206,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "plot_move", "label": "Plot route", "description": "Arm a left-click route; Shift chains waypoints. Right-click water moves the hooked platform at once.", "shortcut": "W", "enabled": movable, "state": "armed" if map.interaction_mode == TacticalMap.InteractionMode.MOVE else "off", "reason": "Hook a deployed mobile platform first."},
 		{"id": "return_to_station", "label": "Return to station", "description": "Resume the patrol, screen or air station that an investigation, attack or refuelling interrupted.", "shortcut": "S", "enabled": movable and map.selected.any(func(u: Unit) -> bool: return u.has_station()), "reason": "The hooked platforms hold no station."},
 		{"id": "auto_return", "label": "Auto-return to station", "description": "Go back to station by itself once an identification, interception or attack ends. A newer order always stands.", "shortcut": "", "enabled": movable, "state": _auto_return_state(), "reason": "Hook a deployed mobile platform first."},
+		{"id": "jam_contact", "label": "Jam this radar", "description": "Aim the hooked jammers at the selected contact. Other radars are left clear.", "shortcut": "", "enabled": map.selected_track != null and map.selected.any(func(u: Unit) -> bool: return UnitManager.jam_rejection(u, map.selected_track) == ""), "reason": "Hook an airborne jamming aircraft and a contact within its reach first."},
 		{"id": "plot_clearance", "label": "Clear mines in an area", "description": "Click two opposite corners. Hooked mine countermeasures platforms share the box and work it in lanes.", "shortcut": "", "enabled": movable and map.selected.any(func(u: Unit) -> bool: return MineManager.capable(u)), "reason": "Hook a deployed mine countermeasures platform first."},
 		{"id": "plot_patrol", "label": "Assign patrol area", "description": "Click two opposite corners of a repeating patrol circuit. Fuel and recovery still apply.", "shortcut": "Shift+W", "enabled": movable, "reason": "Hook a deployed mobile platform first."},
 		{"id": "weapon_control", "label": "Weapon control", "description": "Commit mixed weapons, inspect target quality and cancel queued rounds.", "shortcut": "Shift+E", "enabled": controllable},
@@ -2415,6 +2419,9 @@ func _run_palette_action(id: String) -> void:
 			_toggle_chart_tool(TacticalMap.InteractionMode.MOVE)
 		"plot_patrol":
 			_toggle_chart_tool(TacticalMap.InteractionMode.PATROL)
+		"jam_contact":
+			var target := map.selected_track
+			_apply_unit_orders(map.selected.filter(func(u: Unit) -> bool: return UnitManager.jam_rejection(u, target) == "").map(func(u: Unit) -> Array: return [u, Order.jam(target)]))
 		"plot_clearance":
 			if map.interaction_mode == TacticalMap.InteractionMode.PATROL:
 				map.cancel_interaction_mode()
@@ -4347,6 +4354,8 @@ static func _refusal_reason(u: Unit, order: Order) -> String:
 			return AirDefence.intercept_rejection(u)
 		Order.Type.ATTACK:
 			return UnitManager.attack_rejection(u, order.track, order.weapon_id)
+		Order.Type.JAM:
+			return UnitManager.jam_rejection(u, order.track)
 		Order.Type.INVESTIGATE:
 			return UnitManager.investigation_rejection(u, order.track)
 		Order.Type.ENGAGE:
@@ -4589,6 +4598,8 @@ static func _order_acknowledgement(order: Order) -> String:
 			return "Auto-return to station %s, aye" % ("on" if order.automatic else "off")
 		Order.Type.SET_READY_ALERT:
 			return "Ready alert stood down, aye" if order.aircraft_count <= 0 else "%d fighters on ready alert, aye" % order.aircraft_count
+		Order.Type.JAM:
+			return "Jamming track %s, aye" % DataDisplay.track_number_for_track(order.track) if order.track != null else "Jamming every radar in reach, aye"
 		Order.Type.INVESTIGATE:
 			return "Investigating track %s" % DataDisplay.track_number_for_track(order.track)
 		Order.Type.ATTACK:

@@ -122,6 +122,17 @@ The [four-pane command display](command-view.jpg) puts the tactical chart across
 
 ![Norwegian Sea: Carrier Watch in Classic, with USS Dwight D. Eisenhower firing Sea Sparrow at a missile raid while the radio line reports two intercepts](2026-12-12-carrier-watch.png)
 
+### Jamming
+
+An airborne EA-18G Growler that is transmitting jams every hostile radar within 70 miles. Each one loses reach on the bearing of the jammer, which hides whatever flies in along it.
+
+Right-click a contact and choose **Jam this radar** to put all of it into one. That radar loses much more on the jammer's bearing and some all round, and it can no longer guide a missile onto a distant or small target. Close in, the radar burns through. The price is that every other radar is left clear, so bring a second Growler for a second radar. A dashed line shows which contact you are jamming.
+
+- A bearing from ESM is enough to jam on. You do not need a position.
+- The game does not tell you whether the radar is switched on or whether the jamming is working. Watch what they shoot at.
+- Jamming is loud. ESM hears it from far off and an anti-radiation missile can follow it home. The order switches the emitters on even under **EMCON Silent**.
+- To go back, choose **Sensors → Jam every radar in reach**. It also happens by itself when the contact is lost.
+
 ### Mines
 
 A mined area appears on the chart as a dashed magenta box, if someone has reported it. The box is where to be afraid, and it can be much larger than the field inside it. No mine is drawn until one of your own platforms finds it, and the game never tells you how many are left.

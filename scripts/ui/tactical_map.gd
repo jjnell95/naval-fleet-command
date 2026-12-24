@@ -2534,6 +2534,7 @@ func _draw() -> void:
 		var plot_start := Time.get_ticks_usec()
 		_hover.begin(self)
 		_draw_tracks()
+		_draw_jamming()
 		var tracks_end := Time.get_ticks_usec()
 		_draw_units()
 		var units_end := Time.get_ticks_usec()
@@ -3796,6 +3797,17 @@ static func bearing_line_start(t: Track, ref: Unit) -> Vector2:
 	if t.bearing_origin.is_finite():
 		return t.bearing_origin
 	return SubmarineComms.reported_position(ref) if ref != null else Vector2.INF
+
+
+## Which contact each own jammer is aimed at: a dashed line to it and a dot under its symbol.
+func _draw_jamming() -> void:
+	for u in _own_units():
+		if u.jam_track == null or not u.jamming():
+			continue
+		var target := world_to_screen(u.jam_track.position)
+		_draw_chart_dashes(world_to_screen(u.position), target, UITheme.COL_EW, 2.0, 8.0)
+		if Rect2(Vector2.ZERO, size).has_point(target):
+			draw_circle(target + Vector2(0.0, 15.0), 3.0, UITheme.COL_EW)
 
 
 func _draw_tracks() -> void:

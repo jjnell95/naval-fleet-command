@@ -228,6 +228,9 @@ static func orders_items(units: Array, target: Track, controllable: bool, movabl
 	if any_sonar:
 		sensors.append(item("Sonar passive", order_action(Order.passive_sonar())))
 		sensors.append(item("Sonar active", order_action(Order.active_sonar())))
+	var aimed := units.filter(func(u: Unit) -> bool: return u.jam_track != null)
+	if not aimed.is_empty():
+		sensors.append(item("Jam every radar in reach", {"kind": "unit_orders", "pairs": aimed.map(func(u: Unit) -> Array: return [u, Order.jam()])}, false, "Stop aiming at one contact and cover all of them, less deeply."))
 	var dip_units := units.filter(func(u: Unit) -> bool: return DippingSonar.capable(u))
 	if not dip_units.is_empty():
 		var can_deploy := dip_units.any(func(u: Unit) -> bool: return DippingSonar.rejection(u) == "")
@@ -659,6 +662,12 @@ static func engage_items(units: Array, target: Track, controllable: bool, weapon
 				"Close the held contact to visual range and report what and whose it is. Weapons remain under your control. A bare right-click on an unknown does the same." if can_investigate else reason))
 		if target.identity != "HOSTILE":
 			items.append(attack_item(units, target))
+		var jammers := units.filter(func(u: Unit) -> bool: return u.has_jammer())
+		if not jammers.is_empty():
+			var ready := jammers.filter(func(u: Unit) -> bool: return UnitManager.jam_rejection(u, target) == "")
+			items.append(item("Jam this radar", {"kind": "unit_orders", "pairs": ready.map(func(u: Unit) -> Array: return [u, Order.jam(target)])}, ready.is_empty(),
+				"Put all the jamming into this one radar and its missile guidance. Every other radar is left clear. The jammer transmits and can be heard." if not ready.is_empty() else UnitManager.jam_rejection(jammers[0], target),
+				1 if jammers.all(func(u: Unit) -> bool: return u.jam_track == target) else -1))
 		var weapon_choices: Array = []
 		var with_weapons := attack_with_items(units, target)
 		if not with_weapons.is_empty():

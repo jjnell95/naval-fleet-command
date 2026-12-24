@@ -596,7 +596,11 @@ static func sensors_text(u: Unit) -> String:
 	if u.emcon == Unit.Emcon.SILENT:
 		parts.append("EMCON silent")
 	if u.jamming():
-		parts.append("Jamming")
+		if u.jam_track == null:
+			parts.append("Jamming all in reach")
+		else:
+			var beyond := not u.jam_track.is_bearing_only() and u.position.distance_to(u.jam_track.position) > u.jam_reach_nm()
+			parts.append("Jamming track %s%s" % [track_number_for_track(u.jam_track), ", out of reach" if beyond else ""])
 	return "  ".join(parts)
 
 

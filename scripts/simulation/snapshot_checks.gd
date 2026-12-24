@@ -83,7 +83,7 @@ static func _references(values: Variant, key: String) -> bool:
 ## A missing or cleared optional link stays null on older saves.
 const UNIT_LINKS := {
 	"$u": ["station_leader", "formation_leader", "home", "recovery_base", "tanking_on", "rescue_ship"],
-	"$t": ["investigation_track", "attack_track"]}
+	"$t": ["investigation_track", "attack_track", "jam_track"]}
 const WEAPON_LINKS := {
 	"$u": ["shooter", "acquired", "decoyed_by"], "$w": ["intercept_target"],
 	"$t": ["target_track"], "$ws": ["delivery_spec"]}

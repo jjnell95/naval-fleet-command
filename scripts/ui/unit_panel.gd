@@ -377,7 +377,7 @@ func _refresh() -> void:
 		if u.ready_alert > 0:
 			chips.append(_chip("READY ALERT %d" % u.ready_alert, UITheme.HEX_ACCENT))
 		if u.jamming():
-			chips.append(_chip("JAMMING", UITheme.HEX_EW))
+			chips.append(_chip("JAMMING" if u.jam_track == null else "JAMMING %s" % DataDisplay.track_number_for_track(u.jam_track), UITheme.HEX_EW))
 		if u.fire > 0.0:
 			chips.append(_chip("FIRE %d%%%s" % [int(round(u.fire * 100.0)), " SPREADING" if Damage.fire_out_of_control(u, _units_near(u)) else ""], UITheme.HEX_RED))
 		if u.flooding > 0.0:
