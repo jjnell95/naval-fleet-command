@@ -320,6 +320,16 @@ func test_a_torpedo_is_not_fired_past_a_held_neutral() -> void:
 	assert_eq(str(Combat.check_engagement(boat, fish, target).reason), "NEUTRAL IN THE LINE OF FIRE", "a torpedo searches the whole run in")
 	traffic.position = Vector2(0.5, -2.5)
 	assert_true(bool(Combat.check_engagement(boat, fish, target).ok), "astern of the boat, behind where the seeker comes on, it is not at risk")
+	# One doubtful fix gives the boat a speed that puts the lead point miles off, away from the
+	# merchant lying beside her. The torpedo arrives to look for her where she really is.
+	merchant.position = Vector2(-0.6, 10.0)
+	traffic.position = merchant.position
+	target.has_kinematics = true
+	target.course_deg = 90.0
+	target.speed_kn = 25.0
+	var shot := Combat.check_engagement(boat, fish, target)
+	assert_true((shot.aim_point as Vector2).distance_to(traffic.position) > fish.acquisition_radius_nm(), "the lead point alone is clear of her")
+	assert_eq(str(shot.reason), "NEUTRAL IN THE LINE OF FIRE", "but she is beside the target")
 	_free_world(h)
 
 

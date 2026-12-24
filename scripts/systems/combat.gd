@@ -195,7 +195,9 @@ static func check_engagement(shooter: Unit, spec: WeaponSpec, track: Track, rese
 ## at risk where it competes with the target for that place: within the weapon's acquisition
 ## basket, and no further from the aim point than the solution can be wrong by (protected_spread_nm).
 ## A torpedo searches the whole run in from where its seeker comes on, so for it the same margin
-## is taken along that run. Read from the held picture only: a merchant nobody has identified does
+## is taken along that run. It is minutes on the way and circles when it finds nothing, so traffic
+## beside the place the boat is plotted now is at risk as well: one doubtful course and speed can put
+## the lead point clear of a merchant lying right over her. Read from the held picture only: a merchant nobody has identified does
 ## not stop a shot, which is the reason to identify before shooting. A plot that does not hold the
 ## contact being shot at is some other engagement's and says nothing.
 static func protected_contact_in_basket(shooter: Unit, spec: WeaponSpec, track: Track, aim: Vector2, held_tracks: Array) -> Track:
@@ -225,8 +227,10 @@ static func protected_contact_in_basket(shooter: Unit, spec: WeaponSpec, track: 
 			continue
 		if held.domain != "" and not suits_track(seeker, held):
 			continue
-		var nearest := Geometry2D.get_closest_point_to_segment(held.position, from, aim)
-		if held.position.distance_to(nearest) <= minf(radius, spread + maxf(held.position_error_nm, 0.0)):
+		var off := held.position.distance_to(Geometry2D.get_closest_point_to_segment(held.position, from, aim))
+		if seeker.is_torpedo():
+			off = minf(off, held.position.distance_to(track.position))
+		if off <= minf(radius, spread + maxf(held.position_error_nm, 0.0)):
 			at_risk = held
 	return at_risk if listed else null
 

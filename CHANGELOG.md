@@ -10,6 +10,7 @@ Most recent first. The earlier history is compressed to a line or two per milest
 - **Damage is assessed from evidence.** A hit nobody saw changes nothing on your plot, and a salvo reports only that its result was not observed. Lookouts, sonar and radar can each tell you something. A ship whose radar return vanishes is a probable loss. Send somebody to look for wreckage to be sure.
 - **Attacks stop when there is nothing more to learn.** A ship no longer empties her magazines at a contact that nobody can see, nor stops the instant it sinks out of sight.
 - **A bearing belongs to the ship that took it.** Every display names that ship, says how old the bearing is and leaves the range unresolved, whichever unit you have selected.
+- **Torpedoes are held back from neutrals beside the target.** Your crews used to check only where the target was heading, so one bad fix could let a shot go with a fishing boat right next to a submarine.
 - The after-action report separates what you knew during the action from what really happened. Older saves load.
 
 ## Assume fast aircraft hostile, December 2026
