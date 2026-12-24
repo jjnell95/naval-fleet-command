@@ -731,7 +731,7 @@ func test_the_briefing_names_the_preset_at_every_screen_size() -> void:
 
 
 func test_aircraft_and_array_assistance_are_independent_saved_opt_ins() -> void:
-	for key in ["air_initiative", "auto_array"]:
+	for key in ["air_initiative", "auto_array", "assume_fast_air"]:
 		assert_true(GameOptions.OPTION_KEYS.has(key))
 		for original: GameOptions in [GameOptions.normal(), GameOptions.classic(), GameOptions.from_dict({})]:
 			assert_true(not original.option_on(key))

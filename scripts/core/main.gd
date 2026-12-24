@@ -436,6 +436,10 @@ func _ready() -> void:
 				SubmarineComms.configure(u, options.submarine_comms and not simulation.ai_plays_player, simulation.unit_manager.now_s))
 	simulation.track_manager.track_added.connect(_on_track_added)
 	simulation.track_manager.track_classified.connect(_on_track_classified)
+	simulation.track_manager.track_assumed_hostile.connect(func(faction: String, t: Track) -> void:
+		if faction == simulation.player_faction:
+			SimClock.drop_to_realtime()
+			_report_contact(t, "Track %s assumed hostile, %d knots and closing" % [DataDisplay.track_number_for_track(t), roundi(t.speed_kn / 10.0) * 10], "alert"))
 	_connect_private_contact_reports(simulation.track_manager)
 	simulation.track_manager.track_lost.connect(_on_track_lost)
 	# After the simulation's own step, which was connected first.
@@ -2264,7 +2268,7 @@ func _palette_actions() -> Array[Dictionary]:
 		{"id": "preset_normal", "label": "Gameplay: Normal", "description": GameOptions.preset_description(GameOptions.NORMAL) + ".", "shortcut": "", "enabled": true, "state": "selected" if options.preset() == GameOptions.NORMAL else ""},
 		{"id": "preset_classic", "label": "Gameplay: Classic", "description": GameOptions.preset_description(GameOptions.CLASSIC) + ".", "shortcut": "", "enabled": true, "state": "selected" if options.preset() == GameOptions.CLASSIC else ""},
 	]
-	for key: String in ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array"]:
+	for key: String in ["ceiling", "manual_defence", "engage_on_id", "submarine_comms", "air_initiative", "auto_array", "assume_fast_air"]:
 		actions.append({"id": "option_" + key, "label": GameOptions.option_text(key), "description": GameOptions.option_tooltip(key), "shortcut": "", "enabled": true, "state": "on" if options.option_on(key) else "off"})
 	for mode: String in ObserverQuality.LABELS:
 		actions.append({"id": ObserverQuality.ACTION_PREFIX + mode, "label": "3D quality · " + ObserverQuality.LABELS[mode], "description": ObserverQuality.HINTS[mode], "shortcut": "", "enabled": true, "state": "selected" if _world_view.quality.mode == mode else ""})
@@ -2355,7 +2359,7 @@ func _run_palette_action(id: String) -> void:
 			map.menu_open = true
 		"preset_normal", "preset_classic":
 			_choose_options(GameOptions.preset_named(id.trim_prefix("preset_"), options.voice, options.ambient))
-		"option_ceiling", "option_manual_defence", "option_engage_on_id", "option_submarine_comms", "option_air_initiative", "option_auto_array":
+		"option_ceiling", "option_manual_defence", "option_engage_on_id", "option_submarine_comms", "option_air_initiative", "option_auto_array", "option_assume_fast_air":
 			_choose_options(options.toggled(id.trim_prefix("option_")))
 		"intercept_inbound":
 			_apply_order_to_selection(Order.intercept())
@@ -3089,6 +3093,7 @@ func _apply_doctrine() -> void:
 	um.configure_submarine_comms(simulation.player_faction, options.submarine_comms and not simulation.ai_plays_player)
 	um.engage_on_hostile_id.clear()
 	um.set_engage_on_hostile_id(simulation.player_faction, options.engage_on_hostile_id and not simulation.ai_plays_player)
+	simulation.track_manager.set_assume_fast_air(simulation.player_faction, options.assume_fast_air and not simulation.ai_plays_player)
 	for u in um.units:
 		if u.faction == simulation.player_faction and u.alive:
 			_set_arrival_doctrine(u)
@@ -4901,7 +4906,7 @@ static func _contact_stops_clock(t: Track) -> bool:
 ## called twice. Empty while there is nothing to call.
 static func _classification_call(t: Track) -> String:
 	if t.classification == Track.Classification.CLASS_KNOWN:
-		return "class:%s:%s" % [t.known_class, t.identity]
+		return "class:%s:%s%s" % [t.known_class, t.assumption, t.identity]
 	if t.classification == Track.Classification.IDENTIFIED:
 		return "id:%s" % t.known_callsign
 	return ""
@@ -4915,11 +4920,11 @@ func _call_classification(t: Track) -> void:
 	if t.classification == Track.Classification.CLASS_KNOWN:
 		if _contact_stops_clock(t):
 			SimClock.drop_to_realtime()
-		if t.identity == "HOSTILE":
+		if t.confirmed_hostile():
 			_stats["classified"] += 1
-		_report_contact(t, "Track %s classified %s, %s" % [DataDisplay.track_number_for_track(t), t.known_class, t.identity.to_lower()], "alert" if t.identity == "HOSTILE" else "info")
+		_report_contact(t, "Track %s classified %s, %s" % [DataDisplay.track_number_for_track(t), t.known_class, ("assumed " if t.assumption == "assumed" else "") + t.identity.to_lower()], "alert" if t.identity == "HOSTILE" else "info")
 		SoundFx.play("classified", 0.5)
-		if t.identity == "HOSTILE":
+		if t.confirmed_hostile():
 			voice.say("contact_hostile", null, {"track": t})
 		Debug.event("[Contact] %s classified as %s (%s)" % [t.id, t.known_class, t.identity])
 	elif t.classification == Track.Classification.IDENTIFIED:

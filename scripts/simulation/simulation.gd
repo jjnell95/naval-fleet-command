@@ -413,6 +413,7 @@ func _step(dt: float) -> void:
 		# aircraft in their envelope. An AI side does this through its own controller.
 		if not ai_controllers.has(player_faction):
 			_crew_choices()
+			track_manager.assume_fast_aircraft(player_faction, unit_manager.tick_roster().active, SimClock.sim_time)
 			AirDefence.engage_hostile_aircraft(unit_manager, track_manager, weapon_manager, SimClock.sim_time, [player_faction])
 		TorpedoDefence.run_cycle(unit_manager, threat_manager, weapon_manager, SimClock.sim_time)
 		SubmarineInitiative.run_cycle(unit_manager, threat_manager)
@@ -462,7 +463,7 @@ func _idle_aircraft(u: Unit) -> void:
 	if air_mission_manager.mission_for(u) != null or group_attack_manager.group_for(u) != null:
 		return
 	for track: Track in track_manager.tracks_for(u):
-		if track.identity != "HOSTILE" or track.status != Track.Status.ACTIVE or track.reported or track.is_bearing_only():
+		if not track.confirmed_hostile() or track.status != Track.Status.ACTIVE or track.reported or track.is_bearing_only():
 			continue
 		if track.confirmed_destroyed or not track.visible_to(u) or weapon_manager.faction_commitment(u.faction, track) > 0:
 			continue

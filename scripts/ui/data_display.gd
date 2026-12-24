@@ -633,7 +633,7 @@ static func track_rows(t: Track, ref: Unit, now: float) -> Array:
 	var title := t.description()
 	rows.append([[title.capitalize() if title == title.to_upper() else title, TITLE]])
 	rows.append(_kv("TRACK #", track_number_for_track(t)))
-	rows.append(_kv("IDENTITY", t.identity, identity_key(t.identity)))
+	rows.append(_kv("IDENTITY", "ASSUMED HOSTILE" if t.assumption == "assumed" else t.identity, identity_key(t.identity)))
 	rows.append(_kv("PLOT", plot_text(t, now), ALERT if t.status != Track.Status.ACTIVE else VALUE))
 	# Held kinematics read plainly, as the own platform's do; POSITION states the uncertainty.
 	if t.has_kinematics and not t.is_bearing_only():

@@ -128,7 +128,7 @@ static func check_engagement(shooter: Unit, spec: WeaponSpec, track: Track, rese
 	if track.identity in ["NEUTRAL", "FRIENDLY"]:
 		out["reason"] = "PROTECTED IDENTITY"
 		return out
-	if shooter.roe == Unit.Roe.TIGHT and track.identity != "HOSTILE":
+	if shooter.roe == Unit.Roe.TIGHT and not track.confirmed_hostile():
 		out["reason"] = "IDENTIFY CONTACT / WEAPONS TIGHT"
 		return out
 	if spec.is_anti_radiation() and not track.radiating() and track.domain != "air" and track.domain != "subsurface":

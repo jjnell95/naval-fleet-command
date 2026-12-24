@@ -597,7 +597,7 @@ static func investigation_rejection(u: Unit, track: Track, planning := true) -> 
 		return "Contact range unresolved"
 	# A probable class from an emitter or a sound is not an identity: a contact still UNKNOWN is
 	# worth closing to look at whatever the library made of it.
-	if track.classification >= Track.Classification.CLASS_KNOWN and track.identity != "UNKNOWN":
+	if track.classification >= Track.Classification.CLASS_KNOWN and track.identity != "UNKNOWN" and track.assumption != "assumed":
 		return "Contact classified"
 	if not track.position.is_finite():
 		return "Contact position unavailable"
@@ -669,7 +669,7 @@ func set_engage_on_hostile_id(faction: String, on: bool) -> void:
 func _engage_identified(u: Unit, track: Track, started: int) -> bool:
 	if not bool(engage_on_hostile_id.get(u.faction, false)) or u.station_identify_only:
 		return false
-	if track.identity != "HOSTILE" or u.order_generation != started:
+	if not track.confirmed_hostile() or u.order_generation != started:
 		return false
 	if attack_rejection(u, track) != "":
 		return false
@@ -714,7 +714,7 @@ static func attack_rejection(u: Unit, track: Track, weapon_id := "") -> String:
 		return "Protected identity"
 	if u.roe == Unit.Roe.HOLD:
 		return "Weapons hold"
-	if u.roe == Unit.Roe.TIGHT and track.identity != "HOSTILE":
+	if u.roe == Unit.Roe.TIGHT and not track.confirmed_hostile():
 		return "Identify contact first (weapons tight)"
 	if not track.position.is_finite():
 		return "Contact position unavailable"

@@ -650,7 +650,7 @@ static func engage_items(units: Array, target: Track, controllable: bool, weapon
 		# A class from an emitter or a sound is not an identity: while the contact is still UNKNOWN
 		# the first thing to do with it is go and look, whatever the library made of it. A hostile
 		# of no known class is worth the same look.
-		if target.identity == "UNKNOWN" or target.classification < Track.Classification.CLASS_KNOWN:
+		if target.identity_open() or target.classification < Track.Classification.CLASS_KNOWN:
 			var can_investigate := false
 			var reason := ""
 			for u: Unit in units:
@@ -702,7 +702,7 @@ static func designate_items(target: Track) -> Array:
 	for identity: String in TrackManager.DESIGNATIONS:
 		var current := target.identity == identity and (target.identity_designated or identity == "UNKNOWN")
 		items.append(item(identity.capitalize() + ("  (current)" if current else ""), order_action(Order.designate(target, identity)), current,
-			"Enter the contact in the plot as %s, as your own call." % identity.to_lower() if identity != "UNKNOWN" else "Withdraw your designation; the contact is unknown until a sensor says otherwise."))
+			"Enter the contact in the plot as %s, as your own call." % identity.to_lower() if identity != "UNKNOWN" else "Withdraw this identity; the contact is unknown until a sensor says otherwise."))
 	return items
 
 

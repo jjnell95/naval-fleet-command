@@ -2,6 +2,11 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Assume fast aircraft hostile, December 2026
+
+- Turn on **Assume fast aircraft hostile** in Options to have unidentified aircraft above 500 knots, closing on your ships or bases, marked for you. It is off in both presets.
+- The mark is an assumption. Crews wait for proof or your order before firing, patrols go and look, and any real evidence replaces it. **Designate → Unknown** makes the rule leave a contact alone.
+
 ## Aimed jamming, December 2026
 
 - Aim a Growler at one radar. Right-click a contact, a bearing included, and choose **Jam this radar**. It loses far more reach than under general jamming and can no longer guide missiles onto distant or small targets. Every other radar is left clear.

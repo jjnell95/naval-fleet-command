@@ -52,7 +52,7 @@ const GROUP_SKIP := {}
 ## once in Simulation._ready), catalogue data, or recomputed within a single tick.
 const MANAGER_FIELDS := {
 	"UnitManager": ["now_s", "_next_id", "engage_on_hostile_id"],
-	"TrackManager": ["_tracks", "_by_target", "_local_keys", "_track_ids", "_dropped_ids", "_next_number"],
+	"TrackManager": ["_tracks", "_by_target", "_local_keys", "_track_ids", "_dropped_ids", "_next_number", "assume_fast_air"],
 	"SensorManager": ["_accum", "_slice", "_cycle_at", "_plan", "_work"],
 	"ThreatManager": ["_observers", "_detected", "_first_seen"],
 	"WeaponManager": ["in_flight", "_next_id", "_launcher_ready_at", "now_s", "_pending", "_pending_dirty"],
@@ -512,6 +512,7 @@ static func restore(sim: Simulation, snap: Dictionary) -> String:
 	# Which sides engage what they identify is kept across a new mission, so it is not emptied with
 	# the units; a save from before the option existed was played with no side doing so.
 	um.engage_on_hostile_id = {}
+	sim.track_manager.assume_fast_air = {}
 	for node: Node in _managers(sim):
 		_fill_manager(node, managers.get(_manager_name(node), {}), refs)
 	# The operation's events, then the tasking changes they made, then every objective's progress:

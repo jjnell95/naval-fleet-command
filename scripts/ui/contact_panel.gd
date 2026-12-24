@@ -361,7 +361,7 @@ func _detail_text(t: Track, ref: Unit, now: float) -> String:
 		hex = UITheme.HEX_GREEN
 	var lines := PackedStringArray()
 	lines.append("[b][color=%s]%s[/color][/b]  %s" % [hex, t.id, t.description()])
-	lines.append(_kv("IDENTITY", "[color=%s]%s[/color]" % [hex, t.identity]))
+	lines.append(_kv("IDENTITY", "[color=%s]%s[/color]" % [hex, "ASSUMED HOSTILE" if t.assumption == "assumed" else t.identity]))
 	lines.append(_kv("PLOT", DataDisplay.plot_text(t, now)))
 	lines.append(_kv("SOURCE", "%s%s" % [DataDisplay.source_readout(t), "" if t.networked else "  [color=%s]not on the link[/color]" % UITheme.HEX_AMBER]))
 	lines.append(_kv("%DAMAGE", DataDisplay.damage_text(t)))
