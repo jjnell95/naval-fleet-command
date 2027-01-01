@@ -156,3 +156,42 @@ func test_twin_hulls_keep_the_channel_open_at_either_end_and_share_their_profile
 	assert_true(not lead.wake.visible and lead.bow.visible, "only the soft water shading remains at rest")
 	assert_eq(lead.bow.material_override.get_shader_parameter("hull_speed"), 0.0)
 	scene.free()
+
+
+func test_the_sea_shades_only_the_ship_in_close_up() -> void:
+	var scene := WorldScene.new()
+	var root := (Engine.get_main_loop() as SceneTree).root
+	root.add_child(scene)
+	scene.build()
+	var um := UnitManager.new()
+	var ships: Array[Unit] = []
+	for i in 2:
+		var u := Unit.new()
+		u.spec = DataDB.platform("usn_ddg_arleigh_burke_iia")
+		u.faction = "BLUE"
+		u.callsign = "Ship %d" % i
+		u.position = Vector2(i * 0.5, 0)
+		u.heading_deg = 90.0
+		um.add_unit(u)
+		ships.append(u)
+	var tm := TrackManager.new()
+	var entries: Array = WorldPresentation.unit_entries(um, tm, "BLUE", {}, PackedStringArray(), Vector2.ZERO)
+	var size := func() -> Vector4: return scene._ocean_material.get_shader_parameter("hull_size")
+	scene.update(0.1, entries, "u:%d" % ships[1].id)
+	assert_near(size.call().x * 2.0, ships[1].spec.length_m, ships[1].spec.length_m * 0.1, "about her length")
+	assert_true(size.call().y > 5.0 and size.call().z > 15.0, "with a beam and a height")
+	var place: Vector4 = scene._ocean_material.get_shader_parameter("hull_place")
+	assert_near(place.x, 926.0, 20.0, "where she is")
+	assert_near(place.z, 1.0, 0.01, "pointing east")
+	scene.subject_detail = false
+	scene.update(0.1, entries, "u:%d" % ships[1].id)
+	assert_eq(size.call(), Vector4.ZERO, "not at reduced quality")
+	scene.subject_detail = true
+	scene.update(0.1, entries, "u:%d" % ships[0].id)
+	assert_true(size.call().x > 0.0)
+	scene.update(0.1, [], "")
+	assert_eq(size.call(), Vector4.ZERO, "nor once she has gone")
+	root.remove_child(scene)
+	scene.free()
+	um.free()
+	tm.free()

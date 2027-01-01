@@ -568,7 +568,7 @@ func _apply_quality(live: bool) -> void:
 	# pixels for aircraft. HUD, rain and menus remain at canvas resolution.
 	_container.stretch_shrink = 2 if quality.reduced and size.x >= 640.0 and size.y >= 240.0 else 1
 	_scene.land.set_reduced(quality.reduced)
-	_viewport.msaa_3d = Viewport.MSAA_DISABLED if quality.reduced else Viewport.MSAA_4X
+	_viewport.msaa_3d = Viewport.MSAA_4X if quality.level == ObserverQuality.Level.FULL else Viewport.MSAA_DISABLED
 	_scene.subject_detail = live and not quality.reduced
 	_scene.set_shadows(live and not quality.reduced and size.x >= SHADOW_MIN_WIDTH_PX)
 
