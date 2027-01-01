@@ -2,12 +2,13 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
-## Torpedo evasion and long watches, January 2027
+## Torpedo evasion, sweeping and long watches, January 2027
 
 - **A ship turns away from a torpedo on her own bearing.** With a torpedo between two ships, both used to turn on the bearing of whichever had heard it first, so one could run straight at it. This applies to both sides.
 - **A torpedo heard for a long time stays a threat.** A listener's bearing was judged afresh every 20 seconds and for about four of them nobody was taken as the target. A missile going past could be taken as incoming in the same gap.
 - **Decoys are kept while a torpedo circles,** also when two ships are warned of it at once.
 - **Battles longer than a few hours keep their plots.** Contacts updated less well from about seven hours into an engagement, and stopped moving altogether after about 28.
+- **A ship's towed mine sweep gets one try at each mine a pass,** as it was meant to. USS Canberra and her sister ships used to get a new try every second at the edge of the sweep, and a mine they had tried to sweep could not hurt them. They now clear a field more slowly, so allow more passes or bring the helicopters, which are unchanged.
 - Older saves load.
 
 ## What your ships have seen, December 2026

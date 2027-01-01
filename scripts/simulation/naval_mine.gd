@@ -15,6 +15,8 @@ var state := State.LIVE
 var charted: Dictionary = {}  # faction -> sim time it was found
 ## Hulls that have already had their one draw against this mine on the pass they are making now.
 var passed: Dictionary = {}  # unit id -> true
+## The same for a sweep towed over it, which reaches further than the hull that tows it.
+var swept_by: Dictionary = {}  # unit id -> true
 
 
 func live() -> bool:

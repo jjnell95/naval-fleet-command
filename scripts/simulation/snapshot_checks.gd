@@ -321,7 +321,8 @@ static func _shape_problem(snap: Dictionary) -> String:
 		var at: Variant = mine.get("position")
 		if not at is Vector2 or not at.is_finite() or not _finite(mine.get("depth_m")) or not MineManager.KINDS.has(mine.get("kind")):
 			return "mine position or kind"
-		if typeof(mine.get("faction")) != TYPE_STRING or typeof(mine.get("state")) != TYPE_INT or not mine.get("charted") is Dictionary or not mine.get("passed") is Dictionary:
+		if typeof(mine.get("faction")) != TYPE_STRING or typeof(mine.get("state")) != TYPE_INT or not mine.get("charted") is Dictionary or not mine.get("passed") is Dictionary \
+				or not mine.get("swept_by", {}) is Dictionary:
 			return "mine settings"
 	var reports := _threat_report_problem(snap)
 	if reports != "":

@@ -1,6 +1,6 @@
 extends TestCase
 ## Faults found in the January 2027 review: reports that two ships file in one look, bearings that
-## belong to somebody else, and clock comparisons late in a long watch.
+## belong to somebody else, clock comparisons late in a long watch, and a sweep's one try at a mine.
 
 
 func _unit(um: UnitManager, name: String, at: Vector2) -> Unit:
@@ -120,6 +120,44 @@ func test_a_long_watch_still_moves_its_plots() -> void:
 		tm.tick(start + 60.0, 1.0)
 		assert_true(t.error_major_nm > error, "its error grows at %.0f s" % start)
 		tm.free()
+
+
+func test_a_towed_sweep_has_one_try_at_a_mine_and_does_not_shield_her_from_it() -> void:
+	var um := UnitManager.new()
+	var ship := _unit(um, "Sweeper", Vector2.ZERO)
+	ship.spec = DataDB.platform("usn_lcs_independence")
+	ship.mine_neutralisers = 0
+	ship.heading_deg = 0.0
+	ship.speed_kn = 8.0
+	var mm := MineManager.new()
+	mm.unit_manager = um
+	mm.weapon_manager = WeaponManager.new()
+	mm.rng.seed = 11
+	var swept := [0]
+	mm.mine_cleared.connect(func(_m: NavalMine, _u: Unit, _how: String) -> void: swept[0] += 1)
+	var struck := 0
+	for n in 400:
+		var mine := NavalMine.new()
+		mine.id = n + 1
+		mine.faction = "RED"
+		mine.kind = "moored"
+		mine.position = Vector2(0.02, 0)
+		ship.health = ship.spec.health
+		ship.alive = true
+		# Down one lane, a second at a time.
+		for s in 280:
+			ship.position = Vector2(0, -0.3 + s * 8.0 / 3600.0)
+			mm._meet(ship, [mine] as Array[NavalMine])
+			mm._clear(ship, [mine] as Array[NavalMine], true)
+			if not mine.live():
+				break
+		if ship.health < ship.spec.health:
+			struck += 1
+	assert_near(swept[0] / 400.0, MineManager.SWEEP_CHANCE, 0.08, "one chance a pass")
+	assert_true(struck > 0, "a mine the sweep leaves can still find her")
+	mm.weapon_manager.free()
+	mm.free()
+	um.free()
 
 
 func test_a_save_from_before_these_fixes_still_loads() -> void:
