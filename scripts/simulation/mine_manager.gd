@@ -340,11 +340,11 @@ func _clear(u: Unit, live: Array[NavalMine], hunting: bool) -> void:
 			var off := mine.position.distance_to(u.position)
 			if off > u.spec.mine_sweep_nm:
 				if off > u.spec.mine_sweep_nm * 3.0:
-					mine.passed.erase(u.id)
+					mine.swept_by.erase(u.id)
 				continue
-			if mine.passed.has(u.id):
+			if mine.swept_by.has(u.id):
 				continue
-			mine.passed[u.id] = true
+			mine.swept_by[u.id] = true
 			if rng.randf() < SWEEP_CHANCE:
 				mine.state = NavalMine.State.SPENT
 				mine.charted[u.faction] = mine.charted.get(u.faction, 0.0)

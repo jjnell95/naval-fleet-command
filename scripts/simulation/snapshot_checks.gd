@@ -321,7 +321,8 @@ static func _shape_problem(snap: Dictionary) -> String:
 		var at: Variant = mine.get("position")
 		if not at is Vector2 or not at.is_finite() or not _finite(mine.get("depth_m")) or not MineManager.KINDS.has(mine.get("kind")):
 			return "mine position or kind"
-		if typeof(mine.get("faction")) != TYPE_STRING or typeof(mine.get("state")) != TYPE_INT or not mine.get("charted") is Dictionary or not mine.get("passed") is Dictionary:
+		if typeof(mine.get("faction")) != TYPE_STRING or typeof(mine.get("state")) != TYPE_INT or not mine.get("charted") is Dictionary or not mine.get("passed") is Dictionary \
+				or not mine.get("swept_by", {}) is Dictionary:
 			return "mine settings"
 	var reports := _threat_report_problem(snap)
 	if reports != "":
@@ -474,6 +475,8 @@ static func _threat_report_problem(snap: Dictionary) -> String:
 		for figure in ["first_seen_s", "last_seen_s", "fix_s", "error_nm", "altitude_m", "course_deg", "speed_kn", "turn_deg_s", "bearing_s", "bearing_deg", "bearing_accuracy_deg", "heard_s", "_cycle_s", "_measured_s", "_heard_at_s"]:
 			if not _finite(r.get(figure)):
 				return "threat report figures"
+		if not _finite(r.get("_earlier_course", -1.0)):
+			return "threat report figures"
 		if not _rows(r.get("_fixes"), [TYPE_FLOAT, TYPE_VECTOR2, TYPE_BOOL]) or not _rows(r.get("_lines"), [TYPE_VECTOR2, TYPE_FLOAT, TYPE_FLOAT]):
 			return "threat report looks"
 		var listeners: Variant = r.get("listeners")

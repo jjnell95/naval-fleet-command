@@ -35,7 +35,7 @@ const MIN_CROSSING_DEG := 12.0
 const SAME_LOOK_S := 0.95
 ## A listener's line is given up for another's after this long without it.
 const HOLDER_SILENT_S := 3.0
-## A bearing's drift is measured over at least the first of these, and started afresh after the second.
+## A bearing's drift is measured over at least the first of these, and at most the second.
 const DRIFT_BASELINE_S := 5.0
 const DRIFT_WINDOW_S := 20.0
 const MAX_LINES := 4  # bearings crossed in one cycle
@@ -85,6 +85,7 @@ var _bearing_unit_id := -1
 ## bearing then, last heard, bearing now, whether it was loud].
 var listeners: Dictionary = {}
 var turn_deg_s := 0.0  ## how fast its measured course is swinging
+var _earlier_course := -1.0  # the course held before this moment's looks, -1 for none
 var _fixes: Array = []  # [time, position, crossed] within FIX_WINDOW_S
 var _lines: Array = []  # this cycle's bearings: [origin, bearing, accuracy]
 var _cycle_s := -1.0
@@ -177,8 +178,12 @@ func _hear(m: Dictionary, by: Unit, now: float) -> void:
 		listeners[unit_id] = [now, m["bearing_deg"], now, m["bearing_deg"], loud]
 	else:
 		if now - float(mine[0]) > DRIFT_WINDOW_S:
-			mine[0] = mine[2]
-			mine[1] = mine[3]
+			# The start moves up to half a window back, along the line between the two looks held, so
+			# the drift is never unknown while she goes on listening.
+			var from := now - DRIFT_WINDOW_S * 0.5
+			var share := clampf((from - float(mine[0])) / (float(mine[2]) - float(mine[0])), 0.0, 1.0)
+			mine[1] = fposmod(float(mine[1]) + Geo.heading_delta(mine[1], mine[3]) * share, 360.0)
+			mine[0] = from
 		mine[2] = now
 		mine[3] = m["bearing_deg"]
 		mine[4] = loud
@@ -223,6 +228,9 @@ func _credit(m: Dictionary, by: Unit) -> void:
 func _place(at: Vector2, error: float, now: float, crossed: bool) -> void:
 	if not _fixes.is_empty() and _same_time(_fixes[-1][0], now):
 		_fixes.pop_back()
+	else:
+		# Kept for every look at this moment: a second ship's must not be compared with the first's.
+		_earlier_course = course_deg if has_kinematics else -1.0
 	while not _fixes.is_empty() and now - float(_fixes[0][0]) > FIX_WINDOW_S:
 		_fixes.pop_front()
 	# Crossed bearings scatter, so they need a baseline; two measured places a look apart do not.
@@ -238,7 +246,7 @@ func _place(at: Vector2, error: float, now: float, crossed: bool) -> void:
 		speed_kn = step.length() / dt * 3600.0
 		if step.length() > 1e-6:
 			var course := Geo.vector_to_heading(step)
-			turn_deg_s = Geo.heading_delta(course_deg, course) / dt if has_kinematics else 0.0
+			turn_deg_s = Geo.heading_delta(_earlier_course, course) / dt if _earlier_course >= 0.0 else 0.0
 			course_deg = course
 		has_kinematics = true
 	_fixes.append([now, at, crossed])
@@ -320,7 +328,7 @@ func copy() -> ThreatReport:
 ## whatever only it had learnt. Neither is thrown away for the other.
 func absorb(r: ThreatReport) -> void:
 	if r.fix_s > fix_s:
-		for field: String in ["fix_s", "position", "error_nm", "has_kinematics", "course_deg", "speed_kn", "turn_deg_s", "_measured_s"]:
+		for field: String in ["fix_s", "position", "error_nm", "has_kinematics", "course_deg", "speed_kn", "turn_deg_s", "_earlier_course", "_measured_s"]:
 			set(field, r.get(field))
 		_fixes = r._fixes.duplicate(true)
 		if r.altitude_m >= 0.0:
@@ -369,6 +377,15 @@ func bearing_from(at: Vector2, now: float) -> float:
 	if has_place():
 		return Geo.bearing_deg(at, position_at(now))
 	return bearing_deg if bearing_s >= 0.0 else NAN
+
+
+## Direction of the round from one of the side's own units: as bearing_from, but on a bearing alone her
+## own line before anybody else's. Two ships with a torpedo between them hear it on opposite bearings.
+func bearing_for(u: Unit, now: float) -> float:
+	var line: Array = listeners.get(u.id, [])
+	if not has_place() and not line.is_empty() and last_seen_s - float(line[2]) <= HOLDER_SILENT_S:
+		return line[3]
+	return bearing_from(u.position, now)
 
 
 ## Seconds until it could arrive at a point: [soonest, likely, latest], or [] without a place and speed.

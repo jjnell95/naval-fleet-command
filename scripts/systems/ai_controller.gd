@@ -1203,7 +1203,7 @@ func _do_defend(u: Unit, b: Dictionary, inbound: Array, now: float) -> void:
 		return
 	var mean := Vector2.ZERO
 	for entry: Dictionary in inbound:
-		mean += Geo.heading_to_vector((entry["report"] as ThreatReport).bearing_from(u.position, now))
+		mean += Geo.heading_to_vector((entry["report"] as ThreatReport).bearing_for(u, now))
 	var away := Geo.vector_to_heading(-mean) if mean.length() > 0.001 else u.heading_deg
 	# An aircraft with a missile on it breaks hard, as the commander's own can be ordered to: the
 	# same manoeuvre, the same benefit against the seeker.

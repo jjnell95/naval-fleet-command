@@ -161,6 +161,12 @@ func _cycle_for(now: float) -> float:
 	return cycle_at
 
 
+## Two looks at the one time. The clock only grows and is_equal_approx allows a share of it, which is
+## a whole sensor cycle a little over a day in: a tolerance in seconds, not a relative one.
+static func _same_time(a: float, b: float) -> bool:
+	return absf(a - b) < 0.01
+
+
 func configure_recognition(brief: Dictionary) -> void:
 	recognition_affiliations = brief.duplicate(true)
 
@@ -321,7 +327,7 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 	var is_new := t == null
 	if is_new:
 		t = _new_track(key, faction, target, c.position, now)
-	var already_this_cycle := (not is_new) and (is_equal_approx(t.last_seen_time, now) or is_equal_approx(t._cycle_at, cycle))
+	var already_this_cycle := (not is_new) and (_same_time(t.last_seen_time, now) or _same_time(t._cycle_at, cycle))
 	if not already_this_cycle:
 		t._cycle_at = cycle
 		var reacquired := not is_new and t.age_s(now) > t.stale_after_s()
@@ -440,7 +446,7 @@ func _observe_picture(key: String, faction: String, c: SensorContact, now: float
 	if ranged and (firm or c.solution_quality >= SOUND_SOLUTION_QUALITY - 0.1):
 		if not firm:
 			t._obs_estimated = true
-		if not t._obs_times.is_empty() and (is_equal_approx(t._obs_times[-1], now) or t._obs_times[-1] >= cycle - 1e-6):
+		if not t._obs_times.is_empty() and (_same_time(t._obs_times[-1], now) or t._obs_times[-1] >= cycle - 1e-6):
 			# A later look in the same cycle stands for the cycle's measurement.
 			t._obs_pos[-1] = c.position
 			t._obs_times[-1] = maxf(t._obs_times[-1], now)
@@ -633,7 +639,7 @@ func tick(now: float, dt: float) -> void:
 				continue
 			if t.attack_due_s > 0.0:
 				_weigh_attack(faction, t, now)
-			if is_equal_approx(t.last_seen_time, now) or is_equal_approx(t._cycle_at, cycle):
+			if _same_time(t.last_seen_time, now) or _same_time(t._cycle_at, cycle):
 				continue  # looked at this cycle
 			if t.has_kinematics and t._last_est_time < t.last_seen_time and t.mover() == "air":
 				# Just lost: the last looks may show a turn the interval had not yet let the fit see.
@@ -1316,7 +1322,7 @@ func _record_history(t: Track, now: float, cycle: float) -> void:
 	if t.is_bearing_only():
 		return
 	if not t.history_times.is_empty():
-		if is_equal_approx(t.history_times[-1], now) or t.history_times[-1] >= cycle - 1e-6:
+		if _same_time(t.history_times[-1], now) or t.history_times[-1] >= cycle - 1e-6:
 			t.history_positions[-1] = t.position
 			t.history_times[-1] = maxf(t.history_times[-1], now)
 			return
