@@ -187,7 +187,7 @@ static func start_evasion(u: Unit, um: UnitManager, tm: ThreatManager, mode := "
 			least_time = float(entry["rank_s"])
 	if incoming == null:
 		return false  # unknown weapons cannot supply a magic bearing to the player or AI
-	var bearing := incoming.bearing_from(u.position, tm.now_s)
+	var bearing := incoming.bearing_for(u, tm.now_s)
 	var run_away := mode == "away" or (mode == "auto" and incoming.category == "torpedo")
 	var candidates: Array = [bearing + 180.0] if run_away else [bearing + 90.0, bearing - 90.0]
 	var best := u.heading_deg

@@ -2,6 +2,14 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Torpedo evasion and long watches, January 2027
+
+- **A ship turns away from a torpedo on her own bearing.** With a torpedo between two ships, both used to turn on the bearing of whichever had heard it first, so one could run straight at it. This applies to both sides.
+- **A torpedo heard for a long time stays a threat.** A listener's bearing was judged afresh every 20 seconds and for about four of them nobody was taken as the target. A missile going past could be taken as incoming in the same gap.
+- **Decoys are kept while a torpedo circles,** also when two ships are warned of it at once.
+- **Battles longer than a few hours keep their plots.** Contacts updated less well from about seven hours into an engagement, and stopped moving altogether after about 28.
+- Older saves load.
+
 ## What your ships have seen, December 2026
 
 - **Incoming weapons are reports.** You see what your radars, ESM sets, sonars and lookouts have measured: a number, a broad kind, a place or only a bearing, who it seems to be coming at and how long you have. A **?** marks a guess. The other side's crews now work from the same kind of report. Neither side is told the exact missile or whom its seeker has.

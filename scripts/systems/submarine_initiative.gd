@@ -16,7 +16,7 @@ static func run_cycle(um: UnitManager, tm: ThreatManager) -> void:
 		var torpedo := _torpedo_heard(u, um, tm)
 		if torpedo != null and u.evasion_remaining_s <= 0.0:
 			if DefensiveResponse.start_evasion(u, um, tm):
-				note(u, um.now_s, "turned away from a torpedo bearing %03d" % (int(round(torpedo.bearing_from(u.position, tm.now_s))) % 360))
+				note(u, um.now_s, "turned away from a torpedo bearing %03d" % (int(round(torpedo.bearing_for(u, tm.now_s))) % 360))
 		if torpedo == null and u.evasion_remaining_s <= 0.0 and SubmarinePower.fitted(u) and u.battery <= SubmarinePower.CRITICAL and SubmarinePower.snorkel_rejection(u, true) == "":
 			var order := Order.snorkel(true)
 			order.origin = "crew"
