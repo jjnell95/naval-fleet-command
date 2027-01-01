@@ -119,31 +119,52 @@ func test_auto_waits_out_a_hitch_and_restores_detail_for_inspection() -> void:
 	assert_true(not quality.sample(3.0, false), "one long load is not sustained slow play")
 	for i in 120:
 		quality.sample(1.0 / 60.0, false)
-	assert_true(not quality.reduced)
+	assert_true(quality.level == ObserverQuality.Level.FULL)
 	for i in 16:
 		quality.sample(1.0 / 20.0, false)
-	assert_true(not quality.reduced, "a single slow sample window is insufficient")
+	assert_true(quality.level == ObserverQuality.Level.FULL, "a single slow sample window is insufficient")
 	for i in 17:
 		quality.sample(1.0 / 20.0, false)
-	assert_true(quality.reduced, "two sustained slow windows reduce work")
+	assert_true(quality.level != ObserverQuality.Level.FULL, "two sustained slow windows reduce work")
 	for i in 5:
 		quality.sample(0.1, true)
-	assert_true(quality.reduced, "no resize for a brief pause")
+	assert_true(quality.level != ObserverQuality.Level.FULL, "no resize for a brief pause")
 	for i in 6:
 		quality.sample(0.1, true)
-	assert_true(not quality.reduced, "inspect in full detail")
-	assert_true(quality.sample(0.01, false) and quality.reduced, "resuming uses the running profile")
+	assert_true(quality.level == ObserverQuality.Level.FULL, "inspect in full detail")
+	assert_true(quality.sample(0.01, false) and quality.level != ObserverQuality.Level.FULL, "resuming uses the running profile")
 	for i in 200:
 		quality.sample(1.0 / 60.0, false)
-	assert_true(quality.reduced, "a short burst cannot reverse the change")
+	assert_true(quality.level != ObserverQuality.Level.FULL, "a short burst cannot reverse the change")
 	for i in 400:
 		quality.sample(1.0 / 60.0, false)
-	assert_true(not quality.reduced, "a sustained recovery earns full resolution")
+	assert_true(quality.level == ObserverQuality.Level.FULL, "a sustained recovery earns full resolution")
 	for i in 20:
 		quality.sample(0.1, false)
 	for i in 610:
 		quality.sample(1.0 / 60.0, false)
-	assert_true(quality.reduced, "a failed recovery does not keep resizing the pane")
+	assert_true(quality.level != ObserverQuality.Level.FULL, "a failed recovery does not keep resizing the pane")
+
+
+func test_automatic_gives_up_edge_smoothing_before_resolution() -> void:
+	var quality := ObserverQuality.new()
+	var seen: Array[int] = [quality.level]
+	for i in 80:
+		if quality.sample(1.0 / 20.0, false):
+			seen.append(quality.level)
+	assert_eq(seen, [ObserverQuality.Level.FULL, ObserverQuality.Level.UNSMOOTHED, ObserverQuality.Level.REDUCED] as Array[int], "one step at a time")
+	quality = ObserverQuality.new()
+	for i in 20:
+		quality.sample(0.1, false)
+	assert_eq(quality.level, ObserverQuality.Level.REDUCED, "a crawl goes straight to the lightest picture")
+	# A machine that is quick enough without smoothing stays there, at full resolution.
+	quality = ObserverQuality.new()
+	for i in 40:
+		quality.sample(1.0 / 20.0, false)
+	for i in 2000:
+		quality.sample(1.0 / 40.0, false)
+	assert_eq(quality.level, ObserverQuality.Level.UNSMOOTHED)
+	assert_true(not quality.reduced)
 
 
 func test_manual_profiles_do_not_change_on_slow_play_or_inspection() -> void:

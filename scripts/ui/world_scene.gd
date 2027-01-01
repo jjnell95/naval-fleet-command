@@ -132,6 +132,7 @@ var rescue: Rescue
 var _model_exists: Dictionary = {}
 var _strip_pool: Array[MeshInstance3D] = []
 var _swell := Vector4.ZERO
+var _sea_ship := false  # the sea is drawing a ship's shadow
 var _wind := Vector2.RIGHT
 var _wind2 := Vector2(0.8, 0.6)
 var _visibility_nm := WorldPresentation.DEFAULT_VISIBILITY_NM
@@ -401,7 +402,9 @@ func set_time_of_day(sun_dir: Vector3, elevation_deg: float, moon_dir := Vector3
 	_sky_material.set_shader_parameter("cloud_light", horizon.lerp(Color("f5f7fd"), 0.65 * twilight) * (1.0 - 0.18 * rain_intensity))
 	_sky_material.set_shader_parameter("cloud_shadow", Color("111d30").lerp(Color("374359"), twilight).lerp(Color("647a92"), day) * (1.0 - rain_intensity * 0.28))
 	daylight = 0.08 + 0.42 * twilight + 0.5 * day
-	var sea_horizon := SEA_HORIZON.darkened(0.7 * (1.0 - daylight))
+	# At sunrise and sunset the far sea takes the colour of the sky well above the glow. Left at its
+	# daytime blue it went to brown mud under an orange horizon.
+	var sea_horizon := SEA_HORIZON.darkened(0.7 * (1.0 - daylight)).lerp(top.lerp(horizon, 0.18), 0.62 * sunrise)
 	_sky_material.set_shader_parameter("below_color", sea_horizon)
 	_ocean_material.set_shader_parameter("far_color", sea_horizon)
 	# Bake the common horizon at a weather or lighting change. Looking along the
@@ -547,6 +550,8 @@ func update(delta: float, entries: Array, focus_key: String) -> void:
 	for count: int in _rotor_profiles:
 		_rotor_profiles[count].set_shader_parameter("phase", prop_phase)
 	_sky_material.set_shader_parameter("weather_time", weather_time)
+	if _sea_ship and (focus_key != _focus_key or not subject_detail or not _records.has(focus_key)):
+		_shade_sea(Vector3.ZERO, 0.0, 0.0, 0.0, 0.0, 0.0)
 	_focus_key = focus_key
 	if not allow_dive or dive.key != focus_key:
 		dive.leave(camera)
@@ -994,6 +999,8 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 	# or unobserved report never gets a wake or a model-shaped shadow.
 	var close_up: bool = subject_detail and e.key == _focus_key
 	var surface: bool = domain == "surface" and unit != null and e.kind in ["own", "visual"] and not rec.model_id.begins_with("marker:")
+	if close_up and not surface:
+		_shade_sea(Vector3.ZERO, 0.0, 0.0, 0.0, 0.0, 0.0)
 	if not surface or (speed <= 0.3 and not close_up):
 		if bow != null:
 			bow.visible = false
@@ -1010,6 +1017,10 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 		centre += Basis(Vector3.UP, yaw) * Vector3((wet.x + wet.y) * 0.5, 0.0, across)
 		beam = wet.z
 		length = wet.y - wet.x
+	if close_up:
+		# A flight deck is open from end to end; any other ship has a block of upperworks amidships.
+		var solid := 0.24 if LightPoints.FLIGHT_DECKS.has(rec.model_id) else 0.5
+		_shade_sea(centre, yaw, length, beam, bounds.end.y * scale, solid)
 	if bow == null:
 		bow = MeshInstance3D.new()
 		bow.mesh = _bow_mesh
@@ -1037,6 +1048,14 @@ func _apply_way(rec: Dictionary, e: Dictionary, root: Node3D, yaw: float, length
 	bow.position = Vector3(centre.x, 0.0, centre.z)
 	bow.rotation = Vector3(0.0, yaw, 0.0)
 	bow.scale = Vector3(length * 1.5, 1.0, length * 0.5 + beam * 3.0)
+
+
+## Hands the sea the ship in close-up, whose shadow and reflection it draws. A length of nothing clears it.
+func _shade_sea(centre: Vector3, yaw: float, length: float, beam: float, height: float, solid: float) -> void:
+	var ahead := Basis(Vector3.UP, yaw) * Vector3.RIGHT
+	_ocean_material.set_shader_parameter("hull_place", Vector4(centre.x, centre.z, ahead.x, ahead.z))
+	_ocean_material.set_shader_parameter("hull_size", Vector4(length * 0.5, beam * 0.5, height, solid))
+	_sea_ship = length > 0.0
 
 
 ## The art bake has already sliced the mesh. Only a few hundred bytes

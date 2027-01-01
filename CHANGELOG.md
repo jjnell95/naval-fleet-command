@@ -2,6 +2,12 @@
 
 Most recent first. The earlier history is compressed to a line or two per milestone; the full notes and validation records are in git history.
 
+## Low sun, ship shadows and a sharper Automatic, January 2027
+
+- **Sunrise and sunset over the sea.** A low sun lays a path of light to the horizon, and the distant water keeps the blue of the upper sky. It used to turn brown.
+- **Ships sit in the water.** The ship you are watching casts a shadow on the sea and darkens the water beside her with her reflection.
+- **Automatic 3D quality has a middle step.** A machine that is a little slow now loses only edge smoothing and keeps full resolution. It used to go straight to half resolution with no shadows.
+
 ## Torpedo evasion, sweeping and long watches, January 2027
 
 - **A ship turns away from a torpedo on her own bearing.** With a torpedo between two ships, both used to turn on the bearing of whichever had heard it first, so one could run straight at it. This applies to both sides.

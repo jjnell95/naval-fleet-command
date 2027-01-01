@@ -34,6 +34,10 @@ uniform float haze_m = 30000.0;                                       // distanc
 uniform float fog_density = 0.0;                                      // per metre; 0 in clear weather
 uniform vec3 fog_color : source_color = vec3(0.576, 0.561, 0.745);   // the environment's fog colour
 uniform float sea_state : hint_range(0.0, 6.0) = 2.0;    // Detection.sea_state
+// The ship in close-up, for her shadow and her reflection: xz of her middle and her heading, then her
+// half length, half beam, height and the share of that height her upperworks make a solid block of.
+uniform vec4 hull_place = vec4(0.0, 0.0, 1.0, 0.0);
+uniform vec4 hull_size = vec4(0.0);
 uniform sampler2D coast_mask : filter_linear, repeat_disable;
 uniform vec3 coast_window = vec3(0.0, 0.0, -1.0);        // x, z of the mask's centre, half size (m); < 0: none
 
@@ -90,6 +94,29 @@ vec2 wave(vec2 p, float t, vec2 dir, float len, float amp, float footprint, inou
 	float ph = dot(p, dir) * k - w * t;
 	crest += amp * sin(ph) * fade / len;
 	return amp * k * cos(ph) * dir * fade;
+}
+
+// How much of a ray from the water, in the ship's own plan (x ahead, y abeam) and climbing `rise` a
+// unit of its length, is stopped by a block standing on the water.
+float block(vec2 at, vec2 ray, float rise, vec2 half_size, float height) {
+	vec2 safe = mix(vec2(-1.0), vec2(1.0), step(0.0, ray)) * max(abs(ray), vec2(1e-4));
+	vec2 a = (-half_size - at) / safe;
+	vec2 b = (half_size - at) / safe;
+	float enter = max(max(min(a.x, b.x), min(a.y, b.y)), 0.0);
+	float leave = min(max(a.x, b.x), max(a.y, b.y));
+	float through = smoothstep(0.0, half_size.y * 0.7, leave - enter);
+	return through * (1.0 - smoothstep(height * 0.65, height * 1.15, rise * enter));
+}
+
+// Her hull, full in the middle and aft and fine toward the bow, and her upperworks amidships.
+float ship_stops(vec2 at, vec3 ray) {
+	vec2 ahead = hull_place.zw;
+	vec2 plan = vec2(dot(ray.xz, ahead), dot(ray.xz, vec2(-ahead.y, ahead.x)));
+	float deck = hull_size.z * 0.24;
+	float hull = block(at + vec2(hull_size.x * 0.2, 0.0), plan, ray.y, hull_size.xy * vec2(0.77, 0.88), deck);
+	hull = max(hull, block(at, plan, ray.y, hull_size.xy * vec2(0.95, 0.36), deck));
+	float upper = block(at, plan, ray.y, hull_size.xy * vec2(0.42, 0.62), hull_size.z * hull_size.w);
+	return max(hull, upper);
 }
 
 void vertex() {
@@ -177,8 +204,23 @@ void fragment() {
 	// the sky puts a bright outline on the shaded side of each ripple.
 	float sky_visibility = smoothstep(-0.18, 0.19, r.y);
 	r.y = max(r.y, 0.0);
+	// The ship in close-up stands between this water and part of the sky, and perhaps the sun.
+	float mirrored = 0.0;
+	float shaded = 0.0;
+	if (hull_size.x > 0.0) {
+		vec2 off = v_world.xz - hull_place.xy;
+		vec2 at = vec2(dot(off, hull_place.zw), dot(off, vec2(-hull_place.w, hull_place.z)));
+		if (max(abs(at.x), abs(at.y)) < hull_size.x + hull_size.z * 9.0) {
+			mirrored = ship_stops(at, normalize(vec3(r.x, r.y + 0.05, r.z)));
+			shaded = ship_stops(at, normalize(sun_dir)) * smoothstep(0.01, 0.06, sun_dir.y) * sun_strength;
+		}
+	}
 	float overcast = smoothstep(0.2, 0.95, cloud_cover);
-	vec3 sky = mix(sky_horizon, sky_top, smoothstep(0.0, 0.48, r.y) * (1.0 - 0.7 * overcast));
+	// The faces that can be seen from low down lean toward the eye and mirror the sky well above the
+	// horizon. It only tells at sunrise and sunset, when the two are different colours.
+	float resolved = 1.0 - smoothstep(1.5, 20.0, footprint);
+	float lean = 0.34 * dawn_light.r * (1.0 - 0.6 * resolved);
+	vec3 sky = mix(sky_horizon, sky_top, smoothstep(0.0, 0.48, r.y + lean) * (1.0 - 0.7 * overcast));
 	vec3 sd = normalize(sun_dir);
 	// Low sun reflected in the rough faces and the strip of distant horizon.
 	float amber = 0.12 + 0.22 * pow(max(dot(r, sd), 0.0), 3.0);
@@ -203,18 +245,30 @@ void fragment() {
 	}
 	water = mix(water, mix(deep_color, body_color, 0.30 + 0.39 * slick) * (0.27 + 0.73 * daylight), air_view * 0.5);
 	water *= 1.0 - air_view * penumbra * 0.58 * cloud_cover;
+	// Shadow on the sea is soft: most of its colour is light scattered back from below.
+	water *= 1.0 - 0.42 * shaded;
+	sky = mix(sky, vec3(0.11, 0.13, 0.15) * (0.25 + 0.75 * daylight), mirrored);
 	vec3 reflection = mix(water * 0.83, sky * (0.36 + 0.46 * daylight), sky_visibility);
-	vec3 col = mix(water, reflection, clamp(fresnel * reflect_strength * (1.0 - far * 0.55), 0.0, 1.0));
+	vec3 col = mix(water, reflection, clamp(fresnel * reflect_strength * (1.0 - far * 0.55) + 0.20 * mirrored, 0.0, 1.0));
 	col = mix(col, far_color, far);
 	// Sunlight: a broad sheen on the sun's side and hard glints where a facet catches it.
 	float rs = clamp(dot(r, sd), 0.0, 1.0);
 	float sheen = pow(rs, 24.0) * 0.12 + pow(rs, 180.0) * 0.35;
 	// The specular lobe broadens as fine waves fall below pixel size. Otherwise
 	// flat, distant normals create a second sun just under the horizon.
-	float resolved = 1.0 - smoothstep(1.5, 20.0, footprint);
 	float glint = pow(rs, mix(110.0, 950.0, resolved)) * mix(0.08, 1.55, resolved) * (1.0 - far);
 	float sparkle = smoothstep(0.67, 0.94, chop.x) * pow(rs, 50.0) * 0.65 * chop_fade;
-	col += sun_color * (sheen * (0.4 + 0.6 * resolved) + glint + sparkle) * sun_strength * sky_visibility;
+	float clear_of_ship = (1.0 - mirrored) * (1.0 - shaded);
+	col += sun_color * (sheen * (0.4 + 0.6 * resolved) + glint + sparkle) * sun_strength * sky_visibility * clear_of_ship;
+	// A low sun lays a path of light all the way to the horizon. Out there a pixel holds thousands of
+	// facets, so what counts is the share of them tilted to throw the sun this way: the slope each
+	// would need, against how steep the sea is.
+	float low_sun = exp(-max(sd.y, 0.0) * 5.0);
+	vec3 facet = normalize(view_dir + sd);
+	float tilt2 = (1.0 - facet.y * facet.y) / max(facet.y * facet.y, 1e-3);
+	float path = exp(-tilt2 / (0.010 + 0.007 * s)) * low_sun;
+	path *= mix(0.16, 0.85, 1.0 - resolved) * (0.45 + 1.1 * slick);
+	col += (sun_color + dawn_light * 0.35) * path * sun_strength * clear_of_ship;
 	// A narrow silver path moves across the existing wave faces. The
 	// glints soften as the small waves become too distant to resolve.
 	if (moon_glints) {
@@ -262,5 +316,7 @@ void fragment() {
 	// Continue the same angular falloff as the sky below an aircraft, even
 	// in rain. The sheen and foam have to fade with the rest of the surface.
 	float aerial = world_horizon_weight(view_dir.y, air_view);
+	// The glow lies close along the horizon at sunrise. Spread over dark water it only makes mud.
+	aerial *= mix(1.0, aerial, 0.85 * dawn_light.r * (1.0 - air_view));
 	ALBEDO = mix(col, world_skyline(-view_dir), aerial);
 }
